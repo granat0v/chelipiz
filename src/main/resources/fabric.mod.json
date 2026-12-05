@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "aquamarine2",
+  "version": "${version}",
+  "name": "aquamarine2",
+  "description": "",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/aquamarine2/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-datagen": [
+      "aquamarine.aquamarine2.client.Aquamarine2DataGenerator"
+    ],
+    "client": [
+      "aquamarine.aquamarine2.client.Aquamarine2Client"
+    ],
+    "main": [
+      "aquamarine.aquamarine2.Aquamarine2"
+    ]
+  },
+  "mixins": [
+    "aquamarine2.mixins.json",
+    {
+      "config": "aquamarine2.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
