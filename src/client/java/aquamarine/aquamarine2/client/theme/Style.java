@@ -53,7 +53,7 @@ public final class Style {
     }
 
     public static int shadowColor() {
-        int strength = (int) ThemeManager.SHADOW_STRENGTH.get();
+        int strength = ThemeManager.SHADOW_STRENGTH.get().intValue();
         return (clamp255(strength) << 24);
     }
 
@@ -97,7 +97,7 @@ public final class Style {
     }
 
     public static int blurStrength() {
-        return (int) ThemeManager.BLUR_STRENGTH.get();
+        return ThemeManager.BLUR_STRENGTH.get().intValue();
     }
 
     public static double blurFade() {

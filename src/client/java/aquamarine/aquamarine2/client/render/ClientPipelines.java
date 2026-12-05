@@ -107,7 +107,7 @@ public final class ClientPipelines {
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                 .withDepthWrite(false)
                 .withCull(false)
-                .withBlend(BlendFunction.OPAQUE)
+                .withBlend(BlendFunction.TRANSLUCENT)
                 .build());
     }
 

@@ -16,7 +16,7 @@ import aquamarine.aquamarine2.client.theme.Style;
 import aquamarine.aquamarine2.client.theme.Theme;
 import aquamarine.aquamarine2.client.theme.ThemeManager;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuTextureView;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -949,7 +949,7 @@ public class ClickGuiScreen extends Screen {
     }
 
     private int withAccentAlpha(int alpha) {
-        return (Style.accent() & 0x00FFFFFF) | (clamp(alpha, 0, 255) << 24);
+        return (Style.accent() & 0x00FFFFFF) | (((int) clamp(alpha, 0, 255)) << 24);
     }
 
     private static boolean inside(double mx, double my, double x, double y, double w, double h) {
@@ -981,6 +981,6 @@ public class ClickGuiScreen extends Screen {
         var gui = ModuleManager.clickGui();
         if (gui != null && !gui.sounds.get()) return;
         if (client == null || client.getSoundManager() == null) return;
-        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, 0.8f));
+        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK.value(), 0.8f, 1));
     }
 }

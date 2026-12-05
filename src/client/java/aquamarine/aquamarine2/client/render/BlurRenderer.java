@@ -80,10 +80,10 @@ public final class BlurRenderer {
         // Initial downsample from the world, then the chain
         drawPass(TARGET_TEXTURES[0], main.getColorAttachmentView(), ClientPipelines.BLUR_DOWN, UBOS[0]);
         for (int i = 0; i < iterations; i++) {
-            drawPass(TARGET_TEXTURES[i + 1], TARGET_TEXTURES[i], ClientPipelines.BLUR_DOWN, UBOS[i + 1]);
+            drawPass(TARGET_TEXTURES[i + 1], TARGET_TEXTURES[i].getView(), ClientPipelines.BLUR_DOWN, UBOS[i + 1]);
         }
         for (int i = iterations; i >= 1; i--) {
-            drawPass(TARGET_TEXTURES[i - 1], TARGET_TEXTURES[i], ClientPipelines.BLUR_UP, UBOS[i - 1]);
+            drawPass(TARGET_TEXTURES[i - 1], TARGET_TEXTURES[i].getView(), ClientPipelines.BLUR_UP, UBOS[i - 1]);
         }
 
         // Composite the blurred result over the world with a fade

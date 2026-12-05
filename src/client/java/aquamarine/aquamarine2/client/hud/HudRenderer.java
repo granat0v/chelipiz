@@ -8,7 +8,7 @@ import aquamarine.aquamarine2.client.render.Draw;
 import aquamarine.aquamarine2.client.settings.BooleanSetting;
 import aquamarine.aquamarine2.client.theme.Style;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.GpuTextureView;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.scoreboard.Scoreboard;
@@ -97,7 +97,7 @@ public final class HudRenderer {
 
         FPS.setTarget(client.getCurrentFps());
         FPS.update(dt);
-        String fps = Integer.toString(Math.max(0, Math.round(FPS.get())));
+        String fps = Integer.toString(Math.max(0, (int) Math.round(FPS.get())));
 
         double nameSize = 12 * s;
         double fpsSize = 12 * s;
