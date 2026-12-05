@@ -21,8 +21,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq glslang-tools
-          glslangValidator -l src/main/resources/assets/aquamarine2/shaders/core/shapes.vsh src/main/resources/assets/aquamarine2/shaders/core/shapes.fsh
-          glslangValidator -l src/main/resources/assets/aquamarine2/shaders/core/shapes.vsh src/main/resources/assets/aquamarine2/shaders/core/backdrop.fsh
-          glslangValidator -l src/main/resources/assets/aquamarine2/shaders/core/text.vsh src/main/resources/assets/aquamarine2/shaders/core/text.fsh
-          glslangValidator -l src/main/resources/assets/aquamarine2/shaders/post/fullscreen.vsh src/main/resources/assets/aquamarine2/shaders/post/blur_horizontal.fsh
-          glslangValidator -l src/main/resources/assets/aquamarine2/shaders/post/fullscreen.vsh src/main/resources/assets/aquamarine2/shaders/post/blur_vertical.fsh
+          shader_dir=src/main/resources/assets/aquamarine2/shaders
+          validate() {
+            cp "$shader_dir/$1" /tmp/aquamarine.vert
+            cp "$shader_dir/$2" /tmp/aquamarine.frag
+            glslangValidator -l /tmp/aquamarine.vert /tmp/aquamarine.frag
+          }
+          validate core/shapes.vsh core/shapes.fsh
+          validate core/shapes.vsh core/backdrop.fsh
+          validate core/text.vsh core/text.fsh
+          validate post/fullscreen.vsh post/blur_horizontal.fsh
+          validate post/fullscreen.vsh post/blur_vertical.fsh
