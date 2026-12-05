@@ -23,7 +23,7 @@ public abstract class InGameHudMixin {
     @Unique
     private static ShapeBatch aquamarine$batch;
 
-    @Inject(method = "render(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V",
+    @Inject(method = "render(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
             at = @At("TAIL"))
     private void aquamarine$renderHud(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         Aquamarine2Client mod = Aquamarine2Client.get();
@@ -57,7 +57,7 @@ public abstract class InGameHudMixin {
         }
     }
 
-    @Inject(method = "renderScoreboardSidebar(Lnet/minecraft/class_332;Lnet/minecraft/class_9779;)V",
+    @Inject(method = "renderScoreboardSidebar(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
             at = @At("HEAD"), cancellable = true)
     private void aquamarine$replaceSidebar(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         Aquamarine2Client mod = Aquamarine2Client.get();

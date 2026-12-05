@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "aquamarine.aquamarine2.mixin",
   "compatibilityLevel": "JAVA_21",
+  "refmap": "aquamarine2.client.mixins.refmap.json",
   "client": [
     "MinecraftClientMixin",
     "InGameHudMixin"
