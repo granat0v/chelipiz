@@ -90,7 +90,7 @@ public final class ThemeManager {
     }
 
     private static Theme preset(int i, String name) {
-        float hue = (i * 137.508f) % 360f;          // golden-angle hue spread
+        float hue = (i * 137.508f + 174f) % 360f;  // golden-angle spread, phase → theme0 "Aquamarine" ≈ cyan
         boolean dark = i % 5 != 4;                  // mostly dark themes
         boolean light = i % 7 == 3;
         float sat = 0.62f + (i % 3) * 0.12f;

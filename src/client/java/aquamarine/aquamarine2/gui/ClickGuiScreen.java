@@ -42,6 +42,8 @@ public final class ClickGuiScreen extends Screen {
     private final HudManager hud;
     private final Config config;
     private final Blur blur = new Blur();
+    private final aquamarine.aquamarine2.util.GLState glState = new aquamarine.aquamarine2.util.GLState();
+    private boolean logged;
 
     private Page page = Page.THEMES;
     private float panelAlpha = 0f;
@@ -56,10 +58,11 @@ public final class ClickGuiScreen extends Screen {
     private float dragOffX, dragOffY;
 
     // panel geometry (framebuffer px)
-    private float panelX, panelY, panelW = 470, panelH = 320;
+    private float panelX, panelY, panelW = 500, panelH = 360;
     private float dockY;
     private int fbW, fbH;
     private float scale = 1f;
+    private float us = 2f;   // UI scale — clamped so dock/panel always fit the framebuffer
 
     // keybind capture
     private boolean capturingKey;
@@ -83,7 +86,9 @@ public final class ClickGuiScreen extends Screen {
         fbW = c.getWindow().getFramebufferWidth();
         fbH = c.getWindow().getFramebufferHeight();
         scale = c.getWindow().getScaleFactor();
-        dockY = fbH - (DOCK_ICON + 34);
+        us = Math.min(scale, Math.min((fbW - 48f) / 520f, (fbH - 150f) / 380f));
+        if (us < 1f) us = 1f;
+        dockY = fbH - (DOCK_ICON + 30) * us;
         layoutPanel();
         panelIn.value = 0f;
         Anim.to(panelIn, 1f, 260, Anim::easeOutCubic);
@@ -92,12 +97,12 @@ public final class ClickGuiScreen extends Screen {
     }
 
     private void layoutPanel() {
-        panelX = (fbW - panelW * scale) / 2f;
-        panelY = dockY - 18 - panelH * scale;
+        panelX = (fbW - panelW * us) / 2f;
+        panelY = dockY - 18 * us - panelH * us;
         if (panelY < 12) panelY = 12;
     }
 
-    private float u(float gui) { return gui * scale; }   // scaled GUI -> fb px
+    private float u(float gui) { return gui * us; }   // scaled GUI -> fb px
 
     // ---------------------------------------------------------------- render
     @Override
@@ -106,6 +111,9 @@ public final class ClickGuiScreen extends Screen {
         fbW = client.getWindow().getFramebufferWidth();
         fbH = client.getWindow().getFramebufferHeight();
         scale = client.getWindow().getScaleFactor();
+        us = Math.min(scale, Math.min((fbW - 48f) / 520f, (fbH - 150f) / 380f));
+        if (us < 1f) us = 1f;
+        dockY = fbH - (DOCK_ICON + 30) * us;
 
         Aquamarine2Client.get().ensureFonts();
         Anim.tick();
@@ -117,21 +125,23 @@ public final class ClickGuiScreen extends Screen {
         }
 
         // capture + blur the world behind the GUI
-        float pw = panelW * scale, ph = panelH * scale;
+        float pw = panelW * us, ph = panelH * us;
         if (panelX == 0) layoutPanel();
         panelX = Math.max(8, Math.min(panelX, fbW - pw - 8));
-        panelY = Math.max(8, Math.min(panelY, dockY - 18 - ph));
+        panelY = Math.max(8, Math.min(panelY, dockY - 18 * us - ph));
 
         this.mouseGuiX = mouseX;
         this.mouseGuiY = mouseY;
 
         try {
+            glState.save();
             batch.begin(fbW, fbH);
             if (themes.current().blur) {
                 try {
                     blur.captureAndBlur(fbW, fbH);
                     blur.draw(batch, 0, 0, fbW, fbH, ColorUtil.withAlpha(themes.current().bg, 215));
                 } catch (Throwable t) {
+                    if (!logged) { logged = true; System.err.println("[aquamarine2] blur failed:"); t.printStackTrace(); }
                     batch.rect(0, 0, fbW, fbH, 0, ColorUtil.withAlpha(themes.current().bg, 215));
                 }
             } else {
@@ -149,27 +159,30 @@ public final class ClickGuiScreen extends Screen {
 
             batch.end();
         } catch (Throwable t) {
-            // never crash the game because of our GUI render
+            if (!logged) { logged = true; System.err.println("[aquamarine2] ClickGui render failed:"); t.printStackTrace(); }
+            try { batch.end(); } catch (Throwable ignored) {}
+        } finally {
+            glState.restore();
         }
     }
 
     private void drawDock(Theme th, float time) {
-        float iconS = DOCK_ICON * scale;
-        float gap = DOCK_GAP * scale;
+        float iconS = DOCK_ICON * us;
+        float gap = DOCK_GAP * us;
         Page[] pages = {Page.HUD, Page.INTERFACE, Page.THEMES, Page.CLIENT};
         float totalW = pages.length * iconS + (pages.length - 1) * gap;
         float x = (fbW - totalW) / 2f;
         float y = dockY;
 
         // dock backing bar
-        float barPad = 12 * scale;
+        float barPad = 12 * us;
         b_round(x - barPad, y - barPad, totalW + barPad * 2, iconS + barPad * 2, (iconS + barPad * 2) / 2, th, time);
 
         for (int i = 0; i < pages.length; i++) {
             boolean active = page == pages[i];
             float cx = x + iconS / 2, cy = y + iconS / 2;
             if (active) {
-                batch.shadow(x, y, iconS, iconS, iconS / 2, 10 * scale, ColorUtil.withAlpha(th.accent, 140));
+                batch.shadow(x, y, iconS, iconS, iconS / 2, 10 * us, ColorUtil.withAlpha(th.accent, 140));
                 batch.rectGrad(x, y, iconS, iconS, iconS / 2, th.accent, th.accent2);
             } else {
                 batch.rect(x, y, iconS, iconS, iconS / 2, ColorUtil.withAlpha(th.panelAlt, 230));
@@ -187,7 +200,7 @@ public final class ClickGuiScreen extends Screen {
         }
 
         // re-centre + close (small circles right of the dock)
-        float cxR = (fbW + totalW) / 2f + 34 * scale;
+        float cxR = (fbW + totalW) / 2f + 34 * us;
         circleButton(cxR, y + iconS / 2, iconS * 0.32f, th, time, "recenter");
         circleButton(cxR + iconS * 0.8f, y + iconS / 2, iconS * 0.32f, th, time, "close");
     }
@@ -209,24 +222,24 @@ public final class ClickGuiScreen extends Screen {
     }
 
     private void b_round(float x, float y, float w, float h, float r, Theme th, float time) {
-        batch.shadow(x, y, w, h, r, 16 * scale, ColorUtil.withAlpha(th.bg, 200));
+        batch.shadow(x, y, w, h, r, 16 * us, ColorUtil.withAlpha(th.bg, 200));
         batch.rectGrad(x, y, w, h, r, th.panel, th.panelAlt);
         batch.stroke(x, y, w, h, r, 1.2f, ColorUtil.withAlpha(th.border, 150), th.waveAmp * 0.6f, time * th.waveSpeed);
     }
 
     private void drawPanel(Theme th, float time) {
-        float x = panelX, y = panelY, w = panelW * scale, h = panelH * scale;
-        float r = th.radius * scale * 1.2f;
+        float x = panelX, y = panelY, w = panelW * us, h = panelH * us;
+        float r = th.radius * us * 1.2f;
         float a = panelIn.value;
 
         // panel body (slightly translucent so the blur shows)
-        batch.shadow(x, y, w, h, r, th.shadow * scale, ColorUtil.withAlpha(th.accent, (int) (120 * a)));
+        batch.shadow(x, y, w, h, r, th.shadow * us, ColorUtil.withAlpha(th.accent, (int) (120 * a)));
         batch.rectGrad(x, y, w, h, r,
                 ColorUtil.alpha(th.panel, 0.94f * a), ColorUtil.alpha(th.panelAlt, 0.96f * a));
         batch.stroke(x, y, w, h, r, 1.4f, ColorUtil.alpha(th.accent, 0.85f * a), th.waveAmp, time * th.waveSpeed);
 
         // title bar
-        float pad = 18 * scale;
+        float pad = 18 * us;
         String title = switch (page) {
             case HUD -> "HUD";
             case INTERFACE -> "INTERFACE";
@@ -234,23 +247,23 @@ public final class ClickGuiScreen extends Screen {
             case CLIENT -> "CLIENT";
             default -> "";
         };
-        fonts.draw(batch, title, x + pad, y + pad, 15 * scale, ColorUtil.alpha(th.text, a), FontRenderer.Weight.SEMI);
-        fonts.draw(batch, page.subtitle(), x + pad, y + pad + 17 * scale, 11 * scale,
+        fonts.draw(batch, title, x + pad, y + pad, 15 * us, ColorUtil.alpha(th.text, a), FontRenderer.Weight.SEMI);
+        fonts.draw(batch, page.subtitle(), x + pad, y + pad + 17 * us, 11 * us,
                 ColorUtil.alpha(th.textDim, a), FontRenderer.Weight.REGULAR);
 
         // close button inside the panel
-        float bx = x + w - pad - 16 * scale, by = y + pad - 2 * scale;
-        Icons.close(batch, bx + 8 * scale, by + 8 * scale, 14 * scale, ColorUtil.alpha(th.textDim, a));
+        float bx = x + w - pad - 16 * us, by = y + pad - 2 * us;
+        Icons.close(batch, bx + 8 * us, by + 8 * us, 14 * us, ColorUtil.alpha(th.textDim, a));
 
         // resize chevron (top-left corner of panel)
-        Icons.chevron(batch, x + 14 * scale, y + 14 * scale, 16 * scale, ColorUtil.alpha(th.textDim, a));
+        Icons.chevron(batch, x + 14 * us, y + 14 * us, 16 * us, ColorUtil.alpha(th.textDim, a));
 
-        float contentY = y + pad + 40 * scale;
+        float contentY = y + pad + 40 * us;
         switch (page) {
-            case HUD -> drawHudPage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * scale, a, time);
-            case INTERFACE -> drawInterfacePage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * scale, a, time);
-            case THEMES -> drawThemesPage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * scale, a, time);
-            case CLIENT -> drawClientPage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * scale, a, time);
+            case HUD -> drawHudPage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * us, a, time);
+            case INTERFACE -> drawInterfacePage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * us, a, time);
+            case THEMES -> drawThemesPage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * us, a, time);
+            case CLIENT -> drawClientPage(th, x + pad, contentY, w - pad * 2, h - pad * 2 - 40 * us, a, time);
             default -> {}
         }
     }
@@ -267,23 +280,23 @@ public final class ClickGuiScreen extends Screen {
                 {"Clock", "clock"},
                 {"Session", "session"},
         };
-        float rowH = 30 * scale;
-        float colW = (w - 14 * scale) / 2;
+        float rowH = 30 * us;
+        float colW = (w - 14 * us) / 2;
         for (int i = 0; i < rows.length; i++) {
             int col = i / 4, row = i % 4;
-            float rx = x + col * (colW + 14 * scale);
+            float rx = x + col * (colW + 14 * us);
             float ry = y + row * rowH;
             boolean on = hudElementEnabled(rows[i][1]);
-            batch.rect(rx, ry, colW, rowH - 6, 8 * scale, ColorUtil.alpha(th.bg, 0.55f * a));
-            fonts.draw(batch, rows[i][0], rx + 10 * scale, ry + (rowH - 6 - 12 * scale) / 2, 12 * scale,
+            batch.rect(rx, ry, colW, rowH - 6, 8 * us, ColorUtil.alpha(th.bg, 0.55f * a));
+            fonts.draw(batch, rows[i][0], rx + 10 * us, ry + (rowH - 6 - 12 * us) / 2, 12 * us,
                     ColorUtil.alpha(on ? th.text : th.textDim, a), FontRenderer.Weight.REGULAR);
-            toggle(rx + colW - 44 * scale, ry + 5 * scale, on, th, a);
+            toggle(rx + colW - 44 * us, ry + 5 * us, on, th, a);
         }
         // edit button
-        float ey = y + 4 * rowH + 10 * scale;
-        button(x, ey, 150 * scale, 30 * scale, "Edit HUD positions", th, a, false);
-        fonts.draw(batch, "drag elements in-game, then return here", x + 165 * scale, ey + 9 * scale,
-                11 * scale, ColorUtil.alpha(th.textDim, a), FontRenderer.Weight.REGULAR);
+        float ey = y + 4 * rowH + 10 * us;
+        button(x, ey, 150 * us, 30 * us, "Edit HUD positions", th, a, false);
+        fonts.draw(batch, "drag elements in-game, then return here", x + 165 * us, ey + 9 * us,
+                11 * us, ColorUtil.alpha(th.textDim, a), FontRenderer.Weight.REGULAR);
     }
 
     private void drawInterfacePage(Theme th, float x, float y, float w, float h, float a, float time) {
@@ -291,46 +304,47 @@ public final class ClickGuiScreen extends Screen {
             config.hudScale = v;
             config.save();
         });
-        slider(x, y + 44 * scale, w, "Blur radius", config.blurRadius, 0f, 24f, th, a, v -> {
+        slider(x, y + 44 * us, w, "Blur radius", config.blurRadius, 0f, 24f, th, a, v -> {
             config.blurRadius = v;
             config.save();
         });
-        float ty = y + 44 * scale * 2 + 8 * scale;
-        batch.rect(x, ty, w, 34 * scale, 8 * scale, ColorUtil.alpha(th.bg, 0.55f * a));
-        fonts.draw(batch, "Custom scoreboard sidebar", x + 12 * scale, ty + 11 * scale, 12 * scale,
+        float ty = y + 44 * us * 2 + 8 * us;
+        batch.rect(x, ty, w, 34 * us, 8 * us, ColorUtil.alpha(th.bg, 0.55f * a));
+        fonts.draw(batch, "Custom scoreboard sidebar", x + 12 * us, ty + 11 * us, 12 * us,
                 ColorUtil.alpha(th.text, a), FontRenderer.Weight.REGULAR);
-        toggle(x + w - 56 * scale, ty + 7 * scale, config.customScoreboard, th, a);
+        toggle(x + w - 56 * us, ty + 7 * us, config.customScoreboard, th, a);
     }
 
     private void drawThemesPage(Theme th, float x, float y, float w, float h, float a, float time) {
         var list = themes.themes();
-        int cols = 6;
-        float cell = (w - (cols - 1) * 8 * scale) / cols;
-        float swatch = cell - 8 * scale;
-        int shown = Math.min(list.size(), 48);
+        int cols = 8;
+        float cell = (w - (cols - 1) * 8 * us) / cols;
+        float swatch = cell - 8 * us;
+        int maxRows = Math.max(1, (int) ((h - 92 * us) / cell));
+        int shown = Math.min(list.size(), cols * maxRows);
         for (int i = 0; i < shown; i++) {
             int col = i % cols, row = i / cols;
             float cx = x + col * (cell);
             float cy = y + row * (cell);
             Theme t = list.get(i);
             boolean sel = themes.index() == i;
-            batch.rectGrad(cx, cy, swatch, swatch, 7 * scale, t.panel, t.bg);
-            batch.rect(cx, cy + swatch * 0.55f, swatch, swatch * 0.45f, 7 * scale, t.accent);
-            batch.rect(cx, cy + swatch - 7 * scale, swatch, 7 * scale, 0, t.accent2);
+            batch.rectGrad(cx, cy, swatch, swatch, 7 * us, t.panel, t.bg);
+            batch.rect(cx, cy + swatch * 0.55f, swatch, swatch * 0.45f, 7 * us, t.accent);
+            batch.rect(cx, cy + swatch - 7 * us, swatch, 7 * us, 0, t.accent2);
             if (sel) {
-                batch.stroke(cx - 1.5f, cy - 1.5f, swatch + 3, swatch + 3, 8 * scale, 2f, th.accent, 0, time * th.waveSpeed);
+                batch.stroke(cx - 1.5f, cy - 1.5f, swatch + 3, swatch + 3, 8 * us, 2f, th.accent, 0, time * th.waveSpeed);
             } else {
-                batch.stroke(cx, cy, swatch, swatch, 7 * scale, 1f, ColorUtil.withAlpha(th.border, 120), 0, 0);
+                batch.stroke(cx, cy, swatch, swatch, 7 * us, 1f, ColorUtil.withAlpha(th.border, 120), 0, 0);
             }
         }
         // settings row under the grid
         float rowsUsed = (int) Math.ceil(shown / (float) cols);
-        float sy = y + rowsUsed * cell + 6 * scale;
+        float sy = y + rowsUsed * cell + 6 * us;
         slider(x, sy, w, "Border wave", th.waveAmp, 0f, 1f, th, a, v -> {
             th.waveAmp = v;
             persistTheme(th);
         });
-        slider(x, sy + 40 * scale, w, "Glow", th.shadow, 0f, 40f, th, a, v -> {
+        slider(x, sy + 40 * us, w, "Glow", th.shadow, 0f, 40f, th, a, v -> {
             th.shadow = v;
             persistTheme(th);
         });
@@ -338,40 +352,40 @@ public final class ClickGuiScreen extends Screen {
 
     private void drawClientPage(Theme th, float x, float y, float w, float h, float a, float time) {
         // logo + name
-        float logoH = 34 * scale;
+        float logoH = 34 * us;
         float lw = Logo.draw(batch, x, y, logoH, ColorUtil.alpha(0xFFFFFFFF, a));
-        fonts.draw(batch, "aquamarine", x + lw + 10 * scale, y + 2 * scale, 20 * scale,
+        fonts.draw(batch, "aquamarine", x + lw + 10 * us, y + 2 * us, 20 * us,
                 ColorUtil.alpha(th.text, a), FontRenderer.Weight.SEMI);
-        float nw = fonts.width("aquamarine", 20 * scale, FontRenderer.Weight.SEMI);
-        fonts.draw(batch, "2", x + lw + 13 * scale + nw, y + 2 * scale, 20 * scale,
+        float nw = fonts.width("aquamarine", 20 * us, FontRenderer.Weight.SEMI);
+        fonts.draw(batch, "2", x + lw + 13 * us + nw, y + 2 * us, 20 * us,
                 ColorUtil.alpha(th.accent, a), FontRenderer.Weight.SEMI);
-        fonts.draw(batch, "visual client · 1.21.11", x + lw + 10 * scale, y + 24 * scale, 11 * scale,
+        fonts.draw(batch, "visual client · 1.21.11", x + lw + 10 * us, y + 24 * us, 11 * us,
                 ColorUtil.alpha(th.textDim, a), FontRenderer.Weight.REGULAR);
 
         // keybind row
-        float ky = y + 60 * scale;
-        batch.rect(x, ky, w, 40 * scale, 8 * scale, ColorUtil.alpha(th.bg, 0.55f * a));
-        fonts.draw(batch, "ClickGUI key", x + 12 * scale, ky + 8 * scale, 12 * scale,
+        float ky = y + 60 * us;
+        batch.rect(x, ky, w, 40 * us, 8 * us, ColorUtil.alpha(th.bg, 0.55f * a));
+        fonts.draw(batch, "ClickGUI key", x + 12 * us, ky + 8 * us, 12 * us,
                 ColorUtil.alpha(th.text, a), FontRenderer.Weight.SEMI);
         fonts.draw(batch, capturingKey ? "press any key..." : "rebind",
-                x + 12 * scale, ky + 22 * scale, 11 * scale,
+                x + 12 * us, ky + 22 * us, 11 * us,
                 ColorUtil.alpha(capturingKey ? th.accent : th.textDim, a), FontRenderer.Weight.REGULAR);
         String keyName = capturingKey ? "..." : keyName(config.clickGuiKey);
-        float kw = fonts.width(keyName, 13 * scale, FontRenderer.Weight.SEMI);
-        batch.rect(x + w - 24 * scale - kw - 20 * scale, ky + 9 * scale, kw + 20 * scale, 22 * scale,
-                6 * scale, ColorUtil.alpha(th.panelAlt, a));
-        fonts.draw(batch, keyName, x + w - 14 * scale - kw, ky + 14 * scale, 13 * scale,
+        float kw = fonts.width(keyName, 13 * us, FontRenderer.Weight.SEMI);
+        batch.rect(x + w - 24 * us - kw - 20 * us, ky + 9 * us, kw + 20 * us, 22 * us,
+                6 * us, ColorUtil.alpha(th.panelAlt, a));
+        fonts.draw(batch, keyName, x + w - 14 * us - kw, ky + 14 * us, 13 * us,
                 ColorUtil.alpha(th.accent, a), FontRenderer.Weight.SEMI);
 
         fonts.draw(batch, "HUD elements can be repositioned from the HUD page.",
-                x, ky + 56 * scale, 11 * scale, ColorUtil.alpha(th.textDim, a), FontRenderer.Weight.REGULAR);
-        fonts.draw(batch, "config: config/aquamarine2.json", x, ky + 74 * scale, 11 * scale,
+                x, ky + 56 * us, 11 * us, ColorUtil.alpha(th.textDim, a), FontRenderer.Weight.REGULAR);
+        fonts.draw(batch, "config: config/aquamarine2.json", x, ky + 74 * us, 11 * us,
                 ColorUtil.alpha(th.textDim, a), FontRenderer.Weight.REGULAR);
     }
 
     // ------------------------------------------------------------- controls
     private void toggle(float x, float y, boolean on, Theme th, float a) {
-        float w = 36 * scale, h = 18 * scale, r = h / 2;
+        float w = 36 * us, h = 18 * us, r = h / 2;
         batch.rect(x, y, w, h, r, ColorUtil.alpha(on ? th.accent : th.bg, a));
         batch.stroke(x, y, w, h, r, 1f, ColorUtil.alpha(on ? th.accent : th.border, a), 0, 0);
         float kx = on ? x + w - h + 2 : x + 2;
@@ -379,10 +393,10 @@ public final class ClickGuiScreen extends Screen {
     }
 
     private void button(float x, float y, float w, float h, String label, Theme th, float a, boolean hot) {
-        batch.rect(x, y, w, h, 8 * scale, ColorUtil.alpha(hot ? th.accent : th.panelAlt, a));
-        batch.stroke(x, y, w, h, 8 * scale, 1f, ColorUtil.alpha(th.border, a), 0, 0);
-        float tw = fonts.width(label, 12 * scale, FontRenderer.Weight.SEMI);
-        fonts.draw(batch, label, x + (w - tw) / 2, y + (h - 12 * scale) / 2 - 1, 12 * scale,
+        batch.rect(x, y, w, h, 8 * us, ColorUtil.alpha(hot ? th.accent : th.panelAlt, a));
+        batch.stroke(x, y, w, h, 8 * us, 1f, ColorUtil.alpha(th.border, a), 0, 0);
+        float tw = fonts.width(label, 12 * us, FontRenderer.Weight.SEMI);
+        fonts.draw(batch, label, x + (w - tw) / 2, y + (h - 12 * us) / 2 - 1, 12 * us,
                 ColorUtil.alpha(hot ? 0xFFFFFFFF : th.text, a), FontRenderer.Weight.SEMI);
     }
 
@@ -391,18 +405,18 @@ public final class ClickGuiScreen extends Screen {
     private void slider(float x, float y, float w, String label, float value, float min, float max,
                         Theme th, float a, FloatSink sink) {
         float trackW = w;
-        float tw = fonts.width(label, 12 * scale, FontRenderer.Weight.REGULAR);
-        fonts.draw(batch, label, x, y, 12 * scale, ColorUtil.alpha(th.text, a), FontRenderer.Weight.REGULAR);
+        float tw = fonts.width(label, 12 * us, FontRenderer.Weight.REGULAR);
+        fonts.draw(batch, label, x, y, 12 * us, ColorUtil.alpha(th.text, a), FontRenderer.Weight.REGULAR);
         String val = String.format("%.2f", value);
-        float vw = fonts.widthMono(val, 11 * scale, FontRenderer.Mono.REGULAR);
-        fonts.drawMono(batch, val, x + trackW - vw, y + 1, 11 * scale,
+        float vw = fonts.widthMono(val, 11 * us, FontRenderer.Mono.REGULAR);
+        fonts.drawMono(batch, val, x + trackW - vw, y + 1, 11 * us,
                 ColorUtil.alpha(th.accent, a), FontRenderer.Mono.REGULAR);
-        float ty = y + 20 * scale, th2 = 5 * scale;
+        float ty = y + 20 * us, th2 = 5 * us;
         batch.rect(x, ty, trackW, th2, th2 / 2, ColorUtil.alpha(th.bg, a));
         float t = (value - min) / (max - min);
         batch.rect(x, ty, trackW * t, th2, th2 / 2, ColorUtil.alpha(th.accent, a));
         float kx = x + trackW * t - th2;
-        batch.rect(kx, ty - 3 * scale, th2 * 2, th2 + 6 * scale, (th2 + 6 * scale) / 2,
+        batch.rect(kx, ty - 3 * us, th2 * 2, th2 + 6 * us, (th2 + 6 * us) / 2,
                 ColorUtil.alpha(0xFFFFFFFF, a));
     }
 
@@ -415,7 +429,7 @@ public final class ClickGuiScreen extends Screen {
         float time = System.currentTimeMillis() / 1000f;
 
         // panel resize chevron
-        if (page != Page.NONE && dist(mxf, myf, panelX + 14 * scale, panelY + 14 * scale) < 16 * scale) {
+        if (page != Page.NONE && dist(mxf, myf, panelX + 14 * us, panelY + 14 * us) < 16 * us) {
             resizing = true;
             dragDx = mxf - panelX;
             dragDy = myf - panelY;
@@ -424,7 +438,7 @@ public final class ClickGuiScreen extends Screen {
 
         // dock icons
         Page[] pages = {Page.HUD, Page.INTERFACE, Page.THEMES, Page.CLIENT};
-        float iconS = DOCK_ICON * scale, gap = DOCK_GAP * scale;
+        float iconS = DOCK_ICON * us, gap = DOCK_GAP * us;
         float totalW = pages.length * iconS + (pages.length - 1) * gap;
         float dx = (fbW - totalW) / 2f;
         for (Page p : pages) {
@@ -438,9 +452,9 @@ public final class ClickGuiScreen extends Screen {
             dx += iconS + gap;
         }
         // recenter / close
-        float cxR = (fbW + totalW) / 2f + 34 * scale;
+        float cxR = (fbW + totalW) / 2f + 34 * us;
         if (dist(mxf, myf, cxR, dockY + iconS / 2) < iconS * 0.4f) {
-            panelX = (fbW - panelW * scale) / 2f;
+            panelX = (fbW - panelW * us) / 2f;
             return true;
         }
         if (dist(mxf, myf, cxR + iconS * 0.8f, dockY + iconS / 2) < iconS * 0.4f) {
@@ -451,10 +465,10 @@ public final class ClickGuiScreen extends Screen {
         if (page == Page.NONE) return true;
 
         // panel close X
-        float pad = 18 * scale;
-        float bx = panelX + panelW * scale - pad - 16 * scale + 8 * scale;
-        float by = panelY + pad + 6 * scale;
-        if (dist(mxf, myf, bx, by) < 14 * scale) {
+        float pad = 18 * us;
+        float bx = panelX + panelW * us - pad - 16 * us + 8 * us;
+        float by = panelY + pad + 6 * us;
+        if (dist(mxf, myf, bx, by) < 14 * us) {
             close();
             return true;
         }
@@ -465,9 +479,9 @@ public final class ClickGuiScreen extends Screen {
 
     private void handlePageClick(float mxf, float myf) {
         Theme th = themes.current();
-        float pad = 18 * scale;
-        float x = panelX + pad, y = panelY + pad + 40 * scale;
-        float w = panelW * scale - pad * 2;
+        float pad = 18 * us;
+        float x = panelX + pad, y = panelY + pad + 40 * us;
+        float w = panelW * us - pad * 2;
 
         if (page == Page.HUD) {
             String[][] rows = {
@@ -475,11 +489,11 @@ public final class ClickGuiScreen extends Screen {
                     {"Info Corner", "info"}, {"Scoreboard", "scoreboard"},
                     {"Notifications", "notifications"}, {"Clock", "clock"}, {"Session", "session"},
             };
-            float rowH = 30 * scale;
-            float colW = (w - 14 * scale) / 2;
+            float rowH = 30 * us;
+            float colW = (w - 14 * us) / 2;
             for (int i = 0; i < rows.length; i++) {
                 int col = i / 4, row = i % 4;
-                float rx = x + col * (colW + 14 * scale);
+                float rx = x + col * (colW + 14 * us);
                 float ry = y + row * rowH;
                 if (inside(mxf, myf, rx, ry, colW, rowH - 6)) {
                     setHudElementEnabled(rows[i][1], !hudElementEnabled(rows[i][1]));
@@ -488,8 +502,8 @@ public final class ClickGuiScreen extends Screen {
                     return;
                 }
             }
-            float ey = y + 4 * rowH + 10 * scale;
-            if (inside(mxf, myf, x, ey, 150 * scale, 30 * scale)) {
+            float ey = y + 4 * rowH + 10 * us;
+            if (inside(mxf, myf, x, ey, 150 * us, 30 * us)) {
                 config.hudEditMode = !config.hudEditMode;
                 config.save();
                 draggingHud = false;
@@ -500,21 +514,23 @@ public final class ClickGuiScreen extends Screen {
             }
         } else if (page == Page.THEMES) {
             var list = themes.themes();
-            int cols = 6;
-            float cell = (w - (cols - 1) * 8 * scale) / cols;
-            int shown = Math.min(list.size(), 48);
+            int cols = 8;
+            float cell = (w - (cols - 1) * 8 * us) / cols;
+            float ch = panelH * us - pad * 2 - 40 * us;
+            int maxRows = Math.max(1, (int) ((ch - 92 * us) / cell));
+            int shown = Math.min(list.size(), cols * maxRows);
             for (int i = 0; i < shown; i++) {
                 int col = i % cols, row = i / cols;
                 float cx = x + col * cell, cy = y + row * cell;
-                if (inside(mxf, myf, cx, cy, cell - 8 * scale, cell - 8 * scale)) {
+                if (inside(mxf, myf, cx, cy, cell - 8 * us, cell - 8 * us)) {
                     themes.select(i);
                     hud.notify("Theme", list.get(i).name, 1);
                     return;
                 }
             }
         } else if (page == Page.CLIENT) {
-            float ky = y + 60 * scale;
-            if (inside(mxf, myf, x, ky, w, 40 * scale)) {
+            float ky = y + 60 * us;
+            if (inside(mxf, myf, x, ky, w, 40 * us)) {
                 capturingKey = true;
             }
         }
@@ -613,7 +629,7 @@ public final class ClickGuiScreen extends Screen {
             if (!e.enabled) continue;
             float ex = e.fx * fbW, ey = e.fy * fbH;
             float[] sz = elementSize(e.id);
-            if (inside(mxf, myf, ex - 8, ey - 8, sz[0] * scale + 16, sz[1] * scale + 16)) return e;
+            if (inside(mxf, myf, ex - 8, ey - 8, sz[0] + 16, sz[1] + 16)) return e;
         }
         return null;
     }

@@ -33,6 +33,7 @@ public final class HudManager {
     private long sessionStart = System.currentTimeMillis();
     private final List<Notice> queue = new ArrayList<>();
     private long lastNotify = -10_000;
+    private boolean elementErrorLogged;
 
     public HudManager(Config config) {
         this.config = config;
@@ -67,11 +68,22 @@ public final class HudManager {
         }
         for (HudElement e : elements) {
             if (e.enabled && e.visible(config)) {
-                e.render(batch, fonts, theme, fbW, fbH, time, this);
+                try {
+                    e.render(batch, fonts, theme, fbW, fbH, time, this);
+                } catch (Throwable t) {
+                    if (!elementErrorLogged) {
+                        elementErrorLogged = true;
+                        System.err.println("[aquamarine2] HUD element '" + e.id + "' failed:");
+                        t.printStackTrace();
+                    }
+                }
             }
         }
         for (HudElement e : elements) {
-            e.saveConfig(config);
+            try {
+                e.saveConfig(config);
+            } catch (Throwable ignored) {
+            }
         }
     }
 

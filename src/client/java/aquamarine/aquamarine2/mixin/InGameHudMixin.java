@@ -22,6 +22,8 @@ public abstract class InGameHudMixin {
     private static final GLState aquamarine$state = new GLState();
     @Unique
     private static ShapeBatch aquamarine$batch;
+    @Unique
+    private static boolean aquamarine$logged;
 
     @Inject(method = "render(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
             at = @At("TAIL"))
@@ -53,13 +55,21 @@ public abstract class InGameHudMixin {
             mod.hud().render(aquamarine$batch, mod.fonts(), mod.themes().current(), w, h, time);
             aquamarine$batch.end();
         } catch (Throwable t) {
-            // never break the vanilla HUD because of our render
+            if (!aquamarine$logged) {
+                aquamarine$logged = true;
+                System.err.println("[aquamarine2] HUD render failed:");
+                t.printStackTrace();
+            }
         } finally {
             if (haveState) {
                 try {
                     aquamarine$state.restore();
                 } catch (Throwable ignored) {
                 }
+            }
+            try {
+                if (aquamarine$batch != null) aquamarine$batch.end();
+            } catch (Throwable ignored) {
             }
         }
     }

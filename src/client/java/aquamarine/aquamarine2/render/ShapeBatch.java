@@ -200,21 +200,22 @@ public final class ShapeBatch {
             float dx = xs[i] - cx, dy = ys[i] - cy;
             float px = cx + dx * cos - dy * sin;
             float py = cy + dx * sin + dy * cos;
-            putVert(px, py, c1, w, h, r, type, strokeW, waveAmp, wavePhase, c2, us[i], vs[i]);
+            putVert(px, py, c1, w, h, r, type, strokeW, waveAmp, wavePhase, rot, c2, cx, cy, us[i], vs[i]);
         }
         quadCount++;
     }
 
     private void putVert(float x, float y, int c1,
                          float w, float h, float r, int type,
-                         float strokeW, float waveAmp, float wavePhase, int c2,
-                         float u, float v) {
+                         float strokeW, float waveAmp, float wavePhase, float rot, int c2,
+                         float centerX, float centerY, float u, float v) {
         verts.put(x).put(y);
         verts.put(ColorUtil.r(c1)).put(ColorUtil.g(c1)).put(ColorUtil.b(c1)).put(ColorUtil.a(c1));
         verts.put(w).put(h).put(r).put(type);
-        verts.put(strokeW).put(waveAmp).put(wavePhase).put(0f);
+        verts.put(strokeW).put(waveAmp).put(wavePhase).put(rot);
         verts.put(ColorUtil.r(c2)).put(ColorUtil.g(c2)).put(ColorUtil.b(c2)).put(ColorUtil.a(c2));
-        verts.put(u).put(v).put(u).put(v); // u1/v1 unused per-vertex; shader uses uv pair
+        // uv + shape centre in px — the SDF evaluates around vCenter (aUv.zw)
+        verts.put(u).put(v).put(centerX).put(centerY);
     }
 
     /** Solid / gradient rounded rect. */
@@ -245,7 +246,7 @@ public final class ShapeBatch {
     public void shadow(float x, float y, float w, float h, float r, float spread, int color) {
         texture(defaultTex);
         pushQuad(x - spread, y - spread, w + spread * 2, h + spread * 2, 0f, r + spread,
-                T_SHADOW, color, color, 0, 0, 0, 0, 0, 1, 1);
+                T_SHADOW, color, color, spread, 0, 0, 0, 0, 1, 1);
     }
 
     /** Textured rect in UV space of the currently bound texture. */

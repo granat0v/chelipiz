@@ -135,8 +135,9 @@ public final class Blur {
             int fbo = (i == 0) ? upFbo[0] : upFbo[i];
             int sw = srcW, sh = srcH;
             GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);
-            int dw = Math.max(1, (i == 0 ? capW : capW) >> (i == 0 ? 1 : i));
-            int dh = Math.max(1, (i == 0 ? capH : capH) >> (i == 0 ? 1 : i));
+            // level i texture is cap >> (i + 1) — viewport must match the attachment
+            int dw = Math.max(1, capW >> (i + 1));
+            int dh = Math.max(1, capH >> (i + 1));
             GL11.glViewport(0, 0, dw, dh);
             up.use();
             up.setInt("uTex", 0);
