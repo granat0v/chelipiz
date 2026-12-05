@@ -6,7 +6,6 @@ import aquamarine.aquamarine2.client.gui.ClickGuiScreen;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.render.ClientPipelines;
-import aquamarine.aquamarine2.client.render.FullScreenAq;
 import aquamarine.aquamarine2.client.theme.ThemeManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -30,9 +29,6 @@ public class Aquamarine2Client implements ClientModInitializer {
     public void onInitializeClient() {
         FontManagerAq.init();
         Config.load();
-
-        // Build the fullscreen quad once the device exists.
-        FullScreenAq.init();
 
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
         openGuiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
