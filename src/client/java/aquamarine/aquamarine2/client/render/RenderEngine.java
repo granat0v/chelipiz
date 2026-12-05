@@ -11,10 +11,12 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.texture.GlTexture;
 import net.minecraft.client.util.Window;
 import org.lwjgl.opengl.GL11C;
+import org.lwjgl.opengl.GL12C;
 import org.lwjgl.opengl.GL13C;
 import org.lwjgl.opengl.GL14C;
 import org.lwjgl.opengl.GL15C;
 import org.lwjgl.opengl.GL20C;
+import org.lwjgl.opengl.GL21C;
 import org.lwjgl.opengl.GL30C;
 import org.lwjgl.opengl.GL33C;
 import org.lwjgl.system.MemoryStack;
@@ -83,6 +85,7 @@ public final class RenderEngine implements AutoCloseable {
 
     // Saved OpenGL state snapshot
     private int prevReadFbo, prevDrawFbo, prevProgram, prevVao, prevArrayBuf, prevElemBuf;
+    private int prevPixelUnpackBuf, prevUnpackAlign, prevUnpackRowLen, prevUnpackSkipPixels, prevUnpackSkipRows;
     private int prevActiveTex, prevTex0, prevTex1, prevSampler0, prevSampler1;
     private final int[] prevViewport = new int[4];
     private final int[] prevScissorBox = new int[4];
@@ -134,8 +137,17 @@ public final class RenderEngine implements AutoCloseable {
 
         targetFbo = GL30C.glGenFramebuffers();
 
-        // Shared Quad Index Buffer (0,1,2, 2,3,0)
+        // SDF VAO, VBO & Shared Quad Index Buffer (0,1,2, 2,3,0)
+        // Bind sdfVao BEFORE binding GL_ELEMENT_ARRAY_BUFFER so OpenGL 3.3 Core Profile never sees VAO 0
+        sdfBuffer = MemoryUtil.memAllocFloat(MAX_QUADS * 4 * SDF_STRIDE_FLOATS);
+        sdfVao = GL30C.glGenVertexArrays();
+        sdfVbo = GL15C.glGenBuffers();
         sharedEbo = GL15C.glGenBuffers();
+
+        GL30C.glBindVertexArray(sdfVao);
+        GL15C.glBindBuffer(GL15C.GL_ARRAY_BUFFER, sdfVbo);
+        GL15C.glBufferData(GL15C.GL_ARRAY_BUFFER, (long) sdfBuffer.capacity() * Float.BYTES, GL15C.GL_STREAM_DRAW);
+
         IntBuffer indices = MemoryUtil.memAllocInt(MAX_QUADS * 6);
         for (int i = 0; i < MAX_QUADS; i++) {
             int base = i * 4;
@@ -145,17 +157,7 @@ public final class RenderEngine implements AutoCloseable {
         indices.flip();
         GL15C.glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, sharedEbo);
         GL15C.glBufferData(GL15C.GL_ELEMENT_ARRAY_BUFFER, indices, GL15C.GL_STATIC_DRAW);
-        GL15C.glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, 0);
         MemoryUtil.memFree(indices);
-
-        // SDF VAO & VBO
-        sdfBuffer = MemoryUtil.memAllocFloat(MAX_QUADS * 4 * SDF_STRIDE_FLOATS);
-        sdfVao = GL30C.glGenVertexArrays();
-        sdfVbo = GL15C.glGenBuffers();
-        GL30C.glBindVertexArray(sdfVao);
-        GL15C.glBindBuffer(GL15C.GL_ARRAY_BUFFER, sdfVbo);
-        GL15C.glBufferData(GL15C.GL_ARRAY_BUFFER, (long) sdfBuffer.capacity() * Float.BYTES, GL15C.GL_STREAM_DRAW);
-        GL15C.glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, sharedEbo);
 
         int sdfBytes = SDF_STRIDE_FLOATS * Float.BYTES;
         GL20C.glEnableVertexAttribArray(0);
@@ -244,6 +246,13 @@ public final class RenderEngine implements AutoCloseable {
         timeSeconds = (nowNano - startNano) * 1.0e-9f;
 
         saveGlState();
+
+        // Ensure Blaze3D 1.21.11 PBO / pixel-store unpack state cannot corrupt our glTexImage2D uploads
+        GL15C.glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, 0);
+        GL11C.glPixelStorei(GL12C.GL_UNPACK_ROW_LENGTH, 0);
+        GL11C.glPixelStorei(GL12C.GL_UNPACK_SKIP_PIXELS, 0);
+        GL11C.glPixelStorei(GL12C.GL_UNPACK_SKIP_ROWS, 0);
+
         initIfNeeded();
 
         // Ensure OpenGL 3.3 sampler objects do not override our GL_LINEAR texture parameters
@@ -300,7 +309,12 @@ public final class RenderEngine implements AutoCloseable {
         prevProgram = GL11C.glGetInteger(GL20C.GL_CURRENT_PROGRAM);
         prevVao = GL11C.glGetInteger(GL30C.GL_VERTEX_ARRAY_BINDING);
         prevArrayBuf = GL11C.glGetInteger(GL15C.GL_ARRAY_BUFFER_BINDING);
-        prevElemBuf = GL11C.glGetInteger(GL15C.GL_ELEMENT_ARRAY_BUFFER_BINDING);
+        prevElemBuf = prevVao != 0 ? GL11C.glGetInteger(GL15C.GL_ELEMENT_ARRAY_BUFFER_BINDING) : 0;
+        prevPixelUnpackBuf = GL11C.glGetInteger(GL21C.GL_PIXEL_UNPACK_BUFFER_BINDING);
+        prevUnpackAlign = GL11C.glGetInteger(GL11C.GL_UNPACK_ALIGNMENT);
+        prevUnpackRowLen = GL11C.glGetInteger(GL12C.GL_UNPACK_ROW_LENGTH);
+        prevUnpackSkipPixels = GL11C.glGetInteger(GL12C.GL_UNPACK_SKIP_PIXELS);
+        prevUnpackSkipRows = GL11C.glGetInteger(GL12C.GL_UNPACK_SKIP_ROWS);
         prevActiveTex = GL11C.glGetInteger(GL13C.GL_ACTIVE_TEXTURE);
 
         GL13C.glActiveTexture(GL13C.GL_TEXTURE0);
@@ -349,9 +363,18 @@ public final class RenderEngine implements AutoCloseable {
 
         GlStateManager._glBindVertexArray(prevVao);
         GlStateManager._glBindBuffer(GL15C.GL_ARRAY_BUFFER, prevArrayBuf);
-        GlStateManager._glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, prevElemBuf);
+        if (prevVao != 0) {
+            GlStateManager._glBindBuffer(GL15C.GL_ELEMENT_ARRAY_BUFFER, prevElemBuf);
+        }
+        GlStateManager._glBindBuffer(GL21C.GL_PIXEL_UNPACK_BUFFER, prevPixelUnpackBuf);
+        GlStateManager._pixelStore(GL11C.GL_UNPACK_ALIGNMENT, prevUnpackAlign);
+        GlStateManager._pixelStore(GL12C.GL_UNPACK_ROW_LENGTH, prevUnpackRowLen);
+        GlStateManager._pixelStore(GL12C.GL_UNPACK_SKIP_PIXELS, prevUnpackSkipPixels);
+        GlStateManager._pixelStore(GL12C.GL_UNPACK_SKIP_ROWS, prevUnpackSkipRows);
         GlStateManager._glUseProgram(prevProgram);
 
+        GlStateManager._glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, prevReadFbo);
+        GlStateManager._glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, prevDrawFbo);
         GL30C.glBindFramebuffer(GL30C.GL_READ_FRAMEBUFFER, prevReadFbo);
         GL30C.glBindFramebuffer(GL30C.GL_DRAW_FRAMEBUFFER, prevDrawFbo);
 

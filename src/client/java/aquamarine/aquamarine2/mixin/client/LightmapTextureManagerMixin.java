@@ -10,8 +10,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LightmapTextureManager.class)
 public abstract class LightmapTextureManagerMixin {
-    @Inject(method = "getBrightness", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getBrightness(Lnet/minecraft/world/dimension/DimensionType;I)F", at = @At("HEAD"), cancellable = true)
     private static void aquamarine$onGetBrightness(DimensionType type, int lightLevel, CallbackInfoReturnable<Float> cir) {
+        if (Aquamarine2Client.INSTANCE != null && Aquamarine2Client.INSTANCE.modules().fullbright.isGammaBoostActive()) {
+            cir.setReturnValue(1.0f);
+        }
+    }
+
+    @Inject(method = "getBrightness(FI)F", at = @At("HEAD"), cancellable = true)
+    private static void aquamarine$onGetBrightnessAmbient(float ambientLight, int lightLevel, CallbackInfoReturnable<Float> cir) {
         if (Aquamarine2Client.INSTANCE != null && Aquamarine2Client.INSTANCE.modules().fullbright.isGammaBoostActive()) {
             cir.setReturnValue(1.0f);
         }
