@@ -1,9 +1,16 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "aquamarine.aquamarine2.mixin.client",
+  "package": "aquamarine.aquamarine2.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "GameRendererMixin",
+    "InGameHudMixin",
+    "LightmapTextureManagerMixin",
+    "MinecraftClientMixin",
+    "MouseMixin",
+    "RenderSystemMixin",
+    "ShaderLoaderMixin"
   ],
   "injectors": {
     "defaultRequire": 1
