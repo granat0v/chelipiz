@@ -10,7 +10,6 @@ import aquamarine.aquamarine2.client.theme.ThemeManager;
 import aquamarine.aquamarine2.client.theme.ThemeSettings;
 import aquamarine.aquamarine2.client.util.Color;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.scoreboard.ScoreboardEntry;
@@ -19,12 +18,18 @@ import net.minecraft.scoreboard.Team;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * Custom shader-rendered Scoreboard sidebar replacing vanilla's blocky sidebar.
  */
 public final class ScoreboardModule extends HudElement {
+
+    private static final Comparator<ScoreboardEntry> ENTRY_COMPARATOR = Comparator
+            .comparingInt(ScoreboardEntry::value)
+            .reversed()
+            .thenComparing(ScoreboardEntry::owner, String.CASE_INSENSITIVE_ORDER);
 
     public final BooleanSetting showNumbers = new BooleanSetting("Show Scores", false);
     public final BooleanSetting hideVanilla = new BooleanSetting("Replace Vanilla", true);
@@ -65,7 +70,7 @@ public final class ScoreboardModule extends HudElement {
 
         List<ScoreboardEntry> entries = sb.getScoreboardEntries(obj).stream()
                 .filter(e -> !e.hidden())
-                .sorted(InGameHud.SCOREBOARD_ENTRY_COMPARATOR)
+                .sorted(ENTRY_COMPARATOR)
                 .limit(15)
                 .toList();
 
