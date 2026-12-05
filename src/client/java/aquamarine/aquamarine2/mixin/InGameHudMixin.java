@@ -31,19 +31,21 @@ public abstract class InGameHudMixin {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null && client.world == null) return;
 
-        mod.ensureFonts();
-
-        // finish MC's buffered geometry so our GL pass sees a complete frame
+        boolean haveState = false;
         try {
-            client.getBufferBuilders().getEntityVertexConsumers().draw();
-        } catch (Throwable ignored) {
-        }
+            mod.ensureFonts();
 
-        int w = client.getWindow().getFramebufferWidth();
-        int h = client.getWindow().getFramebufferHeight();
+            // finish MC's buffered geometry so our GL pass sees a complete frame
+            try {
+                client.getBufferBuilders().getEntityVertexConsumers().draw();
+            } catch (Throwable ignored) {
+            }
 
-        aquamarine$state.save();
-        try {
+            int w = client.getWindow().getFramebufferWidth();
+            int h = client.getWindow().getFramebufferHeight();
+
+            aquamarine$state.save();
+            haveState = true;
             if (aquamarine$batch == null) aquamarine$batch = new ShapeBatch();
             aquamarine$batch.begin(w, h);
             long now = System.currentTimeMillis();
@@ -53,7 +55,12 @@ public abstract class InGameHudMixin {
         } catch (Throwable t) {
             // never break the vanilla HUD because of our render
         } finally {
-            aquamarine$state.restore();
+            if (haveState) {
+                try {
+                    aquamarine$state.restore();
+                } catch (Throwable ignored) {
+                }
+            }
         }
     }
 

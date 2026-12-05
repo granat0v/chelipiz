@@ -142,4 +142,5 @@ public final class GL30 {
     public static void glBindVertexArray(int array) {}
     public static void glDrawArraysInstanced(int mode, int first, int count, int instancecount) {}
     public static void glDrawElementsInstanced(int mode, int count, int type, long indices, int instancecount) {}
+    public static final int GL_VERTEX_ARRAY_BINDING = 0x85B5;
 }

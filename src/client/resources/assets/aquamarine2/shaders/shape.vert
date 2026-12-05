@@ -1,11 +1,11 @@
 #version 150
 
-in vec2 aPos;
-in vec4 aColor;
-in vec4 aData;   // w, h, radius, type
-in vec4 aMeta;   // strokeW, waveAmp, wavePhase, rot
-in vec4 aColor2;
-in vec4 aUv;     // uv.xy = tex uv, uv.zw = shape centre (px)
+layout(location = 0) in vec2 aPos;
+layout(location = 1) in vec4 aColor;
+layout(location = 2) in vec4 aData;   // w, h, radius, type
+layout(location = 3) in vec4 aMeta;   // strokeW, waveAmp, wavePhase, rot
+layout(location = 4) in vec4 aColor2;
+layout(location = 5) in vec4 aUv;     // uv.xy = tex uv, uv.zw = shape centre (px)
 
 uniform vec2 uViewport;
 

@@ -157,7 +157,9 @@ public final class ShapeBatch {
 
     private void grow() {
         flush();
-        // re-upload index buffer for the larger capacity
+        // re-upload index buffer for the larger capacity (bind OUR vao first so
+        // the element-buffer binding stays attached to it, not the default vao)
+        GL30.glBindVertexArray(vao);
         GL15.glBindBuffer(GL15.GL_ELEMENT_ARRAY_BUFFER, ebo);
         IntBuffer idx = org.lwjgl.BufferUtils.createIntBuffer(capacityQuads * 2 * INDS_PER_QUAD);
         for (int q = 0; q < capacityQuads * 2; q++) {
@@ -170,6 +172,7 @@ public final class ShapeBatch {
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, (long) capacityQuads * VERTS_PER_QUAD * FLOATS_PER_VERT * 4,
                 GL15.GL_DYNAMIC_DRAW);
+        GL30.glBindVertexArray(0);
     }
 
     // ---------------------------------------------------------------- shapes

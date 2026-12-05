@@ -131,7 +131,7 @@ public final class FontRenderer {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
         int[] px = img.getRGB(0, 0, ATLAS, ATLAS, null, 0, ATLAS);
-        ByteBuffer buf = ByteBuffer.allocate(px.length * 4);
+        ByteBuffer buf = org.lwjgl.BufferUtils.createByteBuffer(px.length * 4);
         for (int p : px) {
             buf.put((byte) ((p >> 16) & 0xFF));
             buf.put((byte) ((p >> 8) & 0xFF));

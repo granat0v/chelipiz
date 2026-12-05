@@ -212,4 +212,5 @@ public final class GL13 {
     public static void glLoadTransposeMatrixf(java.nio.FloatBuffer m) {}
     public static void glTransposeMatrixf(java.nio.FloatBuffer m) {}
     public static void glMultTransposeMatrixf(java.nio.FloatBuffer m) {}
+    public static final int GL_ACTIVE_TEXTURE = 0x84E0;
 }

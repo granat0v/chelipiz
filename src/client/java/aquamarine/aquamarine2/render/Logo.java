@@ -25,7 +25,7 @@ public final class Logo {
             width = img.getWidth();
             height = img.getHeight();
             int[] px = img.getRGB(0, 0, width, height, null, 0, width);
-            ByteBuffer buf = ByteBuffer.allocate(px.length * 4);
+            ByteBuffer buf = org.lwjgl.BufferUtils.createByteBuffer(px.length * 4);
             for (int p : px) {
                 int a = (p >>> 24) & 0xFF;
                 buf.put((byte) 0xFF).put((byte) 0xFF).put((byte) 0xFF).put((byte) a);
