@@ -4,11 +4,12 @@
   "package": "aquamarine.aquamarine2.mixin.client",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "FramebufferMixin",
+    "InGameHudMixin",
+    "SimpleOptionMixin",
+    "ClientWorldPropertiesMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "overwrites": {
-    "requireAnnotations": true
   }
 }
