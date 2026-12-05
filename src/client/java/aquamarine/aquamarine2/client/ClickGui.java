@@ -16,6 +16,7 @@ public final class ClickGui extends Screen {
     private long lastTime = System.nanoTime();
     private boolean resizing;
     private String slider;
+    private net.minecraft.client.texture.TextureSetup backdrop;
     private int sliderX, sliderW;
     private record Hit(int x,int y,int w,int h,Runnable action) {
         boolean contains(double mx,double my) { return mx>=x && mx<x+w && my>=y && my<y+h; }
@@ -23,7 +24,7 @@ public final class ClickGui extends Screen {
     public ClickGui() { super(Text.literal("Aquamarine")); }
     @Override public boolean shouldPause() { return false; }
     @Override public void renderBackground(DrawContext c,int mx,int my,float delta) {
-        if (ClientConfig.INSTANCE.blur) this.applyBlur(c);
+        backdrop = ClientConfig.INSTANCE.blur ? Backdrop.capture() : null;
     }
     private void layout() {
         float s=ClientConfig.INSTANCE.scale;
@@ -40,6 +41,7 @@ public final class ClickGui extends Screen {
         pageMotion *= (float)Math.exp(-dt*14);
         ClientConfig s=ClientConfig.INSTANCE; hits.clear();
         Ui.shadow(c,x,y,w,h,12);
+        GpuUi.backdrop(c,x,y,w,h,12,backdrop);
         Ui.round(c,x,y,w,h,12,Ui.alpha(0x12191b,Math.round(255*s.opacity*open)));
         Ui.round(c,x,y,w,35,12,Ui.alpha(0x0b1012,Math.round(210*open)));
         Ui.rect(c,x,y+20,w,15,Ui.alpha(0x0b1012,Math.round(210*open)));

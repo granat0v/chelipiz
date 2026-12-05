@@ -13,6 +13,7 @@ import org.lwjgl.glfw.GLFW;
 public class Aquamarine2Client implements ClientModInitializer {
     @Override public void onInitializeClient() {
         GpuUi.init();
+        Backdrop.init();
         ClientConfig.load();
         KeyBinding key = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.aquamarine2.menu", GLFW.GLFW_KEY_RIGHT_SHIFT, KeyBinding.Category.create(Identifier.of("aquamarine2", "general"))));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -22,6 +23,6 @@ public class Aquamarine2Client implements ClientModInitializer {
             }
         });
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.of("aquamarine2", "hud"), (context, tickCounter) -> Hud.draw(context));
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ClientConfig.INSTANCE.save());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> { ClientConfig.INSTANCE.save(); FontAtlas.close(); Backdrop.close(); });
     }
 }
