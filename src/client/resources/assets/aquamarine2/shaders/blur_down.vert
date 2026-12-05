@@ -1,6 +1,7 @@
 #version 150
+#extension GL_ARB_explicit_attrib_location : enable
 
-in vec2 aPos;   // NDC quad
+layout(location = 0) in vec2 aPos;   // NDC quad
 out vec2 vUv;
 
 void main() {

@@ -125,28 +125,32 @@ public final class ClickGuiScreen extends Screen {
         this.mouseGuiX = mouseX;
         this.mouseGuiY = mouseY;
 
-        batch.begin(fbW, fbH);
-        if (themes.current().blur) {
-            try {
-                blur.captureAndBlur(fbW, fbH);
-                blur.draw(batch, 0, 0, fbW, fbH, ColorUtil.withAlpha(themes.current().bg, 215));
-            } catch (Throwable t) {
+        try {
+            batch.begin(fbW, fbH);
+            if (themes.current().blur) {
+                try {
+                    blur.captureAndBlur(fbW, fbH);
+                    blur.draw(batch, 0, 0, fbW, fbH, ColorUtil.withAlpha(themes.current().bg, 215));
+                } catch (Throwable t) {
+                    batch.rect(0, 0, fbW, fbH, 0, ColorUtil.withAlpha(themes.current().bg, 215));
+                }
+            } else {
                 batch.rect(0, 0, fbW, fbH, 0, ColorUtil.withAlpha(themes.current().bg, 215));
             }
-        } else {
-            batch.rect(0, 0, fbW, fbH, 0, ColorUtil.withAlpha(themes.current().bg, 215));
+
+            Theme th = themes.current();
+            float time = System.currentTimeMillis() / 1000f;
+
+            drawDock(th, time);
+            if (page != Page.NONE) drawPanel(th, time);
+
+            // HUD elements on top (essential while dragging in edit mode)
+            hud.render(batch, fonts, th, fbW, fbH, time);
+
+            batch.end();
+        } catch (Throwable t) {
+            // never crash the game because of our GUI render
         }
-
-        Theme th = themes.current();
-        float time = System.currentTimeMillis() / 1000f;
-
-        drawDock(th, time);
-        if (page != Page.NONE) drawPanel(th, time);
-
-        // HUD elements on top (essential while dragging in edit mode)
-        hud.render(batch, fonts, th, fbW, fbH, time);
-
-        batch.end();
     }
 
     private void drawDock(Theme th, float time) {

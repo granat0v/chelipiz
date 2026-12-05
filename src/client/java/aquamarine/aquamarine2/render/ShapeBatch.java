@@ -110,6 +110,7 @@ public final class ShapeBatch {
         fbH = height;
         inFrame = true;
         quadCount = 0;
+        if (verts != null) verts.clear();
         currentTex = -1;
         scissorDepth = 0;
         GL11.glEnable(GL11.GL_BLEND);
