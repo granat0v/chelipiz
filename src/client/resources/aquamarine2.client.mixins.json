@@ -4,6 +4,21 @@
   "package": "aquamarine.aquamarine2.mixin.client",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "CameraMixin",
+    "ClientPlayNetworkHandlerMixin",
+    "ClientPlayerInteractionManagerMixin",
+    "ClientWorldPropertiesMixin",
+    "EntityMixin",
+    "GameRendererMixin",
+    "GlTextureAccessor",
+    "HeldItemRendererMixin",
+    "InGameHudMixin",
+    "InGameOverlayRendererMixin",
+    "KeyboardMixin",
+    "LightmapTextureManagerMixin",
+    "MinecraftClientAccessor",
+    "MinecraftClientMixin",
+    "MouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

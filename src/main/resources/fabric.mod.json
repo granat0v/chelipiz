@@ -2,9 +2,11 @@
   "schemaVersion": 1,
   "id": "aquamarine2",
   "version": "${version}",
-  "name": "aquamarine2",
-  "description": "",
-  "authors": [],
+  "name": "Aquamarine",
+  "description": "Aquamarine — клиент для Minecraft 1.21.11 с собственным шейдерным рендером, ClickGUI, темами и настраиваемым HUD.",
+  "authors": [
+    "Aquamarine"
+  ],
   "contact": {},
   "license": "All-Rights-Reserved",
   "icon": "assets/aquamarine2/icon.png",
