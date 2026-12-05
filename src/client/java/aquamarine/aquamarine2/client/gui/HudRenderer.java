@@ -6,6 +6,7 @@ import aquamarine.aquamarine2.client.gui.theme.Theme;
 import aquamarine.aquamarine2.client.gui.theme.ThemeManager;
 import aquamarine.aquamarine2.client.modules.hud.HudElement;
 import aquamarine.aquamarine2.client.modules.misc.InterfaceModule;
+import aquamarine.aquamarine2.client.render.Fonts;
 import aquamarine.aquamarine2.client.render.Renderer2D;
 import aquamarine.aquamarine2.client.util.Color;
 import net.minecraft.client.MinecraftClient;
@@ -39,6 +40,8 @@ public class HudRenderer {
     }
 
     public void render(MinecraftClient mc) {
+        if (!Fonts.isReady()) return; // atlas not baked yet (or failed to load)
+
         InterfaceModule im = InterfaceModule.get();
         if (im != null && im.hideHudInGui.value && mc.currentScreen instanceof ClickGui) {
             return;

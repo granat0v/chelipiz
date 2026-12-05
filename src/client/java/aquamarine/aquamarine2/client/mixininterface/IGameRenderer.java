@@ -1,4 +1,4 @@
-package aquamarine.aquamarine2.client.mixin;
+package aquamarine.aquamarine2.client.mixininterface;
 
 import net.minecraft.client.render.GameRenderer;
 

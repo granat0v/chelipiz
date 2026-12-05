@@ -1,5 +1,6 @@
 package aquamarine.aquamarine2.client.mixin;
 
+import aquamarine.aquamarine2.client.mixininterface.IGameRenderer;
 import aquamarine.aquamarine2.client.modules.render.NoHurtCam;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.render.GuiRenderer;

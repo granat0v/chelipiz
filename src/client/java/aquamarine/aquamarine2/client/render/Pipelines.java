@@ -139,16 +139,15 @@ public abstract class Pipelines {
         UI_SDF, UI_WAVES, UI_FONT, UI_TEX, UI_FLAT, BLUR_DOWN, BLUR_UP, BLUR_PASSTHROUGH
     );
 
-    private static boolean precompiled;
-
-    /** Precompiles all UI pipelines (safe to call repeatedly; retries until the device is ready). */
+    /** Precompiles all UI pipelines (called by ShaderLoaderMixin at startup and on resource reloads). */
     public static void precompile() {
-        if (precompiled) return;
-
         com.mojang.blaze3d.systems.GpuDevice device = com.mojang.blaze3d.systems.RenderSystem.getDevice();
         if (device == null) return;
 
-        net.minecraft.resource.ResourceManager resources = net.minecraft.client.MinecraftClient.getInstance().getResourceManager();
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (mc == null) return;
+
+        net.minecraft.resource.ResourceManager resources = mc.getResourceManager();
         if (resources == null) return;
 
         for (RenderPipeline pipeline : PIPELINES) {
@@ -161,8 +160,6 @@ public abstract class Pipelines {
                 }
             });
         }
-
-        precompiled = true;
     }
 
     private static RenderPipeline add(RenderPipeline pipeline) {

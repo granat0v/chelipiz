@@ -225,6 +225,8 @@ public class ClickGui extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        if (!Fonts.isReady()) return; // atlas not baked yet (or failed to load)
+
         Widgets.mouseX = mouseX;
         Widgets.mouseY = mouseY;
 
