@@ -1,0 +1,74 @@
+package net.minecraft.world.gen.noise;
+
+import net.minecraft.registry.RegistryEntryLookup;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.noise.DoublePerlinNoiseSampler;
+import net.minecraft.util.math.random.RandomSplitter;
+
+public class NoiseParametersKeys {
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> TEMPERATURE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> VEGETATION;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> CONTINENTALNESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> EROSION;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> TEMPERATURE_LARGE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> VEGETATION_LARGE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> CONTINENTALNESS_LARGE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> EROSION_LARGE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> RIDGE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> OFFSET;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> AQUIFER_BARRIER;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> AQUIFER_FLUID_LEVEL_FLOODEDNESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> AQUIFER_LAVA;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> AQUIFER_FLUID_LEVEL_SPREAD;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> PILLAR;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> PILLAR_RARENESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> PILLAR_THICKNESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_2D;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_2D_ELEVATION;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_2D_MODULATOR;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_2D_THICKNESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_3D_1;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_3D_2;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_3D_RARITY;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_3D_THICKNESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_ROUGHNESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SPAGHETTI_ROUGHNESS_MODULATOR;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> CAVE_ENTRANCE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> CAVE_LAYER;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> CAVE_CHEESE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ORE_VEININESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ORE_VEIN_A;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ORE_VEIN_B;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ORE_GAP;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> NOODLE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> NOODLE_THICKNESS;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> NOODLE_RIDGE_A;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> NOODLE_RIDGE_B;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> JAGGED;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SURFACE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SURFACE_SECONDARY;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> CLAY_BANDS_OFFSET;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> BADLANDS_PILLAR;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> BADLANDS_PILLAR_ROOF;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> BADLANDS_SURFACE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ICEBERG_PILLAR;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ICEBERG_PILLAR_ROOF;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ICEBERG_SURFACE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SURFACE_SWAMP;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> CALCITE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> GRAVEL;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> POWDER_SNOW;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> PACKED_ICE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> ICE;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> SOUL_SAND_LAYER;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> GRAVEL_LAYER;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> PATCH;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> NETHERRACK;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> NETHER_WART;
+	public static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> NETHER_STATE_SELECTOR;
+	private static RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> of(String id) { throw new UnsupportedOperationException(); }
+	public static DoublePerlinNoiseSampler createNoiseSampler(RegistryEntryLookup<DoublePerlinNoiseSampler.NoiseParameters> noiseParametersLookup, RandomSplitter splitter, RegistryKey<DoublePerlinNoiseSampler.NoiseParameters> key) { throw new UnsupportedOperationException(); }
+}

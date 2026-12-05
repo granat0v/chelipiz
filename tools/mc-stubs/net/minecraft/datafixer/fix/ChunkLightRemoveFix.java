@@ -1,0 +1,15 @@
+package net.minecraft.datafixer.fix;
+
+import com.mojang.datafixers.DSL;
+import com.mojang.datafixers.DataFix;
+import com.mojang.datafixers.OpticFinder;
+import com.mojang.datafixers.TypeRewriteRule;
+import com.mojang.datafixers.schemas.Schema;
+import com.mojang.datafixers.types.Type;
+import net.minecraft.datafixer.TypeReferences;
+
+public class ChunkLightRemoveFix extends DataFix {
+	public ChunkLightRemoveFix(Schema schema, boolean changesType) { throw new UnsupportedOperationException(); }
+	protected TypeRewriteRule makeRule() { throw new UnsupportedOperationException(); }
+	public ChunkLightRemoveFix() {}
+}

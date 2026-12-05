@@ -1,0 +1,20 @@
+package net.minecraft.network.packet.c2s.play;
+
+import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
+import net.minecraft.network.RegistryByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.codec.PacketCodecs;
+import net.minecraft.network.listener.ServerPlayPacketListener;
+import net.minecraft.network.packet.Packet;
+import net.minecraft.network.packet.PacketType;
+import net.minecraft.network.packet.PlayPackets;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.world.debug.DebugSubscriptionType;
+import java.util.Set;
+
+public record DebugSubscriptionRequestC2SPacket(Set<DebugSubscriptionType<?>> subscriptions) implements Packet<ServerPlayPacketListener> {
+	private static PacketCodec<RegistryByteBuf, Set<DebugSubscriptionType<?>>> TYPE_SET_CODEC;
+	public static PacketCodec<RegistryByteBuf, DebugSubscriptionRequestC2SPacket> CODEC;
+	public PacketType<DebugSubscriptionRequestC2SPacket> getPacketType() { throw new UnsupportedOperationException(); }
+	public void apply(ServerPlayPacketListener serverPlayPacketListener) { throw new UnsupportedOperationException(); }
+}

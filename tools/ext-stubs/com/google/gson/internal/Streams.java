@@ -1,0 +1,4 @@
+package com.google.gson.internal;
+
+public class Streams {
+}

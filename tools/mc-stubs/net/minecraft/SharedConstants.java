@@ -1,0 +1,145 @@
+package net.minecraft;
+
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.netty.util.ResourceLeakDetector;
+import io.netty.util.ResourceLeakDetector.Level;
+import net.minecraft.command.TranslatableBuiltInExceptions;
+import net.minecraft.util.annotation.SuppressLinter;
+import net.minecraft.util.math.ChunkPos;
+import org.jspecify.annotations.Nullable;
+import java.time.Duration;
+
+public class SharedConstants {
+	public static boolean IS_DEVELOPMENT_VERSION;
+	public static int WORLD_VERSION;
+	public static String CURRENT_SERIES;
+	public static int RELEASE_TARGET_PROTOCOL_VERSION;
+	public static int NBT_PROTOCOL_VERSION;
+	public static int RESOURCE_PACK_VERSION;
+	public static int MIN_RESOURCE_PACK_VERSION;
+	public static int DATA_PACK_VERSION;
+	public static int MIN_DATA_PACK_VERSION;
+	public static int MIN_WORLD_VERSION;
+	public static int DEFAULT_PORT;
+	public static int CHUNK_WIDTH;
+	public static int CHUNK_SECTION_SIZE;
+	public static int DEFAULT_WORLD_HEIGHT;
+	public static int MAX_RENDER_DISTANCE;
+	public static int MAX_SIMULATION_DISTANCE;
+	public static int MIN_SIMULATION_DISTANCE;
+	public static int MAX_CHUNK_RADIUS;
+	private static int MAX_RENDER_DISTANCE_CHUNKS;
+	public static int TICKS_PER_SECOND;
+	public static int MILLIS_PER_TICK;
+	public static int TICKS_PER_MINUTE;
+	public static int TICKS_PER_IN_GAME_DAY;
+	public static float MILLIS_PER_HOUR;
+	public static long TICK_OVERTIME_THRESHOLD_NS;
+	public static int COMMAND_MAX_LENGTH;
+	public static int EXPANDED_MACRO_COMMAND_MAX_LENGTH;
+	public static int MAX_COMMAND_FEEDBACK_LENGTH;
+	public static int WORLD_VERSION_STEP;
+	public static int SNBT_TOO_OLD_THRESHOLD;
+	public static String DATA_VERSION_KEY;
+	public static String CHAT_FORMAT_VERSION;
+	public static float PROJECTION_SCALE;
+	public static float PROJECTION_NEAR_FACTOR;
+	public static float PROJECTION_FAR_FACTOR;
+	public static char[] INVALID_CHARS_LEVEL_NAME;
+	public static boolean CRASH_ON_UNCAUGHT_THREAD_EXCEPTION;
+	public static boolean DISABLE_CHAT_SIGNING;
+	public static boolean FORCE_UNICODE_FONT;
+	public static boolean DISABLE_REALMS_NOTIFICATIONS;
+	public static boolean FORCE_REALMS_PRODUCTION;
+	public static Level RESOURCE_LEAK_DETECTOR_DISABLED;
+	public static String DEBUG_PREFIX;
+	public static boolean DEBUG_ENABLED;
+	private static boolean DEBUG_PRINT_PROPERTIES;
+	public static boolean OPEN_INCOMPATIBLE_WORLDS;
+	public static boolean ALLOW_LOW_SIM_DISTANCE;
+	public static boolean HOTKEYS;
+	public static boolean UI_NARRATION;
+	public static boolean SHUFFLE_UI_RENDERING_ORDER;
+	public static boolean SHUFFLE_MODELS;
+	public static boolean RENDER_UI_LAYERING_RECTANGLES;
+	public static boolean PATHFINDING;
+	public static boolean SHOW_LOCAL_SERVER_ENTITY_HIT_BOXES;
+	public static boolean SHAPES;
+	public static boolean NEIGHBORSUPDATE;
+	public static boolean EXPERIMENTAL_REDSTONEWIRE_UPDATE_ORDER;
+	public static boolean STRUCTURES;
+	public static boolean GAME_EVENT_LISTENERS;
+	public static boolean DUMP_TEXTURE_ATLAS;
+	public static boolean DUMP_INTERPOLATED_TEXTURE_FRAMES;
+	public static boolean STRUCTURE_EDIT_MODE;
+	public static boolean SAVE_STRUCTURES_AS_SNBT;
+	public static boolean SYNCHRONOUS_GL_LOGS;
+	public static boolean VERBOSE_SERVER_EVENTS;
+	public static boolean NAMED_RUNNABLES;
+	public static boolean GOAL_SELECTOR;
+	public static boolean VILLAGE_SECTIONS;
+	public static boolean BRAIN;
+	public static boolean POI;
+	public static boolean BEES;
+	public static boolean RAIDS;
+	public static boolean BLOCK_BREAK;
+	public static boolean MONITOR_TICK_TIMES;
+	public static boolean KEEP_JIGSAW_BLOCKS_DURING_STRUCTURE_GEN;
+	public static boolean DONT_SAVE_WORLD;
+	public static boolean LARGE_DRIPSTONE;
+	public static boolean CARVERS;
+	public static boolean ORE_VEINS;
+	public static boolean SCULK_CATALYST;
+	public static boolean BYPASS_REALMS_VERSION_CHECK;
+	public static boolean SOCIAL_INTERACTIONS;
+	public static boolean VALIDATE_RESOURCE_PATH_CASE;
+	public static boolean UNLOCK_ALL_TRADES;
+	public static boolean BREEZE_MOB;
+	public static boolean TRIAL_SPAWNER_DETECTS_SHEEP_AS_PLAYERS;
+	public static boolean VAULT_DETECTS_SHEEP_AS_PLAYERS;
+	public static boolean FORCE_ONBOARDING_SCREEN;
+	public static boolean CURSOR_POS;
+	public static boolean DEFAULT_SKIN_OVERRIDE;
+	public static boolean PANORAMA_SCREENSHOT;
+	public static boolean CHASE_COMMAND;
+	public static boolean VERBOSE_COMMAND_ERRORS;
+	public static boolean DEV_COMMANDS;
+	public static boolean ACTIVE_TEXT_AREAS;
+	public static boolean IGNORE_LOCAL_MOB_CAP;
+	public static boolean DISABLE_LIQUID_SPREADING;
+	public static boolean AQUIFERS;
+	public static boolean JFR_PROFILING_ENABLE_LEVEL_LOADING;
+	public static boolean ENTITY_BLOCK_INTERSECTION;
+	public static boolean ONLY_GENERATE_HALF_THE_WORLD;
+	public static boolean DISABLE_FLUID_GENERATION;
+	public static boolean DISABLE_AQUIFERS;
+	public static boolean DISABLE_SURFACE;
+	public static boolean DISABLE_CARVERS;
+	public static boolean DISABLE_STRUCTURES;
+	public static boolean DISABLE_FEATURES;
+	public static boolean DISABLE_ORE_VEINS;
+	public static boolean DISABLE_BLENDING;
+	public static boolean DISABLE_BELOW_ZERO_RETROGENERATION;
+	public static boolean SUBTITLES;
+	public static boolean COMMAND_STACK_TRACES;
+	public static boolean WORLD_RECREATE;
+	public static boolean SHOW_SERVER_DEBUG_VALUES;
+	public static boolean FEATURE_COUNT;
+	public static boolean FORCE_TELEMETRY;
+	public static boolean DONT_SEND_TELEMETRY_TO_BACKEND;
+	public static int FAKE_LATENCY_MS;
+	public static int FAKE_JITTER_MS;
+	public static boolean DEBUG_BIOME_SOURCE;
+	public static boolean useChoiceTypeRegistrations;
+	public static boolean isDevelopment;
+	private static GameVersion gameVersion;
+	private static String getDebugPropertyName(String name) { throw new UnsupportedOperationException(); }
+	private static boolean propertyIsSet(String name) { throw new UnsupportedOperationException(); }
+	private static boolean debugProperty(String name) { throw new UnsupportedOperationException(); }
+	private static int debugIntProperty(String name) { throw new UnsupportedOperationException(); }
+	public static void setGameVersion(GameVersion version) { throw new UnsupportedOperationException(); }
+	public static void createGameVersion() { throw new UnsupportedOperationException(); }
+	public static GameVersion getGameVersion() { throw new UnsupportedOperationException(); }
+	public static int getProtocolVersion() { throw new UnsupportedOperationException(); }
+	public static boolean isOutsideGenerationArea(ChunkPos pos) { throw new UnsupportedOperationException(); }
+}

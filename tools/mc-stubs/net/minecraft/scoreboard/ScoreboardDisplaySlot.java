@@ -1,0 +1,20 @@
+package net.minecraft.scoreboard;
+
+import net.minecraft.util.Formatting;
+import net.minecraft.util.StringIdentifiable;
+import net.minecraft.util.function.ValueLists;
+import org.jspecify.annotations.Nullable;
+import java.util.function.IntFunction;
+
+public enum ScoreboardDisplaySlot implements StringIdentifiable {
+	LIST, SIDEBAR, BELOW_NAME, TEAM_BLACK, TEAM_DARK_BLUE, TEAM_DARK_GREEN, TEAM_DARK_AQUA, TEAM_DARK_RED, TEAM_DARK_PURPLE, TEAM_GOLD, TEAM_GRAY, TEAM_DARK_GRAY, TEAM_BLUE, TEAM_GREEN, TEAM_AQUA, TEAM_RED, TEAM_LIGHT_PURPLE, TEAM_YELLOW, TEAM_WHITE;
+	ScoreboardDisplaySlot() {}
+	public static StringIdentifiable.EnumCodec<ScoreboardDisplaySlot> CODEC;
+	public static IntFunction<ScoreboardDisplaySlot> FROM_ID;
+	private int id;
+	private String name;
+	ScoreboardDisplaySlot(int id, String name) { throw new UnsupportedOperationException(); }
+	public int getId() { throw new UnsupportedOperationException(); }
+	public String asString() { throw new UnsupportedOperationException(); }
+	public static ScoreboardDisplaySlot fromFormatting(Formatting formatting) { throw new UnsupportedOperationException(); }
+}

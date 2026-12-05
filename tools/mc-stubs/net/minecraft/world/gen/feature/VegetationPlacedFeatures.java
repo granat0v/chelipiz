@@ -1,0 +1,118 @@
+package net.minecraft.world.gen.feature;
+
+import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableList.Builder;
+import net.minecraft.block.Block;
+import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registerable;
+import net.minecraft.registry.RegistryEntryLookup;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.intprovider.ClampedIntProvider;
+import net.minecraft.util.math.intprovider.UniformIntProvider;
+import net.minecraft.world.gen.YOffset;
+import net.minecraft.world.gen.blockpredicate.BlockPredicate;
+import net.minecraft.world.gen.placementmodifier.*;
+import org.jspecify.annotations.Nullable;
+import java.util.List;
+
+public class VegetationPlacedFeatures {
+	public static RegistryKey<PlacedFeature> BAMBOO_LIGHT;
+	public static RegistryKey<PlacedFeature> BAMBOO;
+	public static RegistryKey<PlacedFeature> VINES;
+	public static RegistryKey<PlacedFeature> PATCH_SUNFLOWER;
+	public static RegistryKey<PlacedFeature> PATCH_PUMPKIN;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_PLAIN;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_MEADOW;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_FOREST;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_BADLANDS;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_SAVANNA;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_NORMAL;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_TAIGA_2;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_TAIGA;
+	public static RegistryKey<PlacedFeature> PATCH_GRASS_JUNGLE;
+	public static RegistryKey<PlacedFeature> GRASS_BONEMEAL;
+	public static RegistryKey<PlacedFeature> PATCH_DEAD_BUSH_2;
+	public static RegistryKey<PlacedFeature> PATCH_DEAD_BUSH;
+	public static RegistryKey<PlacedFeature> PATCH_DEAD_BUSH_BADLANDS;
+	public static RegistryKey<PlacedFeature> PATCH_DRY_GRASS_BADLANDS;
+	public static RegistryKey<PlacedFeature> PATCH_DRY_GRASS_DESERT;
+	public static RegistryKey<PlacedFeature> PATCH_MELON;
+	public static RegistryKey<PlacedFeature> PATCH_MELON_SPARSE;
+	public static RegistryKey<PlacedFeature> PATCH_BERRY_COMMON;
+	public static RegistryKey<PlacedFeature> PATCH_BERRY_RARE;
+	public static RegistryKey<PlacedFeature> PATCH_WATERLILY;
+	public static RegistryKey<PlacedFeature> PATCH_TALL_GRASS_2;
+	public static RegistryKey<PlacedFeature> PATCH_TALL_GRASS;
+	public static RegistryKey<PlacedFeature> PATCH_LARGE_FERN;
+	public static RegistryKey<PlacedFeature> PATCH_BUSH;
+	public static RegistryKey<PlacedFeature> PATCH_LEAF_LITTER;
+	public static RegistryKey<PlacedFeature> PATCH_CACTUS_DESERT;
+	public static RegistryKey<PlacedFeature> PATCH_CACTUS_DECORATED;
+	public static RegistryKey<PlacedFeature> PATCH_SUGAR_CANE_SWAMP;
+	public static RegistryKey<PlacedFeature> PATCH_SUGAR_CANE_DESERT;
+	public static RegistryKey<PlacedFeature> PATCH_SUGAR_CANE_BADLANDS;
+	public static RegistryKey<PlacedFeature> PATCH_SUGAR_CANE;
+	public static RegistryKey<PlacedFeature> PATCH_FIREFLY_BUSH;
+	public static RegistryKey<PlacedFeature> PATCH_FIREFLY_BUSH_NEAR_WATER_SWAMP;
+	public static RegistryKey<PlacedFeature> PATCH_FIREFLY_BUSH_NEAR_WATER;
+	public static RegistryKey<PlacedFeature> BROWN_MUSHROOM_NETHER;
+	public static RegistryKey<PlacedFeature> RED_MUSHROOM_NETHER;
+	public static RegistryKey<PlacedFeature> BROWN_MUSHROOM_NORMAL;
+	public static RegistryKey<PlacedFeature> RED_MUSHROOM_NORMAL;
+	public static RegistryKey<PlacedFeature> BROWN_MUSHROOM_TAIGA;
+	public static RegistryKey<PlacedFeature> RED_MUSHROOM_TAIGA;
+	public static RegistryKey<PlacedFeature> BROWN_MUSHROOM_OLD_GROWTH;
+	public static RegistryKey<PlacedFeature> RED_MUSHROOM_OLD_GROWTH;
+	public static RegistryKey<PlacedFeature> BROWN_MUSHROOM_SWAMP;
+	public static RegistryKey<PlacedFeature> RED_MUSHROOM_SWAMP;
+	public static RegistryKey<PlacedFeature> FLOWER_WARM;
+	public static RegistryKey<PlacedFeature> FLOWER_DEFAULT;
+	public static RegistryKey<PlacedFeature> FLOWER_FLOWER_FOREST;
+	public static RegistryKey<PlacedFeature> FLOWER_SWAMP;
+	public static RegistryKey<PlacedFeature> FLOWER_PLAIN;
+	public static RegistryKey<PlacedFeature> FLOWER_MEADOW;
+	public static RegistryKey<PlacedFeature> FLOWER_CHERRY;
+	public static RegistryKey<PlacedFeature> FLOWER_PALE_GARDEN;
+	public static RegistryKey<PlacedFeature> WILDFLOWERS_BIRCH_FOREST;
+	public static RegistryKey<PlacedFeature> WILDFLOWERS_MEADOW;
+	public static RegistryKey<PlacedFeature> TREES_PLAINS;
+	public static RegistryKey<PlacedFeature> DARK_FOREST_VEGETATION;
+	public static RegistryKey<PlacedFeature> PALE_GARDEN_VEGETATION;
+	public static RegistryKey<PlacedFeature> FLOWER_FOREST_FLOWERS;
+	public static RegistryKey<PlacedFeature> FOREST_FLOWERS;
+	public static RegistryKey<PlacedFeature> PALE_GARDEN_FLOWERS;
+	public static RegistryKey<PlacedFeature> PALE_MOSS_PATCH;
+	public static RegistryKey<PlacedFeature> TREES_FLOWER_FOREST;
+	public static RegistryKey<PlacedFeature> TREES_MEADOW;
+	public static RegistryKey<PlacedFeature> TREES_CHERRY;
+	public static RegistryKey<PlacedFeature> TREES_TAIGA;
+	public static RegistryKey<PlacedFeature> TREES_GROVE;
+	public static RegistryKey<PlacedFeature> TREES_BADLANDS;
+	public static RegistryKey<PlacedFeature> TREES_SNOWY;
+	public static RegistryKey<PlacedFeature> TREES_SWAMP;
+	public static RegistryKey<PlacedFeature> TREES_WINDSWEPT_SAVANNA;
+	public static RegistryKey<PlacedFeature> TREES_SAVANNA;
+	public static RegistryKey<PlacedFeature> BIRCH_TALL;
+	public static RegistryKey<PlacedFeature> TREES_BIRCH;
+	public static RegistryKey<PlacedFeature> TREES_WINDSWEPT_FOREST;
+	public static RegistryKey<PlacedFeature> TREES_WINDSWEPT_HILLS;
+	public static RegistryKey<PlacedFeature> TREES_WATER;
+	public static RegistryKey<PlacedFeature> TREES_BIRCH_AND_OAK;
+	public static RegistryKey<PlacedFeature> TREES_SPARSE_JUNGLE;
+	public static RegistryKey<PlacedFeature> TREES_OLD_GROWTH_SPRUCE_TAIGA;
+	public static RegistryKey<PlacedFeature> TREES_OLD_GROWTH_PINE_TAIGA;
+	public static RegistryKey<PlacedFeature> TREES_JUNGLE;
+	public static RegistryKey<PlacedFeature> BAMBOO_VEGETATION;
+	public static RegistryKey<PlacedFeature> MUSHROOM_ISLAND_VEGETATION;
+	public static RegistryKey<PlacedFeature> TREES_MANGROVE;
+	private static PlacementModifier NOT_IN_SURFACE_WATER_MODIFIER;
+	public static List<PlacementModifier> modifiers(int count) { throw new UnsupportedOperationException(); }
+	private static List<PlacementModifier> mushroomModifiers(int chance, PlacementModifier modifier) { throw new UnsupportedOperationException(); }
+	private static Builder<PlacementModifier> treeModifiersBuilder(PlacementModifier countModifier) { throw new UnsupportedOperationException(); }
+	public static List<PlacementModifier> treeModifiers(PlacementModifier modifier) { throw new UnsupportedOperationException(); }
+	public static List<PlacementModifier> treeModifiersWithWouldSurvive(PlacementModifier modifier, Block block) { throw new UnsupportedOperationException(); }
+	public static void bootstrap(Registerable<PlacedFeature> featureRegisterable) { throw new UnsupportedOperationException(); }
+}

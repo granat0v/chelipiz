@@ -1,0 +1,30 @@
+package net.minecraft.block;
+
+import com.mojang.serialization.MapCodec;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.random.Random;
+import net.minecraft.world.World;
+import net.minecraft.world.WorldView;
+import net.minecraft.world.chunk.light.ChunkLightProvider;
+import net.minecraft.world.gen.chunk.ChunkGenerator;
+import net.minecraft.world.gen.feature.ConfiguredFeature;
+import net.minecraft.world.gen.feature.NetherConfiguredFeatures;
+
+public class NyliumBlock extends Block implements Fertilizable {
+	public static MapCodec<NyliumBlock> CODEC;
+	public MapCodec<NyliumBlock> getCodec() { throw new UnsupportedOperationException(); }
+	public NyliumBlock(AbstractBlock.Settings settings) { throw new UnsupportedOperationException(); }
+	private static boolean stayAlive(BlockState state, WorldView world, BlockPos pos) { throw new UnsupportedOperationException(); }
+	protected void randomTick(BlockState state, ServerWorld world, BlockPos pos, Random random) { throw new UnsupportedOperationException(); }
+	public boolean isFertilizable(WorldView world, BlockPos pos, BlockState state) { throw new UnsupportedOperationException(); }
+	public boolean canGrow(World world, Random random, BlockPos pos, BlockState state) { throw new UnsupportedOperationException(); }
+	public void grow(ServerWorld world, Random random, BlockPos pos, BlockState state) { throw new UnsupportedOperationException(); }
+	private void generate(Registry<ConfiguredFeature<?, ?>> registry, RegistryKey<ConfiguredFeature<?, ?>> key, ServerWorld world, ChunkGenerator chunkGenerator, Random random, BlockPos pos) { throw new UnsupportedOperationException(); }
+	public Fertilizable.FertilizableType getFertilizableType() { throw new UnsupportedOperationException(); }
+	public NyliumBlock() {}
+}

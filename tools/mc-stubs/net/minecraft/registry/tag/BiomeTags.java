@@ -1,0 +1,78 @@
+package net.minecraft.registry.tag;
+
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.util.Identifier;
+import net.minecraft.world.biome.Biome;
+
+public class BiomeTags {
+	public static TagKey<Biome> IS_DEEP_OCEAN;
+	public static TagKey<Biome> IS_OCEAN;
+	public static TagKey<Biome> IS_BEACH;
+	public static TagKey<Biome> IS_RIVER;
+	public static TagKey<Biome> IS_MOUNTAIN;
+	public static TagKey<Biome> IS_BADLANDS;
+	public static TagKey<Biome> IS_HILL;
+	public static TagKey<Biome> IS_TAIGA;
+	public static TagKey<Biome> IS_JUNGLE;
+	public static TagKey<Biome> IS_FOREST;
+	public static TagKey<Biome> IS_SAVANNA;
+	public static TagKey<Biome> IS_OVERWORLD;
+	public static TagKey<Biome> IS_NETHER;
+	public static TagKey<Biome> IS_END;
+	public static TagKey<Biome> STRONGHOLD_BIASED_TO;
+	public static TagKey<Biome> BURIED_TREASURE_HAS_STRUCTURE;
+	public static TagKey<Biome> DESERT_PYRAMID_HAS_STRUCTURE;
+	public static TagKey<Biome> IGLOO_HAS_STRUCTURE;
+	public static TagKey<Biome> JUNGLE_TEMPLE_HAS_STRUCTURE;
+	public static TagKey<Biome> MINESHAFT_HAS_STRUCTURE;
+	public static TagKey<Biome> MINESHAFT_MESA_HAS_STRUCTURE;
+	public static TagKey<Biome> OCEAN_MONUMENT_HAS_STRUCTURE;
+	public static TagKey<Biome> OCEAN_RUIN_COLD_HAS_STRUCTURE;
+	public static TagKey<Biome> OCEAN_RUIN_WARM_HAS_STRUCTURE;
+	public static TagKey<Biome> PILLAGER_OUTPOST_HAS_STRUCTURE;
+	public static TagKey<Biome> RUINED_PORTAL_DESERT_HAS_STRUCTURE;
+	public static TagKey<Biome> RUINED_PORTAL_JUNGLE_HAS_STRUCTURE;
+	public static TagKey<Biome> RUINED_PORTAL_OCEAN_HAS_STRUCTURE;
+	public static TagKey<Biome> RUINED_PORTAL_SWAMP_HAS_STRUCTURE;
+	public static TagKey<Biome> RUINED_PORTAL_MOUNTAIN_HAS_STRUCTURE;
+	public static TagKey<Biome> RUINED_PORTAL_STANDARD_HAS_STRUCTURE;
+	public static TagKey<Biome> SHIPWRECK_BEACHED_HAS_STRUCTURE;
+	public static TagKey<Biome> SHIPWRECK_HAS_STRUCTURE;
+	public static TagKey<Biome> STRONGHOLD_HAS_STRUCTURE;
+	public static TagKey<Biome> TRIAL_CHAMBERS_HAS_STRUCTURE;
+	public static TagKey<Biome> SWAMP_HUT_HAS_STRUCTURE;
+	public static TagKey<Biome> VILLAGE_DESERT_HAS_STRUCTURE;
+	public static TagKey<Biome> VILLAGE_PLAINS_HAS_STRUCTURE;
+	public static TagKey<Biome> VILLAGE_SAVANNA_HAS_STRUCTURE;
+	public static TagKey<Biome> VILLAGE_SNOWY_HAS_STRUCTURE;
+	public static TagKey<Biome> VILLAGE_TAIGA_HAS_STRUCTURE;
+	public static TagKey<Biome> TRAIL_RUINS_HAS_STRUCTURE;
+	public static TagKey<Biome> WOODLAND_MANSION_HAS_STRUCTURE;
+	public static TagKey<Biome> NETHER_FORTRESS_HAS_STRUCTURE;
+	public static TagKey<Biome> NETHER_FOSSIL_HAS_STRUCTURE;
+	public static TagKey<Biome> BASTION_REMNANT_HAS_STRUCTURE;
+	public static TagKey<Biome> ANCIENT_CITY_HAS_STRUCTURE;
+	public static TagKey<Biome> RUINED_PORTAL_NETHER_HAS_STRUCTURE;
+	public static TagKey<Biome> END_CITY_HAS_STRUCTURE;
+	public static TagKey<Biome> REQUIRED_OCEAN_MONUMENT_SURROUNDING;
+	public static TagKey<Biome> MINESHAFT_BLOCKING;
+	public static TagKey<Biome> WATER_ON_MAP_OUTLINES;
+	public static TagKey<Biome> PRODUCES_CORALS_FROM_BONEMEAL;
+	public static TagKey<Biome> WITHOUT_ZOMBIE_SIEGES;
+	public static TagKey<Biome> WITHOUT_WANDERING_TRADER_SPAWNS;
+	public static TagKey<Biome> SPAWNS_COLD_VARIANT_FROGS;
+	public static TagKey<Biome> SPAWNS_WARM_VARIANT_FROGS;
+	public static TagKey<Biome> SPAWNS_COLD_VARIANT_FARM_ANIMALS;
+	public static TagKey<Biome> SPAWNS_WARM_VARIANT_FARM_ANIMALS;
+	public static TagKey<Biome> SPAWNS_GOLD_RABBITS;
+	public static TagKey<Biome> SPAWNS_WHITE_RABBITS;
+	public static TagKey<Biome> REDUCE_WATER_AMBIENT_SPAWNS;
+	public static TagKey<Biome> ALLOWS_TROPICAL_FISH_SPAWNS_AT_ANY_HEIGHT;
+	public static TagKey<Biome> POLAR_BEARS_SPAWN_ON_ALTERNATE_BLOCKS;
+	public static TagKey<Biome> MORE_FREQUENT_DROWNED_SPAWNS;
+	public static TagKey<Biome> ALLOWS_SURFACE_SLIME_SPAWNS;
+	public static TagKey<Biome> SPAWNS_SNOW_FOXES;
+	public static TagKey<Biome> SPAWNS_CORAL_VARIANT_ZOMBIE_NAUTILUS;
+	public BiomeTags() { throw new UnsupportedOperationException(); }
+	private static TagKey<Biome> of(String id) { throw new UnsupportedOperationException(); }
+}

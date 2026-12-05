@@ -1,0 +1,19 @@
+package net.minecraft.structure;
+
+import com.mojang.datafixers.util.Pair;
+import net.minecraft.registry.Registerable;
+import net.minecraft.registry.RegistryEntryLookup;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.structure.pool.StructurePool;
+import net.minecraft.structure.pool.StructurePoolElement;
+import net.minecraft.structure.pool.StructurePools;
+import net.minecraft.structure.processor.StructureProcessorList;
+import net.minecraft.structure.processor.StructureProcessorLists;
+import java.util.List;
+
+public class TrailRuinsGenerator {
+	public static RegistryKey<StructurePool> TOWER;
+	public static void bootstrap(Registerable<StructurePool> poolRegisterable) { throw new UnsupportedOperationException(); }
+}

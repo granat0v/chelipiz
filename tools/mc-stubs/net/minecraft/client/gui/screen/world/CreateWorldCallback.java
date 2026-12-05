@@ -1,0 +1,13 @@
+package net.minecraft.client.gui.screen.world;
+
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.registry.CombinedDynamicRegistries;
+import net.minecraft.registry.ServerDynamicRegistryType;
+import net.minecraft.world.level.LevelProperties;
+import org.jspecify.annotations.Nullable;
+import java.nio.file.Path;
+
+public interface CreateWorldCallback {
+	boolean create(CreateWorldScreen screen, CombinedDynamicRegistries<ServerDynamicRegistryType> dynamicRegistries, LevelProperties levelProperties, Path dataPackTempDir);
+}

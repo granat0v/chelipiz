@@ -14,7 +14,7 @@
       "aquamarine.aquamarine2.client.Aquamarine2DataGenerator"
     ],
     "client": [
-      "aquamarine.aquamarine2.client.Aquamarine2Client"
+      "aquamarine.aquamarine2.Aquamarine2Client"
     ],
     "main": [
       "aquamarine.aquamarine2.Aquamarine2"

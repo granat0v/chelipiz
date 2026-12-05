@@ -1,0 +1,12 @@
+package net.minecraft.world.gen.feature;
+
+import com.mojang.serialization.Codec;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.StructureWorldAccess;
+import net.minecraft.world.gen.feature.util.FeatureContext;
+
+public class EmeraldOreFeature extends Feature<EmeraldOreFeatureConfig> {
+	public EmeraldOreFeature(Codec<EmeraldOreFeatureConfig> codec) { throw new UnsupportedOperationException(); }
+	public boolean generate(FeatureContext<EmeraldOreFeatureConfig> context) { throw new UnsupportedOperationException(); }
+	public EmeraldOreFeature() {}
+}

@@ -1,0 +1,24 @@
+package net.minecraft.server.dedicated.management.handler;
+
+import net.minecraft.server.PlayerConfigEntry;
+import net.minecraft.server.dedicated.management.network.ManagementConnectionId;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.util.Util;
+import org.jspecify.annotations.Nullable;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+public interface PlayerListManagementHandler {
+	List<ServerPlayerEntity> getPlayerList();
+	ServerPlayerEntity getPlayer(UUID uuid);
+	default CompletableFuture<Optional<PlayerConfigEntry>> getPlayerAsync(Optional<UUID> uuid, Optional<String> name) { throw new UnsupportedOperationException(); }
+	Optional<PlayerConfigEntry> findByName(String name);
+	Optional<PlayerConfigEntry> fetchPlayer(UUID uuid);
+	Optional<PlayerConfigEntry> getByUuid(UUID uuid);
+	Optional<ServerPlayerEntity> getPlayer(Optional<UUID> uuid, Optional<String> name);
+	List<ServerPlayerEntity> getPlayersByIpAddress(String ipAddress);
+	ServerPlayerEntity getPlayer(String name);
+	void removePlayer(ServerPlayerEntity player, ManagementConnectionId remote);
+}

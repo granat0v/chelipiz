@@ -1,0 +1,16 @@
+package net.minecraft.datafixer.fix;
+
+import com.mojang.datafixers.*;
+import com.mojang.datafixers.schemas.Schema;
+import com.mojang.datafixers.types.Type;
+import com.mojang.datafixers.util.Pair;
+import com.mojang.serialization.Dynamic;
+import net.minecraft.datafixer.TypeReferences;
+import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
+import java.util.Optional;
+
+public class ItemWaterPotionFix extends DataFix {
+	public ItemWaterPotionFix(Schema schema, boolean bl) { throw new UnsupportedOperationException(); }
+	public TypeRewriteRule makeRule() { throw new UnsupportedOperationException(); }
+	public ItemWaterPotionFix() {}
+}
