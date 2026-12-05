@@ -75,6 +75,12 @@ public final class Draw {
     public static void end() {
         if (!active) return;
         flush();
+        // flush() restarts builders so drawing can continue after a scissor
+        // change; a session end must leave them idle for the next begin().
+        if (shapes != null && shapes.isBuilding()) shapes.end();
+        for (MeshBuilderAq mesh : textMeshes.values()) {
+            if (mesh.isBuilding()) mesh.end();
+        }
         scissorStack.clear();
         scissor = null;
         active = false;
