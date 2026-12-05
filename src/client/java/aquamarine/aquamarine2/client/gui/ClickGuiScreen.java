@@ -981,6 +981,6 @@ public class ClickGuiScreen extends Screen {
         var gui = ModuleManager.clickGui();
         if (gui != null && !gui.sounds.get()) return;
         if (client == null || client.getSoundManager() == null) return;
-        client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK.value(), 0.8f, 1));
+        client.getSoundManager().play(PositionedSoundInstance.ui(SoundEvents.UI_BUTTON_CLICK.value(), 0.8f, 1.0f));
     }
 }
