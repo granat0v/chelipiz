@@ -68,6 +68,7 @@ public final class ClickGuiScreen extends Screen {
     private Anim.Value dockHover = new Anim.Value(-1);
 
     public ClickGuiScreen() {
+        super(net.minecraft.text.Text.literal(""));
         MinecraftClient c = MinecraftClient.getInstance();
         this.batch = Aquamarine2Client.get().hud() != null ? new ShapeBatch() : new ShapeBatch();
         this.fonts = Aquamarine2Client.get().fonts();
