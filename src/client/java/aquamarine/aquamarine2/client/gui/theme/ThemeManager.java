@@ -57,21 +57,21 @@ public class ThemeManager {
 
         base.waves(
             wavesEnabled.value ? waveCount.value : 0,
-            (float) (waveSpeed.value),
-            (float) waveAmplitude.value,
-            (float) (waveAlpha.value)
+            waveSpeed.value.floatValue(),
+            waveAmplitude.value.floatValue(),
+            waveAlpha.value.floatValue()
         );
         base.shadow(shadowEnabled.value,
             (float) (preset.shadowAlpha * shadowAlpha.value),
-            (float) shadowSigma.value,
+            shadowSigma.value.floatValue(),
             preset.shadowOffsetX,
-            (float) shadowOffsetY.value);
+            shadowOffsetY.value.floatValue());
         base.glow(glowEnabled.value, preset.glowIntensity);
         base.shade(
             (float) (preset.bgAlpha * bgAlpha.value),
             (float) (preset.bgHeaderAlpha * bgAlpha.value),
             preset.borderAlpha,
-            (float) radius.value
+            radius.value.floatValue()
         );
 
         this.current = base;

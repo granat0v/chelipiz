@@ -66,16 +66,16 @@ public abstract class Themes {
 
         // ---- Signature ----
         add(base("aquamarine", "Aquamarine", 0x66E0DC, 0x4A9EDE)
-            .waves(3, 1.0, 0.32, 0.6).glow(true, 1.0));
-        add(base("deepsea", "Deep Sea", 0x2E86C1, 0x1B4F72).waves(4, 0.8, 0.28, 0.5));
-        add(base("lagoon", "Lagoon", 0x18C5C4, 0x0E8F8E).waves(2, 1.2, 0.35, 0.55));
-        add(base("tide", "Tide", 0x5AC8FA, 0x32AADC).waves(3, 1.1, 0.3, 0.6));
-        add(base("abyss", "Abyss", 0x0F6E8C, 0x083E52).waves(2, 0.7, 0.25, 0.45));
+            .waves(3, 1.0f, 0.32f, 0.6f).glow(true, 1.0f));
+        add(base("deepsea", "Deep Sea", 0x2E86C1, 0x1B4F72).waves(4, 0.8f, 0.28f, 0.5f));
+        add(base("lagoon", "Lagoon", 0x18C5C4, 0x0E8F8E).waves(2, 1.2f, 0.35f, 0.55f));
+        add(base("tide", "Tide", 0x5AC8FA, 0x32AADC).waves(3, 1.1f, 0.3f, 0.6f));
+        add(base("abyss", "Abyss", 0x0F6E8C, 0x083E52).waves(2, 0.7f, 0.25f, 0.45f));
 
         // ---- Blues ----
         add(base("cobalt", "Cobalt", 0x4D7DF7, 0x2E52C8));
         add(base("azure", "Azure", 0x38A2F5, 0x1F6FC4));
-        add(base("sapphire", "Sapphire", 0x2743D6, 0x151F7A).waves(4, 0.9, 0.25, 0.5));
+        add(base("sapphire", "Sapphire", 0x2743D6, 0x151F7A).waves(4, 0.9f, 0.25f, 0.5f));
         add(base("steel", "Steel", 0x8FA6C8, 0x5F7D9E));
         add(base("navy", "Navy", 0x33518F, 0x1C2E56));
         add(base("denim", "Denim", 0x5C7AAA, 0x3B557D));
@@ -101,7 +101,7 @@ public abstract class Themes {
         add(base("peach", "Peach", 0xFFB199, 0xE58A6F));
         add(base("salmon", "Salmon", 0xFA8072, 0xC25B4E));
         add(base("citrus", "Citrus", 0xFFD166, 0xE0A426));
-        add(base("magma", "Magma", 0xFF6B4A, 0xC23212).waves(5, 1.4, 0.38, 0.65));
+        add(base("magma", "Magma", 0xFF6B4A, 0xC23212).waves(5, 1.4f, 0.38f, 0.65f));
         add(base("honey", "Honey", 0xE8B04B, 0xB7822A));
 
         // ---- Reds / Pinks ----
@@ -110,7 +110,7 @@ public abstract class Themes {
         add(base("cherry", "Cherry", 0xE8434E, 0xAE1F28));
         add(base("rose", "Rose", 0xF6A1B5, 0xD16F87));
         add(base("flamingo", "Flamingo", 0xFC7FB1, 0xD14E85));
-        add(base("wine", "Wine", 0x9B2D50, 0x6B1632).waves(2, 0.75, 0.24, 0.45));
+        add(base("wine", "Wine", 0x9B2D50, 0x6B1632).waves(2, 0.75f, 0.24f, 0.45f));
         add(base("bubblegum", "Bubblegum", 0xFF8FD4, 0xE0559F));
 
         // ---- Purples ----
@@ -119,7 +119,7 @@ public abstract class Themes {
         add(base("orchid", "Orchid", 0xC07CF7, 0x8C43D1));
         add(base("plum", "Plum", 0x7D4A9E, 0x55286B));
         add(base("lavender", "Lavender", 0xB9A7F2, 0x8A73D4));
-        add(base("nebula", "Nebula", 0x6A5AE0, 0x3B2FA8).waves(4, 1.15, 0.34, 0.62));
+        add(base("nebula", "Nebula", 0x6A5AE0, 0x3B2FA8).waves(4, 1.15f, 0.34f, 0.62f));
         add(base("grape", "Grape", 0x5E3A9E, 0x3C2268));
 
         // ---- Cyan / Teal ----
@@ -130,14 +130,14 @@ public abstract class Themes {
         add(base("surf", "Surf", 0x5EEAD4, 0x2FB8A0));
 
         // ---- Monochrome ----
-        add(base("graphite", "Graphite", 0xA9B2C0, 0x6E7787).waves(2, 0.8, 0.22, 0.4));
-        add(base("onyx", "Onyx", 0xE8EAEE, 0x9AA0AB).waves(1, 0.7, 0.2, 0.35));
+        add(base("graphite", "Graphite", 0xA9B2C0, 0x6E7787).waves(2, 0.8f, 0.22f, 0.4f));
+        add(base("onyx", "Onyx", 0xE8EAEE, 0x9AA0AB).waves(1, 0.7f, 0.2f, 0.35f));
         add(base("platinum", "Platinum", 0xD6D9E0, 0x9CA1AC));
         add(base("slate", "Slate", 0x7B8794, 0x4C5560));
-        add(base("ink", "Ink", 0xFFFFFF, 0xB9BDC7).waves(2, 0.9, 0.26, 0.5));
+        add(base("ink", "Ink", 0xFFFFFF, 0xB9BDC7).waves(2, 0.9f, 0.26f, 0.5f));
 
         // ---- Dim / warm-dark variants ----
-        add(baseDim("coffee", "Coffee", 0xC8A882, 0x8F6B4A, 0x17130F).waves(2, 0.85, 0.26, 0.45));
+        add(baseDim("coffee", "Coffee", 0xC8A882, 0x8F6B4A, 0x17130F).waves(2, 0.85f, 0.26f, 0.45f));
         add(baseDim("whiskey", "Whiskey", 0xE0A45C, 0xA96F2B, 0x1A130C));
         add(baseDim("sand", "Sand", 0xD8C3A5, 0xA08B6C, 0x1B1713));
         add(baseDim("olive", "Olive", 0xB5B26B, 0x7D7A3F, 0x14160F));

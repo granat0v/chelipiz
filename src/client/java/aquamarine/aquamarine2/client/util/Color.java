@@ -4,6 +4,9 @@ package aquamarine.aquamarine2.client.util;
  * Simple RGBA color with helpers. Channels are 0..255 ints, alpha included.
  */
 public class Color {
+    public static final Color WHITE = new Color(255, 255, 255, 255);
+    public static final Color BLACK = new Color(0, 0, 0, 255);
+
     public int r, g, b, a;
 
     public Color(int r, int g, int b, int a) {

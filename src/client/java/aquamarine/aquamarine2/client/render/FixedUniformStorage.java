@@ -4,6 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.GpuDevice;
+import net.minecraft.client.gl.DynamicUniformStorage;
 import net.minecraft.client.gl.MappableRingBuffer;
 import net.minecraft.util.math.MathHelper;
 

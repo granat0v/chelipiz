@@ -1,6 +1,7 @@
 package aquamarine.aquamarine2.client.render;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.system.MemoryUtil;
@@ -92,6 +93,14 @@ public class MeshBuilder {
         MemoryUtil.memPutInt(p, i1);
         MemoryUtil.memPutInt(p + 4, i2);
         indicesCount += 2;
+    }
+
+    public void tri(int i1, int i2, int i3) {
+        long p = indicesPointer + indicesCount * 4L;
+        MemoryUtil.memPutInt(p, i1);
+        MemoryUtil.memPutInt(p + 4, i2);
+        MemoryUtil.memPutInt(p + 8, i3);
+        indicesCount += 3;
     }
 
     public void quad(int i1, int i2, int i3, int i4) {

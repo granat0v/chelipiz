@@ -200,11 +200,11 @@ public class Widgets {
         r.roundRect(sx, sy, sw, sh, sh / 2, new Color(value.r, value.g, value.b, 235));
         r.border(sx, sy, sw, sh, sh / 2, 1, Color.WHITE.alpha(0.35));
 
-        Boolean exp = expanded.get(key);
+        Boolean exp = zones.expanded.get(key);
         if (exp == null || !exp) return h;
 
         // Expanded HSV picker
-        float[] hsvv = hsv.computeIfAbsent(key, k -> value.toHSV());
+        float[] hsvv = zones.hsv.computeIfAbsent(key, k -> value.toHSV());
         double py = y + h;
         double ph = 74;
         r.roundRect(x - 4, py, w + 8, ph, 6, withAlpha(t.bgHeader, 1.4));

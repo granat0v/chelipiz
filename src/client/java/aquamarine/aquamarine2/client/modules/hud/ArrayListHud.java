@@ -4,6 +4,7 @@ import aquamarine.aquamarine2.client.core.Category;
 import aquamarine.aquamarine2.client.core.Module;
 import aquamarine.aquamarine2.client.core.ModuleManager;
 import aquamarine.aquamarine2.client.core.Setting;
+import aquamarine.aquamarine2.client.gui.theme.Theme;
 import aquamarine.aquamarine2.client.render.Fonts;
 import aquamarine.aquamarine2.client.render.Renderer2D;
 import aquamarine.aquamarine2.client.util.Anim;

@@ -1,5 +1,6 @@
 package aquamarine.aquamarine2.client.gui;
 
+import aquamarine.aquamarine2.client.core.Module;
 import aquamarine.aquamarine2.client.core.ModuleManager;
 import aquamarine.aquamarine2.client.gui.theme.Theme;
 import aquamarine.aquamarine2.client.gui.theme.ThemeManager;

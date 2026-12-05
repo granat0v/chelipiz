@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.modules.hud;
 
 import aquamarine.aquamarine2.client.core.Category;
 import aquamarine.aquamarine2.client.core.Setting;
+import aquamarine.aquamarine2.client.gui.theme.Theme;
 import aquamarine.aquamarine2.client.render.Fonts;
 import aquamarine.aquamarine2.client.render.Renderer2D;
 import aquamarine.aquamarine2.client.util.Color;
