@@ -4,6 +4,9 @@ import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
 import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.hud.Readouts;
+import aquamarine.aquamarine2.client.media.MediaSession;
+import aquamarine.aquamarine2.client.media.MediaState;
+import aquamarine.aquamarine2.client.media.lyrics.Lyrics;
 import aquamarine.aquamarine2.client.module.Category;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
@@ -42,7 +45,10 @@ import java.util.Set;
  * into the other row, or out of the island to remove it.
  * <p>
  * Module toggles, warnings, the combat target (when the target block lives here) and boss bars take
- * the first row over for a while; the pill resizes on a spring and the contents cross-fade.
+ * the first row over for a while; the pill resizes on a spring and the contents cross-fade. With the
+ * player in island mode the playing track takes it over too: the cover, the line being sung (or the
+ * title) and level bars, with a hairline of progress along the bottom; a click on the cover in the
+ * open chat pauses.
  */
 public final class IslandElement extends HudElement implements HudManager.Ticking {
     private static final String LOGO_CARD = "Логотип";
@@ -72,7 +78,13 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private static final float HOLD_SCALE = 1.06f;
     private static final int CRIMSON = 0xFFE5486A;
 
-    private enum Kind { IDLE, TOGGLE, WARNING, TARGET, BOSS }
+    private enum Kind { IDLE, TOGGLE, WARNING, TARGET, MEDIA, BOSS }
+
+    private static final float MEDIA_H = 32f;
+    private static final float MEDIA_ART = 22f;
+    private static final float MEDIA_INSET = 5f;
+    private static final float MEDIA_TEXT_MIN = 84f;
+    private static final float MEDIA_TEXT_MAX = 188f;
 
     /** A card placed in a row this frame, local units. */
     private record Slot(String key, int row, float x, float w) {
@@ -93,6 +105,13 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private final Anim lean = new Anim(0.5f, 10f);
     private final Anim dragLift = new Anim(0f, 14f);
     private final Map<String, Anim> cardX = new HashMap<>();
+    private final Anim mediaArt = new Anim(0f, 7f);
+    private final Anim mediaLine = new Anim(1f, 8f);
+    private final MediaDraw.Levels mediaLevels = new MediaDraw.Levels();
+    private int mediaShownLine = -1;
+    private int mediaPrevLine = -1;
+    private String mediaTrack = "";
+    private Lyrics mediaLyrics;
 
     private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "FPS", "Часы"));
     private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS));
@@ -229,6 +248,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         }
         if (target != null && time < targetUntil && target.isAlive() && !target.isRemoved()) {
             return Kind.TARGET;
+        }
+        // a playing track wins over boss bars (servers keep some up all the time); a paused one gives way
+        if (HudManager.MEDIA.islandActive() && (HudManager.MEDIA.playing() || !boss)) {
+            return Kind.MEDIA;
         }
         return boss ? Kind.BOSS : Kind.IDLE;
     }
@@ -388,6 +411,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float gap = SPLIT_GAP * split.update(dt, apart ? 1f : 0f);
         height = Math.max(16f, h.update(dt)) + (ROW_H + gap) * rowPresence.get();
 
+        updateMedia(dt);
         switchKnob.update(dt, toggleOn ? 1f : 0f);
         if (target != null) {
             float r = ratio(target);
@@ -405,6 +429,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             case BOSS -> 32f;
             case TOGGLE, WARNING -> 36f;
             case TARGET -> 40f;
+            case MEDIA -> MEDIA_H;
         };
     }
 
@@ -426,6 +451,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             }
             case BOSS -> Math.max(130f, Math.min(220f, Fonts.TEXT_BOLD.width(bossName, 9f))) + 36f
                     + (bossExtra > 0 ? Fonts.TEXT_BOLD.width("+" + bossExtra, 8f) + 10f : 0f);
+            case MEDIA -> mediaLeft() + mediaTextWidth() + 10f + MediaDraw.Levels.width() + 13f;
         };
     }
 
@@ -595,7 +621,26 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     @Override
     protected boolean overControl(float lx, float ly) {
-        return dragKey != null;
+        return dragKey != null || overMediaArt(lx, ly);
+    }
+
+    @Override
+    protected boolean click(float lx, float ly) {
+        if (overMediaArt(lx, ly)) {
+            MediaSession.togglePlay();
+            return true;
+        }
+        return false;
+    }
+
+    /** The cover of the track in the pill, which pauses and resumes from the open chat. */
+    private boolean overMediaArt(float lx, float ly) {
+        if (kind != Kind.MEDIA || switchTime < 0.2f || !HudManager.MEDIA.state().present()) {
+            return false;
+        }
+        float left = (width - pillW) * 0.5f + (pillW - contentWidth(Kind.MEDIA)) * 0.5f;
+        float cy = h.get() * 0.5f;
+        return lx >= left - 2f && lx <= left + mediaLeft() && ly >= cy - MEDIA_ART * 0.5f - 3f && ly <= cy + MEDIA_ART * 0.5f + 3f;
     }
 
     // ------------------------------------------------------------------ render
@@ -750,6 +795,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             case WARNING -> drawWarning(c, left, cy);
             case TARGET -> drawTarget(c, frame, left, cy);
             case BOSS -> drawBoss(c, left, cy, cw);
+            case MEDIA -> drawMedia(c, left, y, cy, cw);
         }
     }
 
@@ -824,6 +870,132 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         if (bossExtra > 0) {
             String more = "+" + bossExtra;
             c.textRight(Fonts.TEXT_BOLD, more, right, cy, 8f, Theme.TEXT_DIM);
+        }
+    }
+
+    // ------------------------------------------------------------------ media
+
+    /** Width before the text: the inset and the cover. */
+    private float mediaLeft() {
+        return HudManager.MEDIA.coverShown() ? MEDIA_INSET + MEDIA_ART + 8f : 14f;
+    }
+
+    /** Index of the lyric line to show in the pill, or -1 for the title. */
+    private int mediaLyricLine() {
+        MediaPlayerElement m = HudManager.MEDIA;
+        Lyrics l = m.lyrics();
+        int i = m.currentLine();
+        if (l == null || i < 0 || i >= l.lines().size() || l.lines().get(i).gap()) {
+            return -1;
+        }
+        return i;
+    }
+
+    private float mediaTextWidth() {
+        MediaPlayerElement m = HudManager.MEDIA;
+        MediaState s = m.state();
+        int line = mediaLyricLine();
+        float first;
+        float second;
+        if (line >= 0) {
+            first = MediaDraw.rowWidth(m.lyrics().lines().get(line), 9.5f);
+            second = Fonts.TEXT.width(mediaSubtitle(s), 7.5f);
+        } else {
+            first = Fonts.TEXT_BOLD.width(s.title(), 9.5f);
+            second = Fonts.TEXT.width(mediaArtist(s), 7.5f);
+        }
+        return Math.max(MEDIA_TEXT_MIN, Math.min(MEDIA_TEXT_MAX, Math.max(first, second)));
+    }
+
+    private static String mediaArtist(MediaState s) {
+        return s.artist().isEmpty() ? s.appName() : s.artist();
+    }
+
+    private static String mediaSubtitle(MediaState s) {
+        return s.artist().isEmpty() ? s.title() : s.title() + " · " + s.artist();
+    }
+
+    private void updateMedia(float dt) {
+        MediaPlayerElement m = HudManager.MEDIA;
+        MediaState s = m.state();
+        mediaLevels.update(dt, s.playing() && kind == Kind.MEDIA);
+        if (!s.trackKey().equals(mediaTrack)) {
+            mediaTrack = s.trackKey();
+            mediaArt.snap(0f);
+        }
+        mediaArt.update(dt, m.hasArt() ? 1f : 0f);
+        int line = mediaLyricLine();
+        if (line != mediaShownLine || m.lyrics() != mediaLyrics) {
+            mediaPrevLine = m.lyrics() == mediaLyrics ? mediaShownLine : -1;
+            mediaShownLine = line;
+            mediaLyrics = m.lyrics();
+            mediaLine.snap(0f);
+        }
+        mediaLine.update(dt, 1f);
+    }
+
+    private void drawMedia(Canvas c, float left, float y, float cy, float cw) {
+        MediaPlayerElement m = HudManager.MEDIA;
+        MediaState s = m.state();
+        if (!s.present()) {
+            return;
+        }
+        boolean has = m.hasArt();
+        int accent = MediaDraw.coverAccent(has);
+        if (m.coverShown()) {
+            float ax = left + MEDIA_INSET;
+            float ay = cy - MEDIA_ART * 0.5f;
+            float r = 7f;
+            c.rect(ax, ay, MEDIA_ART, MEDIA_ART, r, Theme.WELL);
+            float a = mediaArt.get();
+            if (a < 0.999f) {
+                c.icon(Icons.MUSIC, ax + MEDIA_ART * 0.5f, cy, 10f, Colors.alpha(Theme.TEXT_FAINT, 1f - a));
+            }
+            if (has && a > 0.002f) {
+                c.artwork(Shape.rect(ax, ay, MEDIA_ART, MEDIA_ART, r), Colors.alpha(0xFFFFFFFF, a));
+            }
+            if (!s.playing()) {
+                c.rect(ax, ay, MEDIA_ART, MEDIA_ART, r, Colors.alpha(0xFF000000, 0.35f));
+                c.icon(Icons.PAUSE, ax + MEDIA_ART * 0.5f, cy, 9f, 0xFFFFFFFF);
+            }
+        }
+        float tx = left + mediaLeft();
+        float maxW = mediaTextWidth();
+        long t = m.lyricTime();
+        float e = Easing.outCubic(mediaLine.get());
+        Lyrics lyrics = m.lyrics();
+        if (e < 0.999f) {
+            c.pushAlpha(1f - e);
+            drawMediaText(c, s, lyrics, mediaPrevLine, tx, cy - 3f * e, maxW, t, m.byWord());
+            c.popAlpha();
+        }
+        c.pushAlpha(e);
+        drawMediaText(c, s, lyrics, mediaShownLine, tx, cy + 3f * (1f - e), maxW, t, m.byWord());
+        c.popAlpha();
+
+        float lx = left + cw - 13f - MediaDraw.Levels.width();
+        mediaLevels.draw(c, lx, cy, 11f, Colors.alpha(accent, 0.9f));
+
+        if (m.progressShown() && s.durationMs() > 0L) {
+            float inset = h.get() * 0.5f;
+            float px = left - (pillW - cw) * 0.5f + inset; // the pill's left edge plus its corner
+            float pw = pillW - inset * 2f;
+            float py = y + h.get() - 3f;
+            float frac = Easing.clamp01(m.positionMs() / (float) s.durationMs());
+            c.rect(px, py, pw, 1.5f, 0.75f, Colors.alpha(Theme.TEXT, 0.1f));
+            c.rect(px, py, Math.max(1.5f, pw * frac), 1.5f, 0.75f, Colors.alpha(accent, 0.85f));
+        }
+    }
+
+    /** Two rows: the sung line over title and artist, or title over artist when nothing is sung. */
+    private void drawMediaText(Canvas c, MediaState s, Lyrics lyrics, int line, float tx, float cy, float maxW, long t, boolean byWord) {
+        if (line >= 0 && lyrics != null && line < lyrics.lines().size()) {
+            int faint = Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, 0.4f);
+            MediaDraw.row(c, lyrics.lines().get(line), tx, cy - 5f, 9.5f, maxW, t, byWord, Theme.TEXT, faint);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(mediaSubtitle(s), 7.5f, maxW), tx, cy + 6.5f, 7.5f, Theme.TEXT_DIM);
+        } else {
+            c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(s.title(), 9.5f, maxW), tx, cy - 5f, 9.5f, Theme.TEXT);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(mediaArtist(s), 7.5f, maxW), tx, cy + 6.5f, 7.5f, Theme.TEXT_DIM);
         }
     }
 

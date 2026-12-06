@@ -2,7 +2,6 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
-import aquamarine.aquamarine2.client.hud.HudHeader;
 import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.media.MediaArtwork;
 import aquamarine.aquamarine2.client.media.MediaSession;
@@ -12,7 +11,6 @@ import aquamarine.aquamarine2.client.media.lyrics.Lyrics;
 import aquamarine.aquamarine2.client.media.lyrics.LyricsService;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
-import aquamarine.aquamarine2.client.module.setting.MultiSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
@@ -25,76 +23,69 @@ import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 import aquamarine.aquamarine2.client.ui.anim.Spring;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Now playing: the system's current media session (Spotify, browsers, Yandex Music, the Windows
- * Media Player, any MPRIS player on Linux) with cover art, transport controls, a seek bar and
- * synced lyrics that light up word by word.
+ * Media Player, any MPRIS player on Linux) with its cover and synced lyrics that fill word by word.
  * <p>
- * Two sizes: compact (cover, title, a thin bar and the current lyric line) and expanded (larger
- * cover, buttons, a seek bar with times and a scrolling lyrics pane). In the split view the lyrics
- * get a panel of their own. With the chat open the buttons, the bar and the lyric lines can be
- * clicked (a line seeks to it), and a click on the cover switches the size.
+ * One quiet card: cover, title and artist, a hairline progress bar, and under it the lyric lines in
+ * the same card (the current one, optionally the next ones), no header and no second panel. The
+ * transport buttons appear with the open chat, where they can be used; otherwise level bars show
+ * that the track plays. In the "island" mode the card hides and the {@link IslandElement island}
+ * shows the track instead, cover and the sung line inside the pill.
  * <p>
  * Lyrics are fetched in the background by {@link LyricsService}; while it looks, or when it is not
  * sure it found the right song, the lyric area simply stays closed.
  */
 public final class MediaPlayerElement extends HudElement {
-    private static final String SIZE_COMPACT = "Компактный";
-    private static final String SIZE_EXPANDED = "Развёрнутый";
+    public static final String MODE_CARD = "Карточка";
+    public static final String MODE_ISLAND = "В островке";
+    private static final String BY_WORD = "По словам";
 
     private static final float PAD = 8f;
-    private static final float GAP = 5f;
-    private static final float W_COMPACT = 200f;
-    private static final float W_EXPANDED = 248f;
-    private static final float ART_COMPACT = 36f;
-    private static final float ART_EXPANDED = 58f;
-    private static final float TITLE = 10f;
-    private static final float ARTIST = 8.5f;
-    private static final float TIME = 7.5f;
-    private static final float BAR = 3f;
+    private static final float W = 212f;
+    private static final float ART = 34f;
+    private static final float TITLE = 9.5f;
+    private static final float ARTIST = 8f;
+    private static final float TIME = 7f;
+    private static final float BAR = 2f;
     private static final float MARQUEE_GAP = 28f;
+    private static final float RADIUS = 12f;
 
-    private final ModeSetting size = add(new ModeSetting("Размер", SIZE_COMPACT, SIZE_COMPACT, SIZE_EXPANDED));
+    private final ModeSetting mode = add(new ModeSetting("Режим", MODE_CARD, MODE_CARD, MODE_ISLAND));
     private final BoolSetting lyricsOn = add(new BoolSetting("Текст песни", true));
-    private final ModeSetting highlight = add(new ModeSetting("Подсветка", "По словам", "По словам", "По строкам"))
-            .visibleWhen(this::lyricsEnabled);
-    private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 5, 3, 9, 1))
-            .visibleWhen(() -> lyricsEnabled() && expanded());
-    private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 11, 8, 16, 0.5))
-            .visibleWhen(this::lyricsEnabled);
+    private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 2, 1, 3, 1))
+            .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
+    private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 10, 8, 14, 0.5))
+            .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
+    private final ModeSetting highlight = add(new ModeSetting("Подсветка", BY_WORD, BY_WORD, "По строкам"))
+            .visibleWhen(lyricsOn::enabled);
     private final NumberSetting offset = add(new NumberSetting("Сдвиг текста", 0, -2000, 2000, 50, " мс"))
-            .visibleWhen(this::lyricsEnabled);
-    private final MultiSetting sources = add(new MultiSetting("Источники текста", LyricsService.sourceNames(), LyricsService.defaultSources()))
-            .visibleWhen(this::lyricsEnabled);
-    private final BoolSetting plain = add(new BoolSetting("Несинхронный текст", false))
-            .visibleWhen(this::lyricsEnabled);
+            .visibleWhen(lyricsOn::enabled);
     private final BoolSetting cover = add(new BoolSetting("Обложка", true));
-    private final BoolSetting controls = add(new BoolSetting("Кнопки управления", true));
     private final BoolSetting progress = add(new BoolSetting("Полоса прогресса", true));
-    private final BoolSetting times = add(new BoolSetting("Время", true)).visibleWhen(progress::enabled);
+    private final BoolSetting times = add(new BoolSetting("Время", true)).visibleWhen(() -> progress.enabled() && !inIslandMode());
     private final NumberSetting hidePaused = add(new NumberSetting("Скрывать на паузе", 30, 0, 120, 5, " с"));
 
-    private final Anim panelW = new Anim(-1f, 12f);
-    private final Anim playerH = new Anim(-1f, 12f);
-    private final Anim lyricsH = new Anim(0f, 9f);
+    private final Anim cardH = new Anim(-1f, 12f);
+    private final Anim lyricsH = new Anim(0f, 10f);
     private final Anim artIn = new Anim(0f, 7f);
     private final Anim change = new Anim(1f, 7f);
     private final Anim playIcon = new Anim(0f, 14f);
+    private final Anim controlsIn = new Anim(0f, 10f);
     private final Anim[] buttonHover = {new Anim(0f, 16f), new Anim(0f, 16f), new Anim(0f, 16f)};
     private final Spring[] buttonPress = {new Spring(1f, 420f, 18f), new Spring(1f, 420f, 18f), new Spring(1f, 420f, 18f)};
     private final Anim barHover = new Anim(0f, 14f);
-    private final Anim artHover = new Anim(0f, 14f);
-    private final Spring scroll = new Spring(0f, 120f, 20f);
-    private final Anim compactLine = new Anim(1f, 7f);
+    private final Spring scroll = new Spring(0f, 130f, 21f);
+    private final MediaDraw.Levels levels = new MediaDraw.Levels();
 
     /** What is drawn: the live state, the last one while fading out, or the editor sample. */
     private MediaState shown = MediaState.NONE;
     private long position;
     private boolean sample;
+    private boolean live;
     private long pausedSince = -1L;
     private String trackKey = "";
     private String prevTitle = "";
@@ -102,21 +93,24 @@ public final class MediaPlayerElement extends HudElement {
     private int artVersion = -1;
     private float marqueeTime;
     private float dt;
+    private boolean chat;
 
     private boolean seeking;
     private float seekFrac;
 
     // geometry of the current frame, local units
-    private float artX, artY, art;
-    private float textX, textRight, titleCy, artistCy, albumCy;
+    private float art;
+    private float textX;
+    private float textRight;
+    private float rightW;
     private final float[] btnX = new float[3];
-    private float btnY;
-    private final float[] btnR = new float[3];
-    private float barX, barY, barW;
-    private float timeCy;
-    private float playerHeight;
+    private final float[] btnR = {6.5f, 8f, 6.5f};
+    private float rowCy;
+    private float barX;
+    private float barY;
+    private float barW;
     private float lyricsTop;
-    private float paneX, paneY, paneW, paneH;
+    private float paneW;
 
     // lyrics state
     private Lyrics lyrics;
@@ -128,70 +122,114 @@ public final class MediaPlayerElement extends HudElement {
     private float[] openness = new float[0];
     private float[] lineTop = new float[0];
     private int currentLine = -1;
-    private int compactShown = -1;
-    private int compactPrev = -1;
     private int lyricHover = -1;
 
     /** Word positions of one lyric line wrapped to the pane width at the lyric size. */
-    private record LineLayout(String[] words, float[] x, int[] row, float[] w, int rows) {
+    private record LineLayout(float[] x, int[] row, int rows) {
     }
 
     private static final Lyrics SAMPLE_LYRICS = LrcParser.parseLrc(String.join("\n",
             "[00:00.60]Здесь появится текст песни",
             "[00:04.20]слово за словом, в такт музыке",
             "[00:08.40]",
-            "[00:11.00]обложка, кнопки и перемотка",
+            "[00:11.00]обложка и перемотка",
             "[00:14.60]работают из открытого чата"), 19000L, "sample");
 
     public MediaPlayerElement() {
         super("media", "Media", Icons.MUSIC, 0f, 0.3f);
-        views(false, VIEW_FULL);
-        headerSetting(true);
     }
 
-    private boolean lyricsEnabled() {
-        return lyricsOn.enabled();
+    // ------------------------------------------------------------------ island bridge
+
+    /** Whether the track is shown in the island instead of the card. */
+    public boolean inIslandMode() {
+        return mode.is(MODE_ISLAND);
     }
 
-    private boolean expanded() {
-        return size.is(SIZE_EXPANDED);
+    /** True when the island should show the track now: island mode, a live session, not hidden for the pause. */
+    public boolean islandActive() {
+        return visible() && inIslandMode() && live && !hiddenByPause();
+    }
+
+    /** Whether the track plays (the island lets boss bars win while it is paused). */
+    public boolean playing() {
+        return shown.playing();
+    }
+
+    public MediaState state() {
+        return shown;
+    }
+
+    public long positionMs() {
+        return seeking ? (long) (seekFrac * shown.durationMs()) : position;
+    }
+
+    /** Lyric time: the position with the user's offset. */
+    public long lyricTime() {
+        return position + offset.get().longValue();
+    }
+
+    /** Current lyrics, or null. */
+    public Lyrics lyrics() {
+        return lyrics;
+    }
+
+    /** Index of the line playing now (it may be a break line), -1 before the first. */
+    public int currentLine() {
+        return currentLine;
+    }
+
+    public boolean byWord() {
+        return highlight.is(BY_WORD);
+    }
+
+    public boolean coverShown() {
+        return cover.enabled();
+    }
+
+    public boolean progressShown() {
+        return progress.enabled();
+    }
+
+    /** Whether the texture holds this track's cover. */
+    public boolean hasArt() {
+        return !sample && MediaArtwork.has(trackKey);
     }
 
     // ------------------------------------------------------------------ state
+
+    private boolean hiddenByPause() {
+        double hide = hidePaused.get();
+        return !shown.playing() && hide > 0 && pausedSince >= 0L && (System.nanoTime() - pausedSince) / 1.0e9 >= hide;
+    }
 
     @Override
     protected boolean hasContent(HudFrame frame) {
         if (frame.editing) {
             return true;
         }
-        MediaState s = MediaSession.state();
-        if (!s.present()) {
-            return false;
-        }
-        double hide = hidePaused.get();
-        return s.playing() || hide <= 0 || pausedSince < 0L || (System.nanoTime() - pausedSince) / 1.0e9 < hide;
+        return !inIslandMode() && live && !hiddenByPause();
     }
 
     private void track(HudFrame frame) {
         if (visible() && HudManager.isActive()) {
             MediaSession.want();
         }
-        LyricsService.configure(lyricsOn.enabled() && visible(), sources.get(), plain.enabled());
-        MediaState live = MediaSession.state();
+        LyricsService.configure(lyricsOn.enabled() && visible(), false);
+        MediaState now = MediaSession.state();
         sample = false;
-        if (live.present()) {
-            shown = live;
-        } else if (frame.editing) {
-            long t = (System.currentTimeMillis() % 19000L);
-            shown = new MediaState("", "Название трека", "Исполнитель", "Альбом", 19000L, t, System.nanoTime(), true, 1.0);
-            sample = true;
-        }
-        if (live.present()) {
-            if (live.playing()) {
+        live = now.present();
+        if (live) {
+            shown = now;
+            if (now.playing()) {
                 pausedSince = -1L;
             } else if (pausedSince < 0L) {
                 pausedSince = System.nanoTime();
             }
+        } else if (frame.editing && !inIslandMode()) {
+            long t = System.currentTimeMillis() % 19000L;
+            shown = new MediaState("", "Название трека", "Исполнитель", "Альбом", 19000L, t, System.nanoTime(), true, 1.0);
+            sample = true;
         }
         position = shown.positionNow();
         String key = shown.trackKey();
@@ -204,8 +242,6 @@ public final class MediaPlayerElement extends HudElement {
             artIn.snap(0f);
             artVersion = -1;
             scroll.snap(0f);
-            compactShown = -1;
-            compactPrev = -1;
             seeking = false;
         }
         if (change.get() >= 0.999f) {
@@ -216,20 +252,17 @@ public final class MediaPlayerElement extends HudElement {
             artVersion = MediaArtwork.version();
             artIn.snap(0f);
         }
-
         if (sample) {
             lyrics = lyricsOn.enabled() ? SAMPLE_LYRICS : null;
         } else if (lyricsOn.enabled() && shown.present()) {
             LyricsService.Result r = LyricsService.current(shown);
             Lyrics next = r.status() == LyricsService.Status.FOUND ? r.lyrics() : null;
-            if (next != null && !next.synced() && !expanded()) {
-                // unsynced text has no "current line" to show in one row
-                next = null;
-            }
-            lyrics = next;
+            lyrics = next != null && next.synced() ? next : null;
         } else {
             lyrics = null;
         }
+        playIcon.update(frame.dt, shown.playing() ? 1f : 0f);
+        levels.update(frame.dt, shown.playing() && live);
     }
 
     // ------------------------------------------------------------------ layout
@@ -238,123 +271,88 @@ public final class MediaPlayerElement extends HudElement {
     protected void layout(HudFrame frame) {
         dt = frame.dt;
         track(frame);
-        boolean big = expanded();
-        float w = big ? W_EXPANDED : W_COMPACT;
-        float top = headerOn() ? HudHeader.HEIGHT + 2f : 0f;
-
-        art = cover.enabled() ? (big ? ART_EXPANDED : ART_COMPACT) : 0f;
-        artX = PAD;
-        artY = top + PAD;
-        textX = art > 0f ? artX + art + 9f : PAD;
-        textRight = w - PAD;
-        boolean ctl = controls.enabled();
-        float rowH = Math.max(art, big ? 46f : 30f);
-        if (big) {
-            titleCy = artY + 9f;
-            artistCy = artY + 21f;
-            albumCy = artY + 32f;
-            btnY = artY + rowH - 9f;
-            btnR[0] = 9f;
-            btnR[1] = 11f;
-            btnR[2] = 9f;
-            btnX[0] = textX + 9f;
-            btnX[1] = textX + 9f + 26f;
-            btnX[2] = textX + 9f + 52f;
-        } else {
-            titleCy = artY + rowH * 0.5f - 6f;
-            artistCy = artY + rowH * 0.5f + 6.5f;
-            btnR[0] = 8f;
-            btnR[1] = 10f;
-            btnR[2] = 8f;
-            btnY = artY + rowH * 0.5f;
-            btnX[2] = w - PAD - btnR[2];
-            btnX[1] = btnX[2] - btnR[2] - 4f - btnR[1];
-            btnX[0] = btnX[1] - btnR[1] - 4f - btnR[0];
-            if (ctl) {
-                textRight = btnX[0] - btnR[0] - 6f;
-            }
+        chat = frame.chatOpen && !sample && live;
+        if (inIslandMode()) {
+            // only a small placeholder in the editor, so the block can still be found and set up
+            width = 150f;
+            height = 26f;
+            updateLyrics(frame.dt);
+            return;
         }
-        float y = artY + rowH;
+        float ctl = controlsIn.update(frame.dt, chat ? 1f : 0f);
+        art = cover.enabled() ? ART : 0f;
+        textX = art > 0f ? PAD + art + 9f : PAD;
+        rowCy = PAD + Math.max(art, 28f) * 0.5f;
+        float buttonsW = btnR[0] * 2f + btnR[1] * 2f + btnR[2] * 2f + 8f;
+        float levelsW = MediaDraw.Levels.width();
+        rightW = levelsW + (buttonsW - levelsW) * Easing.inOutCubic(ctl);
+        btnX[2] = W - PAD - btnR[2];
+        btnX[1] = btnX[2] - btnR[2] - 4f - btnR[1];
+        btnX[0] = btnX[1] - btnR[1] - 4f - btnR[0];
+        textRight = W - PAD - rightW - 8f;
+
+        float y = PAD + Math.max(art, 28f);
         boolean bar = progress.enabled() && shown.durationMs() > 0L;
         if (bar) {
-            if (big) {
-                barX = PAD;
-                barW = w - PAD * 2f;
-                barY = y + 9f;
-                timeCy = barY + BAR + 7f;
-                y = times.enabled() ? timeCy + 5f : barY + BAR;
-            } else if (times.enabled()) {
-                float tw = Fonts.TEXT.width("00:00", TIME);
-                barX = PAD + tw + 6f;
-                barW = w - PAD * 2f - (tw + 6f) * 2f;
-                barY = y + 8f;
-                timeCy = barY + BAR * 0.5f;
-                y = barY + BAR + 2f;
-            } else {
-                barX = PAD;
-                barW = w - PAD * 2f;
-                barY = y + 7f;
-                y = barY + BAR;
-            }
+            float tw = times.enabled() ? Fonts.TEXT.width(clock(Math.max(shown.durationMs(), 60_000L)), TIME) + 6f : 0f;
+            barX = PAD + tw;
+            barW = W - PAD * 2f - tw * 2f;
+            barY = y + 7f;
+            y = barY + BAR;
         }
-        float ph = y + PAD;
-
-        float lyricTarget = lyricsTarget(big, w);
+        float ch = y + PAD;
+        paneW = W - PAD * 2f;
+        lyricsTop = y + (bar ? 7f : 4f);
+        float lyricTarget = lyricsTarget();
         lyricsH.update(frame.dt, lyricTarget);
-        if (panelW.get() < 0f) {
-            panelW.snap(w);
-            playerH.snap(ph);
+        if (cardH.get() < 0f) {
+            cardH.snap(ch);
         }
-        width = panelW.update(frame.dt, w);
-        playerHeight = playerH.update(frame.dt, ph);
-        boolean split = view() == View.SPLIT;
+        float base = cardH.update(frame.dt, ch);
+        width = W;
         float lh = lyricsH.get();
-        lyricsTop = split ? playerHeight + GAP : playerHeight - 2f;
-        paneX = PAD;
-        paneW = width - PAD * 2f;
-        paneY = lyricsTop + (split ? PAD - 2f : 2f);
-        paneH = Math.max(0f, lh - (split ? PAD * 2f - 4f : PAD));
-        height = lh > 0.5f ? lyricsTop + lh : playerHeight;
+        height = lh > 0.5f ? Math.max(base, lyricsTop + lh + PAD - 1f) : base;
         updateLyrics(frame.dt);
     }
 
-    /** Full height of the lyric area for the current lyrics, or 0 to keep it closed. */
-    private float lyricsTarget(boolean big, float w) {
+    private float lyricSizeNow() {
+        return lyricSize.get().floatValue();
+    }
+
+    private float rowH() {
+        return laidSize * 1.3f;
+    }
+
+    /** Height of the lyric window: the configured number of lines from the current one, or 0 to keep it closed. */
+    private float lyricsTarget() {
         if (lyrics == null || lyrics.empty()) {
             return 0f;
         }
         float s = lyricSizeNow();
-        layoutLyrics(w - PAD * 2f, s);
-        float rowH = s * 1.32f;
-        boolean split = view() == View.SPLIT;
-        float frameExtra = split ? PAD * 2f - 4f : PAD;
-        if (big) {
-            return lyricLines.get().floatValue() * (rowH + s * 0.5f) + frameExtra;
+        layoutLyrics(paneW, s);
+        float rowH = s * 1.3f;
+        float gap = s * 0.42f;
+        int n = lyricLines.get().intValue();
+        int cur = lyrics.lineAt(lyricTime());
+        int first = Math.max(0, cur);
+        float h = 0f;
+        int counted = 0;
+        for (int i = first; i < layouts.length && counted < n; i++) {
+            if (lyrics.lines().get(i).gap() && i != cur) {
+                continue;
+            }
+            int rows = lyrics.lines().get(i).gap() ? 1 : Math.min(2, layouts[i].rows);
+            h += rows * rowH + (counted > 0 ? gap : 0f);
+            counted++;
         }
-        int line = lyrics.synced() ? lyrics.lineAt(position + offsetMs()) : -1;
-        int rows = 1;
-        if (line >= 0 && line < layouts.length && !lyrics.lines().get(line).gap()) {
-            rows = Math.min(2, layouts[line].rows);
+        if (cur < 0 && introGap()) {
+            h = Math.max(h, rowH);
         }
-        if (line < 0 && !introGap()) {
-            return 0f;
-        }
-        return rows * rowH + 4f + frameExtra;
+        return Math.max(rowH, h);
     }
 
-    private float lyricSizeNow() {
-        float s = lyricSize.get().floatValue();
-        return expanded() ? s : s * 0.9f;
-    }
-
-    private long offsetMs() {
-        return offset.get().longValue();
-    }
-
-    /** Before the first line, after a long intro: the dots show. */
     private boolean introGap() {
-        return lyrics != null && lyrics.synced() && !lyrics.empty() && lyrics.lines().get(0).start() > 2500L
-                && position + offsetMs() < lyrics.lines().get(0).start();
+        return lyrics != null && !lyrics.empty() && lyrics.lines().get(0).start() > 2500L && lyricTime() < lyrics.lines().get(0).start();
     }
 
     private void layoutLyrics(float maxW, float s) {
@@ -369,38 +367,34 @@ public final class MediaPlayerElement extends HudElement {
         layouts = new LineLayout[lines.size()];
         SdfFont font = Fonts.TEXT_BOLD;
         for (int i = 0; i < lines.size(); i++) {
-            Lyrics.Line line = lines.get(i);
-            List<Lyrics.Word> words = line.words().isEmpty() && !line.gap()
-                    ? List.of(new Lyrics.Word(line.text(), line.start(), line.end())) : line.words();
+            List<Lyrics.Word> words = lines.get(i).words();
             int n = words.size();
-            String[] text = new String[n];
             float[] x = new float[n];
             int[] row = new int[n];
-            float[] wd = new float[n];
             float px = 0f;
             int r = 0;
             for (int k = 0; k < n; k++) {
                 String t = words.get(k).text();
                 float full = font.width(t, s);
                 float ink = font.width(t.stripTrailing(), s);
-                if (px > 0f && px + ink > maxW) {
+                // syllables of one word (no space before) stay together on a row
+                boolean joined = k > 0 && !words.get(k - 1).text().endsWith(" ");
+                if (px > 0f && px + ink > maxW && !joined) {
                     r++;
                     px = 0f;
                 }
-                text[k] = t;
                 x[k] = px;
                 row[k] = r;
-                wd[k] = ink;
                 px += full;
             }
-            layouts[i] = new LineLayout(text, x, row, wd, n == 0 ? 1 : r + 1);
+            layouts[i] = new LineLayout(x, row, n == 0 ? 1 : r + 1);
         }
         if (!sameLyrics) {
             emphasis = new float[lines.size()];
             openness = new float[lines.size()];
             lineTop = new float[lines.size()];
             currentLine = -1;
-            int now = lyrics.synced() ? lyrics.lineAt(position + offsetMs()) : -1;
+            int now = lyrics.lineAt(lyricTime());
             if (now >= 0) {
                 emphasis[now] = 1f;
                 openness[now] = 1f;
@@ -409,49 +403,32 @@ public final class MediaPlayerElement extends HudElement {
     }
 
     private void updateLyrics(float dt) {
-        if (lyrics == null || lyrics.empty() || layouts.length != lyrics.lines().size()) {
+        if (lyrics == null || lyrics.empty()) {
             currentLine = -1;
             return;
         }
-        long t = position + offsetMs();
-        int cur = lyrics.synced() ? lyrics.lineAt(t) : -1;
-        if (cur >= 0 && cur < lyrics.lines().size()) {
-            Lyrics.Line line = lyrics.lines().get(cur);
-            boolean next = cur + 1 < lyrics.lines().size();
-            // a line that ended long before the next one gives way to the dots
-            if (!line.gap() && t > line.end() && next && lyrics.lines().get(cur + 1).start() - line.end() >= 4000L) {
-                cur = -2 - cur;
-            }
+        if (layouts.length != lyrics.lines().size()) {
+            layoutLyrics(paneW > 0f ? paneW : W - PAD * 2f, lyricSizeNow());
         }
+        // long silences are break lines of their own (see LrcParser.withBreaks), so the playing line is simply the last one started
+        int cur = lyrics.lineAt(lyricTime());
         currentLine = cur;
-        float k = 1f - (float) Math.exp(-dt * 9f);
+        float k = 1f - (float) Math.exp(-dt * 10f);
         for (int i = 0; i < emphasis.length; i++) {
-            float target = i == cur ? 1f : 0f;
-            emphasis[i] += (target - emphasis[i]) * k;
+            emphasis[i] += ((i == cur ? 1f : 0f) - emphasis[i]) * k;
             openness[i] += ((lyrics.lines().get(i).gap() && i == cur ? 1f : 0f) - openness[i]) * k;
         }
-        int compactTarget = cur >= 0 ? cur : -1;
-        if (compactTarget != compactShown) {
-            compactPrev = compactShown;
-            compactShown = compactTarget;
-            compactLine.snap(0f);
-        }
-        compactLine.update(dt, 1f);
     }
 
     // ------------------------------------------------------------------ input
 
-    private boolean chatControls(HudFrame frame) {
-        return frame.chatOpen && !sample && shown.present();
-    }
-
     private int buttonAt(float lx, float ly) {
-        if (!controls.enabled()) {
+        if (!chat || controlsIn.get() < 0.5f) {
             return -1;
         }
         for (int i = 0; i < 3; i++) {
-            float r = btnR[i] + 2f;
-            if ((lx - btnX[i]) * (lx - btnX[i]) + (ly - btnY) * (ly - btnY) <= r * r) {
+            float r = btnR[i] + 2.5f;
+            if ((lx - btnX[i]) * (lx - btnX[i]) + (ly - rowCy) * (ly - rowCy) <= r * r) {
                 return i;
             }
         }
@@ -459,28 +436,27 @@ public final class MediaPlayerElement extends HudElement {
     }
 
     private boolean overBar(float lx, float ly) {
-        return progress.enabled() && shown.durationMs() > 0L && lx >= barX - 3f && lx <= barX + barW + 3f
-                && ly >= barY - 5f && ly <= barY + BAR + 5f;
+        return chat && MediaSession.canSeek() && progress.enabled() && shown.durationMs() > 0L
+                && lx >= barX - 3f && lx <= barX + barW + 3f && ly >= barY - 5f && ly <= barY + BAR + 5f;
     }
 
     private boolean overArt(float lx, float ly) {
-        return art > 0f && lx >= artX && lx <= artX + art && ly >= artY && ly <= artY + art;
+        return chat && art > 0f && lx >= PAD && lx <= PAD + art && ly >= PAD && ly <= PAD + art;
     }
 
-    /** Index of the lyric line under a point of the expanded pane, or -1. */
+    /** Index of the lyric line under a point, or -1. */
     private int lyricAt(float lx, float ly) {
-        if (lyrics == null || !lyrics.synced() || !expanded() || paneH < 4f
-                || lx < paneX || lx > paneX + paneW || ly < paneY || ly > paneY + paneH) {
+        if (!chat || lyrics == null || !MediaSession.canSeek() || lyricsH.get() < 4f
+                || lx < PAD || lx > W - PAD || ly < lyricsTop || ly > lyricsTop + lyricsH.get()) {
             return -1;
         }
-        float s = laidSize;
-        float rowH = s * 1.32f;
+        float rowH = rowH();
         for (int i = 0; i < lineTop.length && i < layouts.length; i++) {
             if (lyrics.lines().get(i).gap()) {
                 continue;
             }
-            float top = paneY + lineTop[i] - scroll.get();
-            float h = layouts[i].rows * rowH;
+            float top = lyricsTop + lineTop[i] - scroll.get();
+            float h = Math.min(2, layouts[i].rows) * rowH;
             if (ly >= top - 2f && ly <= top + h + 2f) {
                 return i;
             }
@@ -490,7 +466,7 @@ public final class MediaPlayerElement extends HudElement {
 
     @Override
     protected boolean overControl(float lx, float ly) {
-        if (sample || !shown.present()) {
+        if (sample || !live || inIslandMode()) {
             return false;
         }
         return buttonAt(lx, ly) >= 0 || overBar(lx, ly) || overArt(lx, ly) || lyricAt(lx, ly) >= 0;
@@ -498,12 +474,12 @@ public final class MediaPlayerElement extends HudElement {
 
     @Override
     protected boolean click(float lx, float ly) {
-        if (sample || !shown.present()) {
+        if (sample || !live || inIslandMode()) {
             return false;
         }
         int b = buttonAt(lx, ly);
         if (b >= 0) {
-            buttonPress[b].snap(0.82f);
+            buttonPress[b].snap(0.8f);
             buttonPress[b].target(1f);
             switch (b) {
                 case 0 -> MediaSession.previous();
@@ -518,13 +494,12 @@ public final class MediaPlayerElement extends HudElement {
             return true;
         }
         if (overArt(lx, ly)) {
-            size.set(expanded() ? SIZE_COMPACT : SIZE_EXPANDED);
-            HudManager.save();
+            MediaSession.togglePlay();
             return true;
         }
         int line = lyricAt(lx, ly);
         if (line >= 0) {
-            MediaSession.seek(Math.max(0L, lyrics.lines().get(line).start() - offsetMs()));
+            MediaSession.seek(Math.max(0L, lyrics.lines().get(line).start() - offset.get().longValue()));
             return true;
         }
         return false;
@@ -548,98 +523,85 @@ public final class MediaPlayerElement extends HudElement {
         }
     }
 
+    @Override
+    protected boolean cycleOnClick() {
+        return false;
+    }
+
     // ------------------------------------------------------------------ drawing
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
+        if (inIslandMode()) {
+            drawIslandPlaceholder(c, frame, x, y);
+            return;
+        }
         if (!shown.present()) {
             return;
         }
         float lx = Float.NaN;
         float ly = Float.NaN;
-        boolean interactive = chatControls(frame);
-        if (interactive) {
+        if (chat) {
             lx = localX(frame.mouseX);
             ly = localY(frame.mouseY);
         }
-        int hoverBtn = interactive ? buttonAt(lx, ly) : -1;
+        int hoverBtn = buttonAt(lx, ly);
         for (int i = 0; i < 3; i++) {
             buttonHover[i].update(dt, hoverBtn == i ? 1f : 0f);
             buttonPress[i].update(dt);
         }
-        barHover.update(dt, interactive && (overBar(lx, ly) || seeking) ? 1f : 0f);
-        artHover.update(dt, interactive && overArt(lx, ly) ? 1f : 0f);
-        lyricHover = interactive ? lyricAt(lx, ly) : -1;
-        playIcon.update(dt, shown.playing() ? 1f : 0f);
+        barHover.update(dt, overBar(lx, ly) || seeking ? 1f : 0f);
+        lyricHover = lyricAt(lx, ly);
         change.update(dt, 1f);
         marqueeTime += dt;
 
-        boolean split = view() == View.SPLIT;
-        float lh = lyricsH.get();
-        if (split) {
-            frame.panel(c, Shape.rect(x, y, width, playerHeight, 12f));
-            if (lh > 1f) {
-                c.pushAlpha(Easing.clamp01(lh / 14f));
-                frame.panel(c, Shape.rect(x, y + lyricsTop, width, lh, 12f));
-                c.popAlpha();
-            }
-        } else {
-            frame.panel(c, Shape.rect(x, y, width, height, 12f));
-        }
-
-        if (headerOn()) {
-            float hcy = y + PAD + HudHeader.HEIGHT * 0.5f - 3f;
-            headerView.draw(c, icon(), title(), sample ? "" : shown.appName(), x + PAD, hcy, x + width - PAD, dt);
-            headerView.rule(c, x + PAD, y + HudHeader.HEIGHT + 3f, width - PAD * 2f);
-        }
-
-        drawArt(c, x, y);
+        frame.panel(c, Shape.rect(x, y, width, height, RADIUS));
+        boolean has = hasArt();
+        int accent = MediaDraw.coverAccent(has);
+        drawArt(c, x, y, has, overArt(lx, ly));
         drawTitles(c, x, y);
-        if (controls.enabled()) {
-            drawButtons(c, x, y);
-        }
+        drawRight(c, x, y, accent);
         if (progress.enabled() && shown.durationMs() > 0L) {
-            drawBar(c, x, y);
+            drawBar(c, x, y, accent);
         }
+        float lh = lyricsH.get();
         if (lh > 1f && lyrics != null) {
-            if (!split) {
-                c.rect(x + PAD, y + lyricsTop, width - PAD * 2f, 1f, 0f, Colors.alpha(Theme.HAIRLINE, Easing.clamp01(lh / 10f)));
-            }
-            c.pushClip(x + paneX - 2f, y + paneY - 1f, paneW + 4f, paneH + 2f);
-            if (expanded()) {
-                drawLyricsPane(c, x, y);
-            } else {
-                drawLyricsCompact(c, x, y);
-            }
+            c.pushClip(x + PAD - 2f, y + lyricsTop - 2f, paneW + 4f, lh + 4f);
+            drawLyrics(c, x + PAD, y + lyricsTop, lh);
             c.popClip();
         }
     }
 
-    private void drawArt(Canvas c, float x, float y) {
+    private void drawIslandPlaceholder(Canvas c, HudFrame frame, float x, float y) {
+        Shape pill = Shape.rect(x, y, width, height, height * 0.5f);
+        frame.panel(c, pill);
+        c.dashed(pill, 1f, 5f, 0f, Colors.alpha(Theme.TEXT_FAINT, 0.9f));
+        c.icon(Icons.MUSIC, x + 15f, y + height * 0.5f, 9f, Theme.accent);
+        c.text(Fonts.TEXT, "Плеер в островке", x + 26f, y + height * 0.5f, 8.5f, Theme.TEXT_DIM);
+    }
+
+    private void drawArt(Canvas c, float x, float y, boolean has, boolean hover) {
         if (art <= 0f) {
             return;
         }
-        float ax = x + artX;
-        float ay = y + artY;
-        float r = expanded() ? 9f : 7f;
+        float ax = x + PAD;
+        float ay = y + rowCy - art * 0.5f;
+        float r = 7f;
         Shape box = Shape.rect(ax, ay, art, art, r);
         c.rect(ax, ay, art, art, r, Theme.WELL);
-        boolean has = !sample && MediaArtwork.has(trackKey);
         float a = artIn.update(dt, has ? 1f : 0f);
         if (a < 0.999f) {
-            c.icon(Icons.ALBUM, ax + art * 0.5f, ay + art * 0.5f, art * 0.42f, Colors.alpha(Theme.TEXT_FAINT, 1f - a));
+            c.icon(Icons.ALBUM, ax + art * 0.5f, ay + art * 0.5f, art * 0.4f, Colors.alpha(Theme.TEXT_FAINT, 1f - a));
         }
         if (has && a > 0.002f) {
-            float k = 0.94f + 0.06f * Easing.outCubic(a);
+            float k = 0.95f + 0.05f * Easing.outCubic(a);
             c.pushScale(ax + art * 0.5f, ay + art * 0.5f, k);
-            c.shadow(box, 10f, Colors.alpha(Theme.SHADOW, 0.45f * a), true);
             c.artwork(box, Colors.alpha(0xFFFFFFFF, a));
             c.popTransform();
         }
-        float hv = artHover.get();
-        if (hv > 0.01f) {
-            c.rect(ax, ay, art, art, r, Colors.alpha(0xFF000000, 0.35f * hv));
-            c.icon(expanded() ? Icons.CHEVRON_DOWN : Icons.LAYOUT, ax + art * 0.5f, ay + art * 0.5f, 12f, Colors.alpha(0xFFFFFFFF, hv));
+        if (hover) {
+            c.rect(ax, ay, art, art, r, Colors.alpha(0xFF000000, 0.4f));
+            c.icon(shown.playing() ? Icons.PAUSE : Icons.PLAY, ax + art * 0.5f, ay + art * 0.5f, 12f, 0xFFFFFFFF);
         }
     }
 
@@ -649,24 +611,23 @@ public final class MediaPlayerElement extends HudElement {
         float e = Easing.outCubic(change.get());
         String title = shown.title();
         String artist = shown.artist().isEmpty() ? shown.appName() : shown.artist();
+        float titleCy = y + rowCy - 5.5f;
+        float artistCy = y + rowCy + 6f;
         if (e < 0.999f) {
             c.pushAlpha(1f - e);
-            marquee(c, Fonts.TEXT_BOLD, prevTitle, tx, y + titleCy - 5f * e, TITLE, maxW, Theme.TEXT, 0f);
-            marquee(c, Fonts.TEXT, prevArtist, tx, y + artistCy - 5f * e, ARTIST, maxW, Theme.TEXT_DIM, 0f);
+            marquee(c, Fonts.TEXT_BOLD, prevTitle, tx, titleCy - 5f * e, TITLE, maxW, Theme.TEXT, 0f);
+            marquee(c, Fonts.TEXT, prevArtist, tx, artistCy - 5f * e, ARTIST, maxW, Theme.TEXT_DIM, 0f);
             c.popAlpha();
         }
         c.pushAlpha(e);
         float rise = 5f * (1f - e);
-        marquee(c, Fonts.TEXT_BOLD, title, tx, y + titleCy + rise, TITLE, maxW, Theme.TEXT, marqueeTime);
-        marquee(c, Fonts.TEXT, artist, tx, y + artistCy + rise, ARTIST, maxW, Theme.TEXT_DIM, marqueeTime);
-        if (expanded() && !shown.album().isEmpty() && !shown.album().equals(title)) {
-            marquee(c, Fonts.TEXT, shown.album(), tx, y + albumCy + rise, ARTIST - 0.5f, maxW, Theme.TEXT_FAINT, marqueeTime);
-        }
+        marquee(c, Fonts.TEXT_BOLD, title, tx, titleCy + rise, TITLE, maxW, Theme.TEXT, marqueeTime);
+        marquee(c, Fonts.TEXT, artist, tx, artistCy + rise, ARTIST, maxW, Theme.TEXT_DIM, marqueeTime);
         c.popAlpha();
     }
 
     /** Text that does not fit scrolls slowly to the left after a pause, then starts over. */
-    private void marquee(Canvas c, SdfFont font, String text, float x, float cy, float size, float maxW, int color, float time) {
+    private static void marquee(Canvas c, SdfFont font, String text, float x, float cy, float size, float maxW, int color, float time) {
         if (text == null || text.isEmpty()) {
             return;
         }
@@ -688,67 +649,69 @@ public final class MediaPlayerElement extends HudElement {
         c.popClip();
     }
 
-    private void drawButtons(Canvas c, float x, float y) {
+    /** The right end of the row: level bars while listening, the transport buttons in the open chat. */
+    private void drawRight(Canvas c, float x, float y, int accent) {
+        float ctl = Easing.inOutCubic(controlsIn.get());
+        float cy = y + rowCy;
+        if (ctl < 0.999f) {
+            c.pushAlpha(1f - ctl);
+            levels.draw(c, x + W - PAD - MediaDraw.Levels.width(), cy, 12f, Colors.alpha(accent, 0.9f));
+            c.popAlpha();
+        }
+        if (ctl <= 0.001f) {
+            return;
+        }
+        c.pushAlpha(ctl);
         int[] icons = {Icons.PREV, 0, Icons.NEXT};
         for (int i = 0; i < 3; i++) {
-            float cx = x + btnX[i];
-            float cy = y + btnY;
+            float bx = x + btnX[i];
             float k = buttonPress[i].get();
             float hv = buttonHover[i].get();
             float r = btnR[i];
             if (i == 1) {
-                c.circle(cx, cy, r * k, Colors.lerp(Colors.alpha(Theme.accent, 0.16f), Colors.alpha(Theme.accent, 0.28f), hv));
-            } else if (hv > 0.01f) {
-                c.circle(cx, cy, r * k, Colors.alpha(Theme.SURFACE_HOVER, hv));
-            }
-            float size = (i == 1 ? 11f : 9.5f) * k;
-            if (i == 1) {
+                c.circle(bx, cy, r * k, Colors.lerp(Colors.alpha(Theme.TEXT, 0.1f), Colors.alpha(Theme.TEXT, 0.18f), hv));
                 float p = playIcon.get();
-                // pause while playing, play while paused; the two cross-fade with a small turn
+                float size = 9f * k;
                 if (p > 0.01f) {
-                    c.icon(Icons.PAUSE, cx, cy, size * (0.7f + 0.3f * p), (1f - p) * 0.6f, Colors.alpha(Theme.accent, p));
+                    c.icon(Icons.PAUSE, bx, cy, size * (0.7f + 0.3f * p), (1f - p) * 0.6f, Colors.alpha(Theme.TEXT, p));
                 }
                 if (p < 0.99f) {
-                    c.icon(Icons.PLAY, cx + 0.6f, cy, size * (0.7f + 0.3f * (1f - p)), -p * 0.6f, Colors.alpha(Theme.accent, 1f - p));
+                    c.icon(Icons.PLAY, bx + 0.6f, cy, size * (0.7f + 0.3f * (1f - p)), -p * 0.6f, Colors.alpha(Theme.TEXT, 1f - p));
                 }
             } else {
-                c.icon(icons[i], cx, cy, size, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv));
+                if (hv > 0.01f) {
+                    c.circle(bx, cy, r * k, Colors.alpha(Theme.SURFACE_HOVER, hv));
+                }
+                c.icon(icons[i], bx, cy, 8f * k, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv));
             }
         }
+        c.popAlpha();
     }
 
-    private void drawBar(Canvas c, float x, float y) {
+    private void drawBar(Canvas c, float x, float y, int accent) {
         long dur = shown.durationMs();
-        float frac = seeking ? seekFrac : Easing.clamp01(position / (float) dur);
+        long at = positionMs();
+        float frac = Easing.clamp01(at / (float) dur);
         float hv = barHover.get();
         float h = BAR + hv * 1.5f;
         float bx = x + barX;
         float by = y + barY + BAR * 0.5f - h * 0.5f;
-        c.rect(bx, by, barW, h, h * 0.5f, Theme.WELL);
+        c.rect(bx, by, barW, h, h * 0.5f, Colors.alpha(Theme.TEXT, 0.12f));
         if (frac > 0f) {
-            c.rect(bx, by, Math.max(h, barW * frac), h, h * 0.5f, Colors.lerp(Colors.alpha(Theme.accent, 0.85f), Theme.accent, hv));
+            c.rect(bx, by, Math.max(h, barW * frac), h, h * 0.5f, Colors.lerp(Colors.alpha(accent, 0.85f), accent, hv));
         }
         if (hv > 0.01f) {
-            float kx = bx + barW * frac;
-            c.circle(kx, by + h * 0.5f, 3.5f * hv + 1f, Colors.alpha(Theme.KNOB, hv));
+            c.circle(bx + barW * frac, by + h * 0.5f, 3.5f * hv + 0.5f, Colors.alpha(Theme.KNOB, hv));
         }
-        if (!times.enabled()) {
-            return;
-        }
-        long at = seeking ? (long) (seekFrac * dur) : position;
-        String elapsed = clock(at);
-        String remaining = "−" + clock(Math.max(0L, dur - at));
-        if (expanded()) {
-            c.text(Fonts.TEXT, elapsed, bx, y + timeCy, TIME, Theme.TEXT_FAINT);
-            c.textRight(Fonts.TEXT, remaining, bx + barW, y + timeCy, TIME, Theme.TEXT_FAINT);
-        } else {
-            c.textRight(Fonts.TEXT, elapsed, bx - 6f, y + timeCy, TIME, Theme.TEXT_FAINT);
-            c.text(Fonts.TEXT, clock(dur), bx + barW + 6f, y + timeCy, TIME, Theme.TEXT_FAINT);
+        if (times.enabled()) {
+            float cy = y + barY + BAR * 0.5f;
+            c.textRight(Fonts.TEXT, clock(at), bx - 6f, cy, TIME, Theme.TEXT_FAINT);
+            c.text(Fonts.TEXT, clock(dur), bx + barW + 6f, cy, TIME, Theme.TEXT_FAINT);
         }
     }
 
-    private static String clock(long ms) {
-        long s = ms / 1000L;
+    static String clock(long ms) {
+        long s = Math.max(0L, ms) / 1000L;
         if (s >= 3600L) {
             return String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600L, s / 60L % 60L, s % 60L);
         }
@@ -757,188 +720,127 @@ public final class MediaPlayerElement extends HudElement {
 
     // ------------------------------------------------------------------ lyrics
 
-    /** Expanded pane: every line stacked, the current one centered a little above the middle. */
-    private void drawLyricsPane(Canvas c, float x, float y) {
+    /**
+     * The lyric window: lines stacked, the current one on top; when a line ends the stack slides up
+     * and the old line fades out over the top edge. Breaks open as three dots while they last.
+     */
+    private void drawLyrics(Canvas c, float ox, float oy, float paneH) {
         float s = laidSize;
-        float rowH = s * 1.32f;
-        float lineGap = s * 0.5f;
+        float rowH = s * 1.3f;
+        float lineGap = s * 0.42f;
         List<Lyrics.Line> lines = lyrics.lines();
-        if (lineTop.length != lines.size()) {
+        if (lineTop.length != lines.size() || layouts.length != lines.size()) {
             return;
         }
-        // positions: gap lines open only while they play
-        float introH = rowH * (introGap() ? 1f : 0f);
+        float introH = introGap() ? rowH : 0f;
         float cursor = introH > 0f ? introH + lineGap : 0f;
         for (int i = 0; i < lines.size(); i++) {
             lineTop[i] = cursor;
-            float h = lines.get(i).gap() ? rowH * openness[i] : layouts[i].rows * rowH;
+            float h = lines.get(i).gap() ? rowH * openness[i] : Math.min(2, layouts[i].rows) * rowH;
             cursor += h + (lines.get(i).gap() ? lineGap * openness[i] : lineGap);
         }
-        float total = cursor;
-        float target;
-        int cur = currentLine >= 0 ? currentLine : currentLine <= -2 ? -2 - currentLine : -1;
-        if (!lyrics.synced()) {
-            float p = shown.durationMs() > 0L ? Easing.clamp01(position / (float) shown.durationMs()) : 0f;
-            target = Math.max(0f, (total - paneH) * p);
-        } else if (cur < 0) {
-            target = 0f;
-        } else {
-            float h = lines.get(cur).gap() ? rowH : layouts[cur].rows * rowH;
-            target = lineTop[cur] + h * 0.5f - paneH * 0.4f;
-        }
-        target = Math.max(0f, Math.min(target, Math.max(0f, total - paneH * 0.5f)));
+        int cur = currentLine;
+        float target = cur < 0 ? 0f : lineTop[cur];
         scroll.target(target);
         scroll.update(dt);
         float sc = scroll.get();
-        float ox = x + paneX;
-        float oy = y + paneY - sc;
-        float fade = Math.min(16f, paneH * 0.25f);
-        long t = position + offsetMs();
+        long t = lyricTime();
+        boolean byWord = byWord();
 
         if (introH > 0f) {
-            Lyrics.Line first = lines.get(0);
-            drawDots(c, ox, oy + rowH * 0.5f, s, Easing.clamp01(t / (float) Math.max(1L, first.start())), edgeAlpha(rowH * 0.5f - sc, fade));
+            drawGapDots(c, ox, oy + rowH * 0.5f - sc, s, Easing.clamp01(t / (float) Math.max(1L, lines.get(0).start())), edge(rowH * 0.5f - sc, paneH, rowH));
         }
         for (int i = 0; i < lines.size(); i++) {
-            float top = lineTop[i];
             Lyrics.Line line = lines.get(i);
-            float h = line.gap() ? rowH * openness[i] : layouts[i].rows * rowH;
-            if (top - sc + h < -rowH || top - sc > paneH + rowH) {
+            float top = lineTop[i];
+            float h = line.gap() ? rowH * openness[i] : Math.min(2, layouts[i].rows) * rowH;
+            float local = top - sc;
+            if (local + h < -rowH || local > paneH + rowH) {
                 continue;
             }
-            float edge = edgeAlpha(top - sc + h * 0.5f, fade);
-            if (edge <= 0.01f) {
+            float edgeA = edge(local + h * 0.5f, paneH, rowH);
+            if (edgeA <= 0.01f) {
                 continue;
             }
             if (line.gap()) {
                 if (openness[i] > 0.02f) {
                     long gapEnd = i + 1 < lines.size() ? lines.get(i + 1).start() : line.end();
                     float p = Easing.clamp01((t - line.start()) / (float) Math.max(1L, gapEnd - line.start()));
-                    drawDots(c, ox, oy + top + h * 0.5f, s * openness[i], p, edge * openness[i]);
+                    drawGapDots(c, ox, oy + local + h * 0.5f, s * openness[i], p, edgeA * openness[i]);
                 }
                 continue;
             }
             float e = emphasis[i];
             boolean active = i == currentLine;
-            // lines that are not playing sit back a little: smaller and fainter, the farther the fainter
-            float distance = cur < 0 ? Math.abs(i) : Math.abs(i - cur);
-            float rest = lyrics.synced() ? Math.max(0.28f, 1f - 0.2f * distance) : 0.85f;
-            float alpha = edge * (rest + (1f - rest) * e);
+            float rest = i < cur ? 0.35f : 0.5f;
+            float alpha = edgeA * (rest + (1f - rest) * e);
             if (lyricHover == i && !active) {
-                alpha = Math.max(alpha, edge * 0.9f);
+                alpha = Math.max(alpha, edgeA * 0.85f);
             }
-            float k = 0.92f + 0.08f * e;
-            c.pushScale(ox, oy + top + h * 0.5f, k);
             c.pushAlpha(alpha);
-            drawLine(c, i, ox, oy + top, rowH, s, active && lyrics.synced(), lyrics.synced() ? e : 0f, t);
+            drawLine(c, i, ox, oy + local, rowH, s, active, e, t, byWord);
             c.popAlpha();
-            c.popTransform();
         }
     }
 
-    /** Lines fade out toward the top and bottom edges of the pane instead of being cut off. */
-    private float edgeAlpha(float centerInPane, float fade) {
-        float top = Easing.clamp01((centerInPane + fade * 0.25f) / fade);
-        float bottom = Easing.clamp01((paneH - centerInPane + fade * 0.25f) / fade);
+    private void drawGapDots(Canvas c, float x, float cy, float s, float p, float alpha) {
+        MediaDraw.dots(c, x, cy, s, p, alpha);
+    }
+
+    /** Lines fade out over the top and bottom edges of the window instead of being cut off. */
+    private static float edge(float centerInPane, float paneH, float rowH) {
+        float fade = rowH * 0.9f;
+        float top = Easing.clamp01((centerInPane + fade * 0.35f) / fade);
+        float bottom = Easing.clamp01((paneH - centerInPane + fade * 0.35f) / fade);
         return top * bottom;
     }
 
-    /** Compact: only the current line; a new line rises in while the previous one leaves upward. */
-    private void drawLyricsCompact(Canvas c, float x, float y) {
-        float s = laidSize;
-        float rowH = s * 1.32f;
-        float ox = x + paneX;
-        float oy = y + paneY + 2f;
-        long t = position + offsetMs();
-        float e = Easing.outCubic(compactLine.get());
-        if (compactPrev >= 0 && e < 0.999f && compactPrev < layouts.length) {
-            c.pushAlpha(1f - e);
-            drawCompactLine(c, compactPrev, ox, oy - 8f * e, rowH, s, t, false);
-            c.popAlpha();
-        }
-        c.pushAlpha(e);
-        float rise = 8f * (1f - e);
-        if (compactShown >= 0 && compactShown < layouts.length) {
-            drawCompactLine(c, compactShown, ox, oy + rise, rowH, s, t, true);
-        } else if (introGap()) {
-            drawDots(c, ox, oy + rise + rowH * 0.5f, s, Easing.clamp01(t / (float) Math.max(1L, lyrics.lines().get(0).start())), 1f);
-        } else if (currentLine <= -2) {
-            int last = -2 - currentLine;
-            Lyrics.Line line = lyrics.lines().get(last);
-            long gapEnd = last + 1 < lyrics.lines().size() ? lyrics.lines().get(last + 1).start() : line.end();
-            drawDots(c, ox, oy + rise + rowH * 0.5f, s, Easing.clamp01((t - line.end()) / (float) Math.max(1L, gapEnd - line.end())), 1f);
-        }
-        c.popAlpha();
-    }
-
-    private void drawCompactLine(Canvas c, int index, float ox, float oy, float rowH, float s, long t, boolean active) {
-        Lyrics.Line line = lyrics.lines().get(index);
-        if (line.gap()) {
-            long gapEnd = index + 1 < lyrics.lines().size() ? lyrics.lines().get(index + 1).start() : line.end();
-            drawDots(c, ox, oy + rowH * 0.5f, s, Easing.clamp01((t - line.start()) / (float) Math.max(1L, gapEnd - line.start())), 1f);
-            return;
-        }
-        c.pushClip(ox - 2f, oy - 2f, paneW + 4f, rowH * 2f + 2f);
-        drawLine(c, index, ox, oy, rowH, s, active, active ? 1f : 0f, t);
-        c.popClip();
-    }
-
-    /**
-     * One lyric line. While it plays, sung words are bright, the coming ones faint, and the word
-     * being sung fills from left to right; sung words also rise by a hair, as in Apple Music.
-     */
-    private void drawLine(Canvas c, int index, float ox, float oy, float rowH, float s, boolean active, float e, long t) {
+    /** One lyric line, wrapped to at most two rows; while it plays the sung part fills word by word. */
+    private void drawLine(Canvas c, int index, float ox, float oy, float rowH, float s, boolean active, float e, long t, boolean byWord) {
         LineLayout layout = layouts[index];
         Lyrics.Line line = lyrics.lines().get(index);
         List<Lyrics.Word> words = line.words();
-        boolean byWord = highlight.is("По словам") && active && words.size() == layout.words().length;
         int bright = Theme.TEXT;
-        int faint = Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, 0.35f);
+        int faint = Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, 0.4f);
         int lineColor = Colors.lerp(faint, bright, e);
-        for (int k = 0; k < layout.words().length; k++) {
-            String text = layout.words()[k].stripTrailing();
+        boolean sweep = byWord && active && words.size() == layout.x().length;
+        SdfFont font = Fonts.TEXT_BOLD;
+        for (int k = 0; k < words.size() && k < layout.x().length; k++) {
+            if (layout.row()[k] > 1) {
+                break;
+            }
+            String text = words.get(k).text().stripTrailing();
             if (text.isEmpty()) {
                 continue;
             }
+            if (layout.row()[k] == 1 && layout.rows() > 2 && isLastOnSecondRow(layout, k)) {
+                text = font.trim(text + "…", s, paneW - layout.x()[k]);
+            }
             float wx = ox + layout.x()[k];
             float cy = oy + layout.row()[k] * rowH + rowH * 0.5f;
-            if (!byWord) {
-                c.text(Fonts.TEXT_BOLD, text, wx, cy, s, active && !lyrics.synced() ? Theme.TEXT_DIM : lineColor);
+            if (!sweep) {
+                c.text(font, text, wx, cy, s, active ? bright : lineColor);
                 continue;
             }
             Lyrics.Word w = words.get(k);
-            float p = w.end() <= w.start() ? (t >= w.start() ? 1f : 0f)
-                    : Easing.clamp01((t - w.start()) / (float) (w.end() - w.start()));
-            float lift = -0.9f * Easing.outCubic(Easing.clamp01((t - w.start()) / 260f));
+            float p = MediaDraw.wordProgress(w, t);
+            float lift = -0.8f * Easing.outCubic(Easing.clamp01((t - w.start()) / 240f));
             if (p >= 1f) {
-                c.text(Fonts.TEXT_BOLD, text, wx, cy + lift, s, bright);
+                c.text(font, text, wx, cy + lift, s, bright);
             } else if (p <= 0f) {
-                c.text(Fonts.TEXT_BOLD, text, wx, cy, s, faint);
+                c.text(font, text, wx, cy, s, faint);
             } else {
-                float ww = layout.w()[k];
+                float ww = font.width(text, s);
                 float feather = Math.max(3f, s * 0.6f);
-                float sweep = wx - feather + (ww + feather * 2f) * p;
-                c.beginGradient(sweep - feather, cy, sweep + feather, cy, faint);
-                c.text(Fonts.TEXT_BOLD, text, wx, cy + lift, s, bright);
+                float sw = wx - feather + (ww + feather * 2f) * p;
+                c.beginGradient(sw - feather, cy, sw + feather, cy, faint);
+                c.text(font, text, wx, cy + lift, s, bright);
                 c.endGradient();
             }
         }
     }
 
-    /** Three dots for an instrumental break; they light up one after another as it passes, then fold away. */
-    private static void drawDots(Canvas c, float x, float cy, float s, float p, float alpha) {
-        float r = Math.max(1.2f, s * 0.2f);
-        float spacing = r * 3.4f;
-        float out = p > 0.9f ? Easing.clamp01((1f - p) / 0.1f) : 1f;
-        float grow = 0.85f + 0.15f * Easing.clamp01(p / 0.9f);
-        int faint = Colors.alpha(Theme.TEXT_FAINT, alpha);
-        int lit = Colors.alpha(Theme.TEXT, alpha);
-        for (int k = 0; k < 3; k++) {
-            float f = Easing.clamp01(p * 3.3f - k);
-            float rr = r * grow * out;
-            if (rr > 0.2f) {
-                c.circle(x + r + k * spacing, cy, rr, Colors.lerp(faint, lit, f));
-            }
-        }
+    private static boolean isLastOnSecondRow(LineLayout layout, int k) {
+        return k + 1 >= layout.row().length || layout.row()[k + 1] > 1;
     }
 }

@@ -252,17 +252,25 @@ public final class LrcParser {
         if (lines.isEmpty()) {
             return null;
         }
-        lines.sort((a, b) -> Long.compare(a.start(), b.start()));
-        // long instrumental parts between lines get a break, so the dots show there
-        List<Lyrics.Line> out = new ArrayList<>(lines.size() + 8);
-        for (int i = 0; i < lines.size(); i++) {
-            Lyrics.Line line = lines.get(i);
+        return withBreaks(lines, true, source);
+    }
+
+    /**
+     * Finishes timed lines from any format: sorted by start, a break (shown as dots) inserted where
+     * nothing is sung for four seconds or more.
+     */
+    static Lyrics withBreaks(List<Lyrics.Line> lines, boolean wordTimed, String source) {
+        List<Lyrics.Line> sorted = new ArrayList<>(lines);
+        sorted.sort((a, b) -> Long.compare(a.start(), b.start()));
+        List<Lyrics.Line> out = new ArrayList<>(sorted.size() + 8);
+        for (int i = 0; i < sorted.size(); i++) {
+            Lyrics.Line line = sorted.get(i);
             out.add(line);
-            if (i + 1 < lines.size() && lines.get(i + 1).start() - line.end() >= 4000L) {
-                out.add(new Lyrics.Line(line.end(), lines.get(i + 1).start(), "", List.of()));
+            if (i + 1 < sorted.size() && sorted.get(i + 1).start() - line.end() >= 4000L) {
+                out.add(new Lyrics.Line(line.end(), sorted.get(i + 1).start(), "", List.of()));
             }
         }
-        return new Lyrics(List.copyOf(out), true, true, source);
+        return new Lyrics(List.copyOf(out), true, wordTimed, source);
     }
 
     /** Plain text, one line per row; breaks between stanzas kept as gaps. */

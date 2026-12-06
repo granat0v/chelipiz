@@ -10,7 +10,7 @@ public final class Icons {
     public static final int EYE = 0xE002;
     /** MingCute user-3-fill. */
     public static final int USER = 0xE003;
-    /** MingCute globe-fill. */
+    /** MingCute globe-fill, sphere redrawn as a rim with filled continents (world-2-fill). */
     public static final int GLOBE = 0xE004;
     /** MingCute settings-3-fill. */
     public static final int SETTINGS = 0xE005;
@@ -154,6 +154,8 @@ public final class Icons {
     public static final int QUOTE = 0xE04A;
     /** MingCute more-1-fill. */
     public static final int MORE = 0xE04B;
+    /** MingCute paste-fill. */
+    public static final int PASTE = 0xE04C;
 
     private Icons() {
     }

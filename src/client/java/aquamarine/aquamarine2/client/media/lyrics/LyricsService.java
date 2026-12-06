@@ -11,29 +11,35 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 /**
  * Finds the lyrics of the playing track in the background.
  * <p>
  * A lookup starts once the track has been stable for a moment (players often send the title before
- * the artist). It runs on one worker thread, newer tracks cancel older lookups, and the result is
- * cached in memory and on disk, so a song heard again shows its lyrics at once without a request.
- * The order is: cache, then NetEase and LRCLIB for every reading of the metadata (word timing
- * wins), then LRCLIB again with canonical names from iTunes / Deezer / MusicBrainz, then plain
- * text if that is allowed. Every candidate goes through {@link TrackMatcher}; when nothing
- * passes, the answer is "not found" and nothing is shown.
+ * the artist). All {@link LyricsSources sources} are asked at the same time, each on its own thread,
+ * for every reading of the metadata; the lookup ends as soon as the best possible answer is in
+ * (word timing from a source no better source is still working on) or after {@link #DEADLINE_MS}.
+ * Answers rank word-timed over line-timed over plain, then by source. Newer tracks cancel older
+ * lookups, and the result is cached in memory and on disk, so a song heard again shows its lyrics at
+ * once. Every candidate is checked against the track; when nothing passes, nothing is shown.
  */
 public final class LyricsService {
     private static final Logger LOG = LoggerFactory.getLogger("aquamarine2/lyrics");
-    private static final long SETTLE_MS = 700L;
+    private static final long SETTLE_MS = 450L;
+    private static final long DEADLINE_MS = 9000L;
     private static final long MISS_TTL_MS = 2L * 24 * 3600 * 1000;
 
     public enum Status { IDLE, LOADING, FOUND, NOT_FOUND, INSTRUMENTAL, FAILED }
@@ -49,6 +55,11 @@ public final class LyricsService {
         t.setDaemon(true);
         return t;
     });
+    private static final ExecutorService FETCH = Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "Aquamarine lyrics fetch " + THREADS.incrementAndGet());
+        t.setDaemon(true);
+        return t;
+    });
     private static final AtomicInteger GENERATION = new AtomicInteger();
     private static final Map<String, Result> MEMORY = new LinkedHashMap<>(32, 0.75f, true) {
         @Override
@@ -59,8 +70,7 @@ public final class LyricsService {
 
     private static volatile Result result = IDLE;
     private static volatile boolean enabled;
-    /** Null until the player block first passes its settings. */
-    private static volatile Set<String> sources;
+    private static volatile boolean configured;
     private static volatile boolean plainAllowed;
     private static String pendingKey = "";
     private static long pendingSince;
@@ -71,21 +81,11 @@ public final class LyricsService {
     private LyricsService() {
     }
 
-    /** Source names for the settings, in lookup order. */
-    public static List<String> sourceNames() {
-        return List.of(LyricsSources.LRCLIB, LyricsSources.NETEASE, LyricsSources.ITUNES, LyricsSources.DEEZER,
-                LyricsSources.MUSICBRAINZ, LyricsSources.GENIUS);
-    }
-
-    public static String[] defaultSources() {
-        return new String[]{LyricsSources.LRCLIB, LyricsSources.NETEASE, LyricsSources.ITUNES, LyricsSources.DEEZER, LyricsSources.MUSICBRAINZ};
-    }
-
-    /** Settings from the player block; a change retries tracks that were not found. */
-    public static synchronized void configure(boolean on, Set<String> enabledSources, boolean plain) {
-        boolean changed = sources != null && (!enabledSources.equals(sources) || plain != plainAllowed);
+    /** Settings from the player block; allowing plain text again retries tracks that were not found. */
+    public static synchronized void configure(boolean on, boolean plain) {
+        boolean changed = configured && plain != plainAllowed;
         enabled = on;
-        sources = Set.copyOf(enabledSources);
+        configured = true;
         plainAllowed = plain;
         if (changed) {
             missesValidFrom = System.currentTimeMillis();
@@ -103,7 +103,7 @@ public final class LyricsService {
 
     /** Client tick: starts a lookup when the track changed and has settled. */
     public static synchronized void tick(MediaState s) {
-        if (!enabled || sources == null || !s.present()) {
+        if (!enabled || !configured || !s.present()) {
             pendingKey = "";
             return;
         }
@@ -125,9 +125,8 @@ public final class LyricsService {
         }
         int generation = GENERATION.incrementAndGet();
         result = new Result(key, Status.LOADING, null);
-        Set<String> src = sources;
         boolean plain = plainAllowed;
-        WORKER.execute(() -> lookup(generation, key, s, src, plain));
+        WORKER.execute(() -> lookup(generation, key, s, plain));
     }
 
     /** The lookup state for this track (LOADING while it has not finished). */
@@ -159,7 +158,27 @@ public final class LyricsService {
 
     // ------------------------------------------------------------------ worker
 
-    private static void lookup(int generation, String key, MediaState s, Set<String> src, boolean plain) {
+    /** One source asked for one track; rank orders sources of equal quality (lower is better). */
+    private record Provider(String name, int rank, Fetch fetch) {
+    }
+
+    @FunctionalInterface
+    private interface Fetch {
+        LyricsSources.Found get(TrackQuery q, BooleanSupplier cancelled) throws Exception;
+    }
+
+    private static final List<Provider> PROVIDERS = List.of(
+            new Provider(LyricsSources.BETTER_LYRICS, 0, (q, c) -> LyricsSources.betterLyrics(q)),
+            new Provider(LyricsSources.LYRICS_PLUS, 1, LyricsSources::lyricsPlus),
+            new Provider(LyricsSources.LRC_RED, 2, (q, c) -> LyricsSources.lrcRed(q)),
+            new Provider(LyricsSources.LRCLIB, 3, (q, c) -> LyricsSources.lrclib(q)),
+            new Provider(LyricsSources.NETEASE, 4, (q, c) -> LyricsSources.netease(q)),
+            new Provider(LyricsSources.UNISON, 5, (q, c) -> LyricsSources.unison(q)));
+
+    private record Answer(Provider provider, LyricsSources.Found found, int quality, boolean failed) {
+    }
+
+    private static void lookup(int generation, String key, MediaState s, boolean plain) {
         if (stale(generation)) {
             return;
         }
@@ -175,93 +194,59 @@ public final class LyricsService {
             finish(generation, key, new Result(key, Status.NOT_FOUND, null));
             return;
         }
+        long started = System.currentTimeMillis();
         if (found == null) {
-            LyricsSources.Found plainCandidate = null;
-            LyricsSources.Found lineSynced = null;
-            outer:
-            for (TrackQuery q : readings) {
-                for (String source : List.of(LyricsSources.NETEASE, LyricsSources.LRCLIB)) {
-                    if (!src.contains(source) || stale(generation)) {
+            long deadline = started + DEADLINE_MS;
+            BooleanSupplier cancelled = () -> stale(generation) || System.currentTimeMillis() > deadline;
+            ExecutorCompletionService<Answer> done = new ExecutorCompletionService<>(FETCH);
+            List<Future<Answer>> futures = new ArrayList<>();
+            for (Provider p : PROVIDERS) {
+                futures.add(done.submit(() -> ask(p, readings, s.durationMs(), cancelled)));
+            }
+            boolean[] finished = new boolean[PROVIDERS.size()];
+            Answer best = null;
+            int remaining = PROVIDERS.size();
+            try {
+                while (remaining > 0 && !stale(generation)) {
+                    long wait = deadline - System.currentTimeMillis();
+                    Future<Answer> f = wait > 0L ? done.poll(wait, TimeUnit.MILLISECONDS) : null;
+                    if (f == null) {
+                        break;
+                    }
+                    remaining--;
+                    Answer a;
+                    try {
+                        a = f.get();
+                    } catch (ExecutionException e) {
+                        failedAny = true;
                         continue;
                     }
-                    try {
-                        LyricsSources.Found f = source.equals(LyricsSources.NETEASE) ? LyricsSources.netease(q) : LyricsSources.lrclib(q);
-                        if (f == null) {
-                            continue;
-                        }
-                        if (f.format().equals(LyricsSources.Found.INSTRUMENTAL)) {
-                            found = f;
-                            break outer;
-                        }
-                        Lyrics parsed = f.parse(s.durationMs());
-                        if (parsed == null) {
-                            continue;
-                        }
-                        if (parsed.synced() && parsed.wordTimed()) {
-                            found = f;
-                            break outer;
-                        }
-                        if (parsed.synced() && lineSynced == null) {
-                            lineSynced = f;
-                        } else if (!parsed.synced() && plainCandidate == null) {
-                            plainCandidate = f;
-                        }
-                    } catch (Exception e) {
-                        failedAny = true;
-                        LOG.debug("{} lookup failed: {}", source, e.toString());
+                    finished[a.provider.rank] = true;
+                    failedAny |= a.failed;
+                    if (a.found != null && a.quality > 0 && (best == null || better(a, best))) {
+                        best = a;
                     }
-                }
-                if (lineSynced != null) {
-                    break;
-                }
-            }
-            if (found == null) {
-                found = lineSynced;
-            }
-            boolean catalogs = src.contains(LyricsSources.ITUNES) || src.contains(LyricsSources.DEEZER) || src.contains(LyricsSources.MUSICBRAINZ);
-            if (found == null && catalogs && src.contains(LyricsSources.LRCLIB) && s.durationMs() > 0L && !stale(generation)) {
-                for (TrackQuery q : readings) {
-                    List<TrackQuery> names = LyricsSources.canonical(q, src.contains(LyricsSources.ITUNES),
-                            src.contains(LyricsSources.DEEZER), src.contains(LyricsSources.MUSICBRAINZ));
-                    for (TrackQuery c : names) {
-                        if (stale(generation) || c.cacheKey().equals(q.cacheKey())) {
-                            continue;
-                        }
-                        try {
-                            LyricsSources.Found f = LyricsSources.lrclib(c);
-                            if (f != null && (f.synced() || f.format().equals(LyricsSources.Found.INSTRUMENTAL))) {
-                                found = f;
-                                break;
-                            }
-                            if (f != null && plainCandidate == null) {
-                                plainCandidate = f;
-                            }
-                        } catch (Exception e) {
-                            failedAny = true;
-                        }
-                    }
-                    if (found != null) {
+                    if (best != null && best.quality == 3 && allBetterFinished(finished, best.provider.rank)) {
                         break;
                     }
                 }
-            }
-            if (found == null && plain) {
-                found = plainCandidate;
-                if (found == null && src.contains(LyricsSources.GENIUS) && !stale(generation)) {
-                    for (TrackQuery q : readings) {
-                        try {
-                            found = LyricsSources.genius(q);
-                        } catch (Exception e) {
-                            failedAny = true;
-                        }
-                        if (found != null) {
-                            break;
-                        }
-                    }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                for (Future<Answer> f : futures) {
+                    f.cancel(true);
                 }
             }
             if (stale(generation)) {
                 return;
+            }
+            if (best != null && (best.quality >= 2 || plain)) {
+                found = best.found;
+            } else if (best != null) {
+                failedAny = false; // plain text exists but is not wanted: a real miss
+            }
+            if (remaining > 0 && found == null) {
+                failedAny = true; // ran out of time: not a miss worth remembering
             }
             if (found != null || !failedAny) {
                 writeCache(cache, found);
@@ -275,14 +260,55 @@ public final class LyricsService {
             finish(generation, key, new Result(key, Status.INSTRUMENTAL, null));
             return;
         }
-        if (!found.synced() && !plain) {
-            finish(generation, key, new Result(key, Status.NOT_FOUND, null));
-            return;
-        }
         Lyrics lyrics = found.parse(s.durationMs());
-        LOG.info("Lyrics for \"{}\" from {} ({})", s.title(), found.source(),
-                lyrics == null ? "unparsable" : lyrics.wordTimed() ? "word-synced" : lyrics.synced() ? "line-synced" : "plain");
+        if (lyrics != null && !lyrics.synced() && !plain) {
+            lyrics = null;
+        }
+        LOG.info("Lyrics for \"{}\" from {} ({}, {} ms)", s.title(), found.source(),
+                lyrics == null ? "unusable" : lyrics.wordTimed() ? "word-synced" : lyrics.synced() ? "line-synced" : "plain",
+                System.currentTimeMillis() - started);
         finish(generation, key, lyrics == null ? new Result(key, Status.NOT_FOUND, null) : new Result(key, Status.FOUND, lyrics));
+    }
+
+    /** Asks one source for each reading of the metadata until one gives a usable answer. */
+    private static Answer ask(Provider p, List<TrackQuery> readings, long durationMs, BooleanSupplier cancelled) {
+        boolean failed = false;
+        LyricsSources.Found plainOnly = null;
+        for (TrackQuery q : readings) {
+            if (cancelled.getAsBoolean()) {
+                break;
+            }
+            try {
+                LyricsSources.Found f = p.fetch.get(q, cancelled);
+                if (f == null) {
+                    continue;
+                }
+                int quality = f.quality(durationMs);
+                if (quality >= 2) {
+                    return new Answer(p, f, quality, false);
+                }
+                if (quality == 1 && plainOnly == null) {
+                    plainOnly = f;
+                }
+            } catch (Exception e) {
+                failed = true;
+                LOG.debug("{} lookup failed: {}", p.name, e.toString());
+            }
+        }
+        return new Answer(p, plainOnly, plainOnly == null ? 0 : 1, failed && plainOnly == null);
+    }
+
+    private static boolean better(Answer a, Answer b) {
+        return a.quality != b.quality ? a.quality > b.quality : a.provider.rank < b.provider.rank;
+    }
+
+    private static boolean allBetterFinished(boolean[] finished, int rank) {
+        for (int i = 0; i < rank; i++) {
+            if (!finished[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ disk cache
@@ -290,7 +316,7 @@ public final class LyricsService {
     private static Path cacheFile(TrackQuery q) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-1").digest(q.cacheKey().getBytes(StandardCharsets.UTF_8));
-            return FabricLoader.getInstance().getConfigDir().resolve("aquamarine2").resolve("lyrics")
+            return FabricLoader.getInstance().getConfigDir().resolve("aquamarine2").resolve("lyrics2")
                     .resolve(HexFormat.of().formatHex(digest, 0, 10) + ".json");
         } catch (Exception e) {
             return null;
@@ -335,7 +361,7 @@ public final class LyricsService {
         try {
             Files.createDirectories(file.getParent());
             JsonObject o = new JsonObject();
-            o.addProperty("v", 1);
+            o.addProperty("v", 2);
             o.addProperty("at", System.currentTimeMillis());
             o.addProperty("format", found == null ? "none" : found.format());
             if (found != null) {

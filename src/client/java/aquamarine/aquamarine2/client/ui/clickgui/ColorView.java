@@ -4,14 +4,23 @@ import aquamarine.aquamarine2.client.module.setting.ColorSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
+import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 
-import java.util.Locale;
+import net.minecraft.client.MinecraftClient;
 
-/** Color row with a swatch; clicking it unfolds a saturation/value field with hue and alpha bars. */
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Color row with a swatch; clicking it unfolds a saturation/value field with hue and alpha bars and a
+ * copy/paste row. Colors travel through the clipboard as {@code #RRGGBB} or {@code #AARRGGBB}; pasting
+ * also understands {@code #RGB}, {@code 0x...} and {@code rgb()/rgba()} so values from anywhere work.
+ */
 final class ColorView extends SettingView {
     private static final float ROW = 20f;
     private static final float SV_H = 72f;
@@ -19,6 +28,12 @@ final class ColorView extends SettingView {
     private static final float GAP = 8f;
     /** Swatches are small rounded squares, so they never read as switches. */
     private static final float SWATCH_R = 3.5f;
+    private static final float TOOL_H = 16f;
+    private static final float FLASH_TIME = 1.1f;
+    private static final Pattern HEX = Pattern.compile("(?:#|0x)?([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})");
+    private static final Pattern RGB = Pattern.compile(
+            "rgba?\\(\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3})\\s*[, ]\\s*(\\d{1,3})(?:\\s*[,/]\\s*([0-9.]+%?))?\\s*\\)",
+            Pattern.CASE_INSENSITIVE);
 
     private static final int NONE = 0;
     private static final int SV = 1;
@@ -28,6 +43,12 @@ final class ColorView extends SettingView {
     private final ColorSetting color;
     private final Anim open = new Anim(0f, 13f);
     private final Anim hover = new Anim(0f, 16f);
+    private final Anim copyHover = new Anim(0f, 16f);
+    private final Anim pasteHover = new Anim(0f, 16f);
+    /** Short confirmation on the button that was used, counting down; {@link #pasteOk} says how a paste went. */
+    private float copyFlash;
+    private float pasteFlash;
+    private boolean pasteOk;
     private boolean expanded;
     private int dragging = NONE;
     private float hue;
@@ -59,7 +80,7 @@ final class ColorView extends SettingView {
         if (color.hasAlpha()) {
             h += GAP + BAR_H;
         }
-        return h + 4f;
+        return h + GAP + TOOL_H + 4f;
     }
 
     @Override
@@ -125,8 +146,112 @@ final class ColorView extends SettingView {
             c.alphaBar(Shape.rect(x, alphaY, w, BAR_H, BAR_H * 0.5f), rgb, 4f);
             knob(c, barX(alpha), alphaY + BAR_H * 0.5f, Colors.withAlpha(rgb, 0xFF));
         }
+        copyFlash = Math.max(0f, copyFlash - dt);
+        pasteFlash = Math.max(0f, pasteFlash - dt);
+        float toolY = toolsY();
+        float half = (w - 6f) * 0.5f;
+        tool(c, x, toolY, half, Icons.COPY, copyFlash > 0f ? "Скопировано" : "Копировать",
+                copyHover.update(dt, Widgets.inside(mx, my, x, toolY, half, TOOL_H) ? 1f : 0f), copyFlash, true);
+        tool(c, x + half + 6f, toolY, half, Icons.PASTE, pasteFlash > 0f ? (pasteOk ? "Вставлено" : "Не цвет") : "Вставить",
+                pasteHover.update(dt, Widgets.inside(mx, my, x + half + 6f, toolY, half, TOOL_H) ? 1f : 0f), pasteFlash, pasteOk);
         c.popAlpha();
         c.popClip();
+    }
+
+    private float toolsY() {
+        float y0 = y + ROW + GAP + SV_H + GAP + BAR_H + GAP;
+        if (color.hasAlpha()) {
+            y0 += BAR_H + GAP;
+        }
+        return y0;
+    }
+
+    /** Quiet pill with an icon; after use it briefly tints to confirm (accent) or refuse (danger). */
+    private static void tool(Canvas c, float bx, float by, float bw, int icon, String label, float hover, float flash, boolean ok) {
+        float f = Easing.clamp01(flash / 0.25f) * Easing.clamp01(flash);
+        int tint = ok ? Theme.accent : Theme.WARN;
+        int fill = Colors.lerp(Colors.lerp(Theme.WELL, Theme.SURFACE_HOVER, hover), Colors.withAlpha(tint, 0x38), f);
+        c.rect(bx, by, bw, TOOL_H, TOOL_H * 0.5f, fill);
+        int ink = Colors.lerp(Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hover), tint, f);
+        float tw = Fonts.TEXT.width(label, Widgets.SMALL);
+        float iconW = 9f;
+        float sx = bx + (bw - (iconW + 4f + tw)) * 0.5f;
+        c.icon(icon, sx + iconW * 0.5f, by + TOOL_H * 0.5f, iconW, ink);
+        c.text(Fonts.TEXT, label, sx + iconW + 4f, by + TOOL_H * 0.5f, Widgets.SMALL, ink);
+    }
+
+    /** {@code #RRGGBB} for opaque colors, {@code #AARRGGBB} as soon as alpha matters. */
+    static String format(int argb, boolean withAlpha) {
+        if (withAlpha && (argb >>> 24) != 0xFF) {
+            return String.format(Locale.ROOT, "#%08X", argb);
+        }
+        return String.format(Locale.ROOT, "#%06X", argb & 0xFFFFFF);
+    }
+
+    /** Parses a color out of free text; returns {@code null} when there is none. Missing alpha means opaque. */
+    static Integer parse(String text) {
+        if (text == null) {
+            return null;
+        }
+        String s = text.trim();
+        if (s.length() > 64) {
+            s = s.substring(0, 64);
+        }
+        Matcher rgb = RGB.matcher(s);
+        if (rgb.find()) {
+            int r = Math.min(255, Integer.parseInt(rgb.group(1)));
+            int g = Math.min(255, Integer.parseInt(rgb.group(2)));
+            int b = Math.min(255, Integer.parseInt(rgb.group(3)));
+            int a = 255;
+            String as = rgb.group(4);
+            if (as != null) {
+                try {
+                    float v = as.endsWith("%") ? Float.parseFloat(as.substring(0, as.length() - 1)) / 100f : Float.parseFloat(as);
+                    a = Math.round(Easing.clamp01(v > 1f && !as.endsWith("%") ? v / 255f : v) * 255f);
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+            return (a << 24) | (r << 16) | (g << 8) | b;
+        }
+        Matcher hex = HEX.matcher(s);
+        if (!hex.matches()) {
+            return null;
+        }
+        String h = hex.group(1);
+        if (h.length() == 3 || h.length() == 4) {
+            StringBuilder sb = new StringBuilder(8);
+            for (char ch : h.toCharArray()) {
+                sb.append(ch).append(ch);
+            }
+            h = sb.toString();
+        }
+        long v = Long.parseLong(h, 16);
+        if (h.length() == 6) {
+            return (int) (0xFF000000L | v);
+        }
+        // 8 digits are ARGB (what we copy); #RGBA short form is CSS order
+        if (hex.group(1).length() == 4) {
+            return (int) (((v & 0xFF) << 24) | (v >>> 8));
+        }
+        return (int) v;
+    }
+
+    private void copy() {
+        MinecraftClient.getInstance().keyboard.setClipboard(format(color.argb(), color.hasAlpha()));
+        copyFlash = FLASH_TIME;
+    }
+
+    private void paste() {
+        Integer parsed = parse(MinecraftClient.getInstance().keyboard.getClipboard());
+        pasteOk = parsed != null;
+        pasteFlash = FLASH_TIME;
+        if (parsed == null) {
+            return;
+        }
+        int argb = color.hasAlpha() ? parsed : (parsed | 0xFF000000);
+        color.set(argb);
+        sync();
     }
 
     /** Thumb travel stays inside the rounded bar caps so the knob never sticks out at 0 or 1. */
@@ -161,6 +286,16 @@ final class ColorView extends SettingView {
         float top = y + ROW + GAP;
         float hueY = top + SV_H + GAP;
         float alphaY = hueY + BAR_H + GAP;
+        float toolY = toolsY();
+        float half = (w - 6f) * 0.5f;
+        if (Widgets.inside(mx, my, x, toolY, half, TOOL_H)) {
+            copy();
+            return true;
+        }
+        if (Widgets.inside(mx, my, x + half + 6f, toolY, half, TOOL_H)) {
+            paste();
+            return true;
+        }
         if (Widgets.inside(mx, my, x - 3f, top - 3f, w + 6f, SV_H + 6f)) {
             dragging = SV;
         } else if (Widgets.inside(mx, my, x - 4f, hueY - 4f, w + 8f, BAR_H + 8f)) {

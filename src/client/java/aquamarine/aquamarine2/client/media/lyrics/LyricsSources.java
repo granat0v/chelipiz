@@ -9,30 +9,41 @@ import com.google.gson.JsonParser;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
- * The lyric and catalog sources. Every method blocks, so they only run on the lyrics worker
- * thread; each request has its own timeout and any failure simply means "not found here".
+ * The lyric sources. Every method blocks, so they run on the lyrics fetch threads, all at once
+ * (see {@link LyricsService}); each request has its own timeout and any failure simply means
+ * "not found here". Ordered by how good their timing usually is:
  * <ul>
- *   <li><b>LRCLIB</b>: open database of synced (sometimes word-synced) lyrics, exact signature first.</li>
- *   <li><b>NetEase</b>: large catalog with word-timed YRC lyrics; unofficial, may refuse anonymous calls.</li>
- *   <li><b>iTunes, Deezer, MusicBrainz</b>: no lyrics, but canonical titles, artists and lengths,
- *       used to look LRCLIB up again when the player's names differ from the catalog's.</li>
- *   <li><b>Genius</b>: plain (unsynced) lyrics as a last resort, off by default.</li>
+ *   <li><b>Better Lyrics</b> ({@code api.betterlyrics.org}): Apple Music TTML with word and syllable
+ *       timing, the source of the Better Lyrics browser extension;</li>
+ *   <li><b>LyricsPlus</b> (KPoe's open backend, several public mirrors): Apple / Musixmatch / Spotify
+ *       lyrics as JSON with syllables;</li>
+ *   <li><b>lrc.red</b>: a search over a large TTML archive keyed by ISRC, word or line timing;</li>
+ *   <li><b>LRCLIB</b>: open database; its new Lyricsfile carries word timing, else synced LRC;</li>
+ *   <li><b>NetEase</b>: large catalog with word-timed YRC, strong for Asian and Russian music;</li>
+ *   <li><b>Unison</b> ({@code unison.betterlyrics.org}): community submitted word-synced TTML, used
+ *       last and credited to its submitter, as the service asks.</li>
  * </ul>
  */
 final class LyricsSources {
+    static final String BETTER_LYRICS = "Better Lyrics";
+    static final String LYRICS_PLUS = "LyricsPlus";
+    static final String LRC_RED = "lrc.red";
     static final String LRCLIB = "LRCLIB";
     static final String NETEASE = "NetEase";
-    static final String ITUNES = "iTunes";
-    static final String DEEZER = "Deezer";
-    static final String MUSICBRAINZ = "MusicBrainz";
-    static final String GENIUS = "Genius";
+    static final String UNISON = "Unison";
 
-    private static final long TIMEOUT_S = 10L;
+    private static final long TIMEOUT_S = 8L;
+    /** Public LyricsPlus backends; the first that answers is used. */
+    private static final String[] LYRICS_PLUS_MIRRORS = {
+            "https://lyricsplus.binimum.org",
+            "https://lyricsplus.prjktla.workers.dev",
+            "https://lyricsplus-seven.vercel.app",
+            "https://lyrics-plus-backend.vercel.app",
+    };
 
     private LyricsSources() {
     }
@@ -41,25 +52,67 @@ final class LyricsSources {
     record Found(String source, String format, String text) {
         static final String LRC = "lrc";
         static final String YRC = "yrc";
+        static final String TTML = "ttml";
+        static final String LYRICS_PLUS = "lyricsplus";
+        static final String LYRICSFILE = "lyricsfile";
         static final String PLAIN = "plain";
         static final String INSTRUMENTAL = "instrumental";
 
         Lyrics parse(long durationMs) {
-            return switch (format) {
-                case YRC -> LrcParser.parseYrc(text, source);
-                case LRC -> LrcParser.parseLrc(text, durationMs, source);
-                case PLAIN -> LrcParser.parsePlain(text, source);
-                default -> null;
-            };
+            try {
+                return switch (format) {
+                    case YRC -> LrcParser.parseYrc(text, source);
+                    case LRC -> LrcParser.parseLrc(text, durationMs, source);
+                    case TTML -> {
+                        RichParsers.Parsed p = RichParsers.ttml(text, source);
+                        yield p == null ? null : p.lyrics();
+                    }
+                    case LYRICS_PLUS -> {
+                        RichParsers.Parsed p = RichParsers.lyricsPlus(text, source, null);
+                        yield p == null ? null : p.lyrics();
+                    }
+                    case LYRICSFILE -> RichParsers.lyricsfile(text, source);
+                    case PLAIN -> LrcParser.parsePlain(text, source);
+                    default -> null;
+                };
+            } catch (RuntimeException e) {
+                return null;
+            }
         }
 
+        /** Whether the format carries times at all (the parsed lyrics tell whether they really do). */
         boolean synced() {
-            return format.equals(LRC) || format.equals(YRC);
+            return !format.equals(PLAIN) && !format.equals(INSTRUMENTAL);
+        }
+
+        /** 3 word-timed, 2 line-timed, 1 plain, 0 unusable; an instrumental mark counts as 2. */
+        int quality(long durationMs) {
+            if (format.equals(INSTRUMENTAL)) {
+                return 2;
+            }
+            Lyrics l = parse(durationMs);
+            if (l == null || l.empty()) {
+                return 0;
+            }
+            return l.synced() ? (l.wordTimed() ? 3 : 2) : 1;
         }
     }
 
     private static String get(String url, String... headers) throws Exception {
         return Net.getString(url, headers).get(TIMEOUT_S, TimeUnit.SECONDS);
+    }
+
+    /** Like {@link #get}, but any 4xx (Better Lyrics answers 401 for "no lyrics") is a plain miss. */
+    private static String getOrMiss(String url, String... headers) throws Exception {
+        try {
+            return get(url, headers);
+        } catch (ExecutionException e) {
+            String m = String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
+            if (m.startsWith("HTTP 4")) {
+                return null;
+            }
+            throw e;
+        }
     }
 
     private static String str(JsonObject o, String key) {
@@ -85,21 +138,41 @@ final class LyricsSources {
             return true;
         }
         Lyrics parsed = found.parse(durationMs);
-        return parsed != null && LrcParser.lastStart(parsed) <= durationMs + 3000L;
+        if (parsed == null) {
+            return false;
+        }
+        if (!parsed.synced()) {
+            return true;
+        }
+        // all-zero stamps are unsynced uploads dressed as synced
+        return LrcParser.lastStart(parsed) > 0L && LrcParser.lastStart(parsed) <= durationMs + 3000L;
+    }
+
+    /** Whether the length a source states for its recording fits the playing one. */
+    private static boolean lengthFits(long ourMs, long theirMs, long tolerance) {
+        return ourMs <= 0L || theirMs <= 0L || Math.abs(ourMs - theirMs) <= tolerance;
     }
 
     // ------------------------------------------------------------------ LRCLIB
 
-    private record LrclibEntry(String title, String artist, long durationMs, boolean instrumental, String synced, String plain) {
+    private record LrclibEntry(String title, String artist, long durationMs, boolean instrumental, String synced, String plain,
+                               String lyricsfile) {
         static LrclibEntry of(JsonObject o) {
             return new LrclibEntry(str(o, "trackName"), str(o, "artistName"), millis(o, "duration", 1000.0),
                     o.has("instrumental") && !o.get("instrumental").isJsonNull() && o.get("instrumental").getAsBoolean(),
-                    str(o, "syncedLyrics"), str(o, "plainLyrics"));
+                    str(o, "syncedLyrics"), str(o, "plainLyrics"), str(o, "lyricsfile"));
         }
 
         Found found() {
             if (instrumental) {
                 return new Found(LRCLIB, Found.INSTRUMENTAL, "");
+            }
+            if (!lyricsfile.isBlank()) {
+                Found f = new Found(LRCLIB, Found.LYRICSFILE, lyricsfile);
+                Lyrics l = f.parse(durationMs);
+                if (l != null && l.wordTimed()) {
+                    return f;
+                }
             }
             if (!synced.isBlank()) {
                 return new Found(LRCLIB, Found.LRC, synced);
@@ -279,211 +352,148 @@ final class LyricsSources {
         return null;
     }
 
-    // ------------------------------------------------------------------ catalogs
+    // ------------------------------------------------------------------ Better Lyrics
 
-    /**
-     * Canonical names for the track from the enabled catalogs: entries whose length agrees with
-     * the player's and whose names loosely agree with it. Used to ask LRCLIB again.
-     */
-    static List<TrackQuery> canonical(TrackQuery q, boolean itunes, boolean deezer, boolean musicbrainz) {
-        List<TrackQuery> out = new ArrayList<>();
-        String term = q.artist() + " " + searchTitle(q.title());
-        if (itunes) {
-            try {
-                String body = get("https://itunes.apple.com/search?media=music&entity=song&limit=10&term=" + Net.encode(term));
-                if (body != null) {
-                    for (JsonElement el : JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("results")) {
-                        JsonObject o = el.getAsJsonObject();
-                        consider(out, q, str(o, "trackName"), str(o, "artistName"), str(o, "collectionName"), millis(o, "trackTimeMillis", 1.0));
-                    }
-                }
-            } catch (Exception ignored) {
-            }
+    /** Better Lyrics' own API: Apple Music TTML for the exact title/artist/album/length. */
+    static Found betterLyrics(TrackQuery q) throws Exception {
+        String url = "https://api.betterlyrics.org/getLyrics?s=" + Net.encode(q.title()) + "&a=" + Net.encode(q.artist())
+                + (q.album().isEmpty() ? "" : "&al=" + Net.encode(q.album()))
+                + (q.durationMs() > 0L ? "&d=" + Math.round(q.durationMs() / 1000.0) : "");
+        String body = getOrMiss(url);
+        if (body == null || body.isBlank()) {
+            return null;
         }
-        if (deezer) {
-            try {
-                String body = get("https://api.deezer.com/search?limit=10&q=" + Net.encode(term));
-                if (body != null) {
-                    JsonObject root = JsonParser.parseString(body).getAsJsonObject();
-                    if (root.has("data")) {
-                        for (JsonElement el : root.getAsJsonArray("data")) {
-                            JsonObject o = el.getAsJsonObject();
-                            String artist = o.has("artist") ? str(o.getAsJsonObject("artist"), "name") : "";
-                            String album = o.has("album") ? str(o.getAsJsonObject("album"), "title") : "";
-                            consider(out, q, str(o, "title"), artist, album, millis(o, "duration", 1000.0));
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-            }
+        JsonObject o = JsonParser.parseString(body).getAsJsonObject();
+        String ttml = str(o, "ttml");
+        if (ttml.isBlank()) {
+            return null;
         }
-        if (musicbrainz) {
-            try {
-                String lucene = "recording:\"" + TrackMatcher.core(q.title()).replace("\"", "") + "\" AND artist:\"" + q.artist().replace("\"", "") + "\"";
-                String body = get("https://musicbrainz.org/ws/2/recording?fmt=json&limit=10&query=" + Net.encode(lucene),
-                        "Accept", "application/json");
-                if (body != null) {
-                    JsonObject root = JsonParser.parseString(body).getAsJsonObject();
-                    if (root.has("recordings")) {
-                        for (JsonElement el : root.getAsJsonArray("recordings")) {
-                            JsonObject o = el.getAsJsonObject();
-                            StringBuilder artist = new StringBuilder();
-                            if (o.has("artist-credit")) {
-                                for (JsonElement c : o.getAsJsonArray("artist-credit")) {
-                                    JsonObject co = c.getAsJsonObject();
-                                    artist.append(str(co, "name")).append(str(co, "joinphrase"));
-                                }
-                            }
-                            String album = "";
-                            if (o.has("releases") && o.getAsJsonArray("releases").size() > 0) {
-                                album = str(o.getAsJsonArray("releases").get(0).getAsJsonObject(), "title");
-                            }
-                            consider(out, q, str(o, "title"), artist.toString(), album, millis(o, "length", 1.0));
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return out;
+        return checkedTtml(BETTER_LYRICS, ttml, q);
     }
 
-    private static void consider(List<TrackQuery> out, TrackQuery q, String title, String artist, String album, long durationMs) {
-        if (title.isEmpty() || artist.isEmpty() || q.durationMs() <= 0L || durationMs <= 0L
-                || Math.abs(durationMs - q.durationMs()) > TrackMatcher.DURATION_TOLERANCE_MS) {
-            return;
+    /** TTML whose stated length fits the track and whose lines stay inside it. */
+    private static Found checkedTtml(String source, String ttml, TrackQuery q) {
+        RichParsers.Parsed p = RichParsers.ttml(ttml, source);
+        if (p == null || !lengthFits(q.durationMs(), p.durationMs(), 10_000L)) {
+            return null;
         }
-        if (!TrackMatcher.markers(title).equals(TrackMatcher.markers(q.title()))) {
-            return;
-        }
-        String ct = TrackMatcher.core(title).replace(" ", "");
-        String qt = TrackMatcher.core(q.title()).replace(" ", "");
-        boolean titleOk = !ct.isEmpty() && (ct.equals(qt) || (qt.contains(ct) && ct.length() * 10 >= qt.length() * 6));
-        boolean artistOk = TrackMatcher.artistMatches(q.artist(), artist)
-                || TrackMatcher.fold(q.title()).contains(TrackMatcher.fold(artist));
-        if (!titleOk || !artistOk) {
-            return;
-        }
-        TrackQuery candidate = new TrackQuery(title, artist, album, q.durationMs());
-        for (TrackQuery existing : out) {
-            if (existing.cacheKey().equals(candidate.cacheKey())) {
-                return;
-            }
-        }
-        out.add(candidate);
+        Found f = new Found(source, Found.TTML, ttml);
+        return plausible(f, q.durationMs()) ? f : null;
     }
 
-    // ------------------------------------------------------------------ Genius
+    // ------------------------------------------------------------------ LyricsPlus
 
-    private static final Pattern CONTAINER = Pattern.compile("<div[^>]*data-lyrics-container=\"true\"[^>]*>");
-
-    /** Genius: plain text, only for an exact title and artist match. */
-    static Found genius(TrackQuery q) throws Exception {
-        String body = get("https://genius.com/api/search/song?per_page=5&q=" + Net.encode(q.artist() + " " + searchTitle(q.title())));
-        if (body == null) {
-            return null;
-        }
-        JsonObject response = JsonParser.parseString(body).getAsJsonObject().getAsJsonObject("response");
-        if (response == null || !response.has("sections")) {
-            return null;
-        }
-        String url = null;
-        for (JsonElement section : response.getAsJsonArray("sections")) {
-            for (JsonElement hit : section.getAsJsonObject().getAsJsonArray("hits")) {
-                JsonObject r = hit.getAsJsonObject().getAsJsonObject("result");
-                String artist = r.has("primary_artist") ? str(r.getAsJsonObject("primary_artist"), "name") : str(r, "artist_names");
-                String names = str(r, "artist_names");
-                if (TrackMatcher.titleMatches(q.title(), str(r, "title"))
-                        && (TrackMatcher.artistMatches(q.artist(), artist) || TrackMatcher.artistMatches(q.artist(), names))) {
-                    if (r.has("instrumental") && !r.get("instrumental").isJsonNull() && r.get("instrumental").getAsBoolean()) {
-                        return new Found(GENIUS, Found.INSTRUMENTAL, "");
-                    }
-                    url = str(r, "url");
-                    break;
-                }
+    /** LyricsPlus: the first mirror that answers; its metadata must name the same song. */
+    static Found lyricsPlus(TrackQuery q, java.util.function.BooleanSupplier cancelled) throws Exception {
+        String query = "/v2/lyrics/get?title=" + Net.encode(q.title()) + "&artist=" + Net.encode(q.artist())
+                + (q.album().isEmpty() ? "" : "&album=" + Net.encode(q.album()))
+                + (q.durationMs() > 0L ? "&duration=" + Math.round(q.durationMs() / 1000.0) : "");
+        Exception last = null;
+        for (String mirror : LYRICS_PLUS_MIRRORS) {
+            if (cancelled.getAsBoolean()) {
+                return null;
             }
-            if (url != null) {
-                break;
-            }
-        }
-        if (url == null || !url.startsWith("https://genius.com/")) {
-            return null;
-        }
-        String html = get(url, "Accept", "text/html");
-        if (html == null) {
-            return null;
-        }
-        String text = extractGenius(html);
-        return text.isBlank() ? null : new Found(GENIUS, Found.PLAIN, text);
-    }
-
-    /** Text of every lyrics container, nested divs included; section labels like [Chorus] dropped. */
-    static String extractGenius(String html) {
-        StringBuilder out = new StringBuilder();
-        Matcher m = CONTAINER.matcher(html);
-        int from = 0;
-        while (m.find(from)) {
-            int depth = 1;
-            int i = m.end();
-            int start = i;
-            while (i < html.length() && depth > 0) {
-                int open = html.indexOf("<div", i);
-                int close = html.indexOf("</div>", i);
-                if (close < 0) {
-                    i = html.length();
-                    break;
-                }
-                if (open >= 0 && open < close) {
-                    depth++;
-                    i = open + 4;
-                } else {
-                    depth--;
-                    i = close + 6;
-                }
-            }
-            String chunk = html.substring(start, Math.max(start, i - 6));
-            // the header block Genius puts inside the first container
-            chunk = chunk.replaceAll("(?s)<div[^>]*data-exclude-from-selection=\"true\"[^>]*>.*?</div>", "");
-            chunk = chunk.replaceAll("(?i)<br\\s*/?>", "\n").replaceAll("(?s)<[^>]+>", "");
-            out.append(unescape(chunk)).append('\n');
-            from = i;
-        }
-        StringBuilder clean = new StringBuilder();
-        for (String line : out.toString().split("\n")) {
-            String t = line.trim();
-            if (t.startsWith("[") && t.endsWith("]")) {
-                clean.append('\n');
+            String body;
+            try {
+                body = getOrMiss(mirror + query);
+            } catch (Exception e) {
+                last = e; // down or rate limited: next mirror
                 continue;
             }
-            clean.append(t).append('\n');
+            if (body == null || body.isBlank()) {
+                return null; // a working mirror without this song: the others share its data
+            }
+            String[] meta = new String[2];
+            RichParsers.Parsed p = RichParsers.lyricsPlus(body, LYRICS_PLUS, meta);
+            if (p == null) {
+                return null;
+            }
+            if (!meta[0].isEmpty() && !TrackMatcher.looselyMatches(q, meta[0], meta[1])) {
+                return null;
+            }
+            Found f = new Found(LYRICS_PLUS, Found.LYRICS_PLUS, body);
+            return plausible(f, q.durationMs()) ? f : null;
         }
-        return clean.toString().replaceAll("\n{3,}", "\n\n").trim();
+        if (last != null) {
+            throw last;
+        }
+        return null;
     }
 
-    private static String unescape(String s) {
-        Matcher m = Pattern.compile("&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos|nbsp);").matcher(s);
-        StringBuilder b = new StringBuilder();
-        while (m.find()) {
-            String e = m.group(1);
-            String r = switch (e) {
-                case "amp" -> "&";
-                case "lt" -> "<";
-                case "gt" -> ">";
-                case "quot" -> "\"";
-                case "apos" -> "'";
-                case "nbsp" -> " ";
-                default -> {
-                    try {
-                        int cp = e.startsWith("#x") || e.startsWith("#X") ? Integer.parseInt(e.substring(2), 16) : Integer.parseInt(e.substring(1));
-                        yield new String(Character.toChars(cp));
-                    } catch (RuntimeException ex) {
-                        yield m.group();
-                    }
-                }
-            };
-            m.appendReplacement(b, Matcher.quoteReplacement(r));
+    // ------------------------------------------------------------------ lrc.red
+
+    private static final String[] LRC_RED_HEADERS = {"User-Agent", "BetterLyrics/1.0"};
+
+    /** lrc.red: search, keep entries with the same names and length, fetch the best one's TTML. */
+    static Found lrcRed(TrackQuery q) throws Exception {
+        String body = getOrMiss("https://lrc.red/api/v1?q=" + Net.encode(q.artist() + " " + searchTitle(q.title())), LRC_RED_HEADERS);
+        if (body == null || body.isBlank()) {
+            return null;
         }
-        m.appendTail(b);
-        return b.toString();
+        JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+        if (!root.has("results") || !root.get("results").isJsonArray()) {
+            return null;
+        }
+        record Hit(String url, int rank, long diff) {
+        }
+        List<Hit> hits = new ArrayList<>();
+        for (JsonElement el : root.getAsJsonArray("results")) {
+            JsonObject r = el.getAsJsonObject();
+            long dur = millis(r, "duration", 1000.0);
+            String url = str(r, "lyricsUrl");
+            if (url.isEmpty() || !lengthFits(q.durationMs(), dur, 8000L)
+                    || !TrackMatcher.looselyMatches(q, str(r, "track_name"), str(r, "artist_name"))) {
+                continue;
+            }
+            String timing = str(r, "timing_type");
+            int rank = timing.equalsIgnoreCase("word") ? 0 : timing.equalsIgnoreCase("line") ? 1 : 2;
+            hits.add(new Hit(url, rank, q.durationMs() > 0L && dur > 0L ? Math.abs(dur - q.durationMs()) : 0L));
+        }
+        hits.sort(Comparator.comparingInt(Hit::rank).thenComparingLong(Hit::diff));
+        for (int i = 0; i < Math.min(3, hits.size()); i++) {
+            String ttml = getOrMiss(hits.get(i).url(), LRC_RED_HEADERS);
+            if (ttml != null && !ttml.isBlank()) {
+                Found f = checkedTtml(LRC_RED, ttml, q);
+                if (f != null) {
+                    return f;
+                }
+            }
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------ Unison
+
+    /** Unison: community TTML; the submitter is credited in the source line. */
+    static Found unison(TrackQuery q) throws Exception {
+        String url = "https://unison.betterlyrics.org/lyrics?song=" + Net.encode(q.title()) + "&artist=" + Net.encode(q.artist())
+                + (q.album().isEmpty() ? "" : "&album=" + Net.encode(q.album()))
+                + (q.durationMs() > 0L ? "&duration=" + Math.round(q.durationMs() / 1000.0) : "");
+        String body = getOrMiss(url);
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+        if (root.has("success") && !root.get("success").getAsBoolean() || !root.has("data") || !root.get("data").isJsonObject()) {
+            return null;
+        }
+        JsonObject d = root.getAsJsonObject("data");
+        if (!TrackMatcher.looselyMatches(q, str(d, "song"), str(d, "artist"))) {
+            return null;
+        }
+        String lyrics = str(d, "lyrics");
+        String format = str(d, "format").toLowerCase(java.util.Locale.ROOT);
+        String by = d.has("submitter") && d.get("submitter").isJsonObject() ? str(d.getAsJsonObject("submitter"), "displayName") : "";
+        String source = by.isBlank() ? UNISON : UNISON + " · " + by;
+        Found f;
+        if (format.contains("ttml") || lyrics.stripLeading().startsWith("<")) {
+            f = checkedTtml(source, lyrics, q);
+        } else if (format.contains("lrc") || lyrics.contains("[")) {
+            f = new Found(source, Found.LRC, lyrics);
+            f = plausible(f, q.durationMs()) ? f : null;
+        } else {
+            f = null;
+        }
+        return f;
     }
 }

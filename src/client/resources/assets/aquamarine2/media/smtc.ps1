@@ -24,6 +24,7 @@ try {
     $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
     $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
     $null = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
 } catch {
     Send ('{"t":"error","msg":' + (J $_.Exception.Message) + '}')
     exit 2
@@ -56,24 +57,49 @@ $key = ''
 $keyAt = [DateTime]::MinValue
 $artSent = ''
 $artTries = 0
+$artSchedule = @(0, 400, 1000, 2000, 3500, 6000, 10000)
 $lastLine = ''
 $lastSentAt = [DateTime]::MinValue
 $lastPos = 0.0
 $lastPlaying = $false
 $noneSent = $false
 
+# Reads the cover into base64. The .NET stream adapter fails on some players' thumbnails, so the
+# WinRT DataReader (what MediaPlayerInfo uses natively) is the fallback.
 function Read-Art($props) {
     if ($null -eq $props.Thumbnail) { return '' }
+    $bytes = $null
     $stream = Await ($props.Thumbnail.OpenReadAsync()) $StreamType
     try {
-        $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
-        $ms = New-Object System.IO.MemoryStream
-        $net.CopyTo($ms)
-        $net.Dispose()
-        return [Convert]::ToBase64String($ms.ToArray())
+        try {
+            $net = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($stream)
+            $ms = New-Object System.IO.MemoryStream
+            $net.CopyTo($ms)
+            $net.Dispose()
+            if ($ms.Length -gt 0) { $bytes = $ms.ToArray() }
+        } catch { $bytes = $null }
+        if ($null -eq $bytes) {
+            $inStream = $stream.GetInputStreamAt(0)
+            $reader = New-Object Windows.Storage.Streams.DataReader($inStream)
+            try {
+                $ms = New-Object System.IO.MemoryStream
+                while ($ms.Length -lt 12MB) {
+                    $got = Await ($reader.LoadAsync(262144)) ([uint32])
+                    if ($got -le 0) { break }
+                    $chunk = New-Object byte[] $got
+                    $reader.ReadBytes($chunk)
+                    $ms.Write($chunk, 0, $chunk.Length)
+                }
+                if ($ms.Length -gt 0) { $bytes = $ms.ToArray() }
+            } finally {
+                $reader.Dispose()
+            }
+        }
     } finally {
         $stream.Dispose()
     }
+    if ($null -eq $bytes) { return '' }
+    return [Convert]::ToBase64String($bytes)
 }
 
 function Run-Command([string]$line, $session) {
@@ -173,12 +199,13 @@ while ($true) {
             $lastPlaying = $playing
         }
 
-        # players often fill in the cover a moment after the title, so look again for a few seconds
-        if ($artTries -lt 6 -and ($artTries -eq 0 -or $sinceKey -gt $artTries * 500)) {
+        # players often fill in the cover a moment after the title (or first show the previous one),
+        # so look again over the first ten seconds of a track
+        if ($artTries -lt $artSchedule.Length -and $sinceKey -ge $artSchedule[$artTries]) {
             $artTries++
             $art = ''
             try { $art = Read-Art $meta } catch { $art = '' }
-            if ($art -ne $artSent -and ($art -ne '' -or $artTries -eq 6)) {
+            if ($art -ne $artSent -and ($art -ne '' -or $artTries -eq $artSchedule.Length)) {
                 $artSent = $art
                 Send ('{"t":"art","app":' + (J $app) + ',"title":' + (J $title) + ',"artist":' + (J $artist) +
                       ',"album":' + (J $album) + ',"data":"' + $art + '"}')

@@ -67,6 +67,11 @@ public final class MediaSession {
         return state;
     }
 
+    /** Whether the running backend can jump to a position (clicking a lyric line, dragging the bar). */
+    public static synchronized boolean canSeek() {
+        return backend != null && backend.canSeek();
+    }
+
     public static boolean supported() {
         return available;
     }
@@ -148,7 +153,7 @@ public final class MediaSession {
 
     public static synchronized void seek(long ms) {
         MediaState s = state;
-        if (backend == null || !s.present() || s.durationMs() <= 0L) {
+        if (backend == null || !backend.canSeek() || !s.present() || s.durationMs() <= 0L) {
             return;
         }
         long target = Math.max(0L, Math.min(s.durationMs(), ms));

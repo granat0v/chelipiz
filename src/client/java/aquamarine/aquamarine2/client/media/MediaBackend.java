@@ -18,6 +18,11 @@ public interface MediaBackend {
     /** Queues a transport command; {@code arg} is the target position in ms for {@link Command#SEEK}. */
     void command(Command command, long arg);
 
+    /** Whether {@link Command#SEEK} does anything; players hide seeking otherwise. */
+    default boolean canSeek() {
+        return true;
+    }
+
     /** Picks the backend for this system, or null when media sessions are not supported here. */
     static MediaBackend forSystem() {
         String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);

@@ -158,6 +158,25 @@ public final class TrackMatcher {
     }
 
     /**
+     * Check for curated sources that already searched by title, artist and length themselves (Better
+     * Lyrics, LyricsPlus, lrc.red, Unison): the core titles must agree (one may extend the other, as in
+     * "Song" / "Song (2015 Remaster)") and an artist must be shared. Version markers are not compared,
+     * the length check of the caller tells versions apart.
+     */
+    public static boolean looselyMatches(TrackQuery q, String title, String artist) {
+        String a = core(q.title());
+        String b = core(title);
+        if (a.isEmpty() || b.isEmpty()) {
+            return false;
+        }
+        boolean titleOk = a.equals(b) || (Math.min(a.length(), b.length()) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+        if (!titleOk) {
+            return false;
+        }
+        return artist == null || artist.isBlank() || artistMatches(q.artist(), artist);
+    }
+
+    /**
      * Ways to read what the player reports. Browsers playing a video report the channel as the
      * artist and "Artist - Title (Official Video)" as the title, so that split is tried as well.
      */
