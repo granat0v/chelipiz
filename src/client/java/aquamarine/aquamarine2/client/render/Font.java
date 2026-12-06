@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.render;
 
 import aquamarine.aquamarine2.client.util.Util;
 import org.lwjgl.BufferUtils;
+import org.lwjgl.stb.STBTTFontinfo;
 import org.lwjgl.stb.STBTruetype;
 
 import java.nio.ByteBuffer;
@@ -42,7 +43,7 @@ public final class Font {
         ByteBuffer data = BufferUtils.createByteBuffer(ttfBytes.length);
         data.put(ttfBytes);
         data.flip();
-        STBTruetype.STBTTFontinfo info = STBTruetype.STBTTFontinfo.create();
+        STBTTFontinfo info = STBTTFontinfo.create();
         if (STBTruetype.stbtt_InitFont(info, data, 0) == 0) {
             info.free();
             return;
