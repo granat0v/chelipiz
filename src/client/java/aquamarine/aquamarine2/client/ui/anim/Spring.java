@@ -45,6 +45,10 @@ public final class Spring {
         return value;
     }
 
+    public float velocity() {
+        return velocity;
+    }
+
     public float target() {
         return target;
     }

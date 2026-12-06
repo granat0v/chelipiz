@@ -1,5 +1,6 @@
 package aquamarine.aquamarine2.client;
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
@@ -17,5 +18,6 @@ public class Aquamarine2Client implements ClientModInitializer {
             }
             HudManager.tick(client);
         });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ModuleManager.save());
     }
 }

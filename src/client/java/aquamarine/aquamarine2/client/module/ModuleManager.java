@@ -2,12 +2,35 @@ package aquamarine.aquamarine2.client.module;
 
 import aquamarine.aquamarine2.client.module.impl.ClickGuiModule;
 import aquamarine.aquamarine2.client.module.impl.Modules;
+import aquamarine.aquamarine2.client.module.setting.BoolSetting;
+import aquamarine.aquamarine2.client.module.setting.ColorSetting;
+import aquamarine.aquamarine2.client.module.setting.ModeSetting;
+import aquamarine.aquamarine2.client.module.setting.MultiSetting;
+import aquamarine.aquamarine2.client.module.setting.NumberSetting;
+import aquamarine.aquamarine2.client.module.setting.Setting;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.loader.api.FabricLoader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class ModuleManager {
+    private static final Logger LOG = LoggerFactory.getLogger("aquamarine2/modules");
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final List<Module> MODULES = new ArrayList<>();
 
     private ModuleManager() {
@@ -16,6 +39,7 @@ public final class ModuleManager {
     public static void init() {
         if (MODULES.isEmpty()) {
             MODULES.addAll(Modules.create());
+            load();
         }
     }
 
@@ -61,6 +85,108 @@ public final class ModuleManager {
             } else {
                 module.toggle();
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ persistence
+
+    private static Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve("aquamarine2").resolve("modules.json");
+    }
+
+    private static void load() {
+        Path path = file();
+        if (!Files.exists(path)) {
+            return;
+        }
+        try {
+            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            for (Module module : MODULES) {
+                if (!root.has(module.name())) {
+                    continue;
+                }
+                JsonObject o = root.getAsJsonObject(module.name());
+                if (o.has("bind")) {
+                    module.bind().set(o.get("bind").getAsInt());
+                }
+                if (o.has("settings")) {
+                    JsonObject settings = o.getAsJsonObject("settings");
+                    for (Setting<?> setting : module.settings()) {
+                        if (settings.has(setting.name())) {
+                            read(setting, settings.get(setting.name()));
+                        }
+                    }
+                }
+                if (o.has("enabled") && !(module instanceof ClickGuiModule)) {
+                    module.setEnabled(o.get("enabled").getAsBoolean());
+                }
+            }
+        } catch (RuntimeException | IOException e) {
+            LOG.warn("Could not read module config {}", path, e);
+        }
+    }
+
+    private static void read(Setting<?> setting, JsonElement value) {
+        try {
+            if (setting instanceof BoolSetting s) {
+                s.set(value.getAsBoolean());
+            } else if (setting instanceof NumberSetting s) {
+                s.set(value.getAsDouble());
+            } else if (setting instanceof ModeSetting s) {
+                String mode = value.getAsString();
+                if (s.modes().contains(mode)) {
+                    s.set(mode);
+                }
+            } else if (setting instanceof MultiSetting s) {
+                Set<String> set = new LinkedHashSet<>();
+                for (JsonElement e : value.getAsJsonArray()) {
+                    if (s.options().contains(e.getAsString())) {
+                        set.add(e.getAsString());
+                    }
+                }
+                s.set(set);
+            } else if (setting instanceof ColorSetting s) {
+                s.set((int) Long.parseLong(value.getAsString(), 16));
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Ignoring bad value for {}", setting.name());
+        }
+    }
+
+    public static void save() {
+        if (MODULES.isEmpty()) {
+            return;
+        }
+        JsonObject root = new JsonObject();
+        for (Module module : MODULES) {
+            JsonObject o = new JsonObject();
+            o.addProperty("enabled", module.isEnabled());
+            o.addProperty("bind", module.bind().key());
+            JsonObject settings = new JsonObject();
+            for (Setting<?> setting : module.settings()) {
+                if (setting instanceof BoolSetting s) {
+                    settings.addProperty(s.name(), s.enabled());
+                } else if (setting instanceof NumberSetting s) {
+                    settings.addProperty(s.name(), s.get());
+                } else if (setting instanceof ModeSetting s) {
+                    settings.addProperty(s.name(), s.get());
+                } else if (setting instanceof MultiSetting s) {
+                    JsonArray array = new JsonArray();
+                    s.get().forEach(array::add);
+                    settings.add(s.name(), array);
+                } else if (setting instanceof ColorSetting s) {
+                    settings.addProperty(s.name(), String.format("%08X", s.argb()));
+                }
+            }
+            o.add("settings", settings);
+            root.add(module.name(), o);
+        }
+        Path path = file();
+        try {
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOG.warn("Could not save module config {}", path, e);
         }
     }
 }

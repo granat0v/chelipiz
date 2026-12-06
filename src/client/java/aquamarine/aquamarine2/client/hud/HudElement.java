@@ -59,6 +59,10 @@ public abstract class HudElement {
         return visible;
     }
 
+    public void setVisible(boolean value) {
+        visible = value;
+    }
+
     void resetPosition() {
         fx = defaultX;
         fy = defaultY;

@@ -46,15 +46,6 @@ public final class ModuleListElement extends HudElement {
         return !order.isEmpty();
     }
 
-    private static String suffix(Module module) {
-        for (Setting<?> setting : module.settings()) {
-            if (setting instanceof ModeSetting mode) {
-                return mode.get();
-            }
-        }
-        return "";
-    }
-
     @Override
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
@@ -76,7 +67,7 @@ public final class ModuleListElement extends HudElement {
                 entries.put(module, entry);
             }
             entry.name = module.name();
-            entry.suffix = showSuffix ? suffix(module) : "";
+            entry.suffix = showSuffix ? module.suffix() : "";
             entry.wanted = module.isEnabled();
         }
         for (String sample : SAMPLE) {

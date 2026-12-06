@@ -86,6 +86,66 @@ float coverage(float d) {
     return clamp(0.5 - d, 0.0, 1.0);
 }
 
+// Liquid glass. The backdrop (already blurred by the Kawase chain) is sampled with a lens offset
+// inside a bevel band along the edge only: the interior stays flat, so long pills get no seam.
+// The bevel height is a circular profile; its slope pulls the content just outside the edge into
+// the rim, like light bending through a thick rounded pane.
+//   vColor      tint (rgb) and tint amount (a)
+//   vShape.w    bevel width in px
+//   vExtra.z    group alpha, vExtra.w refraction in px
+// The specular rim is a second primitive (kind 10) so its color can come from the theme.
+
+vec2 outwardNormal(vec2 p) {
+    vec2 n = vec2(shapeDistance(p + vec2(1.0, 0.0)) - shapeDistance(p - vec2(1.0, 0.0)),
+                  shapeDistance(p + vec2(0.0, 1.0)) - shapeDistance(p - vec2(0.0, 1.0)));
+    return length(n) > 1.0e-4 ? normalize(n) : vec2(0.0, -1.0);
+}
+
+vec4 liquidGlass(vec2 p) {
+    float d = shapeDistance(p);
+    float cov = coverage(d);
+    if (cov <= 0.0) {
+        return vec4(0.0);
+    }
+    float bevel = max(vShape.w, 1.0);
+    vec2 uv = gl_FragCoord.xy * ScreenSize.zw;
+    vec3 back;
+    if (d < -bevel) {
+        back = texture(BlurSampler, uv).rgb;      // flat interior: no lens work at all
+    } else {
+        vec2 n = outwardNormal(p);
+        float x = clamp(1.0 + d / bevel, 0.0, 0.985);  // 0 where the bevel starts, 1 at the edge
+        float lens = 1.0 - sqrt(1.0 - x * x);           // circular bevel profile
+        vec2 offset = n * vExtra.w * lens;              // local space, y down
+        vec2 shift = vec2(offset.x, -offset.y) * ScreenSize.zw;   // framebuffer textures are y up
+        float disperse = lens * 0.07;
+        // chromatic split only where the lens bends, spread along the normal
+        back.r = texture(BlurSampler, uv + shift * (1.0 + disperse)).r;
+        back.g = texture(BlurSampler, uv + shift).g;
+        back.b = texture(BlurSampler, uv + shift * (1.0 - disperse)).b;
+    }
+    float luma = dot(back, vec3(0.2126, 0.7152, 0.0722));
+    back = clamp(mix(vec3(luma), back, 1.12), 0.0, 1.0);
+    return vec4(mix(back, vColor.rgb, vColor.a), cov * vExtra.z);
+}
+
+// Specular rim of a glass pane: a thin line along the edge, strongest where the edge faces the
+// light from the top left, a weaker counter-light on the opposite side and a soft sheen over the bevel.
+float glassRim(vec2 p) {
+    float d = shapeDistance(p);
+    float bevel = max(vShape.w, 1.0);
+    if (d > 0.5 || d < -bevel) {
+        return 0.0;
+    }
+    vec2 n = outwardNormal(p);
+    float facing = dot(n, normalize(vec2(-0.55, -0.85)));
+    float band = clamp(1.0 - (-d) / 1.4, 0.0, 1.0) * coverage(d);
+    float rim = band * (0.3 + 0.7 * max(facing, 0.0) + 0.4 * max(-facing, 0.0));
+    float x = clamp(1.0 + d / bevel, 0.0, 1.0);
+    float sheen = x * x * x * 0.22 * max(facing, 0.0);
+    return clamp(rim + sheen, 0.0, 1.0);
+}
+
 void main() {
     int kind = int(vShape.z + 0.5);
     vec2 p = vLocal;
@@ -113,6 +173,12 @@ void main() {
         float s = texture(FontSampler, p).r;
         float d = (s - 0.50196) * vShape.w + vExtra.z;
         alpha *= clamp(d + 0.5, 0.0, 1.0);
+        if (vExtra.w > 0.5) {
+            // linear gradient: origin in vMerge.xy, direction pre-divided by its squared length in vMerge.zw
+            float t = clamp(dot(vScreen - vMerge.xy, vMerge.zw), 0.0, 1.0);
+            t = t * t * (3.0 - 2.0 * t);
+            rgb = mix(vColor.rgb, vRadius.rgb, t);
+        }
     } else if (kind == 5) {
         vec2 uv = clamp(p / (vShape.xy * 2.0) + 0.5, 0.0, 1.0);
         rgb = mix(vec3(1.0), vColor.rgb, uv.x) * (1.0 - uv.y);
@@ -127,6 +193,12 @@ void main() {
         float checker = mod(cell.x + cell.y, 2.0) < 0.5 ? 0.82 : 0.56;
         rgb = mix(vec3(checker), vColor.rgb, uv.x);
         alpha *= coverage(shapeDistance(p));
+    } else if (kind == 9) {
+        vec4 glass = liquidGlass(p);
+        rgb = glass.rgb;
+        alpha = glass.a;
+    } else if (kind == 10) {
+        alpha *= glassRim(p);
     } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);

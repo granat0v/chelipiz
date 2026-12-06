@@ -1,28 +1,78 @@
 package aquamarine.aquamarine2.client.ui;
 
-/** Palette of the interface. Flat colors only; the accent is configurable from the ClickGui module. */
+import aquamarine.aquamarine2.client.ui.theme.ThemeColor;
+import aquamarine.aquamarine2.client.ui.theme.ThemeParam;
+
+import java.util.function.ToIntFunction;
+import java.util.function.ToDoubleFunction;
+
+/**
+ * Colors of the interface as they appear on screen this frame. Values are published by the
+ * theme manager (already blended while a theme transition runs); nothing else assigns them.
+ */
 public final class Theme {
-    public static int accent = 0xFF62E6C4;
+    public static int accent;
+    /** Second logo color: the wordmark gradient runs from {@link #accent} to this. */
+    public static int ACCENT_2;
+    /** Panel background color at the theme's opacity. */
+    public static int PANEL_TINT;
+    public static int SHADOW;
+    public static int HAIRLINE;
+    /** Recessed areas: the ClickGui content well and the dock. */
+    public static int WELL;
 
-    public static final int PANEL_TINT = 0xC20E1215;
-    public static final int DOCK_TINT = 0xB80E1215;
-    public static final int SHADOW = 0x66000000;
-    public static final int HAIRLINE = 0x16FFFFFF;
-    /** Recessed content area of the ClickGui; the active page bubble is part of it. */
-    public static final int WELL = 0x38000000;
+    public static int SURFACE;
+    public static int SURFACE_HOVER;
+    public static int SURFACE_ACTIVE;
+    public static int CONTROL;
+    public static int KNOB;
+    public static int HIGHLIGHT;
 
-    public static final int SURFACE = 0x0DFFFFFF;
-    public static final int SURFACE_HOVER = 0x17FFFFFF;
-    public static final int SURFACE_ACTIVE = 0x21FFFFFF;
-    public static final int CONTROL = 0x1FFFFFFF;
+    public static int TEXT;
+    public static int TEXT_DIM;
+    public static int TEXT_FAINT;
+    public static int ON_ACCENT;
+    /** Warnings in the HUD: low health, worn armor, ending effects. */
+    public static int WARN;
 
-    public static final int TEXT = 0xFFEDF2F1;
-    public static final int TEXT_DIM = 0xFF96A3A1;
-    public static final int TEXT_FAINT = 0xFF5E6A68;
-    public static final int ON_ACCENT = 0xFF0B1513;
-    /** Warnings in the HUD: low health, worn armor. */
-    public static final int WARN = 0xFFF2B35B;
+    public static float OPACITY;
+    public static float BLUR;
+    public static float GLASS;
+    public static float RADIUS;
+    public static float CARD_RADIUS;
+    public static boolean DARK = true;
 
     private Theme() {
+    }
+
+    public static void publish(ToIntFunction<ThemeColor> color, ToDoubleFunction<ThemeParam> param, boolean dark) {
+        accent = color.applyAsInt(ThemeColor.ACCENT);
+        ACCENT_2 = color.applyAsInt(ThemeColor.ACCENT_2);
+        OPACITY = (float) param.applyAsDouble(ThemeParam.OPACITY);
+        BLUR = (float) param.applyAsDouble(ThemeParam.BLUR);
+        GLASS = (float) param.applyAsDouble(ThemeParam.GLASS);
+        RADIUS = (float) param.applyAsDouble(ThemeParam.RADIUS);
+        CARD_RADIUS = (float) param.applyAsDouble(ThemeParam.CARD_RADIUS);
+        PANEL_TINT = Colors.withAlpha(color.applyAsInt(ThemeColor.BACKGROUND), Math.round(OPACITY * 255f));
+        SHADOW = color.applyAsInt(ThemeColor.SHADOW);
+        HAIRLINE = color.applyAsInt(ThemeColor.HAIRLINE);
+        WELL = color.applyAsInt(ThemeColor.WELL);
+        SURFACE = color.applyAsInt(ThemeColor.SURFACE);
+        SURFACE_HOVER = color.applyAsInt(ThemeColor.SURFACE_HOVER);
+        SURFACE_ACTIVE = color.applyAsInt(ThemeColor.SURFACE_ACTIVE);
+        CONTROL = color.applyAsInt(ThemeColor.CONTROL);
+        KNOB = color.applyAsInt(ThemeColor.KNOB);
+        HIGHLIGHT = color.applyAsInt(ThemeColor.HIGHLIGHT);
+        TEXT = color.applyAsInt(ThemeColor.TEXT);
+        TEXT_DIM = color.applyAsInt(ThemeColor.TEXT_DIM);
+        TEXT_FAINT = color.applyAsInt(ThemeColor.TEXT_FAINT);
+        ON_ACCENT = color.applyAsInt(ThemeColor.ON_ACCENT);
+        WARN = color.applyAsInt(ThemeColor.WARN);
+        DARK = dark;
+    }
+
+    /** Opaque panel color, for surfaces drawn without the blurred backdrop. */
+    public static int solidPanel() {
+        return Colors.withAlpha(PANEL_TINT, Math.max(PANEL_TINT >>> 24, 0xE6));
     }
 }

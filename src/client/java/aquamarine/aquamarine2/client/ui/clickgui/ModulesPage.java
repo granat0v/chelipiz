@@ -1,0 +1,165 @@
+package aquamarine.aquamarine2.client.ui.clickgui;
+
+import aquamarine.aquamarine2.client.module.Category;
+import aquamarine.aquamarine2.client.module.Module;
+import aquamarine.aquamarine2.client.module.ModuleManager;
+import aquamarine.aquamarine2.client.render.Canvas;
+import aquamarine.aquamarine2.client.render.font.Fonts;
+import aquamarine.aquamarine2.client.render.font.Icons;
+import aquamarine.aquamarine2.client.ui.Theme;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/** Module cards of one category, or the search results, in a two column masonry. */
+final class ModulesPage extends Page {
+    private static final float GAP = 8f;
+
+    private final String title;
+    private final int icon;
+    private final Supplier<List<Module>> source;
+    private final Map<Module, ModuleCard> cards;
+    private final List<ModuleCard> shown = new ArrayList<>();
+
+    private ModulesPage(String title, int icon, Supplier<List<Module>> source, Map<Module, ModuleCard> cards) {
+        this.title = title;
+        this.icon = icon;
+        this.source = source;
+        this.cards = cards;
+    }
+
+    static ModulesPage of(Category category, Map<Module, ModuleCard> cards) {
+        return new ModulesPage(category.title(), category.icon(), () -> ModuleManager.byCategory(category), cards);
+    }
+
+    static ModulesPage search(Supplier<String> query, Map<Module, ModuleCard> cards) {
+        return new ModulesPage("Поиск", Icons.SEARCH, () -> {
+            String q = query.get().trim().toLowerCase(Locale.ROOT);
+            List<Module> result = new ArrayList<>();
+            for (Module module : ModuleManager.all()) {
+                if (module.isSettingsOnly() || module.category() == Category.CLIENT) {
+                    continue;
+                }
+                if (module.name().toLowerCase(Locale.ROOT).contains(q)
+                        || module.description().toLowerCase(Locale.ROOT).contains(q)) {
+                    result.add(module);
+                }
+            }
+            return result;
+        }, cards);
+    }
+
+    @Override
+    String title() {
+        return title;
+    }
+
+    @Override
+    int icon() {
+        return icon;
+    }
+
+    @Override
+    String counter() {
+        return String.valueOf(source.get().size());
+    }
+
+    @Override
+    float render(Canvas c, float x, float y, float w, float viewH, float mx, float my, float dt, boolean live) {
+        List<Module> modules = source.get();
+        shown.clear();
+        if (modules.isEmpty()) {
+            c.textCentered(Fonts.TEXT, "Ничего не найдено", x + w * 0.5f, y + viewH * 0.4f, Widgets.LABEL, Theme.TEXT_FAINT);
+            return 0f;
+        }
+        int columns = w >= 470f ? 2 : 1;
+        float colW = (w - GAP * (columns - 1)) / columns;
+        float[] heights = new float[columns];
+        for (int i = 0; i < modules.size(); i++) {
+            ModuleCard card = cards.computeIfAbsent(modules.get(i), ModuleCard::new);
+            int col = i % columns;
+            float ch = card.layout(colW, dt);
+            card.render(c, x + col * (colW + GAP), y + heights[col], colW, mx, my, dt);
+            heights[col] += ch + GAP;
+            if (live) {
+                shown.add(card);
+            }
+        }
+        float content = 0f;
+        for (float value : heights) {
+            content = Math.max(content, value - GAP);
+        }
+        return content;
+    }
+
+    @Override
+    boolean mouseClicked(float mx, float my, int button) {
+        boolean handled = false;
+        for (ModuleCard card : shown) {
+            if (!handled && card.contains(mx, my)) {
+                handled = card.mouseClicked(mx, my, button);
+            } else {
+                card.cancelListening();
+                if (!handled) {
+                    card.mouseClicked(-1.0e4f, -1.0e4f, button);
+                }
+            }
+        }
+        return handled;
+    }
+
+    @Override
+    void mouseDragged(float mx, float my) {
+        for (ModuleCard card : shown) {
+            card.mouseDragged(mx, my);
+        }
+    }
+
+    @Override
+    void mouseReleased() {
+        for (ModuleCard card : cards.values()) {
+            card.mouseReleased();
+        }
+    }
+
+    @Override
+    boolean keyPressed(int key, boolean ctrl) {
+        for (ModuleCard card : shown) {
+            if (card.capturesKeys()) {
+                card.keyPressed(key);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    boolean capturesKeys() {
+        for (ModuleCard card : shown) {
+            if (card.capturesKeys()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    boolean wantsPointer(float mx, float my) {
+        for (ModuleCard card : shown) {
+            if (card.contains(mx, my)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    void hidden() {
+        for (ModuleCard card : cards.values()) {
+            card.cancelListening();
+        }
+    }
+}

@@ -24,7 +24,7 @@ public abstract class Module {
         this.name = name;
         this.description = description;
         this.category = category;
-        this.bind = new BindSetting("Клавиша", defaultKey);
+        this.bind = new BindSetting(category == Category.CLIENT ? "Открывать клавишей" : "Клавиша", defaultKey);
     }
 
     protected <S extends Setting<?>> S add(S setting) {
@@ -80,5 +80,20 @@ public abstract class Module {
     }
 
     public void onTick() {
+    }
+
+    /** Short state shown next to the name in the module list, usually the mode. */
+    public String suffix() {
+        for (Setting<?> setting : settings) {
+            if (setting instanceof aquamarine.aquamarine2.client.module.setting.ModeSetting mode) {
+                return mode.get();
+            }
+        }
+        return "";
+    }
+
+    /** Modules that only hold settings for a client page and are never toggled from a card. */
+    public boolean isSettingsOnly() {
+        return false;
     }
 }

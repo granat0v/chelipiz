@@ -21,7 +21,6 @@ import java.util.OptionalInt;
  */
 public final class BackdropBlur {
     private static final int LEVELS = 4;
-    private static final float OFFSET = 2.4f;
 
     private final GpuTexture[] textures = new GpuTexture[LEVELS + 1];
     private final GpuTextureView[] views = new GpuTextureView[LEVELS + 1];
@@ -29,6 +28,8 @@ public final class BackdropBlur {
     private int height = -1;
     private GpuBuffer uniforms;
     private int stride;
+    private int levels = LEVELS;
+    private float offset = 2.4f;
     private GpuTexture fallback;
     private GpuTextureView fallbackView;
 
@@ -45,9 +46,16 @@ public final class BackdropBlur {
         return fallbackView;
     }
 
-    /** Blurs the given frame and returns the view holding the result. */
-    public GpuTextureView apply(GpuTextureView source, int frameWidth, int frameHeight) {
+    /**
+     * Blurs the given frame and returns the view holding the result.
+     * {@code strength} in [0, 1] picks the depth of the chain: 0 is a light half-resolution
+     * softening (enough for glass refraction to stay readable), 1 the full four levels.
+     */
+    public GpuTextureView apply(GpuTextureView source, int frameWidth, int frameHeight, float strength) {
         resize(frameWidth, frameHeight);
+        float k = Math.max(0f, Math.min(1f, strength));
+        levels = 1 + Math.round(k * (LEVELS - 1));
+        offset = 1.0f + k * 1.6f;
         GpuDevice device = RenderSystem.getDevice();
         CommandEncoder encoder = device.createCommandEncoder();
         writeUniforms(encoder);
@@ -55,11 +63,11 @@ public final class BackdropBlur {
         GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
         int slot = 0;
         GpuTextureView input = source;
-        for (int i = 1; i <= LEVELS; i++) {
+        for (int i = 1; i <= levels; i++) {
             pass(encoder, Pipelines.BLUR_DOWN, input, views[i], sampler, slot++);
             input = views[i];
         }
-        for (int i = LEVELS - 1; i >= 1; i--) {
+        for (int i = levels - 1; i >= 1; i--) {
             pass(encoder, Pipelines.BLUR_UP, input, views[i], sampler, slot++);
             input = views[i];
         }
@@ -88,12 +96,12 @@ public final class BackdropBlur {
             int slot = 0;
             float srcW = width;
             float srcH = height;
-            for (int i = 1; i <= LEVELS; i++) {
+            for (int i = 1; i <= levels; i++) {
                 put(data, slot++, 0.5f / srcW, 0.5f / srcH);
                 srcW = textures[i].getWidth(0);
                 srcH = textures[i].getHeight(0);
             }
-            for (int i = LEVELS - 1; i >= 1; i--) {
+            for (int i = levels - 1; i >= 1; i--) {
                 put(data, slot++, 0.5f / textures[i + 1].getWidth(0), 0.5f / textures[i + 1].getHeight(0));
             }
             data.position(0);
@@ -108,7 +116,7 @@ public final class BackdropBlur {
         int base = slot * stride;
         data.putFloat(base, hx);
         data.putFloat(base + 4, hy);
-        data.putFloat(base + 8, OFFSET);
+        data.putFloat(base + 8, offset);
     }
 
     private void resize(int w, int h) {

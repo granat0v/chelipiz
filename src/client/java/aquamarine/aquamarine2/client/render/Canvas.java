@@ -30,6 +30,8 @@ public final class Canvas {
     public static final int KIND_HUE = 6;
     public static final int KIND_ALPHA = 7;
     public static final int KIND_TRIANGLE = 8;
+    public static final int KIND_GLASS = 9;
+    public static final int KIND_GLASS_RIM = 10;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -59,6 +61,11 @@ public final class Canvas {
     private final float[] alphaStack = new float[STACK];
     private int alphaDepth;
 
+    /** Active text gradient: origin, direction / |direction|^2 (framebuffer px) and end color. */
+    private boolean gradient;
+    private float gx, gy, gdx, gdy;
+    private int gradientColor;
+
     // per-quad attribute scratch
     private int color;
     private float sh0, sh1, sh2, sh3;
@@ -82,6 +89,7 @@ public final class Canvas {
         clipDepth = 0;
         alpha = 1f;
         alphaDepth = 0;
+        gradient = false;
     }
 
     public boolean isEmpty() {
@@ -195,6 +203,22 @@ public final class Canvas {
         shape(shape, KIND_BLUR, tint, 0f, 0f, alpha, 0f, false);
     }
 
+    /**
+     * Liquid glass pane: the blurred backdrop refracted inside a bevel band along the edge, tinted,
+     * then lit by a thin specular rim in {@code highlight}. {@code tint} alpha is the tint amount.
+     *
+     * @param bevel      width of the curved edge band, logical units
+     * @param refraction how far the edge pulls in the content behind it, logical units
+     */
+    public void glass(Shape shape, int tint, float bevel, float refraction, int highlight) {
+        blurUsed = true;
+        float b = Math.max(1f, bevel * s);
+        shape(shape, KIND_GLASS, tint, b, 0f, alpha, refraction * s, false);
+        if ((highlight >>> 24) != 0) {
+            shape(shape, KIND_GLASS_RIM, highlight, b, 0f, 0f, 0f, true);
+        }
+    }
+
     public void saturationValueField(Shape shape, int hueColor) {
         shape(shape, KIND_SV, hueColor | 0xFF000000, 0f, 0f, 0f, 0f, true);
     }
@@ -277,6 +301,28 @@ public final class Canvas {
         ex2 = e2;
         ex3 = e3;
         quad(x0, y0, x1, y1, x0 - cx, y0 - cy, x1 - cx, y1 - cy);
+    }
+
+    /**
+     * Text and icons drawn until {@link #endGradient} blend linearly from their own color at
+     * (x0, y0) to {@code endColor} at (x1, y1). Used only by the logo and the wordmark.
+     */
+    public void beginGradient(float x0, float y0, float x1, float y1, int endColor) {
+        float sx0 = tx + s * x0;
+        float sy0 = ty + s * y0;
+        float dx = s * (x1 - x0);
+        float dy = s * (y1 - y0);
+        float len2 = Math.max(1.0e-4f, dx * dx + dy * dy);
+        gradient = true;
+        gx = sx0;
+        gy = sy0;
+        gdx = dx / len2;
+        gdy = dy / len2;
+        gradientColor = endColor;
+    }
+
+    public void endGradient() {
+        gradient = false;
     }
 
     // ---------------------------------------------------------------- text
@@ -381,11 +427,23 @@ public final class Canvas {
         sh1 = 0f;
         sh2 = KIND_TEXT;
         sh3 = 255f * font.spread() / 128f * k;
-        ra0 = ra1 = ra2 = ra3 = 0f;
-        me0 = me1 = me2 = me3 = 0f;
         ex0 = ex1 = 0f;
         ex2 = bias;
-        ex3 = 0f;
+        if (gradient) {
+            ra0 = ((gradientColor >> 16) & 0xFF) / 255f;
+            ra1 = ((gradientColor >> 8) & 0xFF) / 255f;
+            ra2 = (gradientColor & 0xFF) / 255f;
+            ra3 = 1f;
+            me0 = gx;
+            me1 = gy;
+            me2 = gdx;
+            me3 = gdy;
+            ex3 = 1f;
+        } else {
+            ra0 = ra1 = ra2 = ra3 = 0f;
+            me0 = me1 = me2 = me3 = 0f;
+            ex3 = 0f;
+        }
     }
 
     // ---------------------------------------------------------------- vertex output

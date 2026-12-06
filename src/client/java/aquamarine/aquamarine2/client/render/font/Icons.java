@@ -1,6 +1,6 @@
 package aquamarine.aquamarine2.client.render.font;
 
-/** Codepoints of the bundled MingCute Fill subset (mingcute_ui.ttf), compiled from the official SVGs. */
+/** Codepoints of the bundled MingCute Fill subset (mingcute_ui.ttf), compiled from the official SVGs, plus the Aquamarine logo mark. */
 public final class Icons {
     /** MingCute sword-fill. */
     public static final int SWORD = 0xE000;
@@ -102,6 +102,26 @@ public final class Icons {
     public static final int CROSSHAIR = 0xE030;
     /** MingCute layout-4-fill. */
     public static final int LAYOUT = 0xE031;
+    /** MingCute copy-2-fill. */
+    public static final int COPY = 0xE032;
+    /** MingCute delete-2-fill. */
+    public static final int DELETE = 0xE033;
+    /** MingCute download-2-fill. */
+    public static final int DOWNLOAD = 0xE034;
+    /** MingCute upload-2-fill. */
+    public static final int UPLOAD = 0xE035;
+    /** MingCute add-fill. */
+    public static final int ADD = 0xE036;
+    /** MingCute edit-2-fill. */
+    public static final int EDIT = 0xE037;
+    /** MingCute drop-fill. */
+    public static final int DROP = 0xE038;
+    /** MingCute contrast-fill. */
+    public static final int CONTRAST = 0xE039;
+    /** MingCute key-2-fill. */
+    public static final int KEY = 0xE03A;
+    /** Aquamarine logo. */
+    public static final int LOGO = 0xE03B;
 
     private Icons() {
     }

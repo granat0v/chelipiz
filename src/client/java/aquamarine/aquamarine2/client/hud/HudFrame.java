@@ -19,19 +19,14 @@ public final class HudFrame {
     /** The HUD editor is open: elements without content draw a sample instead. */
     public boolean editing;
 
-    /** Blurred, tinted panel with a hairline edge, the base surface of every HUD block. */
+    /** Blurred panel tinted with the theme background and a hairline edge: the base of every HUD block. */
     public void panel(Canvas c, Shape shape) {
         panel(c, shape, true);
     }
 
     public void panel(Canvas c, Shape shape, boolean outline) {
-        int tint = Math.round(settings.opacity.get().floatValue() * 2.55f);
         c.shadow(shape, 18f, Colors.alpha(Theme.SHADOW, 0.7f), true);
-        if (settings.blur.enabled()) {
-            c.backdrop(shape, Colors.withAlpha(Theme.PANEL_TINT, tint));
-        } else {
-            c.fill(shape, Colors.withAlpha(Theme.PANEL_TINT, Math.max(tint, 0xD0)));
-        }
+        surface(c, shape);
         if (outline) {
             c.stroke(shape, 1f, Theme.HAIRLINE);
         }
@@ -39,11 +34,10 @@ public final class HudFrame {
 
     /** Panel surface without shadow and outline, for shapes that are drawn as several merged pieces. */
     public void surface(Canvas c, Shape shape) {
-        int tint = Math.round(settings.opacity.get().floatValue() * 2.55f);
-        if (settings.blur.enabled()) {
-            c.backdrop(shape, Colors.withAlpha(Theme.PANEL_TINT, tint));
+        if (Theme.BLUR > 0.02f) {
+            c.backdrop(shape, Theme.PANEL_TINT);
         } else {
-            c.fill(shape, Colors.withAlpha(Theme.PANEL_TINT, 0xF2));
+            c.fill(shape, Theme.solidPanel());
         }
     }
 }

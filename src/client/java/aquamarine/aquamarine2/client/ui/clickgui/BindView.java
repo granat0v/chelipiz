@@ -35,7 +35,7 @@ final class BindView extends SettingView {
 
     @Override
     void render(Canvas c, float mx, float my, float dt) {
-        String label = listening ? "Нажмите клавишу" : (bind.isBound() ? KeyNames.name(bind.key()) : "Нет");
+        String label = listening ? "Нажмите клавишу" : (bind.isBound() ? KeyNames.name(bind.key()) : "Не назначена");
         float target = Fonts.TEXT.width(label, Widgets.SMALL) + 16f;
         if (pillWidth.get() < 0f) {
             pillWidth.snap(target);
@@ -62,12 +62,8 @@ final class BindView extends SettingView {
             listening = false;
             return over;
         }
-        if (over && button == 0) {
+        if (over && (button == 0 || button == 1)) {
             listening = true;
-            return true;
-        }
-        if (over && button == 1) {
-            bind.set(-1);
             return true;
         }
         return false;
@@ -79,9 +75,9 @@ final class BindView extends SettingView {
             return false;
         }
         listening = false;
-        if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+        if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
             bind.set(-1);
-        } else if (key != GLFW.GLFW_KEY_ESCAPE) {
+        } else {
             bind.set(key);
         }
         return true;

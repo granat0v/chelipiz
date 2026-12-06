@@ -1,5 +1,8 @@
 package aquamarine.aquamarine2.client.render;
 
+import aquamarine.aquamarine2.client.ui.Theme;
+import aquamarine.aquamarine2.client.ui.theme.ThemeManager;
+
 import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import com.mojang.blaze3d.buffers.GpuBuffer;
@@ -49,6 +52,7 @@ public final class AquaRenderer {
         float dt = lastFrame < 0L ? 0f : Math.min((now - lastFrame) / 1.0e9f, 0.1f);
         lastFrame = now;
 
+        ThemeManager.frame(dt);
         UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
         boolean hud = HudManager.shouldRender(client);
         if (layer == null && !hud) {
@@ -82,7 +86,7 @@ public final class AquaRenderer {
         Framebuffer framebuffer = client.getFramebuffer();
         GpuTextureView target = framebuffer.getColorAttachmentView();
         GpuTextureView blurred = CANVAS.usesBlur()
-                ? BLUR.apply(target, framebuffer.textureWidth, framebuffer.textureHeight)
+                ? BLUR.apply(target, framebuffer.textureWidth, framebuffer.textureHeight, Theme.BLUR)
                 : BLUR.fallback();
         GpuTextureView atlas = Fonts.ATLAS.view();
         CANVAS.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
