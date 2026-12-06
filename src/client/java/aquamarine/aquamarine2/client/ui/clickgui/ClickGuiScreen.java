@@ -208,7 +208,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
         // the only glow in the interface: behind the active category icon
         c.shadow(Shape.circle(bx, by, 6.5f), 16f, Colors.withAlpha(Theme.accent, 0x8C), false);
-        c.icon(categories[active].icon(), bx, by, 13f, Theme.accent);
+        // icons inside the travelling bubble use the same distance weights as the dock fade,
+        // so a category icon is never visible twice while the bubble moves
+        for (int i = 0; i < categories.length; i++) {
+            float w = Easing.clamp01(1f - Math.abs(dockX(i) - bx) / (DOCK_R * 2.2f));
+            if (w > 0.01f) {
+                c.pushAlpha(w);
+                c.icon(categories[i].icon(), bx, by, 13f, Theme.accent);
+                c.popAlpha();
+            }
+        }
 
         renderHeader(c, px, py, mx, my, dt);
         renderBody(c, px, py, mx, my, dt);
@@ -232,6 +241,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float tw = c.text(Fonts.DISPLAY, pageTitle(currentPage), titleX, cy + 6f * (1f - (previousPage != null ? e : 1f)),
                 Widgets.TITLE, Theme.TEXT);
         c.popAlpha();
+        if (previousPage != null && e < 1f) {
+            // follow the cross-fading title instead of jumping to the new width
+            float pw = Fonts.DISPLAY.width(pageTitle(previousPage), Widgets.TITLE);
+            tw = pw + (tw - pw) * e;
+        }
         String count = String.valueOf(modulesOf(currentPage).size());
         float countRight = titleX + tw + 8f + Fonts.TEXT.digitAdvance() * Widgets.LABEL / SdfFont.BASE * count.length();
         counter.draw(c, Fonts.TEXT, count, countRight, cy + 0.5f, Widgets.LABEL, Theme.TEXT_FAINT, dt);
@@ -543,8 +557,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float mx = AquaRenderer.fromGuiScaled(click.x());
         float my = AquaRenderer.fromGuiScaled(click.y());
         if (resizing) {
-            panelW = mx + grabX - anchorX;
-            panelH = my + grabY - anchorY;
+            // while dragging the panel is anchored at its top-left corner, so the dock and
+            // the far edges must stay on screen relative to that anchor, not to the center
+            float edge = 12f;
+            panelW = Math.min(mx + grabX - anchorX, screenW - edge - anchorX);
+            panelH = Math.min(my + grabY - anchorY, screenH - edge - DOCK_SPACE - anchorY);
             clampSize();
             return true;
         }

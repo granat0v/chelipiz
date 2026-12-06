@@ -105,16 +105,27 @@ final class ColorView extends SettingView {
 
         float hueY = top + SV_H + GAP;
         c.hueBar(Shape.rect(x, hueY, w, BAR_H, BAR_H * 0.5f));
-        knob(c, x + hue * w, hueY + BAR_H * 0.5f, Colors.hsv(hue, 1f, 1f));
+        knob(c, barX(hue), hueY + BAR_H * 0.5f, Colors.hsv(hue, 1f, 1f));
 
         if (color.hasAlpha()) {
             float alphaY = hueY + BAR_H + GAP;
             int rgb = Colors.hsv(hue, sat, val) & 0xFFFFFF;
             c.alphaBar(Shape.rect(x, alphaY, w, BAR_H, BAR_H * 0.5f), rgb, 4f);
-            knob(c, x + alpha * w, alphaY + BAR_H * 0.5f, Colors.withAlpha(rgb, 0xFF));
+            knob(c, barX(alpha), alphaY + BAR_H * 0.5f, Colors.withAlpha(rgb, 0xFF));
         }
         c.popAlpha();
         c.popClip();
+    }
+
+    /** Thumb travel stays inside the rounded bar caps so the knob never sticks out at 0 or 1. */
+    private float barX(float value) {
+        float r = BAR_H * 0.5f;
+        return x + r + value * (w - 2f * r);
+    }
+
+    private float barValue(float mx) {
+        float r = BAR_H * 0.5f;
+        return Easing.clamp01((mx - x - r) / (w - 2f * r));
     }
 
     private static void knob(Canvas c, float cx, float cy, int fill) {
@@ -163,8 +174,8 @@ final class ColorView extends SettingView {
                 sat = px;
                 val = 1f - Easing.clamp01((my - top) / SV_H);
             }
-            case HUE -> hue = Math.min(px, 0.9999f);
-            case ALPHA -> alpha = px;
+            case HUE -> hue = Math.min(barValue(mx), 0.9999f);
+            case ALPHA -> alpha = barValue(mx);
             default -> {
             }
         }

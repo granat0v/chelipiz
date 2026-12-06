@@ -22,9 +22,13 @@ public final class ClickGuiModule extends Module {
 
     public void open() {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.currentScreen == null) {
-            client.setScreen(new ClickGuiScreen());
-        }
+        // Deferred: opening inside the key callback would hand the same press to the new
+        // screen, and the bind key closes it again before the first frame.
+        client.send(() -> {
+            if (client.currentScreen == null) {
+                client.setScreen(new ClickGuiScreen());
+            }
+        });
     }
 
     @Override
