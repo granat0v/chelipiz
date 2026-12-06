@@ -7,6 +7,7 @@ import aquamarine.aquamarine2.client.module.setting.Setting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Spring;
+import net.minecraft.client.gui.DrawContext;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -171,6 +172,11 @@ public abstract class HudElement {
         return height * scale();
     }
 
+    /** Screen-space rectangle {x, y, w, h} of the block as currently drawn. */
+    public float[] bounds() {
+        return new float[]{drawX.get(), drawY.get(), boxW(), boxH()};
+    }
+
     void resetPosition() {
         fx = defaultX;
         fy = defaultY;
@@ -206,18 +212,77 @@ public abstract class HudElement {
     protected abstract void render(Canvas c, HudFrame frame, float x, float y);
 
     float targetX(float screenW) {
-        return MARGIN + fx * Math.max(0f, screenW - MARGIN * 2f - boxW());
+        float f = fixedPosition() ? defaultX : fx;
+        return MARGIN + f * Math.max(0f, screenW - MARGIN * 2f - boxW());
     }
 
     float targetY(float screenH) {
-        return MARGIN + fy * Math.max(0f, screenH - MARGIN * 2f - boxH());
+        float f = fixedPosition() ? defaultY : fy;
+        return MARGIN + f * Math.max(0f, screenH - MARGIN * 2f - boxH());
+    }
+
+    /** Whether the block can be picked by the layout editor inside the open chat (not the chat itself). */
+    protected boolean editableInChat() {
+        return true;
+    }
+
+    /** Converts a screen point (logical units) to the block's local units. */
+    public float localX(float sx) {
+        return (sx - drawX.get()) / Math.max(0.01f, scale());
+    }
+
+    public float localY(float sy) {
+        return (sy - drawY.get()) / Math.max(0.01f, scale());
+    }
+
+    /** Converts local units back to the screen. */
+    public float screenX(float lx) {
+        return drawX.get() + lx * scale();
+    }
+
+    public float screenY(float ly) {
+        return drawY.get() + ly * scale();
+    }
+
+    /** Blocks with a fixed place (the hotbar) can be resized and set up but not moved. */
+    protected boolean fixedPosition() {
+        return false;
+    }
+
+    boolean movable() {
+        return !fixedPosition();
     }
 
     void setFromPosition(float x, float y, float screenW, float screenH) {
+        if (fixedPosition()) {
+            return;
+        }
         float freeX = Math.max(1f, screenW - MARGIN * 2f - boxW());
         float freeY = Math.max(1f, screenH - MARGIN * 2f - boxH());
         fx = Math.max(0f, Math.min(1f, (x - MARGIN) / freeX));
         fy = Math.max(0f, Math.min(1f, (y - MARGIN) / freeY));
+    }
+
+    /**
+     * Vanilla pieces drawn on top of the panel (items, faces, entity models), in local units: the
+     * matrix maps them like {@link #draw} does; {@link HudFrame#gx}/{@link HudFrame#gy} convert local
+     * coordinates for the calls that ignore the matrix. Called after layout, before the panels.
+     */
+    protected void drawVanilla(DrawContext context, HudFrame frame) {
+    }
+
+    void vanilla(DrawContext context, HudFrame frame, float g) {
+        float k = scale() * (1f + 0.035f * lift.get());
+        float x = drawX.get() - (k - scale()) * width * 0.5f;
+        float y = drawY.get() - (k - scale()) * height * 0.5f;
+        frame.vx = x * g;
+        frame.vy = y * g;
+        frame.vk = k * g;
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(x * g, y * g);
+        context.getMatrices().scale(k * g, k * g);
+        drawVanilla(context, frame);
+        context.getMatrices().popMatrix();
     }
 
     /** Draws at the current spring position with the element's scale. */

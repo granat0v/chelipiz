@@ -19,6 +19,18 @@ public final class HudFrame {
     public float dt;
     /** The HUD editor is open: elements without content draw a sample instead. */
     public boolean editing;
+    /** Mapping of the block being drawn to GUI-scaled units: gui = v + local * vk. */
+    public float vx;
+    public float vy;
+    public float vk;
+
+    public float gx(float local) {
+        return vx + local * vk;
+    }
+
+    public float gy(float local) {
+        return vy + local * vk;
+    }
 
     /** Blurred panel tinted with the theme background and a hairline edge: the base of every HUD block. */
     public void panel(Canvas c, Shape shape) {

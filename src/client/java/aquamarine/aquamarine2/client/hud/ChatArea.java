@@ -33,6 +33,13 @@ public final class ChatArea {
         // the input field: drawn from 2 to height - 2, 12 px tall
         AREAS.add(new float[]{0f, (sh - 16f) * k, sw * k, 16f * k});
 
+        if (HudManager.replacesChat()) {
+            float[] filled = HudManager.CHAT.filledBounds();
+            if (filled[3] > 1f) {
+                AREAS.add(filled);
+            }
+            return AREAS;
+        }
         ChatHud chat = client.inGameHud.getChatHud();
         if (chat instanceof ChatHudAccessor access && !access.aquamarine$hidden()) {
             int lines = Math.min(access.aquamarine$visibleMessages().size() - access.aquamarine$scrolledLines(),

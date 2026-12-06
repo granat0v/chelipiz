@@ -360,8 +360,12 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private void drawTarget(Canvas c, HudFrame frame, float left, float cy) {
         float cx = left + 7f + 15f;
         c.circle(cx, cy, 15f, Theme.SURFACE_ACTIVE);
+        if (target instanceof net.minecraft.entity.player.PlayerEntity) {
+            // the face is drawn by the game over this circle, see drawVanilla
+        } else {
         String initial = targetName.isEmpty() ? "?" : targetName.substring(0, targetName.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
         c.textCentered(Fonts.DISPLAY, initial, cx, cy, 12f, Theme.TEXT);
+        }
 
         float tx = left + 7f + 30f + 10f;
         c.text(Fonts.TEXT_BOLD, targetName, tx, cy - 6.5f, 10.5f, Theme.TEXT);
@@ -378,5 +382,26 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float right = tx + barW + 14f + healthWidth() - 13f;
         health.draw(c, Fonts.TEXT_BOLD, text, right, cy, 10.5f, Theme.TEXT, frame.dt);
         c.icon(Icons.HEART, right + 8f, cy, 10f, color);
+    }
+
+    @Override
+    protected void drawVanilla(net.minecraft.client.gui.DrawContext context, HudFrame frame) {
+        if (kind != Kind.TARGET || switchTime < 0.2f || !(target instanceof net.minecraft.entity.player.PlayerEntity player)) {
+            return;
+        }
+        float left = (width - contentWidth(Kind.TARGET, frame)) * 0.5f;
+        float cx = left + 7f + 15f;
+        float cy = h.get() * 0.5f;
+        float size = 18f;
+        var skin = frame.client.getNetworkHandler() == null ? null
+                : frame.client.getNetworkHandler().getPlayerListEntry(player.getUuid());
+        var textures = skin != null ? skin.getSkinTextures()
+                : net.minecraft.client.util.DefaultSkinHelper.getSkinTextures(player.getUuid());
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(cx - size * 0.5f, cy - size * 0.5f);
+        m.scale(size / 16f, size / 16f);
+        net.minecraft.client.gui.PlayerSkinDrawer.draw(context, textures, 0, 0, 16);
+        m.popMatrix();
     }
 }

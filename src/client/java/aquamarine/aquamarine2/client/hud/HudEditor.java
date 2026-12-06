@@ -108,7 +108,7 @@ public final class HudEditor {
     }
 
     private boolean pickable(HudElement e) {
-        return e.placed && (!chat || e.visible() && e.presence.get() > 0.3f);
+        return e.placed && (!chat || e.visible() && e.presence.get() > 0.3f && e.editableInChat());
     }
 
     private HudElement pick(float mx, float my) {
@@ -357,7 +357,7 @@ public final class HudEditor {
             resizing.setFromPosition(resizeLeft, resizeTop, screenW, screenH);
             return;
         }
-        if (pressed != null && dragging == null && Math.hypot(mx - pressX, my - pressY) > DRAG_START) {
+        if (pressed != null && dragging == null && pressed.movable() && Math.hypot(mx - pressX, my - pressY) > DRAG_START) {
             dragging = pressed;
             dragging.drawX.tune(520f, 24f);
             dragging.drawY.tune(520f, 24f);

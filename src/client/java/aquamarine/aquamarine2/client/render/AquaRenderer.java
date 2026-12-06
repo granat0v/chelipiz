@@ -20,9 +20,8 @@ import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 
 /**
- * Entry point of the custom renderer. Runs once per frame right after the vanilla GUI pass,
- * so everything drawn here sits on top of the vanilla HUD: first the Aquamarine HUD (in game, under chat
- * and the ClickGui), then the open Aquamarine screen.
+ * Entry point of the custom renderer. Runs twice per frame around the vanilla GUI pass: the HUD
+ * underneath it (so vanilla items and models can sit on HUD panels), the open Aquamarine screen on top.
  */
 public final class AquaRenderer {
     private static final int FRAME_UNIFORM_SIZE = 96;
@@ -48,6 +47,38 @@ public final class AquaRenderer {
         return (float) (value * window.getScaleFactor() / uiScale);
     }
 
+    /**
+     * First pass, right before the vanilla GUI is drawn: the crosshair and the HUD. Vanilla pieces that
+     * HUD blocks place on top of their panels (items, faces, entity models) are drawn by the vanilla
+     * pass that follows, so they sit above the panels; the blur sees only the world.
+     */
+    public static void renderUnderGui() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        boolean hud = HudManager.shouldDraw(client);
+        boolean crosshair = Crosshair.shouldDraw(client);
+        if (!hud && !crosshair) {
+            return;
+        }
+        Window window = client.getWindow();
+        int fbWidth = window.getFramebufferWidth();
+        int fbHeight = window.getFramebufferHeight();
+        if (fbWidth <= 0 || fbHeight <= 0) {
+            return;
+        }
+        uiScale = computeScale(fbWidth, fbHeight);
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        if (crosshair) {
+            ModuleManager.get(Crosshair.class).draw(CANVAS, fbWidth / uiScale, fbHeight / uiScale);
+        }
+        if (hud) {
+            HudManager.render(CANVAS);
+        }
+        CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
+    }
+
+    /** Second pass, after the vanilla GUI: the editor overlay of the open chat and Aquamarine screens. */
     public static void renderFrame() {
         MinecraftClient client = MinecraftClient.getInstance();
         long now = System.nanoTime();
@@ -56,9 +87,8 @@ public final class AquaRenderer {
 
         ThemeManager.frame(dt);
         UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
-        boolean hud = HudManager.shouldRender(client);
-        boolean crosshair = Crosshair.shouldDraw(client);
-        if (layer == null && !hud && !crosshair) {
+        boolean overlay = HudManager.hasOverlay(client);
+        if (layer == null && !overlay) {
             return;
         }
 
@@ -75,20 +105,20 @@ public final class AquaRenderer {
 
         CANVAS.begin(fbWidth, fbHeight);
         CANVAS.pushTransform(0f, 0f, uiScale);
-        if (crosshair) {
-            ModuleManager.get(Crosshair.class).draw(CANVAS, fbWidth / uiScale, fbHeight / uiScale);
-        }
-        if (hud) {
-            HudManager.render(CANVAS, uiScale, dt);
+        if (overlay) {
+            HudManager.renderOverlay(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
         }
         if (layer != null) {
             layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
         }
         CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
+    }
+
+    private static void flush(MinecraftClient client, int fbWidth, int fbHeight) {
         if (CANVAS.isEmpty()) {
             return;
         }
-
         Framebuffer framebuffer = client.getFramebuffer();
         GpuTextureView target = framebuffer.getColorAttachmentView();
         GpuTextureView blurred = CANVAS.usesBlur()
@@ -96,6 +126,13 @@ public final class AquaRenderer {
                 : BLUR.fallback();
         GpuTextureView atlas = Fonts.ATLAS.view();
         CANVAS.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
+    }
+
+    /** Current logical-to-framebuffer scale computed from the window, for code that runs before the passes. */
+    public static float scaleNow() {
+        Window window = MinecraftClient.getInstance().getWindow();
+        uiScale = computeScale(Math.max(1, window.getFramebufferWidth()), Math.max(1, window.getFramebufferHeight()));
+        return uiScale;
     }
 
     private static float computeScale(int width, int height) {

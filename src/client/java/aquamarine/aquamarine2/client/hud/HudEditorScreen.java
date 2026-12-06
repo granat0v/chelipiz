@@ -17,7 +17,6 @@ import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.List;
 
 /**
  * Full-screen HUD editor. Every block is shown (hidden ones faded) with its outline; the editing
@@ -43,17 +42,10 @@ public final class HudEditorScreen extends Screen implements UiLayer {
     @Override
     public void renderUi(Canvas c, float mx, float my, float dt) {
         float o = Easing.outCubic(open.update(dt, 1f));
-        HudFrame frame = HudManager.frame(MinecraftClient.getInstance(), c, AquaRenderer.uiScale(), dt, true);
+        // the blocks themselves are drawn by the HUD pass in editing mode; this is the overlay
+        HudFrame frame = HudManager.frame();
         screenW = frame.screenW;
         screenH = frame.screenH;
-        for (HudElement element : HudManager.elements()) {
-            HudManager.prepare(element, frame);
-            element.presence.update(dt, element.visible() ? 1f : 0.32f);
-            HudManager.place(element, frame, List.of());
-            c.pushAlpha(element.presence.get() * o);
-            element.draw(c, frame);
-            c.popAlpha();
-        }
         editor.render(c, frame, mx, my, dt, o, true);
         drawHints(c, o * hints.update(dt, touched || editor.panelOpen() ? 0f : 1f));
     }

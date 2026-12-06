@@ -5,6 +5,8 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ChatHudAccessor",
+    "ChatHudMixin",
+    "ChatScreenAccessor",
     "ChatScreenMixin",
     "ClientPlayNetworkHandlerMixin",
     "ClientPlayerEntityMixin",
@@ -12,6 +14,8 @@
     "EntityMixin",
     "GameRendererMixin",
     "InGameHudMixin",
+    "ItemCooldownEntryAccessor",
+    "ItemCooldownManagerAccessor",
     "KeyboardMixin",
     "LightmapTextureManagerMixin",
     "MinecraftClientAccessor",

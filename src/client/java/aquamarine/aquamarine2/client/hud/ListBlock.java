@@ -66,6 +66,16 @@ public final class ListBlock {
         head.update(dt, h);
     }
 
+    /** Icon column center for a block at x (valid after {@link #update}). */
+    public float iconCx(float x) {
+        return lerp(x + SIDE + ICON * 0.5f, x + SPINE * 0.5f, spine.get());
+    }
+
+    /** Vertical center of row {@code i} for a block at y. */
+    public float rowCy(float y, int i) {
+        return y + FULL_PAD * full.get() + headerBlock() + i * (rowH + gap.get()) + rowH * 0.5f;
+    }
+
     private float left() {
         return lerp(SIDE + ICON + 7f, SPINE + SPINE_GAP + SIDE, spine.get());
     }

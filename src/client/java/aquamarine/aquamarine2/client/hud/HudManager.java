@@ -1,6 +1,11 @@
 package aquamarine.aquamarine2.client.hud;
 
+import aquamarine.aquamarine2.client.hud.element.ArmorElement;
+import aquamarine.aquamarine2.client.hud.element.ChatElement;
+import aquamarine.aquamarine2.client.hud.element.CooldownsElement;
 import aquamarine.aquamarine2.client.hud.element.EffectsElement;
+import aquamarine.aquamarine2.client.hud.element.HotbarElement;
+import aquamarine.aquamarine2.client.hud.element.TargetHudElement;
 import aquamarine.aquamarine2.client.hud.element.InfoElement;
 import aquamarine.aquamarine2.client.hud.element.IslandElement;
 import aquamarine.aquamarine2.client.hud.element.ModuleListElement;
@@ -17,6 +22,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.util.Window;
+import net.minecraft.client.gui.DrawContext;
+import aquamarine.aquamarine2.client.render.AquaRenderer;
 import aquamarine.aquamarine2.client.module.setting.Setting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,8 +45,18 @@ public final class HudManager {
     public static final ScoreboardElement SCOREBOARD = new ScoreboardElement();
     public static final ModuleListElement MODULES = new ModuleListElement();
     public static final EffectsElement EFFECTS = new EffectsElement();
+    public static final ChatElement CHAT = new ChatElement();
+    public static final HotbarElement HOTBAR = new HotbarElement();
+    public static final TargetHudElement TARGET = new TargetHudElement();
+    public static final CooldownsElement COOLDOWNS = new CooldownsElement();
+    public static final ArmorElement ARMOR = new ArmorElement();
 
-    private static final List<HudElement> ELEMENTS = List.of(ISLAND, MODULES, EFFECTS, SCOREBOARD, INFO, NOTIFICATIONS);
+    private static final List<HudElement> ELEMENTS = List.of(CHAT, HOTBAR, ISLAND, MODULES, EFFECTS, SCOREBOARD, INFO,
+            TARGET, COOLDOWNS, ARMOR, NOTIFICATIONS);
+
+    /** Top edge and width of our hotbar in GUI-scaled units, or -1 while it is not drawn. */
+    private static float hotbarTop = -1f;
+    private static float hotbarWidth;
     private static final HudFrame FRAME = new HudFrame();
 
     private HudManager() {
@@ -62,6 +79,36 @@ public final class HudManager {
         return isActive();
     }
 
+    /** Our hotbar replaces the vanilla one while the HUD and the block are on. */
+    public static boolean replacesHotbar() {
+        return isActive() && HOTBAR.visible();
+    }
+
+    /** Our chat replaces the vanilla chat lines while the HUD and the block are on. */
+    public static boolean replacesChat() {
+        return isActive() && CHAT.visible();
+    }
+
+    /**
+     * Moves (and optionally scales) the vanilla hearts, hunger, armor, air, the experience bar, the
+     * held item name and the action bar so they sit right above our hotbar instead of the vanilla one.
+     */
+    public static void fitStatusBars(DrawContext context) {
+        if (!replacesHotbar() || hotbarTop < 0f || HOTBAR.barsMode().equals(HotbarElement.BARS_VANILLA)) {
+            return;
+        }
+        float gh = context.getScaledWindowHeight();
+        float cx = context.getScaledWindowWidth() * 0.5f;
+        float s = 1f;
+        if (HOTBAR.barsMode().equals(HotbarElement.BARS_FIT)) {
+            s = Math.max(0.5f, Math.min(1.5f, hotbarWidth / 182f));
+        }
+        float base = gh - 22f;
+        float top = hotbarTop - 1f;
+        context.getMatrices().translate(cx - s * cx, top - s * base);
+        context.getMatrices().scale(s, s);
+    }
+
     public static boolean isActive() {
         return ModuleManager.get(HudModule.class).isEnabled();
     }
@@ -72,49 +119,94 @@ public final class HudManager {
             return false;
         }
         return client.currentScreen == null || client.currentScreen instanceof ChatScreen
-                || client.currentScreen instanceof aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen;
+                || client.currentScreen instanceof aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen
+                || client.currentScreen instanceof HudEditorScreen;
     }
 
-    static HudFrame frame(MinecraftClient client, Canvas c, float scale, float dt, boolean editing) {
-        FRAME.client = client;
-        FRAME.player = client.player;
-        FRAME.settings = ModuleManager.get(HudModule.class);
-        FRAME.screenW = c.width() / scale;
-        FRAME.screenH = c.height() / scale;
-        FRAME.dt = dt;
-        FRAME.editing = editing;
+    private static boolean updated;
+    private static long lastUpdate = -1L;
+
+    /** The current frame state; valid after {@link #update}. */
+    static HudFrame frame() {
         return FRAME;
     }
 
-    /** Draws every visible element in game; while the chat is open the layout can be edited too. */
-    public static void render(Canvas c, float scale, float dt) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        HudFrame frame = frame(client, c, scale, dt, false);
+    /**
+     * Runs at the end of the vanilla HUD pass: lays out and places every block, then lets blocks add
+     * vanilla pieces (items, faces, models) on top of where their panels will be drawn.
+     */
+    public static void update(MinecraftClient client, DrawContext context) {
+        if (!shouldRender(client)) {
+            return;
+        }
+        long now = System.nanoTime();
+        float dt = lastUpdate < 0L ? 0f : Math.min((now - lastUpdate) / 1.0e9f, 0.1f);
+        lastUpdate = now;
+        float scale = AquaRenderer.scaleNow();
+        Window window = client.getWindow();
+        boolean editor = client.currentScreen instanceof HudEditorScreen;
+        FRAME.client = client;
+        FRAME.player = client.player;
+        FRAME.settings = ModuleManager.get(HudModule.class);
+        FRAME.screenW = window.getFramebufferWidth() / scale;
+        FRAME.screenH = window.getFramebufferHeight() / scale;
+        FRAME.dt = dt;
+        FRAME.editing = editor;
+
         boolean chat = client.currentScreen instanceof ChatScreen;
-        boolean editing = chat && HudEditor.chatEnabled();
         if (chatWasOpen && !chat) {
             HudEditor.CHAT.reset();
         }
         chatWasOpen = chat;
-        List<float[]> areas = frame.settings.avoidChat.enabled() ? ChatArea.areas(client) : List.of();
-        HudElement dragged = editing ? HudEditor.CHAT.dragging() : null;
+        List<float[]> areas = chat && FRAME.settings.avoidChat.enabled() ? ChatArea.areas(client) : List.of();
+        HudElement dragged = chat ? HudEditor.CHAT.dragging() : null;
+        List<float[]> inputOnly = areas.isEmpty() ? areas : areas.subList(0, 1);
         for (HudElement element : ELEMENTS) {
-            prepare(element, frame);
-            boolean show = element.visible() && element.hasContent(frame);
-            float p = element.presence.update(dt, show ? 1f : 0f);
-            place(element, frame, element == dragged ? List.of() : areas);
+            prepare(element, FRAME);
+            boolean show = element.visible() && element.hasContent(FRAME);
+            element.presence.update(dt, editor ? (element.visible() ? 1f : 0.32f) : show ? 1f : 0f);
+            place(element, FRAME, element == dragged ? List.of() : element == CHAT ? inputOnly : areas);
+        }
+
+        // vanilla pieces: local element units map to GUI-scaled units through g
+        float g = (float) (scale / window.getScaleFactor());
+        HudElement bar = HOTBAR;
+        boolean hotbar = replacesHotbar() && bar.presence.get() > 0.5f;
+        hotbarTop = hotbar ? bar.drawY.get() * g : -1f;
+        hotbarWidth = bar.boxW() * g;
+        for (HudElement element : ELEMENTS) {
+            if (element.presence.get() > 0.5f && element.visible()) {
+                element.vanilla(context, FRAME, g);
+            }
+        }
+        updated = true;
+    }
+
+    /** Whether {@link #update} ran this frame, so there is a HUD to draw. */
+    public static boolean shouldDraw(MinecraftClient client) {
+        return updated;
+    }
+
+    /** Draws the panels of every block; called before the vanilla GUI pass. */
+    public static void render(Canvas c) {
+        updated = false;
+        for (HudElement element : ELEMENTS) {
+            float p = element.presence.get();
             if (p > 0.004f) {
                 c.pushAlpha(p);
-                element.draw(c, frame);
+                element.draw(c, FRAME);
                 c.popAlpha();
             }
         }
-        if (editing) {
-            Window window = client.getWindow();
-            float mx = (float) (client.mouse.getX() * c.width() / Math.max(1, window.getWidth()) / scale);
-            float my = (float) (client.mouse.getY() * c.height() / Math.max(1, window.getHeight()) / scale);
-            HudEditor.CHAT.render(c, frame, mx, my, dt, 1f, false);
-        }
+    }
+
+    /** Layout editing while the chat is open. */
+    public static boolean hasOverlay(MinecraftClient client) {
+        return client.currentScreen instanceof ChatScreen && HudEditor.chatEnabled() && shouldRender(client);
+    }
+
+    public static void renderOverlay(Canvas c, float mx, float my, float dt) {
+        HudEditor.CHAT.render(c, FRAME, mx, my, dt, 1f, false);
     }
 
     private static boolean chatWasOpen;

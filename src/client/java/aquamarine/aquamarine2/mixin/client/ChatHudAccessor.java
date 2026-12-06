@@ -13,6 +13,9 @@ public interface ChatHudAccessor {
     @Accessor("visibleMessages")
     List<?> aquamarine$visibleMessages();
 
+    @Accessor("messages")
+    List<net.minecraft.client.gui.hud.ChatHudLine> aquamarine$messages();
+
     @Accessor("scrolledLines")
     int aquamarine$scrolledLines();
 

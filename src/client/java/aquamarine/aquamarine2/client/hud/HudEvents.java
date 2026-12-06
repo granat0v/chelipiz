@@ -51,7 +51,11 @@ public final class HudEvents {
 
     public static void onAttack(Entity target) {
         if (target instanceof LivingEntity living) {
-            HudManager.ISLAND.showTarget(living);
+            if (HudManager.TARGET.inIsland() || !HudManager.TARGET.visible()) {
+                HudManager.ISLAND.showTarget(living);
+            } else {
+                HudManager.TARGET.show(living);
+            }
         }
     }
 
