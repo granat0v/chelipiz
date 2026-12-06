@@ -4,6 +4,7 @@ import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
+import aquamarine.aquamarine2.client.ui.Switch;
 
 /** Shared sizes and small controls of the ClickGui. */
 final class Widgets {
@@ -13,20 +14,23 @@ final class Widgets {
     static final float LABEL = 9f;
     static final float SMALL = 8.5f;
 
-    static final float SWITCH_W = 20f;
-    static final float SWITCH_H = 11f;
+    static final float SWITCH_W = 26f;
+    static final float SWITCH_H = 12f;
 
     private Widgets() {
     }
 
-    /** Switch with its top-left corner at (x, y); t is the animated on-state, hover in [0, 1]. */
+    /**
+     * Switch with its top-left corner at (x, y); t is the animated on-state, hover in [0, 1].
+     * The knob is a wide capsule that fills a bit more than half of the track and stretches
+     * while it travels.
+     */
     static void drawSwitch(Canvas c, float x, float y, float t, float hover) {
-        int off = Colors.lerp(Theme.CONTROL, Theme.SURFACE_ACTIVE, hover);
-        float r = SWITCH_H * 0.5f;
-        c.rect(x, y, SWITCH_W, SWITCH_H, r, Colors.lerp(off, Theme.accent, t));
-        float knob = r - 2f;
-        float cx = x + r + t * (SWITCH_W - SWITCH_H);
-        c.circle(cx, y + r, knob, Colors.lerp(Theme.TEXT_DIM, Theme.KNOB, t));
+        drawSwitch(c, x, y, SWITCH_W, SWITCH_H, t, hover);
+    }
+
+    static void drawSwitch(Canvas c, float x, float y, float w, float h, float t, float hover) {
+        Switch.draw(c, x, y, w, h, t, hover);
     }
 
     /** Width of a keycap for the label. */

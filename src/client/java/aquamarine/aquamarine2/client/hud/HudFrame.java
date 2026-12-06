@@ -4,6 +4,7 @@ import aquamarine.aquamarine2.client.module.impl.HudModule;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.ui.Colors;
+import aquamarine.aquamarine2.client.ui.Material;
 import aquamarine.aquamarine2.client.ui.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
@@ -34,10 +35,6 @@ public final class HudFrame {
 
     /** Panel surface without shadow and outline, for shapes that are drawn as several merged pieces. */
     public void surface(Canvas c, Shape shape) {
-        if (Theme.BLUR > 0.02f) {
-            c.backdrop(shape, Theme.PANEL_TINT);
-        } else {
-            c.fill(shape, Theme.solidPanel());
-        }
+        Material.hud(c, shape, Theme.PANEL_TINT);
     }
 }

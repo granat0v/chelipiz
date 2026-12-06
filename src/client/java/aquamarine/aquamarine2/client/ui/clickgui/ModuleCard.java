@@ -16,8 +16,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Module tile. Left click toggles the module, the arrow unfolds its settings, right click
- * waits for a key: the next key press becomes the bind, Escape removes it.
+ * Module tile. Left click toggles the module, right click or the arrow unfolds its settings,
+ * the middle button waits for a key: the next key press becomes the bind, Escape removes it.
  */
 final class ModuleCard {
     static final float HEADER = 40f;
@@ -207,10 +207,10 @@ final class ModuleCard {
         }
         if (my < y + HEADER) {
             boolean onChevron = hasSettings() && mx >= chevronX() - 9f && mx < chevronX() + 9f;
-            if (button == 1) {
+            if (button == 2) {
                 listening = true;
                 listenTime = 0f;
-            } else if (button == 0 && onChevron) {
+            } else if ((button == 1 || (button == 0 && onChevron)) && hasSettings()) {
                 expanded = !expanded;
             } else if (button == 0) {
                 module.toggle();

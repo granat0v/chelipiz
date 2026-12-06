@@ -122,6 +122,38 @@ public final class Icons {
     public static final int KEY = 0xE03A;
     /** Aquamarine logo. */
     public static final int LOGO = 0xE03B;
+    /** MingCute folder-open-fill. */
+    public static final int FOLDER = 0xE03C;
+    /** MingCute save-2-fill. */
+    public static final int SAVE = 0xE03D;
+    /** MingCute play-fill. */
+    public static final int PLAY = 0xE03E;
+    /** MingCute pause-fill. */
+    public static final int PAUSE = 0xE03F;
+    /** MingCute skip-forward-fill. */
+    public static final int NEXT = 0xE040;
+    /** MingCute skip-previous-fill. */
+    public static final int PREV = 0xE041;
+    /** MingCute chat-3-fill. */
+    public static final int CHAT = 0xE042;
+    /** MingCute t-shirt-fill. */
+    public static final int ARMOR = 0xE043;
+    /** MingCute time-duration-fill. */
+    public static final int TIMER = 0xE044;
+    /** MingCute server-fill. */
+    public static final int SERVER = 0xE045;
+    /** MingCute mic-fill. */
+    public static final int MIC = 0xE046;
+    /** MingCute file-fill. */
+    public static final int FILE = 0xE047;
+    /** MingCute album-fill. */
+    public static final int ALBUM = 0xE048;
+    /** MingCute grid-2-fill. */
+    public static final int HOTBAR = 0xE049;
+    /** MingCute quote-left-fill. */
+    public static final int QUOTE = 0xE04A;
+    /** MingCute more-1-fill. */
+    public static final int MORE = 0xE04B;
 
     private Icons() {
     }

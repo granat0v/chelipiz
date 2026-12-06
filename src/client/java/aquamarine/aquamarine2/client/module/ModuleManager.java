@@ -100,7 +100,15 @@ public final class ModuleManager {
             return;
         }
         try {
-            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+            apply(JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject());
+        } catch (RuntimeException | IOException e) {
+            LOG.warn("Could not read module config {}", path, e);
+        }
+    }
+
+    /** Applies a saved state: binds, settings and on/off of every module present in it. */
+    public static void apply(JsonObject root) {
+        {
             for (Module module : MODULES) {
                 if (!root.has(module.name())) {
                     continue;
@@ -121,8 +129,6 @@ public final class ModuleManager {
                     module.setEnabled(o.get("enabled").getAsBoolean());
                 }
             }
-        } catch (RuntimeException | IOException e) {
-            LOG.warn("Could not read module config {}", path, e);
         }
     }
 
@@ -157,6 +163,18 @@ public final class ModuleManager {
         if (MODULES.isEmpty()) {
             return;
         }
+        JsonObject root = toJson();
+        Path path = file();
+        try {
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOG.warn("Could not save module config {}", path, e);
+        }
+    }
+
+    /** The full state of all modules. */
+    public static JsonObject toJson() {
         JsonObject root = new JsonObject();
         for (Module module : MODULES) {
             JsonObject o = new JsonObject();
@@ -181,12 +199,6 @@ public final class ModuleManager {
             o.add("settings", settings);
             root.add(module.name(), o);
         }
-        Path path = file();
-        try {
-            Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(root), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            LOG.warn("Could not save module config {}", path, e);
-        }
+        return root;
     }
 }

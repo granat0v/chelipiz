@@ -3,7 +3,7 @@ package aquamarine.aquamarine2.client.ui;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 
-/** The ClickGui surfaces: shadow, liquid glass tinted with the theme background, hairline edge. */
+/** The ClickGui surfaces: shadow, the menu material tinted with the theme background, hairline edge. */
 public final class Glass {
     private Glass() {
     }
@@ -12,12 +12,7 @@ public final class Glass {
         if (shadow > 0f) {
             c.shadow(shape, shadow, Theme.SHADOW, true);
         }
-        c.glass(shape, Theme.PANEL_TINT, bevel(), 18f * Theme.GLASS, Theme.HIGHLIGHT);
+        Material.menu(c, shape, Theme.PANEL_TINT);
         c.stroke(shape, 1f, Theme.HAIRLINE);
-    }
-
-    /** Width of the curved edge band; a stronger glass gets a thicker pane. */
-    public static float bevel() {
-        return 8f + 10f * Theme.GLASS;
     }
 }

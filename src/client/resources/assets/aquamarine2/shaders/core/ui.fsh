@@ -39,11 +39,19 @@ float smoothUnion(float a, float b, float k) {
     return min(a, b) - h * h * k * 0.25;
 }
 
+// Union with a circular fillet of radius r: where the two outlines meet they are joined by an
+// arc that touches both, so a pill growing out of a wider one gets a plain rounded inner corner.
+float roundUnion(float a, float b, float r) {
+    vec2 u = max(vec2(r - a, r - b), vec2(0.0));
+    return max(r, min(a, b)) - length(u);
+}
+
+// vExtra.y > 0: liquid smooth union of that width, < 0: circular fillet of radius -vExtra.y
 float shapeDistance(vec2 p) {
     float d = sdRoundBox(p, vShape.xy, vRadius);
     if (vMerge.z > 0.0) {
         float m = sdRoundBox(p - vMerge.xy, vMerge.zw, vec4(vExtra.x));
-        d = smoothUnion(d, m, vExtra.y);
+        d = vExtra.y < 0.0 ? roundUnion(d, m, -vExtra.y) : smoothUnion(d, m, vExtra.y);
     }
     return d;
 }
@@ -174,7 +182,11 @@ void main() {
         float s = texture(FontSampler, p).r;
         float d = (s - 0.50196) * vShape.w + vExtra.z;
         alpha *= clamp(d + 0.5, 0.0, 1.0);
-        if (vExtra.w > 0.5) {
+        if (vExtra.w > 1.5) {
+            // looping gradient: one full cosine wave there and back per span, the origin travels with time
+            float t = dot(vScreen - vMerge.xy, vMerge.zw);
+            rgb = mix(vColor.rgb, vRadius.rgb, 0.5 - 0.5 * cos(6.2831853 * t));
+        } else if (vExtra.w > 0.5) {
             // linear gradient: origin in vMerge.xy, direction pre-divided by its squared length in vMerge.zw
             float t = clamp(dot(vScreen - vMerge.xy, vMerge.zw), 0.0, 1.0);
             t = t * t * (3.0 - 2.0 * t);

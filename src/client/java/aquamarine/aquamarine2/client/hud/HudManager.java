@@ -144,22 +144,26 @@ public final class HudManager {
             return;
         }
         try {
-            JsonObject root = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
-            for (HudElement element : ELEMENTS) {
-                if (!root.has(element.id())) {
-                    continue;
-                }
-                JsonObject o = root.getAsJsonObject(element.id());
-                element.fx = clamp(o.get("x").getAsFloat());
-                element.fy = clamp(o.get("y").getAsFloat());
-                element.visible = !o.has("visible") || o.get("visible").getAsBoolean();
-            }
+            apply(JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject());
         } catch (RuntimeException | IOException e) {
             LOG.warn("Could not read HUD layout {}", path, e);
         }
     }
 
-    public static void save() {
+    /** Applies a saved layout to the elements present in it. */
+    public static void apply(JsonObject root) {
+        for (HudElement element : ELEMENTS) {
+            if (!root.has(element.id())) {
+                continue;
+            }
+            JsonObject o = root.getAsJsonObject(element.id());
+            element.fx = clamp(o.get("x").getAsFloat());
+            element.fy = clamp(o.get("y").getAsFloat());
+            element.visible = !o.has("visible") || o.get("visible").getAsBoolean();
+        }
+    }
+
+    public static JsonObject toJson() {
         JsonObject root = new JsonObject();
         for (HudElement element : ELEMENTS) {
             JsonObject o = new JsonObject();
@@ -168,6 +172,11 @@ public final class HudManager {
             o.addProperty("visible", element.visible);
             root.add(element.id(), o);
         }
+        return root;
+    }
+
+    public static void save() {
+        JsonObject root = toJson();
         Path path = file();
         try {
             Files.createDirectories(path.getParent());

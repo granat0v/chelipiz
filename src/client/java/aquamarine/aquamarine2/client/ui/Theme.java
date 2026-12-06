@@ -26,6 +26,8 @@ public final class Theme {
     public static int SURFACE_ACTIVE;
     public static int CONTROL;
     public static int KNOB;
+    /** Knob of a switch that is off: a calmer version of {@link #KNOB}. */
+    public static int KNOB_OFF;
     public static int HIGHLIGHT;
 
     public static int TEXT;
@@ -69,6 +71,7 @@ public final class Theme {
         ON_ACCENT = color.applyAsInt(ThemeColor.ON_ACCENT);
         WARN = color.applyAsInt(ThemeColor.WARN);
         DARK = dark;
+        KNOB_OFF = Colors.lerp(TEXT_DIM, KNOB, dark ? 0.55f : 0.85f);
     }
 
     /** Opaque panel color, for surfaces drawn without the blurred backdrop. */

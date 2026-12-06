@@ -34,21 +34,22 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Main menu of the client, always centered. From top to bottom: the search capsule, the panel
- * with the current page and the dock. Panel and dock are one glass shape: the dock is a pill
- * below the panel, smooth-unioned with it, so the edges flow into each other. The active page
- * is marked by a liquid drop in the dock that pinches off, travels and settles on the next icon.
- * The screen only routes input; drawing goes through the Aquamarine renderer via {@link UiLayer}.
+ * Main menu of the client, always centered: the search capsule above, the glass panel below.
+ * The dock lives inside the panel: a recessed tab rising from the bottom edge, joined to it with
+ * plain rounded fillets. The active page is marked by a drop in the dock that tears off, travels
+ * and settles on the next icon. Resizing runs on springs, so the panel and its pages reflow
+ * smoothly. The screen only routes input; drawing goes through the Aquamarine renderer via
+ * {@link UiLayer}.
  */
 public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float INSET = 14f;
     private static final float TITLE_H = 52f;
     private static final float SEARCH_H = 28f;
     private static final float SEARCH_GAP = 10f;
-    private static final float DOCK_H = 42f;
-    private static final float DOCK_GAP = 7f;
-    /** Smoothing of the panel/dock union: wide enough to bridge the gap with a soft neck. */
-    private static final float DOCK_MERGE = 30f;
+    private static final float DOCK_H = 40f;
+    /** Corner radius of the dock tab and of the fillets where it meets the bottom edge. */
+    private static final float DOCK_R = 15f;
+    private static final float DOCK_FILLET = 10f;
     private static final float DOCK_STEP = 34f;
     private static final float DOCK_PAD = 8f;
     private static final float DIVIDER = 14f;
@@ -70,6 +71,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Map<Page, Float> contentHeight = new HashMap<>();
 
     private final Anim open = new Anim(0f, 9f);
+    private final Spring shownW = new Spring(panelW, 260f, 27f);
+    private final Spring shownH = new Spring(panelH, 260f, 27f);
     private final Spring drop;
     private final Anim[] dockHover;
     private final Anim handleHover = new Anim(0f, 16f);
@@ -88,6 +91,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private int pageDir = 1;
     private boolean closing;
 
+    private boolean sized;
     private boolean resizing;
     private float resizeW;
     private float resizeH;
@@ -112,6 +116,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         categoryCount = dock.size();
         dock.add(new ClientPages.HudPage(this));
         dock.add(new ThemesPage());
+        dock.add(new ConfigsPage());
         dock.add(new ClientPages.SettingsPage());
         searchPage = ModulesPage.search(query::toString, cards);
 
@@ -133,7 +138,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float stackHeight() {
-        return SEARCH_H + SEARCH_GAP + panelH + DOCK_GAP + DOCK_H;
+        return SEARCH_H + SEARCH_GAP + shownH.get();
     }
 
     private float searchY() {
@@ -141,7 +146,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float panelX() {
-        return (screenW - panelW) * 0.5f;
+        return (screenW - shownW.get()) * 0.5f;
+    }
+
+    private float pw() {
+        return shownW.get();
+    }
+
+    private float ph() {
+        return shownH.get();
     }
 
     private float panelY() {
@@ -149,7 +162,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float dockY() {
-        return panelY() + panelH + DOCK_GAP;
+        return panelY() + ph() - DOCK_H;
     }
 
     private float dockW() {
@@ -167,7 +180,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float searchW() {
-        return Math.min(240f, panelW * 0.5f);
+        return Math.min(240f, pw() * 0.5f);
     }
 
     private float contentTop() {
@@ -179,16 +192,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float contentW() {
-        return panelW - INSET * 2f;
+        return pw() - INSET * 2f;
     }
 
     private float contentH() {
-        return panelY() + panelH - INSET - contentTop();
+        return dockY() - 8f - contentTop();
     }
 
     private void clampSize() {
         float maxW = Math.max(MIN_W, screenW - 24f);
-        float maxH = Math.max(MIN_H, screenH - 24f - (SEARCH_H + SEARCH_GAP + DOCK_GAP + DOCK_H));
+        float maxH = Math.max(MIN_H, screenH - 24f - (SEARCH_H + SEARCH_GAP));
         panelW = Math.max(MIN_W, Math.min(maxW, panelW));
         panelH = Math.max(MIN_H, Math.min(maxH, panelH));
     }
@@ -200,6 +213,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         screenW = c.width() / AquaRenderer.uiScale();
         screenH = c.height() / AquaRenderer.uiScale();
         clampSize();
+        if (!sized) {
+            sized = true;
+            shownW.snap(panelW);
+            shownH.snap(panelH);
+        }
+        shownW.target(panelW);
+        shownH.target(panelH);
+        shownW.update(dt);
+        shownH.update(dt);
         caretTime += dt;
         dropAge += dt;
         drop.target(active);
@@ -226,13 +248,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float px = panelX();
         float py = panelY();
         c.pushAlpha(eo);
-        c.pushScale(screenW * 0.5f, py + panelH * 0.5f, 0.96f + 0.04f * eo);
+        c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
-        float dx = dockX();
-        float dy = dockY();
-        Shape body = Shape.rect(px, py, panelW, panelH, Theme.RADIUS)
-                .merge(dx, dy, dockW(), DOCK_H, DOCK_H * 0.5f, DOCK_MERGE);
-        Glass.pane(c, body, 34f);
+        Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
+        renderDockTab(c, px, py);
 
         renderSearch(c, mx, my, dt);
         renderDock(c, mx, my, dt);
@@ -258,8 +277,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (hv > 0.01f || f > 0.01f) {
             c.fill(capsule, Colors.alpha(Theme.SURFACE, Math.max(hv, f)));
         }
-        // the client mark sits where a search field usually has its magnifier; flat, in the accent
-        c.icon(Icons.LOGO, sx + 16f, cy, 13f, Theme.accent);
+        c.icon(Icons.SEARCH, sx + 16f, cy, 11f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, f)));
 
         boolean hasText = query.length() > 0;
         float textX = sx + 31f;
@@ -294,9 +312,26 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     /**
-     * Dock icons with the liquid drop. The drop is a capsule that follows a spring through the
-     * slots; it shrinks while it travels and stretches with its speed. The spot it left keeps
-     * a shrinking blob, smooth-unioned with the drop, so the drop visibly tears off and flows.
+     * The recessed tab of the dock: a rounded rectangle standing on the bottom edge, joined to the
+     * edge by circular fillets so its outline turns into the panel's bottom line without a kink.
+     */
+    private void renderDockTab(Canvas c, float px, float py) {
+        float bottom = py + ph();
+        float dx = dockX();
+        float dw = dockW();
+        float dy = dockY();
+        Shape tab = Shape.rect(dx, dy, dw, DOCK_H + 20f).radii(DOCK_R, DOCK_R, 0f, 0f)
+                .fillet(dx - DOCK_FILLET - 6f, bottom, dw + DOCK_FILLET * 2f + 12f, 30f, 0f, DOCK_FILLET);
+        c.pushClip(px, py, pw(), bottom - 1f - py);
+        c.fill(tab, Theme.WELL);
+        c.stroke(tab, 1f, Theme.HAIRLINE);
+        c.popClip();
+    }
+
+    /**
+     * Dock icons with the drop. The drop is a circle riding a spring through the slots; it shrinks
+     * on the way and stretches a little along its path with speed. The slot it left keeps a
+     * shrinking circle smooth-unioned with it, so the drop visibly tears off and flows over.
      */
     private void renderDock(Canvas c, float mx, float my, float dt) {
         float cy = dockY() + DOCK_H * 0.5f;
@@ -310,26 +345,28 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float span = Math.max(0.001f, Math.abs(active - dropFrom));
         float travel = Easing.clamp01(1f - Math.abs(active - pos) / span);
         float shrink = (float) Math.sin(Math.PI * travel) * (span > 0.01f ? 1f : 0f);
-        float r = DROP_R * (1f - 0.58f * shrink);
+        float r = DROP_R * (1f - 0.5f * shrink);
         float speed = Math.abs(drop.velocity()) * DOCK_STEP;
-        float stretch = Math.min(DROP_R * 1.3f, speed * 0.018f);
+        // a capsule as tall as the circle, so the drop never squares off
+        float stretch = Math.min(r * 0.9f, speed * 0.012f);
         float dropX = slotX(pos);
-        float h = r * 2f * (1f - Math.min(0.25f, stretch / (DROP_R * 6f)));
-        Shape blob = Shape.rect(dropX - r - stretch * 0.5f, cy - h * 0.5f, r * 2f + stretch, h, h * 0.5f);
-        float trail = DROP_R * (1f - Easing.clamp01(dropAge / 0.34f));
+        Shape blob = Shape.rect(dropX - r - stretch * 0.5f, cy - r, r * 2f + stretch, r * 2f, r);
+        float trail = DROP_R * (1f - Easing.clamp01(dropAge / 0.32f));
         trail = trail * trail / DROP_R;
-        if (trail > 0.4f) {
+        if (trail > 0.6f) {
             float tx = slotX(dropFrom);
-            blob.merge(tx - trail, cy - trail, trail * 2f, trail * 2f, trail, 16f);
+            blob.merge(tx - trail, cy - trail, trail * 2f, trail * 2f, trail, Math.min(r, trail) * 1.1f);
         }
         float dropAlpha = 1f - search * 0.7f;
         c.fill(blob, Colors.alpha(Colors.withAlpha(Theme.accent, 0x30), dropAlpha));
 
+        int hovered = -1;
         for (int i = 0; i < dock.size(); i++) {
             float x = slotX(i);
             boolean over = Widgets.inside(mx, my, x - DOCK_STEP * 0.5f, dockY(), DOCK_STEP, DOCK_H);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
+                hovered = i;
             }
             float cover = Easing.clamp01(1f - Math.abs(x - dropX) / (DROP_R * 1.1f)) * (r / DROP_R) * dropAlpha;
             float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
@@ -338,13 +375,23 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
             int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
             c.icon(dock.get(i).icon(), x, cy, 12.5f, Colors.lerp(base, Theme.accent, cover));
-            if (hv > 0.01f) {
-                // the name appears under the dock, out of the way of the panel
-                String name = dock.get(i).title();
-                c.pushAlpha(hv);
-                c.textCentered(Fonts.TEXT, name, x, dockY() + DOCK_H + 11f + 3f * (1f - hv), Widgets.SMALL, Theme.TEXT_DIM);
-                c.popAlpha();
+        }
+        // the name of the hovered page floats just above the dock
+        for (int i = 0; i < dock.size(); i++) {
+            float hv = dockHover[i].get();
+            if (hv <= 0.01f || (i != hovered && hv < 0.05f)) {
+                continue;
             }
+            String name = dock.get(i).title();
+            float tw = Fonts.TEXT.width(name, Widgets.SMALL) + 14f;
+            float tx = slotX(i) - tw * 0.5f;
+            float ty = dockY() - 22f + 3f * (1f - hv);
+            c.pushAlpha(hv);
+            Shape tip = Shape.rect(tx, ty, tw, 17f, 8.5f);
+            c.fill(tip, Theme.solidPanel());
+            c.stroke(tip, 1f, Theme.HAIRLINE);
+            c.textCentered(Fonts.TEXT, name, slotX(i), ty + 8.5f, Widgets.SMALL, Theme.TEXT_DIM);
+            c.popAlpha();
         }
     }
 
@@ -412,7 +459,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float value = scrollAnim(current).get();
             float barH = Math.max(24f, bh * bh / content);
             float barY = by + (bh - barH) * (value / (content - bh));
-            c.rect(panelX() + panelW - 6f, barY, 2f, barH, 1f, Colors.alpha(Theme.TEXT_FAINT, inBody ? 0.8f : 0.35f));
+            c.rect(panelX() + pw() - 6f, barY, 2f, barH, 1f, Colors.alpha(Theme.TEXT_FAINT, inBody ? 0.8f : 0.35f));
         }
     }
 
@@ -429,13 +476,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void renderHandle(Canvas c, float px, float py, float mx, float my, float dt) {
-        boolean over = Widgets.inside(mx, my, px + panelW - HANDLE - 2f, py + panelH - HANDLE - 2f, HANDLE, HANDLE);
+        boolean over = Widgets.inside(mx, my, px + pw() - HANDLE - 2f, py + ph() - HANDLE - 2f, HANDLE, HANDLE);
         if (over || resizing) {
             cursor = StandardCursors.RESIZE_ALL;
         }
         float hv = handleHover.update(dt, over || resizing ? 1f : 0f);
         float size = 8f + hv;
-        c.triangle(px + panelW - 8f - size, py + panelH - 8f - size, size, size, 1.6f,
+        c.triangle(px + pw() - 8f - size, py + ph() - 8f - size, size, size, 1.6f,
                 Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv));
     }
 
@@ -558,7 +605,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
         float px = panelX();
         float py = panelY();
-        if (button == 0 && Widgets.inside(mx, my, px + panelW - HANDLE - 2f, py + panelH - HANDLE - 2f, HANDLE, HANDLE)) {
+        if (button == 0 && Widgets.inside(mx, my, px + pw() - HANDLE - 2f, py + ph() - HANDLE - 2f, HANDLE, HANDLE)) {
             resizing = true;
             resizeW = panelW;
             resizeH = panelH;
@@ -598,7 +645,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         float mx = AquaRenderer.fromGuiScaled(mouseX);
         float my = AquaRenderer.fromGuiScaled(mouseY);
-        if (Widgets.inside(mx, my, panelX(), panelY(), panelW, panelH)) {
+        if (Widgets.inside(mx, my, panelX(), panelY(), pw(), ph())) {
             Anim s = scrollAnim(current);
             s.target(s.target() - (float) verticalAmount * 42f);
         }

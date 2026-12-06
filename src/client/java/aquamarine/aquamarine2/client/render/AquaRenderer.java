@@ -92,7 +92,7 @@ public final class AquaRenderer {
         Framebuffer framebuffer = client.getFramebuffer();
         GpuTextureView target = framebuffer.getColorAttachmentView();
         GpuTextureView blurred = CANVAS.usesBlur()
-                ? BLUR.apply(target, framebuffer.textureWidth, framebuffer.textureHeight, Theme.BLUR)
+                ? BLUR.apply(target, framebuffer.textureWidth, framebuffer.textureHeight, aquamarine.aquamarine2.client.ui.Material.blurStrength())
                 : BLUR.fallback();
         GpuTextureView atlas = Fonts.ATLAS.view();
         CANVAS.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);

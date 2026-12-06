@@ -16,6 +16,6 @@ public final class Modules {
                 new Esp(), new Fullbright(), new Crosshair(),
                 new AutoTool(), new FastPlace(), new NoFall(),
                 new Timer(), new Weather(),
-                new ClickGuiModule(), new HudModule());
+                new ClickGuiModule(), new HudModule(), new InterfaceModule());
     }
 }

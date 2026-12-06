@@ -2,34 +2,40 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudManager;
+import aquamarine.aquamarine2.client.hud.Readouts;
 import aquamarine.aquamarine2.client.module.Category;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
-import aquamarine.aquamarine2.client.render.font.SdfFont;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Odometer;
+import aquamarine.aquamarine2.client.ui.Switch;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 import aquamarine.aquamarine2.client.ui.anim.Spring;
 import net.minecraft.entity.LivingEntity;
 
-import java.time.LocalTime;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Pill at the top of the screen. At rest it carries the logo, the wordmark and a few quiet readouts;
- * module toggles, warnings and the current combat target take it over for a moment. The pill
+ * Pill at the top of the screen. At rest it carries the logo and the wordmark, centered; module
+ * toggles, warnings and the current combat target take it over for a moment. Optional readouts
+ * hang below in a shorter second row joined to the pill by rounded fillets. The pill
  * resizes on a spring, the previous content fades out while the next one fades in.
  */
-public final class IslandElement extends HudElement {
+public final class IslandElement extends HudElement implements HudManager.Ticking {
     private static final String WORDMARK = "Aquamarine";
     private static final float LOGO_SIZE = 16f;
-    private static final float WORDMARK_SIZE = 11.5f;
-    private static final float LOGO_GAP = 6f;
+    private static final float WORDMARK_SIZE = 10f;
+    private static final float LOGO_GAP = 7f;
+    private static final float ROW_H = 22f;
+    private static final float DIVIDER = 7f;
+    private static final float FILLET = 8f;
     private static final float TOGGLE_TIME = 2.2f;
     private static final float WARNING_TIME = 3.4f;
     private static final float TARGET_TIME = 4.5f;
@@ -41,10 +47,11 @@ public final class IslandElement extends HudElement {
     private final Anim switchKnob = new Anim(0f, 12f);
     private final Anim healthBar = new Anim(1f, 12f);
     private final Anim healthTrail = new Anim(1f, 2.6f);
-    private final Odometer fps = new Odometer();
-    private final Odometer clock = new Odometer();
-    private final Odometer worldClock = new Odometer();
     private final Odometer health = new Odometer();
+    private final Readouts readouts = new Readouts();
+    private final Anim rowW = new Anim(-1f, 12f);
+    private final Anim rowPresence = new Anim(0f, 9f);
+    private List<Readouts.Item> rowItems = List.of();
 
     private float time;
     private Kind kind = Kind.IDLE;
@@ -66,6 +73,11 @@ public final class IslandElement extends HudElement {
 
     public IslandElement() {
         super("island", "Остров", Icons.SPARKLES, 0.5f, 0f);
+    }
+
+    @Override
+    public void tick(net.minecraft.client.MinecraftClient client) {
+        readouts.tick(client);
     }
 
     // ------------------------------------------------------------------ events
@@ -136,7 +148,16 @@ public final class IslandElement extends HudElement {
             target = null;
         }
 
-        float tw = contentWidth(kind, frame);
+        rowItems = readouts.collect(frame, frame.settings.island);
+        readouts.update(rowItems, dt);
+        float row = rowItems.isEmpty() ? 0f : readouts.rowWidth(rowItems, DIVIDER) + 22f;
+        if (rowW.get() < 0f) {
+            rowW.snap(row);
+        }
+        rowW.update(dt, row > 0f ? row : rowW.get());
+        rowPresence.update(dt, rowItems.isEmpty() ? 0f : 1f);
+        // the pill stays wider than the row under it, so the row always reads as hanging from it
+        float tw = Math.max(contentWidth(kind, frame), rowW.get() + FILLET * 2f + 20f);
         float th = contentHeight(kind);
         if (Float.isNaN(w.get())) {
             w.snap(tw);
@@ -145,7 +166,7 @@ public final class IslandElement extends HudElement {
         w.target(tw);
         h.target(th);
         width = Math.max(20f, w.update(dt));
-        height = Math.max(16f, h.update(dt));
+        height = Math.max(16f, h.update(dt)) + ROW_H * rowPresence.get();
 
         switchKnob.update(dt, toggleOn ? 1f : 0f);
         if (target != null) {
@@ -168,7 +189,7 @@ public final class IslandElement extends HudElement {
 
     private float contentWidth(Kind k, HudFrame frame) {
         return switch (k) {
-            case IDLE -> idleWidth(frame);
+            case IDLE -> idleWidth();
             case TOGGLE -> {
                 String name = toggleModule == null ? "" : toggleModule.name();
                 float text = Math.max(Fonts.TEXT_BOLD.width(name, 10.5f), Fonts.TEXT.width("Выключен", 8.5f));
@@ -190,54 +211,38 @@ public final class IslandElement extends HudElement {
                 + Fonts.TEXT_BOLD.width(".", 10.5f) + 4f + 9f;
     }
 
-    // ---------------------------------------------------------------- idle readouts
+    // ---------------------------------------------------------------- idle wordmark
 
     private float wordmarkWidth() {
-        return LOGO_SIZE + LOGO_GAP + Fonts.TEXT_BOLD.width(WORDMARK, WORDMARK_SIZE);
+        return LOGO_SIZE + LOGO_GAP + Fonts.BRAND.width(WORDMARK, WORDMARK_SIZE);
     }
 
-    private float digits(SdfFont font, float size, int count) {
-        return font.digitAdvance() * size / font.base() * count;
-    }
-
-    private float idleWidth(HudFrame frame) {
-        float extras = 0f;
-        int n = 0;
-        if (frame.settings.island.has("FPS")) {
-            extras += fpsWidth();
-            n++;
-        }
-        if (frame.settings.island.has("Часы")) {
-            extras += clockWidth();
-            n++;
-        }
-        if (frame.settings.island.has("Время мира")) {
-            extras += 13f + clockWidth();
-            n++;
-        }
-        float base = 18f + wordmarkWidth() + 18f;
-        return n == 0 ? base : base + 14f + 3f + 14f + extras + (n - 1) * 15f;
-    }
-
-    private float fpsWidth() {
-        return digits(Fonts.TEXT_BOLD, 10f, 3) + 3f + Fonts.TEXT.width("fps", 8.5f);
-    }
-
-    private float clockWidth() {
-        return digits(Fonts.TEXT_BOLD, 10f, 4) + Fonts.TEXT_BOLD.width(":", 10f);
+    private float idleWidth() {
+        return 20f + wordmarkWidth() + 20f;
     }
 
     // ------------------------------------------------------------------ render
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
-        float r = height * 0.5f;
-        Shape pill = Shape.rect(x, y, width, height, r);
-        frame.panel(c, pill);
+        float topH = h.get();
+        float r = topH * 0.5f;
+        float vis = rowPresence.get();
+        Shape shape = Shape.rect(x, y, width, topH, r);
+        float rowH = ROW_H * vis;
+        float bw = Math.min(rowW.get(), width - FILLET * 2f - 6f);
+        float bx = x + (width - bw) * 0.5f;
+        if (vis > 0.01f && bw > 4f) {
+            // the readout row hangs under the pill and grows out of it with plain rounded corners
+            float rr = Math.min(ROW_H * 0.5f, rowH * 0.5f + r * 0.5f);
+            shape = Shape.rect(bx, y + r, bw, topH - r + rowH).radii(0f, 0f, rr, rr)
+                    .fillet(x, y, width, topH, r, FILLET * Math.min(1f, vis * 1.5f));
+        }
+        frame.panel(c, shape);
 
         float in = Easing.outCubic(Easing.clamp01((switchTime - 0.06f) * 5f));
         float out = 1f - Easing.clamp01(switchTime * 6f);
-        c.pushClip(x, y, width, height);
+        c.pushClip(x, y, width, topH);
         if (previous != null && out > 0.001f) {
             c.pushAlpha(out);
             drawContent(c, frame, previous, x, y, -4f * (1f - out));
@@ -247,68 +252,40 @@ public final class IslandElement extends HudElement {
         drawContent(c, frame, kind, x, y, previous == null ? 0f : 5f * (1f - in));
         c.popAlpha();
         c.popClip();
+
+        if (vis > 0.01f && !rowItems.isEmpty()) {
+            c.pushClip(bx, y + topH, bw, rowH + 1f);
+            c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
+            float rw = readouts.rowWidth(rowItems, DIVIDER);
+            readouts.drawRow(c, rowItems, x + (width - rw) * 0.5f, y + topH + ROW_H * 0.5f - 1.5f, DIVIDER, frame.dt);
+            c.popAlpha();
+            c.popClip();
+        }
     }
 
     private void drawContent(Canvas c, HudFrame frame, Kind k, float x, float y, float lift) {
-        float cy = y + height * 0.5f + lift;
+        float cy = y + h.get() * 0.5f + lift;
         float cw = contentWidth(k, frame);
         float left = x + (width - cw) * 0.5f;
         switch (k) {
-            case IDLE -> drawIdle(c, frame, left, cy);
+            case IDLE -> drawIdle(c, x, cy);
             case TOGGLE -> drawToggle(c, left, cy);
             case WARNING -> drawWarning(c, left, cy);
             case TARGET -> drawTarget(c, frame, left, cy);
         }
     }
 
-    private void drawIdle(Canvas c, HudFrame frame, float left, float cy) {
-        // the only gradient of the client: logo and wordmark share one soft sweep between the two accents
-        float wx = left + 18f;
-        float ww = wordmarkWidth();
-        c.beginGradient(wx, cy - 6f, wx + ww, cy + 6f, Theme.ACCENT_2);
-        c.icon(Icons.LOGO, wx + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
-        c.text(Fonts.TEXT_BOLD, WORDMARK, wx + LOGO_SIZE + LOGO_GAP, cy, WORDMARK_SIZE, Theme.accent);
-        c.endGradient();
-
-        float px = wx + ww;
-        boolean any = false;
-        if (frame.settings.island.has("FPS")) {
-            px = gap(c, px, cy, any);
-            any = true;
-            float numW = digits(Fonts.TEXT_BOLD, 10f, 3);
-            fps.draw(c, Fonts.TEXT_BOLD, String.valueOf(frame.client.getCurrentFps()), px + numW, cy, 10f, Theme.TEXT, frame.dt);
-            c.text(Fonts.TEXT, "fps", px + numW + 3f, cy, 8.5f, Theme.TEXT_FAINT);
-            px += fpsWidth();
-        }
-        if (frame.settings.island.has("Часы")) {
-            px = gap(c, px, cy, any);
-            any = true;
-            LocalTime now = LocalTime.now();
-            String text = String.format(Locale.ROOT, "%02d:%02d", now.getHour(), now.getMinute());
-            clock.draw(c, Fonts.TEXT_BOLD, text, px + clockWidth(), cy, 10f, Theme.TEXT, frame.dt);
-            px += clockWidth();
-        }
-        if (frame.settings.island.has("Время мира") && frame.client.world != null) {
-            px = gap(c, px, cy, any);
-            long day = Math.floorMod(frame.client.world.getTimeOfDay() + 6000L, 24000L);
-            boolean night = day < 6000L || day >= 19000L;
-            c.icon(night ? Icons.MOON : Icons.SUN, px + 5f, cy, 10f, Theme.TEXT_DIM);
-            String text = String.format(Locale.ROOT, "%02d:%02d", day / 1000L, day % 1000L * 60L / 1000L);
-            worldClock.draw(c, Fonts.TEXT_BOLD, text, px + 13f + clockWidth(), cy, 10f, Theme.TEXT, frame.dt);
-        }
-    }
-
     /**
-     * Space before a readout. The first one gets a wider gap from the wordmark, all of them
-     * a faint dot.
+     * Logo and wordmark, always centered on the pill. The only gradient of the client: both share
+     * one wave between the two logo colors that slowly flows across them.
      */
-    private float gap(Canvas c, float px, float cy, boolean any) {
-        if (!any) {
-            c.circle(px + 14f + 1.5f, cy, 1.4f, Theme.TEXT_FAINT);
-            return px + 14f + 3f + 14f;
-        }
-        c.circle(px + 7.5f, cy, 1.1f, Theme.TEXT_FAINT);
-        return px + 15f;
+    private void drawIdle(Canvas c, float x, float cy) {
+        float ww = wordmarkWidth();
+        float wx = x + (width - ww) * 0.5f;
+        c.beginGradientLoop(wx, cy - 8f, wx + ww * 1.25f, cy + 8f, Theme.ACCENT_2, time * 0.11f);
+        c.icon(Icons.LOGO, wx + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
+        c.text(Fonts.BRAND, WORDMARK, wx + LOGO_SIZE + LOGO_GAP, cy + 0.5f, WORDMARK_SIZE, Theme.accent);
+        c.endGradient();
     }
 
     private void drawToggle(Canvas c, float left, float cy) {
@@ -325,14 +302,10 @@ public final class IslandElement extends HudElement {
         c.text(Fonts.TEXT_BOLD, toggleModule.name(), tx, cy - 6f, 10.5f, Theme.TEXT);
         c.text(Fonts.TEXT, toggleOn ? "Включён" : "Выключен", tx, cy + 7f, 8.5f, toggleOn ? Theme.accent : Theme.TEXT_DIM);
 
-        float sw = 26f;
+        float sw = 30f;
         float sh = 14f;
         float sx = left + contentWidth(Kind.TOGGLE, null) - 14f - sw;
-        c.rect(sx, cy - sh * 0.5f, sw, sh, sh * 0.5f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
-        float kx = sx + sh * 0.5f + k * (sw - sh);
-        // the knob stretches while it travels, like a drop pulled across the track
-        float stretch = (float) Math.sin(Math.PI * Easing.clamp01(k)) * 4f;
-        c.rect(kx - 5f - stretch * 0.5f, cy - 5f, 10f + stretch, 10f, 5f, Colors.lerp(Theme.TEXT_DIM, Theme.KNOB, k));
+        Switch.draw(c, sx, cy - sh * 0.5f, sw, sh, k, 0f);
     }
 
     private void drawWarning(Canvas c, float left, float cy) {

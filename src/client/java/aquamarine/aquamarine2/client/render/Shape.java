@@ -69,6 +69,14 @@ public final class Shape {
         return this;
     }
 
+    /**
+     * Joins a second rounded rectangle with a plain circular fillet of the given radius where the
+     * outlines meet, instead of the liquid blend of {@link #merge}.
+     */
+    public Shape fillet(float x, float y, float w, float h, float radius, float fillet) {
+        return merge(x, y, w, h, radius, -Math.max(0.01f, fillet));
+    }
+
     public Shape expand(float amount) {
         Shape s = new Shape(x - amount, y - amount, w + amount * 2f, h + amount * 2f)
                 .radii(tl + amount, tr + amount, br + amount, bl + amount);

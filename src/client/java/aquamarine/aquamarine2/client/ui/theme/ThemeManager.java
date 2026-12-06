@@ -222,6 +222,21 @@ public final class ThemeManager {
         }
     }
 
+    /** Selects a theme by name, preset or custom. Returns false when there is none with that name. */
+    public static boolean selectByName(String name) {
+        ThemeData found = Presets.byName(name);
+        for (ThemeData theme : CUSTOM) {
+            if (theme.name.equals(name)) {
+                found = theme;
+            }
+        }
+        if (found == null) {
+            return false;
+        }
+        select(found);
+        return true;
+    }
+
     /** Writes the theme to config/aquamarine2/themes/<name>.json and returns the path. */
     public static Path exportFile(ThemeData theme) throws IOException {
         Path dir = file().getParent().resolve("themes");

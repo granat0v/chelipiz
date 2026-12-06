@@ -6,6 +6,7 @@ import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.module.impl.ClickGuiModule;
 import aquamarine.aquamarine2.client.module.impl.HudModule;
+import aquamarine.aquamarine2.client.module.impl.InterfaceModule;
 import aquamarine.aquamarine2.client.module.setting.BindSetting;
 import aquamarine.aquamarine2.client.module.setting.Setting;
 import aquamarine.aquamarine2.client.render.Canvas;
@@ -219,6 +220,7 @@ final class ClientPages {
             BindSetting key = gui.bind();
             menu.add(0, key);
             cards.add(new SettingsCard("Меню", menu));
+            cards.add(new SettingsCard("Материал", ModuleManager.get(InterfaceModule.class).settings()));
         }
 
         @Override
@@ -233,8 +235,7 @@ final class ClientPages {
 
         @Override
         float render(Canvas c, float x, float y, float w, float viewH, float mx, float my, float dt, boolean live) {
-            float colW = w >= 470f ? (w - GAP) * 0.5f : w;
-            return column(c, cards, x, y, colW, mx, my, dt);
+            return column(c, cards, x, y, w, mx, my, dt);
         }
     }
 }

@@ -52,7 +52,7 @@ public final class ModuleListElement extends HudElement {
         boolean showSuffix = frame.settings.moduleSuffix.enabled();
         boolean any = false;
         for (Module module : ModuleManager.all()) {
-            if (module instanceof ClickGuiModule || module instanceof HudModule) {
+            if (module.category() == aquamarine.aquamarine2.client.module.Category.CLIENT) {
                 continue;
             }
             if (module.isEnabled()) {

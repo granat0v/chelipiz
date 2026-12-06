@@ -70,6 +70,7 @@ public final class Canvas {
     private boolean gradient;
     private float gx, gy, gdx, gdy;
     private int gradientColor;
+    private boolean gradientLoop;
 
     // per-quad attribute scratch
     private int color;
@@ -326,8 +327,19 @@ public final class Canvas {
         gradientColor = endColor;
     }
 
+    /**
+     * Looping variant: the colors run start, end, start across one span and repeat, and the whole
+     * wave is shifted by {@code phase} spans, so a phase that grows with time makes the gradient flow.
+     */
+    public void beginGradientLoop(float x0, float y0, float x1, float y1, int endColor, float phase) {
+        float p = phase - (float) Math.floor(phase);
+        beginGradient(x0 - (x1 - x0) * p, y0 - (y1 - y0) * p, x1 - (x1 - x0) * p, y1 - (y1 - y0) * p, endColor);
+        gradientLoop = true;
+    }
+
     public void endGradient() {
         gradient = false;
+        gradientLoop = false;
     }
 
     // ---------------------------------------------------------------- sprites
@@ -482,7 +494,7 @@ public final class Canvas {
             me1 = gy;
             me2 = gdx;
             me3 = gdy;
-            ex3 = 1f;
+            ex3 = gradientLoop ? 2f : 1f;
         } else {
             ra0 = ra1 = ra2 = ra3 = 0f;
             me0 = me1 = me2 = me3 = 0f;
