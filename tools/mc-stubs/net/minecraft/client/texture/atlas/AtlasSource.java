@@ -9,7 +9,6 @@ import net.minecraft.resource.Resource;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Predicate;
 
 public interface AtlasSource {

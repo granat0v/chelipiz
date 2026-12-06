@@ -23,7 +23,6 @@ import net.minecraft.util.thread.NameableExecutor;
 import net.minecraft.util.thread.SimpleConsecutiveExecutor;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkStatus;
-import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;

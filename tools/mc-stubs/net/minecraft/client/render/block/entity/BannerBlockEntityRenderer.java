@@ -31,7 +31,6 @@ import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.RotationPropertyHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public class BannerBlockEntityRenderer implements BlockEntityRenderer<BannerBlockEntity, BannerBlockEntityRenderState> {

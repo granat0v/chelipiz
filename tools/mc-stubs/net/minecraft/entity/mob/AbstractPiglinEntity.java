@@ -17,8 +17,6 @@ import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.world.World;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractPiglinEntity extends HostileEntity {
 	protected static TrackedData<Boolean> IMMUNE_TO_ZOMBIFICATION;
 	public static int TIME_TO_ZOMBIFY;

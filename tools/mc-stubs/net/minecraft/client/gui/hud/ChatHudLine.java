@@ -7,7 +7,6 @@ import net.minecraft.client.util.ChatMessages;
 import net.minecraft.network.message.MessageSignatureData;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public record ChatHudLine(int creationTick, Text content, MessageSignatureData signature, MessageIndicator indicator) {

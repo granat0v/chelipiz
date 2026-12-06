@@ -29,7 +29,6 @@ import net.minecraft.world.gen.WorldPreset;
 import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.gen.chunk.FlatChunkGenerator;
 import net.minecraft.world.gen.chunk.FlatChunkGeneratorConfig;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;

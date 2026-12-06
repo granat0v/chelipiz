@@ -7,8 +7,6 @@ import net.minecraft.client.render.item.KeyedItemRenderState;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix3x2f;
-import org.jspecify.annotations.Nullable;
-
 public final class ItemGuiElementRenderState implements GuiElementRenderState {
 	private static int SLOT_SIZE;
 	private static float SLOT_CENTER_OFFSET;

@@ -14,7 +14,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class TraderLlamaEntity extends LlamaEntity {

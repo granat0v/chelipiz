@@ -19,8 +19,6 @@ import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class StorageMinecartEntity extends AbstractMinecartEntity implements VehicleInventory {
 	private static int INVENTORY_SIZE;
 	private static float BASE_SLOWDOWN;

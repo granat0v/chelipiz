@@ -5,7 +5,6 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.util.JsonUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public record WorldTemplate(String id, String name, String version, String author, String link, String image, String trailer, String recommendedPlayers, WorldTemplate.WorldTemplateType type) {

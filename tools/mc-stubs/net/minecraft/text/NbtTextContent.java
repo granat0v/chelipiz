@@ -14,7 +14,6 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.registry.RegistryOps;
 import net.minecraft.server.command.ServerCommandSource;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Optional;
 import java.util.stream.Collectors;

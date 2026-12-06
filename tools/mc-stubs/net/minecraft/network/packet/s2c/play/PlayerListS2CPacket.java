@@ -18,7 +18,6 @@ import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Nullables;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class PlayerListS2CPacket implements Packet<ClientPlayPacketListener> {

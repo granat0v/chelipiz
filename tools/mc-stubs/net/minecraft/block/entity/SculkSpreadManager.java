@@ -25,7 +25,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.WorldAccess;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class SculkSpreadManager {

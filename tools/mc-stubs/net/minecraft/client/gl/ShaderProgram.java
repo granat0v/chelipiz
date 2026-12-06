@@ -9,7 +9,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL31;
 import org.slf4j.Logger;
 import java.util.HashMap;

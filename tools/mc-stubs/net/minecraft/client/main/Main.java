@@ -37,7 +37,6 @@ import net.minecraft.util.logging.UncaughtExceptionLogger;
 import net.minecraft.util.profiling.jfr.FlightProfiler;
 import net.minecraft.util.profiling.jfr.InstanceType;
 import org.apache.commons.lang3.StringEscapeUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.File;
 import java.net.Authenticator;

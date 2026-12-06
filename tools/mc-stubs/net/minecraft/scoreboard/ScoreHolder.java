@@ -3,8 +3,6 @@ package net.minecraft.scoreboard;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public interface ScoreHolder {
 	public static final String WILDCARD_NAME = null;
 	public static final ScoreHolder WILDCARD = null;

@@ -9,7 +9,6 @@ import net.minecraft.network.message.MessageLink;
 import net.minecraft.network.message.SignedMessage;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Predicate;
 
 public class MessagesListAdder {

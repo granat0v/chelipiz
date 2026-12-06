@@ -4,7 +4,6 @@ import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.server.dedicated.ServerPropertiesHandler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.net.InetAddress;

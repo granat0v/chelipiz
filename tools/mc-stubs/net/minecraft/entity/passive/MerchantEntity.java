@@ -29,7 +29,6 @@ import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 
 public abstract class MerchantEntity extends PassiveEntity implements InventoryOwner, Npc, Merchant {

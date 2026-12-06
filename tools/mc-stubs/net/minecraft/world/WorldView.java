@@ -20,7 +20,6 @@ import net.minecraft.world.biome.source.BiomeCoords;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.dimension.DimensionType;
-import org.jspecify.annotations.Nullable;
 import java.util.stream.Stream;
 
 public interface WorldView extends BlockRenderView, CollisionView, RedstoneView, BiomeAccess.Storage {

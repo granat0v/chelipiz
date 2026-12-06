@@ -8,7 +8,6 @@ import net.minecraft.client.gui.widget.DirectionalLayoutWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.dialog.DialogActionButtonData;
 import net.minecraft.dialog.type.ColumnsDialog;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.stream.Stream;
 

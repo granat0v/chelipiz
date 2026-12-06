@@ -27,7 +27,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.function.Consumer;

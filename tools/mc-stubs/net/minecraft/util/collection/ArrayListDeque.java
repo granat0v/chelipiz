@@ -1,7 +1,6 @@
 package net.minecraft.util.collection;
 
 import com.google.common.annotations.VisibleForTesting;
-import org.jspecify.annotations.Nullable;
 import java.util.AbstractList;
 import java.util.Iterator;
 import java.util.List;

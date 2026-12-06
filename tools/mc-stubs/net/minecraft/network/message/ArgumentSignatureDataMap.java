@@ -2,7 +2,6 @@ package net.minecraft.network.message;
 
 import net.minecraft.command.argument.SignedArgumentList;
 import net.minecraft.network.PacketByteBuf;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

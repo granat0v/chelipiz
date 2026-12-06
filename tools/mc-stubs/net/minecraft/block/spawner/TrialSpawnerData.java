@@ -1,6 +1,6 @@
 package net.minecraft.block.spawner;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -30,7 +30,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class TrialSpawnerData {

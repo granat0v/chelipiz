@@ -151,7 +151,6 @@ import net.minecraft.world.level.storage.LevelStorage;
 import net.minecraft.world.tick.TickManager;
 import org.apache.commons.io.FileUtils;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import org.slf4j.Logger;
 import java.io.File;

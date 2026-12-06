@@ -4,7 +4,6 @@ import com.google.common.collect.Queues;
 import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;

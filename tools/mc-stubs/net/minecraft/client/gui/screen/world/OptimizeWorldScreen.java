@@ -24,7 +24,6 @@ import net.minecraft.world.SaveProperties;
 import net.minecraft.world.World;
 import net.minecraft.world.level.storage.LevelStorage;
 import net.minecraft.world.updater.WorldUpdater;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.function.ToIntFunction;
 

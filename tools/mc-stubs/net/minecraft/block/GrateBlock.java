@@ -12,8 +12,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class GrateBlock extends TransparentBlock implements Waterloggable {
 	public static MapCodec<GrateBlock> CODEC;
 	public static BooleanProperty WATERLOGGED;

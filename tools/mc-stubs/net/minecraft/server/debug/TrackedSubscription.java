@@ -20,7 +20,6 @@ import net.minecraft.world.debug.DebugTrackable;
 import net.minecraft.world.debug.data.PoiDebugData;
 import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.function.BiConsumer;

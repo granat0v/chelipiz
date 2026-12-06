@@ -4,7 +4,6 @@ import com.mojang.authlib.yggdrasil.ServicesKeyInfo;
 import com.mojang.authlib.yggdrasil.ServicesKeySet;
 import com.mojang.authlib.yggdrasil.ServicesKeyType;
 import com.mojang.logging.LogUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.security.PublicKey;
 import java.security.Signature;

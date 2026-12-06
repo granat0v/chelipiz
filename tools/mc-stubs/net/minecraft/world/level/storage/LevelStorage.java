@@ -35,7 +35,6 @@ import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.level.LevelInfo;
 import net.minecraft.world.level.LevelProperties;
 import net.minecraft.world.level.WorldGenSettings;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;

@@ -2,7 +2,6 @@ package net.minecraft.client.world;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Function;
 
 public class DataCache<C, D> {

@@ -19,8 +19,6 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkStatus;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
-
 public class StepAndDestroyBlockGoal extends MoveToTargetPosGoal {
 	private static int MAX_COOLDOWN;
 	private static int DESTROY_TICKS;

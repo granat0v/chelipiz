@@ -8,14 +8,13 @@ import com.mojang.datafixers.DataFix;
 import com.mojang.datafixers.TypeRewriteRule;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Collectors;
 

@@ -8,8 +8,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ButtonTextures;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public abstract class TextIconButtonWidget extends ButtonWidget {
 	protected ButtonTextures texture;
 	protected int textureWidth;

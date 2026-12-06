@@ -34,7 +34,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.URI;
 import java.nio.file.Path;

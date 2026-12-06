@@ -13,8 +13,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
-import org.jspecify.annotations.Nullable;
-
 public class KelpBlock extends AbstractPlantStemBlock implements FluidFillable {
 	public static MapCodec<KelpBlock> CODEC;
 	private static double GROWTH_CHANCE;

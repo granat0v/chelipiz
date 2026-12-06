@@ -4,7 +4,7 @@ import com.mojang.datafixers.DSL;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.templates.Hook.HookFunction;
 import com.mojang.datafixers.types.templates.TypeTemplate;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.datafixer.TypeReferences;
 import java.util.Map;
 import java.util.function.Supplier;

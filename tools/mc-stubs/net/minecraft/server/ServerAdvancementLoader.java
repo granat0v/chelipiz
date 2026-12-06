@@ -10,7 +10,6 @@ import net.minecraft.resource.ResourceManager;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.profiler.Profiler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Collection;
 import java.util.Map;

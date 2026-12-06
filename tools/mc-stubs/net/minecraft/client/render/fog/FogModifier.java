@@ -8,8 +8,6 @@ import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import org.jspecify.annotations.Nullable;
-
 public abstract class FogModifier {
 	public abstract void applyStartEndModifier(FogData data, Camera camera, ClientWorld clientWorld, float f, RenderTickCounter renderTickCounter);
 	public boolean isColorSource() { throw new UnsupportedOperationException(); }

@@ -16,8 +16,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class PassiveEntity extends PathAwareEntity {
 	private static TrackedData<Boolean> CHILD;
 	public static int BABY_AGE;

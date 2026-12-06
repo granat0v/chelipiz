@@ -35,8 +35,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class PigEntity extends AnimalEntity implements ItemSteerable {
 	private static TrackedData<Integer> BOOST_TIME;
 	private static TrackedData<RegistryEntry<PigVariant>> VARIANT;

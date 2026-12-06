@@ -8,8 +8,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.gen.feature.EndPortalFeature;
-import org.jspecify.annotations.Nullable;
-
 public class LandingPhase extends AbstractPhase {
 	private static double LANDING_ARRIVAL_DIST_SQ;
 	private static int BREATH_PARTICLE_COUNT;

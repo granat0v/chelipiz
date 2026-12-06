@@ -9,7 +9,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public final class StatusEffectUtil {

@@ -27,8 +27,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
-
 public class TurtleEggBlock extends Block {
 	public static MapCodec<TurtleEggBlock> CODEC;
 	public static IntProperty HATCH;

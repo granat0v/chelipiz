@@ -5,8 +5,6 @@ import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class GolemEntity extends PathAwareEntity {
 	private static int AMBIENT_SOUND_DELAY;
 	public GolemEntity(EntityType<? extends GolemEntity> entityType, World world) { throw new UnsupportedOperationException(); }

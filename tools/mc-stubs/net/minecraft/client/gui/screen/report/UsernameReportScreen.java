@@ -11,7 +11,6 @@ import net.minecraft.client.session.report.AbuseReportContext;
 import net.minecraft.client.session.report.UsernameAbuseReport;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public class UsernameReportScreen extends ReportScreen<UsernameAbuseReport.Builder> {

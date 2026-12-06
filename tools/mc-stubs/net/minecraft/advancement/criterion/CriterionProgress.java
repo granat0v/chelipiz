@@ -1,7 +1,6 @@
 package net.minecraft.advancement.criterion;
 
 import net.minecraft.network.PacketByteBuf;
-import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 
 public class CriterionProgress {

@@ -8,7 +8,6 @@ import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.function.Predicate;
 

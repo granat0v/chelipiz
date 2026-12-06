@@ -2,8 +2,6 @@ package net.minecraft.command;
 
 import net.minecraft.server.command.AbstractServerCommandSource;
 import net.minecraft.server.function.Tracer;
-import org.jspecify.annotations.Nullable;
-
 public interface ExecutionControl<T> {
 	void enqueueAction(CommandAction<T> action);
 	void setTracer(Tracer tracer);

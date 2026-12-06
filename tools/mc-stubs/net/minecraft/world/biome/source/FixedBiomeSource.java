@@ -1,7 +1,7 @@
 package net.minecraft.world.biome.source;
 
 import com.google.common.collect.Sets;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.math.BlockPos;
@@ -10,7 +10,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.source.util.MultiNoiseUtil;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;

@@ -42,7 +42,6 @@ import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Predicate;
 
 public class CatEntity extends TameableEntity {

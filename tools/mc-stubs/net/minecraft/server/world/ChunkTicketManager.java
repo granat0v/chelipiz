@@ -1,6 +1,6 @@
 package net.minecraft.server.world;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -16,7 +16,6 @@ import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.PersistentState;
 import net.minecraft.world.PersistentStateType;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.Iterator;

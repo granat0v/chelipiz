@@ -15,7 +15,6 @@ import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.thread.TaskExecutor;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.chunk.WorldChunk;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;

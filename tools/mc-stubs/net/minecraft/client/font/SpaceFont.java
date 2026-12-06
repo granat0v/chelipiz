@@ -11,7 +11,6 @@ import it.unimi.dsi.fastutil.ints.IntSets;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 public class SpaceFont implements Font {

@@ -23,7 +23,6 @@ import net.minecraft.util.function.ValueLists;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.function.IntFunction;
 
 public class SalmonEntity extends SchoolingFishEntity {

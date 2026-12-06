@@ -25,8 +25,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.intprovider.UniformIntProvider;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.*;
-import org.jspecify.annotations.Nullable;
-
 public class ZombifiedPiglinEntity extends ZombieEntity implements Angerable {
 	private static EntityDimensions BABY_BASE_DIMENSIONS;
 	private static Identifier ATTACKING_SPEED_MODIFIER_ID;

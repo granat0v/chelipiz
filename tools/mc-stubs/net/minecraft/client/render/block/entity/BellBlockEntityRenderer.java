@@ -17,8 +17,6 @@ import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class BellBlockEntityRenderer implements BlockEntityRenderer<BellBlockEntity, BellBlockEntityRenderState> {
 	public static SpriteIdentifier BELL_BODY_TEXTURE;
 	private SpriteHolder materials;

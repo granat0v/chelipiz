@@ -23,8 +23,6 @@ import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class PiglinBruteEntity extends AbstractPiglinEntity {
 	private static int MAX_HEALTH;
 	private static float MOVEMENT_SPEED;

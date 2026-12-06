@@ -10,7 +10,6 @@ import net.minecraft.resource.metadata.ResourceMetadata;
 import net.minecraft.resource.metadata.ResourceMetadataSerializer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.InputStream;

@@ -2,7 +2,6 @@ package net.minecraft.entity;
 
 import it.unimi.dsi.fastutil.objects.ObjectArraySet;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public interface Tameable {

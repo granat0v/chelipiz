@@ -11,8 +11,6 @@ import net.minecraft.particle.ParticleTypes;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SpectralArrowEntity extends PersistentProjectileEntity {
 	private static int DEFAULT_DURATION;
 	private int duration;

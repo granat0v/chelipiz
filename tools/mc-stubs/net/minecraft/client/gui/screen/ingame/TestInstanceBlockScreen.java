@@ -22,7 +22,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3i;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class TestInstanceBlockScreen extends Screen {

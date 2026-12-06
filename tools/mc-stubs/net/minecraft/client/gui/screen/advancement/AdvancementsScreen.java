@@ -21,7 +21,6 @@ import net.minecraft.network.packet.c2s.play.AdvancementTabC2SPacket;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 public class AdvancementsScreen extends Screen implements ClientAdvancementManager.Listener {

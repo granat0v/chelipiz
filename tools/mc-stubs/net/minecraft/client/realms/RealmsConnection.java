@@ -18,7 +18,6 @@ import net.minecraft.network.NetworkingBackend;
 import net.minecraft.network.packet.c2s.login.LoginHelloC2SPacket;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.InetSocketAddress;
 import java.util.Objects;

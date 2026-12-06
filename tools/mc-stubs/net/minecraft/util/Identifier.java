@@ -9,7 +9,6 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.function.UnaryOperator;
 
 public final class Identifier implements Comparable<Identifier> {

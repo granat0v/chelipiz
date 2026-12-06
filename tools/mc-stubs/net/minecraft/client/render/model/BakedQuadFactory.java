@@ -15,7 +15,6 @@ import org.joml.GeometryUtils;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public class BakedQuadFactory {

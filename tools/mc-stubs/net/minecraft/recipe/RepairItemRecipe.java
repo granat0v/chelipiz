@@ -1,6 +1,6 @@
 package net.minecraft.recipe;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -11,8 +11,6 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class RepairItemRecipe extends SpecialCraftingRecipe {
 	private static int REPAIR_BONUS_PERCENT;
 	public RepairItemRecipe(CraftingRecipeCategory category) { throw new UnsupportedOperationException(); }

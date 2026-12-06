@@ -11,7 +11,6 @@ import net.minecraft.client.util.Untracker;
 import net.minecraft.util.PngMetadata;
 import net.minecraft.util.math.ColorHelper;
 import org.apache.commons.io.IOUtils;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.stb.STBIWriteCallback;
 import org.lwjgl.stb.STBImage;
 import org.lwjgl.stb.STBImageResize;

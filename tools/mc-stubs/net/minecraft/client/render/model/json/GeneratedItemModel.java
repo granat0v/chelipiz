@@ -9,7 +9,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.AxisRotation;
 import net.minecraft.util.math.Direction;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class GeneratedItemModel implements UnbakedModel {

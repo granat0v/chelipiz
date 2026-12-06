@@ -9,7 +9,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.GpuSampler;
 import net.minecraft.util.annotation.DeobfuscateClass;
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;

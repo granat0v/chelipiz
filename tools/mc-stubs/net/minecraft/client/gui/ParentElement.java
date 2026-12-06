@@ -1,6 +1,6 @@
 package net.minecraft.client.gui;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.navigation.GuiNavigation;
@@ -10,7 +10,6 @@ import net.minecraft.client.gui.navigation.NavigationDirection;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import org.joml.Vector2i;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;

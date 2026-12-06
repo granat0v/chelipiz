@@ -17,8 +17,6 @@ import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class ElytraFeatureRenderer<S, M> extends FeatureRenderer<S, M> {
 	private ElytraEntityModel model;
 	private ElytraEntityModel babyModel;

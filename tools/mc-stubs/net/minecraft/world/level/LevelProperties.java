@@ -22,7 +22,6 @@ import net.minecraft.world.level.storage.SaveVersionInfo;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.timer.Timer;
 import net.minecraft.world.timer.TimerCallbackSerializer;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.HashSet;
 import java.util.Optional;

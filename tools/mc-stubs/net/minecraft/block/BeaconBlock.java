@@ -12,8 +12,6 @@ import net.minecraft.util.DyeColor;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class BeaconBlock extends BlockWithEntity implements Stainable {
 	public static MapCodec<BeaconBlock> CODEC;
 	public MapCodec<BeaconBlock> getCodec() { throw new UnsupportedOperationException(); }

@@ -11,8 +11,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.ColorHelper;
-import org.jspecify.annotations.Nullable;
-
 public record MapColorTintSource(int defaultColor) implements TintSource {
 	public static MapCodec<MapColorTintSource> CODEC;
 	public int getTint(ItemStack stack, ClientWorld world, LivingEntity user) { throw new UnsupportedOperationException(); }

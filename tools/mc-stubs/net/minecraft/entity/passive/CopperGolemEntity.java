@@ -40,7 +40,6 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public class CopperGolemEntity extends GolemEntity implements ContainerUser, Shearable {

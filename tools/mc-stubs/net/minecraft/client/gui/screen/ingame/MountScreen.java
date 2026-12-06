@@ -9,8 +9,6 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.MountScreenHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public abstract class MountScreen<T> extends HandledScreen<T> {
 	private static int CHEST_SLOTS_TEXTURE_WIDTH;
 	private static int CHEST_SLOTS_TEXTURE_HEIGHT;

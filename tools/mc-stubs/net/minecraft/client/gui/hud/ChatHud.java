@@ -24,7 +24,6 @@ import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;

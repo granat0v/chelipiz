@@ -20,8 +20,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractClientPlayerEntity extends PlayerEntity implements ClientPlayerLikeEntity {
 	private PlayerListEntry playerListEntry;
 	private boolean deadmau5;

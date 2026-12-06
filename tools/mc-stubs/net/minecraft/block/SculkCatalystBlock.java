@@ -15,8 +15,6 @@ import net.minecraft.util.math.intprovider.ConstantIntProvider;
 import net.minecraft.util.math.intprovider.IntProvider;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SculkCatalystBlock extends BlockWithEntity {
 	public static MapCodec<SculkCatalystBlock> CODEC;
 	public static BooleanProperty BLOOM;

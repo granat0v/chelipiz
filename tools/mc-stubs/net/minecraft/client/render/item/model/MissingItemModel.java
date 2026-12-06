@@ -13,7 +13,6 @@ import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.HeldItemContext;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Supplier;
 

@@ -12,7 +12,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.WorldChunk;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class BiomeDebugHudEntry implements DebugHudEntry {

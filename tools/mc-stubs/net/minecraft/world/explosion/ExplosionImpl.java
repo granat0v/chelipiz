@@ -29,7 +29,6 @@ import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;

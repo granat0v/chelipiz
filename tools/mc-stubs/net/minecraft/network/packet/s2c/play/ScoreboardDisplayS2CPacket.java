@@ -8,7 +8,6 @@ import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.scoreboard.ScoreboardObjective;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public class ScoreboardDisplayS2CPacket implements Packet<ClientPlayPacketListener> {

@@ -7,7 +7,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteOrder;
 import java.util.stream.Collectors;

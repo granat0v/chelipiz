@@ -5,7 +5,6 @@ import com.mojang.blaze3d.opengl.GlConst;
 import com.mojang.blaze3d.opengl.GlStateManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.*;
 import java.nio.ByteBuffer;
 import java.util.Set;

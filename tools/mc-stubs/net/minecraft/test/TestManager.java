@@ -3,7 +3,6 @@ package net.minecraft.test;
 import com.google.common.collect.Lists;
 import com.mojang.logging.LogUtils;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Collection;
 

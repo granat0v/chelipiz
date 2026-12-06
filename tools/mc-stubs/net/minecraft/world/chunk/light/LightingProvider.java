@@ -7,8 +7,6 @@ import net.minecraft.world.HeightLimitView;
 import net.minecraft.world.LightType;
 import net.minecraft.world.chunk.ChunkNibbleArray;
 import net.minecraft.world.chunk.ChunkProvider;
-import org.jspecify.annotations.Nullable;
-
 public class LightingProvider implements LightingView {
 	public static int MAX_LIGHT_LEVEL;
 	public static LightingProvider DEFAULT;

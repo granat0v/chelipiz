@@ -9,8 +9,6 @@ import net.minecraft.client.util.NarratorManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Urls;
-import org.jspecify.annotations.Nullable;
-
 public class RealmsParentalConsentScreen extends RealmsScreen {
 	private static Text PRIVACY_INFO_TEXT;
 	private static int CONTENT_WIDTH;

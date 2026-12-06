@@ -11,7 +11,6 @@ import net.minecraft.stat.Stats;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Predicate;
 

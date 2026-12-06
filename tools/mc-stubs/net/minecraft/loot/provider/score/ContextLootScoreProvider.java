@@ -6,7 +6,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.loot.context.LootContext;
 import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.util.context.ContextParameter;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public record ContextLootScoreProvider(LootContext.EntityReference target) implements LootScoreProvider {

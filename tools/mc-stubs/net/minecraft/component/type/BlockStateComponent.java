@@ -17,7 +17,6 @@ import net.minecraft.state.property.Property;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Consumer;

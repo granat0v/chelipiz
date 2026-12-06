@@ -16,7 +16,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.raid.Raid;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class CelebrateRaidWinTask extends MultiTickTask<VillagerEntity> {

@@ -15,7 +15,6 @@ import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 import net.minecraft.client.realms.util.UploadTokenCache;
 import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.URI;
 import java.net.URISyntaxException;

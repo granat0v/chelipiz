@@ -1,7 +1,7 @@
 package net.minecraft.world;
 
 import com.google.common.annotations.VisibleForTesting;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntStack;
 import net.minecraft.block.Block;

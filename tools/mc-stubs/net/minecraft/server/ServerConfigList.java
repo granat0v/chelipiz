@@ -8,7 +8,6 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.server.dedicated.management.listener.ManagementListener;
 import net.minecraft.util.JsonHelper;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;

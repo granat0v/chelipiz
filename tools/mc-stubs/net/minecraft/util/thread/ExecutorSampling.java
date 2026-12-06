@@ -1,7 +1,6 @@
 package net.minecraft.util.thread;
 
 import net.minecraft.util.profiler.Sampler;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;

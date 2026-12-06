@@ -11,8 +11,6 @@ import net.minecraft.structure.rule.blockentity.PassthroughRuleBlockEntityModifi
 import net.minecraft.structure.rule.blockentity.RuleBlockEntityModifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
-
 public class StructureProcessorRule {
 	public static PassthroughRuleBlockEntityModifier DEFAULT_BLOCK_ENTITY_MODIFIER;
 	public static Codec<StructureProcessorRule> CODEC;

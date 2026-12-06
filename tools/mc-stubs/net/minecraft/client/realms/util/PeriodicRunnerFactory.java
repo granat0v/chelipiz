@@ -6,7 +6,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.util.Backoff;
 import net.minecraft.util.TimeSupplier;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.time.Duration;
 import java.util.ArrayList;

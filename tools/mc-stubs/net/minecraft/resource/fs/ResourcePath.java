@@ -3,7 +3,6 @@ package net.minecraft.resource.fs;
 import com.google.common.base.Joiner;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableList.Builder;
-import org.jspecify.annotations.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;

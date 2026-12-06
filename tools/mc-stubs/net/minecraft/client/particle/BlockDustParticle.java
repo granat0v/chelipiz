@@ -11,8 +11,6 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
-
 public class BlockDustParticle extends BillboardParticle {
 	private static float BASE_COLOR;
 	private static float UV_GRID_SIZE;

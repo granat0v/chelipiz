@@ -16,8 +16,6 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
-
 public class StructureBlock extends BlockWithEntity implements OperatorBlock {
 	public static MapCodec<StructureBlock> CODEC;
 	public static EnumProperty<StructureBlockMode> MODE;

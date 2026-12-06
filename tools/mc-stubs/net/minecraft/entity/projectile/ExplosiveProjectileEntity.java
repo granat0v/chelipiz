@@ -14,8 +14,6 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class ExplosiveProjectileEntity extends ProjectileEntity {
 	public static double DEFAULT_ACCELERATION_POWER;
 	public static double DEFLECTION_POWER_FACTOR;

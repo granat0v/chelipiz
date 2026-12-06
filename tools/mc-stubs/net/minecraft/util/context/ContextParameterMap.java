@@ -1,8 +1,6 @@
 package net.minecraft.util.context;
 
 import com.google.common.collect.Sets;
-import org.jetbrains.annotations.Contract;
-import org.jspecify.annotations.Nullable;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;

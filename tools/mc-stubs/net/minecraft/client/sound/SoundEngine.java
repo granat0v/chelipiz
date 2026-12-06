@@ -6,7 +6,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.openal.*;
 import org.lwjgl.system.MemoryStack;
 import org.slf4j.Logger;

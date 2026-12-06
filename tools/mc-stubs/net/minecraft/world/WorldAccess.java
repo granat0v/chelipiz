@@ -20,8 +20,6 @@ import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.tick.OrderedTick;
 import net.minecraft.world.tick.ScheduledTickView;
 import net.minecraft.world.tick.TickPriority;
-import org.jspecify.annotations.Nullable;
-
 public interface WorldAccess extends RegistryWorldView, WorldView, ScheduledTickView {
 	long getTickOrder();
 	default <T>OrderedTick<T> createOrderedTick(BlockPos pos, T type, int delay, TickPriority priority) { throw new UnsupportedOperationException(); }

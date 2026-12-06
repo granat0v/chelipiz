@@ -7,8 +7,6 @@ import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.screen.NamedScreenHandlerFactory;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class BlockWithEntity extends Block implements BlockEntityProvider {
 	public BlockWithEntity(AbstractBlock.Settings settings) { throw new UnsupportedOperationException(); }
 	protected abstract MapCodec<? extends BlockWithEntity> getCodec();

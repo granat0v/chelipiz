@@ -1,6 +1,4 @@
 package net.minecraft.resource.fs;
-
-import org.jspecify.annotations.Nullable;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 

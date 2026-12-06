@@ -32,7 +32,6 @@ import net.minecraft.world.level.storage.LevelStorage;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.storage.NbtScannable;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.nio.file.Path;

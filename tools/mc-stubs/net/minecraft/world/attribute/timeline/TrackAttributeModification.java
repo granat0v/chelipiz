@@ -3,7 +3,6 @@ package net.minecraft.world.attribute.timeline;
 import net.minecraft.util.math.Interpolator;
 import net.minecraft.world.attribute.EnvironmentAttributeFunction;
 import net.minecraft.world.attribute.EnvironmentAttributeModifier;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.function.LongSupplier;
 

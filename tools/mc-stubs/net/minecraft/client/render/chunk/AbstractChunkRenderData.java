@@ -5,7 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.client.render.BlockRenderLayer;
 import net.minecraft.util.math.Direction;
-import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 import java.util.List;
 

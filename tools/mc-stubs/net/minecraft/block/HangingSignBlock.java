@@ -29,7 +29,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;

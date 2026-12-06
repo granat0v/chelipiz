@@ -16,7 +16,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 
 public class DebugStickItem extends Item {

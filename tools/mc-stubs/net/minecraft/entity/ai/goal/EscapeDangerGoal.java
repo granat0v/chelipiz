@@ -10,7 +10,6 @@ import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.BlockView;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.function.Function;
 

@@ -2,8 +2,6 @@ package net.minecraft.network.message;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import org.jspecify.annotations.Nullable;
-
 public class AcknowledgmentValidator {
 	private int size;
 	private ObjectList<AcknowledgedMessage> messages;

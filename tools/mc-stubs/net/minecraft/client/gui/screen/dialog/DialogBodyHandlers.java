@@ -15,7 +15,6 @@ import net.minecraft.dialog.body.PlainMessageDialogBody;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.ClickEvent;
 import net.minecraft.text.Style;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.HashMap;
 import java.util.Map;

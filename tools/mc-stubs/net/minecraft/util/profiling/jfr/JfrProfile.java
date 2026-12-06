@@ -1,9 +1,8 @@
 package net.minecraft.util.profiling.jfr;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.util.profiling.jfr.sample.*;
 import net.minecraft.world.chunk.ChunkStatus;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;

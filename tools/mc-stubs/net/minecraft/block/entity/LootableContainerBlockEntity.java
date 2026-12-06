@@ -14,8 +14,6 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
-
 public abstract class LootableContainerBlockEntity extends LockableContainerBlockEntity implements LootableInventory {
 	protected RegistryKey<LootTable> lootTable;
 	protected long lootTableSeed;

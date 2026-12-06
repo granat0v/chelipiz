@@ -2,7 +2,6 @@ package net.minecraft.server.dedicated.gui;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.TimeHelper;
-import org.jspecify.annotations.Nullable;
 import javax.swing.*;
 import java.awt.*;
 import java.text.DecimalFormat;

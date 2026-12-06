@@ -3,7 +3,6 @@ package net.minecraft.entity.ai.goal;
 import net.minecraft.entity.ai.NoPenaltyTargeting;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class WanderAroundGoal extends Goal {

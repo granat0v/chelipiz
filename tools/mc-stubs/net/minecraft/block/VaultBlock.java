@@ -23,8 +23,6 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class VaultBlock extends BlockWithEntity {
 	public static MapCodec<VaultBlock> CODEC;
 	public static Property<VaultState> VAULT_STATE;

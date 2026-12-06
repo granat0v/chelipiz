@@ -23,7 +23,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
 import net.minecraft.world.tick.TickPriority;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class ComparatorBlock extends AbstractRedstoneGateBlock implements BlockEntityProvider {

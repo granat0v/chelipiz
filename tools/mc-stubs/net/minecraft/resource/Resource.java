@@ -2,7 +2,6 @@ package net.minecraft.resource;
 
 import net.minecraft.registry.VersionedIdentifier;
 import net.minecraft.resource.metadata.ResourceMetadata;
-import org.jspecify.annotations.Nullable;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;

@@ -2,8 +2,6 @@ package net.minecraft.block;
 
 import com.google.common.base.Preconditions;
 import net.minecraft.util.math.ColorHelper;
-import org.jspecify.annotations.Nullable;
-
 public class MapColor {
 	private static MapColor[] COLORS;
 	public static MapColor CLEAR;

@@ -12,7 +12,6 @@ import net.minecraft.client.realms.gui.screen.RealmsGenericErrorScreen;
 import net.minecraft.client.realms.gui.screen.RealmsParentalConsentScreen;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;

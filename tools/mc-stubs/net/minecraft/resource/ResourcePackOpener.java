@@ -2,7 +2,6 @@ package net.minecraft.resource;
 
 import net.minecraft.util.path.SymlinkEntry;
 import net.minecraft.util.path.SymlinkFinder;
-import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;

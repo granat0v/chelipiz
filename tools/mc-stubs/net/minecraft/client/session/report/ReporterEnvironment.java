@@ -8,7 +8,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.realms.dto.RealmsServer;
-import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 
 public record ReporterEnvironment(String clientVersion, ReporterEnvironment.Server server) {

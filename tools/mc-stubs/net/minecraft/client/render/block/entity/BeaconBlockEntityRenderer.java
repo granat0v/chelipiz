@@ -19,8 +19,6 @@ import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class BeaconBlockEntityRenderer<T> implements BlockEntityRenderer<T, BeaconBlockEntityRenderState> {
 	public static Identifier BEAM_TEXTURE;
 	public static int MAX_BEAM_HEIGHT;

@@ -3,7 +3,6 @@ package net.minecraft.resource;
 import com.google.common.collect.Lists;
 import net.minecraft.resource.metadata.ResourceMetadataSerializer;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;

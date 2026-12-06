@@ -11,8 +11,6 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.texture.TextureSetup;
 import org.joml.Matrix3x2fc;
 import org.joml.Matrix4f;
-import org.jspecify.annotations.Nullable;
-
 public record GlyphGuiElementRenderState(Matrix3x2fc pose, TextDrawable renderable, ScreenRect scissorArea) implements SimpleGuiElementRenderState {
 	public void setupVertices(VertexConsumer vertices) { throw new UnsupportedOperationException(); }
 	public RenderPipeline pipeline() { throw new UnsupportedOperationException(); }

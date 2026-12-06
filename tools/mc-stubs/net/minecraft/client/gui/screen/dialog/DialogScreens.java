@@ -5,7 +5,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.dialog.type.*;
-import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 

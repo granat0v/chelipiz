@@ -11,7 +11,6 @@ import net.minecraft.recipe.display.SlotDisplay;
 import net.minecraft.recipe.display.SmithingRecipeDisplay;
 import net.minecraft.recipe.input.SmithingRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 

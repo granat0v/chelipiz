@@ -7,7 +7,6 @@ import net.minecraft.util.function.LazyIterationConsumer;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.PrimitiveIterator.OfLong;
 import java.util.Spliterators;

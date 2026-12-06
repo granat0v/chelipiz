@@ -19,8 +19,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class GlowSquidEntity extends SquidEntity {
 	private static TrackedData<Integer> DARK_TICKS_REMAINING;
 	private static int DEFAULT_DARK_TICKS_REMAINING;

@@ -25,7 +25,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationPropertyHelper;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.function.Function;
 

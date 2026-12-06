@@ -15,8 +15,6 @@ import net.minecraft.world.EmptyBlockRenderView;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.biome.ColorResolver;
 import net.minecraft.world.chunk.light.LightingProvider;
-import org.jspecify.annotations.Nullable;
-
 public class MovingBlockRenderState implements BlockRenderView, FabricRenderState {
 	public BlockPos fallingBlockPos;
 	public BlockPos entityBlockPos;

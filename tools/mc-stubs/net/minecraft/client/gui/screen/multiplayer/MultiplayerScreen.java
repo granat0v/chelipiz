@@ -15,7 +15,6 @@ import net.minecraft.client.option.ServerList;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.List;
 

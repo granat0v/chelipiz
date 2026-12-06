@@ -3,7 +3,6 @@ package net.minecraft.util.collection;
 import com.google.common.base.Predicates;
 import com.google.common.collect.Iterators;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 import java.util.Iterator;
 

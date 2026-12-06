@@ -11,7 +11,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.light.LightingProvider;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class LightLevelsDebugHudEntry implements DebugHudEntry {

@@ -15,7 +15,6 @@ import net.minecraft.recipe.display.SlotDisplay;
 import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class ShapelessRecipe implements CraftingRecipe {

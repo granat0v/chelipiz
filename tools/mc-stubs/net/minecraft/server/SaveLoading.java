@@ -1,6 +1,6 @@
 package net.minecraft.server;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.logging.LogUtils;
 import net.minecraft.command.permission.PermissionPredicate;
 import net.minecraft.registry.*;

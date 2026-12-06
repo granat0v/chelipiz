@@ -4,8 +4,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
-
 public interface ModifiableWorld {
 	boolean setBlockState(BlockPos pos, BlockState state, int flags, int maxUpdateDepth);
 	default boolean setBlockState(BlockPos pos, BlockState state, int flags) { throw new UnsupportedOperationException(); }

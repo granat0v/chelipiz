@@ -31,7 +31,6 @@ import net.minecraft.world.gen.noise.NoiseConfig;
 import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.storage.NbtScannable;
 import net.minecraft.world.storage.VersionedChunkStorage;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.HashMap;
 import java.util.Map;

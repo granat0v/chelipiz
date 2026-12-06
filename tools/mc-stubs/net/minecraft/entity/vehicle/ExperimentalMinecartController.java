@@ -1,6 +1,6 @@
 package net.minecraft.entity.vehicle;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.block.AbstractRailBlock;
 import net.minecraft.block.BlockState;
@@ -18,7 +18,6 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.*;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.LinkedList;
 import java.util.List;
 

@@ -12,8 +12,6 @@ import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import org.jspecify.annotations.Nullable;
-
 public record ChargeTypeProperty() implements SelectProperty<CrossbowItem.ChargeType> {
 	public static Codec<CrossbowItem.ChargeType> VALUE_CODEC;
 	public static SelectProperty.Type<ChargeTypeProperty, CrossbowItem.ChargeType> TYPE;

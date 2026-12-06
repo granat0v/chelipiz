@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import net.minecraft.util.TypeFilter;
 import net.minecraft.util.function.LazyIterationConsumer;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Map;
 import java.util.UUID;

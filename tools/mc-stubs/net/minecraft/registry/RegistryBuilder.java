@@ -10,7 +10,6 @@ import net.minecraft.registry.entry.RegistryEntryOwner;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.Identifier;
 import org.apache.commons.lang3.mutable.MutableObject;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.function.Supplier;

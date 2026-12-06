@@ -1,8 +1,6 @@
 package net.minecraft.world.attribute;
 
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public interface EnvironmentAttributeFunction<Value> {
 	interface Constant<Value> extends EnvironmentAttributeFunction<Value> {
 		Value applyConstant(Value value);

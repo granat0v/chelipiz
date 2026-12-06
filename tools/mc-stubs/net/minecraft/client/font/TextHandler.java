@@ -7,7 +7,6 @@ import net.minecraft.client.util.TextCollector;
 import net.minecraft.text.*;
 import org.apache.commons.lang3.mutable.MutableFloat;
 import org.apache.commons.lang3.mutable.MutableInt;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.ListIterator;
 import java.util.Optional;

@@ -32,7 +32,6 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.function.Function;
 

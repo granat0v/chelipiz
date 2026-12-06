@@ -1,7 +1,6 @@
 package net.minecraft.nbt.scanner;
 
 import net.minecraft.nbt.*;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayDeque;
 import java.util.Deque;
 

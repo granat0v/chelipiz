@@ -23,8 +23,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class LeashKnotEntity extends BlockAttachedEntity {
 	public static double KNOT_Y_OFFSET;
 	public LeashKnotEntity(EntityType<? extends LeashKnotEntity> entityType, World world) { throw new UnsupportedOperationException(); }

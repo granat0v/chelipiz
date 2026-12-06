@@ -27,7 +27,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.List;
 import java.util.Objects;

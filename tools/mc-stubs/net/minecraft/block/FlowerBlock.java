@@ -10,7 +10,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class FlowerBlock extends PlantBlock implements SuspiciousStewIngredient {

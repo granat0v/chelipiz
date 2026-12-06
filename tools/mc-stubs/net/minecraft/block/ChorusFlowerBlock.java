@@ -19,8 +19,6 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldEvents;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class ChorusFlowerBlock extends Block {
 	public static MapCodec<ChorusFlowerBlock> CODEC;
 	public static int MAX_AGE;

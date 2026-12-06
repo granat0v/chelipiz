@@ -6,8 +6,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
-import org.jspecify.annotations.Nullable;
-
 public interface TintSource {
 	int getTint(ItemStack stack, ClientWorld world, LivingEntity user);
 	MapCodec<? extends TintSource> getCodec();

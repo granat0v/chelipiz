@@ -6,8 +6,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Formatting;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
-import org.jspecify.annotations.Nullable;
-
 public class GpuUtilizationDebugHudEntry implements DebugHudEntry {
 	private static double GPU_OVERLOAD_THRESHOLD;
 	public void render(DebugHudLines lines, World world, WorldChunk clientChunk, WorldChunk chunk) { throw new UnsupportedOperationException(); }

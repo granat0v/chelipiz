@@ -13,7 +13,6 @@ import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.Schema1451v6;
 import net.minecraft.util.Util;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;

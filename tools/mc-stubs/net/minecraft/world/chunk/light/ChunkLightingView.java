@@ -4,8 +4,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.chunk.ChunkNibbleArray;
-import org.jspecify.annotations.Nullable;
-
 public interface ChunkLightingView extends LightingView {
 	ChunkNibbleArray getLightSection(ChunkSectionPos pos);
 	int getLightLevel(BlockPos pos);

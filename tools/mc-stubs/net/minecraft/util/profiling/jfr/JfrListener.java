@@ -3,7 +3,6 @@ package net.minecraft.util.profiling.jfr;
 import com.mojang.logging.LogUtils;
 import net.minecraft.Bootstrap;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.nio.file.Files;
 import java.nio.file.Path;

@@ -8,8 +8,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.command.ReturnValueConsumer;
 import net.minecraft.command.permission.PermissionSource;
 import net.minecraft.server.function.Tracer;
-import org.jspecify.annotations.Nullable;
-
 public interface AbstractServerCommandSource<T> extends PermissionSource {
 	T withReturnValueConsumer(ReturnValueConsumer returnValueConsumer);
 	ReturnValueConsumer getReturnValueConsumer();

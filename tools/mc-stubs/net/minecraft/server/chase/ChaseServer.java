@@ -6,7 +6,6 @@ import net.minecraft.server.command.ChaseCommand;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Util;
 import org.apache.commons.io.IOUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.OutputStream;

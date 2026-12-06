@@ -17,7 +17,6 @@ import net.minecraft.world.gen.WorldPresets;
 import net.minecraft.world.level.LevelInfo;
 import net.minecraft.world.level.storage.LevelSummary;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.util.function.Consumer;

@@ -2,8 +2,6 @@ package net.minecraft.client.gui;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractParentElement implements ParentElement {
 	private Element focused;
 	private boolean dragging;

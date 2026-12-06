@@ -8,7 +8,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.report.UsernameReportScreen;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.UUID;
 

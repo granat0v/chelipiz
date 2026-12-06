@@ -13,7 +13,6 @@ import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.client.session.report.log.ChatLog;
 import net.minecraft.client.session.report.log.ReceivedMessage;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class SocialInteractionsPlayerListWidget extends ElementListWidget<SocialInteractionsPlayerListEntry> {

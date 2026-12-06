@@ -11,8 +11,6 @@ import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import org.jspecify.annotations.Nullable;
-
 public record ContextEntityTypeProperty() implements SelectProperty<RegistryKey<EntityType<?>>> {
 	public static Codec<RegistryKey<EntityType<?>>> VALUE_CODEC;
 	public static SelectProperty.Type<ContextEntityTypeProperty, RegistryKey<EntityType<?>>> TYPE;

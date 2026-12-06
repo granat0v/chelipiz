@@ -16,8 +16,6 @@ import net.minecraft.client.texture.SpriteHolder;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class LecternBlockEntityRenderer implements BlockEntityRenderer<LecternBlockEntity, LecternBlockEntityRenderState> {
 	private SpriteHolder spriteHolder;
 	private BookModel book;

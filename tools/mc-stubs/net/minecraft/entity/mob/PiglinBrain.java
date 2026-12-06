@@ -2,7 +2,7 @@ package net.minecraft.entity.mob;
 
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.component.type.AttributeModifierSlot;
 import net.minecraft.entity.*;
 import net.minecraft.entity.ai.FuzzyTargeting;

@@ -14,7 +14,6 @@ import net.minecraft.scoreboard.ScoreboardObjective;
 import net.minecraft.scoreboard.number.StyledNumberFormat;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.command.ServerCommandSource;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 

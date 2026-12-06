@@ -8,8 +8,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.render.block.entity.SignBlockEntityRenderer;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
-
 public class SignEditScreen extends AbstractSignEditScreen {
 	public static float BACKGROUND_SCALE;
 	public static float TEXT_SCALE_MULTIPLIER;

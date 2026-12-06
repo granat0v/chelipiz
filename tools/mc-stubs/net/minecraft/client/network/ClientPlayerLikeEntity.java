@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.entity.passive.ParrotEntity;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public interface ClientPlayerLikeEntity {
 	ClientPlayerLikeState getState();
 	SkinTextures getSkin();

@@ -13,8 +13,6 @@ import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.explosion.Explosion;
-import org.jspecify.annotations.Nullable;
-
 public class DamageSources {
 	public Registry<DamageType> registry;
 	private DamageSource inFire;

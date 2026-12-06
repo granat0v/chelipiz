@@ -2,7 +2,7 @@ package net.minecraft.client.gui.screen.world;
 
 import com.google.common.collect.ImmutableList;
 import com.google.gson.JsonElement;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
@@ -66,7 +66,6 @@ import net.minecraft.world.level.storage.LevelStorage;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.rule.ServerGameRules;
 import org.apache.commons.lang3.mutable.MutableObject;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.UncheckedIOException;

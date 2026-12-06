@@ -7,8 +7,6 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Position;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class ArrowItem extends Item implements ProjectileItem {
 	public ArrowItem(Item.Settings settings) { throw new UnsupportedOperationException(); }
 	public PersistentProjectileEntity createArrow(World world, ItemStack stack, LivingEntity shooter, ItemStack shotFrom) { throw new UnsupportedOperationException(); }

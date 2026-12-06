@@ -63,7 +63,6 @@ import net.minecraft.world.debug.DebugTrackable;
 import net.minecraft.world.debug.data.BeeDebugData;
 import net.minecraft.world.poi.PointOfInterest;
 import net.minecraft.world.poi.PointOfInterestStorage;
-import org.jspecify.annotations.Nullable;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;

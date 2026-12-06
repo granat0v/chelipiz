@@ -18,8 +18,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class SeagrassBlock extends PlantBlock implements Fertilizable, FluidFillable {
 	public static MapCodec<SeagrassBlock> CODEC;
 	private static VoxelShape SHAPE;

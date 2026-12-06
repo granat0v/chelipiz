@@ -42,8 +42,6 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class CamelEntity extends AbstractHorseEntity {
 	public static float BABY_SCALE;
 	public static int DASH_COOLDOWN_TICKS;

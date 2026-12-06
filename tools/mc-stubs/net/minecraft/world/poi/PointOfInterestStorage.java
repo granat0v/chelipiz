@@ -1,7 +1,7 @@
 package net.minecraft.world.poi;
 
 import com.mojang.datafixers.DataFixer;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import it.unimi.dsi.fastutil.longs.Long2ByteMap;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -28,7 +28,6 @@ import net.minecraft.world.debug.data.PoiDebugData;
 import net.minecraft.world.storage.SerializingRegionBasedStorage;
 import net.minecraft.world.storage.StorageKey;
 import net.minecraft.world.storage.VersionedChunkStorage;
-import org.jspecify.annotations.Nullable;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;

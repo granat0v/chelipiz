@@ -10,8 +10,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class DamageSource {
 	private RegistryEntry<DamageType> type;
 	private Entity attacker;

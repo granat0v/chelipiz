@@ -22,7 +22,6 @@ import net.minecraft.util.ApiServices;
 import net.minecraft.util.AssetInfo;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.nio.file.Path;
 import java.time.Duration;

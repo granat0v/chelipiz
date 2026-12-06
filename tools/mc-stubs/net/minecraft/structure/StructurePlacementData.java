@@ -9,7 +9,6 @@ import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 import java.util.List;
 

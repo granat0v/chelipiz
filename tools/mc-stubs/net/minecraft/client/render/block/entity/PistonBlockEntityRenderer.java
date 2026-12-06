@@ -19,8 +19,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
-import org.jspecify.annotations.Nullable;
-
 public class PistonBlockEntityRenderer implements BlockEntityRenderer<PistonBlockEntity, PistonBlockEntityRenderState> {
 	public PistonBlockEntityRenderState createRenderState() { throw new UnsupportedOperationException(); }
 	public void updateRenderState(PistonBlockEntity pistonBlockEntity, PistonBlockEntityRenderState pistonBlockEntityRenderState, float f, Vec3d vec3d, ModelCommandRenderer.CrumblingOverlayCommand crumblingOverlayCommand) { throw new UnsupportedOperationException(); }

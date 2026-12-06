@@ -15,7 +15,6 @@ import net.minecraft.resource.ResourcePackManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.world.Difficulty;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public class OptionsScreen extends Screen {

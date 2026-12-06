@@ -19,7 +19,6 @@ import net.minecraft.server.dedicated.management.network.BearerAuthenticationHan
 import net.minecraft.server.dedicated.management.network.JsonElementToWebSocketFrameEncoder;
 import net.minecraft.server.dedicated.management.network.ManagementConnectionHandler;
 import net.minecraft.server.dedicated.management.network.WebSocketFrameToJsonElementDecoder;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.InetSocketAddress;
 import java.util.Set;

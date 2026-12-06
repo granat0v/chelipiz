@@ -11,7 +11,6 @@ import net.minecraft.util.logging.LogWriter;
 import net.minecraft.util.path.CacheFiles;
 import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.thread.SimpleConsecutiveExecutor;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.net.Proxy;

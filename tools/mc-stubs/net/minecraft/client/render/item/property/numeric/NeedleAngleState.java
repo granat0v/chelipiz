@@ -6,8 +6,6 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
-
 public abstract class NeedleAngleState {
 	private boolean wobble;
 	public NeedleAngleState(boolean wobble) { throw new UnsupportedOperationException(); }

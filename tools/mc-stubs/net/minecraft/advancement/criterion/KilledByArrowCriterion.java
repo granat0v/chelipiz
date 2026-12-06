@@ -16,7 +16,6 @@ import net.minecraft.predicate.entity.LootContextPredicateValidator;
 import net.minecraft.predicate.item.ItemPredicate;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.server.network.ServerPlayerEntity;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class KilledByArrowCriterion extends AbstractCriterion<KilledByArrowCriterion.Conditions> {

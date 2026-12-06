@@ -9,7 +9,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 

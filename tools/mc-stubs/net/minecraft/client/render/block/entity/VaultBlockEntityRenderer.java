@@ -18,8 +18,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
-
 public class VaultBlockEntityRenderer implements BlockEntityRenderer<VaultBlockEntity, VaultBlockEntityRenderState> {
 	private ItemModelManager itemModelManager;
 	private Random random;

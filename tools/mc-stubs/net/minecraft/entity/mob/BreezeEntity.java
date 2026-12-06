@@ -26,7 +26,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.debug.DebugSubscriptionTypes;
 import net.minecraft.world.debug.DebugTrackable;
 import net.minecraft.world.debug.data.BreezeDebugData;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class BreezeEntity extends HostileEntity {

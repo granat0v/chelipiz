@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.toast.TutorialToast;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public class OpenInventoryTutorialStepHandler implements TutorialStepHandler {
 	private static int DELAY;
 	private static Text TITLE;

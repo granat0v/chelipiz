@@ -13,8 +13,6 @@ import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.event.PositionSource;
 import net.minecraft.world.event.Vibrations;
 import net.minecraft.world.event.listener.GameEventListener;
-import org.jspecify.annotations.Nullable;
-
 public class SculkSensorBlockEntity extends BlockEntity implements GameEventListener.Holder<Vibrations.VibrationListener>, Vibrations {
 	private Vibrations.ListenerData listenerData;
 	private Vibrations.VibrationListener listener;

@@ -19,8 +19,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.debug.DebugDataStore;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
 import net.minecraft.world.debug.gizmo.TextGizmo;
-import org.jspecify.annotations.Nullable;
-
 public class EntityHitboxDebugRenderer implements DebugRenderer.Renderer {
 	public MinecraftClient client;
 	public EntityHitboxDebugRenderer(MinecraftClient client) { throw new UnsupportedOperationException(); }

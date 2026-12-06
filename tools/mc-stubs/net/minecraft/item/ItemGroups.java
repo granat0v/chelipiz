@@ -1,6 +1,6 @@
 package net.minecraft.item;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.LightBlock;
 import net.minecraft.block.SuspiciousStewIngredient;
@@ -26,7 +26,6 @@ import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.village.raid.Raid;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;

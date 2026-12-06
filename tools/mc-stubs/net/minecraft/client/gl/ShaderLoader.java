@@ -26,7 +26,6 @@ import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.path.PathUtil;
 import net.minecraft.util.profiler.Profiler;
 import org.apache.commons.io.IOUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.Reader;

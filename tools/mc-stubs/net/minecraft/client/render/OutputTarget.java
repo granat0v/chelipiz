@@ -4,7 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public class OutputTarget {

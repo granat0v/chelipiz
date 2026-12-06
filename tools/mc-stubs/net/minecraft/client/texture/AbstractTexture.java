@@ -8,8 +8,6 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.GpuSampler;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractTexture implements AutoCloseable {
 	protected GpuTexture glTexture;
 	protected GpuTextureView glTextureView;

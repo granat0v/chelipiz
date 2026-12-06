@@ -1,8 +1,6 @@
 package net.minecraft.util.packrat;
 
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
-
 public abstract class ParsingStateImpl<S> implements ParsingState<S> {
 	private ParsingStateImpl.MemoizedData[] memoStack;
 	private ParseErrorList<S> errors;

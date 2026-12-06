@@ -13,8 +13,6 @@ import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.text.Text;
 import net.minecraft.util.NetworkUtils;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
-
 public class OpenToLanScreen extends Screen {
 	private static int MIN_PORT;
 	private static int MAX_PORT;

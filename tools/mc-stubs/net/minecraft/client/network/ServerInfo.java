@@ -11,7 +11,6 @@ import net.minecraft.server.ServerMetadata;
 import net.minecraft.text.Text;
 import net.minecraft.util.PngMetadata;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.util.Collections;

@@ -37,7 +37,6 @@ import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.function.Supplier;
 

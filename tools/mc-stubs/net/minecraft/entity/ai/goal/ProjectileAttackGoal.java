@@ -4,7 +4,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.RangedAttackMob;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class ProjectileAttackGoal extends Goal {

@@ -1,6 +1,4 @@
 package net.minecraft.resource.fs;
-
-import org.jspecify.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.FileStore;
 import java.nio.file.attribute.BasicFileAttributeView;

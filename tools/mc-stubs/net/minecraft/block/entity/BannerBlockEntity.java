@@ -18,8 +18,6 @@ import net.minecraft.text.TextCodecs;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Nameable;
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
-
 public class BannerBlockEntity extends BlockEntity implements Nameable {
 	public static int MAX_PATTERN_COUNT;
 	private static String PATTERNS_KEY;

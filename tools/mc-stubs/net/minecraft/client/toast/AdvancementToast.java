@@ -14,7 +14,6 @@ import net.minecraft.text.OrderedText;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 

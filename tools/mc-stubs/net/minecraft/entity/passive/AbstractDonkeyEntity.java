@@ -21,8 +21,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractDonkeyEntity extends AbstractHorseEntity {
 	private static int CHEST_SLOT_ID;
 	private static int INVENTORY_COLUMNS_WITH_CHEST;

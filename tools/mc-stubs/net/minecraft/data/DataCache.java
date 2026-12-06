@@ -7,7 +7,6 @@ import com.google.common.hash.Hashing;
 import com.mojang.logging.LogUtils;
 import net.minecraft.GameVersion;
 import org.apache.commons.lang3.mutable.MutableInt;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;

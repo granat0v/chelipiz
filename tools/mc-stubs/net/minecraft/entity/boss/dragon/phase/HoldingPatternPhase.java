@@ -12,8 +12,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.gen.feature.EndPortalFeature;
-import org.jspecify.annotations.Nullable;
-
 public class HoldingPatternPhase extends AbstractPhase {
 	private static TargetPredicate PLAYERS_IN_RANGE_PREDICATE;
 	private static double MIN_PATH_DIST_SQ;

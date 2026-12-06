@@ -9,8 +9,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
-
 public class RedstoneLampBlock extends Block {
 	public static MapCodec<RedstoneLampBlock> CODEC;
 	public static BooleanProperty LIT;

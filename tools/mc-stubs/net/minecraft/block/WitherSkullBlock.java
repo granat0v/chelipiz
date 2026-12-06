@@ -19,8 +19,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class WitherSkullBlock extends SkullBlock {
 	public static MapCodec<WitherSkullBlock> CODEC;
 	private static BlockPattern witherBossPattern;

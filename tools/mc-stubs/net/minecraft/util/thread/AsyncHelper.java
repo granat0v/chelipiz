@@ -2,7 +2,6 @@ package net.minecraft.util.thread;
 
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;

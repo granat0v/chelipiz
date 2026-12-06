@@ -3,7 +3,6 @@ package net.minecraft.server.dedicated;
 import com.google.common.base.MoreObjects;
 import com.mojang.logging.LogUtils;
 import net.minecraft.registry.DynamicRegistryManager;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.*;
 import java.nio.charset.CharacterCodingException;

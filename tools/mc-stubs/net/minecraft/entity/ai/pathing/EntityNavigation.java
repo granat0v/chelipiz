@@ -19,7 +19,6 @@ import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.ChunkCache;
 import net.minecraft.world.debug.DebugSubscriptionTypes;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;

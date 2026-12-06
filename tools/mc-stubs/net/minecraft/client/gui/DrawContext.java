@@ -49,7 +49,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.profiler.ProfilerTiming;
 import net.minecraft.world.World;
 import org.joml.*;
-import org.jspecify.annotations.Nullable;
 import java.lang.Math;
 import java.util.*;
 import java.util.function.Consumer;
@@ -199,4 +198,6 @@ public class DrawContext {
 		public TextConsumerImpl() {}
 	}
 	public DrawContext() {}
+    public int drawText(net.minecraft.client.font.TextRenderer textRenderer, String text,
+            int x, int y, int color) { return 0; }
 }

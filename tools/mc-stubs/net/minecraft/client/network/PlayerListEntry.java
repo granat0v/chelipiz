@@ -11,7 +11,6 @@ import net.minecraft.network.message.MessageVerifier;
 import net.minecraft.scoreboard.Team;
 import net.minecraft.text.Text;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public class PlayerListEntry {

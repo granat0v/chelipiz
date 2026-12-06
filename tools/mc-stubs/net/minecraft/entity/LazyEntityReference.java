@@ -12,7 +12,6 @@ import net.minecraft.util.Uuids;
 import net.minecraft.world.World;
 import net.minecraft.world.entity.EntityQueriable;
 import net.minecraft.world.entity.UniquelyIdentifiable;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 

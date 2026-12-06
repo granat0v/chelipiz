@@ -5,7 +5,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.Property;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.function.Predicate;

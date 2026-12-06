@@ -9,7 +9,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Predicate;
 
 public class BlockPattern {

@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.microsoft.aad.msal4j.*;
 import com.microsoft.aad.msal4j.ConfidentialClientApplication.Builder;
 import net.minecraft.util.JsonHelper;
-import org.jspecify.annotations.Nullable;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;

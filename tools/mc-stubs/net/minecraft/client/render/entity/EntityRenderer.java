@@ -25,7 +25,6 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 
 public abstract class EntityRenderer<T, S> {

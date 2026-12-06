@@ -1,7 +1,7 @@
 package net.minecraft.data.advancement.vanilla;
 
 import com.google.common.collect.Sets;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.logging.LogUtils;
 import net.minecraft.advancement.*;
 import net.minecraft.advancement.criterion.*;

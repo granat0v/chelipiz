@@ -6,8 +6,6 @@ import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.client.render.model.json.Transformation;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.item.ItemDisplayContext;
-import org.jspecify.annotations.Nullable;
-
 public interface BakedSimpleModel extends SimpleModel {
 	public static final boolean DEFAULT_AMBIENT_OCCLUSION = false;
 	public static final UnbakedModel.GuiLight DEFAULT_GUI_LIGHT = null;

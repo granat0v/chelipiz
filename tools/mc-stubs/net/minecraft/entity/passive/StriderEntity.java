@@ -37,7 +37,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.*;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.*;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public class StriderEntity extends AnimalEntity implements ItemSteerable {

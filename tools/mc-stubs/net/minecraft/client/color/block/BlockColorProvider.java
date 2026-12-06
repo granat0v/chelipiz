@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.BlockRenderView;
-import org.jspecify.annotations.Nullable;
-
 public interface BlockColorProvider {
 	int getColor(BlockState state, BlockRenderView world, BlockPos pos, int tintIndex);
 }

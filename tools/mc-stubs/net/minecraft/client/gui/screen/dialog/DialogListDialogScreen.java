@@ -10,7 +10,6 @@ import net.minecraft.dialog.type.Dialog;
 import net.minecraft.dialog.type.DialogListDialog;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.ClickEvent;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.stream.Stream;
 

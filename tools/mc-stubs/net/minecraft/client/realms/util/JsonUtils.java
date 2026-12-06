@@ -5,8 +5,6 @@ import com.google.gson.JsonObject;
 import com.mojang.util.UndashedUuid;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jetbrains.annotations.Contract;
-import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.function.Function;

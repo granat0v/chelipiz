@@ -32,7 +32,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class CrafterBlock extends BlockWithEntity {

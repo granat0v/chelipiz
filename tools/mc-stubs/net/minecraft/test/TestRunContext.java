@@ -10,7 +10,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ChunkPos;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Collection;
 import java.util.List;

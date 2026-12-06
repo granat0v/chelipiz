@@ -7,7 +7,6 @@ import net.minecraft.network.encryption.SignatureUpdatable;
 import net.minecraft.util.Util;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
 import java.security.SignatureException;
 import java.util.UUID;
 

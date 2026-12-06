@@ -16,7 +16,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.Date;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;

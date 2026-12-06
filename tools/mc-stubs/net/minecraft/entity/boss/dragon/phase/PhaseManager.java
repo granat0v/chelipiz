@@ -2,7 +2,6 @@ package net.minecraft.entity.boss.dragon.phase;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Objects;
 

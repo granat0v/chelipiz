@@ -31,7 +31,6 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockLocating;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Supplier;
 

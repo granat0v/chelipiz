@@ -10,7 +10,6 @@ import net.minecraft.server.dedicated.management.network.ManagementConnectionId;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;

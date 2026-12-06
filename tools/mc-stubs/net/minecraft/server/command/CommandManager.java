@@ -48,7 +48,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.profiling.jfr.FlightProfiler;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.HashMap;
 import java.util.Map;

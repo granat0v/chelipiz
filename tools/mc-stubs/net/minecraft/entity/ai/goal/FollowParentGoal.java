@@ -1,7 +1,6 @@
 package net.minecraft.entity.ai.goal;
 
 import net.minecraft.entity.passive.AnimalEntity;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class FollowParentGoal extends Goal {

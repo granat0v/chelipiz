@@ -14,7 +14,6 @@ import it.unimi.dsi.fastutil.bytes.ByteList;
 import it.unimi.dsi.fastutil.chars.CharList;
 import net.minecraft.text.Text;
 import net.minecraft.util.packrat.*;
-import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.Map.Entry;

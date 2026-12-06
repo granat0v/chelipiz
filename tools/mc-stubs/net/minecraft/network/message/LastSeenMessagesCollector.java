@@ -2,7 +2,6 @@ package net.minecraft.network.message;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectList;
-import org.jspecify.annotations.Nullable;
 import java.util.BitSet;
 import java.util.Objects;
 

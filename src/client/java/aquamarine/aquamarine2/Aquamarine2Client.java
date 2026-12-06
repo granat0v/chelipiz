@@ -48,6 +48,7 @@ public final class Aquamarine2Client implements ClientModInitializer {
                 KeyBinding.Category.create(Identifier.of(NAME, "main"))));
 
         this.ready = true;
+        System.out.println("[aquamarine2] init OK - build v0.3 - custom-GL renderer");
     }
 
     public Config config() { return config; }
@@ -60,6 +61,7 @@ public final class Aquamarine2Client implements ClientModInitializer {
         MinecraftClient client = MinecraftClient.getInstance();
         while (guiKey.wasPressed()) {
             if (client.currentScreen == null) {
+                System.out.println("[aquamarine2] opening ClickGui (keybind poll)");
                 client.setScreen(new ClickGuiScreen());
             }
         }

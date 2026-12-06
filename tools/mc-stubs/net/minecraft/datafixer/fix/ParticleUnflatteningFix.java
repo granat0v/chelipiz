@@ -13,7 +13,6 @@ import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
 import net.minecraft.nbt.StringNbtReader;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.HashMap;
 import java.util.Map;

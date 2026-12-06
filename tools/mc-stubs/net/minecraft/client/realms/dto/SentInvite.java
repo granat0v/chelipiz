@@ -6,7 +6,6 @@ import com.mojang.util.UUIDTypeAdapter;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.RealmsSerializable;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public class SentInvite implements RealmsSerializable {

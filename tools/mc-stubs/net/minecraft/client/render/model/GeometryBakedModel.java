@@ -9,7 +9,6 @@ import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Direction;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.List;
 

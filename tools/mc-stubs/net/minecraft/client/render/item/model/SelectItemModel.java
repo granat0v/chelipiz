@@ -19,7 +19,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.ContextSwapper;
 import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 

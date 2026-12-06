@@ -15,7 +15,6 @@ import net.minecraft.recipe.book.RecipeCategory;
 import net.minecraft.registry.RegistryEntryLookup;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.tag.TagKey;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class ShapelessRecipeJsonBuilder implements CraftingRecipeJsonBuilder {

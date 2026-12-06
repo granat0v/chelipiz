@@ -14,7 +14,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Nullables;
 import net.minecraft.util.Urls;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public class AbuseReportReasonScreen extends Screen {

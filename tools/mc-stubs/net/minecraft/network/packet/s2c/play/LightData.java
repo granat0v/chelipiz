@@ -10,7 +10,6 @@ import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.LightType;
 import net.minecraft.world.chunk.ChunkNibbleArray;
 import net.minecraft.world.chunk.light.LightingProvider;
-import org.jspecify.annotations.Nullable;
 import java.util.BitSet;
 import java.util.List;
 

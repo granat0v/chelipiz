@@ -18,8 +18,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class PropaguleBlock extends SaplingBlock implements Waterloggable {
 	public static MapCodec<PropaguleBlock> CODEC;
 	public static IntProperty AGE;

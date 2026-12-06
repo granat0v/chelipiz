@@ -6,8 +6,6 @@ import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
-
 public interface SpawnLocationTypes {
 	public static final SpawnLocation UNRESTRICTED = null;
 	public static final SpawnLocation IN_WATER = null;

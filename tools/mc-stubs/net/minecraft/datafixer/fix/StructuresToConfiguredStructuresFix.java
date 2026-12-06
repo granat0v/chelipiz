@@ -10,7 +10,6 @@ import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Dynamic;
 import it.unimi.dsi.fastutil.objects.Object2IntArrayMap;
 import net.minecraft.datafixer.TypeReferences;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.*;
 import java.util.Map.Entry;

@@ -32,7 +32,6 @@ import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.tick.BasicTickScheduler;
 import net.minecraft.world.tick.ChunkTickScheduler;
 import net.minecraft.world.tick.SimpleTickScheduler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Collections;
 import java.util.EnumSet;

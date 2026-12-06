@@ -8,8 +8,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.HeldItemContext;
-import org.jspecify.annotations.Nullable;
-
 public class CrossbowPullProperty implements NumericProperty {
 	public static MapCodec<CrossbowPullProperty> CODEC;
 	public float getValue(ItemStack stack, ClientWorld world, HeldItemContext context, int seed) { throw new UnsupportedOperationException(); }

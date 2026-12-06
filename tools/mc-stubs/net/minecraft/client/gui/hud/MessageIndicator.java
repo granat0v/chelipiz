@@ -8,8 +8,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public record MessageIndicator(int indicatorColor, MessageIndicator.Icon icon, Text text, String loggedName) {
 	private static Text SYSTEM_TEXT;
 	private static Text SINGLE_PLAYER_TEXT;

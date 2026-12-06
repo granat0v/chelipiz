@@ -8,8 +8,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.HeightLimitView;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class BuiltChunkStorage {
 	protected WorldRenderer worldRenderer;
 	protected World world;

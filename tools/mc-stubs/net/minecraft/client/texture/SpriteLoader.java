@@ -19,7 +19,6 @@ import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.util.profiler.ScopedProfiler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;

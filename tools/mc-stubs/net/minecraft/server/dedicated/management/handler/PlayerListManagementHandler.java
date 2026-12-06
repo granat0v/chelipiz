@@ -4,7 +4,6 @@ import net.minecraft.server.PlayerConfigEntry;
 import net.minecraft.server.dedicated.management.network.ManagementConnectionId;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

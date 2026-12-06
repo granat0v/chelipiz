@@ -9,7 +9,6 @@ import net.minecraft.nbt.scanner.NbtScanner;
 import net.minecraft.util.ThrowableDeliverer;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.path.PathUtil;
-import org.jspecify.annotations.Nullable;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;

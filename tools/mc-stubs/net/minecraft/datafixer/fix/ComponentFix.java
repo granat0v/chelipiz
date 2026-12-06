@@ -7,7 +7,6 @@ import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
 import com.mojang.serialization.Dynamic;
 import net.minecraft.datafixer.TypeReferences;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public abstract class ComponentFix extends DataFix {

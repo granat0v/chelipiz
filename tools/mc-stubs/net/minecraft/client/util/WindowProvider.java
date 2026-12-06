@@ -4,8 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.WindowSettings;
-import org.jspecify.annotations.Nullable;
-
 public final class WindowProvider implements AutoCloseable {
 	private MinecraftClient client;
 	private MonitorTracker monitorTracker;

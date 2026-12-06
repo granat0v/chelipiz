@@ -1,7 +1,6 @@
 package net.minecraft.util.collection;
 
 import com.google.common.collect.Lists;
-import org.jspecify.annotations.Nullable;
 import java.util.AbstractList;
 import java.util.Arrays;
 import java.util.List;

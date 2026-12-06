@@ -9,8 +9,6 @@ import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class EntitySetHeadYawS2CPacket implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, EntitySetHeadYawS2CPacket> CODEC;
 	private int entityId;

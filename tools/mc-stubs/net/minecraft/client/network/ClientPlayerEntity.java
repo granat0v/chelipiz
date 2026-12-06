@@ -57,7 +57,6 @@ import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.*;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Iterator;
 import java.util.List;

@@ -26,7 +26,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.event.listener.GameEventListener;
 import net.minecraft.world.event.listener.Vibration;
 import net.minecraft.world.event.listener.VibrationSelector;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToIntFunction;

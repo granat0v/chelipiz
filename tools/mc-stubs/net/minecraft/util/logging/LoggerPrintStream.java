@@ -1,7 +1,6 @@
 package net.minecraft.util.logging;
 
 import com.mojang.logging.LogUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.OutputStream;
 import java.io.PrintStream;

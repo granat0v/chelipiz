@@ -6,7 +6,6 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.PostEffectProcessor;
 import net.minecraft.client.util.Handle;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public class DefaultFramebufferSet implements PostEffectProcessor.FramebufferSet {

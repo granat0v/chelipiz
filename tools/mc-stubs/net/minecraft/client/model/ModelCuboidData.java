@@ -6,7 +6,6 @@ import net.minecraft.client.util.math.Vector2f;
 import net.minecraft.util.math.Direction;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public final class ModelCuboidData {

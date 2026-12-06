@@ -29,7 +29,6 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.explosion.ExplosionImpl;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
 import java.util.function.BiConsumer;
 
 public class CreakingHeartBlock extends BlockWithEntity {

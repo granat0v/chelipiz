@@ -8,8 +8,6 @@ import net.minecraft.entity.passive.ParrotEntity;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
-
 public class PlayerEntityRenderState extends BipedEntityRenderState {
 	public SkinTextures skinTextures;
 	public float capeFlap;

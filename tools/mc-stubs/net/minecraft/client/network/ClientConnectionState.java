@@ -11,7 +11,6 @@ import net.minecraft.registry.DynamicRegistryManager;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.server.ServerLinks;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.UUID;
 

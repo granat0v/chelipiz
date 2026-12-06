@@ -1,7 +1,4 @@
 package net.minecraft.test;
-
-import org.jspecify.annotations.Nullable;
-
 class TimedTask {
 	public Long duration;
 	public Runnable task;

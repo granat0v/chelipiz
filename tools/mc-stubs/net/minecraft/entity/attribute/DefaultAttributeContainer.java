@@ -3,7 +3,6 @@ package net.minecraft.entity.attribute;
 import com.google.common.collect.ImmutableMap;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.function.Consumer;
 

@@ -14,8 +14,6 @@ import net.minecraft.text.Text;
 import net.minecraft.text.Texts;
 import net.minecraft.util.NetworkUtils;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
-
 public class PublishCommand {
 	private static SimpleCommandExceptionType FAILED_EXCEPTION;
 	private static DynamicCommandExceptionType ALREADY_PUBLISHED_EXCEPTION;

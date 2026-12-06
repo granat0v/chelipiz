@@ -9,7 +9,6 @@ import net.minecraft.text.Style;
 import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
 import net.minecraft.util.StringIdentifiable;
-import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.Optional;
 

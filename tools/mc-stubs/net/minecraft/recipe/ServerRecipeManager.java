@@ -23,7 +23,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.*;
 import java.util.function.Consumer;

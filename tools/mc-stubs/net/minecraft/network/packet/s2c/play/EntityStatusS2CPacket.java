@@ -8,8 +8,6 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class EntityStatusS2CPacket implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, EntityStatusS2CPacket> CODEC;
 	private int entityId;

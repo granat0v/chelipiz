@@ -11,8 +11,6 @@ import net.minecraft.entity.passive.CopperGolemEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.packet.s2c.play.BlockEntityUpdateS2CPacket;
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
-
 public class CopperGolemStatueBlockEntity extends BlockEntity {
 	public CopperGolemStatueBlockEntity(BlockPos pos, BlockState state) { throw new UnsupportedOperationException(); }
 	public void copyDataFrom(CopperGolemEntity copperGolemEntity) { throw new UnsupportedOperationException(); }

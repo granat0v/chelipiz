@@ -9,7 +9,6 @@ import net.minecraft.util.Uuids;
 import net.minecraft.util.packrat.CursorExceptionType;
 import net.minecraft.util.packrat.ParsingState;
 import net.minecraft.util.packrat.Suggestable;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;

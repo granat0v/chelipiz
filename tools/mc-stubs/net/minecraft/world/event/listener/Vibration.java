@@ -9,7 +9,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Uuids;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 

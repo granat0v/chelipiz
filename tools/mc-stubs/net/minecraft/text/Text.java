@@ -7,7 +7,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.object.TextObjectContents;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ChunkPos;
-import org.jspecify.annotations.Nullable;
 import java.net.URI;
 import java.util.*;
 

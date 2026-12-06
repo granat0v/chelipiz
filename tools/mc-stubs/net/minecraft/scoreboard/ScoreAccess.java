@@ -2,8 +2,6 @@ package net.minecraft.scoreboard;
 
 import net.minecraft.scoreboard.number.NumberFormat;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public interface ScoreAccess {
 	int getScore();
 	void setScore(int score);

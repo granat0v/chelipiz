@@ -2,7 +2,6 @@ package net.minecraft.world.chunk;
 
 import net.minecraft.util.Util;
 import net.minecraft.util.annotation.Debug;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 
 public class ChunkNibbleArray {

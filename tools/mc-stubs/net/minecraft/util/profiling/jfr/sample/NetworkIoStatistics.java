@@ -1,6 +1,6 @@
 package net.minecraft.util.profiling.jfr.sample;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;

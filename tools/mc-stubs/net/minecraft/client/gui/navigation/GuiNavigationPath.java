@@ -4,8 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.ParentElement;
-import org.jspecify.annotations.Nullable;
-
 public interface GuiNavigationPath {
 	static GuiNavigationPath of(Element leaf) { throw new UnsupportedOperationException(); }
 	static GuiNavigationPath of(ParentElement element, GuiNavigationPath childPath) { throw new UnsupportedOperationException(); }

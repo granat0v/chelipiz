@@ -3,8 +3,6 @@ package net.minecraft.util;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public interface HeldItemContext {
 	World getEntityWorld();
 	Vec3d getEntityPos();

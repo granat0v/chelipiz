@@ -7,8 +7,6 @@ import net.minecraft.entity.passive.AbstractNautilusEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.screen.NautilusScreenHandler;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class NautilusScreen extends MountScreen<NautilusScreenHandler> {
 	private static Identifier SLOT_TEXTURE;
 	private static Identifier TEXTURE;

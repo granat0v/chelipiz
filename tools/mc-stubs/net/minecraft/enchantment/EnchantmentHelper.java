@@ -1,7 +1,7 @@
 package net.minecraft.enchantment;
 
 import com.google.common.collect.Lists;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import it.unimi.dsi.fastutil.objects.Object2IntMap.Entry;
 import net.minecraft.block.BlockState;
 import net.minecraft.component.ComponentType;
@@ -39,7 +39,6 @@ import net.minecraft.world.LocalDifficulty;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.apache.commons.lang3.mutable.MutableFloat;
 import org.apache.commons.lang3.mutable.MutableObject;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;

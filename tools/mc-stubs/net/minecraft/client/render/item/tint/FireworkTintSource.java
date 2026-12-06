@@ -12,8 +12,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.ColorHelper;
-import org.jspecify.annotations.Nullable;
-
 public record FireworkTintSource(int defaultColor) implements TintSource {
 	public static MapCodec<FireworkTintSource> CODEC;
 	public int getTint(ItemStack stack, ClientWorld world, LivingEntity user) { throw new UnsupportedOperationException(); }

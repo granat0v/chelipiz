@@ -15,8 +15,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class BlastFurnaceBlock extends AbstractFurnaceBlock {
 	public static MapCodec<BlastFurnaceBlock> CODEC;
 	private static double SMOKE_OFFSET;

@@ -7,8 +7,6 @@ import net.minecraft.registry.Registry;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.server.dedicated.management.schema.RpcSchema;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public interface OutgoingRpcMethod<Params, Result> {
 	public static final String NOTIFICATION_PREFIX = null;
 	RpcMethodInfo<Params, Result> info();

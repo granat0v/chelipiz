@@ -14,7 +14,6 @@ import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.Util;
 import net.minecraft.util.collection.Pool;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Map;
 import java.util.Map.Entry;

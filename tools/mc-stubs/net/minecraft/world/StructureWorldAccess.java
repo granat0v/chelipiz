@@ -1,7 +1,6 @@
 package net.minecraft.world;
 
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public interface StructureWorldAccess extends ServerWorldAccess {

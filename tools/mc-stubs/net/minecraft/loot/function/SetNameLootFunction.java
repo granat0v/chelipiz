@@ -18,7 +18,6 @@ import net.minecraft.text.TextCodecs;
 import net.minecraft.text.Texts;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.context.ContextParameter;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.List;
 import java.util.Optional;

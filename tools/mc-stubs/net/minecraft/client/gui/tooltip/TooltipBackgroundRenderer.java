@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class TooltipBackgroundRenderer {
 	private static Identifier DEFAULT_BACKGROUND_TEXTURE;
 	private static Identifier DEFAULT_FRAME_TEXTURE;

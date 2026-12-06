@@ -11,8 +11,6 @@ import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public record RemoveEntityStatusEffectS2CPacket(int entityId, RegistryEntry<StatusEffect> effect) implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<RegistryByteBuf, RemoveEntityStatusEffectS2CPacket> CODEC;
 	public PacketType<RemoveEntityStatusEffectS2CPacket> getPacketType() { throw new UnsupportedOperationException(); }

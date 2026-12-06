@@ -2,7 +2,6 @@ package net.minecraft.client.session.telemetry;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 
 public class WorldLoadTimesEvent {

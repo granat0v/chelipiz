@@ -14,7 +14,6 @@ import net.minecraft.network.packet.c2s.play.SetTestBlockC2SPacket;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class TestBlockScreen extends Screen {

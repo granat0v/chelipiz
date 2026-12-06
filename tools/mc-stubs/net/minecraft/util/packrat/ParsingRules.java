@@ -1,6 +1,4 @@
 package net.minecraft.util.packrat;
-
-import org.jspecify.annotations.Nullable;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;

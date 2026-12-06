@@ -15,7 +15,6 @@ import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.gen.structure.OceanMonumentStructure;
 import net.minecraft.world.gen.structure.Structure;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.List;
 

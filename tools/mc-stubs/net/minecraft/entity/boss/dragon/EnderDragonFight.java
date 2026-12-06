@@ -41,7 +41,6 @@ import net.minecraft.world.gen.feature.EndConfiguredFeatures;
 import net.minecraft.world.gen.feature.EndPortalFeature;
 import net.minecraft.world.gen.feature.EndSpikeFeature;
 import net.minecraft.world.gen.feature.FeatureConfig;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;

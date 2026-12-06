@@ -50,7 +50,6 @@ import net.minecraft.world.level.storage.ParsedSaveProperties;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.storage.ChunkCompressionFormat;
 import net.minecraft.world.updater.WorldUpdater;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.awt.*;
 import java.io.File;

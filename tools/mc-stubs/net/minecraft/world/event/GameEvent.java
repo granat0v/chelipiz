@@ -11,8 +11,6 @@ import net.minecraft.registry.entry.RegistryFixedCodec;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.event.listener.GameEventListener;
-import org.jspecify.annotations.Nullable;
-
 public record GameEvent(int notificationRadius) {
 	public static int DEFAULT_RANGE;
 	public static RegistryEntry.Reference<GameEvent> BLOCK_ACTIVATE;

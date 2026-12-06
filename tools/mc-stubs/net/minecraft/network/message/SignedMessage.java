@@ -8,7 +8,6 @@ import net.minecraft.network.encryption.SignatureVerifier;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.security.SignatureException;
 import java.time.Duration;
 import java.time.Instant;

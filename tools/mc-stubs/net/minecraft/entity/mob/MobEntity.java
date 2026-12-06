@@ -69,7 +69,6 @@ import net.minecraft.world.debug.data.EntityPathDebugData;
 import net.minecraft.world.debug.data.GoalSelectorDebugData;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.Predicate;
 

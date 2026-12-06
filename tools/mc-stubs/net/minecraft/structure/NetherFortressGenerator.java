@@ -18,7 +18,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 

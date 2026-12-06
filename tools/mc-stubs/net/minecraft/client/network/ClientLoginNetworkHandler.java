@@ -33,7 +33,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;

@@ -49,7 +49,6 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Optional;
 import java.util.Set;

@@ -16,7 +16,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Urls;
 import net.minecraft.world.level.storage.LevelStorage;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.FileNotFoundException;
 import java.io.IOException;

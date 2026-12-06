@@ -16,7 +16,6 @@ import net.minecraft.particle.ParticleGroup;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.util.profiler.Profilers;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

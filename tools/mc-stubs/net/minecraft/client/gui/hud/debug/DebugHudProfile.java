@@ -14,7 +14,6 @@ import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.StrictJsonParser;
 import org.apache.commons.io.FileUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.File;
 import java.io.IOException;

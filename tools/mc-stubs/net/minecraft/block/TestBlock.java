@@ -22,8 +22,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
-
 public class TestBlock extends BlockWithEntity implements OperatorBlock {
 	public static MapCodec<TestBlock> CODEC;
 	public static EnumProperty<TestBlockMode> MODE;

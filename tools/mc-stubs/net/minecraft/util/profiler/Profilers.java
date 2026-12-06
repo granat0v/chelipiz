@@ -1,7 +1,6 @@
 package net.minecraft.util.profiler;
 
 import com.mojang.jtracy.TracyClient;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 

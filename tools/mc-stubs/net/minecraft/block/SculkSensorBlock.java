@@ -36,8 +36,6 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.event.Vibrations;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class SculkSensorBlock extends BlockWithEntity implements Waterloggable {
 	public static MapCodec<SculkSensorBlock> CODEC;
 	public static int ACTIVE_TICKS;

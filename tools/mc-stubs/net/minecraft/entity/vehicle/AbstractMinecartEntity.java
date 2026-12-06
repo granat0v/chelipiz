@@ -3,7 +3,7 @@ package net.minecraft.entity.vehicle;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.Maps;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.block.AbstractRailBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -27,7 +27,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.math.*;
 import net.minecraft.world.BlockLocating;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Optional;
 

@@ -26,7 +26,6 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeMap;
 import net.minecraft.world.attribute.EnvironmentAttributeModifier;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public final class Biome {

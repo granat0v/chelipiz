@@ -1,8 +1,6 @@
 package net.minecraft.world;
 
 import net.minecraft.util.math.MathHelper;
-import org.jetbrains.annotations.Unmodifiable;
-
 public class LocalDifficulty {
 	private static float TIME_OFFSET_TICKS;
 	private static float MAX_TIME_DIFFICULTY_TICKS;

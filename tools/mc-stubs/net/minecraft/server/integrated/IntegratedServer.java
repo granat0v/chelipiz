@@ -38,7 +38,6 @@ import net.minecraft.world.debug.gizmo.GizmoCollectorImpl;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
 import net.minecraft.world.level.storage.LevelStorage;
 import net.minecraft.world.storage.StorageKey;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.nio.file.Path;

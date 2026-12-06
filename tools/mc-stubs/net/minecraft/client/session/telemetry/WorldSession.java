@@ -6,7 +6,6 @@ import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 import java.util.UUID;
 

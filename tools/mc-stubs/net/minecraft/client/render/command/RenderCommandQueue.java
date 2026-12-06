@@ -21,7 +21,6 @@ import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public interface RenderCommandQueue extends FabricRenderCommandQueue {

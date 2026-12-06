@@ -9,7 +9,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.function.ValueLists;
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.function.IntFunction;
 

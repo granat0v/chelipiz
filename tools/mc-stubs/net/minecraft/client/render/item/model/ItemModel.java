@@ -16,8 +16,6 @@ import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.ContextSwapper;
 import net.minecraft.util.HeldItemContext;
-import org.jspecify.annotations.Nullable;
-
 public interface ItemModel {
 	void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, ClientWorld world, HeldItemContext heldItemContext, int seed);
 	record BakeContext(Baker blockModelBaker, LoadedEntityModels entityModelSet, SpriteHolder spriteHolder, PlayerSkinCache playerSkinRenderCache, ItemModel missingItemModel, ContextSwapper contextSwapper) implements SpecialModelRenderer.BakeContext {

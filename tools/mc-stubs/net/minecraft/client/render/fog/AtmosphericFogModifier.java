@@ -16,8 +16,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.biome.Biome;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
-
 public class AtmosphericFogModifier extends FogModifier {
 	private static int MIN_VIEW_DISTANCE;
 	private static float FOG_START_OFFSET;

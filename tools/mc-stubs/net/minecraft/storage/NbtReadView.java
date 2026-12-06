@@ -10,7 +10,6 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.nbt.*;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.util.ErrorReporter;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Stream;
 

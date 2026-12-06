@@ -24,8 +24,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
-
 public class TntMinecartEntity extends AbstractMinecartEntity {
 	private static byte PRIME_TNT_STATUS;
 	private static String NBT_EXPLOSION_POWER;

@@ -3,7 +3,6 @@ package net.minecraft.world.debug;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
-import org.jspecify.annotations.Nullable;
 import java.util.function.BiConsumer;
 
 public interface DebugDataStore {

@@ -8,8 +8,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkSection;
-import org.jspecify.annotations.Nullable;
-
 public class ChunkSectionCache implements AutoCloseable {
 	private WorldAccess world;
 	private Long2ObjectMap<ChunkSection> cache;

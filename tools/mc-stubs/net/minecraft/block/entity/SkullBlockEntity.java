@@ -16,8 +16,6 @@ import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SkullBlockEntity extends BlockEntity {
 	private static String PROFILE_NBT_KEY;
 	private static String NOTE_BLOCK_SOUND_NBT_KEY;

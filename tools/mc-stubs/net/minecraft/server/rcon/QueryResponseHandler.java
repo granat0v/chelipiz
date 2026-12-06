@@ -5,7 +5,6 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.server.dedicated.DedicatedServer;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.net.*;

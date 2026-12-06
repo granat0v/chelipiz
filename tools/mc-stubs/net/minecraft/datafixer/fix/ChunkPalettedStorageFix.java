@@ -16,7 +16,6 @@ import net.minecraft.datafixer.FixUtil;
 import net.minecraft.datafixer.TypeReferences;
 import net.minecraft.util.collection.Int2ObjectBiMap;
 import net.minecraft.util.math.WordPackedArray;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.nio.ByteBuffer;
 import java.util.*;

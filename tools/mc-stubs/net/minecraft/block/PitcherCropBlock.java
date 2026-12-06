@@ -23,7 +23,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Function;
 
 public class PitcherCropBlock extends TallPlantBlock implements Fertilizable {

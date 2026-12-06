@@ -14,7 +14,6 @@ import net.minecraft.client.util.DefaultSkinHelper;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.server.GameProfileResolver;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;

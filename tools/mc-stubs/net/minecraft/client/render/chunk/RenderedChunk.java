@@ -16,7 +16,6 @@ import net.minecraft.world.chunk.EmptyChunk;
 import net.minecraft.world.chunk.PalettedContainer;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.gen.chunk.DebugChunkGenerator;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 class RenderedChunk {

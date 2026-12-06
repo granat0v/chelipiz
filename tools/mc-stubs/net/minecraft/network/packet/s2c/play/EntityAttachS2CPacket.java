@@ -7,8 +7,6 @@ import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
-import org.jspecify.annotations.Nullable;
-
 public class EntityAttachS2CPacket implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, EntityAttachS2CPacket> CODEC;
 	private int attachedEntityId;

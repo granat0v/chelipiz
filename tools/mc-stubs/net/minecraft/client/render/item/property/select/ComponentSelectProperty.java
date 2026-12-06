@@ -12,8 +12,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
-import org.jspecify.annotations.Nullable;
-
 public record ComponentSelectProperty<T>(ComponentType<T> componentType) implements SelectProperty<T> {
 	private static SelectProperty.Type<? extends ComponentSelectProperty<?>, ?> TYPE;
 	private static <T>SelectProperty.Type<ComponentSelectProperty<T>, T> createType() { throw new UnsupportedOperationException(); }

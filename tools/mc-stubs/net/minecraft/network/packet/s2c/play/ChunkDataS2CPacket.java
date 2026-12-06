@@ -9,7 +9,6 @@ import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.light.LightingProvider;
-import org.jspecify.annotations.Nullable;
 import java.util.BitSet;
 
 public class ChunkDataS2CPacket implements Packet<ClientPlayPacketListener> {

@@ -23,7 +23,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.function.DoubleSupplier;
 
 public class ZombieHorseEntity extends AbstractHorseEntity {

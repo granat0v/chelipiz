@@ -19,8 +19,6 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.block.OrientationHelper;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.tick.TickPriority;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractRedstoneGateBlock extends HorizontalFacingBlock {
 	public static BooleanProperty POWERED;
 	private static VoxelShape SHAPE;

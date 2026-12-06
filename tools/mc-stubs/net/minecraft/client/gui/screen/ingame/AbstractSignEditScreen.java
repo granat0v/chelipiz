@@ -19,7 +19,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.ColorHelper;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
 import java.util.stream.IntStream;
 
 public abstract class AbstractSignEditScreen extends Screen {

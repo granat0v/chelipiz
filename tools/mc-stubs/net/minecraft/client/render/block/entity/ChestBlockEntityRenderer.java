@@ -23,8 +23,6 @@ import net.minecraft.util.Holidays;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class ChestBlockEntityRenderer<T> implements BlockEntityRenderer<T, ChestBlockEntityRenderState> {
 	private SpriteHolder materials;
 	private ChestBlockModel singleChest;

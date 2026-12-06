@@ -1,7 +1,6 @@
 package net.minecraft.advancement;
 
 import com.google.common.collect.Lists;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class AdvancementPositioner {

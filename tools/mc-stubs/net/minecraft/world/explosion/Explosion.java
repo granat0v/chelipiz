@@ -8,8 +8,6 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public interface Explosion {
 	static DamageSource createDamageSource(World world, Entity source) { throw new UnsupportedOperationException(); }
 	static LivingEntity getCausingEntity(Entity entity) { throw new UnsupportedOperationException(); }

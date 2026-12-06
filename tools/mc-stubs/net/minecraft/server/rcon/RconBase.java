@@ -2,7 +2,6 @@ package net.minecraft.server.rcon;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.util.logging.UncaughtExceptionHandler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.concurrent.atomic.AtomicInteger;
 

@@ -4,7 +4,6 @@ import com.google.common.escape.Escaper;
 import com.google.common.escape.Escapers;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.serialization.Dynamic;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class LockComponentPredicateFix extends ComponentFix {

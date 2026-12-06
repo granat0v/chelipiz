@@ -51,7 +51,6 @@ import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.BiConsumer;
 

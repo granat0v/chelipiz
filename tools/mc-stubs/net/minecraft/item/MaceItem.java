@@ -20,7 +20,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Predicate;
 

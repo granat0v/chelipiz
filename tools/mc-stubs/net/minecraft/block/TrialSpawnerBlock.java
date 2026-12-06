@@ -13,8 +13,6 @@ import net.minecraft.state.property.EnumProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class TrialSpawnerBlock extends BlockWithEntity {
 	public static MapCodec<TrialSpawnerBlock> CODEC;
 	public static EnumProperty<TrialSpawnerState> TRIAL_SPAWNER_STATE;

@@ -78,7 +78,6 @@ import net.minecraft.world.GameMode;
 import net.minecraft.world.waypoint.TrackedWaypoint;
 import org.apache.commons.io.IOUtils;
 import org.joml.*;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.Reader;

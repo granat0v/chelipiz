@@ -13,7 +13,6 @@ import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public abstract class PressableWidget extends ClickableWidget.InactivityIndicatingWidget {

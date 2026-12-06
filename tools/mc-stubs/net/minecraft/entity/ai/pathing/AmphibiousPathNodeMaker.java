@@ -5,8 +5,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.chunk.ChunkCache;
-import org.jspecify.annotations.Nullable;
-
 public class AmphibiousPathNodeMaker extends LandPathNodeMaker {
 	private static float WALKABLE_PENALTY_IN_WATER;
 	private static float WATER_BORDER_PENALTY;

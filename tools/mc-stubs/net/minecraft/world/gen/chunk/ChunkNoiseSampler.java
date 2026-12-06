@@ -18,7 +18,6 @@ import net.minecraft.world.gen.densityfunction.DensityFunction;
 import net.minecraft.world.gen.densityfunction.DensityFunctionTypes;
 import net.minecraft.world.gen.noise.NoiseConfig;
 import net.minecraft.world.gen.noise.NoiseRouter;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class ChunkNoiseSampler implements DensityFunction.EachApplier, DensityFunction.NoisePos {

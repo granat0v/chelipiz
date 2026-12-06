@@ -15,7 +15,6 @@ import net.minecraft.nbt.NbtFloat;
 import net.minecraft.nbt.NbtString;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.HashMap;
 import java.util.Map;

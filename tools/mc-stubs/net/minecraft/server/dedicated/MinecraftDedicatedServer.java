@@ -44,7 +44,6 @@ import net.minecraft.world.chunk.LoggingChunkLoadProgress;
 import net.minecraft.world.debug.DebugSubscriptionTypes;
 import net.minecraft.world.level.storage.LevelStorage;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.BufferedReader;
 import java.io.IOException;

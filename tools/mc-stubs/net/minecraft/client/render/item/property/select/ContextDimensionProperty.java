@@ -11,8 +11,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public record ContextDimensionProperty() implements SelectProperty<RegistryKey<World>> {
 	public static Codec<RegistryKey<World>> VALUE_CODEC;
 	public static SelectProperty.Type<ContextDimensionProperty, RegistryKey<World>> TYPE;

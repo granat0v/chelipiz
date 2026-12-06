@@ -1,7 +1,6 @@
 package net.minecraft.util.thread;
 
 import com.google.common.collect.Queues;
-import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 import java.util.Queue;
 import java.util.concurrent.atomic.AtomicInteger;

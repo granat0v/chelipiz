@@ -13,7 +13,6 @@ import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.ai.brain.MemoryQuery;
 import net.minecraft.entity.ai.brain.MemoryQueryResult;
 import net.minecraft.server.world.ServerWorld;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;

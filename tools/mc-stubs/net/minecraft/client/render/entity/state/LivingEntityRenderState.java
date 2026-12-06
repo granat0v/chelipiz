@@ -7,8 +7,6 @@ import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.util.math.Direction;
-import org.jspecify.annotations.Nullable;
-
 public class LivingEntityRenderState extends EntityRenderState {
 	public float bodyYaw;
 	public float relativeHeadYaw;

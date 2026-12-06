@@ -6,7 +6,6 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import io.netty.handler.codec.CorruptedFrameException;
 import net.minecraft.network.encoding.VarInts;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class SplitterHandler extends ByteToMessageDecoder {

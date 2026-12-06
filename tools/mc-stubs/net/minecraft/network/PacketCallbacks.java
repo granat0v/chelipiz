@@ -3,7 +3,6 @@ package net.minecraft.network;
 import com.mojang.logging.LogUtils;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.packet.Packet;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.function.Supplier;
 

@@ -6,7 +6,6 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.packet.c2s.play.QueryBlockNbtC2SPacket;
 import net.minecraft.network.packet.c2s.play.QueryEntityNbtC2SPacket;
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public class DataQueryHandler {

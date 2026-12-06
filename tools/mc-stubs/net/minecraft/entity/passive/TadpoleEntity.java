@@ -36,8 +36,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class TadpoleEntity extends FishEntity {
 	private static int DEFAULT_TADPOLE_AGE;
 	public static int MAX_TADPOLE_AGE;

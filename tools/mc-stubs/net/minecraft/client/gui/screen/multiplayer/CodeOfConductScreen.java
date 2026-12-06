@@ -14,8 +14,6 @@ import net.minecraft.client.option.ServerList;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import org.jspecify.annotations.Nullable;
-
 public class CodeOfConductScreen extends WarningScreen {
 	private static Text TITLE_TEXT;
 	private static Text CHECK_TEXT;

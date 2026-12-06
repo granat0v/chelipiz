@@ -16,7 +16,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.storage.ChunkCompressionFormat;
 import net.minecraft.world.storage.StorageKey;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.BufferedReader;
 import java.io.IOException;

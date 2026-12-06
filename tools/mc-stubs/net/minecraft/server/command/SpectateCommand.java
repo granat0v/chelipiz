@@ -10,8 +10,6 @@ import net.minecraft.command.argument.EntityArgumentType;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public class SpectateCommand {
 	private static SimpleCommandExceptionType SPECTATE_SELF_EXCEPTION;
 	private static DynamicCommandExceptionType NOT_SPECTATOR_EXCEPTION;

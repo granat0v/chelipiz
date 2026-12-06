@@ -11,8 +11,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
-
 public class BulbBlock extends Block {
 	public static MapCodec<BulbBlock> CODEC;
 	public static BooleanProperty POWERED;

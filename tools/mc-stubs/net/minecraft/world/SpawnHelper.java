@@ -34,7 +34,6 @@ import net.minecraft.world.gen.structure.NetherFortressStructure;
 import net.minecraft.world.gen.structure.Structure;
 import net.minecraft.world.gen.structure.StructureKeys;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;

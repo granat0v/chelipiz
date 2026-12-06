@@ -6,7 +6,6 @@ import com.mojang.jtracy.MemoryPool;
 import com.mojang.jtracy.TracyClient;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.function.Supplier;
 

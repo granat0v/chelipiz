@@ -29,7 +29,6 @@ import net.minecraft.util.ErrorReporter;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Deque;
 import java.util.List;

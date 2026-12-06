@@ -11,8 +11,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
-
 public class MusicTracker {
 	private static int DEFAULT_TIME_UNTIL_NEXT_SONG;
 	private Random random;

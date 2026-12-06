@@ -9,7 +9,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.concurrent.CompletableFuture;
 
 public class RealmsInviteScreen extends RealmsScreen {

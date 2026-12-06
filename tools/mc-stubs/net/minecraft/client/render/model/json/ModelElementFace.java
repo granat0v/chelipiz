@@ -6,7 +6,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.util.JsonHelper;
 import net.minecraft.util.math.AxisRotation;
 import net.minecraft.util.math.Direction;
-import org.jspecify.annotations.Nullable;
 import java.lang.reflect.Type;
 
 public record ModelElementFace(Direction cullFace, int tintIndex, String textureId, ModelElementFace.UV uvs, AxisRotation rotation) {

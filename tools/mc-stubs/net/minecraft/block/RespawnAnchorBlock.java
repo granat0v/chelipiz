@@ -34,7 +34,6 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.explosion.ExplosionBehavior;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class RespawnAnchorBlock extends Block {

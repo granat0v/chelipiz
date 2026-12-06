@@ -13,7 +13,6 @@ import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public record ChatMessageS2CPacket(int globalIndex, UUID sender, int index, MessageSignatureData signature, MessageBody.Serialized body, Text unsignedContent, FilterMask filterMask, MessageType.Parameters serializedParameters) implements Packet<ClientPlayPacketListener> {

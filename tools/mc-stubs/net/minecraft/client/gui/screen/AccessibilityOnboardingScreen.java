@@ -15,8 +15,6 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
-
 public class AccessibilityOnboardingScreen extends Screen {
 	private static Text TITLE_TEXT;
 	private static Text NARRATOR_PROMPT;

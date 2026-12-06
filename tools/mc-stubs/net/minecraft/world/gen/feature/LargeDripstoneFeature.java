@@ -16,7 +16,6 @@ import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.gen.feature.util.CaveSurface;
 import net.minecraft.world.gen.feature.util.DripstoneHelper;
 import net.minecraft.world.gen.feature.util.FeatureContext;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class LargeDripstoneFeature extends Feature<LargeDripstoneFeatureConfig> {

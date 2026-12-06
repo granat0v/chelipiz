@@ -8,7 +8,6 @@ import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.chunk.light.LightingProvider;
-import org.jspecify.annotations.Nullable;
 import java.util.BitSet;
 
 public class LightUpdateS2CPacket implements Packet<ClientPlayPacketListener> {

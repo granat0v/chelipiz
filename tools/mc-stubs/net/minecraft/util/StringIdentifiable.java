@@ -5,7 +5,6 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.Keyable;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
@@ -27,7 +26,7 @@ public interface StringIdentifiable {
 	class BasicCodec<S> implements Codec<S> {
 		private Codec<S> codec;
 		public BasicCodec(S[] values, Function<String, S> idToIdentifiable, ToIntFunction<S> identifiableToOrdinal) { throw new UnsupportedOperationException(); }
-		public <T>DataResult<com.mojang.datafixers.util.Pair<S, T>> decode(DynamicOps<T> ops, T input) { throw new UnsupportedOperationException(); }
+		public <T>DataResult<org.apache.commons.lang3.tuple.Pair<S, T>> decode(DynamicOps<T> ops, T input) { throw new UnsupportedOperationException(); }
 		public <T>DataResult<T> encode(S value, DynamicOps<T> ops, T prefix) { throw new UnsupportedOperationException(); }
 		public BasicCodec() {}
 	}

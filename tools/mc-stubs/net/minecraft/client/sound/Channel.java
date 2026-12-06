@@ -3,7 +3,6 @@ package net.minecraft.client.sound;
 import com.google.common.collect.Sets;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;

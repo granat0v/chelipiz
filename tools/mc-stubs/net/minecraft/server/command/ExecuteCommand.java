@@ -57,7 +57,6 @@ import net.minecraft.util.math.*;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.timer.stopwatch.Stopwatch;
 import net.minecraft.world.timer.stopwatch.StopwatchPersistentState;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.*;
 import java.util.function.Function;

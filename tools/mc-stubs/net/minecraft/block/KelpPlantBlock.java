@@ -10,8 +10,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
-import org.jspecify.annotations.Nullable;
-
 public class KelpPlantBlock extends AbstractPlantBlock implements FluidFillable {
 	public static MapCodec<KelpPlantBlock> CODEC;
 	public MapCodec<KelpPlantBlock> getCodec() { throw new UnsupportedOperationException(); }

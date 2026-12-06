@@ -36,8 +36,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
-
 public class SnowGolemEntity extends GolemEntity implements Shearable, RangedAttackMob {
 	private static TrackedData<Byte> SNOW_GOLEM_FLAGS;
 	private static byte HAS_PUMPKIN_FLAG;

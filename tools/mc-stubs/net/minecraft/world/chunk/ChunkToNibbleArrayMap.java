@@ -1,8 +1,6 @@
 package net.minecraft.world.chunk;
 
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import org.jspecify.annotations.Nullable;
-
 public abstract class ChunkToNibbleArrayMap<M> {
 	private static int CACHE_SIZE;
 	private long[] cachePositions;

@@ -38,8 +38,6 @@ import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.*;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import org.jspecify.annotations.Nullable;
-
 public class HoglinEntity extends AnimalEntity implements Monster, Hoglin {
 	private static TrackedData<Boolean> BABY;
 	private static TrackedData<Boolean> IMMUNE_TO_ZOMBIFICATION;

@@ -5,7 +5,6 @@ import net.minecraft.structure.StructureTemplate;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public abstract class StructureProcessor {

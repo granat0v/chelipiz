@@ -7,7 +7,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.CheckedGson;
 import net.minecraft.client.realms.RealmsSerializable;
 import net.minecraft.client.realms.ServiceQuality;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public record RealmsServerAddress(String address, String resourcePackUrl, String resourcePackHash, RealmsServerAddress.RegionData regionData) implements RealmsSerializable {

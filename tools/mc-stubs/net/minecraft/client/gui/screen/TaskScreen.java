@@ -10,8 +10,6 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
-
 public class TaskScreen extends Screen {
 	private static int TITLE_TEXT_Y;
 	private static int DESCRIPTION_TEXT_Y;

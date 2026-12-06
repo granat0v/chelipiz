@@ -39,7 +39,6 @@ import net.minecraft.village.*;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;

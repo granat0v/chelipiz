@@ -15,8 +15,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
-
 public class BlockAgeStructureProcessor extends StructureProcessor {
 	public static MapCodec<BlockAgeStructureProcessor> CODEC;
 	private static float BLOCK_REPLACE_THRESHOLD;

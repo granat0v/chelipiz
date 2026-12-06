@@ -27,8 +27,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
-import org.jspecify.annotations.Nullable;
-
 public class BatEntity extends AmbientEntity {
 	public static float BAT_WIDTH;
 	public static float BAT_TRACKING_RANGE;

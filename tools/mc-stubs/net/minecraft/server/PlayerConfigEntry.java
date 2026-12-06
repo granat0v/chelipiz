@@ -6,7 +6,6 @@ import com.mojang.authlib.yggdrasil.response.NameAndId;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.Uuids;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public record PlayerConfigEntry(UUID id, String name) {

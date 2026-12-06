@@ -12,7 +12,6 @@ import net.minecraft.structure.StructurePlacementData;
 import net.minecraft.structure.StructureTemplate;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class JigsawReplacementStructureProcessor extends StructureProcessor {

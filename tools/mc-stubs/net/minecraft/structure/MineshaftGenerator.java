@@ -24,7 +24,6 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.gen.StructureAccessor;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.gen.structure.MineshaftStructure;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class MineshaftGenerator {

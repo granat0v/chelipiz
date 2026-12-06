@@ -6,7 +6,7 @@ import com.mojang.datafixers.DataFix;
 import com.mojang.datafixers.TypeRewriteRule;
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.datafixers.types.Type;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.datafixer.schema.IdentifierNormalizingSchema;
 import java.util.Objects;
 import java.util.function.UnaryOperator;

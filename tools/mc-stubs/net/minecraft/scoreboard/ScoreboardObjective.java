@@ -8,7 +8,6 @@ import net.minecraft.text.HoverEvent;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.text.Texts;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.Optional;
 

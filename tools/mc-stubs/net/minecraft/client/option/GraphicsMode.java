@@ -12,8 +12,6 @@ import net.minecraft.client.render.ChunkBuilderMode;
 import net.minecraft.particle.ParticlesMode;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
-
 public enum GraphicsMode implements StringIdentifiable {
 	FAST, FANCY, FABULOUS, CUSTOM;
 	GraphicsMode() {}

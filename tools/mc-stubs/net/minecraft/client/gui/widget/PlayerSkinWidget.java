@@ -15,7 +15,6 @@ import net.minecraft.entity.player.PlayerSkinType;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public class PlayerSkinWidget extends ClickableWidget {

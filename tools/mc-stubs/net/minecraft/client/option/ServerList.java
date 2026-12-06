@@ -11,7 +11,6 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.util.Util;
 import net.minecraft.util.thread.SimpleConsecutiveExecutor;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.nio.file.Files;
 import java.nio.file.Path;

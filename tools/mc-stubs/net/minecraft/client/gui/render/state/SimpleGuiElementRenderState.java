@@ -6,8 +6,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.texture.TextureSetup;
-import org.jspecify.annotations.Nullable;
-
 public interface SimpleGuiElementRenderState extends GuiElementRenderState {
 	void setupVertices(VertexConsumer vertices);
 	RenderPipeline pipeline();

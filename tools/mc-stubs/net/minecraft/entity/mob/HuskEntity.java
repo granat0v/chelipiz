@@ -14,8 +14,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class HuskEntity extends ZombieEntity {
 	public HuskEntity(EntityType<? extends HuskEntity> entityType, World world) { throw new UnsupportedOperationException(); }
 	protected boolean burnsInDaylight() { throw new UnsupportedOperationException(); }

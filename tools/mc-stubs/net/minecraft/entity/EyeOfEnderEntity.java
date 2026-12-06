@@ -14,8 +14,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class EyeOfEnderEntity extends Entity implements FlyingItemEntity {
 	private static float MIN_RENDER_DISTANCE_SQUARED;
 	private static float MAX_HORIZONTAL_TRAVEL_DISTANCE;

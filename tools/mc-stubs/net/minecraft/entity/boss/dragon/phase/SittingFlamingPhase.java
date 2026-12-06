@@ -10,8 +10,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class SittingFlamingPhase extends AbstractSittingPhase {
 	private static int DURATION;
 	private static int MAX_TIMES_RUN;

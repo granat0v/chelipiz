@@ -8,8 +8,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class TestInstanceBlock extends BlockWithEntity implements OperatorBlock {
 	public static MapCodec<TestInstanceBlock> CODEC;
 	public TestInstanceBlock(AbstractBlock.Settings settings) { throw new UnsupportedOperationException(); }

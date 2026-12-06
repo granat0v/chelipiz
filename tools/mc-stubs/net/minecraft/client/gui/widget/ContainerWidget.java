@@ -8,8 +8,6 @@ import net.minecraft.client.gui.ParentElement;
 import net.minecraft.client.gui.navigation.GuiNavigation;
 import net.minecraft.client.gui.navigation.GuiNavigationPath;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public abstract class ContainerWidget extends ScrollableWidget implements ParentElement {
 	private Element focusedElement;
 	private boolean dragging;

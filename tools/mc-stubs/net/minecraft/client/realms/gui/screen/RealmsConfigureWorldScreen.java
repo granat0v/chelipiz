@@ -26,7 +26,6 @@ import net.minecraft.client.realms.util.RealmsUtil;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.StringHelper;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.LinkedHashMap;
 import java.util.List;

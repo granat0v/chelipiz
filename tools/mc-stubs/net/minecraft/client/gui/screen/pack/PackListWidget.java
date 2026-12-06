@@ -19,7 +19,6 @@ import net.minecraft.text.Text;
 import net.minecraft.text.Texts;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.stream.Stream;
 
 public class PackListWidget extends AlwaysSelectedEntryListWidget<PackListWidget.Entry> {

@@ -41,7 +41,6 @@ import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
 import java.util.function.IntFunction;
 
 public class ArmadilloEntity extends AnimalEntity {

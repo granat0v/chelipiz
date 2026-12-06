@@ -12,8 +12,6 @@ import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
-import org.jspecify.annotations.Nullable;
-
 public class PunchTreeTutorialStepHandler implements TutorialStepHandler {
 	private static int DELAY;
 	private static Text TITLE;

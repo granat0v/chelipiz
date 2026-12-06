@@ -11,8 +11,6 @@ import net.minecraft.component.type.BlockStateComponent;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import org.jspecify.annotations.Nullable;
-
 public record ItemBlockStateProperty(String property) implements SelectProperty<String> {
 	public static PrimitiveCodec<String> VALUE_CODEC;
 	public static SelectProperty.Type<ItemBlockStateProperty, String> TYPE;

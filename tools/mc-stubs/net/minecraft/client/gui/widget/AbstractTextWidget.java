@@ -9,7 +9,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public abstract class AbstractTextWidget extends ClickableWidget {

@@ -9,8 +9,6 @@ import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.ForgingSlotsManager;
 import net.minecraft.screen.slot.Slot;
-import org.jspecify.annotations.Nullable;
-
 public abstract class ForgingScreenHandler extends ScreenHandler {
 	private static int PLAYER_INVENTORY_SIZE;
 	private static int HOTBAR_SIZE;

@@ -12,8 +12,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import org.jspecify.annotations.Nullable;
-
 public class IceBlock extends TranslucentBlock {
 	public static MapCodec<IceBlock> CODEC;
 	public MapCodec<? extends IceBlock> getCodec() { throw new UnsupportedOperationException(); }

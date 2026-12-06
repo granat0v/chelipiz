@@ -30,7 +30,6 @@ import net.minecraft.scoreboard.AbstractTeam;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.*;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public abstract class LivingEntityRenderer<T, S, M> extends EntityRenderer<T, S> implements FeatureRendererContext<S, M> {

@@ -29,7 +29,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.logging.UncaughtExceptionLogger;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.UnknownHostException;
 import java.util.ArrayList;

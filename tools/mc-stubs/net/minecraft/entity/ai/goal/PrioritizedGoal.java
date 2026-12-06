@@ -1,6 +1,4 @@
 package net.minecraft.entity.ai.goal;
-
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class PrioritizedGoal extends Goal {

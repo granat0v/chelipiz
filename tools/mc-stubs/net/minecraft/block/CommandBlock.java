@@ -28,7 +28,6 @@ import net.minecraft.world.CommandBlockExecutor;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class CommandBlock extends BlockWithEntity implements OperatorBlock {

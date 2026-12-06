@@ -15,8 +15,6 @@ import net.minecraft.item.map.MapState;
 import net.minecraft.screen.CartographyTableScreenHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class CartographyTableScreen extends HandledScreen<CartographyTableScreenHandler> {
 	private static Identifier ERROR_TEXTURE;
 	private static Identifier SCALED_MAP_TEXTURE;

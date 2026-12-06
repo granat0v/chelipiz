@@ -35,8 +35,6 @@ import net.minecraft.util.math.intprovider.UniformIntProvider;
 import net.minecraft.world.SpawnHelper;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
-
 public class IronGolemEntity extends GolemEntity implements Angerable {
 	protected static TrackedData<Byte> IRON_GOLEM_FLAGS;
 	private static int HEALTH_PER_INGOT;

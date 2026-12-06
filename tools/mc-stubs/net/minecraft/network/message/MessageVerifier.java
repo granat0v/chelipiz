@@ -2,7 +2,6 @@ package net.minecraft.network.message;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.encryption.SignatureVerifier;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.function.BooleanSupplier;
 

@@ -7,7 +7,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.context.ContextParameter;
 import net.minecraft.util.context.ContextParameterMap;
 import net.minecraft.util.context.ContextType;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.function.Consumer;
 

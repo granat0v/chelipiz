@@ -5,7 +5,5 @@ import net.fabricmc.api.Environment;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.world.gen.FlatLevelGeneratorPreset;
 import net.minecraft.world.rule.ServerGameRules;
-import org.jspecify.annotations.Nullable;
-
 public record InitialWorldOptions(WorldCreator.Mode selectedGameMode, ServerGameRules gameRuleOverwrites, RegistryKey<FlatLevelGeneratorPreset> flatLevelPreset) {
 }

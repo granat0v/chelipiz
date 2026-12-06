@@ -11,7 +11,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.predicate.NbtPredicate;
 import net.minecraft.server.command.ServerCommandSource;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.stream.Stream;
 

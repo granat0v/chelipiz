@@ -9,7 +9,6 @@ import net.minecraft.client.render.SpriteTexturedVertexConsumer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 

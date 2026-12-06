@@ -10,7 +10,6 @@ import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.tick.TickManager;
-import org.jspecify.annotations.Nullable;
 import java.util.Locale;
 
 public class TpsDebugHudEntry implements DebugHudEntry {

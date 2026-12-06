@@ -5,7 +5,6 @@ import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.chunk.ChunkStatus;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public class EntityGameEventHandler<T> {

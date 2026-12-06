@@ -10,7 +10,6 @@ import net.minecraft.loot.context.LootEntityValueSource;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.predicate.NbtPredicate;
 import net.minecraft.util.context.ContextParameter;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public class ContextLootNbtProvider implements LootNbtProvider {

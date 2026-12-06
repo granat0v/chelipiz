@@ -7,8 +7,6 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.BundleItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.HeldItemContext;
-import org.jspecify.annotations.Nullable;
-
 public record BundleFullnessProperty() implements NumericProperty {
 	public static MapCodec<BundleFullnessProperty> CODEC;
 	public float getValue(ItemStack stack, ClientWorld world, HeldItemContext context, int seed) { throw new UnsupportedOperationException(); }

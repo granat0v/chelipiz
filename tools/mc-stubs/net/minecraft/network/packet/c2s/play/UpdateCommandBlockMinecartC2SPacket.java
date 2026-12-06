@@ -10,8 +10,6 @@ import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.world.CommandBlockExecutor;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class UpdateCommandBlockMinecartC2SPacket implements Packet<ServerPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, UpdateCommandBlockMinecartC2SPacket> CODEC;
 	private int entityId;

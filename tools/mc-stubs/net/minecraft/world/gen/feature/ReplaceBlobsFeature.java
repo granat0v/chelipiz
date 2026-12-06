@@ -9,8 +9,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.gen.feature.util.FeatureContext;
-import org.jspecify.annotations.Nullable;
-
 public class ReplaceBlobsFeature extends Feature<ReplaceBlobsFeatureConfig> {
 	public ReplaceBlobsFeature(Codec<ReplaceBlobsFeatureConfig> codec) { throw new UnsupportedOperationException(); }
 	public boolean generate(FeatureContext<ReplaceBlobsFeatureConfig> context) { throw new UnsupportedOperationException(); }

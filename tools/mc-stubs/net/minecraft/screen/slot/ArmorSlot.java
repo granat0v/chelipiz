@@ -8,8 +8,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class ArmorSlot extends Slot {
 	private LivingEntity entity;
 	private EquipmentSlot equipmentSlot;

@@ -28,8 +28,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class BucketItem extends Item implements FluidModificationItem {
 	private static int EVAPORATION_SMOKE_PARTICLES;
 	private static int FLUID_PLACE_FLAGS;

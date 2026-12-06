@@ -24,8 +24,6 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class BrewingStandBlock extends BlockWithEntity {
 	public static MapCodec<BrewingStandBlock> CODEC;
 	public static BooleanProperty[] BOTTLE_PROPERTIES;

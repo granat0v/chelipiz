@@ -1,7 +1,7 @@
 package net.minecraft.entity.passive;
 
 import com.google.common.collect.ImmutableList;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.logging.LogUtils;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.ai.brain.*;

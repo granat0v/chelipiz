@@ -1,8 +1,6 @@
 package net.minecraft.util;
 
 import net.minecraft.item.ItemStack;
-import org.jspecify.annotations.Nullable;
-
 public interface ActionResult {
 	public static final ActionResult.Success SUCCESS = null;
 	public static final ActionResult.Success SUCCESS_SERVER = null;

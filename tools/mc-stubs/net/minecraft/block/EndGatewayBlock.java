@@ -20,7 +20,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.TeleportTarget;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public class EndGatewayBlock extends BlockWithEntity implements Portal {

@@ -5,7 +5,6 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.command.ServerCommandSource;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public record SelectorTextContent(ParsedSelector selector, Optional<Text> separator) implements TextContent {

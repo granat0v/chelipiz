@@ -5,7 +5,6 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.util.Hand;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Predicate;
 
 public class HoldInHandsGoal<T> extends Goal {

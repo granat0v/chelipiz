@@ -9,8 +9,6 @@ import net.minecraft.structure.StructureTemplate;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.gen.feature.Feature;
-import org.jspecify.annotations.Nullable;
-
 public class ProtectedBlocksStructureProcessor extends StructureProcessor {
 	public static MapCodec<ProtectedBlocksStructureProcessor> CODEC;
 	public TagKey<Block> protectedBlocksTag;

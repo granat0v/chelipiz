@@ -6,7 +6,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class MultifaceGrower {

@@ -1,6 +1,4 @@
 package net.minecraft.util.collection;
-
-import org.jspecify.annotations.Nullable;
 import java.io.Serializable;
 import java.util.Deque;
 import java.util.List;

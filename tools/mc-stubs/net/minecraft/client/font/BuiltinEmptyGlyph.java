@@ -5,7 +5,6 @@ import com.mojang.blaze3d.textures.GpuTexture;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.texture.NativeImage;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public enum BuiltinEmptyGlyph implements GlyphMetrics {

@@ -12,8 +12,6 @@ import net.minecraft.server.network.EntityTrackerEntry;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
-import org.jspecify.annotations.Nullable;
-
 public class EnderDragonPart extends Entity {
 	public EnderDragonEntity owner;
 	public String name;

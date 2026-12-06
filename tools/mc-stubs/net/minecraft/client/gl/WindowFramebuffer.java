@@ -7,7 +7,6 @@ import com.mojang.blaze3d.textures.TextureFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.util.TextureAllocationException;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Objects;
 

@@ -16,7 +16,6 @@ import net.minecraft.util.annotation.Debug;
 import net.minecraft.util.math.*;
 import net.minecraft.world.HeightLimitView;
 import org.joml.Vector3d;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.Comparator;

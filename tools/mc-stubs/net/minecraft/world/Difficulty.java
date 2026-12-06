@@ -6,7 +6,6 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.text.Text;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.function.ValueLists;
-import org.jspecify.annotations.Nullable;
 import java.util.function.IntFunction;
 
 public enum Difficulty implements StringIdentifiable {

@@ -34,8 +34,6 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class SheepEntity extends AnimalEntity implements Shearable {
 	private static int MAX_GRASS_TIMER;
 	private static int EAT_GRASS_STATUS_ID;

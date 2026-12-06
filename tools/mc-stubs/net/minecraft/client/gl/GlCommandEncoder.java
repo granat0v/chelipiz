@@ -23,7 +23,6 @@ import net.minecraft.client.texture.GlTexture;
 import net.minecraft.client.texture.GlTextureView;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.util.math.ColorHelper;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.*;
 import org.slf4j.Logger;
 import java.nio.ByteBuffer;

@@ -15,8 +15,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class EndGatewayBlockEntityRenderer extends AbstractEndPortalBlockEntityRenderer<EndGatewayBlockEntity, EndGatewayBlockEntityRenderState> {
 	private static Identifier BEAM_TEXTURE;
 	public EndGatewayBlockEntityRenderState createRenderState() { throw new UnsupportedOperationException(); }

@@ -13,7 +13,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.BlockView;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Set;
 

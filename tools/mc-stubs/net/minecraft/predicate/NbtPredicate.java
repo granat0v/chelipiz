@@ -17,7 +17,6 @@ import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.storage.NbtWriteView;
 import net.minecraft.util.ErrorReporter;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public record NbtPredicate(NbtCompound nbt) {

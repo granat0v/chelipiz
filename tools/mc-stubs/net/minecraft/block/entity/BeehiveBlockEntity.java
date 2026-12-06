@@ -37,7 +37,6 @@ import net.minecraft.world.debug.DebugSubscriptionTypes;
 import net.minecraft.world.debug.DebugTrackable;
 import net.minecraft.world.debug.data.BeeHiveDebugData;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Arrays;
 import java.util.Iterator;

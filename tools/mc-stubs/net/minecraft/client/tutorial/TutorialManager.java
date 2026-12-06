@@ -14,8 +14,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
-
 public class TutorialManager {
 	private MinecraftClient client;
 	private TutorialStepHandler currentHandler;

@@ -1,6 +1,4 @@
 package net.minecraft.util.profiler;
-
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public class ScopedProfiler implements AutoCloseable {

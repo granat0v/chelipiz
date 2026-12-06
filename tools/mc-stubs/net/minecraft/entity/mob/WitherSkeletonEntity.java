@@ -20,8 +20,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class WitherSkeletonEntity extends AbstractSkeletonEntity {
 	private static int WITHER_EFFECT_DURATION;
 	public WitherSkeletonEntity(EntityType<? extends WitherSkeletonEntity> entityType, World world) { throw new UnsupportedOperationException(); }

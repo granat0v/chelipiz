@@ -10,8 +10,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class EvokerFangsEntity extends Entity implements Ownable {
 	public static int ANIMATION_DURATION;
 	public static int ANIMATION_END_OFFSET;

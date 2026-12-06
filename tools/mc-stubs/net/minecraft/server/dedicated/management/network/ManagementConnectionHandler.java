@@ -17,8 +17,6 @@ import net.minecraft.server.dedicated.management.dispatch.ManagementHandlerDispa
 import net.minecraft.util.Identifier;
 import net.minecraft.util.JsonHelper;
 import net.minecraft.util.Util;
-import org.jetbrains.annotations.Contract;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.List;
 import java.util.Objects;

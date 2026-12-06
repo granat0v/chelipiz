@@ -28,8 +28,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
-
 public interface VehicleInventory extends Inventory, NamedScreenHandlerFactory {
 	Vec3d getEntityPos();
 	Box getBoundingBox();

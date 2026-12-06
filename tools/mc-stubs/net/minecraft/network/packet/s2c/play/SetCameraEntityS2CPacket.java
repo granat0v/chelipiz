@@ -8,8 +8,6 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SetCameraEntityS2CPacket implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, SetCameraEntityS2CPacket> CODEC;
 	private int entityId;

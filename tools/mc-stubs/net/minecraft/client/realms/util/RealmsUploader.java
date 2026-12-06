@@ -16,7 +16,6 @@ import net.minecraft.client.realms.exception.upload.CloseFailureRealmsUploadExce
 import net.minecraft.client.realms.exception.upload.FailedRealmsUploadException;
 import net.minecraft.client.session.Session;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.File;
 import java.nio.file.Path;

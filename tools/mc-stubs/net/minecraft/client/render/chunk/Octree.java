@@ -4,8 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.Frustum;
 import net.minecraft.util.math.*;
-import org.jspecify.annotations.Nullable;
-
 public class Octree {
 	private Octree.Branch root;
 	public BlockPos centerPos;

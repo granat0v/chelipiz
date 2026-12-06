@@ -1,7 +1,4 @@
 package net.minecraft.util.packrat;
-
-import org.jspecify.annotations.Nullable;
-
 public interface ParsingRule<S, T> {
 	T parse(ParsingState<S> state);
 	static <S, T>ParsingRule<S, T> of(Term<S> term, RuleAction<S, T> action) { throw new UnsupportedOperationException(); }

@@ -12,8 +12,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class CartographyTableBlock extends Block {
 	public static MapCodec<CartographyTableBlock> CODEC;
 	private static Text TITLE;

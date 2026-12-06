@@ -2,7 +2,6 @@ package net.minecraft.client.sound;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.openal.AL10;
 import javax.sound.sampled.AudioFormat;
 import java.nio.ByteBuffer;

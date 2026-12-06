@@ -16,8 +16,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.math.MathHelper;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
-
 public class ChatScreen extends Screen {
 	public static double SHIFT_SCROLL_AMOUNT;
 	private static int KEY_BACKSPACE;

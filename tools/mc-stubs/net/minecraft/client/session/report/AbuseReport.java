@@ -7,7 +7,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.UUID;
 

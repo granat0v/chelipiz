@@ -11,8 +11,6 @@ import net.minecraft.item.BundleItem;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.HeldItemContext;
-import org.jspecify.annotations.Nullable;
-
 public class BundleSelectedItemModel implements ItemModel {
 	static ItemModel INSTANCE;
 	public void update(ItemRenderState state, ItemStack stack, ItemModelManager resolver, ItemDisplayContext displayContext, ClientWorld world, HeldItemContext heldItemContext, int seed) { throw new UnsupportedOperationException(); }

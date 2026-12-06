@@ -32,7 +32,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class GuardianEntity extends HostileEntity {

@@ -11,7 +11,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class BeaconScreenHandler extends ScreenHandler {

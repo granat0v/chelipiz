@@ -17,7 +17,6 @@ import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestTypes;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.spawner.SpecialSpawner;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class WanderingTraderManager implements SpecialSpawner {

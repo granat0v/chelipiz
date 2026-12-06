@@ -12,7 +12,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.WorldSavePath;
 import net.minecraft.util.path.SymlinkFinder;
 import net.minecraft.world.level.storage.LevelStorage;
-import org.jspecify.annotations.Nullable;
 import java.nio.file.Path;
 import java.util.Optional;
 

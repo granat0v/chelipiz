@@ -5,8 +5,6 @@ import com.mojang.brigadier.context.ContextChain;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.server.command.AbstractServerCommandSource;
 import net.minecraft.server.function.Tracer;
-import org.jspecify.annotations.Nullable;
-
 public interface ControlFlowAware<T> {
 	void execute(T source, ContextChain<T> contextChain, ExecutionFlags flags, ExecutionControl<T> control);
 	interface Command<T> extends com.mojang.brigadier.Command<T>, ControlFlowAware<T> {

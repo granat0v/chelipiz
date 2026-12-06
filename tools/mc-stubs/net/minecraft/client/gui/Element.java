@@ -8,8 +8,6 @@ import net.minecraft.client.gui.navigation.Navigable;
 import net.minecraft.client.gui.navigation.NavigationDirection;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
-import org.jspecify.annotations.Nullable;
-
 public interface Element extends Navigable {
 	default void mouseMoved(double mouseX, double mouseY) { throw new UnsupportedOperationException(); }
 	default boolean mouseClicked(Click click, boolean doubled) { throw new UnsupportedOperationException(); }

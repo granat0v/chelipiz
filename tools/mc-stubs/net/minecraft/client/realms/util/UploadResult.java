@@ -2,8 +2,6 @@ package net.minecraft.client.realms.util;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
-
 public record UploadResult(int statusCode, String errorMessage) {
 	public String getErrorMessage() { throw new UnsupportedOperationException(); }
 	public static class Builder {

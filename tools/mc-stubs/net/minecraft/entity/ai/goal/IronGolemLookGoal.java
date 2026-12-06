@@ -9,7 +9,6 @@ import net.minecraft.item.Item;
 import net.minecraft.item.Items;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.util.math.Box;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class IronGolemLookGoal extends Goal {

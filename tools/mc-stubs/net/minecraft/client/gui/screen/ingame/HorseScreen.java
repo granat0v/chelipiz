@@ -9,8 +9,6 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.registry.tag.EntityTypeTags;
 import net.minecraft.screen.HorseScreenHandler;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class HorseScreen extends MountScreen<HorseScreenHandler> {
 	private static Identifier SLOT_TEXTURE;
 	private static Identifier CHEST_SLOTS_TEXTURE;

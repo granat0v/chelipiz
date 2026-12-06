@@ -7,8 +7,6 @@ import net.minecraft.client.gui.widget.*;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public class ConfirmScreen extends Screen {
 	private static int KEY_ESCAPE;
 	private Text message;

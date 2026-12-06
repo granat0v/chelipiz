@@ -6,8 +6,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class GizmoDrawing {
 	private static double BLOCK_LABEL_Y_OFFSET;
 	private static double BLOCK_LABEL_LINE_STEP;

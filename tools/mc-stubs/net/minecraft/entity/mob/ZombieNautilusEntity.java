@@ -28,7 +28,6 @@ import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class ZombieNautilusEntity extends AbstractNautilusEntity {

@@ -2,7 +2,6 @@ package net.minecraft.server.dedicated;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.server.MinecraftServer;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import javax.management.*;
 import java.lang.management.ManagementFactory;

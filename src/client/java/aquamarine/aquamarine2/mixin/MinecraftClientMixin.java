@@ -23,6 +23,7 @@ public abstract class MinecraftClientMixin {
         int key = client.config().clickGuiKey;
         if (key > 0 && mc.currentScreen == null
                 && InputUtil.isKeyPressed(mc.getWindow(), key)) {
+            System.out.println("[aquamarine2] opening ClickGui (direct key " + key + ")");
             mc.setScreen(new aquamarine.aquamarine2.gui.ClickGuiScreen());
         }
     }

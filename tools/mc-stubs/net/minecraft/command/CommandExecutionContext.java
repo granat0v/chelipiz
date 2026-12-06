@@ -8,7 +8,6 @@ import net.minecraft.server.command.AbstractServerCommandSource;
 import net.minecraft.server.function.Procedure;
 import net.minecraft.server.function.Tracer;
 import net.minecraft.util.profiler.Profiler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Deque;
 import java.util.List;

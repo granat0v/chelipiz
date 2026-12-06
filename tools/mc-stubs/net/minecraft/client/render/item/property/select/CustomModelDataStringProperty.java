@@ -12,8 +12,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.dynamic.Codecs;
-import org.jspecify.annotations.Nullable;
-
 public record CustomModelDataStringProperty(int index) implements SelectProperty<String> {
 	public static PrimitiveCodec<String> VALUE_CODEC;
 	public static SelectProperty.Type<CustomModelDataStringProperty, String> TYPE;

@@ -12,8 +12,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
-import org.jspecify.annotations.Nullable;
-
 public class EmptyChunk extends WorldChunk {
 	private RegistryEntry<Biome> biomeEntry;
 	public EmptyChunk(World world, ChunkPos pos, RegistryEntry<Biome> biomeEntry) { throw new UnsupportedOperationException(); }

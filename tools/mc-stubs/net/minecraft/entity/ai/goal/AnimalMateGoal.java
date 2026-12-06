@@ -3,7 +3,6 @@ package net.minecraft.entity.ai.goal;
 import net.minecraft.entity.ai.TargetPredicate;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.server.world.ServerWorld;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.List;
 

@@ -7,7 +7,6 @@ import net.minecraft.text.OrderedText;
 import net.minecraft.text.StringVisitable;
 import net.minecraft.text.Text;
 import net.minecraft.util.Language;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 

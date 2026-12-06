@@ -1,7 +1,6 @@
 package net.minecraft.util.profiling.jfr.sample;
 
 import net.minecraft.util.math.Quantiles;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;

@@ -7,7 +7,6 @@ import com.mojang.authlib.yggdrasil.ServicesKeyType;
 import com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService;
 import net.minecraft.network.encryption.SignatureVerifier;
 import net.minecraft.server.GameProfileResolver;
-import org.jspecify.annotations.Nullable;
 import java.io.File;
 
 public record ApiServices(MinecraftSessionService sessionService, ServicesKeySet servicesKeySet, GameProfileRepository profileRepository, NameToIdCache nameToIdCache, GameProfileResolver profileResolver) {

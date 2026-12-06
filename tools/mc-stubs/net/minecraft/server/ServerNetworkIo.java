@@ -18,7 +18,6 @@ import net.minecraft.server.network.ServerHandshakeNetworkHandler;
 import net.minecraft.text.Text;
 import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.net.InetAddress;

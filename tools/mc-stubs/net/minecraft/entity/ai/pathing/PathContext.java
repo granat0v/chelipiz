@@ -5,8 +5,6 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.CollisionView;
-import org.jspecify.annotations.Nullable;
-
 public class PathContext {
 	private CollisionView world;
 	private PathNodeTypeCache nodeTypeCache;

@@ -11,8 +11,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class CaveSpiderEntity extends SpiderEntity {
 	public CaveSpiderEntity(EntityType<? extends CaveSpiderEntity> entityType, World world) { throw new UnsupportedOperationException(); }
 	public static DefaultAttributeContainer.Builder createCaveSpiderAttributes() { throw new UnsupportedOperationException(); }

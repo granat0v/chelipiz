@@ -13,8 +13,6 @@ import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public class CraftPlanksTutorialStepHandler implements TutorialStepHandler {
 	private static int DELAY;
 	private static Text TITLE;

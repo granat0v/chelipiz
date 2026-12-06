@@ -1,7 +1,6 @@
 package net.minecraft.util.collection;
 
 import org.apache.commons.lang3.Validate;
-import org.jspecify.annotations.Nullable;
 import java.util.function.IntConsumer;
 
 public class PackedIntegerArray implements PaletteStorage {

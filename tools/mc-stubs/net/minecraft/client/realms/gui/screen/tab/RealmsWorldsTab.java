@@ -16,7 +16,6 @@ import net.minecraft.client.realms.gui.screen.*;
 import net.minecraft.client.realms.task.SwitchMinigameTask;
 import net.minecraft.client.realms.task.SwitchSlotTask;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class RealmsWorldsTab extends GridScreenTab implements RealmsUpdatableTab {

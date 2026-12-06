@@ -6,7 +6,6 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.Optional;
 

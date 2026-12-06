@@ -19,7 +19,6 @@ import net.minecraft.recipe.display.SlotDisplayContexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.context.ContextParameterMap;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 

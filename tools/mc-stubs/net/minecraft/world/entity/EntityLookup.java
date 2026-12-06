@@ -3,7 +3,6 @@ package net.minecraft.world.entity;
 import net.minecraft.util.TypeFilter;
 import net.minecraft.util.function.LazyIterationConsumer;
 import net.minecraft.util.math.Box;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 import java.util.function.Consumer;
 

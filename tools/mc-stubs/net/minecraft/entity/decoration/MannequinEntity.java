@@ -19,7 +19,6 @@ import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Arm;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;

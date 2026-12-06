@@ -25,7 +25,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import net.minecraft.util.logging.UncaughtExceptionLogger;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.InetSocketAddress;
 import java.util.Optional;

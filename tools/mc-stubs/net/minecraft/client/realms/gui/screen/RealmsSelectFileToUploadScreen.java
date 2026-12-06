@@ -9,7 +9,6 @@ import net.minecraft.client.realms.task.WorldCreationTask;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.world.level.storage.LevelSummary;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class RealmsSelectFileToUploadScreen extends RealmsScreen {

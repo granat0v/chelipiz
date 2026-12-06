@@ -11,7 +11,6 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.server.command.AbstractServerCommandSource;
 import net.minecraft.server.command.CommandManager;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 

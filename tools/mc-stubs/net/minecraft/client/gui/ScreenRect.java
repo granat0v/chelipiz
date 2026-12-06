@@ -7,8 +7,6 @@ import net.minecraft.client.gui.navigation.NavigationDirection;
 import net.minecraft.util.math.MathHelper;
 import org.joml.Matrix3x2fc;
 import org.joml.Vector2f;
-import org.jspecify.annotations.Nullable;
-
 public record ScreenRect(ScreenPos position, int width, int height) {
 	private static ScreenRect EMPTY;
 	public static ScreenRect empty() { throw new UnsupportedOperationException(); }

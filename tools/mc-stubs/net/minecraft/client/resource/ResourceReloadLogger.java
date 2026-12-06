@@ -7,7 +7,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.resource.ResourcePack;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.PrintWriter;
 import java.io.StringWriter;

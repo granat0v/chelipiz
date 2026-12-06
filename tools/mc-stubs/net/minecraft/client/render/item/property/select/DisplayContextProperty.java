@@ -8,8 +8,6 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import org.jspecify.annotations.Nullable;
-
 public record DisplayContextProperty() implements SelectProperty<ItemDisplayContext> {
 	public static Codec<ItemDisplayContext> VALUE_CODEC;
 	public static SelectProperty.Type<DisplayContextProperty, ItemDisplayContext> TYPE;

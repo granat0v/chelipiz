@@ -15,7 +15,6 @@ import net.minecraft.resource.ResourceManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Urls;
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.List;
 

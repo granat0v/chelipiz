@@ -15,7 +15,6 @@ import net.minecraft.component.type.ProfileComponent;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public class PlayerHeadModelRenderer implements SpecialModelRenderer<PlayerSkinCache.Entry> {

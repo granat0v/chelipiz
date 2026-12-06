@@ -13,7 +13,6 @@ import net.minecraft.world.debug.DebugDataStore;
 import net.minecraft.world.debug.DebugSubscriptionTypes;
 import net.minecraft.world.debug.data.BrainDebugData;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class BrainDebugRenderer implements DebugRenderer.Renderer {

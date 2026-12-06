@@ -7,7 +7,6 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.util.CuboidBlockIterator;
 import net.minecraft.world.chunk.Chunk;
 import net.minecraft.world.entity.EntityLike;
-import java.util.Spliterators.AbstractSpliterator;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;

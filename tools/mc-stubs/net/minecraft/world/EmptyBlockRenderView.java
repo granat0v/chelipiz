@@ -9,8 +9,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.biome.ColorResolver;
 import net.minecraft.world.chunk.light.LightingProvider;
-import org.jspecify.annotations.Nullable;
-
 public enum EmptyBlockRenderView implements BlockRenderView {
 	INSTANCE;
 	public float getBrightness(Direction direction, boolean shaded) { throw new UnsupportedOperationException(); }

@@ -14,7 +14,6 @@ import net.minecraft.network.packet.BundleSplitterPacket;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketCodecModifier;
 import net.minecraft.util.Unit;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;

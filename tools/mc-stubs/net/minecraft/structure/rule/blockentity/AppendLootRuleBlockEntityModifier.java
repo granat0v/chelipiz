@@ -6,8 +6,6 @@ import net.minecraft.loot.LootTable;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
-
 public class AppendLootRuleBlockEntityModifier implements RuleBlockEntityModifier {
 	public static MapCodec<AppendLootRuleBlockEntityModifier> CODEC;
 	private RegistryKey<LootTable> lootTable;

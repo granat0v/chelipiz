@@ -17,7 +17,6 @@ import net.minecraft.world.debug.data.BeeDebugData;
 import net.minecraft.world.debug.data.BeeHiveDebugData;
 import net.minecraft.world.debug.data.GoalSelectorDebugData;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Collectors;
 

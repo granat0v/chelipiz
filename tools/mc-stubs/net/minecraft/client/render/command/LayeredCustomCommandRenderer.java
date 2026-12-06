@@ -12,7 +12,6 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.MappableRingBuffer;
 import net.minecraft.client.particle.BillboardParticleSubmittable;
 import net.minecraft.client.texture.TextureManager;
-import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.*;
 

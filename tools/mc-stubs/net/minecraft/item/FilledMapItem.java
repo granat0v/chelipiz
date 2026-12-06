@@ -29,8 +29,6 @@ import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.chunk.WorldChunk;
-import org.jspecify.annotations.Nullable;
-
 public class FilledMapItem extends Item {
 	public static int MAP_WIDTH;
 	public static int MAP_HEIGHT;

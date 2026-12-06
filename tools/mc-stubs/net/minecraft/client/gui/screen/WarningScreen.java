@@ -4,8 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.widget.*;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public abstract class WarningScreen extends Screen {
 	private static int CONTENT_WIDTH;
 	private Text messageText;

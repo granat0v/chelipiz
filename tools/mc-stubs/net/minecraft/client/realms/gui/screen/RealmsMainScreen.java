@@ -45,7 +45,6 @@ import net.minecraft.util.Urls;
 import net.minecraft.util.Util;
 import net.minecraft.world.GameMode;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;

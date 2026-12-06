@@ -13,7 +13,6 @@ import net.minecraft.storage.NbtWriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.ErrorReporter;
 import net.minecraft.world.PlayerSaveHandler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.SocketAddress;
 

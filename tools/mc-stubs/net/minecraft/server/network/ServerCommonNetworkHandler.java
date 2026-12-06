@@ -21,7 +21,6 @@ import net.minecraft.util.crash.CrashException;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.profiler.Profilers;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public abstract class ServerCommonNetworkHandler implements ServerCommonPacketListener {

@@ -16,8 +16,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.LightType;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class SnowBlock extends Block {
 	public static MapCodec<SnowBlock> CODEC;
 	public static int MAX_LAYERS;

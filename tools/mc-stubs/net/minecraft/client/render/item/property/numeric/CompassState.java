@@ -17,8 +17,6 @@ import net.minecraft.util.math.GlobalPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
-
 public class CompassState extends NeedleAngleState {
 	public static MapCodec<CompassState> CODEC;
 	private NeedleAngleState.Angler aimedAngler;

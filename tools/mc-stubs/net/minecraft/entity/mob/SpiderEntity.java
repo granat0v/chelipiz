@@ -28,8 +28,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SpiderEntity extends HostileEntity {
 	private static TrackedData<Byte> SPIDER_FLAGS;
 	private static float EFFECT_SPAWN_CHANCE_MULTIPLIER;

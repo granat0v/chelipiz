@@ -7,8 +7,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class MuleEntity extends AbstractDonkeyEntity {
 	public MuleEntity(EntityType<? extends MuleEntity> entityType, World world) { throw new UnsupportedOperationException(); }
 	protected SoundEvent getAmbientSound() { throw new UnsupportedOperationException(); }

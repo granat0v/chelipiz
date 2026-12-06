@@ -13,7 +13,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.GpuSampler;
 import net.minecraft.client.gl.ShaderSourceGetter;
 import net.minecraft.util.annotation.DeobfuscateClass;
-import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.OptionalDouble;

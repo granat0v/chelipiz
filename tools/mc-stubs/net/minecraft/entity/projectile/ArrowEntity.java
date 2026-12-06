@@ -14,8 +14,6 @@ import net.minecraft.item.Items;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.particle.TintedParticleEffect;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class ArrowEntity extends PersistentProjectileEntity {
 	private static int MAX_POTION_DURATION_TICKS;
 	private static int NO_POTION_COLOR;

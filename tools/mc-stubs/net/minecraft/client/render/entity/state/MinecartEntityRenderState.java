@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class MinecartEntityRenderState extends EntityRenderState {
 	public float lerpedPitch;
 	public float lerpedYaw;

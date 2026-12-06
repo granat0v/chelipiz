@@ -8,8 +8,6 @@ import it.unimi.dsi.fastutil.ints.Int2IntMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gl.BufferManager;
-import org.jspecify.annotations.Nullable;
-
 public class GlTexture extends GpuTexture {
 	private static int UNINITIALIZED;
 	public int glId;

@@ -13,7 +13,6 @@ import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.util.FixedBufferInputStream;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.DataInputStream;
 import java.io.IOException;

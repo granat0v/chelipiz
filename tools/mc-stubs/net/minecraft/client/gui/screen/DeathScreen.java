@@ -18,7 +18,6 @@ import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class DeathScreen extends Screen {

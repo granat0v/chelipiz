@@ -5,7 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.resource.ResourceIndex;
 import net.minecraft.client.session.Session;
 import net.minecraft.util.StringHelper;
-import org.jspecify.annotations.Nullable;
 import java.io.File;
 import java.net.Proxy;
 import java.nio.file.Path;

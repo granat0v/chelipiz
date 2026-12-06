@@ -21,8 +21,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class DaylightDetectorBlock extends BlockWithEntity {
 	public static MapCodec<DaylightDetectorBlock> CODEC;
 	public static IntProperty POWER;

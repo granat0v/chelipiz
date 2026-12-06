@@ -20,7 +20,6 @@ import net.minecraft.registry.entry.RegistryEntryList;
 import net.minecraft.registry.tag.EnchantmentTags;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.Set;

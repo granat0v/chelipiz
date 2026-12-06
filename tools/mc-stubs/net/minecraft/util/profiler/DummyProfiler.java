@@ -2,7 +2,6 @@ package net.minecraft.util.profiler;
 
 import com.google.common.collect.ImmutableSet;
 import org.apache.commons.lang3.tuple.Pair;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 import java.util.function.Supplier;
 

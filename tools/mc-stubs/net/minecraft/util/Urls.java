@@ -1,7 +1,6 @@
 package net.minecraft.util;
 
 import com.mojang.util.UndashedUuid;
-import org.jspecify.annotations.Nullable;
 import java.net.URI;
 import java.util.UUID;
 

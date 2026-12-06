@@ -11,8 +11,6 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.profiler.Profiler;
 import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class NautilusEntity extends AbstractNautilusEntity {
 	private static int MAX_AIR;
 	public NautilusEntity(EntityType<? extends NautilusEntity> entityType, World world) { throw new UnsupportedOperationException(); }

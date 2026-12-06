@@ -15,7 +15,6 @@ import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.StringHelper;
 import net.minecraft.util.Util;
 import net.minecraft.util.thread.SimpleConsecutiveExecutor;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.InputStream;

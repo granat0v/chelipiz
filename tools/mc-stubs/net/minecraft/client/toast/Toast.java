@@ -9,8 +9,6 @@ import net.minecraft.client.sound.SoundManager;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
-
 public interface Toast {
 	public static final Object TYPE = null;
 	public static final int BASE_WIDTH = 0;

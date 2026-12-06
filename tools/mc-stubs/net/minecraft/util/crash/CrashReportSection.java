@@ -5,7 +5,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.world.HeightLimitView;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Locale;
 

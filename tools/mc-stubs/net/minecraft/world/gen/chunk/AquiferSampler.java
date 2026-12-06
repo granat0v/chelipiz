@@ -14,7 +14,6 @@ import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.gen.densityfunction.DensityFunction;
 import net.minecraft.world.gen.noise.NoiseRouter;
 import org.apache.commons.lang3.mutable.MutableDouble;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 
 public interface AquiferSampler {

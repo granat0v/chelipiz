@@ -25,8 +25,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class HorseEntity extends AbstractHorseEntity {
 	private static int COLOR_MASK;
 	private static int MARKING_MASK;

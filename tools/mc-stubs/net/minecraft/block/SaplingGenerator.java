@@ -14,7 +14,6 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.gen.chunk.ChunkGenerator;
 import net.minecraft.world.gen.feature.ConfiguredFeature;
 import net.minecraft.world.gen.feature.TreeConfiguredFeatures;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Optional;
 

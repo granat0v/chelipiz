@@ -1,7 +1,6 @@
 package net.minecraft.util.packrat;
 
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 

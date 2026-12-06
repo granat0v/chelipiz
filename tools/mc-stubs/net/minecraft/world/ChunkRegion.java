@@ -39,7 +39,6 @@ import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.tick.MultiTickScheduler;
 import net.minecraft.world.tick.QueryableTickScheduler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Collections;
 import java.util.List;

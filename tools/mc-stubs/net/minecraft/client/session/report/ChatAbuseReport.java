@@ -18,7 +18,6 @@ import net.minecraft.network.message.MessageLink;
 import net.minecraft.network.message.MessageSignatureData;
 import net.minecraft.util.Nullables;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.time.Instant;
 import java.util.ArrayList;

@@ -16,8 +16,6 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class BrushableBlockEntityRenderer implements BlockEntityRenderer<BrushableBlockEntity, BrushableBlockEntityRenderState> {
 	private ItemModelManager itemModelManager;
 	public BrushableBlockEntityRenderer(BlockEntityRendererFactory.Context context) { throw new UnsupportedOperationException(); }

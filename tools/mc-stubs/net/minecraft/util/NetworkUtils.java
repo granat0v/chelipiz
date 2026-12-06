@@ -7,7 +7,6 @@ import com.google.common.hash.Hasher;
 import com.mojang.logging.LogUtils;
 import net.minecraft.util.path.PathUtil;
 import org.apache.commons.io.IOUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.InputStream;

@@ -9,8 +9,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.chunk.ChunkNibbleArray;
 import net.minecraft.world.chunk.ChunkProvider;
 import net.minecraft.world.chunk.ChunkToNibbleArrayMap;
-import org.jspecify.annotations.Nullable;
-
 public abstract class LightStorage<M> {
 	private LightType lightType;
 	protected ChunkProvider chunkProvider;

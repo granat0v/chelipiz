@@ -7,7 +7,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class WolfBegGoal extends Goal {

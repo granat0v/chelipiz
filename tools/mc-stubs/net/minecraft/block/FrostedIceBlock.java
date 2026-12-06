@@ -15,8 +15,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
-
 public class FrostedIceBlock extends IceBlock {
 	public static MapCodec<FrostedIceBlock> CODEC;
 	public static int MAX_AGE;

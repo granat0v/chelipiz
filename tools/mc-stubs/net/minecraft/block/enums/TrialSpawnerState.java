@@ -25,7 +25,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Stream;
 

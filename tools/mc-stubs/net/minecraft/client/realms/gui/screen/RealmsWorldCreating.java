@@ -24,7 +24,6 @@ import net.minecraft.registry.ServerDynamicRegistryType;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.world.level.LevelProperties;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.nio.file.Files;

@@ -3,8 +3,6 @@ package net.minecraft.entity.ai.goal;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.ai.TargetPredicate;
 import net.minecraft.entity.raid.RaiderEntity;
-import org.jspecify.annotations.Nullable;
-
 public class RaidGoal<T> extends ActiveTargetGoal<T> {
 	private static int MAX_COOLDOWN;
 	private int cooldown;

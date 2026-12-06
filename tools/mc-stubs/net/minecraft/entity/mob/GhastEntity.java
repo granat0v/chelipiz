@@ -28,7 +28,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.*;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.*;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.function.BooleanSupplier;
 

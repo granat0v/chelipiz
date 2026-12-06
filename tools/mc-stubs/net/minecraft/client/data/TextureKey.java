@@ -2,8 +2,6 @@ package net.minecraft.client.data;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
-
 public final class TextureKey {
 	public static TextureKey ALL;
 	public static TextureKey TEXTURE;

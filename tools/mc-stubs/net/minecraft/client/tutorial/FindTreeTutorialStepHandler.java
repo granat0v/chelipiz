@@ -17,8 +17,6 @@ import net.minecraft.stat.Stats;
 import net.minecraft.text.Text;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
-import org.jspecify.annotations.Nullable;
-
 public class FindTreeTutorialStepHandler implements TutorialStepHandler {
 	private static int DELAY;
 	private static Text TITLE;

@@ -4,8 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.render.model.json.ModelTransformation;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public interface UnbakedModel {
 	public static final String PARTICLE_TEXTURE = null;
 	default Boolean ambientOcclusion() { throw new UnsupportedOperationException(); }

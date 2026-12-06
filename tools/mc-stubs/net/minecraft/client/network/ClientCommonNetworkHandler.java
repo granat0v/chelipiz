@@ -42,7 +42,6 @@ import net.minecraft.util.Util;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.crash.ReportType;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.MalformedURLException;
 import java.net.URI;

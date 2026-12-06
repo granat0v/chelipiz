@@ -2,7 +2,6 @@ package net.minecraft.server;
 
 import com.google.gson.JsonObject;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.Date;
 
 public class BannedPlayerEntry extends BanEntry<PlayerConfigEntry> {

@@ -8,7 +8,6 @@ import net.minecraft.client.gui.screen.ConfirmScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.session.report.log.ChatLog;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.UUID;
 

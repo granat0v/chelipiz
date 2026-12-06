@@ -3,7 +3,6 @@ package net.minecraft.client.gui.hud.debug;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 

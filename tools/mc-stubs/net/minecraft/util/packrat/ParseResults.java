@@ -2,7 +2,6 @@ package net.minecraft.util.packrat;
 
 import com.google.common.annotations.VisibleForTesting;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;

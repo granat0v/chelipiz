@@ -13,8 +13,6 @@ import net.minecraft.item.equipment.trim.ArmorTrim;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
-import org.jspecify.annotations.Nullable;
-
 public record TrimMaterialProperty() implements SelectProperty<RegistryKey<ArmorTrimMaterial>> {
 	public static Codec<RegistryKey<ArmorTrimMaterial>> VALUE_CODEC;
 	public static SelectProperty.Type<TrimMaterialProperty, RegistryKey<ArmorTrimMaterial>> TYPE;

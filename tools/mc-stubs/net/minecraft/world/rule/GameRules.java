@@ -11,7 +11,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.resource.featuretoggle.FeatureFlags;
 import net.minecraft.resource.featuretoggle.FeatureSet;
 import net.minecraft.server.MinecraftServer;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.function.ToIntFunction;
 import java.util.stream.Stream;

@@ -16,8 +16,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.event.Vibrations;
-import org.jspecify.annotations.Nullable;
-
 public class CalibratedSculkSensorBlock extends SculkSensorBlock {
 	public static MapCodec<CalibratedSculkSensorBlock> CODEC;
 	public static EnumProperty<Direction> FACING;

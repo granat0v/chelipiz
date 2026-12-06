@@ -2,7 +2,6 @@ package net.minecraft.resource;
 
 import net.minecraft.util.Unit;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;

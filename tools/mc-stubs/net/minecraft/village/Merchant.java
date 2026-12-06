@@ -6,7 +6,6 @@ import net.minecraft.screen.MerchantScreenHandler;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.OptionalInt;
 
 public interface Merchant {

@@ -15,8 +15,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class FurnaceBlock extends AbstractFurnaceBlock {
 	public static MapCodec<FurnaceBlock> CODEC;
 	public MapCodec<FurnaceBlock> getCodec() { throw new UnsupportedOperationException(); }

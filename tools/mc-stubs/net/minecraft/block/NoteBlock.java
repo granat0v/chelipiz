@@ -30,8 +30,6 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class NoteBlock extends Block {
 	public static MapCodec<NoteBlock> CODEC;
 	public static EnumProperty<NoteBlockInstrument> INSTRUMENT;

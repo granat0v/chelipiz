@@ -6,7 +6,6 @@ import io.netty.util.ResourceLeakDetector.Level;
 import net.minecraft.command.TranslatableBuiltInExceptions;
 import net.minecraft.util.annotation.SuppressLinter;
 import net.minecraft.util.math.ChunkPos;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 
 public class SharedConstants {

@@ -14,7 +14,6 @@ import net.minecraft.util.math.*;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.chunk.ChunkCache;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.Set;
 

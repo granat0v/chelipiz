@@ -4,8 +4,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.Difficulty;
-import org.jspecify.annotations.Nullable;
-
 public class TargetPredicate {
 	public static TargetPredicate DEFAULT;
 	private static double MIN_DISTANCE;

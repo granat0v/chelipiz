@@ -7,8 +7,6 @@ import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.util.dynamic.CodecHolder;
 import net.minecraft.util.math.noise.DoublePerlinNoiseSampler;
 import net.minecraft.world.gen.chunk.Blender;
-import org.jspecify.annotations.Nullable;
-
 public interface DensityFunction {
 	public static final Codec<DensityFunction> CODEC = null;
 	public static final Codec<RegistryEntry<DensityFunction>> REGISTRY_ENTRY_CODEC = null;

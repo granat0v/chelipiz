@@ -39,7 +39,6 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.Optional;
 

@@ -2,7 +2,7 @@ package net.minecraft.util.collection;
 
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Lists;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;

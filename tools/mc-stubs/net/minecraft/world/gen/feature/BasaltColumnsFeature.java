@@ -11,8 +11,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.StructureWorldAccess;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.gen.feature.util.FeatureContext;
-import org.jspecify.annotations.Nullable;
-
 public class BasaltColumnsFeature extends Feature<BasaltColumnsFeatureConfig> {
 	private static ImmutableList<Block> CANNOT_REPLACE_BLOCKS;
 	private static int DENSE_COLUMN_RADIUS;

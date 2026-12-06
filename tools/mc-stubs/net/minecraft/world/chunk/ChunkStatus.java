@@ -7,7 +7,6 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.Heightmap;
-import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;

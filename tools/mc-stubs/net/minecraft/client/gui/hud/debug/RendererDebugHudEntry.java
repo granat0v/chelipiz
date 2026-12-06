@@ -4,8 +4,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.WorldChunk;
-import org.jspecify.annotations.Nullable;
-
 public class RendererDebugHudEntry implements DebugHudEntry {
 	private boolean ignoreReducedDebugInfo;
 	public RendererDebugHudEntry() { throw new UnsupportedOperationException(); }

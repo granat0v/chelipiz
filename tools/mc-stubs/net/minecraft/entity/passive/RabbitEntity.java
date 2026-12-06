@@ -52,7 +52,6 @@ import net.minecraft.world.*;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.function.IntFunction;
 
 public class RabbitEntity extends AnimalEntity {

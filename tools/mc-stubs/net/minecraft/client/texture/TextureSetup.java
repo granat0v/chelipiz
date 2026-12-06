@@ -8,8 +8,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GpuSampler;
-import org.jspecify.annotations.Nullable;
-
 public record TextureSetup(GpuTextureView texure0, GpuTextureView texure1, GpuTextureView texure2, GpuSampler sampler0, GpuSampler sampler1, GpuSampler sampler2) {
 	private static TextureSetup EMPTY;
 	private static int shuffleSeed;

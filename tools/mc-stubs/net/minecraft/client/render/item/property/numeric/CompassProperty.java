@@ -6,8 +6,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.HeldItemContext;
-import org.jspecify.annotations.Nullable;
-
 public class CompassProperty implements NumericProperty {
 	public static MapCodec<CompassProperty> CODEC;
 	private CompassState state;

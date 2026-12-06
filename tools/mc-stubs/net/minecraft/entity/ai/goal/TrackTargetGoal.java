@@ -7,8 +7,6 @@ import net.minecraft.entity.ai.pathing.PathNode;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.scoreboard.AbstractTeam;
-import org.jspecify.annotations.Nullable;
-
 public abstract class TrackTargetGoal extends Goal {
 	private static int NAVIGATE_UNSET;
 	private static int NAVIGATE_CAN;

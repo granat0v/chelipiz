@@ -3,7 +3,6 @@ package net.minecraft.text;
 import com.google.common.collect.Lists;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Language;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.UnaryOperator;
 

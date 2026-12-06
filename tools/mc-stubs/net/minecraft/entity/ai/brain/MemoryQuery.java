@@ -6,8 +6,6 @@ import com.mojang.datafixers.kinds.IdF;
 import com.mojang.datafixers.kinds.K1;
 import com.mojang.datafixers.kinds.OptionalBox;
 import com.mojang.datafixers.util.Unit;
-import org.jspecify.annotations.Nullable;
-
 public interface MemoryQuery<F, Val> {
 	MemoryModuleType<Val> memory();
 	MemoryModuleState getState();

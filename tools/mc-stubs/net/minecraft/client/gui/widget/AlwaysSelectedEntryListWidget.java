@@ -10,8 +10,6 @@ import net.minecraft.client.gui.navigation.GuiNavigationPath;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AlwaysSelectedEntryListWidget<E extends AlwaysSelectedEntryListWidget.Entry<E>> extends EntryListWidget<E> {
 	private static Text SELECTION_USAGE_TEXT;
 	public AlwaysSelectedEntryListWidget(MinecraftClient client, int width, int height, int y, int itemHeight) { throw new UnsupportedOperationException(); }

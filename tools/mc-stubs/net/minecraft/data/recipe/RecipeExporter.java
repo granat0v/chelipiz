@@ -5,8 +5,6 @@ import net.minecraft.advancement.Advancement;
 import net.minecraft.advancement.AdvancementEntry;
 import net.minecraft.recipe.Recipe;
 import net.minecraft.registry.RegistryKey;
-import org.jspecify.annotations.Nullable;
-
 public interface RecipeExporter extends FabricRecipeExporter {
 	void accept(RegistryKey<Recipe<?>> key, Recipe<?> recipe, AdvancementEntry advancement);
 	Advancement.Builder getAdvancementBuilder();

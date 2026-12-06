@@ -15,8 +15,6 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractCoralBlock extends Block implements Waterloggable {
 	public static BooleanProperty WATERLOGGED;
 	private static VoxelShape SHAPE;

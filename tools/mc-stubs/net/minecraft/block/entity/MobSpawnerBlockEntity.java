@@ -14,8 +14,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class MobSpawnerBlockEntity extends BlockEntity implements Spawner {
 	private MobSpawnerLogic logic;
 	public MobSpawnerBlockEntity(BlockPos pos, BlockState state) { throw new UnsupportedOperationException(); }

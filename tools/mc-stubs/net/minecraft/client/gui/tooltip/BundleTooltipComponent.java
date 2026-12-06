@@ -12,7 +12,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import org.apache.commons.lang3.math.Fraction;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class BundleTooltipComponent implements TooltipComponent {

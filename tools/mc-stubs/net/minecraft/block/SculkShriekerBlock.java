@@ -25,8 +25,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.event.Vibrations;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class SculkShriekerBlock extends BlockWithEntity implements Waterloggable {
 	public static MapCodec<SculkShriekerBlock> CODEC;
 	public static BooleanProperty SHRIEKING;

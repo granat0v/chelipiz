@@ -6,7 +6,6 @@ import net.minecraft.network.encryption.SignatureVerifier;
 import net.minecraft.network.encryption.Signer;
 import net.minecraft.text.Text;
 import net.minecraft.util.TextifiedException;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.time.Instant;
 import java.util.UUID;

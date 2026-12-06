@@ -14,7 +14,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.GlobalPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class CompassItem extends Item {

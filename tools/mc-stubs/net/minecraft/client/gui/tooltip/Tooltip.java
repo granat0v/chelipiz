@@ -9,7 +9,6 @@ import net.minecraft.client.gui.screen.narration.NarrationPart;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Language;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class Tooltip implements Narratable {

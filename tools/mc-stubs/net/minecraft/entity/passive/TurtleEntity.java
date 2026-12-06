@@ -39,8 +39,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.*;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
-
 public class TurtleEntity extends AnimalEntity {
 	private static TrackedData<Boolean> HAS_EGG;
 	private static TrackedData<Boolean> DIGGING_SAND;

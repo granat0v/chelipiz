@@ -4,8 +4,6 @@ import com.google.gson.*;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.util.DontSerialize;
-import org.jspecify.annotations.Nullable;
-
 public class CheckedGson {
 	public ExclusionStrategy EXCLUSION_STRATEGY;
 	private Gson GSON;

@@ -7,7 +7,6 @@ import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.util.Formatting;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 import java.util.Optional;
 

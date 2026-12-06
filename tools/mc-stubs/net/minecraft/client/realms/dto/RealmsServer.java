@@ -17,7 +17,6 @@ import net.minecraft.client.realms.util.DontSerialize;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
 import org.apache.commons.lang3.builder.EqualsBuilder;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.Comparator;

@@ -12,8 +12,6 @@ import net.minecraft.world.BlockRenderView;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.ColorResolver;
 import net.minecraft.world.chunk.light.LightingProvider;
-import org.jspecify.annotations.Nullable;
-
 public class ChunkRendererRegion implements BlockRenderView {
 	public static int BORDER_SIZE;
 	public static int SIDE_LENGTH_CHUNKS;

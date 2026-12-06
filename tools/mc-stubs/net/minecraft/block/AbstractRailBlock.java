@@ -21,8 +21,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractRailBlock extends Block implements Waterloggable {
 	public static BooleanProperty WATERLOGGED;
 	private static VoxelShape STRAIGHT_SHAPE;

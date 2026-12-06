@@ -11,7 +11,6 @@ import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
-import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.EnumMap;
 import java.util.List;

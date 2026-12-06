@@ -1,7 +1,6 @@
 package net.minecraft.component;
 
 import it.unimi.dsi.fastutil.objects.*;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.Map.Entry;
 import java.util.stream.Collectors;

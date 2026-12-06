@@ -10,7 +10,6 @@ import net.minecraft.client.resource.language.I18n;
 import net.minecraft.text.Text;
 import net.minecraft.util.JsonHelper;
 import net.minecraft.util.LenientJsonParser;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Locale;
 

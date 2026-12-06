@@ -44,6 +44,7 @@ public final class ClickGuiScreen extends Screen {
     private final Blur blur = new Blur();
     private final aquamarine.aquamarine2.util.GLState glState = new aquamarine.aquamarine2.util.GLState();
     private boolean logged;
+    private boolean frameLogged;
 
     private Page page = Page.THEMES;
     private float panelAlpha = 0f;
@@ -115,6 +116,11 @@ public final class ClickGuiScreen extends Screen {
         if (us < 1f) us = 1f;
         dockY = fbH - (DOCK_ICON + 30) * us;
 
+        if (!frameLogged) {
+            frameLogged = true;
+            System.out.println("[aquamarine2] ClickGui frame #1 fb=" + fbW + "x" + fbH
+                    + " us=" + us + " blur=" + themes.current().blur);
+        }
         Aquamarine2Client.get().ensureFonts();
         Anim.tick();
 
@@ -161,6 +167,8 @@ public final class ClickGuiScreen extends Screen {
         } catch (Throwable t) {
             if (!logged) { logged = true; System.err.println("[aquamarine2] ClickGui render failed:"); t.printStackTrace(); }
             try { batch.end(); } catch (Throwable ignored) {}
+            try { context.drawText(MinecraftClient.getInstance().textRenderer,
+                    "[aquamarine2] GUI error: " + t, 8, 30, 0xFFFF5555); } catch (Throwable ignored) {}
         } finally {
             glState.restore();
         }
@@ -608,6 +616,11 @@ public final class ClickGuiScreen extends Screen {
     @Override
     public boolean shouldCloseOnEsc() {
         return true;
+    }
+
+    @Override
+    public boolean shouldPause() {
+        return false; // keep the world running while the GUI is open
     }
 
     @Override

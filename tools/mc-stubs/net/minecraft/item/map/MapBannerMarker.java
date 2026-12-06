@@ -9,7 +9,6 @@ import net.minecraft.text.TextCodecs;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.BlockView;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public record MapBannerMarker(BlockPos pos, DyeColor color, Optional<Text> name) {

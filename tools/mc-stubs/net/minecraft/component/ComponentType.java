@@ -9,7 +9,6 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Objects;
 

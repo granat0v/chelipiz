@@ -12,7 +12,6 @@ import net.minecraft.structure.StructureTemplate;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class BlockRotStructureProcessor extends StructureProcessor {

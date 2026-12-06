@@ -10,8 +10,6 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.recipe.input.SingleStackRecipeInput;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class SingleStackRecipe implements Recipe<SingleStackRecipeInput> {
 	private Ingredient ingredient;
 	private ItemStack result;

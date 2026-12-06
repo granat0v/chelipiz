@@ -7,7 +7,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 
 public class TooltipState {

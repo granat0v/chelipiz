@@ -24,7 +24,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public abstract class TameableEntity extends AnimalEntity implements Tameable {

@@ -10,7 +10,6 @@ import io.netty.channel.ChannelPromise;
 import io.netty.handler.codec.http.*;
 import io.netty.util.AttributeKey;
 import net.minecraft.network.encryption.BearerToken;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;

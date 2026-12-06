@@ -7,8 +7,6 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
-import org.jspecify.annotations.Nullable;
-
 public class PowderSnowFogModifier extends FogModifier {
 	private static int FOG_COLOR;
 	public int getFogColor(ClientWorld world, Camera camera, int viewDistance, float skyDarkness) { throw new UnsupportedOperationException(); }

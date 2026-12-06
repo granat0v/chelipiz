@@ -4,8 +4,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SpiderNavigation extends MobNavigation {
 	private BlockPos targetPos;
 	public SpiderNavigation(MobEntity mobEntity, World world) { throw new UnsupportedOperationException(); }

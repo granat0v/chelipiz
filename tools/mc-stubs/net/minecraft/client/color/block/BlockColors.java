@@ -15,7 +15,6 @@ import net.minecraft.util.math.ColorHelper;
 import net.minecraft.world.BlockRenderView;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.GrassColors;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Set;
 

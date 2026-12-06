@@ -23,8 +23,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class JukeboxBlock extends BlockWithEntity {
 	public static MapCodec<JukeboxBlock> CODEC;
 	public static BooleanProperty HAS_RECORD;

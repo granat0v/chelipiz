@@ -41,8 +41,6 @@ import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
-import org.jspecify.annotations.Nullable;
-
 public class GoatEntity extends AnimalEntity {
 	public static EntityDimensions LONG_JUMPING_DIMENSIONS;
 	private static int DEFAULT_ATTACK_DAMAGE;

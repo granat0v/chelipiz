@@ -6,8 +6,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
-import org.jspecify.annotations.Nullable;
-
 public class EnderChestInventory extends SimpleInventory {
 	private static int ENDER_CHEST_SIZE;
 	private EnderChestBlockEntity activeBlockEntity;

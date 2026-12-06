@@ -3,7 +3,6 @@ package net.minecraft.server.world;
 import com.google.common.collect.Lists;
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.util.math.ChunkPos;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.stream.IntStream;
 

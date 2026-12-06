@@ -8,8 +8,6 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class AdvancementTabC2SPacket implements Packet<ServerPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, AdvancementTabC2SPacket> CODEC;
 	private AdvancementTabC2SPacket.Action action;

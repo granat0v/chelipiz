@@ -10,7 +10,6 @@ import net.minecraft.client.render.model.UnbakedGeometry;
 import net.minecraft.client.render.model.UnbakedModel;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.JsonHelper;
-import org.jspecify.annotations.Nullable;
 import java.io.Reader;
 import java.lang.reflect.Type;
 import java.util.ArrayList;

@@ -4,8 +4,6 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
-
 public final class Buffers implements AutoCloseable {
 	private GpuBuffer vertexBuffer;
 	private GpuBuffer indexBuffer;

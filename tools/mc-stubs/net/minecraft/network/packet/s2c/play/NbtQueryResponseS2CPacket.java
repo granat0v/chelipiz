@@ -7,8 +7,6 @@ import net.minecraft.network.listener.ClientPlayPacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
-import org.jspecify.annotations.Nullable;
-
 public class NbtQueryResponseS2CPacket implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, NbtQueryResponseS2CPacket> CODEC;
 	private int transactionId;

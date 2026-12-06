@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.GpuDevice;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.lang.ref.WeakReference;
 import java.util.List;
 import java.util.Locale;

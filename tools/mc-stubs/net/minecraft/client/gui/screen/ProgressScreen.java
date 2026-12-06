@@ -6,8 +6,6 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.util.NarratorManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.ProgressListener;
-import org.jspecify.annotations.Nullable;
-
 public class ProgressScreen extends Screen implements ProgressListener {
 	private Text title;
 	private Text task;

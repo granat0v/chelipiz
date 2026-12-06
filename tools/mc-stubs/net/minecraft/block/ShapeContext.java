@@ -10,8 +10,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.CollisionView;
-import org.jspecify.annotations.Nullable;
-
 public interface ShapeContext {
 	static ShapeContext absent() { throw new UnsupportedOperationException(); }
 	static ShapeContext absentTreatingFluidAsCube() { throw new UnsupportedOperationException(); }

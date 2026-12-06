@@ -7,8 +7,6 @@ import net.minecraft.client.particle.BillboardParticleSubmittable;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.client.util.math.MatrixStack;
-import org.jspecify.annotations.Nullable;
-
 public interface OrderedRenderCommandQueue extends RenderCommandQueue {
 	RenderCommandQueue getBatchingQueue(int order);
 	interface Custom {

@@ -3,7 +3,6 @@ package net.minecraft.registry;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.JavaOps;
-import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 

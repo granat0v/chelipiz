@@ -1,7 +1,6 @@
 package net.minecraft.util.profiling.jfr.sample;
 
-import com.mojang.datafixers.util.Pair;
-import org.jspecify.annotations.Nullable;
+import org.apache.commons.lang3.tuple.Pair;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map.Entry;

@@ -3,7 +3,6 @@ package net.minecraft.structure;
 import com.google.common.collect.Lists;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class StructurePiecesCollector implements StructurePiecesHolder {

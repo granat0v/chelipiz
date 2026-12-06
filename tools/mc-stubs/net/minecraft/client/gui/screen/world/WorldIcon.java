@@ -8,8 +8,6 @@ import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
-
 public class WorldIcon implements AutoCloseable {
 	private static Identifier UNKNOWN_SERVER_ID;
 	private static int ICON_WIDTH;

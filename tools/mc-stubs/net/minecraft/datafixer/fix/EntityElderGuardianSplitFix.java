@@ -1,7 +1,7 @@
 package net.minecraft.datafixer.fix;
 
 import com.mojang.datafixers.schemas.Schema;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.serialization.Dynamic;
 import java.util.Objects;
 

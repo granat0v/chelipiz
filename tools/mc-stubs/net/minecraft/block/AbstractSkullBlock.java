@@ -13,8 +13,6 @@ import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractSkullBlock extends BlockWithEntity {
 	public static BooleanProperty POWERED;
 	private SkullBlock.SkullType type;

@@ -13,7 +13,6 @@ import net.minecraft.client.gl.Defines;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.annotation.DeobfuscateClass;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;

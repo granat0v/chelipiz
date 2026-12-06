@@ -30,8 +30,6 @@ import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class DriedGhastBlock extends HorizontalFacingBlock implements Waterloggable {
 	public static MapCodec<DriedGhastBlock> CODEC;
 	public static int MAX_HYDRATION;

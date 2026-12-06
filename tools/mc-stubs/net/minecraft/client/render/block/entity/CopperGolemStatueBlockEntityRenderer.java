@@ -19,7 +19,6 @@ import net.minecraft.entity.passive.CopperGolemOxidationLevels;
 import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 

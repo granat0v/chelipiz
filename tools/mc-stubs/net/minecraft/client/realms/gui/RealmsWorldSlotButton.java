@@ -15,8 +15,6 @@ import net.minecraft.client.realms.util.RealmsTextureManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
-import org.jspecify.annotations.Nullable;
-
 public class RealmsWorldSlotButton extends ButtonWidget {
 	private static Identifier SLOT_FRAME;
 	public static Identifier EMPTY_FRAME;

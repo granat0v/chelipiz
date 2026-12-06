@@ -9,7 +9,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Language;
-import org.jspecify.annotations.Nullable;
 import javax.annotation.CheckReturnValue;
 import java.util.Collection;
 import java.util.List;

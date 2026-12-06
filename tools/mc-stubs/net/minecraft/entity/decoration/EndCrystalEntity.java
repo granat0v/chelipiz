@@ -17,7 +17,6 @@ import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class EndCrystalEntity extends Entity {

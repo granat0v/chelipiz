@@ -16,7 +16,6 @@ import net.minecraft.world.chunk.light.LightStorage;
 import net.minecraft.world.chunk.light.LightingProvider;
 import net.minecraft.world.debug.DebugDataStore;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
-import org.jspecify.annotations.Nullable;
 import java.time.Duration;
 import java.time.Instant;
 

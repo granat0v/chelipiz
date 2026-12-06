@@ -11,7 +11,6 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.EquippableComponent;
 import net.minecraft.item.ItemStack;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Function;
 
 public class SaddleFeatureRenderer<S, RM, EM> extends FeatureRenderer<S, RM> {

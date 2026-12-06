@@ -9,8 +9,6 @@ import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import org.jspecify.annotations.Nullable;
-
 public class WaterFogModifier extends FogModifier {
 	public void applyStartEndModifier(FogData data, Camera camera, ClientWorld clientWorld, float f, RenderTickCounter renderTickCounter) { throw new UnsupportedOperationException(); }
 	public boolean shouldApply(CameraSubmersionType submersionType, Entity cameraEntity) { throw new UnsupportedOperationException(); }

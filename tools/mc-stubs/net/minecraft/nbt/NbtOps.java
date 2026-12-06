@@ -1,6 +1,6 @@
 package net.minecraft.nbt;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.DynamicOps;
 import com.mojang.serialization.MapLike;
@@ -10,7 +10,6 @@ import it.unimi.dsi.fastutil.bytes.ByteArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.nio.ByteBuffer;
 import java.util.*;
 import java.util.Map.Entry;

@@ -19,8 +19,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class BambooBlock extends Block implements Fertilizable {
 	public static MapCodec<BambooBlock> CODEC;
 	private static VoxelShape SMALL_LEAVES_SHAPE;

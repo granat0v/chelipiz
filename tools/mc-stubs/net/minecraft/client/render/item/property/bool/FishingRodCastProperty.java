@@ -10,8 +10,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Arm;
-import org.jspecify.annotations.Nullable;
-
 public record FishingRodCastProperty() implements BooleanProperty {
 	public static MapCodec<FishingRodCastProperty> CODEC;
 	public boolean test(ItemStack stack, ClientWorld world, LivingEntity entity, int seed, ItemDisplayContext displayContext) { throw new UnsupportedOperationException(); }

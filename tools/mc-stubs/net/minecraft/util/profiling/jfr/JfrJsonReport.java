@@ -1,7 +1,7 @@
 package net.minecraft.util.profiling.jfr;
 
 import com.google.gson.*;
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.Quantiles;
 import net.minecraft.util.profiling.jfr.sample.*;

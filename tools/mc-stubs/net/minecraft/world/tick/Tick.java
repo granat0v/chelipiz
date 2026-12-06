@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.Hash.Strategy;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3i;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public record Tick<T>(T type, BlockPos pos, int delay, TickPriority priority) {

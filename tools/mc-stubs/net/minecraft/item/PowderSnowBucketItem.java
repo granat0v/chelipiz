@@ -11,8 +11,6 @@ import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class PowderSnowBucketItem extends BlockItem implements FluidModificationItem {
 	private static int BLOCK_PLACE_FLAGS;
 	private SoundEvent placeSound;

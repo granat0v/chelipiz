@@ -3,7 +3,6 @@ package net.minecraft.scoreboard;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.function.ValueLists;
-import org.jspecify.annotations.Nullable;
 import java.util.function.IntFunction;
 
 public enum ScoreboardDisplaySlot implements StringIdentifiable {

@@ -1,7 +1,6 @@
 package net.minecraft.resource.featuretoggle;
 
 import it.unimi.dsi.fastutil.HashCommon;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 import java.util.Collection;
 

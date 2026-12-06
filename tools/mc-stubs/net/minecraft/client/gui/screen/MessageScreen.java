@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.NarratedMultilineTextWidget;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public class MessageScreen extends Screen {
 	private NarratedMultilineTextWidget textWidget;
 	public MessageScreen(Text text) { throw new UnsupportedOperationException(); }

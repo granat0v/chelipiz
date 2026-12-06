@@ -6,8 +6,6 @@ import net.minecraft.network.listener.ServerLoginPacketListener;
 import net.minecraft.network.packet.LoginPackets;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
-import org.jspecify.annotations.Nullable;
-
 public record LoginQueryResponseC2SPacket(int queryId, LoginQueryResponsePayload response) implements Packet<ServerLoginPacketListener> {
 	public static PacketCodec<PacketByteBuf, LoginQueryResponseC2SPacket> CODEC;
 	private static int MAX_PAYLOAD_SIZE;

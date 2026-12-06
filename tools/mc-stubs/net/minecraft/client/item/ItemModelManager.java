@@ -14,7 +14,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.HeldItemContext;
 import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Function;
 
 public class ItemModelManager {

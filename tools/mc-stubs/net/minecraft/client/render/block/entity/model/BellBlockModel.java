@@ -6,8 +6,6 @@ import net.minecraft.client.model.*;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
-
 public class BellBlockModel extends Model<BellBlockModel.BellModelState> {
 	private static String BELL_BODY;
 	private ModelPart bellBody;

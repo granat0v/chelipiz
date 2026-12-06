@@ -10,7 +10,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class StrafePlayerPhase extends AbstractPhase {

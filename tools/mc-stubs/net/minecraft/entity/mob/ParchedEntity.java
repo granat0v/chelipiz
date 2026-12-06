@@ -12,8 +12,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class ParchedEntity extends AbstractSkeletonEntity {
 	public ParchedEntity(EntityType<? extends AbstractSkeletonEntity> entityType, World world) { throw new UnsupportedOperationException(); }
 	protected PersistentProjectileEntity createArrowProjectile(ItemStack arrow, float damageModifier, ItemStack shotFrom) { throw new UnsupportedOperationException(); }

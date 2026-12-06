@@ -45,8 +45,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.*;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractNautilusEntity extends TameableEntity implements RideableInventory, JumpingMount {
 	public static int TAMING_CHANCE_DENOMINATOR;
 	public static int TAMING_CHANCE_NUMERATOR;

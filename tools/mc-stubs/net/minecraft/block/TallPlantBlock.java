@@ -19,8 +19,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class TallPlantBlock extends PlantBlock {
 	public static MapCodec<TallPlantBlock> CODEC;
 	public static EnumProperty<DoubleBlockHalf> HALF;

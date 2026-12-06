@@ -14,8 +14,6 @@ import net.minecraft.client.option.SimpleOption;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.ColorHelper;
-import org.jspecify.annotations.Nullable;
-
 public class CheckboxWidget extends PressableWidget {
 	private static Identifier SELECTED_HIGHLIGHTED_TEXTURE;
 	private static Identifier SELECTED_TEXTURE;

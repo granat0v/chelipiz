@@ -11,8 +11,6 @@ import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
-import org.jspecify.annotations.Nullable;
-
 public record KeybindDownProperty(KeyBinding keybind) implements BooleanProperty {
 	private static Codec<KeyBinding> KEY_BINDING_CODEC;
 	public static MapCodec<KeybindDownProperty> CODEC;

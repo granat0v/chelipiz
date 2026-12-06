@@ -8,8 +8,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SignItem extends VerticallyAttachableBlockItem {
 	public SignItem(Block standingBlock, Block wallBlock, Item.Settings settings) { throw new UnsupportedOperationException(); }
 	public SignItem(Item.Settings settings, Block standingBlock, Block wallBlock, Direction verticalAttachmentDirection) { throw new UnsupportedOperationException(); }

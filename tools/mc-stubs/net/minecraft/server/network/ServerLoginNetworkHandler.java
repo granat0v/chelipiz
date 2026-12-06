@@ -34,7 +34,6 @@ import net.minecraft.util.crash.CrashReportSection;
 import net.minecraft.util.logging.UncaughtExceptionLogger;
 import net.minecraft.util.math.random.Random;
 import org.apache.commons.lang3.Validate;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;

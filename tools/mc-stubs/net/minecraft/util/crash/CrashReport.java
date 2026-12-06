@@ -6,7 +6,6 @@ import net.minecraft.util.SystemDetails;
 import net.minecraft.util.path.PathUtil;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.ArrayUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.PrintWriter;
 import java.io.StringWriter;

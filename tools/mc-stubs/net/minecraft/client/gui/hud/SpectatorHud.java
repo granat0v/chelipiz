@@ -14,8 +14,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
-
 public class SpectatorHud implements SpectatorMenuCloseCallback {
 	private static Identifier HOTBAR_TEXTURE;
 	private static Identifier HOTBAR_SELECTION_TEXTURE;

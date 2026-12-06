@@ -8,7 +8,6 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.server.world.ServerWorld;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public class SpectatorTeleportC2SPacket implements Packet<ServerPlayPacketListener> {

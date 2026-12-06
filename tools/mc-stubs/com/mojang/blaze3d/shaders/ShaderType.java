@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.resource.ResourceFinder;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.annotation.DeobfuscateClass;
-import org.jspecify.annotations.Nullable;
-
 public enum ShaderType {
 	VERTEX, FRAGMENT;
 	ShaderType() {}

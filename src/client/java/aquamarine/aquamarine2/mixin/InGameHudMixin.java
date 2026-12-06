@@ -24,6 +24,8 @@ public abstract class InGameHudMixin {
     private static ShapeBatch aquamarine$batch;
     @Unique
     private static boolean aquamarine$logged;
+    @Unique
+    private static boolean aquamarine$frameLogged;
 
     @Inject(method = "render(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/render/RenderTickCounter;)V",
             at = @At("TAIL"))
@@ -32,6 +34,11 @@ public abstract class InGameHudMixin {
         if (mod == null || !mod.ready) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null && client.world == null) return;
+
+        if (!aquamarine$frameLogged) {
+            aquamarine$frameLogged = true;
+            System.out.println("[aquamarine2] HUD frame #1");
+        }
 
         boolean haveState = false;
         try {
@@ -60,6 +67,8 @@ public abstract class InGameHudMixin {
                 System.err.println("[aquamarine2] HUD render failed:");
                 t.printStackTrace();
             }
+            try { context.drawText(client.textRenderer,
+                    "[aquamarine2] HUD error: " + t, 8, 30, 0xFFFF5555); } catch (Throwable ignored) {}
         } finally {
             if (haveState) {
                 try {

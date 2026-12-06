@@ -9,8 +9,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Arm;
-import org.jspecify.annotations.Nullable;
-
 public record MainHandProperty() implements SelectProperty<Arm> {
 	public static Codec<Arm> VALUE_CODEC;
 	public static SelectProperty.Type<MainHandProperty, Arm> TYPE;

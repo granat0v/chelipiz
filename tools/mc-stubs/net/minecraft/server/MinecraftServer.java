@@ -90,7 +90,6 @@ import net.minecraft.world.spawner.PhantomSpawner;
 import net.minecraft.world.spawner.SpecialSpawner;
 import net.minecraft.world.storage.StorageKey;
 import net.minecraft.world.timer.stopwatch.StopwatchPersistentState;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.File;
 import java.io.IOException;

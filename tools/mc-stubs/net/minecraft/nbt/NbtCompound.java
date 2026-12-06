@@ -8,7 +8,6 @@ import net.minecraft.nbt.visitor.NbtElementVisitor;
 import net.minecraft.nbt.visitor.StringNbtWriter;
 import net.minecraft.util.crash.CrashReport;
 import net.minecraft.util.crash.CrashReportSection;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.DataInput;
 import java.io.DataOutput;

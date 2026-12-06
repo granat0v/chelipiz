@@ -9,8 +9,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class SpawnerBlock extends BlockWithEntity {
 	public static MapCodec<SpawnerBlock> CODEC;
 	public MapCodec<SpawnerBlock> getCodec() { throw new UnsupportedOperationException(); }

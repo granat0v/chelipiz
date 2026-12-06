@@ -38,7 +38,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.*;
 import net.minecraft.world.biome.Biome;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class DrownedEntity extends ZombieEntity implements RangedAttackMob {

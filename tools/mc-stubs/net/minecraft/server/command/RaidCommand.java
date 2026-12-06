@@ -22,8 +22,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.village.raid.Raid;
 import net.minecraft.village.raid.RaidManager;
-import org.jspecify.annotations.Nullable;
-
 public class RaidCommand {
 	public static void register(CommandDispatcher<ServerCommandSource> dispatcher, CommandRegistryAccess registryAccess) { throw new UnsupportedOperationException(); }
 	private static int executeGlow(ServerCommandSource source) throws CommandSyntaxException { throw new UnsupportedOperationException(); }

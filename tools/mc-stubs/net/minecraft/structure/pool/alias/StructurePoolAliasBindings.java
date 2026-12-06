@@ -1,6 +1,6 @@
 package net.minecraft.structure.pool.alias;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.registry.Registerable;
 import net.minecraft.registry.Registry;

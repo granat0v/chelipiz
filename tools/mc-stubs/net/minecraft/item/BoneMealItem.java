@@ -19,8 +19,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.biome.Biome;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class BoneMealItem extends Item {
 	public static int CORAL_SPREAD_RADIUS;
 	public static int CORAL_SPREAD_STEP;

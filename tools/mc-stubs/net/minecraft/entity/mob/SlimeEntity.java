@@ -34,7 +34,6 @@ import net.minecraft.util.math.random.ChunkRandom;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.*;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class SlimeEntity extends MobEntity implements Monster {

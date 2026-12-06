@@ -6,8 +6,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.CollisionView;
-import org.jspecify.annotations.Nullable;
-
 public class ExperimentalMinecartShapeContext extends EntityShapeContext {
 	private BlockPos belowPos;
 	private BlockPos ascendingPos;

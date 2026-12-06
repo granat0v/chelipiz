@@ -19,7 +19,6 @@ import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.gen.feature.EndConfiguredFeatures;
 import net.minecraft.world.gen.feature.EndGatewayFeatureConfig;
 import net.minecraft.world.gen.feature.Feature;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
 public class EndGatewayBlockEntity extends EndPortalBlockEntity {

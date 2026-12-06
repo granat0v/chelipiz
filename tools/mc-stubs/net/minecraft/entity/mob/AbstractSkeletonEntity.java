@@ -30,8 +30,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractSkeletonEntity extends HostileEntity implements RangedAttackMob {
 	private static int HARD_ATTACK_INTERVAL;
 	private static int REGULAR_ATTACK_INTERVAL;

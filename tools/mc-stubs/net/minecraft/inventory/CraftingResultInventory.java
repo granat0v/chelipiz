@@ -5,8 +5,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.recipe.RecipeUnlocker;
 import net.minecraft.util.collection.DefaultedList;
-import org.jspecify.annotations.Nullable;
-
 public class CraftingResultInventory implements Inventory, RecipeUnlocker {
 	private static int RESULT_SLOT;
 	private static int SIZE;

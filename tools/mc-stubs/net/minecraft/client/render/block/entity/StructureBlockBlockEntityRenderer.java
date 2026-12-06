@@ -18,8 +18,6 @@ import net.minecraft.util.math.*;
 import net.minecraft.util.shape.BitSetVoxelSet;
 import net.minecraft.util.shape.VoxelSet;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
-import org.jspecify.annotations.Nullable;
-
 public class StructureBlockBlockEntityRenderer<T> implements BlockEntityRenderer<T, StructureBlockBlockEntityRenderState> {
 	public static int STRUCTURE_VOID_FACE_COLOR;
 	public StructureBlockBlockEntityRenderState createRenderState() { throw new UnsupportedOperationException(); }

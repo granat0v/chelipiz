@@ -11,7 +11,6 @@ import net.minecraft.client.session.Session;
 import net.minecraft.util.LenientJsonParser;
 import net.minecraft.util.Util;
 import org.apache.commons.io.input.CountingInputStream;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.File;
 import java.io.FileInputStream;

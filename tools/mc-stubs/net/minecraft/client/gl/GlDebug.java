@@ -8,7 +8,6 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.util.Untracker;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.*;
 import org.slf4j.Logger;
 import java.util.HexFormat;

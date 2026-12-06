@@ -8,8 +8,6 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.s2c.common.StoreCookieS2CPacket;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public record CookieResponseC2SPacket(Identifier key, byte payload) implements Packet<ServerCookieResponsePacketListener> {
 	public static PacketCodec<PacketByteBuf, CookieResponseC2SPacket> CODEC;
 	private void write(PacketByteBuf buf) { throw new UnsupportedOperationException(); }

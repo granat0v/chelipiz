@@ -11,7 +11,6 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.util.FixedBufferInputStream;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

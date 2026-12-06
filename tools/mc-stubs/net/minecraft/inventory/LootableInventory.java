@@ -16,8 +16,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public interface LootableInventory extends Inventory {
 	public static final String LOOT_TABLE_KEY = null;
 	public static final String LOOT_TABLE_SEED_KEY = null;

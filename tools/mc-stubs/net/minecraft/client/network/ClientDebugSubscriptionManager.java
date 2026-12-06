@@ -14,7 +14,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.debug.DebugDataStore;
 import net.minecraft.world.debug.DebugSubscriptionType;
 import net.minecraft.world.debug.DebugSubscriptionTypes;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;

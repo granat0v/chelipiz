@@ -36,7 +36,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ColorHelper;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Collectors;
 

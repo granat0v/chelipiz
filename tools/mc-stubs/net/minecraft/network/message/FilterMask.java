@@ -11,7 +11,6 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.dynamic.Codecs;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import java.util.BitSet;
 import java.util.function.Supplier;
 

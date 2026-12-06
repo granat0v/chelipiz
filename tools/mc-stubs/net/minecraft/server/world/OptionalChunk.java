@@ -1,6 +1,4 @@
 package net.minecraft.server.world;
-
-import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;

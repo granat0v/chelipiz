@@ -17,7 +17,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.attribute.AmbientSounds;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.attribute.WorldEnvironmentAttributeAccess;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public class BiomeEffectSoundPlayer implements ClientPlayerTickable {

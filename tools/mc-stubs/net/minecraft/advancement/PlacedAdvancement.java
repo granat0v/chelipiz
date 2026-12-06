@@ -2,7 +2,6 @@ package net.minecraft.advancement;
 
 import com.google.common.annotations.VisibleForTesting;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public class PlacedAdvancement {

@@ -7,8 +7,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class ItemPlacementContext extends ItemUsageContext {
 	private BlockPos placementPos;
 	protected boolean canReplaceExisting;

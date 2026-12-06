@@ -5,8 +5,6 @@ import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.collection.DefaultedList;
-import org.jspecify.annotations.Nullable;
-
 public class MerchantInventory implements Inventory {
 	private static int SLOT_FIRST_BUY;
 	private static int SLOT_SECOND_BUY;

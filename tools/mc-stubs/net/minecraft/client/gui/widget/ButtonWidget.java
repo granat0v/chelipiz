@@ -7,7 +7,6 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.input.AbstractInput;
 import net.minecraft.text.MutableText;
-import org.jspecify.annotations.Nullable;
 import java.util.function.Supplier;
 
 public abstract class ButtonWidget extends PressableWidget {

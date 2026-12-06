@@ -7,7 +7,6 @@ import it.unimi.dsi.fastutil.ints.IntLists;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.util.StringIdentifiable;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;

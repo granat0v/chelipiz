@@ -4,8 +4,6 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.util.BufferAllocator;
-import org.jspecify.annotations.Nullable;
-
 public class Tessellator {
 	private static int MAX_BUFFER_SIZE;
 	private BufferAllocator allocator;

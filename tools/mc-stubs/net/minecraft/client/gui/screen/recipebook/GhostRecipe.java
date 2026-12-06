@@ -12,7 +12,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.recipe.display.SlotDisplay;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.util.context.ContextParameterMap;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class GhostRecipe {

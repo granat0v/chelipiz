@@ -25,8 +25,6 @@ import net.minecraft.village.TradeOffer;
 import net.minecraft.village.TradeOfferList;
 import net.minecraft.village.TradeOffers;
 import net.minecraft.world.World;
-import org.apache.commons.lang3.tuple.Pair;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 
 public class WanderingTraderEntity extends MerchantEntity implements ConsumableComponent.ConsumableSoundProvider {

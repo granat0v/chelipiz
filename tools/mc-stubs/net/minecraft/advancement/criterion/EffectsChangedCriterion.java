@@ -11,7 +11,6 @@ import net.minecraft.predicate.entity.EntityPredicate;
 import net.minecraft.predicate.entity.LootContextPredicate;
 import net.minecraft.predicate.entity.LootContextPredicateValidator;
 import net.minecraft.server.network.ServerPlayerEntity;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class EffectsChangedCriterion extends AbstractCriterion<EffectsChangedCriterion.Conditions> {

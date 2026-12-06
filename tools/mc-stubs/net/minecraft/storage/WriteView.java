@@ -3,8 +3,6 @@ package net.minecraft.storage;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.fabricmc.fabric.api.serialization.v1.view.FabricWriteView;
-import org.jspecify.annotations.Nullable;
-
 public interface WriteView extends FabricWriteView {
 	<T>void put(String key, Codec<T> codec, T value);
 	<T>void putNullable(String key, Codec<T> codec, T value);

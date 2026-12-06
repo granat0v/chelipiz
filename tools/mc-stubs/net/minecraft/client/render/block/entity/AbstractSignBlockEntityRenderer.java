@@ -25,7 +25,6 @@ import net.minecraft.text.OrderedText;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Unit;
 import net.minecraft.util.math.*;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public abstract class AbstractSignBlockEntityRenderer implements BlockEntityRenderer<SignBlockEntity, SignBlockEntityRenderState> {

@@ -13,8 +13,6 @@ import net.minecraft.recipe.input.CraftingRecipeInput;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.ColorHelper;
-import org.jetbrains.annotations.Contract;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntFunction;

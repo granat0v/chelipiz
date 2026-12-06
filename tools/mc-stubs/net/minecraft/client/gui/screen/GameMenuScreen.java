@@ -27,7 +27,6 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Urls;
-import org.jspecify.annotations.Nullable;
 import java.net.URI;
 import java.util.Optional;
 import java.util.function.Supplier;

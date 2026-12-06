@@ -1,7 +1,6 @@
 package net.minecraft.server.filter;
 
 import net.minecraft.network.message.FilterMask;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public record FilteredMessage(String raw, FilterMask mask) {

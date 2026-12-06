@@ -26,8 +26,6 @@ import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.explosion.Explosion;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
-
 public class TntBlock extends Block {
 	public static MapCodec<TntBlock> CODEC;
 	public static BooleanProperty UNSTABLE;

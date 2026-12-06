@@ -1,6 +1,6 @@
 package net.minecraft.world.biome.source.util;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import net.minecraft.SharedConstants;
 import net.minecraft.registry.*;
 import net.minecraft.util.annotation.Debug;

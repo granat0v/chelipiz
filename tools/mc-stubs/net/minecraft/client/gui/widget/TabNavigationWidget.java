@@ -17,7 +17,6 @@ import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.*;
 
 public class TabNavigationWidget extends AbstractParentElement implements Drawable, Selectable {

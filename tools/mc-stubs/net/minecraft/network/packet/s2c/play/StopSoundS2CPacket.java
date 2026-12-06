@@ -8,8 +8,6 @@ import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class StopSoundS2CPacket implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, StopSoundS2CPacket> CODEC;
 	private static int CATEGORY_MASK;

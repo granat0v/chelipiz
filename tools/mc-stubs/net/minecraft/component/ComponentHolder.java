@@ -1,6 +1,4 @@
 package net.minecraft.component;
-
-import org.jspecify.annotations.Nullable;
 import java.util.stream.Stream;
 
 public interface ComponentHolder extends ComponentsAccess {

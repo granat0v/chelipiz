@@ -1,8 +1,6 @@
 package net.minecraft.screen.sync;
 
 import net.minecraft.item.ItemStack;
-import org.jspecify.annotations.Nullable;
-
 public interface TrackedSlot {
 	public static final TrackedSlot ALWAYS_IN_SYNC = null;
 	void setReceivedStack(ItemStack receivedStack);

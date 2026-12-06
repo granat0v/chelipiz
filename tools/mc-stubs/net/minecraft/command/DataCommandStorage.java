@@ -8,7 +8,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.world.PersistentStateManager;
 import net.minecraft.world.PersistentStateType;
-import org.jspecify.annotations.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Stream;

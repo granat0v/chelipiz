@@ -18,8 +18,6 @@ import net.minecraft.world.WorldView;
 import net.minecraft.world.block.OrientationHelper;
 import net.minecraft.world.block.WireOrientation;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class WallRedstoneTorchBlock extends RedstoneTorchBlock {
 	public static MapCodec<WallRedstoneTorchBlock> CODEC;
 	public static EnumProperty<Direction> FACING;

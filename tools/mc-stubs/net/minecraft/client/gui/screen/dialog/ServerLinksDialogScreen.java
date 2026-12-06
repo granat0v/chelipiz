@@ -9,7 +9,6 @@ import net.minecraft.dialog.action.SimpleDialogAction;
 import net.minecraft.dialog.type.ServerLinksDialog;
 import net.minecraft.server.ServerLinks;
 import net.minecraft.text.ClickEvent;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.stream.Stream;
 

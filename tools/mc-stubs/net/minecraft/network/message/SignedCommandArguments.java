@@ -1,6 +1,4 @@
 package net.minecraft.network.message;
-
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 public interface SignedCommandArguments {

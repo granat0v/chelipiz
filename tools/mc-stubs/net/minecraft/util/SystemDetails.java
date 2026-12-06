@@ -3,7 +3,6 @@ package net.minecraft.util;
 import com.google.common.collect.Maps;
 import com.mojang.logging.LogUtils;
 import net.minecraft.SharedConstants;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import oshi.SystemInfo;
 import oshi.hardware.CentralProcessor;

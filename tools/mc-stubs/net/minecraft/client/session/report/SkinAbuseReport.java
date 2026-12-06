@@ -10,7 +10,6 @@ import net.minecraft.client.gui.screen.report.SkinReportScreen;
 import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.util.AssetInfo;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;

@@ -7,8 +7,6 @@ import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.network.packet.PlayPackets;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class SelectAdvancementTabS2CPacket implements Packet<ClientPlayPacketListener> {
 	public static PacketCodec<PacketByteBuf, SelectAdvancementTabS2CPacket> CODEC;
 	private Identifier tabId;

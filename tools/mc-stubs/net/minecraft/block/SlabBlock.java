@@ -23,8 +23,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class SlabBlock extends Block implements Waterloggable {
 	public static MapCodec<SlabBlock> CODEC;
 	public static EnumProperty<SlabType> TYPE;

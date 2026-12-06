@@ -35,8 +35,6 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class ComposterBlock extends Block implements InventoryProvider {
 	public static MapCodec<ComposterBlock> CODEC;
 	public static int NUM_LEVELS;

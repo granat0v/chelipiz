@@ -4,7 +4,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.entity.Entity;
 import net.minecraft.server.command.ServerCommandSource;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public interface TextContent {

@@ -14,7 +14,6 @@ import net.minecraft.client.realms.dto.RegionSelectionMethod;
 import net.minecraft.client.realms.gui.screen.tab.RealmsSettingsTab;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;

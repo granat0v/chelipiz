@@ -2,7 +2,6 @@ package net.minecraft.util.collection;
 
 import it.unimi.dsi.fastutil.objects.ObjectArrays;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.AbstractSet;
 import java.util.Arrays;
 import java.util.Comparator;

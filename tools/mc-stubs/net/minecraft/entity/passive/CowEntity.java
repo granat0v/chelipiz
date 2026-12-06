@@ -19,8 +19,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.world.LocalDifficulty;
 import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class CowEntity extends AbstractCowEntity {
 	private static TrackedData<RegistryEntry<CowVariant>> VARIANT;
 	public CowEntity(EntityType<? extends CowEntity> entityType, World world) { throw new UnsupportedOperationException(); }

@@ -4,8 +4,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
-
 public class UploadTokenCache {
 	private static Long2ObjectMap<String> TOKEN_CACHE;
 	public static String get(long worldId) { throw new UnsupportedOperationException(); }

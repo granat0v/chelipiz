@@ -14,7 +14,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.collection.IndexedIterable;
 import net.minecraft.util.dynamic.Codecs;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
 import java.util.Iterator;
 import java.util.function.Function;
 import java.util.List;

@@ -33,8 +33,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.random.Random;
 import net.minecraft.village.raid.Raid;
 import net.minecraft.world.*;
-import org.jspecify.annotations.Nullable;
-
 public class PillagerEntity extends IllagerEntity implements CrossbowUser, InventoryOwner {
 	private static TrackedData<Boolean> CHARGING;
 	private static int INVENTORY_SIZE;

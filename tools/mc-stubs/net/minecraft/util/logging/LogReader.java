@@ -7,7 +7,6 @@ import com.google.gson.Strictness;
 import com.google.gson.stream.JsonReader;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.JsonOps;
-import org.jspecify.annotations.Nullable;
 import java.io.Closeable;
 import java.io.EOFException;
 import java.io.IOException;

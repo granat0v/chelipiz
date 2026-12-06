@@ -11,8 +11,6 @@ import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.random.Random;
-import org.jspecify.annotations.Nullable;
-
 public class BlockFallingDustParticle extends BillboardParticle {
 	private static float SCALE_FACTOR;
 	private static float SIZE_RAMP_FACTOR;

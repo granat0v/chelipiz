@@ -2,7 +2,6 @@ package net.minecraft.client.realms;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import org.jspecify.annotations.Nullable;
 import java.net.Proxy;
 
 public class RealmsClientConfig {

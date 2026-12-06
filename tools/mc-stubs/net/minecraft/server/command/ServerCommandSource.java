@@ -36,7 +36,6 @@ import net.minecraft.util.thread.FutureQueue;
 import net.minecraft.world.World;
 import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Optional;

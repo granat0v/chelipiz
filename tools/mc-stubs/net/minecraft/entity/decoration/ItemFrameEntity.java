@@ -34,7 +34,6 @@ import net.minecraft.util.math.*;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
 import net.minecraft.world.rule.GameRules;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public class ItemFrameEntity extends AbstractDecorationEntity {

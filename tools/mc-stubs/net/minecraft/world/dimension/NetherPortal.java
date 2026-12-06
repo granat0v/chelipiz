@@ -15,7 +15,6 @@ import net.minecraft.world.BlockLocating;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
 import org.apache.commons.lang3.mutable.MutableInt;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.function.Predicate;
 

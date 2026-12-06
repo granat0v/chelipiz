@@ -1,8 +1,6 @@
 package net.minecraft.server;
 
 import com.google.gson.JsonObject;
-import org.jspecify.annotations.Nullable;
-
 public abstract class ServerConfigEntry<T> {
 	private T key;
 	public ServerConfigEntry(T key) { throw new UnsupportedOperationException(); }

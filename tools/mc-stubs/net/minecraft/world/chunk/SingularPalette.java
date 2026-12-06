@@ -4,7 +4,6 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.encoding.VarInts;
 import net.minecraft.util.collection.IndexedIterable;
 import org.apache.commons.lang3.Validate;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.function.Predicate;
 

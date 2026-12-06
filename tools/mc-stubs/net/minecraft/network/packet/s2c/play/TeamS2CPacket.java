@@ -13,7 +13,6 @@ import net.minecraft.scoreboard.Team;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
 import net.minecraft.util.Formatting;
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.Optional;
 

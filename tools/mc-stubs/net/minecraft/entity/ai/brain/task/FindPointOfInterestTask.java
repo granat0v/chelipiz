@@ -1,6 +1,6 @@
 package net.minecraft.entity.ai.brain.task;
 
-import com.mojang.datafixers.util.Pair;
+import org.apache.commons.lang3.tuple.Pair;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.entity.ai.brain.MemoryModuleType;
@@ -15,7 +15,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.poi.PointOfInterestStorage;
 import net.minecraft.world.poi.PointOfInterestType;
 import org.apache.commons.lang3.mutable.MutableLong;
-import org.jspecify.annotations.Nullable;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;

@@ -5,8 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.world.GameMode;
-import org.jspecify.annotations.Nullable;
-
 public class WorldLoadedEvent {
 	private boolean sent;
 	private TelemetryEventProperty.GameMode gameMode;

@@ -23,8 +23,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.random.Random;
 import org.joml.Matrix4f;
-import org.jspecify.annotations.Nullable;
-
 public class InGameOverlayRenderer {
 	private static Identifier UNDERWATER_TEXTURE;
 	private static float WALL_OVERLAY_ALPHA;

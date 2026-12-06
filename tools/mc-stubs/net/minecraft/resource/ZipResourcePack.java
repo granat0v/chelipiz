@@ -5,7 +5,6 @@ import com.google.common.collect.Sets;
 import com.mojang.logging.LogUtils;
 import net.minecraft.util.Identifier;
 import org.apache.commons.io.IOUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.File;
 import java.io.IOException;

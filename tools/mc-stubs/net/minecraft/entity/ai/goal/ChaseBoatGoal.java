@@ -7,8 +7,6 @@ import net.minecraft.entity.vehicle.AbstractBoatEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class ChaseBoatGoal extends Goal {
 	private static float APPROACH_SPEED;
 	private static float FOLLOW_SPEED;

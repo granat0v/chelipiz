@@ -18,8 +18,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public class CamelHuskEntity extends CamelEntity {
 	public CamelHuskEntity(EntityType<? extends CamelEntity> entityType, World world) { throw new UnsupportedOperationException(); }
 	public boolean canImmediatelyDespawn(double distanceSquared) { throw new UnsupportedOperationException(); }

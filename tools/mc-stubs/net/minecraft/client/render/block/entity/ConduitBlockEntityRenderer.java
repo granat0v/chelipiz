@@ -22,8 +22,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import org.jspecify.annotations.Nullable;
-
 public class ConduitBlockEntityRenderer implements BlockEntityRenderer<ConduitBlockEntity, ConduitBlockEntityRenderState> {
 	public static SpriteMapper SPRITE_MAPPER;
 	public static SpriteIdentifier BASE_TEXTURE;

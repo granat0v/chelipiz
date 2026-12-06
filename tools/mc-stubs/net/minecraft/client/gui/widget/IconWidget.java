@@ -10,8 +10,6 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public abstract class IconWidget extends ClickableWidget {
 	public IconWidget(int x, int y, int width, int height) { throw new UnsupportedOperationException(); }
 	public static IconWidget create(int width, int height, Identifier texture, int textureWidth, int textureHeight) { throw new UnsupportedOperationException(); }

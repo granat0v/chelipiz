@@ -26,8 +26,6 @@ import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.world.World;
 import net.minecraft.world.event.GameEvent;
-import org.jspecify.annotations.Nullable;
-
 public class BoggedEntity extends AbstractSkeletonEntity implements Shearable {
 	private static int POISON_ARROW_DURATION;
 	private static int HARD_ATTACK_INTERVAL;

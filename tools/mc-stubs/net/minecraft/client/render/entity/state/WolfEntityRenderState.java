@@ -6,8 +6,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
-
 public class WolfEntityRenderState extends LivingEntityRenderState {
 	private static Identifier DEFAULT_TEXTURE;
 	public boolean angerTime;

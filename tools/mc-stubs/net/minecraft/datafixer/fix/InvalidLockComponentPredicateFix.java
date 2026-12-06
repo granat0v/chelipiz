@@ -2,7 +2,6 @@ package net.minecraft.datafixer.fix;
 
 import com.mojang.datafixers.schemas.Schema;
 import com.mojang.serialization.Dynamic;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;

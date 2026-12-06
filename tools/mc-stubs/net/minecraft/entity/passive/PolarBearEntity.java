@@ -32,8 +32,6 @@ import net.minecraft.world.ServerWorldAccess;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.biome.Biome;
-import org.jspecify.annotations.Nullable;
-
 public class PolarBearEntity extends AnimalEntity implements Angerable {
 	private static TrackedData<Boolean> WARNING;
 	private static float DEFAULT_ATTACK_DAMAGE;

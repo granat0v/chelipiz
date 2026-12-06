@@ -6,7 +6,6 @@ import io.netty.handler.codec.EncoderException;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.util.collection.Class2IntMap;
 import org.apache.commons.lang3.ObjectUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;

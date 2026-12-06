@@ -8,7 +8,6 @@ import net.minecraft.util.JsonHelper;
 import net.minecraft.util.math.Direction;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.lang.reflect.Type;
 import java.util.Locale;
 import java.util.Map;

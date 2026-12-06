@@ -3,8 +3,6 @@ package net.minecraft.entity.ai.pathing;
 import it.unimi.dsi.fastutil.HashCommon;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.BlockView;
-import org.jspecify.annotations.Nullable;
-
 public class PathNodeTypeCache {
 	private static int CACHE_SIZE;
 	private static int CACHE_MASK;

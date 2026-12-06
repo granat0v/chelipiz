@@ -5,7 +5,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.registry.CombinedDynamicRegistries;
 import net.minecraft.registry.ServerDynamicRegistryType;
 import net.minecraft.world.level.LevelProperties;
-import org.jspecify.annotations.Nullable;
 import java.nio.file.Path;
 
 public interface CreateWorldCallback {

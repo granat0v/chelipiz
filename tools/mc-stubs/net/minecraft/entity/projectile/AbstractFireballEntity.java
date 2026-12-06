@@ -13,8 +13,6 @@ import net.minecraft.storage.ReadView;
 import net.minecraft.storage.WriteView;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
-
 public abstract class AbstractFireballEntity extends ExplosiveProjectileEntity implements FlyingItemEntity {
 	private static float MIN_RENDER_DISTANCE_SQUARED_NEW;
 	private static TrackedData<ItemStack> ITEM;

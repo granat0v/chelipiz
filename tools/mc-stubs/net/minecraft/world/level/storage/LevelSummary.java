@@ -10,7 +10,6 @@ import net.minecraft.util.StringHelper;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.level.LevelInfo;
 import org.apache.commons.lang3.StringUtils;
-import org.jspecify.annotations.Nullable;
 import java.nio.file.Path;
 
 public class LevelSummary implements Comparable<LevelSummary> {

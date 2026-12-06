@@ -18,8 +18,6 @@ import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.debug.gizmo.GizmoDrawing;
 import net.minecraft.world.debug.gizmo.TextGizmo;
-import org.jspecify.annotations.Nullable;
-
 public class TestInstanceBlockEntityRenderer implements BlockEntityRenderer<TestInstanceBlockEntity, TestInstanceBlockEntityRenderState> {
 	private static float OUTLINE_OFFSET;
 	private BeaconBlockEntityRenderer<TestInstanceBlockEntity> beaconBlockEntityRenderer;

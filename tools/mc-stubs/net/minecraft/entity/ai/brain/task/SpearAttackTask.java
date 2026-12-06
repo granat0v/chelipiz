@@ -9,7 +9,6 @@ import net.minecraft.entity.ai.brain.MemoryModuleType;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.mob.PathAwareEntity;
 import net.minecraft.server.world.ServerWorld;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 public class SpearAttackTask extends MultiTickTask<PathAwareEntity> {

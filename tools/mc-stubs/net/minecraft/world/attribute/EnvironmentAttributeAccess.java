@@ -2,8 +2,6 @@ package net.minecraft.world.attribute;
 
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public interface EnvironmentAttributeAccess {
 	public static final EnvironmentAttributeAccess DEFAULT = null;
 	<Value>Value getAttributeValue(EnvironmentAttribute<Value> attribute);

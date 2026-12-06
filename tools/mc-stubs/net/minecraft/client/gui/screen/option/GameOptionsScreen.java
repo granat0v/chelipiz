@@ -8,8 +8,6 @@ import net.minecraft.client.option.GameOptions;
 import net.minecraft.client.option.SimpleOption;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public abstract class GameOptionsScreen extends Screen {
 	protected Screen parent;
 	protected GameOptions gameOptions;

@@ -11,8 +11,6 @@ import net.minecraft.client.util.ColorLerper;
 import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
-
 public class NowPlayingToast implements Toast {
 	private static Identifier TEXTURE;
 	private static Identifier MUSIC_NOTES_ICON;

@@ -7,7 +7,6 @@ import net.minecraft.scoreboard.number.NumberFormat;
 import net.minecraft.scoreboard.number.NumberFormatTypes;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
-import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 public class ScoreboardScore implements ReadableScoreboardScore {

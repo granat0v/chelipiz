@@ -10,7 +10,6 @@ import net.minecraft.util.function.BooleanBiFunction;
 import net.minecraft.util.math.*;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
-import org.jspecify.annotations.Nullable;
 import java.util.function.BiFunction;
 
 public class BlockCollisionSpliterator<T> extends AbstractIterator<T> {

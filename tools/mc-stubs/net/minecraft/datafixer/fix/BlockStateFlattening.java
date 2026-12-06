@@ -5,7 +5,6 @@ import com.mojang.serialization.JavaOps;
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.nbt.NbtOps;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 public class BlockStateFlattening {

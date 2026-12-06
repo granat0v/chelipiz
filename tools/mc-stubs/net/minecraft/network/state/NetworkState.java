@@ -9,8 +9,6 @@ import net.minecraft.network.listener.PacketListener;
 import net.minecraft.network.packet.Packet;
 import net.minecraft.network.packet.PacketType;
 import net.minecraft.util.annotation.Debug;
-import org.jspecify.annotations.Nullable;
-
 public interface NetworkState<T> {
 	NetworkPhase id();
 	NetworkSide side();

@@ -4,7 +4,6 @@ import it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.WeightedInterpolation;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.Map;
 import java.util.function.Function;
 

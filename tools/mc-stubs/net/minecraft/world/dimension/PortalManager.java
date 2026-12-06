@@ -5,8 +5,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.TeleportTarget;
-import org.jspecify.annotations.Nullable;
-
 public class PortalManager {
 	private static int DECAY_PER_TICK;
 	private Portal portal;

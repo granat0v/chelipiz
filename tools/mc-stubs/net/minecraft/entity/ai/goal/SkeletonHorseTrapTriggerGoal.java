@@ -15,8 +15,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.LocalDifficulty;
-import org.jspecify.annotations.Nullable;
-
 public class SkeletonHorseTrapTriggerGoal extends Goal {
 	private static double TRIGGER_RADIUS;
 	private static int EXTRA_RIDERS;

@@ -28,7 +28,6 @@ import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.dimension.NetherPortal;
 import net.minecraft.world.rule.GameRules;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Map;
 import java.util.Optional;

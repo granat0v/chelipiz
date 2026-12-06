@@ -6,8 +6,6 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.text.OrderedText;
 import org.joml.Matrix3x2fc;
-import org.jspecify.annotations.Nullable;
-
 public final class TextGuiElementRenderState implements GuiElementRenderState {
 	public TextRenderer textRenderer;
 	public OrderedText orderedText;

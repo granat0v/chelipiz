@@ -6,7 +6,6 @@ import net.minecraft.util.Util;
 import org.joml.Matrix3f;
 import org.joml.Matrix3fc;
 import org.joml.Vector3i;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;

@@ -9,8 +9,6 @@ import net.minecraft.structure.StructureTemplate;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
-
 public class GravityStructureProcessor extends StructureProcessor {
 	public static MapCodec<GravityStructureProcessor> CODEC;
 	private Heightmap.Type heightmap;

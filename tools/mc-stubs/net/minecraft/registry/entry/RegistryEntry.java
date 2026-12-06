@@ -4,7 +4,6 @@ import com.mojang.datafixers.util.Either;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.tag.TagKey;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.Set;

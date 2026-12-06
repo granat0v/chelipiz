@@ -9,8 +9,6 @@ import net.minecraft.client.gui.widget.SimplePositioningWidget;
 import net.minecraft.client.gui.widget.ThreePartsLayoutWidget;
 import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public class WaitingForResponseScreen extends Screen {
 	private static Text TITLE;
 	private static Text[] BUTTON_TEXTS;

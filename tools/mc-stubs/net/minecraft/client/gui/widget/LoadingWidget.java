@@ -11,8 +11,6 @@ import net.minecraft.client.gui.screen.narration.NarrationMessageBuilder;
 import net.minecraft.client.sound.SoundManager;
 import net.minecraft.text.Text;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
-
 public class LoadingWidget extends ClickableWidget {
 	private static int TEXT_COLOR;
 	private static int LOADING_TEXT_COLOR;

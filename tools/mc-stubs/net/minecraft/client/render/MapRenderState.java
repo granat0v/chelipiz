@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.FabricRenderState;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 

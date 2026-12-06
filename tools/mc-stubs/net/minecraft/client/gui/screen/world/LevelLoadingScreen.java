@@ -25,8 +25,6 @@ import net.minecraft.util.math.ColorHelper;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.chunk.ChunkLoadMap;
 import net.minecraft.world.chunk.ChunkStatus;
-import org.jspecify.annotations.Nullable;
-
 public class LevelLoadingScreen extends Screen {
 	private static Text DOWNLOADING_TERRAIN_TEXT;
 	private static Text READY_TO_PLAY_MESSAGE;

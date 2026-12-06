@@ -11,7 +11,6 @@ import net.minecraft.client.toast.AdvancementToast;
 import net.minecraft.network.packet.c2s.play.AdvancementTabC2SPacket;
 import net.minecraft.network.packet.s2c.play.AdvancementUpdateS2CPacket;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Map;
 import java.util.Map.Entry;

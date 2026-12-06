@@ -6,8 +6,6 @@ import net.minecraft.item.CrossbowItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
-import org.jspecify.annotations.Nullable;
-
 public interface CrossbowUser extends RangedAttackMob {
 	void setCharging(boolean charging);
 	LivingEntity getTarget();

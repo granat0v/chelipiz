@@ -17,8 +17,6 @@ import net.minecraft.client.render.ProjectionMatrix2;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.texture.TextureSetup;
 import net.minecraft.client.util.math.MatrixStack;
-import org.jspecify.annotations.Nullable;
-
 public abstract class SpecialGuiElementRenderer<T> implements AutoCloseable {
 	private static int TEXTURE_USAGE_FLAGS;
 	private static int DEPTH_TEXTURE_USAGE_FLAGS;

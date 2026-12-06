@@ -30,7 +30,6 @@ import net.minecraft.text.Text;
 import net.minecraft.util.DyeColor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public class LoomScreen extends HandledScreen<LoomScreenHandler> {

@@ -9,8 +9,6 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.item.ItemStack;
 import net.minecraft.predicate.component.ComponentPredicate;
-import org.jspecify.annotations.Nullable;
-
 public record ComponentBooleanProperty(ComponentPredicate.Typed<?> predicate) implements BooleanProperty {
 	public static MapCodec<ComponentBooleanProperty> CODEC;
 	public boolean test(ItemStack stack, ClientWorld world, LivingEntity entity, int seed, ItemDisplayContext displayContext) { throw new UnsupportedOperationException(); }

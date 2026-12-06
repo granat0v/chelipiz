@@ -25,7 +25,6 @@ import net.minecraft.screen.ScreenTexts;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Urls;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.Collections;
 import java.util.List;

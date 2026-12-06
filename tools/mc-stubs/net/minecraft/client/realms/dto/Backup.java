@@ -6,7 +6,6 @@ import com.mojang.logging.LogUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.realms.util.JsonUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.time.Instant;
 import java.time.ZoneId;

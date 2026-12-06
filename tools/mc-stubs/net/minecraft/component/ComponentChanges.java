@@ -12,7 +12,6 @@ import net.minecraft.network.codec.PacketCodecs;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Unit;
-import org.jspecify.annotations.Nullable;
 import java.util.Map.Entry;
 import java.util.Optional;
 import java.util.Set;

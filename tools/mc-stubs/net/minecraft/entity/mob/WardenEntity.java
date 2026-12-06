@@ -53,8 +53,6 @@ import net.minecraft.world.event.PositionSource;
 import net.minecraft.world.event.Vibrations;
 import net.minecraft.world.event.listener.EntityGameEventHandler;
 import net.minecraft.world.explosion.Explosion;
-import org.jetbrains.annotations.Contract;
-import org.jspecify.annotations.Nullable;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.function.BiConsumer;

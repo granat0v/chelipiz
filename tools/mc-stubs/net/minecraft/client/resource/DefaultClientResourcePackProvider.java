@@ -10,7 +10,6 @@ import net.minecraft.resource.metadata.ResourceMetadataMap;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.path.SymlinkFinder;
-import org.jspecify.annotations.Nullable;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;

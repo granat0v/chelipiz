@@ -6,7 +6,6 @@ import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.profiling.jfr.FlightProfiler;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.*;
 import java.nio.ByteBuffer;

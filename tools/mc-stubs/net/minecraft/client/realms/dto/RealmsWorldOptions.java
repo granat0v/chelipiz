@@ -11,8 +11,6 @@ import net.minecraft.util.StringHelper;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.GameMode;
 import net.minecraft.world.level.LevelInfo;
-import org.jspecify.annotations.Nullable;
-
 public class RealmsWorldOptions extends ValueObject implements RealmsSerializable {
 	public int spawnProtection;
 	public boolean forceGameMode;

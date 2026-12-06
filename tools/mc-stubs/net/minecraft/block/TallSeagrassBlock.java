@@ -16,8 +16,6 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldAccess;
 import net.minecraft.world.WorldView;
-import org.jspecify.annotations.Nullable;
-
 public class TallSeagrassBlock extends TallPlantBlock implements FluidFillable {
 	public static MapCodec<TallSeagrassBlock> CODEC;
 	public static EnumProperty<DoubleBlockHalf> HALF;

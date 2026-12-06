@@ -30,7 +30,6 @@ import net.minecraft.util.math.GlobalPos;
 import net.minecraft.village.VillagerData;
 import org.joml.Quaternionfc;
 import org.joml.Vector3fc;
-import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;

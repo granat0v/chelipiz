@@ -6,7 +6,6 @@ import net.minecraft.block.RedstoneWireBlock;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.block.WireOrientation;
-import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 public class DefaultRedstoneController extends RedstoneController {

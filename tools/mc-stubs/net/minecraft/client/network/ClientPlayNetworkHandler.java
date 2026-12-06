@@ -127,7 +127,6 @@ import net.minecraft.world.chunk.light.LightingProvider;
 import net.minecraft.world.debug.DebugDataStore;
 import net.minecraft.world.dimension.DimensionType;
 import net.minecraft.world.tick.TickManager;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.lang.ref.WeakReference;
 import java.time.Instant;

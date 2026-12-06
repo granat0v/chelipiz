@@ -21,7 +21,6 @@ import net.minecraft.resource.*;
 import net.minecraft.text.Text;
 import net.minecraft.util.Downloader;
 import net.minecraft.util.NetworkUtils;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.UncheckedIOException;

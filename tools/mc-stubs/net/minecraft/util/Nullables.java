@@ -1,6 +1,4 @@
 package net.minecraft.util;
-
-import org.jspecify.annotations.Nullable;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Objects;

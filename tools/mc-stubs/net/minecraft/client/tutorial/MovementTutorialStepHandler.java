@@ -6,8 +6,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.input.Input;
 import net.minecraft.client.toast.TutorialToast;
 import net.minecraft.text.Text;
-import org.jspecify.annotations.Nullable;
-
 public class MovementTutorialStepHandler implements TutorialStepHandler {
 	private static int MOVE_COMPLETION_TICKS;
 	private static int LOOK_COMPLETION_TICKS;

@@ -8,8 +8,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.render.item.model.ItemModel;
 import net.minecraft.client.render.item.model.ItemModelTypes;
 import net.minecraft.registry.ContextSwapper;
-import org.jspecify.annotations.Nullable;
-
 public record ItemAsset(ItemModel.Unbaked model, ItemAsset.Properties properties, ContextSwapper registrySwapper) {
 	public static Codec<ItemAsset> CODEC;
 	public ItemAsset withContextSwapper(ContextSwapper contextSwapper) { throw new UnsupportedOperationException(); }

@@ -3,7 +3,6 @@ package net.minecraft.world.attribute;
 import com.mojang.serialization.Codec;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Util;
-import org.jspecify.annotations.Nullable;
 import java.util.Objects;
 
 public class EnvironmentAttribute<Value> {

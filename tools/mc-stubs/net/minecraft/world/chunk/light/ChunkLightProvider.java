@@ -14,7 +14,6 @@ import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.chunk.ChunkNibbleArray;
 import net.minecraft.world.chunk.ChunkProvider;
 import net.minecraft.world.chunk.ChunkToNibbleArrayMap;
-import org.jspecify.annotations.Nullable;
 import java.util.Arrays;
 
 public abstract class ChunkLightProvider<M, S> implements ChunkLightingView {

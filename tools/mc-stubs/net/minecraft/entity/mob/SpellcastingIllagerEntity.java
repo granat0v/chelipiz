@@ -15,7 +15,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.util.function.ValueLists;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.EnumSet;
 import java.util.function.IntFunction;
 

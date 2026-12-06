@@ -9,7 +9,6 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.util.math.Vec3fArray;
 import org.apache.commons.lang3.mutable.MutableLong;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.system.MemoryUtil;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;

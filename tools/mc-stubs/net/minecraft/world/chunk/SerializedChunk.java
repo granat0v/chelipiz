@@ -42,7 +42,6 @@ import net.minecraft.world.storage.StorageKey;
 import net.minecraft.world.tick.ChunkTickScheduler;
 import net.minecraft.world.tick.SimpleTickScheduler;
 import net.minecraft.world.tick.Tick;
-import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import java.util.*;
 import java.util.Map.Entry;

@@ -13,8 +13,6 @@ import net.minecraft.util.math.random.Random;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.tick.ScheduledTickView;
-import org.jspecify.annotations.Nullable;
-
 public class CoralBlockBlock extends Block {
 	private static int DEATH_DELAY_MIN;
 	private static int DEATH_DELAY_MAX;

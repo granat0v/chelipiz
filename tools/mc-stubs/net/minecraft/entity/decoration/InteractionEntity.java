@@ -20,7 +20,6 @@ import net.minecraft.util.Uuids;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import org.jspecify.annotations.Nullable;
 import java.util.UUID;
 
 public class InteractionEntity extends Entity implements Attackable, Targeter {

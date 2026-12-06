@@ -1,5 +1,4 @@
 package net.minecraft.client.util;
-
 import com.google.common.base.Suppliers;
 import com.google.common.collect.Maps;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
@@ -9,23 +8,18 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import net.minecraft.util.Language;
-import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.*;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodHandles.Lookup;
-import java.lang.invoke.MethodType;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.function.BiFunction;
 import java.util.function.Supplier;
-
 public class InputUtil {
 	private static MethodHandle GLFW_RAW_MOUSE_MOTION_SUPPORTED_HANDLE;
 	private static int GLFW_RAW_MOUSE_MOTION;

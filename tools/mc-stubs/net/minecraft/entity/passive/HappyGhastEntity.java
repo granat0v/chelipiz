@@ -36,8 +36,6 @@ import net.minecraft.util.profiler.Profilers;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldView;
 import net.minecraft.world.biome.Biome;
-import org.jspecify.annotations.Nullable;
-
 public class HappyGhastEntity extends AnimalEntity {
 	public static float GHASTLING_SCALE;
 	public static int TEMPT_RANGE;

@@ -7,8 +7,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Vec3d;
-import org.jspecify.annotations.Nullable;
-
 public class WanderAroundPointOfInterestGoal extends WanderAroundGoal {
 	private static int HORIZONTAL_RANGE;
 	private static int VERTICAL_RANGE;

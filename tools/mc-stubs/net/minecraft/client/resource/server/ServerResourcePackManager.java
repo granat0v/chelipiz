@@ -4,7 +4,6 @@ import com.google.common.hash.HashCode;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.util.Downloader;
-import org.jspecify.annotations.Nullable;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Path;

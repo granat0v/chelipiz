@@ -23,8 +23,6 @@ import net.minecraft.storage.WriteView;
 import net.minecraft.text.Text;
 import net.minecraft.util.Clearable;
 import net.minecraft.util.math.*;
-import org.jspecify.annotations.Nullable;
-
 public class LecternBlockEntity extends BlockEntity implements Clearable, NamedScreenHandlerFactory {
 	public static int BOOK_SLOT_INDEX;
 	public static int INVENTORY_SIZE;
