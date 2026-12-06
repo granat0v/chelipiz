@@ -12,6 +12,7 @@ layout(std140) uniform AquaFrame {
 
 uniform sampler2D FontSampler;
 uniform sampler2D BlurSampler;
+uniform sampler2D SpriteSampler;
 
 in vec2 vLocal;
 in vec2 vScreen;
@@ -199,6 +200,17 @@ void main() {
         alpha = glass.a;
     } else if (kind == 10) {
         alpha *= glassRim(p);
+    } else if (kind == 11) {
+        // pixel art from the GUI atlas: nearest texels with a one-pixel linear seam, crisp at any scale
+        vec2 size = vRadius.xy;
+        vec2 texel = p * size;
+        vec2 seam = floor(texel + 0.5);
+        vec2 dudv = max(fwidth(texel), vec2(1.0e-4));
+        texel = seam + clamp((texel - seam) / dudv, -0.5, 0.5);
+        texel = clamp(texel, vMerge.xy * size + 0.5, vMerge.zw * size - 0.5);
+        vec4 t = texture(SpriteSampler, texel / size);
+        rgb = t.rgb * vColor.rgb;
+        alpha *= t.a;
     } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);

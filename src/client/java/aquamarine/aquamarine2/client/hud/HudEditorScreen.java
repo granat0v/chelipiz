@@ -96,7 +96,7 @@ public final class HudEditorScreen extends Screen implements UiLayer {
 
             Shape box = Shape.rect(ex - 3f, ey - 3f, element.width + 6f, element.height + 6f, 8f);
             c.pushAlpha(o);
-            c.stroke(box, 1f, Colors.lerp(0x2EFFFFFF, Theme.accent, hv));
+            c.stroke(box, 1f, Colors.lerp(Theme.HAIRLINE, Theme.accent, hv));
             if (!element.visible) {
                 c.icon(Icons.EYE_OFF, ex + element.width * 0.5f, ey + element.height * 0.5f, 14f, Theme.TEXT_DIM);
             }

@@ -4,6 +4,8 @@ import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.theme.ThemeManager;
 
 import aquamarine.aquamarine2.client.hud.HudManager;
+import aquamarine.aquamarine2.client.module.ModuleManager;
+import aquamarine.aquamarine2.client.module.impl.Crosshair;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -55,7 +57,8 @@ public final class AquaRenderer {
         ThemeManager.frame(dt);
         UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
         boolean hud = HudManager.shouldRender(client);
-        if (layer == null && !hud) {
+        boolean crosshair = Crosshair.shouldDraw(client);
+        if (layer == null && !hud && !crosshair) {
             return;
         }
 
@@ -72,6 +75,9 @@ public final class AquaRenderer {
 
         CANVAS.begin(fbWidth, fbHeight);
         CANVAS.pushTransform(0f, 0f, uiScale);
+        if (crosshair) {
+            ModuleManager.get(Crosshair.class).draw(CANVAS, fbWidth / uiScale, fbHeight / uiScale);
+        }
         if (hud) {
             HudManager.render(CANVAS, uiScale, dt);
         }

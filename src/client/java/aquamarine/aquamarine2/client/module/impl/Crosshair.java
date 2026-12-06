@@ -8,6 +8,7 @@ import aquamarine.aquamarine2.client.module.setting.ColorSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.ui.Colors;
+import aquamarine.aquamarine2.client.ui.Theme;
 import net.minecraft.client.MinecraftClient;
 
 /** Replaces the vanilla crosshair with four lines and an optional dot, drawn by the Aquamarine renderer. */
@@ -45,7 +46,7 @@ public final class Crosshair extends Module {
         float g = gap.get().floatValue();
         float l = length.get().floatValue();
         int col = color.argb();
-        int edge = Colors.withAlpha(0x000000, Math.round((col >>> 24) * 0.55f));
+        int edge = Colors.withAlpha(Theme.SHADOW, Math.round((col >>> 24) * 0.55f));
         float[][] bars = {
                 {cx - t * 0.5f, cy - g - l, t, l},
                 {cx - t * 0.5f, cy + g, t, l},

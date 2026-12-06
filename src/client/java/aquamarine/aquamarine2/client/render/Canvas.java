@@ -9,7 +9,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.GpuSampler;
+import net.minecraft.client.texture.Sprite;
+import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.util.Atlases;
 import org.lwjgl.system.MemoryUtil;
 
 import java.nio.ByteBuffer;
@@ -32,6 +36,7 @@ public final class Canvas {
     public static final int KIND_TRIANGLE = 8;
     public static final int KIND_GLASS = 9;
     public static final int KIND_GLASS_RIM = 10;
+    public static final int KIND_SPRITE = 11;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -325,6 +330,45 @@ public final class Canvas {
         gradient = false;
     }
 
+    // ---------------------------------------------------------------- sprites
+
+    /**
+     * Draws a sprite of the vanilla GUI atlas (effect icons and the like) into the box, tinted by
+     * {@code argb}. Pixel art stays sharp at any scale, see kind 11 in ui.fsh.
+     */
+    public void sprite(Sprite sprite, float x, float y, float w, float h, int argb) {
+        if (sprite == null) {
+            return;
+        }
+        float x0 = tx + s * x;
+        float y0 = ty + s * y;
+        float x1 = x0 + s * w;
+        float y1 = y0 + s * h;
+        if (x1 < clipX0 || x0 > clipX1 || y1 < clipY0 || y0 > clipY1) {
+            return;
+        }
+        color = multiplyAlpha(argb, alpha);
+        sh0 = sh1 = 0f;
+        sh2 = KIND_SPRITE;
+        sh3 = 0f;
+        // atlas size in texels, recovered from the sprite's own size and its span in UV space
+        ra0 = sprite.getContents().getWidth() / Math.max(1.0e-6f, sprite.getMaxU() - sprite.getMinU());
+        ra1 = sprite.getContents().getHeight() / Math.max(1.0e-6f, sprite.getMaxV() - sprite.getMinV());
+        ra2 = ra3 = 0f;
+        me0 = sprite.getMinU();
+        me1 = sprite.getMinV();
+        me2 = sprite.getMaxU();
+        me3 = sprite.getMaxV();
+        ex0 = ex1 = ex2 = ex3 = 0f;
+        quad(x0, y0, x1, y1, me0, me1, me2, me3);
+    }
+
+    /** The vanilla GUI atlas: GUI sprites and mob effect icons. */
+    public static SpriteAtlasTexture spriteAtlas() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        return client.getAtlasManager() == null ? null : client.getAtlasManager().getAtlasTexture(Atlases.GUI);
+    }
+
     // ---------------------------------------------------------------- text
 
     /** Draws text with its cap height centered on cy. Returns the advance in logical units. */
@@ -523,6 +567,8 @@ public final class Canvas {
             pass.setUniform("AquaFrame", frameUniforms);
             pass.bindTexture("FontSampler", fontAtlas, linear);
             pass.bindTexture("BlurSampler", blurTexture, linear);
+            SpriteAtlasTexture sprites = spriteAtlas();
+            pass.bindTexture("SpriteSampler", sprites != null ? sprites.getGlTextureView() : blurTexture, linear);
             pass.setVertexBuffer(0, vertices);
             pass.setIndexBuffer(indices, shapeIndices.getIndexType());
             pass.drawIndexed(0, 0, indexCount, 1);

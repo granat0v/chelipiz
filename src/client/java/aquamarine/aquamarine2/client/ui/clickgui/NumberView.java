@@ -49,7 +49,7 @@ final class NumberView extends SettingView {
             c.rect(x, trackY - 2f, Math.max(4f, w * p), 4f, 2f, Theme.accent);
         }
         float knobX = x + Math.max(2f, Math.min(w - 2f, w * p));
-        c.circle(knobX, trackY, 4.5f + hv * 1.2f, Colors.lerp(0xFFDDE5E3, 0xFFFFFFFF, hv));
+        c.circle(knobX, trackY, 4.5f + hv * 1.2f, Colors.lerp(Colors.alpha(Theme.KNOB, 0.9f), Theme.KNOB, hv));
     }
 
     @Override

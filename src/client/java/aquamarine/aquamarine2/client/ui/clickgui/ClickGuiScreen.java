@@ -258,11 +258,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (hv > 0.01f || f > 0.01f) {
             c.fill(capsule, Colors.alpha(Theme.SURFACE, Math.max(hv, f)));
         }
-        c.icon(Icons.SEARCH, sx + 15f, cy, 11f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, f)));
+        // the client mark sits where a search field usually has its magnifier; flat, in the accent
+        c.icon(Icons.LOGO, sx + 16f, cy, 13f, Theme.accent);
 
         boolean hasText = query.length() > 0;
-        float textX = sx + 29f;
-        float textW = sw - 29f - (hasText ? 26f : 12f);
+        float textX = sx + 31f;
+        float textW = sw - 31f - (hasText ? 26f : 12f);
         c.pushClip(textX - 1f, sy, textW + 2f, SEARCH_H);
         String text = query.toString();
         if (!hasText) {
@@ -417,6 +418,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void drawPage(Canvas c, Page page, float x, float y, float w, float h, float mx, float my, float dt, boolean live) {
         Anim s = scrollAnim(page);
+        if (page.takeScrollReset()) {
+            s.snap(0f);
+        }
         float content = contentHeight.getOrDefault(page, 0f);
         s.target(Math.max(0f, Math.min(Math.max(0f, content - h), s.target())));
         float offset = s.update(dt);
@@ -645,8 +649,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean charTyped(CharInput input) {
-        if (!input.isValidChar() || current.capturesKeys()) {
+        if (!input.isValidChar()) {
             return false;
+        }
+        if (current.capturesKeys()) {
+            return current.charTyped(input.asString());
         }
         if (!searchFocused && current.charTyped(input.asString())) {
             return true;

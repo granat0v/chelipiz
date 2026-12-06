@@ -50,6 +50,11 @@ abstract class Page {
         return false;
     }
 
+    /** True once after the page switched to different content that should start at the top. */
+    boolean takeScrollReset() {
+        return false;
+    }
+
     /** The screen is about to leave this page. */
     void hidden() {
     }

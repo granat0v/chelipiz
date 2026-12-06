@@ -85,7 +85,17 @@ final class ColorView extends SettingView {
             hex += String.format(Locale.ROOT, " %d%%", Math.round(alpha * 100f));
         }
         c.textRight(Fonts.TEXT, hex, sx - 7f, y + ROW * 0.5f, Widgets.SMALL, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, t)));
-        c.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f, argb | 0xFF000000);
+        // translucent colors: the right half shows the real alpha over a well, the left half the pure hue
+        boolean translucent = (argb >>> 24) != 0xFF;
+        if (translucent) {
+            c.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f, Theme.WELL);
+            c.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f, argb);
+            c.pushClip(sx, sy, swatchW * 0.5f, swatchH);
+        }
+        c.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f, Colors.withAlpha(argb, 0xFF));
+        if (translucent) {
+            c.popClip();
+        }
         c.stroke(Shape.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f), 1f, Theme.HAIRLINE);
 
         if (t <= 0.001f) {
@@ -100,7 +110,7 @@ final class ColorView extends SettingView {
         c.saturationValueField(field, Colors.hsv(hue, 1f, 1f));
         float kx = x + sat * w;
         float ky = top + (1f - val) * SV_H;
-        c.circle(kx, ky, 5f, 0xFFFFFFFF);
+        c.circle(kx, ky, 5f, Theme.KNOB);
         c.circle(kx, ky, 3.6f, Colors.hsv(hue, sat, val));
 
         float hueY = top + SV_H + GAP;
@@ -129,7 +139,7 @@ final class ColorView extends SettingView {
     }
 
     private static void knob(Canvas c, float cx, float cy, int fill) {
-        c.circle(cx, cy, 5.5f, 0xFFFFFFFF);
+        c.circle(cx, cy, 5.5f, Theme.KNOB);
         c.circle(cx, cy, 4f, fill);
     }
 

@@ -21,13 +21,15 @@ import java.time.LocalTime;
 import java.util.Locale;
 
 /**
- * Pill at the top of the screen. At rest it carries the handwritten wordmark and a few quiet readouts;
+ * Pill at the top of the screen. At rest it carries the logo, the wordmark and a few quiet readouts;
  * module toggles, warnings and the current combat target take it over for a moment. The pill
  * resizes on a spring, the previous content fades out while the next one fades in.
  */
 public final class IslandElement extends HudElement {
     private static final String WORDMARK = "Aquamarine";
-    private static final float SCRIPT_SIZE = 23f;
+    private static final float LOGO_SIZE = 16f;
+    private static final float WORDMARK_SIZE = 11.5f;
+    private static final float LOGO_GAP = 6f;
     private static final float TOGGLE_TIME = 2.2f;
     private static final float WARNING_TIME = 3.4f;
     private static final float TARGET_TIME = 4.5f;
@@ -191,8 +193,7 @@ public final class IslandElement extends HudElement {
     // ---------------------------------------------------------------- idle readouts
 
     private float wordmarkWidth() {
-        float[] ink = Fonts.SCRIPT.inkBounds(WORDMARK, SCRIPT_SIZE);
-        return ink[1] - ink[0];
+        return LOGO_SIZE + LOGO_GAP + Fonts.TEXT_BOLD.width(WORDMARK, WORDMARK_SIZE);
     }
 
     private float digits(SdfFont font, float size, int count) {
@@ -261,11 +262,15 @@ public final class IslandElement extends HudElement {
     }
 
     private void drawIdle(Canvas c, HudFrame frame, float left, float cy) {
-        float[] ink = Fonts.SCRIPT.inkBounds(WORDMARK, SCRIPT_SIZE);
-        float textCy = cy - (ink[2] + ink[3]) * 0.5f;
-        c.text(Fonts.SCRIPT, WORDMARK, left + 18f - ink[0], textCy, SCRIPT_SIZE, Theme.TEXT);
+        // the only gradient of the client: logo and wordmark share one soft sweep between the two accents
+        float wx = left + 18f;
+        float ww = wordmarkWidth();
+        c.beginGradient(wx, cy - 6f, wx + ww, cy + 6f, Theme.ACCENT_2);
+        c.icon(Icons.LOGO, wx + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
+        c.text(Fonts.TEXT_BOLD, WORDMARK, wx + LOGO_SIZE + LOGO_GAP, cy, WORDMARK_SIZE, Theme.accent);
+        c.endGradient();
 
-        float px = left + 18f + (ink[1] - ink[0]);
+        float px = wx + ww;
         boolean any = false;
         if (frame.settings.island.has("FPS")) {
             px = gap(c, px, cy, any);
@@ -294,12 +299,12 @@ public final class IslandElement extends HudElement {
     }
 
     /**
-     * Space before a readout. The first one holds an accent dot that separates the readouts
-     * from the wordmark, the following ones a faint dot.
+     * Space before a readout. The first one gets a wider gap from the wordmark, all of them
+     * a faint dot.
      */
     private float gap(Canvas c, float px, float cy, boolean any) {
         if (!any) {
-            c.circle(px + 14f + 1.5f, cy, 1.6f, Theme.accent);
+            c.circle(px + 14f + 1.5f, cy, 1.4f, Theme.TEXT_FAINT);
             return px + 14f + 3f + 14f;
         }
         c.circle(px + 7.5f, cy, 1.1f, Theme.TEXT_FAINT);
@@ -327,13 +332,12 @@ public final class IslandElement extends HudElement {
         float kx = sx + sh * 0.5f + k * (sw - sh);
         // the knob stretches while it travels, like a drop pulled across the track
         float stretch = (float) Math.sin(Math.PI * Easing.clamp01(k)) * 4f;
-        c.rect(kx - 5f - stretch * 0.5f, cy - 5f, 10f + stretch, 10f, 5f, Colors.lerp(Theme.TEXT_DIM, 0xFFFFFFFF, k));
+        c.rect(kx - 5f - stretch * 0.5f, cy - 5f, 10f + stretch, 10f, 5f, Colors.lerp(Theme.TEXT_DIM, Theme.KNOB, k));
     }
 
     private void drawWarning(Canvas c, float left, float cy) {
         float cx = left + 7f + 13f;
-        float pulse = 0.5f + 0.5f * (float) Math.cos(time * 7f);
-        c.circle(cx, cy, 13f, Colors.alpha(Theme.WARN, 0.16f + 0.08f * pulse));
+        c.circle(cx, cy, 13f, Colors.alpha(Theme.WARN, 0.18f));
         c.icon(warnIcon, cx, cy, 12f, Theme.WARN);
         float tx = left + 7f + 26f + 10f;
         c.text(Fonts.TEXT_BOLD, warnTitle, tx, cy - 6f, 10.5f, Theme.TEXT);
