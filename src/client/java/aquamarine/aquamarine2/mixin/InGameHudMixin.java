@@ -68,7 +68,7 @@ public abstract class InGameHudMixin {
                 t.printStackTrace();
             }
             try { context.drawText(client.textRenderer,
-                    "[aquamarine2] HUD error: " + t, 8, 30, 0xFFFF5555); } catch (Throwable ignored) {}
+                    "[aquamarine2] HUD error: " + t, 8, 30, 0xFFFF5555, false); } catch (Throwable ignored) {}
         } finally {
             if (haveState) {
                 try {

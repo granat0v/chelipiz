@@ -168,7 +168,7 @@ public final class ClickGuiScreen extends Screen {
             if (!logged) { logged = true; System.err.println("[aquamarine2] ClickGui render failed:"); t.printStackTrace(); }
             try { batch.end(); } catch (Throwable ignored) {}
             try { context.drawText(MinecraftClient.getInstance().textRenderer,
-                    "[aquamarine2] GUI error: " + t, 8, 30, 0xFFFF5555); } catch (Throwable ignored) {}
+                    "[aquamarine2] GUI error: " + t, 8, 30, 0xFFFF5555, false); } catch (Throwable ignored) {}
         } finally {
             glState.restore();
         }

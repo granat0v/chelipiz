@@ -199,5 +199,5 @@ public class DrawContext {
 	}
 	public DrawContext() {}
     public int drawText(net.minecraft.client.font.TextRenderer textRenderer, String text,
-            int x, int y, int color) { return 0; }
+            int x, int y, int color, boolean shadow) { return 0; }
 }
