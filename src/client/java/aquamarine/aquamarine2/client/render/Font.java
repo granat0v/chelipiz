@@ -16,7 +16,7 @@ import java.util.List;
 public final class Font {
     private static final int PIXEL_HEIGHT = 64;
     private static final int ATLAS = 2048;
-    private static final int PADDING = 3;
+    private static final int PADDING = 4;
 
     private static final class Glyph {
         int x, y, w, h;
@@ -44,10 +44,8 @@ public final class Font {
         data.put(ttfBytes);
         data.flip();
         STBTTFontinfo info = STBTTFontinfo.create();
-        if (STBTruetype.stbtt_InitFont(info, data, 0) == 0) {
-            info.free();
-            return;
-        }
+        // create() is GC-managed memory: never call free() on it
+        if (!STBTruetype.stbtt_InitFont(info, data, 0)) return;
         float scale = STBTruetype.stbtt_ScaleForPixelHeight(info, PIXEL_HEIGHT);
 
         List<Integer> codepoints = new ArrayList<>();
@@ -57,50 +55,51 @@ public final class Font {
         for (int cp = 0x2190; cp <= 0x21FF; cp++) codepoints.add(cp);
         for (int cp = 0x25A0; cp <= 0x25FF; cp++) codepoints.add(cp);
 
+        int[] asc = new int[1], desc = new int[1], gap = new int[1];
+        STBTruetype.stbtt_GetFontVMetrics(info, asc, desc, gap);
+        maxAscent = asc[0] * scale;          // pixels above baseline (positive)
+        maxDescent = -desc[0] * scale;       // pixels below baseline (positive)
+
         byte[] atlas = new byte[ATLAS * ATLAS];
         int penX = PADDING, penY = PADDING, rowH = 0;
-        int[] advance = new int[1], bearingX = new int[1], bearingY = new int[1];
+        int[] advance = new int[1], lsb = new int[1];
         int[] w = new int[1], h = new int[1], xoff = new int[1], yoff = new int[1];
 
         for (int cp : codepoints) {
-            int index = STBTruetype.stbtt_GetCodepointIndex(info, cp);
-            if (index == 0) continue;
-            STBTruetype.stbtt_GetGlyphInfo(info, scale, scale, index, advance, bearingX, bearingY);
-            ByteBuffer bmp = STBTruetype.stbtt_GetCodepointBitmap(info, scale, scale, cp, w, h, xoff, yoff);
-            if (bmp == null) continue;
-            int gw = w[0], gh = h[0];
-            if (penX + gw + PADDING > ATLAS) {
-                penX = PADDING;
-                penY += rowH + PADDING;
-                rowH = 0;
-            }
-            if (penY + gh + PADDING > ATLAS) {
-                STBTruetype.stbtt_FreeBitmap(bmp);
-                continue;
-            }
-            for (int row = 0; row < gh; row++) {
-                int src = row * gw;
-                int dst = (penY + row) * ATLAS + penX;
-                for (int col = 0; col < gw; col++) {
-                    atlas[dst + col] = bmp.get(src + col);
-                }
-            }
-            STBTruetype.stbtt_FreeBitmap(bmp);
+            if (STBTruetype.stbtt_FindGlyphIndex(info, cp) == 0) continue;
+            STBTruetype.stbtt_GetCodepointHMetrics(info, cp, advance, lsb);
             Glyph g = new Glyph();
-            g.x = penX;
-            g.y = penY;
-            g.w = gw;
-            g.h = gh;
-            g.xoff = xoff[0];
-            g.yoff = yoff[0];
-            g.advance = advance[0];
-            glyphs[cp] = g;
-            maxAscent = Math.max(maxAscent, g.yoff);
-            maxDescent = Math.max(maxDescent, g.h - g.yoff);
-            penX += gw + PADDING;
-            rowH = Math.max(rowH, gh);
+            g.advance = advance[0] * scale;
+            w[0] = 0; h[0] = 0; xoff[0] = 0; yoff[0] = 0;
+            ByteBuffer bmp = STBTruetype.stbtt_GetCodepointBitmap(info, scale, scale, cp, w, h, xoff, yoff);
+            int gw = bmp != null ? w[0] : 0, gh = bmp != null ? h[0] : 0;
+            if (gw > 0 && gh > 0) {
+                if (penX + gw + PADDING > ATLAS) {
+                    penX = PADDING;
+                    penY += rowH + PADDING;
+                    rowH = 0;
+                }
+                if (penY + gh + PADDING > ATLAS) {
+                    STBTruetype.stbtt_FreeBitmap(bmp);
+                    continue;
+                }
+                for (int row = 0; row < gh; row++) {
+                    int src = row * gw;
+                    int dst = (penY + row) * ATLAS + penX;
+                    for (int col = 0; col < gw; col++) atlas[dst + col] = bmp.get(src + col);
+                }
+                g.x = penX;
+                g.y = penY;
+                g.w = gw;
+                g.h = gh;
+                g.xoff = xoff[0];
+                g.yoff = yoff[0];             // negative = above baseline (stb convention)
+                penX += gw + PADDING;
+                rowH = Math.max(rowH, gh);
+            }
+            if (bmp != null) STBTruetype.stbtt_FreeBitmap(bmp);
+            glyphs[cp] = g;                   // whitespace keeps its advance with an empty quad
         }
-        info.free();
         Glyph zero = glyphs['0'];
         zeroAdvance = zero != null ? zero.advance : 0;
 
@@ -171,7 +170,7 @@ public final class Font {
                 float adv = (tabular && c >= '0' && c <= '9' && zeroAdvance > 0) ? zeroAdvance : g.advance;
                 if (g.w > 0 && g.h > 0) {
                     float gx = penX + g.xoff * s;
-                    float gy = baseline - g.yoff * s;
+                    float gy = baseline + g.yoff * s;
                     float gw = g.w * s;
                     float gh = g.h * s;
                     float u0 = (float) g.x / ATLAS;
