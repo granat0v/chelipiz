@@ -8,6 +8,7 @@ import aquamarine.aquamarine2.client.hud.element.HotbarElement;
 import aquamarine.aquamarine2.client.hud.element.TargetHudElement;
 import aquamarine.aquamarine2.client.hud.element.InfoElement;
 import aquamarine.aquamarine2.client.hud.element.IslandElement;
+import aquamarine.aquamarine2.client.hud.element.MediaPlayerElement;
 import aquamarine.aquamarine2.client.hud.element.ModuleListElement;
 import aquamarine.aquamarine2.client.hud.element.NotificationsElement;
 import aquamarine.aquamarine2.client.hud.element.ScoreboardElement;
@@ -50,9 +51,10 @@ public final class HudManager {
     public static final TargetHudElement TARGET = new TargetHudElement();
     public static final CooldownsElement COOLDOWNS = new CooldownsElement();
     public static final ArmorElement ARMOR = new ArmorElement();
+    public static final MediaPlayerElement MEDIA = new MediaPlayerElement();
 
     private static final List<HudElement> ELEMENTS = List.of(CHAT, HOTBAR, ISLAND, MODULES, EFFECTS, SCOREBOARD, INFO,
-            TARGET, COOLDOWNS, ARMOR, NOTIFICATIONS);
+            TARGET, COOLDOWNS, ARMOR, MEDIA, NOTIFICATIONS);
 
     /** Top edge and width of our hotbar in GUI-scaled units, or -1 while it is not drawn. */
     private static float hotbarTop = -1f;
@@ -154,6 +156,10 @@ public final class HudManager {
         FRAME.editing = editor;
 
         boolean chat = client.currentScreen instanceof ChatScreen;
+        FRAME.chatOpen = chat && HudEditor.chatEnabled();
+        FRAME.mouseX = (float) (client.mouse.getX() * window.getFramebufferWidth() / Math.max(1, window.getWidth()) / scale);
+        FRAME.mouseY = (float) (client.mouse.getY() * window.getFramebufferHeight() / Math.max(1, window.getHeight()) / scale);
+        aquamarine.aquamarine2.client.media.MediaArtwork.update();
         if (chatWasOpen && !chat) {
             HudEditor.CHAT.reset();
         }
@@ -242,6 +248,7 @@ public final class HudManager {
 
     public static void tick(MinecraftClient client) {
         HudEvents.tick(client);
+        aquamarine.aquamarine2.client.media.MediaSession.tick();
         for (HudElement element : ELEMENTS) {
             if (element instanceof Ticking ticking) {
                 ticking.tick(client);

@@ -50,6 +50,8 @@ public final class HudEditor {
     private HudElement pressed;
     private HudElement dragging;
     private HudElement resizing;
+    /** Block whose own control (a button, a slider) has the mouse. */
+    private HudElement interacting;
     private boolean panelDrag;
     private boolean chatMouseDown;
     private float pressX;
@@ -147,7 +149,12 @@ public final class HudEditor {
         }
         hovered = dragging != null ? dragging : resizing != null ? resizing : panel.contains(mx, my) ? null : pick(mx, my);
         cursor = StandardCursors.ARROW;
-        if (resizing != null || hovered != null && overHandle(hovered, mx, my)) {
+        if (chat && dragging == null && resizing == null && (interacting != null
+                || hovered != null && hovered.overControl(hovered.localX(mx), hovered.localY(my)))) {
+            // over a block's own control: it behaves like a button, not like something to move
+            hovered = null;
+            cursor = StandardCursors.POINTING_HAND;
+        } else if (resizing != null || hovered != null && overHandle(hovered, mx, my)) {
             cursor = StandardCursors.RESIZE_ALL;
         } else if (dragging != null) {
             cursor = StandardCursors.RESIZE_ALL;
@@ -299,6 +306,10 @@ public final class HudEditor {
             return true;
         }
         HudElement hit = pick(mx, my);
+        if (chat && hit != null && button == 0 && hit.click(hit.localX(mx), hit.localY(my))) {
+            interacting = hit;
+            return true;
+        }
         if (hit == null) {
             if (panel.isOpen()) {
                 panel.hide();
@@ -345,6 +356,10 @@ public final class HudEditor {
     }
 
     public void drag(float mx, float my) {
+        if (interacting != null) {
+            interacting.clickDrag(interacting.localX(mx), interacting.localY(my));
+            return;
+        }
         if (panelDrag) {
             panel.mouseDragged(mx, my);
             return;
@@ -418,6 +433,12 @@ public final class HudEditor {
     }
 
     public void release(float mx, float my) {
+        if (interacting != null) {
+            HudElement e = interacting;
+            interacting = null;
+            e.clickRelease(e.localX(mx), e.localY(my));
+            return;
+        }
         if (panelDrag) {
             panelDrag = false;
             panel.mouseReleased();
@@ -499,6 +520,12 @@ public final class HudEditor {
 
     /** Called when the chat closes: finishes any drag and slides the panel away. */
     public void reset() {
+        if (interacting != null) {
+            // the chat closed mid-gesture: cancel it rather than apply it at some arbitrary point
+            HudElement e = interacting;
+            interacting = null;
+            e.clickRelease(Float.NaN, Float.NaN);
+        }
         if (dragging != null || resizing != null || pressed != null || panelDrag) {
             if (pressed != null && dragging == null) {
                 pressed = null;

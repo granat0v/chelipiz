@@ -226,6 +226,27 @@ public abstract class HudElement {
         return true;
     }
 
+    /**
+     * Left click on the block while the chat is open, in local units: blocks with their own controls
+     * (the media player) take it here, otherwise the layout editor gets it. Return true when used.
+     */
+    protected boolean click(float lx, float ly) {
+        return false;
+    }
+
+    /** The mouse moved with the button held after {@link #click} returned true. */
+    protected void clickDrag(float lx, float ly) {
+    }
+
+    /** The button was released after {@link #click} returned true; NaN coordinates mean the gesture was cancelled. */
+    protected void clickRelease(float lx, float ly) {
+    }
+
+    /** Whether a control sits under this local point, for the cursor and to keep the editor outline away. */
+    protected boolean overControl(float lx, float ly) {
+        return false;
+    }
+
     /** Converts a screen point (logical units) to the block's local units. */
     public float localX(float sx) {
         return (sx - drawX.get()) / Math.max(0.01f, scale());

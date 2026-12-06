@@ -38,6 +38,7 @@ public final class Canvas {
     public static final int KIND_GLASS_RIM = 10;
     public static final int KIND_SPRITE = 11;
     public static final int KIND_DASHED = 12;
+    public static final int KIND_ARTWORK = 13;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -244,6 +245,11 @@ public final class Canvas {
 
     public void alphaBar(Shape shape, int rgb, float cell) {
         shape(shape, KIND_ALPHA, rgb | 0xFF000000, cell * s, 0f, 0f, 0f, true);
+    }
+
+    /** The current cover art ({@link aquamarine.aquamarine2.client.media.MediaArtwork}) filling the shape; argb tints it. */
+    public void artwork(Shape shape, int argb) {
+        shape(shape, KIND_ARTWORK, argb, 0f, 0f, 0f, 0f, true);
     }
 
     /** Right triangle filling the bottom-right half of the box, with rounded corners. */
@@ -590,6 +596,8 @@ public final class Canvas {
             pass.bindTexture("BlurSampler", blurTexture, linear);
             SpriteAtlasTexture sprites = spriteAtlas();
             pass.bindTexture("SpriteSampler", sprites != null ? sprites.getGlTextureView() : blurTexture, linear);
+            GpuTextureView art = aquamarine.aquamarine2.client.media.MediaArtwork.view();
+            pass.bindTexture("ArtSampler", art != null ? art : blurTexture, linear);
             pass.setVertexBuffer(0, vertices);
             pass.setIndexBuffer(indices, shapeIndices.getIndexType());
             pass.drawIndexed(0, 0, indexCount, 1);

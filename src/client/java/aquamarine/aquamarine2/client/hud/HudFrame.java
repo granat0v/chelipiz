@@ -19,6 +19,11 @@ public final class HudFrame {
     public float dt;
     /** The HUD editor is open: elements without content draw a sample instead. */
     public boolean editing;
+    /** The chat is open, so blocks with controls can be used. */
+    public boolean chatOpen;
+    /** Mouse position in logical screen units. */
+    public float mouseX;
+    public float mouseY;
     /** Mapping of the block being drawn to GUI-scaled units: gui = v + local * vk. */
     public float vx;
     public float vy;

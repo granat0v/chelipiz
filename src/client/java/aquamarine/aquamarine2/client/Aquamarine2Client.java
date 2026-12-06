@@ -18,6 +18,9 @@ public class Aquamarine2Client implements ClientModInitializer {
             }
             HudManager.tick(client);
         });
-        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> ModuleManager.save());
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
+            ModuleManager.save();
+            aquamarine.aquamarine2.client.media.MediaSession.shutdown();
+        });
     }
 }

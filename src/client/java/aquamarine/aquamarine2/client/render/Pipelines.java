@@ -40,6 +40,7 @@ public final class Pipelines {
             .withSampler("FontSampler")
             .withSampler("BlurSampler")
             .withSampler("SpriteSampler")
+            .withSampler("ArtSampler")
             .withVertexFormat(UI_FORMAT, VertexFormat.DrawMode.QUADS)
             .withBlend(BlendFunction.TRANSLUCENT)
             .withDepthWrite(false)

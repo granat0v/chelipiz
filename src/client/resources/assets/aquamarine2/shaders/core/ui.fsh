@@ -13,6 +13,7 @@ layout(std140) uniform AquaFrame {
 uniform sampler2D FontSampler;
 uniform sampler2D BlurSampler;
 uniform sampler2D SpriteSampler;
+uniform sampler2D ArtSampler;
 
 in vec2 vLocal;
 in vec2 vScreen;
@@ -240,6 +241,11 @@ void main() {
         float period = max(vExtra.w, 2.0);
         float t = fract((s - vExtra.z) / period);
         alpha *= smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.5, 0.58, t));
+    } else if (kind == 13) {
+        // cover art: the whole texture stretched over the box, clipped to the rounded shape
+        vec2 uv = clamp(p / (vShape.xy * 2.0) + 0.5, 0.0, 1.0);
+        rgb = texture(ArtSampler, uv).rgb * vColor.rgb;
+        alpha *= coverage(shapeDistance(p));
     } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);

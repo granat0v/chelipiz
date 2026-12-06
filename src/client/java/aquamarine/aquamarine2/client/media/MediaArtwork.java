@@ -1,0 +1,164 @@
+package aquamarine.aquamarine2.client.media;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+
+/**
+ * Cover art of the current track as one square GPU texture. Decoding, cropping and scaling happen
+ * on the backend thread that delivered the bytes; the render thread only copies the finished pixels
+ * into the texture, so a large cover never costs a frame.
+ */
+public final class MediaArtwork {
+    private static final Logger LOG = LoggerFactory.getLogger("aquamarine2/media");
+    public static final int SIZE = 192;
+    private static final int MAX_BYTES = 12 << 20;
+
+    private record Pixels(String key, int[] argb, int average) {
+    }
+
+    private static volatile Pixels pending;
+    private static NativeImageBackedTexture texture;
+    private static String shownKey = "";
+    private static int average = 0xFF808080;
+    private static int version;
+
+    private MediaArtwork() {
+    }
+
+    /** Backend thread: decodes the cover of {@code trackKey}; empty data clears it. */
+    static void submit(String trackKey, byte[] data) {
+        if (data == null || data.length == 0 || data.length > MAX_BYTES) {
+            pending = new Pixels(trackKey, null, 0xFF808080);
+            return;
+        }
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(data));
+            if (image == null) {
+                LOG.debug("Unsupported cover format for {}", trackKey);
+                pending = new Pixels(trackKey, null, 0xFF808080);
+                return;
+            }
+            pending = scale(trackKey, image);
+        } catch (Exception | LinkageError e) {
+            LOG.debug("Could not decode cover art", e);
+            pending = new Pixels(trackKey, null, 0xFF808080);
+        }
+    }
+
+    /** Center square of the image, box-filtered down (or bilinear up) to SIZE x SIZE. */
+    private static Pixels scale(String key, BufferedImage image) {
+        int w = image.getWidth();
+        int h = image.getHeight();
+        int side = Math.min(w, h);
+        int ox = (w - side) / 2;
+        int oy = (h - side) / 2;
+        int[] src = image.getRGB(ox, oy, side, side, null, 0, side);
+        int[] dst = new int[SIZE * SIZE];
+        long sr = 0, sg = 0, sb = 0;
+        float step = side / (float) SIZE;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                int argb;
+                if (step >= 1f) {
+                    int x0 = (int) (x * step);
+                    int y0 = (int) (y * step);
+                    int x1 = Math.max(x0 + 1, Math.min(side, (int) ((x + 1) * step)));
+                    int y1 = Math.max(y0 + 1, Math.min(side, (int) ((y + 1) * step)));
+                    long r = 0, g = 0, b = 0;
+                    int n = 0;
+                    for (int yy = y0; yy < y1; yy++) {
+                        int row = yy * side;
+                        for (int xx = x0; xx < x1; xx++) {
+                            int c = src[row + xx];
+                            r += (c >> 16) & 0xFF;
+                            g += (c >> 8) & 0xFF;
+                            b += c & 0xFF;
+                            n++;
+                        }
+                    }
+                    argb = 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
+                } else {
+                    float fx = Math.max(0f, (x + 0.5f) * step - 0.5f);
+                    float fy = Math.max(0f, (y + 0.5f) * step - 0.5f);
+                    int x0 = Math.min(side - 1, (int) fx);
+                    int y0 = Math.min(side - 1, (int) fy);
+                    int x1 = Math.min(side - 1, x0 + 1);
+                    int y1 = Math.min(side - 1, y0 + 1);
+                    float tx = fx - x0;
+                    float ty = fy - y0;
+                    argb = 0xFF000000;
+                    for (int shift = 0; shift <= 16; shift += 8) {
+                        float a = ((src[y0 * side + x0] >> shift) & 0xFF) * (1 - tx) + ((src[y0 * side + x1] >> shift) & 0xFF) * tx;
+                        float b = ((src[y1 * side + x0] >> shift) & 0xFF) * (1 - tx) + ((src[y1 * side + x1] >> shift) & 0xFF) * tx;
+                        argb |= (Math.round(a * (1 - ty) + b * ty) & 0xFF) << shift;
+                    }
+                }
+                dst[y * SIZE + x] = argb;
+                sr += (argb >> 16) & 0xFF;
+                sg += (argb >> 8) & 0xFF;
+                sb += argb & 0xFF;
+            }
+        }
+        int n = SIZE * SIZE;
+        int avg = 0xFF000000 | (int) (sr / n) << 16 | (int) (sg / n) << 8 | (int) (sb / n);
+        return new Pixels(key, dst, avg);
+    }
+
+    /** Render thread, once per frame: uploads a freshly decoded cover. */
+    public static void update() {
+        Pixels p = pending;
+        if (p == null) {
+            return;
+        }
+        pending = null;
+        shownKey = p.key;
+        if (p.argb == null) {
+            shownKey = "";
+            return;
+        }
+        if (texture == null) {
+            texture = new NativeImageBackedTexture(() -> "aquamarine2 cover art", new NativeImage(SIZE, SIZE, false));
+        }
+        NativeImage image = texture.getImage();
+        if (image == null) {
+            return;
+        }
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                image.setColorArgb(x, y, p.argb[y * SIZE + x]);
+            }
+        }
+        texture.upload();
+        average = p.average;
+        version++;
+    }
+
+    /** Whether the texture currently holds the cover of this track. */
+    public static boolean has(String trackKey) {
+        return texture != null && !shownKey.isEmpty() && shownKey.equals(trackKey);
+    }
+
+    /** Changes whenever a new cover is uploaded, so blocks can play their fade-in. */
+    public static int version() {
+        return version;
+    }
+
+    /** Mean color of the cover. */
+    public static int average() {
+        return average;
+    }
+
+    /** The texture for the UI shader, or null before the first cover. */
+    public static GpuTextureView view() {
+        RenderSystem.assertOnRenderThread();
+        return texture == null ? null : texture.getGlTextureView();
+    }
+}
