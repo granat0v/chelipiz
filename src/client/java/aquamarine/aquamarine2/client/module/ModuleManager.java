@@ -132,7 +132,8 @@ public final class ModuleManager {
         }
     }
 
-    private static void read(Setting<?> setting, JsonElement value) {
+    /** Reads one saved setting value; bad or unknown values are ignored. */
+    public static void read(Setting<?> setting, JsonElement value) {
         try {
             if (setting instanceof BoolSetting s) {
                 s.set(value.getAsBoolean());
@@ -182,23 +183,28 @@ public final class ModuleManager {
             o.addProperty("bind", module.bind().key());
             JsonObject settings = new JsonObject();
             for (Setting<?> setting : module.settings()) {
-                if (setting instanceof BoolSetting s) {
-                    settings.addProperty(s.name(), s.enabled());
-                } else if (setting instanceof NumberSetting s) {
-                    settings.addProperty(s.name(), s.get());
-                } else if (setting instanceof ModeSetting s) {
-                    settings.addProperty(s.name(), s.get());
-                } else if (setting instanceof MultiSetting s) {
-                    JsonArray array = new JsonArray();
-                    s.get().forEach(array::add);
-                    settings.add(s.name(), array);
-                } else if (setting instanceof ColorSetting s) {
-                    settings.addProperty(s.name(), String.format("%08X", s.argb()));
-                }
+                write(settings, setting);
             }
             o.add("settings", settings);
             root.add(module.name(), o);
         }
         return root;
+    }
+
+    /** Writes one setting value under its name. */
+    public static void write(JsonObject settings, Setting<?> setting) {
+        if (setting instanceof BoolSetting s) {
+            settings.addProperty(s.name(), s.enabled());
+        } else if (setting instanceof NumberSetting s) {
+            settings.addProperty(s.name(), s.get());
+        } else if (setting instanceof ModeSetting s) {
+            settings.addProperty(s.name(), s.get());
+        } else if (setting instanceof MultiSetting s) {
+            JsonArray array = new JsonArray();
+            s.get().forEach(array::add);
+            settings.add(s.name(), array);
+        } else if (setting instanceof ColorSetting s) {
+            settings.addProperty(s.name(), String.format("%08X", s.argb()));
+        }
     }
 }

@@ -16,6 +16,8 @@ import com.google.gson.JsonParser;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.util.Window;
+import aquamarine.aquamarine2.client.module.setting.Setting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,7 +62,7 @@ public final class HudManager {
         return isActive();
     }
 
-    private static boolean isActive() {
+    public static boolean isActive() {
         return ModuleManager.get(HudModule.class).isEnabled();
     }
 
@@ -84,38 +86,66 @@ public final class HudManager {
         return FRAME;
     }
 
-    /** Draws every visible element in game. */
+    /** Draws every visible element in game; while the chat is open the layout can be edited too. */
     public static void render(Canvas c, float scale, float dt) {
-        HudFrame frame = frame(MinecraftClient.getInstance(), c, scale, dt, false);
+        MinecraftClient client = MinecraftClient.getInstance();
+        HudFrame frame = frame(client, c, scale, dt, false);
+        boolean chat = client.currentScreen instanceof ChatScreen;
+        boolean editing = chat && HudEditor.chatEnabled();
+        if (chatWasOpen && !chat) {
+            HudEditor.CHAT.reset();
+        }
+        chatWasOpen = chat;
+        List<float[]> areas = frame.settings.avoidChat.enabled() ? ChatArea.areas(client) : List.of();
+        HudElement dragged = editing ? HudEditor.CHAT.dragging() : null;
         for (HudElement element : ELEMENTS) {
-            element.layout(frame);
-            boolean show = element.visible && element.hasContent(frame);
+            prepare(element, frame);
+            boolean show = element.visible() && element.hasContent(frame);
             float p = element.presence.update(dt, show ? 1f : 0f);
-            place(element, frame, false);
+            place(element, frame, element == dragged ? List.of() : areas);
             if (p > 0.004f) {
                 c.pushAlpha(p);
-                element.render(c, frame, element.drawX.get(), element.drawY.get());
+                element.draw(c, frame);
                 c.popAlpha();
             }
         }
+        if (editing) {
+            Window window = client.getWindow();
+            float mx = (float) (client.mouse.getX() * c.width() / Math.max(1, window.getWidth()) / scale);
+            float my = (float) (client.mouse.getY() * c.height() / Math.max(1, window.getHeight()) / scale);
+            HudEditor.CHAT.render(c, frame, mx, my, dt, 1f, false);
+        }
     }
 
-    /** Moves the smoothed position toward the stored one; snaps on first use. */
-    static void place(HudElement element, HudFrame frame, boolean dragging) {
+    private static boolean chatWasOpen;
+
+    /** Per-frame work before layout: header intro state, scale animation and the layout itself. */
+    static void prepare(HudElement element, HudFrame frame) {
+        element.headerView.update(frame.dt, element.headerOn() && element.presence.get() > 0.05f);
+        element.updateScale(frame.dt);
+        element.layout(frame);
+    }
+
+    /**
+     * Moves the spring position toward the stored one, lifted out of the chat areas; snaps on first
+     * use so blocks do not fly in from the corner.
+     */
+    static void place(HudElement element, HudFrame frame, List<float[]> areas) {
         float tx = element.targetX(frame.screenW);
         float ty = element.targetY(frame.screenH);
-        if (Float.isNaN(element.drawX.get()) || Float.isNaN(element.drawY.get())) {
+        if (!areas.isEmpty()) {
+            ty -= ChatArea.lift(areas, tx, ty, element.boxW(), element.boxH());
+        }
+        if (!element.placed) {
+            element.placed = true;
             element.drawX.snap(tx);
             element.drawY.snap(ty);
             return;
         }
-        if (dragging) {
-            element.drawX.snap(tx);
-            element.drawY.snap(ty);
-        } else {
-            element.drawX.update(frame.dt, tx);
-            element.drawY.update(frame.dt, ty);
-        }
+        element.drawX.target(tx);
+        element.drawY.target(ty);
+        element.drawX.update(frame.dt);
+        element.drawY.update(frame.dt);
     }
 
     public static void tick(MinecraftClient client) {
@@ -159,7 +189,15 @@ public final class HudManager {
             JsonObject o = root.getAsJsonObject(element.id());
             element.fx = clamp(o.get("x").getAsFloat());
             element.fy = clamp(o.get("y").getAsFloat());
-            element.visible = !o.has("visible") || o.get("visible").getAsBoolean();
+            element.shown.set(!o.has("visible") || o.get("visible").getAsBoolean());
+            if (o.has("settings")) {
+                JsonObject settings = o.getAsJsonObject("settings");
+                for (Setting<?> setting : element.settings()) {
+                    if (settings.has(setting.name())) {
+                        ModuleManager.read(setting, settings.get(setting.name()));
+                    }
+                }
+            }
         }
     }
 
@@ -169,7 +207,12 @@ public final class HudManager {
             JsonObject o = new JsonObject();
             o.addProperty("x", element.fx);
             o.addProperty("y", element.fy);
-            o.addProperty("visible", element.visible);
+            o.addProperty("visible", element.visible());
+            JsonObject settings = new JsonObject();
+            for (Setting<?> setting : element.settings()) {
+                ModuleManager.write(settings, setting);
+            }
+            o.add("settings", settings);
             root.add(element.id(), o);
         }
         return root;

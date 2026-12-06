@@ -1,0 +1,513 @@
+package aquamarine.aquamarine2.client.hud;
+
+import aquamarine.aquamarine2.client.module.ModuleManager;
+import aquamarine.aquamarine2.client.module.impl.HudModule;
+import aquamarine.aquamarine2.client.module.setting.Setting;
+import aquamarine.aquamarine2.client.render.Canvas;
+import aquamarine.aquamarine2.client.render.Shape;
+import aquamarine.aquamarine2.client.render.font.Fonts;
+import aquamarine.aquamarine2.client.render.font.Icons;
+import aquamarine.aquamarine2.client.ui.Colors;
+import aquamarine.aquamarine2.client.ui.Theme;
+import aquamarine.aquamarine2.client.ui.anim.Anim;
+import aquamarine.aquamarine2.client.ui.clickgui.SettingsPanel;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.cursor.Cursor;
+import net.minecraft.client.gui.cursor.StandardCursors;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Layout editing shared by the HUD editor screen and the open chat.
+ * <ul>
+ *   <li>Blocks are dragged on springs: they trail the cursor, snap to the screen margins and center
+ *       and to the edges and centers of other blocks (the guide is shown), and settle with a little
+ *       give when released. Shift drags without snapping.</li>
+ *   <li>The hovered block gets a marching dashed outline and a rounded triangle in its corner that
+ *       scales it.</li>
+ *   <li>A click on a block slides out its settings; a click on empty space (editor screen only)
+ *       slides out the HUD-wide settings. Right click switches the block's view.</li>
+ * </ul>
+ */
+public final class HudEditor {
+    /** Instance used while the chat is open. */
+    public static final HudEditor CHAT = new HudEditor(true);
+
+    private static final float SNAP = 5f;
+    private static final float DRAG_START = 3f;
+    private static final float HANDLE = 9f;
+    private static final float OUTLINE = 4f;
+
+    private final boolean chat;
+    private final SettingsPanel panel = new SettingsPanel();
+    private final Anim guideXAlpha = new Anim(0f, 18f);
+    private final Anim guideYAlpha = new Anim(0f, 18f);
+    private final Anim toastAlpha = new Anim(0f, 10f);
+
+    private HudElement hovered;
+    private HudElement pressed;
+    private HudElement dragging;
+    private HudElement resizing;
+    private boolean panelDrag;
+    private boolean chatMouseDown;
+    private float pressX;
+    private float pressY;
+    private float grabX;
+    private float grabY;
+    private float resizeLeft;
+    private float resizeTop;
+    private float resizeStartScale;
+    private float resizeStartDist;
+    private float guideX = Float.NaN;
+    private float guideY = Float.NaN;
+    private float shownGuideX;
+    private float shownGuideY;
+    private float screenW = 960f;
+    private float screenH = 540f;
+    private float time;
+    private String toast = "";
+    private float toastX;
+    private float toastY;
+    private float toastUntil;
+    private Cursor cursor = StandardCursors.ARROW;
+
+    public HudEditor(boolean chat) {
+        this.chat = chat;
+    }
+
+    public static boolean chatEnabled() {
+        return ModuleManager.get(HudModule.class).chatEditing.enabled();
+    }
+
+    public Cursor cursor() {
+        return cursor;
+    }
+
+    public HudElement dragging() {
+        return dragging;
+    }
+
+    // ------------------------------------------------------------------ geometry
+
+    private static float ex(HudElement e) {
+        return e.drawX.get();
+    }
+
+    private static float ey(HudElement e) {
+        return e.drawY.get();
+    }
+
+    private static float ew(HudElement e) {
+        return e.width * e.scale();
+    }
+
+    private static float eh(HudElement e) {
+        return e.height * e.scale();
+    }
+
+    private boolean pickable(HudElement e) {
+        return e.placed && (!chat || e.visible() && e.presence.get() > 0.3f);
+    }
+
+    private HudElement pick(float mx, float my) {
+        List<HudElement> elements = HudManager.elements();
+        for (int i = elements.size() - 1; i >= 0; i--) {
+            HudElement e = elements.get(i);
+            if (!pickable(e)) {
+                continue;
+            }
+            if (mx >= ex(e) - OUTLINE && my >= ey(e) - OUTLINE && mx <= ex(e) + ew(e) + OUTLINE && my <= ey(e) + eh(e) + OUTLINE) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    private static boolean overHandle(HudElement e, float mx, float my) {
+        float hx = ex(e) + ew(e) + OUTLINE - HANDLE + 1f;
+        float hy = ey(e) + eh(e) + OUTLINE - HANDLE + 1f;
+        return mx >= hx - 4f && my >= hy - 4f && mx <= hx + HANDLE + 4f && my <= hy + HANDLE + 4f;
+    }
+
+    // ------------------------------------------------------------------ rendering
+
+    /**
+     * Draws outlines, guides, labels and the panel over the HUD.
+     *
+     * @param all also mark blocks that are not hovered (editor screen)
+     */
+    public void render(Canvas c, HudFrame frame, float mx, float my, float dt, float alpha, boolean all) {
+        time += dt;
+        screenW = frame.screenW;
+        screenH = frame.screenH;
+        if (chat) {
+            pollChatMouse(mx, my);
+        }
+        hovered = dragging != null ? dragging : resizing != null ? resizing : panel.contains(mx, my) ? null : pick(mx, my);
+        cursor = StandardCursors.ARROW;
+        if (resizing != null || hovered != null && overHandle(hovered, mx, my)) {
+            cursor = StandardCursors.RESIZE_ALL;
+        } else if (dragging != null) {
+            cursor = StandardCursors.RESIZE_ALL;
+        } else if (hovered != null) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+
+        c.pushAlpha(alpha);
+        // guides: the line the dragged block currently snaps to
+        if (!Float.isNaN(guideX)) {
+            shownGuideX = guideX;
+        }
+        if (!Float.isNaN(guideY)) {
+            shownGuideY = guideY;
+        }
+        float gx = guideXAlpha.update(dt, dragging != null && !Float.isNaN(guideX) ? 1f : 0f);
+        float gy = guideYAlpha.update(dt, dragging != null && !Float.isNaN(guideY) ? 1f : 0f);
+        if (gx > 0.01f) {
+            c.rect(shownGuideX - 0.5f, 0f, 1f, screenH, 0f, Colors.alpha(Theme.accent, 0.7f * gx));
+        }
+        if (gy > 0.01f) {
+            c.rect(0f, shownGuideY - 0.5f, screenW, 1f, 0f, Colors.alpha(Theme.accent, 0.7f * gy));
+        }
+
+        Object open = panel.key();
+        for (HudElement e : HudManager.elements()) {
+            boolean active = e == hovered || e == open;
+            float hv = e.hover.update(dt, active ? 1f : 0f);
+            e.lift.update(dt, e == dragging ? 1f : 0f);
+            if (!e.placed || !all && hv < 0.01f) {
+                continue;
+            }
+            float x = ex(e) - OUTLINE;
+            float y = ey(e) - OUTLINE;
+            float w = ew(e) + OUTLINE * 2f;
+            float h = eh(e) + OUTLINE * 2f;
+            Shape box = Shape.rect(x, y, w, h, 9f);
+            if (all && hv < 0.99f) {
+                c.pushAlpha(1f - hv);
+                c.stroke(box, 1f, Theme.HAIRLINE);
+                if (!e.visible()) {
+                    c.icon(Icons.EYE_OFF, ex(e) + ew(e) * 0.5f, ey(e) + eh(e) * 0.5f, 14f, Theme.TEXT_DIM);
+                }
+                c.popAlpha();
+            }
+            if (hv > 0.01f) {
+                c.pushAlpha(hv);
+                // marching dashes: one dash and gap fit the outline a whole number of times
+                float perimeter = 2f * (w + h);
+                float dash = perimeter / Math.max(4f, Math.round(perimeter / 9f));
+                c.dashed(box, 1.6f, dash, time * 14f, Theme.accent);
+                float hs = HANDLE + (e == resizing ? 2f : 0f);
+                float hx = x + w - hs - 3f;
+                float hy = y + h - hs - 3f;
+                boolean overH = overHandle(e, mx, my) || e == resizing;
+                c.triangle(hx, hy, hs, hs, 2f, overH ? Theme.accent : Colors.lerp(Theme.TEXT_DIM, Theme.accent, 0.4f));
+                drawLabel(c, e, hv);
+                c.popAlpha();
+            }
+        }
+
+        float ta = toastAlpha.update(dt, time < toastUntil ? 1f : 0f);
+        if (ta > 0.01f) {
+            drawPill(c, toast, Icons.LAYOUT, toastX, toastY, ta);
+        }
+        panel.render(c, screenW, screenH, mx, my, dt);
+        c.popAlpha();
+    }
+
+    private void drawLabel(Canvas c, HudElement e, float hv) {
+        String text = e.title() + (e.visible() ? "" : " · скрыт");
+        float tw = Fonts.TEXT_BOLD.width(text, 8.5f) + 28f;
+        float x = ex(e) + ew(e) * 0.5f - tw * 0.5f;
+        boolean above = ey(e) - 18f - 10f > 0f;
+        float y = above ? ey(e) - OUTLINE - 18f - 6f : ey(e) + eh(e) + OUTLINE + 6f;
+        if (e == hovered && toastAlpha.get() > 0.01f) {
+            hv *= 1f - toastAlpha.get();
+        }
+        drawPill(c, text, e.icon(), x + tw * 0.5f, y, hv);
+    }
+
+    private void drawPill(Canvas c, String text, int icon, float cx, float y, float a) {
+        float tw = Fonts.TEXT_BOLD.width(text, 8.5f);
+        float w = tw + 28f;
+        float h = 18f;
+        float x = Math.max(4f, Math.min(screenW - w - 4f, cx - w * 0.5f));
+        c.pushAlpha(a);
+        c.rect(x, y, w, h, h * 0.5f, Theme.accent);
+        c.icon(icon, x + 11f, y + h * 0.5f, 9f, Theme.ON_ACCENT);
+        c.text(Fonts.TEXT_BOLD, text, x + 20f, y + h * 0.5f, 8.5f, Theme.ON_ACCENT);
+        c.popAlpha();
+    }
+
+    // ------------------------------------------------------------------ panels
+
+    private void openElement(HudElement e) {
+        if (panel.isOpen() && panel.key() == e) {
+            panel.hide();
+            return;
+        }
+        boolean right = ex(e) + ew(e) * 0.5f < screenW * 0.5f;
+        List<SettingsPanel.Section> sections = new ArrayList<>();
+        List<Setting<?>> own = new ArrayList<>(e.settings());
+        sections.add(new SettingsPanel.Section("Настройки", own));
+        sections.add(new SettingsPanel.Section("Блок", List.of(e.shownSetting())));
+        List<SettingsPanel.Action> actions = List.of(
+                new SettingsPanel.Action("Сбросить настройки блока", () -> {
+                    e.resetSettings();
+                    HudManager.save();
+                }));
+        panel.show(e, e.title(), e.icon(), sections, actions, right);
+    }
+
+    private void openGeneral() {
+        if (panel.isOpen() && panel.key() == this) {
+            panel.hide();
+            return;
+        }
+        List<Setting<?>> blocks = new ArrayList<>();
+        for (HudElement e : HudManager.elements()) {
+            blocks.add(e.shownSetting());
+        }
+        List<SettingsPanel.Section> sections = List.of(
+                new SettingsPanel.Section("Блоки", blocks),
+                new SettingsPanel.Section("Поведение", ModuleManager.get(HudModule.class).settings()));
+        List<SettingsPanel.Action> actions = List.of(
+                new SettingsPanel.Action("Вернуть расположение", () -> {
+                    HudManager.resetLayout();
+                    HudManager.save();
+                }));
+        panel.show(this, "HUD", Icons.LAYOUT, sections, actions, true);
+    }
+
+    public boolean panelOpen() {
+        return panel.isOpen();
+    }
+
+    public void closePanel() {
+        panel.hide();
+    }
+
+    // ------------------------------------------------------------------ input
+
+    /** Mouse press in logical units. Returns whether the editor used it. */
+    public boolean press(float mx, float my, int button) {
+        if (panel.contains(mx, my)) {
+            panelDrag = true;
+            panel.mouseClicked(mx, my, button);
+            return true;
+        }
+        HudElement hit = pick(mx, my);
+        if (hit == null) {
+            if (panel.isOpen()) {
+                panel.hide();
+                return true;
+            }
+            if (!chat && button == 0) {
+                openGeneral();
+                return true;
+            }
+            return false;
+        }
+        if (button == 1) {
+            if (hit.cycleView()) {
+                showToast(hit, "Вид: " + hit.view.get().toLowerCase());
+                HudManager.save();
+            }
+            return true;
+        }
+        if (button != 0) {
+            return true;
+        }
+        if (overHandle(hit, mx, my)) {
+            resizing = hit;
+            resizeLeft = ex(hit);
+            resizeTop = ey(hit);
+            resizeStartScale = hit.targetScale();
+            resizeStartDist = Math.max(8f, (float) Math.hypot(mx - resizeLeft, my - resizeTop));
+            return true;
+        }
+        pressed = hit;
+        pressX = mx;
+        pressY = my;
+        grabX = mx - hit.targetX(screenW);
+        grabY = my - hit.targetY(screenH);
+        return true;
+    }
+
+    private void showToast(HudElement e, String text) {
+        toast = text;
+        toastX = ex(e) + ew(e) * 0.5f;
+        boolean above = ey(e) - 28f > 0f;
+        toastY = above ? ey(e) - OUTLINE - 24f : ey(e) + eh(e) + OUTLINE + 6f;
+        toastUntil = time + 1.8f;
+    }
+
+    public void drag(float mx, float my) {
+        if (panelDrag) {
+            panel.mouseDragged(mx, my);
+            return;
+        }
+        if (resizing != null) {
+            float dist = (float) Math.hypot(mx - resizeLeft, my - resizeTop);
+            double next = resizeStartScale * dist / resizeStartDist * 100.0;
+            resizing.scale.set(next);
+            // keep the top-left corner where it was while the block grows or shrinks
+            resizing.setFromPosition(resizeLeft, resizeTop, screenW, screenH);
+            return;
+        }
+        if (pressed != null && dragging == null && Math.hypot(mx - pressX, my - pressY) > DRAG_START) {
+            dragging = pressed;
+            dragging.drawX.tune(520f, 24f);
+            dragging.drawY.tune(520f, 24f);
+        }
+        if (dragging == null) {
+            return;
+        }
+        float x = mx - grabX;
+        float y = my - grabY;
+        boolean free = MinecraftClient.getInstance().isShiftPressed();
+        guideX = Float.NaN;
+        guideY = Float.NaN;
+        if (!free) {
+            float[] sx = snap(x, dragging.boxW(), true);
+            x = sx[0];
+            guideX = sx[1];
+            float[] sy = snap(y, dragging.boxH(), false);
+            y = sy[0];
+            guideY = sy[1];
+        }
+        dragging.setFromPosition(x, y, screenW, screenH);
+    }
+
+    /** Snaps the start, center or end of a span to the nearest guide. Returns {position, guide or NaN}. */
+    private float[] snap(float pos, float size, boolean horizontal) {
+        float full = horizontal ? screenW : screenH;
+        float best = SNAP;
+        float result = pos;
+        float guide = Float.NaN;
+        float[] own = {0f, size * 0.5f, size};
+        float m = HudElement.MARGIN;
+        float[] targets = new float[3 + HudManager.elements().size() * 3];
+        int n = 0;
+        targets[n++] = m;
+        targets[n++] = full * 0.5f;
+        targets[n++] = full - m;
+        for (HudElement other : HudManager.elements()) {
+            if (other == dragging || !other.visible() || !other.placed) {
+                continue;
+            }
+            float start = horizontal ? other.targetX(screenW) : other.targetY(screenH);
+            float length = horizontal ? other.boxW() : other.boxH();
+            targets[n++] = start;
+            targets[n++] = start + length * 0.5f;
+            targets[n++] = start + length;
+        }
+        for (int i = 0; i < n; i++) {
+            for (float offset : own) {
+                float d = Math.abs(pos + offset - targets[i]);
+                if (d < best) {
+                    best = d;
+                    result = targets[i] - offset;
+                    guide = targets[i];
+                }
+            }
+        }
+        return new float[]{result, guide};
+    }
+
+    public void release(float mx, float my) {
+        if (panelDrag) {
+            panelDrag = false;
+            panel.mouseReleased();
+            HudManager.save();
+            ModuleManager.save();
+            return;
+        }
+        if (resizing != null) {
+            resizing = null;
+            HudManager.save();
+            return;
+        }
+        if (dragging != null) {
+            dragging.drawX.tune(260f, 32f);
+            dragging.drawY.tune(260f, 32f);
+            // keep the motion of the throw, the softer spring lets it settle with a little overshoot
+            dragging = null;
+            pressed = null;
+            guideX = Float.NaN;
+            guideY = Float.NaN;
+            HudManager.save();
+            return;
+        }
+        if (pressed != null) {
+            HudElement clicked = pressed;
+            pressed = null;
+            openElement(clicked);
+        }
+    }
+
+    public boolean scroll(float mx, float my, double amount) {
+        if (chat && !chatEnabled()) {
+            return false;
+        }
+        return panel.scroll(mx, my, amount);
+    }
+
+    public boolean keyPressed(int key) {
+        return panel.keyPressed(key);
+    }
+
+    /** Nudges the block whose settings are open. */
+    public boolean nudge(float dx, float dy) {
+        if (panel.key() instanceof HudElement e) {
+            e.setFromPosition(e.targetX(screenW) + dx, e.targetY(screenH) + dy, screenW, screenH);
+            HudManager.save();
+            return true;
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ chat
+
+    /** Click while the chat is open. The chat gets every click the editor does not use. */
+    public boolean chatClick(float mx, float my, int button) {
+        if (!chatEnabled() || !HudManager.isActive()) {
+            return false;
+        }
+        boolean used = press(mx, my, button);
+        chatMouseDown = used;
+        return used;
+    }
+
+    /** The chat screen does not forward drags and releases, so the button state is polled. */
+    private void pollChatMouse(float mx, float my) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (!chatMouseDown) {
+            return;
+        }
+        long handle = client.getWindow().getHandle();
+        boolean down = GLFW.glfwGetMouseButton(handle, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        if (down) {
+            drag(mx, my);
+        } else {
+            chatMouseDown = false;
+            release(mx, my);
+        }
+    }
+
+    /** Called when the chat closes: finishes any drag and slides the panel away. */
+    public void reset() {
+        if (dragging != null || resizing != null || pressed != null || panelDrag) {
+            if (pressed != null && dragging == null) {
+                pressed = null;
+            }
+            release(0f, 0f);
+        }
+        chatMouseDown = false;
+        panel.hide();
+        hovered = null;
+        cursor = StandardCursors.ARROW;
+    }
+}

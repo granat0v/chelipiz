@@ -5,7 +5,6 @@ import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.UiLayer;
 import aquamarine.aquamarine2.client.render.font.Fonts;
-import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
@@ -13,8 +12,6 @@ import aquamarine.aquamarine2.client.ui.anim.Easing;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.cursor.Cursor;
-import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
@@ -23,29 +20,18 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 /**
- * Layout editor for the HUD. Blocks are dragged directly; while dragging they snap to the screen
- * margins, the screen center and the edges and centers of the other blocks, and the line they snapped
- * to is shown. Right click hides a block, arrows nudge the selected one, R restores the defaults.
+ * Full-screen HUD editor. Every block is shown (hidden ones faded) with its outline; the editing
+ * itself lives in {@link HudEditor}, which the open chat uses as well. Esc closes the side panel
+ * first, then the editor; arrows nudge the block whose settings are open; R restores the layout.
  */
 public final class HudEditorScreen extends Screen implements UiLayer {
-    private static final float SNAP = 5f;
-
     private final Screen parent;
+    private final HudEditor editor = new HudEditor(false);
     private final Anim open = new Anim(0f, 10f);
-    private final Anim guideXAlpha = new Anim(0f, 18f);
-    private final Anim guideYAlpha = new Anim(0f, 18f);
-
-    private HudElement dragging;
-    private HudElement selected;
-    private float grabX;
-    private float grabY;
-    private float guideX = Float.NaN;
-    private float guideY = Float.NaN;
-    private float shownGuideX;
-    private float shownGuideY;
+    private final Anim hints = new Anim(1f, 6f);
     private float screenW = 960f;
     private float screenH = 540f;
-    private Cursor cursor = StandardCursors.ARROW;
+    private boolean touched;
 
     public HudEditorScreen(Screen parent) {
         super(Text.literal("HUD"));
@@ -60,71 +46,24 @@ public final class HudEditorScreen extends Screen implements UiLayer {
         HudFrame frame = HudManager.frame(MinecraftClient.getInstance(), c, AquaRenderer.uiScale(), dt, true);
         screenW = frame.screenW;
         screenH = frame.screenH;
-        cursor = StandardCursors.ARROW;
-        HudElement over = dragging != null ? dragging : pick(mx, my);
-        if (over != null) {
-            cursor = dragging != null ? StandardCursors.RESIZE_ALL : StandardCursors.POINTING_HAND;
-        }
-
-        // guides: the line the dragged block currently snaps to
-        if (!Float.isNaN(guideX)) {
-            shownGuideX = guideX;
-        }
-        if (!Float.isNaN(guideY)) {
-            shownGuideY = guideY;
-        }
-        float gx = guideXAlpha.update(dt, dragging != null && !Float.isNaN(guideX) ? 1f : 0f);
-        float gy = guideYAlpha.update(dt, dragging != null && !Float.isNaN(guideY) ? 1f : 0f);
-        if (gx > 0.01f) {
-            c.rect(shownGuideX - 0.5f, 0f, 1f, screenH, 0f, Colors.alpha(Theme.accent, 0.7f * gx));
-        }
-        if (gy > 0.01f) {
-            c.rect(0f, shownGuideY - 0.5f, screenW, 1f, 0f, Colors.alpha(Theme.accent, 0.7f * gy));
-        }
-
         for (HudElement element : HudManager.elements()) {
-            element.layout(frame);
-            element.presence.update(dt, element.visible ? 1f : 0.32f);
-            HudManager.place(element, frame, element == dragging);
-            float ex = element.drawX.get();
-            float ey = element.drawY.get();
-            float hv = element.hover.update(dt, element == over || element == selected && dragging == null && over == null ? 1f : 0f);
-
+            HudManager.prepare(element, frame);
+            element.presence.update(dt, element.visible() ? 1f : 0.32f);
+            HudManager.place(element, frame, List.of());
             c.pushAlpha(element.presence.get() * o);
-            element.render(c, frame, ex, ey);
-            c.popAlpha();
-
-            Shape box = Shape.rect(ex - 3f, ey - 3f, element.width + 6f, element.height + 6f, 8f);
-            c.pushAlpha(o);
-            c.stroke(box, 1f, Colors.lerp(Theme.HAIRLINE, Theme.accent, hv));
-            if (!element.visible) {
-                c.icon(Icons.EYE_OFF, ex + element.width * 0.5f, ey + element.height * 0.5f, 14f, Theme.TEXT_DIM);
-            }
-            if (hv > 0.01f) {
-                drawLabel(c, element, ex, ey, hv);
-            }
+            element.draw(c, frame);
             c.popAlpha();
         }
-        drawHints(c, o);
-    }
-
-    private void drawLabel(Canvas c, HudElement element, float ex, float ey, float hv) {
-        String text = element.title() + (element.visible ? "" : " · скрыт");
-        float tw = Fonts.TEXT_BOLD.width(text, 8.5f);
-        float w = tw + 28f;
-        float h = 18f;
-        float x = Math.max(4f, Math.min(screenW - w - 4f, ex + element.width * 0.5f - w * 0.5f));
-        boolean above = ey - h - 8f > 0f;
-        float y = above ? ey - h - 8f : ey + element.height + 8f;
-        c.pushAlpha(hv);
-        c.rect(x, y, w, h, h * 0.5f, Theme.accent);
-        c.icon(element.icon(), x + 11f, y + h * 0.5f, 9f, Theme.ON_ACCENT);
-        c.text(Fonts.TEXT_BOLD, text, x + 20f, y + h * 0.5f, 8.5f, Theme.ON_ACCENT);
-        c.popAlpha();
+        editor.render(c, frame, mx, my, dt, o, true);
+        drawHints(c, o * hints.update(dt, touched || editor.panelOpen() ? 0f : 1f));
     }
 
     private void drawHints(Canvas c, float o) {
-        String[][] hints = {{"ЛКМ", "перетащить"}, {"ПКМ", "скрыть"}, {"R", "сброс"}, {"Esc", "готово"}};
+        if (o < 0.01f) {
+            return;
+        }
+        String[][] hints = {{"ЛКМ", "настройки блока"}, {"Тянуть", "переместить"}, {"ПКМ", "сменить вид"},
+                {"Пусто", "общие настройки"}, {"Esc", "готово"}};
         float size = 8.5f;
         float total = 0f;
         for (String[] hint : hints) {
@@ -153,117 +92,43 @@ public final class HudEditorScreen extends Screen implements UiLayer {
 
     // ------------------------------------------------------------------ input
 
-    private HudElement pick(float mx, float my) {
-        List<HudElement> elements = HudManager.elements();
-        for (int i = elements.size() - 1; i >= 0; i--) {
-            HudElement e = elements.get(i);
-            float x = e.drawX.get();
-            float y = e.drawY.get();
-            if (!Float.isNaN(x) && mx >= x - 3f && my >= y - 3f && mx <= x + e.width + 3f && my <= y + e.height + 3f) {
-                return e;
-            }
-        }
-        return null;
-    }
-
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        float mx = AquaRenderer.fromGuiScaled(click.x());
-        float my = AquaRenderer.fromGuiScaled(click.y());
-        HudElement hit = pick(mx, my);
-        selected = hit;
-        if (hit == null) {
-            return true;
-        }
-        if (click.button() == 1) {
-            hit.visible = !hit.visible;
-            HudManager.save();
-            return true;
-        }
-        if (click.button() == 0) {
-            dragging = hit;
-            grabX = mx - hit.drawX.get();
-            grabY = my - hit.drawY.get();
-        }
+        touched = true;
+        editor.press(AquaRenderer.fromGuiScaled(click.x()), AquaRenderer.fromGuiScaled(click.y()), click.button());
         return true;
     }
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-        if (dragging == null) {
-            return true;
-        }
-        float mx = AquaRenderer.fromGuiScaled(click.x());
-        float my = AquaRenderer.fromGuiScaled(click.y());
-        float x = mx - grabX;
-        float y = my - grabY;
-        boolean free = MinecraftClient.getInstance().isShiftPressed();
-        guideX = Float.NaN;
-        guideY = Float.NaN;
-        if (!free) {
-            float[] sx = snap(x, dragging.width, true);
-            x = sx[0];
-            guideX = sx[1];
-            float[] sy = snap(y, dragging.height, false);
-            y = sy[0];
-            guideY = sy[1];
-        }
-        dragging.setFromPosition(x, y, screenW, screenH);
+        editor.drag(AquaRenderer.fromGuiScaled(click.x()), AquaRenderer.fromGuiScaled(click.y()));
         return true;
-    }
-
-    /** Snaps the start, center or end of a span to the nearest guide. Returns {position, guide or NaN}. */
-    private float[] snap(float pos, float size, boolean horizontal) {
-        float full = horizontal ? screenW : screenH;
-        float best = SNAP;
-        float result = pos;
-        float guide = Float.NaN;
-        float[] own = {0f, size * 0.5f, size};
-        float m = HudElement.MARGIN;
-        float[] targets = new float[3 + HudManager.elements().size() * 3];
-        int n = 0;
-        targets[n++] = m;
-        targets[n++] = full * 0.5f;
-        targets[n++] = full - m;
-        for (HudElement other : HudManager.elements()) {
-            if (other == dragging || !other.visible) {
-                continue;
-            }
-            float start = horizontal ? other.drawX.get() : other.drawY.get();
-            float length = horizontal ? other.width : other.height;
-            targets[n++] = start;
-            targets[n++] = start + length * 0.5f;
-            targets[n++] = start + length;
-        }
-        for (int i = 0; i < n; i++) {
-            for (float offset : own) {
-                float d = Math.abs(pos + offset - targets[i]);
-                if (d < best) {
-                    best = d;
-                    result = targets[i] - offset;
-                    guide = targets[i];
-                }
-            }
-        }
-        return new float[]{result, guide};
     }
 
     @Override
     public boolean mouseReleased(Click click) {
-        if (dragging != null) {
-            dragging = null;
-            guideX = Float.NaN;
-            guideY = Float.NaN;
-            HudManager.save();
-        }
+        editor.release(AquaRenderer.fromGuiScaled(click.x()), AquaRenderer.fromGuiScaled(click.y()));
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        editor.scroll(AquaRenderer.fromGuiScaled(mouseX), AquaRenderer.fromGuiScaled(mouseY), verticalAmount);
         return true;
     }
 
     @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
+        if (editor.keyPressed(key)) {
+            return true;
+        }
         if (key == GLFW.GLFW_KEY_ESCAPE) {
-            close();
+            if (editor.panelOpen()) {
+                editor.closePanel();
+            } else {
+                close();
+            }
             return true;
         }
         if (key == GLFW.GLFW_KEY_R) {
@@ -271,19 +136,18 @@ public final class HudEditorScreen extends Screen implements UiLayer {
             HudManager.save();
             return true;
         }
-        if (selected != null) {
-            float step = input.hasShift() ? 10f : 1f;
-            float dx = key == GLFW.GLFW_KEY_LEFT ? -step : key == GLFW.GLFW_KEY_RIGHT ? step : 0f;
-            float dy = key == GLFW.GLFW_KEY_UP ? -step : key == GLFW.GLFW_KEY_DOWN ? step : 0f;
-            if (dx != 0f || dy != 0f) {
-                float x = selected.targetX(screenW) + dx;
-                float y = selected.targetY(screenH) + dy;
-                selected.setFromPosition(x, y, screenW, screenH);
-                HudManager.save();
-                return true;
-            }
+        float step = input.hasShift() ? 10f : 1f;
+        float dx = key == GLFW.GLFW_KEY_LEFT ? -step : key == GLFW.GLFW_KEY_RIGHT ? step : 0f;
+        float dy = key == GLFW.GLFW_KEY_UP ? -step : key == GLFW.GLFW_KEY_DOWN ? step : 0f;
+        if ((dx != 0f || dy != 0f) && editor.nudge(dx, dy)) {
+            return true;
         }
         return super.keyPressed(input);
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return false;
     }
 
     @Override
@@ -305,6 +169,6 @@ public final class HudEditorScreen extends Screen implements UiLayer {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        context.setCursor(cursor);
+        context.setCursor(editor.cursor());
     }
 }

@@ -37,6 +37,7 @@ public final class Canvas {
     public static final int KIND_GLASS = 9;
     public static final int KIND_GLASS_RIM = 10;
     public static final int KIND_SPRITE = 11;
+    public static final int KIND_DASHED = 12;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -195,6 +196,14 @@ public final class Canvas {
 
     public void stroke(Shape shape, float lineWidth, int argb) {
         shape(shape, KIND_STROKE, argb, lineWidth * s, 0f, 0f, 0f, true);
+    }
+
+    /**
+     * Dashed outline that marches clockwise as {@code phase} grows; {@code dash} is the length of one
+     * dash plus gap, logical units.
+     */
+    public void dashed(Shape shape, float lineWidth, float dash, float phase, int argb) {
+        shape(shape, KIND_DASHED, argb, lineWidth * s, 0f, phase * s, dash * s, true);
     }
 
     /** Soft gaussian shadow (or glow) of the shape. With cutout the inside of the shape stays clear. */

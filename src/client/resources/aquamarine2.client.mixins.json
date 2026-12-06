@@ -4,6 +4,8 @@
   "package": "aquamarine.aquamarine2.mixin.client",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ChatHudAccessor",
+    "ChatScreenMixin",
     "ClientPlayNetworkHandlerMixin",
     "ClientPlayerEntityMixin",
     "ClientPlayerInteractionManagerMixin",

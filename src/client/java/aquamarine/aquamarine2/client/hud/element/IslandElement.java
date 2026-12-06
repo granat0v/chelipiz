@@ -6,6 +6,9 @@ import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.hud.Readouts;
 import aquamarine.aquamarine2.client.module.Category;
 import aquamarine.aquamarine2.client.module.Module;
+import aquamarine.aquamarine2.client.module.setting.BoolSetting;
+import aquamarine.aquamarine2.client.module.setting.MultiSetting;
+import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
@@ -51,6 +54,12 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private final Readouts readouts = new Readouts();
     private final Anim rowW = new Anim(-1f, 12f);
     private final Anim rowPresence = new Anim(0f, 9f);
+    private final Anim split = new Anim(0f, 12f);
+    private static final float SPLIT_GAP = 5f;
+
+    private final MultiSetting row = add(new MultiSetting("Строка снизу", Readouts.OPTIONS, "FPS", "Часы"));
+    private final BoolSetting wordmark = add(new BoolSetting("Надпись Aquamarine", true));
+    private final NumberSetting flow = add(new NumberSetting("Скорость перелива", 1, 0, 3, 0.25, "x"));
     private List<Readouts.Item> rowItems = List.of();
 
     private float time;
@@ -73,6 +82,12 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     public IslandElement() {
         super("island", "Остров", Icons.SPARKLES, 0.5f, 0f);
+        views(false, VIEW_FULL);
+    }
+
+    /** Readouts shown in the row under the pill. */
+    public MultiSetting rowSetting() {
+        return row;
     }
 
     @Override
@@ -137,6 +152,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
         time += dt;
+        phase += dt * 0.11f * flow.get().floatValue();
         Kind next = resolve();
         if (next != kind) {
             previous = kind;
@@ -148,7 +164,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             target = null;
         }
 
-        rowItems = readouts.collect(frame, frame.settings.island);
+        rowItems = readouts.collect(frame, row);
         readouts.update(rowItems, dt);
         float row = rowItems.isEmpty() ? 0f : readouts.rowWidth(rowItems, DIVIDER) + 22f;
         if (rowW.get() < 0f) {
@@ -157,7 +173,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         rowW.update(dt, row > 0f ? row : rowW.get());
         rowPresence.update(dt, rowItems.isEmpty() ? 0f : 1f);
         // the pill stays wider than the row under it, so the row always reads as hanging from it
-        float tw = Math.max(contentWidth(kind, frame), rowW.get() + FILLET * 2f + 20f);
+        float tw = view() == View.SPLIT ? contentWidth(kind, frame)
+                : Math.max(contentWidth(kind, frame), rowW.get() + FILLET * 2f + 20f);
         float th = contentHeight(kind);
         if (Float.isNaN(w.get())) {
             w.snap(tw);
@@ -166,7 +183,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         w.target(tw);
         h.target(th);
         width = Math.max(20f, w.update(dt));
-        height = Math.max(16f, h.update(dt)) + ROW_H * rowPresence.get();
+        float gap = SPLIT_GAP * split.update(dt, view() == View.SPLIT ? 1f : 0f);
+        height = Math.max(16f, h.update(dt)) + (ROW_H + gap) * rowPresence.get();
 
         switchKnob.update(dt, toggleOn ? 1f : 0f);
         if (target != null) {
@@ -214,6 +232,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     // ---------------------------------------------------------------- idle wordmark
 
     private float wordmarkWidth() {
+        if (!wordmark.enabled()) {
+            return LOGO_SIZE;
+        }
         return LOGO_SIZE + LOGO_GAP + Fonts.BRAND.width(WORDMARK, WORDMARK_SIZE);
     }
 
@@ -230,15 +251,29 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float vis = rowPresence.get();
         Shape shape = Shape.rect(x, y, width, topH, r);
         float rowH = ROW_H * vis;
-        float bw = Math.min(rowW.get(), width - FILLET * 2f - 6f);
+        boolean apart = view() == View.SPLIT;
+        float gap = SPLIT_GAP * split.get() * vis;
+        float bw = apart ? rowW.get() : Math.min(rowW.get(), width - FILLET * 2f - 6f);
         float bx = x + (width - bw) * 0.5f;
-        if (vis > 0.01f && bw > 4f) {
+        if (apart && vis > 0.01f && bw > 4f) {
+            // split view: the row is its own pill under the island
+            Shape rowShape = Shape.rect(bx, y + topH + gap, bw, rowH, rowH * 0.5f);
+            int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
+            c.shadow(shape, 18f, shadow, true);
+            c.shadow(rowShape, 16f, shadow, true);
+            frame.surface(c, shape);
+            frame.surface(c, rowShape);
+            c.stroke(shape, 1f, Theme.HAIRLINE);
+            c.stroke(rowShape, 1f, Theme.HAIRLINE);
+        } else if (vis > 0.01f && bw > 4f) {
             // the readout row hangs under the pill and grows out of it with plain rounded corners
             float rr = Math.min(ROW_H * 0.5f, rowH * 0.5f + r * 0.5f);
             shape = Shape.rect(bx, y + r, bw, topH - r + rowH).radii(0f, 0f, rr, rr)
                     .fillet(x, y, width, topH, r, FILLET * Math.min(1f, vis * 1.5f));
         }
-        frame.panel(c, shape);
+        if (!apart || vis <= 0.01f || bw <= 4f) {
+            frame.panel(c, shape);
+        }
 
         float in = Easing.outCubic(Easing.clamp01((switchTime - 0.06f) * 5f));
         float out = 1f - Easing.clamp01(switchTime * 6f);
@@ -254,10 +289,11 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.popClip();
 
         if (vis > 0.01f && !rowItems.isEmpty()) {
-            c.pushClip(bx, y + topH, bw, rowH + 1f);
+            c.pushClip(bx, y + topH + gap, bw, rowH + 1f);
             c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
             float rw = readouts.rowWidth(rowItems, DIVIDER);
-            readouts.drawRow(c, rowItems, x + (width - rw) * 0.5f, y + topH + ROW_H * 0.5f - 1.5f, DIVIDER, frame.dt);
+            float rowCy = y + topH + gap + ROW_H * 0.5f - 1.5f * (1f - split.get());
+            readouts.drawRow(c, rowItems, x + (width - rw) * 0.5f, rowCy, DIVIDER, frame.dt);
             c.popAlpha();
             c.popClip();
         }
@@ -268,7 +304,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float cw = contentWidth(k, frame);
         float left = x + (width - cw) * 0.5f;
         switch (k) {
-            case IDLE -> drawIdle(c, x, cy);
+            case IDLE -> drawIdle(c, frame, x, cy);
             case TOGGLE -> drawToggle(c, left, cy);
             case WARNING -> drawWarning(c, left, cy);
             case TARGET -> drawTarget(c, frame, left, cy);
@@ -279,12 +315,16 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
      * Logo and wordmark, always centered on the pill. The only gradient of the client: both share
      * one wave between the two logo colors that slowly flows across them.
      */
-    private void drawIdle(Canvas c, float x, float cy) {
+    private float phase;
+
+    private void drawIdle(Canvas c, HudFrame frame, float x, float cy) {
         float ww = wordmarkWidth();
         float wx = x + (width - ww) * 0.5f;
-        c.beginGradientLoop(wx, cy - 8f, wx + ww * 1.25f, cy + 8f, Theme.ACCENT_2, time * 0.11f);
+        c.beginGradientLoop(wx, cy - 8f, wx + Math.max(ww, 60f) * 1.25f, cy + 8f, Theme.ACCENT_2, phase);
         c.icon(Icons.LOGO, wx + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
-        c.text(Fonts.BRAND, WORDMARK, wx + LOGO_SIZE + LOGO_GAP, cy + 0.5f, WORDMARK_SIZE, Theme.accent);
+        if (wordmark.enabled()) {
+            c.text(Fonts.BRAND, WORDMARK, wx + LOGO_SIZE + LOGO_GAP, cy + 0.5f, WORDMARK_SIZE, Theme.accent);
+        }
         c.endGradient();
     }
 

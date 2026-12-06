@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Titled group of settings that is always open, used on the client pages. */
-final class SettingsCard {
+public final class SettingsCard {
     private static final float PAD = 12f;
     private static final float SPACING = 7f;
     private static final float TITLE_H = 30f;
@@ -22,14 +22,14 @@ final class SettingsCard {
     private float w;
     private float height;
 
-    SettingsCard(String title, List<? extends Setting<?>> settings) {
+    public SettingsCard(String title, List<? extends Setting<?>> settings) {
         this.title = title;
         for (Setting<?> setting : settings) {
             views.add(SettingView.of(setting));
         }
     }
 
-    float layout(float width, float dt) {
+    public float layout(float width, float dt) {
         float inner = width - PAD * 2f;
         float total = TITLE_H;
         for (SettingView view : views) {
@@ -42,7 +42,7 @@ final class SettingsCard {
         return height;
     }
 
-    void render(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+    public void render(Canvas c, float x, float y, float w, float mx, float my, float dt) {
         this.x = x;
         this.y = y;
         this.w = w;
@@ -69,11 +69,11 @@ final class SettingsCard {
         }
     }
 
-    boolean contains(float mx, float my) {
+    public boolean contains(float mx, float my) {
         return Widgets.inside(mx, my, x, y, w, height);
     }
 
-    boolean mouseClicked(float mx, float my, int button) {
+    public boolean mouseClicked(float mx, float my, int button) {
         boolean handled = false;
         for (SettingView view : views) {
             if (view.visibility.get() > 0.5f && !handled) {
@@ -85,19 +85,19 @@ final class SettingsCard {
         return handled;
     }
 
-    void mouseDragged(float mx, float my) {
+    public void mouseDragged(float mx, float my) {
         for (SettingView view : views) {
             view.mouseDragged(mx, my);
         }
     }
 
-    void mouseReleased() {
+    public void mouseReleased() {
         for (SettingView view : views) {
             view.mouseReleased();
         }
     }
 
-    boolean keyPressed(int key) {
+    public boolean keyPressed(int key) {
         for (SettingView view : views) {
             if (view.keyPressed(key)) {
                 return true;
@@ -106,7 +106,7 @@ final class SettingsCard {
         return false;
     }
 
-    boolean capturesKeys() {
+    public boolean capturesKeys() {
         for (SettingView view : views) {
             if (view instanceof BindView bind && bind.listening()) {
                 return true;

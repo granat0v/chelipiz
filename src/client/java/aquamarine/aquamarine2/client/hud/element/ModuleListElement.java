@@ -5,8 +5,10 @@ import aquamarine.aquamarine2.client.hud.HudFrame;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.module.impl.ClickGuiModule;
-import aquamarine.aquamarine2.client.module.impl.HudModule;
+import aquamarine.aquamarine2.client.module.Category;
+import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
+import aquamarine.aquamarine2.client.module.setting.MultiSetting;
 import aquamarine.aquamarine2.client.module.setting.Setting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
@@ -36,9 +38,28 @@ public final class ModuleListElement extends HudElement {
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
     private final List<Entry> order = new ArrayList<>();
     private final Anim boxW = new Anim(80f, 14f);
+    private final Anim gap = new Anim(0f, 12f);
+    private static final float NECK = 9f;
+
+    private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
+    private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
+    private final BoolSetting bar = add(new BoolSetting("Полоска акцента", true));
+    private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
+    private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
+
+    private static List<String> categories() {
+        List<String> names = new ArrayList<>();
+        for (Category category : Category.values()) {
+            if (category != Category.CLIENT) {
+                names.add(category.title());
+            }
+        }
+        return names;
+    }
 
     public ModuleListElement() {
         super("modules", "Список модулей", Icons.LAYERS, 1f, 0f);
+        views(true, VIEW_FULL);
     }
 
     @Override
@@ -49,26 +70,27 @@ public final class ModuleListElement extends HudElement {
     @Override
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
-        boolean showSuffix = frame.settings.moduleSuffix.enabled();
+        boolean showSuffix = suffix.enabled();
         boolean any = false;
         for (Module module : ModuleManager.all()) {
-            if (module.category() == aquamarine.aquamarine2.client.module.Category.CLIENT) {
+            if (module.category() == Category.CLIENT) {
                 continue;
             }
-            if (module.isEnabled()) {
+            boolean on = module.isEnabled() && !hidden.has(module.category().title());
+            if (on) {
                 any = true;
             }
             Entry entry = entries.get(module);
-            if (entry == null && !module.isEnabled()) {
+            if (entry == null && !on) {
                 continue;
             }
             if (entry == null) {
                 entry = new Entry(module.name());
                 entries.put(module, entry);
             }
-            entry.name = module.name();
+            entry.name = lower.enabled() ? module.name().toLowerCase(java.util.Locale.ROOT) : module.name();
             entry.suffix = showSuffix ? module.suffix() : "";
-            entry.wanted = module.isEnabled();
+            entry.wanted = on;
         }
         for (String sample : SAMPLE) {
             Entry entry = entries.computeIfAbsent(sample, k -> new Entry(sample));
@@ -83,7 +105,16 @@ public final class ModuleListElement extends HudElement {
                 order.add(entry);
             }
         }
-        order.sort((a, b) -> Float.compare(b.fullWidth(), a.fullWidth()));
+        if (sortMode.is("По алфавиту")) {
+            order.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+        } else {
+            order.sort((a, b) -> Float.compare(b.fullWidth(), a.fullWidth()));
+        }
+        float g = gap.update(dt, switch (view()) {
+            case FULL -> 0f;
+            case SEMI -> 2f;
+            case SPLIT -> 3f;
+        });
 
         float offset = 0f;
         float maxW = 40f;
@@ -95,11 +126,11 @@ public final class ModuleListElement extends HudElement {
                 entry.fresh = false;
             }
             entry.offset.update(dt);
-            offset += ROW * p;
+            offset += (ROW + g) * p;
             maxW = Math.max(maxW, entry.fullWidth());
         }
         width = boxW.update(dt, maxW);
-        height = Math.max(ROW, offset);
+        height = Math.max(ROW, offset - g);
     }
 
     @Override
@@ -121,10 +152,16 @@ public final class ModuleListElement extends HudElement {
             float rx = right ? x + width - w : x;
             float ry = bottom ? y + height - entry.offset.get() - h : y + entry.offset.get();
             Shape shape = Shape.rect(rx, ry, w, h, Math.min(5f, h * 0.5f));
-            if (hasPrev) {
+            if (hasPrev && view() == View.FULL) {
                 shape.merge(prevX, prevY, prevW, prevH, Math.min(5f, prevH * 0.5f), 6f);
+            } else if (hasPrev && view() == View.SEMI) {
+                // semi-split: rows stay apart but hang together by narrow rounded necks
+                shape.fillet(prevX, prevY, prevW, prevH, Math.min(5f, prevH * 0.5f), NECK);
             }
             frame.surface(c, shape);
+            if (view() == View.SPLIT) {
+                c.stroke(shape, 1f, Theme.HAIRLINE);
+            }
             prevX = rx;
             prevY = ry;
             prevW = w;
@@ -144,8 +181,10 @@ public final class ModuleListElement extends HudElement {
             c.pushAlpha(Easing.clamp01((p - 0.2f) / 0.8f));
             c.pushClip(rx, ry, w, h);
             float barX = right ? rx + w - 5f : rx + 3f;
-            c.rect(barX, cy - 3.5f, 2f, 7f, 1f, Theme.accent);
-            float tx = right ? rx + PAD - 1f : rx + PAD + 3f;
+            if (bar.enabled()) {
+                c.rect(barX, cy - 3.5f, 2f, 7f, 1f, Theme.accent);
+            }
+            float tx = !bar.enabled() ? rx + PAD + 1f : right ? rx + PAD - 1f : rx + PAD + 3f;
             float nameW = c.text(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Theme.TEXT);
             if (!entry.suffix.isEmpty()) {
                 c.text(Fonts.TEXT, entry.suffix, tx + nameW + 4f, cy, SIZE, Theme.TEXT_DIM);

@@ -3,11 +3,16 @@ package aquamarine.aquamarine2.client.hud.element;
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
 import aquamarine.aquamarine2.client.hud.HudManager;
+import aquamarine.aquamarine2.client.hud.ListBlock;
+import aquamarine.aquamarine2.client.module.setting.BoolSetting;
+import aquamarine.aquamarine2.client.module.setting.ModeSetting;
+import aquamarine.aquamarine2.client.module.setting.MultiSetting;
 import aquamarine.aquamarine2.client.hud.Readouts;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
+import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import net.minecraft.client.MinecraftClient;
@@ -16,29 +21,44 @@ import java.util.List;
 
 /**
  * FPS, ping, speed, position and the rest of {@link Readouts}, laid out as one row, two rows or a
- * labelled column (HUD setting). Two rows are two pills, the shorter one on top, joined by plain
- * rounded fillets into one shape.
+ * labelled column. Each layout has the three views: whole (one surface; two rows are two pills, the
+ * shorter one on top, joined by rounded fillets), semi-split (every cell or row its own pill, joined
+ * to its neighbour by a narrow rounded neck; the column puts its icons on a shared spine) and split
+ * (separate pills of one group). The column also gets the animated header.
  */
 public final class InfoElement extends HudElement implements HudManager.Ticking {
     private static final float PAD = 10f;
+    private static final float CELL_PAD = 9f;
     private static final float ROW_H = 24f;
-    private static final float LINE = 15f;
     private static final float LABEL = 8.5f;
     private static final float DIVIDER = 8f;
     private static final float FILLET = 7f;
+    private static final float NECK = 10f;
+
+    private final MultiSetting shownItems = add(new MultiSetting("Показывать", Readouts.OPTIONS,
+            "FPS", "Пинг", "Скорость", "Координаты"));
+    private final ModeSetting layoutMode = add(new ModeSetting("Расположение", "Строкой", "Строкой", "В две строки", "Столбцом"));
+    private final BoolSetting labels;
 
     private final Readouts readouts = new Readouts();
+    private final ListBlock block = new ListBlock();
     private final Anim panelW = new Anim(-1f, 12f);
     private final Anim panelH = new Anim(-1f, 12f);
     private final Anim topW = new Anim(-1f, 12f);
+    private final Anim gap = new Anim(0f, 12f);
     private List<Readouts.Item> items = List.of();
     private Mode mode = Mode.ROW;
     private int split;
+    private float labelW;
+    private float dt;
 
     private enum Mode { ROW, TWO_ROWS, COLUMN }
 
     public InfoElement() {
         super("info", "Информация", Icons.GAUGE, 0f, 0f);
+        views(true, VIEW_FULL);
+        headerSetting(true).visibleWhen(() -> layoutMode.is("Столбцом"));
+        labels = add(new BoolSetting("Подписи", true)).visibleWhen(() -> layoutMode.is("Столбцом"));
     }
 
     @Override
@@ -47,25 +67,52 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     }
 
     @Override
+    public boolean headerOn() {
+        return mode == Mode.COLUMN && super.headerOn();
+    }
+
+    @Override
     protected boolean hasContent(HudFrame frame) {
-        return !frame.settings.info.get().isEmpty();
+        return !shownItems.get().isEmpty();
+    }
+
+    private float cellWidth(Readouts.Item item) {
+        return readouts.itemWidth(item) + CELL_PAD * 2f;
+    }
+
+    private float gapTarget() {
+        return switch (view()) {
+            case FULL -> 0f;
+            case SEMI -> 3f;
+            case SPLIT -> 4f;
+        };
     }
 
     @Override
     protected void layout(HudFrame frame) {
-        items = readouts.collect(frame, frame.settings.info);
+        dt = frame.dt;
+        items = readouts.collect(frame, shownItems);
         readouts.update(items, frame.dt);
-        mode = switch (frame.settings.infoLayout.get()) {
+        mode = switch (layoutMode.get()) {
             case "В две строки" -> items.size() > 1 ? Mode.TWO_ROWS : Mode.ROW;
             case "Столбцом" -> Mode.COLUMN;
             default -> Mode.ROW;
         };
+        float g = gap.update(frame.dt, gapTarget());
         float tw;
         float th;
         float top = 0f;
         switch (mode) {
             case ROW -> {
-                tw = PAD * 2f + readouts.rowWidth(items, DIVIDER);
+                if (view() == View.FULL) {
+                    tw = PAD * 2f + readouts.rowWidth(items, DIVIDER);
+                } else {
+                    tw = 0f;
+                    for (Readouts.Item item : items) {
+                        tw += cellWidth(item);
+                    }
+                    tw += Math.max(0, items.size() - 1) * g;
+                }
                 th = ROW_H;
             }
             case TWO_ROWS -> {
@@ -74,17 +121,20 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                 float bottom = PAD * 2f + readouts.rowWidth(items.subList(split, items.size()), DIVIDER);
                 // the top pill always stays visibly shorter, so the fillets have room on both sides
                 tw = Math.max(bottom, top + FILLET * 2f + 12f);
-                th = ROW_H * 2f;
+                th = ROW_H * 2f + g;
             }
             default -> {
-                float labelW = 0f;
+                block.rowH = view() == View.FULL ? 16f : 20f;
+                block.update(view(), headerOn(), frame.dt);
+                labelW = 0f;
                 float valueW = 0f;
                 for (Readouts.Item item : items) {
                     labelW = Math.max(labelW, Fonts.TEXT.width(item.label(), LABEL));
                     valueW = Math.max(valueW, readouts.valuesWidth(item));
                 }
-                tw = PAD + Readouts.ICON + 6f + labelW + 16f + valueW + PAD;
-                th = PAD * 2f + items.size() * LINE - 2f;
+                float content = labels.enabled() ? labelW + 16f + valueW : valueW;
+                tw = block.width(content, title());
+                th = block.height(items.size());
             }
         }
         if (panelW.get() < 0f) {
@@ -93,52 +143,124 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             topW.snap(top);
         }
         width = Math.max(40f, panelW.update(frame.dt, tw));
-        height = Math.max(LINE, panelH.update(frame.dt, th));
+        height = Math.max(16f, panelH.update(frame.dt, th));
         topW.update(frame.dt, top);
     }
+
+    private final ListBlock.Rows column = new ListBlock.Rows() {
+        @Override
+        public int count() {
+            return items.size();
+        }
+
+        @Override
+        public void icon(Canvas c, int index, float cx, float cy) {
+            readouts.drawIcon(c, items.get(index), cx, cy);
+        }
+
+        @Override
+        public void content(Canvas c, int index, float x, float right, float cy) {
+            Readouts.Item item = items.get(index);
+            if (labels.enabled()) {
+                c.text(Fonts.TEXT, item.label(), x, cy, LABEL, Theme.TEXT_DIM);
+            }
+            readouts.drawValues(c, item, right - readouts.valuesWidth(item), cy, dt);
+        }
+    };
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         if (items.isEmpty()) {
             return;
         }
-        float dt = frame.dt;
         switch (mode) {
-            case ROW -> {
-                frame.panel(c, Shape.rect(x, y, width, height, height * 0.5f));
-                c.pushClip(x, y, width, height);
-                readouts.drawRow(c, items, x + PAD, y + height * 0.5f, DIVIDER, dt);
-                c.popClip();
+            case ROW -> renderRow(c, frame, x, y);
+            case TWO_ROWS -> renderTwoRows(c, frame, x, y);
+            default -> block.render(c, frame, x, y, width, height, headerView, icon(), title(),
+                    null, column, frame.dt);
+        }
+    }
+
+    private void renderRow(Canvas c, HudFrame frame, float x, float y) {
+        float cy = y + height * 0.5f;
+        if (view() == View.FULL) {
+            frame.panel(c, Shape.rect(x, y, width, height, height * 0.5f));
+            c.pushClip(x, y, width, height);
+            readouts.drawRow(c, items, x + PAD, cy, DIVIDER, dt);
+            c.popClip();
+            return;
+        }
+        boolean semi = view() == View.SEMI;
+        float g = gap.get();
+        float r = height * 0.5f;
+        int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
+        float px = x;
+        for (Readouts.Item item : items) {
+            c.shadow(Shape.rect(px, y, cellWidth(item), height, r), 16f, shadow, true);
+            px += cellWidth(item) + g;
+        }
+        px = x;
+        for (int i = 0; i < items.size(); i++) {
+            float cw = cellWidth(items.get(i));
+            Shape cell = Shape.rect(px, y, cw, height, r);
+            if (semi && i + 1 < items.size()) {
+                // a narrow rounded neck to the next cell
+                cell.fillet(px + cw + g, y, cellWidth(items.get(i + 1)), height, r, NECK);
             }
-            case TWO_ROWS -> {
-                float tw = Math.min(topW.get(), width - FILLET * 2f - 4f);
-                float tx = x + (width - tw) * 0.5f;
-                float r = ROW_H * 0.5f;
+            frame.surface(c, cell);
+            if (!semi) {
+                c.stroke(cell, 1f, Theme.HAIRLINE);
+            }
+            px += cw + g;
+        }
+        px = x;
+        c.pushClip(x, y, width, height);
+        for (Readouts.Item item : items) {
+            readouts.drawRow(c, List.of(item), px + CELL_PAD, cy, DIVIDER, dt);
+            px += cellWidth(item) + g;
+        }
+        c.popClip();
+    }
+
+    private void renderTwoRows(Canvas c, HudFrame frame, float x, float y) {
+        float g = gap.get();
+        float tw = Math.min(topW.get(), width - FILLET * 2f - 4f);
+        float tx = x + (width - tw) * 0.5f;
+        float r = ROW_H * 0.5f;
+        float bottomY = y + ROW_H + g;
+        switch (view()) {
+            case FULL -> {
                 Shape shape = Shape.rect(tx, y, tw, ROW_H + r).radii(r, r, 0f, 0f)
                         .fillet(x, y + ROW_H, width, ROW_H, r, FILLET);
                 frame.panel(c, shape);
-                List<Readouts.Item> first = items.subList(0, Math.min(split, items.size()));
-                List<Readouts.Item> second = items.subList(Math.min(split, items.size()), items.size());
-                c.pushClip(x, y, width, height);
-                float firstW = readouts.rowWidth(first, DIVIDER);
-                float secondW = readouts.rowWidth(second, DIVIDER);
-                readouts.drawRow(c, first, x + (width - firstW) * 0.5f, y + ROW_H * 0.5f + 1f, DIVIDER, dt);
-                readouts.drawRow(c, second, x + (width - secondW) * 0.5f, y + ROW_H * 1.5f, DIVIDER, dt);
-                c.popClip();
             }
-            default -> {
-                frame.panel(c, Shape.rect(x, y, width, height, 10f));
-                c.pushClip(x, y, width, height);
-                float right = x + width - PAD;
-                for (int i = 0; i < items.size(); i++) {
-                    Readouts.Item item = items.get(i);
-                    float cy = y + PAD + LINE * 0.5f - 1f + i * LINE;
-                    readouts.drawIcon(c, item, x + PAD + Readouts.ICON * 0.5f, cy);
-                    c.text(Fonts.TEXT, item.label(), x + PAD + Readouts.ICON + 6f, cy, LABEL, Theme.TEXT_DIM);
-                    readouts.drawValues(c, item, right - readouts.valuesWidth(item), cy, dt);
-                }
-                c.popClip();
+            case SEMI -> {
+                Shape topShape = Shape.rect(tx, y, tw, ROW_H, r);
+                Shape bottomShape = Shape.rect(x, bottomY, width, ROW_H, r);
+                int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
+                c.shadow(topShape, 16f, shadow, true);
+                c.shadow(bottomShape, 16f, shadow, true);
+                frame.surface(c, Shape.rect(tx, y, tw, ROW_H, r).fillet(x, bottomY, width, ROW_H, r, NECK));
+            }
+            case SPLIT -> {
+                Shape topShape = Shape.rect(tx, y, tw, ROW_H, r);
+                Shape bottomShape = Shape.rect(x, bottomY, width, ROW_H, r);
+                int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
+                c.shadow(topShape, 16f, shadow, true);
+                c.shadow(bottomShape, 16f, shadow, true);
+                frame.surface(c, topShape);
+                frame.surface(c, bottomShape);
+                c.stroke(topShape, 1f, Theme.HAIRLINE);
+                c.stroke(bottomShape, 1f, Theme.HAIRLINE);
             }
         }
+        List<Readouts.Item> first = items.subList(0, Math.min(split, items.size()));
+        List<Readouts.Item> second = items.subList(Math.min(split, items.size()), items.size());
+        c.pushClip(x, y, width, height);
+        float firstW = readouts.rowWidth(first, DIVIDER);
+        float secondW = readouts.rowWidth(second, DIVIDER);
+        readouts.drawRow(c, first, x + (width - firstW) * 0.5f, y + ROW_H * 0.5f + (view() == View.FULL ? 1f : 0f), DIVIDER, dt);
+        readouts.drawRow(c, second, x + (width - secondW) * 0.5f, bottomY + ROW_H * 0.5f, DIVIDER, dt);
+        c.popClip();
     }
 }

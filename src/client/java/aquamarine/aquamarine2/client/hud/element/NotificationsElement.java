@@ -2,6 +2,8 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.module.setting.BoolSetting;
+import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
@@ -27,6 +29,9 @@ public final class NotificationsElement extends HudElement {
 
     private final List<Note> notes = new ArrayList<>();
     private final Anim stackWidth = new Anim(MIN_W, 14f);
+    private final NumberSetting duration = add(new NumberSetting("Длительность", 3.8, 1.5, 10, 0.1, " с"));
+    private final NumberSetting limit = add(new NumberSetting("Сколько на экране", MAX, 1, 8, 1));
+    private final BoolSetting timeLine = add(new BoolSetting("Полоска времени", true));
 
     public NotificationsElement() {
         super("notifications", "Уведомления", Icons.BELL, 1f, 0.82f);
@@ -47,7 +52,7 @@ public final class NotificationsElement extends HudElement {
         int alive = 0;
         for (int i = notes.size() - 1; i >= 0; i--) {
             Note note = notes.get(i);
-            if (!note.leaving && ++alive > MAX) {
+            if (!note.leaving && ++alive > limit.get()) {
                 note.leaving = true;
             }
         }
@@ -66,7 +71,7 @@ public final class NotificationsElement extends HudElement {
         for (int i = notes.size() - 1; i >= 0; i--) {
             Note note = notes.get(i);
             note.age += dt;
-            if (note.age > note.life) {
+            if (note.age > duration.get()) {
                 note.leaving = true;
             }
             float slide = note.slide.update(dt, note.leaving ? 0f : 1f);
@@ -100,7 +105,7 @@ public final class NotificationsElement extends HudElement {
         if (notes.isEmpty()) {
             if (frame.editing) {
                 Note sample = new Note(Icons.BELL, "Уведомления", "Здесь появятся события", Theme.accent);
-                sample.age = sample.life * 0.35f;
+                sample.age = duration.get().floatValue() * 0.35f;
                 drawCard(c, frame, sample, x + width - cardWidth(sample), y, 1f);
             }
             return;
@@ -128,9 +133,11 @@ public final class NotificationsElement extends HudElement {
         float tx = x + 10f + 22f + 10f;
         c.text(Fonts.TEXT_BOLD, note.title, tx, cy - 5.5f, 9.5f, Theme.TEXT);
         c.text(Fonts.TEXT, note.text, tx, cy + 6f, 8.5f, Theme.TEXT_DIM);
-        float left = Easing.clamp01(1f - note.age / note.life);
-        float lineW = cw - 22f;
-        c.rect(x + 11f, y + CARD_H - 2.5f, lineW * left, 1.2f, 0.6f, Colors.alpha(note.color, 0.55f));
+        if (timeLine.enabled()) {
+            float left = Easing.clamp01(1f - note.age / duration.get().floatValue());
+            float lineW = cw - 22f;
+            c.rect(x + 11f, y + CARD_H - 2.5f, lineW * left, 1.2f, 0.6f, Colors.alpha(note.color, 0.55f));
+        }
         c.popAlpha();
     }
 
@@ -140,7 +147,6 @@ public final class NotificationsElement extends HudElement {
         String text;
         int color;
         float age;
-        final float life = 3.8f;
         boolean leaving;
         boolean fresh = true;
         final Anim slide = new Anim(0f, 11f);

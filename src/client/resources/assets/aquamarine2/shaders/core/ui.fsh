@@ -223,6 +223,23 @@ void main() {
         vec4 t = texture(SpriteSampler, texel / size);
         rgb = t.rgb * vColor.rgb;
         alpha *= t.a;
+    } else if (kind == 12) {
+        // dashed outline marching clockwise: the dash coordinate is the distance travelled along the
+        // box from its top-left corner, picked by the nearest edge (good enough for rounded corners)
+        float w = vShape.w;
+        float d = shapeDistance(p);
+        alpha *= coverage(abs(d + w * 0.5) - w * 0.5);
+        vec2 b = vShape.xy;
+        vec2 q = p / max(b, vec2(1.0));
+        float s;
+        if (abs(q.y) * b.y - b.y > abs(q.x) * b.x - b.x) {
+            s = q.y < 0.0 ? p.x + b.x : 2.0 * b.x + 2.0 * b.y + (b.x - p.x);
+        } else {
+            s = q.x > 0.0 ? 2.0 * b.x + (p.y + b.y) : 4.0 * b.x + 2.0 * b.y + (b.y - p.y);
+        }
+        float period = max(vExtra.w, 2.0);
+        float t = fract((s - vExtra.z) / period);
+        alpha *= smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.5, 0.58, t));
     } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);

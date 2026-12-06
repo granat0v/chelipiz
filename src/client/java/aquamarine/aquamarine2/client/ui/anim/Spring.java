@@ -5,8 +5,8 @@ public final class Spring {
     private float value;
     private float velocity;
     private float target;
-    private final float stiffness;
-    private final float damping;
+    private float stiffness;
+    private float damping;
 
     public Spring(float initial, float stiffness, float damping) {
         this.value = initial;
@@ -29,6 +29,12 @@ public final class Spring {
             velocity = 0f;
         }
         return value;
+    }
+
+    /** Changes the spring constants without touching the current motion. */
+    public void tune(float stiffness, float damping) {
+        this.stiffness = stiffness;
+        this.damping = damping;
     }
 
     public void target(float target) {

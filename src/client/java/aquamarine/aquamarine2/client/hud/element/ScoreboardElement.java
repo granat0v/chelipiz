@@ -2,12 +2,15 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.module.setting.BoolSetting;
+import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Odometer;
 import aquamarine.aquamarine2.client.ui.StyledText;
+import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import net.minecraft.scoreboard.Scoreboard;
@@ -40,6 +43,14 @@ public final class ScoreboardElement extends HudElement {
 
     private final Anim panelW = new Anim(-1f, 12f);
     private final Anim panelH = new Anim(-1f, 12f);
+    private final Anim gap = new Anim(0f, 12f);
+    private static final float PIECE = 15f;
+    private static final float TITLE_PIECE = 20f;
+    private static final float NECK = 10f;
+
+    private final BoolSetting scores = add(new BoolSetting("Очки", true));
+    private final ModeSetting scoreColor = add(new ModeSetting("Цвет очков", "Приглушённый", "Приглушённый", "Как на сервере"));
+    private final BoolSetting centered = add(new BoolSetting("Заголовок по центру", true));
     private final Map<String, Odometer> odometers = new HashMap<>();
     private final List<Line> lines = new ArrayList<>();
     private StyledText title = StyledText.EMPTY;
@@ -49,6 +60,8 @@ public final class ScoreboardElement extends HudElement {
 
     public ScoreboardElement() {
         super("scoreboard", "Scoreboard", Icons.TROPHY, 1f, 0.5f);
+        views(true, VIEW_FULL);
+        headerSetting(true);
     }
 
     private ScoreboardObjective objective(HudFrame frame) {
@@ -111,13 +124,21 @@ public final class ScoreboardElement extends HudElement {
     @Override
     protected void layout(HudFrame frame) {
         collect(frame);
-        float w = title.width(9.5f);
+        boolean head = headerOn();
+        float w = head ? title.width(9.5f) : 0f;
         for (Line line : lines) {
-            float scoreW = line.score.isBlank() ? 0f : line.score.width(SIZE) + 12f;
+            float scoreW = !scores.enabled() || line.score.isBlank() ? 0f : line.score.width(SIZE) + 12f;
             w = Math.max(w, line.name.width(SIZE) + scoreW);
         }
+        float g = gap.update(frame.dt, switch (view()) {
+            case FULL -> 0f;
+            case SEMI -> 3f;
+            case SPLIT -> 4f;
+        });
         float tw = Math.max(110f, w + PAD * 2f);
-        float th = HEADER + lines.size() * ROW + PAD - 2f;
+        float th = view() == View.FULL
+                ? (head ? HEADER : PAD - 2f) + lines.size() * ROW + PAD - 2f
+                : (head ? TITLE_PIECE + g : 0f) + lines.size() * PIECE + Math.max(0, lines.size() - 1) * g;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
@@ -128,20 +149,35 @@ public final class ScoreboardElement extends HudElement {
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
-        frame.panel(c, Shape.rect(x, y, width, height, 11f));
+        boolean head = headerOn();
+        boolean full = view() == View.FULL;
+        float g = gap.get();
+        float titleH = full ? HEADER : TITLE_PIECE;
+        float rowH = full ? ROW : PIECE;
+        float firstRow = full ? y + (head ? HEADER + 4f : PAD - 2f) : y + (head ? TITLE_PIECE + g : 0f);
+        if (full) {
+            frame.panel(c, Shape.rect(x, y, width, height, 11f));
+        } else {
+            drawPieces(c, frame, x, y, head, firstRow, rowH, g);
+        }
         c.pushClip(x, y, width, height);
-        float tw = title.width(9.5f);
-        title.draw(c, x + (width - tw) * 0.5f, y + HEADER * 0.5f + 1f, 9.5f, Theme.TEXT);
-        c.rect(x + PAD, y + HEADER, width - PAD * 2f, 1f, 0f, Theme.HAIRLINE);
+        if (head) {
+            float tw = title.width(9.5f);
+            float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
+            title.draw(c, tx, y + titleH * 0.5f + (full ? 1f : 0f), 9.5f, Theme.TEXT);
+            if (full) {
+                headerView.rule(c, x + PAD, y + HEADER, width - PAD * 2f);
+            }
+        }
         float right = x + width - PAD;
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
-            float cy = y + HEADER + 4f + ROW * 0.5f + i * ROW;
+            float cy = firstRow + rowH * 0.5f + i * (rowH + (full ? 0f : g));
             line.name.draw(c, x + PAD, cy, SIZE, Theme.TEXT);
-            if (line.score.isBlank()) {
+            if (!scores.enabled() || line.score.isBlank()) {
                 continue;
             }
-            if (isNumber(line.plainScore)) {
+            if (isNumber(line.plainScore) && scoreColor.is("Приглушённый")) {
                 // vanilla's red score numbers read as errors here, numbers use the dim text tone
                 odometers.computeIfAbsent(line.owner, k -> new Odometer())
                         .draw(c, Fonts.TEXT_BOLD, line.plainScore, right, cy, SIZE, Theme.TEXT_DIM, frame.dt);
@@ -152,6 +188,37 @@ public final class ScoreboardElement extends HudElement {
         c.popClip();
         if (odometers.size() > 64) {
             odometers.clear();
+        }
+    }
+
+    /** Semi-split: pieces joined to the next by narrow rounded necks. Split: separate cards. */
+    private void drawPieces(Canvas c, HudFrame frame, float x, float y, boolean head, float firstRow, float rowH, float g) {
+        boolean semi = view() == View.SEMI;
+        int count = lines.size() + (head ? 1 : 0);
+        float[] tops = new float[count];
+        float[] heights = new float[count];
+        int n = 0;
+        if (head) {
+            tops[n] = y;
+            heights[n++] = TITLE_PIECE;
+        }
+        for (int i = 0; i < lines.size(); i++) {
+            tops[n] = firstRow + i * (rowH + g);
+            heights[n++] = rowH;
+        }
+        int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
+        for (int i = 0; i < n; i++) {
+            c.shadow(Shape.rect(x, tops[i], width, heights[i], 7f), 16f, shadow, true);
+        }
+        for (int i = 0; i < n; i++) {
+            Shape piece = Shape.rect(x, tops[i], width, heights[i], 7f);
+            if (semi && i + 1 < n) {
+                piece.fillet(x, tops[i + 1], width, heights[i + 1], 7f, NECK);
+            }
+            frame.surface(c, piece);
+            if (!semi) {
+                c.stroke(piece, 1f, Theme.HAIRLINE);
+            }
         }
     }
 

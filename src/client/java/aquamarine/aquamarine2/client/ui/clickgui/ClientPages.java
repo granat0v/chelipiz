@@ -117,6 +117,15 @@ final class ClientPages {
         HudPage(Screen owner) {
             this.owner = owner;
             cards.add(new SettingsCard("Отображение", ModuleManager.get(HudModule.class).settings()));
+            for (HudElement element : HudManager.elements()) {
+                cards.add(new SettingsCard(element.title(), element.settings()));
+            }
+        }
+
+        @Override
+        void mouseReleased() {
+            super.mouseReleased();
+            HudManager.save();
         }
 
         @Override

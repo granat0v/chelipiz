@@ -1,15 +1,35 @@
 package aquamarine.aquamarine2.client.hud;
 
+import aquamarine.aquamarine2.client.module.setting.BoolSetting;
+import aquamarine.aquamarine2.client.module.setting.ModeSetting;
+import aquamarine.aquamarine2.client.module.setting.NumberSetting;
+import aquamarine.aquamarine2.client.module.setting.Setting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
+import aquamarine.aquamarine2.client.ui.anim.Spring;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Draggable HUD block. The position is stored as a fraction of the free space on each axis
  * (0 = touching the left/top margin, 1 = touching the right/bottom margin), so an element keeps
  * its corner when the window or its own size changes, and a centered element stays centered.
+ * <p>
+ * Every element owns its settings (shown in the editor panel, on the HUD page and saved in the
+ * layout and in configs): a scale, and where the element supports them a view (whole, semi-split,
+ * split) and an animated header.
  */
 public abstract class HudElement {
     public static final float MARGIN = 6f;
+
+    public static final String VIEW_FULL = "Цельный";
+    public static final String VIEW_SEMI = "Полураздельный";
+    public static final String VIEW_SPLIT = "Раздельный";
+
+    /** How the element is cut into surfaces. */
+    public enum View { FULL, SEMI, SPLIT }
 
     private final String id;
     private final String title;
@@ -19,9 +39,15 @@ public abstract class HudElement {
 
     float fx;
     float fy;
-    boolean visible = true;
 
-    /** Measured size of the current frame in logical units. */
+    private final List<Setting<?>> settings = new ArrayList<>();
+    /** Whether the block is on; listed under the element's own name in the general HUD settings. */
+    final BoolSetting shown;
+    protected final NumberSetting scale = new NumberSetting("Масштаб", 100, 50, 200, 5, "%");
+    protected ModeSetting view;
+    protected BoolSetting header;
+
+    /** Measured size of the current frame in logical units, before {@link #scale()}. */
     protected float width;
     protected float height;
 
@@ -29,9 +55,15 @@ public abstract class HudElement {
     final Anim presence = new Anim(0f, 10f);
     /** Editor hover highlight. */
     final Anim hover = new Anim(0f, 16f);
-    /** Smoothed on-screen position, follows snapping and resizing. */
-    final Anim drawX = new Anim(Float.NaN, 30f);
-    final Anim drawY = new Anim(Float.NaN, 30f);
+    /** Lifted while dragged in the editor. */
+    final Anim lift = new Anim(0f, 14f);
+    /** On-screen position: springs, so the block trails the cursor and settles with a little give. */
+    final Spring drawX = new Spring(0f, 260f, 32f);
+    final Spring drawY = new Spring(0f, 260f, 32f);
+    boolean placed;
+    private final Anim shownScale = new Anim(1f, 14f);
+    /** The header plays its intro again whenever the element comes back. */
+    protected final HudHeader headerView = new HudHeader();
 
     protected HudElement(String id, String title, int icon, float defaultX, float defaultY) {
         this.id = id;
@@ -41,6 +73,60 @@ public abstract class HudElement {
         this.defaultY = defaultY;
         this.fx = defaultX;
         this.fy = defaultY;
+        this.shown = new BoolSetting(title, true);
+    }
+
+    protected <S extends Setting<?>> S add(S setting) {
+        settings.add(setting);
+        return setting;
+    }
+
+    /** Adds the view setting; {@code semi} enables the in-between view. */
+    protected void views(boolean semi, String fallback) {
+        view = semi ? add(new ModeSetting("Вид", fallback, VIEW_FULL, VIEW_SEMI, VIEW_SPLIT))
+                : add(new ModeSetting("Вид", fallback, VIEW_FULL, VIEW_SPLIT));
+    }
+
+    /** Adds the header switch. */
+    protected BoolSetting headerSetting(boolean on) {
+        header = add(new BoolSetting("Заголовок", on));
+        return header;
+    }
+
+    /** Element settings in display order, the scale last. */
+    public List<Setting<?>> settings() {
+        List<Setting<?>> all = new ArrayList<>(settings);
+        all.add(scale);
+        return Collections.unmodifiableList(all);
+    }
+
+    public BoolSetting shownSetting() {
+        return shown;
+    }
+
+    public View view() {
+        if (view == null) {
+            return View.FULL;
+        }
+        return switch (view.get()) {
+            case VIEW_SEMI -> View.SEMI;
+            case VIEW_SPLIT -> View.SPLIT;
+            default -> View.FULL;
+        };
+    }
+
+    /** Next view in the list, used by the quick switch in the editor. Returns false without views. */
+    boolean cycleView() {
+        if (view == null) {
+            return false;
+        }
+        List<String> modes = view.modes();
+        view.set(modes.get((modes.indexOf(view.get()) + 1) % modes.size()));
+        return true;
+    }
+
+    public boolean headerOn() {
+        return header != null && header.enabled();
     }
 
     public String id() {
@@ -56,17 +142,45 @@ public abstract class HudElement {
     }
 
     public boolean visible() {
-        return visible;
+        return shown.enabled();
     }
 
     public void setVisible(boolean value) {
-        visible = value;
+        shown.set(value);
+    }
+
+    /** Current (animated) scale factor. */
+    public float scale() {
+        return shownScale.get();
+    }
+
+    void updateScale(float dt) {
+        shownScale.update(dt, (float) (scale.get() / 100.0));
+    }
+
+    float targetScale() {
+        return (float) (scale.get() / 100.0);
+    }
+
+    /** Size on screen. */
+    float boxW() {
+        return width * scale();
+    }
+
+    float boxH() {
+        return height * scale();
     }
 
     void resetPosition() {
         fx = defaultX;
         fy = defaultY;
-        visible = true;
+        shown.set(true);
+    }
+
+    void resetSettings() {
+        for (Setting<?> setting : settings()) {
+            setting.reset();
+        }
     }
 
     /** True when the element sits in the right half, so lists grow toward the screen edge. */
@@ -88,21 +202,34 @@ public abstract class HudElement {
      */
     protected abstract void layout(HudFrame frame);
 
-    /** Draws the element with its box at (x, y). */
+    /** Draws the element with its box at (x, y), in unscaled units. */
     protected abstract void render(Canvas c, HudFrame frame, float x, float y);
 
     float targetX(float screenW) {
-        return MARGIN + fx * Math.max(0f, screenW - MARGIN * 2f - width);
+        return MARGIN + fx * Math.max(0f, screenW - MARGIN * 2f - boxW());
     }
 
     float targetY(float screenH) {
-        return MARGIN + fy * Math.max(0f, screenH - MARGIN * 2f - height);
+        return MARGIN + fy * Math.max(0f, screenH - MARGIN * 2f - boxH());
     }
 
     void setFromPosition(float x, float y, float screenW, float screenH) {
-        float freeX = Math.max(1f, screenW - MARGIN * 2f - width);
-        float freeY = Math.max(1f, screenH - MARGIN * 2f - height);
+        float freeX = Math.max(1f, screenW - MARGIN * 2f - boxW());
+        float freeY = Math.max(1f, screenH - MARGIN * 2f - boxH());
         fx = Math.max(0f, Math.min(1f, (x - MARGIN) / freeX));
         fy = Math.max(0f, Math.min(1f, (y - MARGIN) / freeY));
+    }
+
+    /** Draws at the current spring position with the element's scale. */
+    void draw(Canvas c, HudFrame frame) {
+        float k = scale() * (1f + 0.035f * lift.get());
+        float x = drawX.get();
+        float y = drawY.get();
+        // lifted blocks grow around their center
+        float gx = x - (k - scale()) * width * 0.5f;
+        float gy = y - (k - scale()) * height * 0.5f;
+        c.pushTransform(gx, gy, k);
+        render(c, frame, 0f, 0f);
+        c.popTransform();
     }
 }
