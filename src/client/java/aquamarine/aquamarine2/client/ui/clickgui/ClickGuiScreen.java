@@ -605,13 +605,18 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return true;
     }
 
+    private boolean swallowChar;
+
     @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
         if (current.capturesKeys()) {
             current.keyPressed(key, input.hasCtrl());
+            // the character event of this key arrives right after; it must not start a search
+            swallowChar = !current.capturesKeys();
             return true;
         }
+        swallowChar = false;
         if (searchFocused) {
             if (key == GLFW.GLFW_KEY_ESCAPE) {
                 if (query.length() > 0) {
@@ -651,6 +656,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     public boolean charTyped(CharInput input) {
         if (!input.isValidChar()) {
             return false;
+        }
+        if (swallowChar) {
+            swallowChar = false;
+            return true;
         }
         if (current.capturesKeys()) {
             return current.charTyped(input.asString());
