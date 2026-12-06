@@ -183,7 +183,7 @@ public abstract class HudElement {
         shown.set(true);
     }
 
-    void resetSettings() {
+    public void resetSettings() {
         for (Setting<?> setting : settings()) {
             setting.reset();
         }
@@ -234,6 +234,15 @@ public abstract class HudElement {
         return false;
     }
 
+    /**
+     * The left button has been held still on the block for a moment (open chat): blocks with parts
+     * that can be rearranged take the gesture here; then {@link #clickDrag} and {@link #clickRelease}
+     * follow. Return false to leave it to the layout editor.
+     */
+    protected boolean hold(float lx, float ly) {
+        return false;
+    }
+
     /** The mouse moved with the button held after {@link #click} returned true. */
     protected void clickDrag(float lx, float ly) {
     }
@@ -245,6 +254,16 @@ public abstract class HudElement {
     /** Whether a control sits under this local point, for the cursor and to keep the editor outline away. */
     protected boolean overControl(float lx, float ly) {
         return false;
+    }
+
+    /** Whether the block takes the mouse at this local point (blocks with empty room in their box say no there). */
+    protected boolean hit(float lx, float ly) {
+        return true;
+    }
+
+    /** Whether a plain left click in the editor switches the view (the chat would rather keep it). */
+    protected boolean cycleOnClick() {
+        return true;
     }
 
     /** Converts a screen point (logical units) to the block's local units. */
@@ -290,6 +309,22 @@ public abstract class HudElement {
      * coordinates for the calls that ignore the matrix. Called after layout, before the panels.
      */
     protected void drawVanilla(DrawContext context, HudFrame frame) {
+    }
+
+    /**
+     * Pieces drawn after the game's GUI pass, on top of the vanilla items (stack counts, durability),
+     * in the same local units as {@link #render}. Only called while no screen covers the HUD.
+     */
+    protected void renderOver(Canvas c, HudFrame frame, float x, float y) {
+    }
+
+    void drawOver(Canvas c, HudFrame frame) {
+        float k = scale() * (1f + 0.035f * lift.get());
+        float gx = drawX.get() - (k - scale()) * width * 0.5f;
+        float gy = drawY.get() - (k - scale()) * height * 0.5f;
+        c.pushTransform(gx, gy, k);
+        renderOver(c, frame, 0f, 0f);
+        c.popTransform();
     }
 
     void vanilla(DrawContext context, HudFrame frame, float g) {

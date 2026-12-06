@@ -246,6 +246,41 @@ void main() {
         vec2 uv = clamp(p / (vShape.xy * 2.0) + 0.5, 0.0, 1.0);
         rgb = texture(ArtSampler, uv).rgb * vColor.rgb;
         alpha *= coverage(shapeDistance(p));
+    } else if (kind == 14) {
+        // the vanilla vignette (misc/vignette.png, fitted within 4%): black with a radial falloff, so a
+        // plain alpha blend gives the same darkening as the multiplicative original
+        vec2 uv = p / max(vShape.xy, vec2(1.0));
+        float t = max(length(uv) - 0.1, 0.0) / 0.9;
+        alpha *= clamp(0.3862 * t * t, 0.0, 1.0);
+    } else if (kind == 15) {
+        // wavy stroke: a sine along the box whose amplitude eases in and out at both ends; round caps.
+        // vShape.w line width, vExtra.z phase in px, vExtra.w wavelength in px
+        float hw = vShape.w * 0.5;
+        float bx = max(vShape.x - hw, 0.0);
+        float k = 6.2831853 / max(vExtra.w, 1.0);
+        float amp = max(vShape.y - hw - 0.5, 0.0);
+        float px = clamp(p.x, -bx, bx);
+        float edge = min(px + bx, bx - px);
+        float ease = smoothstep(0.0, vExtra.w * 0.6, edge);
+        float a = amp * ease;
+        float y = a * sin(k * (px + vShape.x) - vExtra.z * k);
+        float slope = a * k * cos(k * (px + vShape.x) - vExtra.z * k);
+        vec2 q = vec2(p.x - px, (p.y - y) / sqrt(1.0 + slope * slope));
+        alpha *= coverage(length(q) - hw);
+    } else if (kind == 16) {
+        // haze: the fill drifts between two colors in soft slow blobs, with a faint sheen along the top.
+        // vExtra.z time, vExtra.w second color as 0xRRGGBB
+        float d = shapeDistance(p);
+        float c2 = vExtra.w;
+        vec3 second = vec3(floor(c2 / 65536.0), mod(floor(c2 / 256.0), 256.0), mod(c2, 256.0)) / 255.0;
+        vec2 uv = p / max(vShape.xy, vec2(1.0));
+        float t = vExtra.z;
+        float n = 0.5 + 0.25 * sin(uv.x * 2.3 + t * 0.9 + sin(uv.y * 1.7 - t * 0.6))
+                      + 0.25 * sin(uv.x * -1.4 + uv.y * 1.9 - t * 0.7);
+        rgb = mix(vColor.rgb, second, smoothstep(0.15, 0.85, n));
+        float sheen = (1.0 - smoothstep(-1.0, 0.0, uv.y)) * 0.12;
+        rgb += sheen;
+        alpha *= coverage(d);
     } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);

@@ -4,11 +4,11 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 
-final class KeyNames {
+public final class KeyNames {
     private KeyNames() {
     }
 
-    static String name(int key) {
+    public static String name(int key) {
         if (key >= GLFW.GLFW_KEY_F1 && key <= GLFW.GLFW_KEY_F25) {
             return "F" + (key - GLFW.GLFW_KEY_F1 + 1);
         }

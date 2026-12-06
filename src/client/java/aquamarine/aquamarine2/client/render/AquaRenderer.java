@@ -52,11 +52,20 @@ public final class AquaRenderer {
      * HUD blocks place on top of their panels (items, faces, entity models) are drawn by the vanilla
      * pass that follows, so they sit above the panels; the blur sees only the world.
      */
+    private static float vignette = -1f;
+
+    /** The vanilla vignette was skipped this frame; it is drawn under the HUD instead. */
+    public static void queueVignette(float darkness) {
+        vignette = darkness;
+    }
+
     public static void renderUnderGui() {
         MinecraftClient client = MinecraftClient.getInstance();
         boolean hud = HudManager.shouldDraw(client);
         boolean crosshair = Crosshair.shouldDraw(client);
-        if (!hud && !crosshair) {
+        float vig = vignette;
+        vignette = -1f;
+        if (!hud && !crosshair && vig <= 0f) {
             return;
         }
         Window window = client.getWindow();
@@ -67,6 +76,9 @@ public final class AquaRenderer {
         }
         uiScale = computeScale(fbWidth, fbHeight);
         CANVAS.begin(fbWidth, fbHeight);
+        if (vig > 0f) {
+            CANVAS.vignette(0f, 0f, fbWidth, fbHeight, ((int) (vig * 255f + 0.5f)) << 24);
+        }
         CANVAS.pushTransform(0f, 0f, uiScale);
         if (crosshair) {
             ModuleManager.get(Crosshair.class).draw(CANVAS, fbWidth / uiScale, fbHeight / uiScale);
@@ -88,7 +100,8 @@ public final class AquaRenderer {
         ThemeManager.frame(dt);
         UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
         boolean overlay = HudManager.hasOverlay(client);
-        if (layer == null && !overlay) {
+        boolean over = HudManager.hasOver(client);
+        if (layer == null && !overlay && !over) {
             return;
         }
 
@@ -105,6 +118,9 @@ public final class AquaRenderer {
 
         CANVAS.begin(fbWidth, fbHeight);
         CANVAS.pushTransform(0f, 0f, uiScale);
+        if (over) {
+            HudManager.renderOver(CANVAS);
+        }
         if (overlay) {
             HudManager.renderOverlay(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
         }

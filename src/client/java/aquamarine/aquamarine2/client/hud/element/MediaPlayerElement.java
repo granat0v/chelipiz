@@ -144,7 +144,7 @@ public final class MediaPlayerElement extends HudElement {
             "[00:14.60]работают из открытого чата"), 19000L, "sample");
 
     public MediaPlayerElement() {
-        super("media", "Музыка", Icons.MUSIC, 0f, 0.34f);
+        super("media", "Media", Icons.MUSIC, 0f, 0.3f);
         views(false, VIEW_FULL);
         headerSetting(true);
     }

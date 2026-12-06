@@ -20,49 +20,97 @@ import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 import aquamarine.aquamarine2.client.ui.anim.Spring;
+import aquamarine.aquamarine2.mixin.client.BossBarHudAccessor;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.hud.ClientBossBar;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.boss.BossBar;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * Pill at the top of the screen. At rest it carries the logo and the wordmark, centered; module
- * toggles, warnings and the current combat target take it over for a moment. Optional readouts
- * hang below in a shorter second row joined to the pill by rounded fillets. The pill
- * resizes on a spring, the previous content fades out while the next one fades in.
+ * Pill at the top of the screen made of cards: the logo with the wordmark and live readouts (FPS,
+ * ping, the clock...), in a slim first row and an optional second row that hangs under it on rounded
+ * fillets. In the open chat a card can be pressed and held, then dragged to another place in its row,
+ * into the other row, or out of the island to remove it.
+ * <p>
+ * Module toggles, warnings, the combat target (when the target block lives here) and boss bars take
+ * the first row over for a while; the pill resizes on a spring and the contents cross-fade.
  */
 public final class IslandElement extends HudElement implements HudManager.Ticking {
+    private static final String LOGO_CARD = "Логотип";
+    private static final List<String> CARDS;
+    static {
+        List<String> cards = new ArrayList<>();
+        cards.add(LOGO_CARD);
+        cards.addAll(Readouts.OPTIONS);
+        CARDS = List.copyOf(cards);
+    }
+
     private static final String WORDMARK = "Aquamarine";
-    private static final float LOGO_SIZE = 16f;
-    private static final float WORDMARK_SIZE = 10f;
-    private static final float LOGO_GAP = 7f;
-    private static final float ROW_H = 22f;
+    private static final float LOGO_SIZE = 14f;
+    private static final float WORDMARK_SIZE = 9.5f;
+    private static final float LOGO_GAP = 6f;
+    private static final float IDLE_H = 26f;
+    private static final float ROW_H = 21f;
+    private static final float SIDE_PAD = 13f;
+    private static final float ROW_PAD = 11f;
     private static final float DIVIDER = 7f;
     private static final float FILLET = 8f;
+    private static final float FILLET_ROOM = FILLET * 2f + 14f;
+    private static final float SPLIT_GAP = 5f;
     private static final float TOGGLE_TIME = 2.2f;
     private static final float WARNING_TIME = 3.4f;
     private static final float TARGET_TIME = 4.5f;
+    private static final float HOLD_SCALE = 1.06f;
+    private static final int CRIMSON = 0xFFE5486A;
 
-    private enum Kind { IDLE, TOGGLE, WARNING, TARGET }
+    private enum Kind { IDLE, TOGGLE, WARNING, TARGET, BOSS }
+
+    /** A card placed in a row this frame, local units. */
+    private record Slot(String key, int row, float x, float w) {
+    }
 
     private final Spring w = new Spring(Float.NaN, 320f, 25f);
     private final Spring h = new Spring(Float.NaN, 320f, 25f);
     private final Anim switchKnob = new Anim(0f, 12f);
     private final Anim healthBar = new Anim(1f, 12f);
     private final Anim healthTrail = new Anim(1f, 2.6f);
+    private final Anim bossBar = new Anim(1f, 5f);
+    private final Anim bossTrail = new Anim(1f, 1.6f);
     private final Odometer health = new Odometer();
     private final Readouts readouts = new Readouts();
     private final Anim rowW = new Anim(-1f, 12f);
     private final Anim rowPresence = new Anim(0f, 9f);
     private final Anim split = new Anim(0f, 12f);
-    private static final float SPLIT_GAP = 5f;
+    private final Anim lean = new Anim(0.5f, 10f);
+    private final Anim dragLift = new Anim(0f, 14f);
+    private final Map<String, Anim> cardX = new HashMap<>();
 
-    private final MultiSetting row = add(new MultiSetting("Строка снизу", Readouts.OPTIONS, "FPS", "Часы"));
+    private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "FPS", "Часы"));
+    private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS));
     private final BoolSetting wordmark = add(new BoolSetting("Надпись Aquamarine", true));
+    private final BoolSetting bosses = add(new BoolSetting("Боссбары в острове", true));
     private final NumberSetting flow = add(new NumberSetting("Скорость перелива", 1, 0, 3, 0.25, "x"));
-    private List<Readouts.Item> rowItems = List.of();
+    private final MultiSetting selection = new MultiSetting("", Readouts.OPTIONS);
+
+    private final Map<String, Readouts.Item> items = new HashMap<>();
+    private final List<String> row1 = new ArrayList<>();
+    private final List<String> row2 = new ArrayList<>();
+    private final List<Slot> slots = new ArrayList<>();
+    private float row1W;
+    private float row2W;
+    private float pillW;
 
     private float time;
+    private float phase;
     private Kind kind = Kind.IDLE;
     private Kind previous;
     private float switchTime = 1f;
@@ -80,19 +128,33 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private String targetName = "";
     private float targetUntil = -1f;
 
+    private String bossName = "";
+    private int bossColor;
+    private int bossExtra;
+    private Object bossId;
+
+    // card dragging (open chat only)
+    private String dragKey;
+    private float dragX;
+    private float dragY;
+    private float grabDX;
+    private float grabDY;
+    private int dropRow = -1;
+    private int dropIndex;
+
     public IslandElement() {
-        super("island", "Остров", Icons.SPARKLES, 0.5f, 0f);
+        super("island", "Island", Icons.SPARKLES, 0.5f, 0f);
         views(false, VIEW_FULL);
     }
 
-    /** Readouts shown in the row under the pill. */
-    public MultiSetting rowSetting() {
-        return row;
+    @Override
+    public void tick(MinecraftClient client) {
+        readouts.tick(client);
     }
 
-    @Override
-    public void tick(net.minecraft.client.MinecraftClient client) {
-        readouts.tick(client);
+    /** Whether the island draws the boss bars, so the vanilla ones stay hidden. */
+    public boolean showsBossBars() {
+        return bosses.enabled();
     }
 
     // ------------------------------------------------------------------ events
@@ -128,9 +190,37 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         return Easing.clamp01(entity.getHealth() / Math.max(1f, entity.getMaxHealth()));
     }
 
+    // ------------------------------------------------------------------ boss bars
+
+    private ClientBossBar firstBoss(MinecraftClient client) {
+        if (!bosses.enabled() || client.inGameHud == null) {
+            bossExtra = 0;
+            return null;
+        }
+        Map<java.util.UUID, ClientBossBar> bars = ((BossBarHudAccessor) client.inGameHud.getBossBarHud()).aquamarine$bossBars();
+        if (bars.isEmpty()) {
+            bossExtra = 0;
+            return null;
+        }
+        bossExtra = bars.size() - 1;
+        return bars.values().iterator().next();
+    }
+
+    private static int bossColor(BossBar.Color color) {
+        return switch (color) {
+            case PINK -> 0xFFF07FB8;
+            case BLUE -> 0xFF5AA9F5;
+            case RED -> CRIMSON;
+            case GREEN -> 0xFF63D98A;
+            case YELLOW -> 0xFFF2C94C;
+            case PURPLE -> 0xFFA77BF3;
+            case WHITE -> 0xFFE8EAED;
+        };
+    }
+
     // ------------------------------------------------------------------ layout
 
-    private Kind resolve() {
+    private Kind resolve(boolean boss) {
         if (time < warnUntil) {
             return Kind.WARNING;
         }
@@ -140,7 +230,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         if (target != null && time < targetUntil && target.isAlive() && !target.isRemoved()) {
             return Kind.TARGET;
         }
-        return Kind.IDLE;
+        return boss ? Kind.BOSS : Kind.IDLE;
     }
 
     @Override
@@ -148,12 +238,105 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         return true;
     }
 
+    /** -1 left, 0 centered, 1 right: rows lean to the screen side the island is on. */
+    private int side(HudFrame frame) {
+        float[] b = bounds();
+        float cx = b[0] + b[2] * 0.5f;
+        return cx < frame.screenW * 0.4f ? -1 : cx > frame.screenW * 0.6f ? 1 : 0;
+    }
+
+    private void collectCards(HudFrame frame) {
+        Set<String> wanted = new LinkedHashSet<>();
+        for (String option : top.get()) {
+            if (!option.equals(LOGO_CARD)) {
+                wanted.add(option);
+            }
+        }
+        for (String option : bottom.get()) {
+            if (!option.equals(LOGO_CARD)) {
+                wanted.add(option);
+            }
+        }
+        selection.set(wanted);
+        List<Readouts.Item> list = readouts.collect(frame, selection);
+        readouts.update(list, frame.dt);
+        items.clear();
+        for (Readouts.Item item : list) {
+            items.put(item.key(), item);
+        }
+        row1.clear();
+        row2.clear();
+        for (String option : top.get()) {
+            if (available(option)) {
+                row1.add(option);
+            }
+        }
+        for (String option : bottom.get()) {
+            if (available(option) && !row1.contains(option)) {
+                row2.add(option);
+            }
+        }
+    }
+
+    private boolean available(String option) {
+        return option.equals(LOGO_CARD) || items.containsKey(Readouts.keyOf(option));
+    }
+
+    private float cardWidth(String option) {
+        if (option.equals(LOGO_CARD)) {
+            return wordmarkWidth();
+        }
+        Readouts.Item item = items.get(Readouts.keyOf(option));
+        return item == null ? 0f : readouts.itemWidth(item);
+    }
+
+    /** Cards of a row as they are laid out now: the dragged card is lifted out, a gap opens where it would land. */
+    private List<String> shownRow(int row) {
+        List<String> list = new ArrayList<>(row == 0 ? row1 : row2);
+        if (dragKey != null) {
+            list.remove(dragKey);
+        }
+        return list;
+    }
+
+    private float rowWidth(List<String> cards, boolean gap) {
+        float total = 0f;
+        int n = 0;
+        for (String card : cards) {
+            total += cardWidth(card);
+            n++;
+        }
+        if (gap) {
+            total += cardWidth(dragKey);
+            n++;
+        }
+        return total + Math.max(0, n - 1) * (DIVIDER * 2f + 1f);
+    }
+
     @Override
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
         time += dt;
         phase += dt * 0.11f * flow.get().floatValue();
-        Kind next = resolve();
+        ClientBossBar boss = firstBoss(frame.client);
+        if (boss != null) {
+            if (boss.getUuid() != bossId) {
+                bossId = boss.getUuid();
+                bossBar.snap(boss.getPercent());
+                bossTrail.snap(boss.getPercent());
+            }
+            bossName = boss.getName().getString();
+            bossColor = bossColor(boss.getColor());
+            float p = Easing.clamp01(boss.getPercent());
+            bossBar.update(dt, p);
+            if (p > bossTrail.get()) {
+                bossTrail.snap(p);
+            }
+            bossTrail.update(dt, p);
+        } else {
+            bossId = null;
+        }
+        Kind next = resolve(boss != null);
         if (next != kind) {
             previous = kind;
             kind = next;
@@ -164,17 +347,35 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             target = null;
         }
 
-        rowItems = readouts.collect(frame, row);
-        readouts.update(rowItems, dt);
-        float row = rowItems.isEmpty() ? 0f : readouts.rowWidth(rowItems, DIVIDER) + 22f;
-        if (rowW.get() < 0f) {
-            rowW.snap(row);
+        collectCards(frame);
+        if (dragKey != null && !row1.contains(dragKey) && !row2.contains(dragKey)) {
+            dragKey = null;
         }
-        rowW.update(dt, row > 0f ? row : rowW.get());
-        rowPresence.update(dt, rowItems.isEmpty() ? 0f : 1f);
-        // the pill stays wider than the row under it, so the row always reads as hanging from it
-        float tw = view() == View.SPLIT ? contentWidth(kind, frame)
-                : Math.max(contentWidth(kind, frame), rowW.get() + FILLET * 2f + 20f);
+        dragLift.update(dt, dragKey != null ? 1f : 0f);
+        row1W = rowWidth(shownRow(0), dragKey != null && dropRow == 0);
+        boolean second = !shownRow(1).isEmpty() || dragKey != null;
+        row2W = second ? rowWidth(shownRow(1), dragKey != null && dropRow == 1) : 0f;
+
+        float bar = second ? Math.max(row2W, dragKey != null ? 40f : 0f) + ROW_PAD * 2f : 0f;
+        float content = contentWidth(kind);
+        boolean apart = view() == View.SPLIT;
+        float tw = content;
+        float bw = bar;
+        if (!apart && bar > 0f) {
+            // the narrower of the two rows gets a little room so the fillets between them fit
+            if (content >= bar) {
+                tw = Math.max(content, bar + FILLET_ROOM);
+            } else {
+                bw = Math.max(bar, content + FILLET_ROOM);
+            }
+        }
+        if (rowW.get() < 0f) {
+            rowW.snap(bw);
+        }
+        rowW.update(dt, bw > 0f ? bw : rowW.get());
+        rowPresence.update(dt, second ? 1f : 0f);
+        lean.update(dt, side(frame) * 0.5f + 0.5f);
+
         float th = contentHeight(kind);
         if (Float.isNaN(w.get())) {
             w.snap(tw);
@@ -182,8 +383,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         }
         w.target(tw);
         h.target(th);
-        width = Math.max(20f, w.update(dt));
-        float gap = SPLIT_GAP * split.update(dt, view() == View.SPLIT ? 1f : 0f);
+        pillW = Math.max(22f, w.update(dt));
+        width = Math.max(pillW, rowPresence.get() > 0.01f ? rowW.get() : 0f);
+        float gap = SPLIT_GAP * split.update(dt, apart ? 1f : 0f);
         height = Math.max(16f, h.update(dt)) + (ROW_H + gap) * rowPresence.get();
 
         switchKnob.update(dt, toggleOn ? 1f : 0f);
@@ -199,37 +401,38 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     private float contentHeight(Kind k) {
         return switch (k) {
-            case IDLE -> 36f;
-            case TOGGLE, WARNING -> 40f;
-            case TARGET -> 44f;
+            case IDLE -> IDLE_H;
+            case BOSS -> 32f;
+            case TOGGLE, WARNING -> 36f;
+            case TARGET -> 40f;
         };
     }
 
-    private float contentWidth(Kind k, HudFrame frame) {
+    private float contentWidth(Kind k) {
         return switch (k) {
-            case IDLE -> idleWidth();
+            case IDLE -> Math.max(row1W, dragKey != null ? 30f : 0f) + SIDE_PAD * 2f;
             case TOGGLE -> {
                 String name = toggleModule == null ? "" : toggleModule.name();
-                float text = Math.max(Fonts.TEXT_BOLD.width(name, 10.5f), Fonts.TEXT.width("Выключен", 8.5f));
-                yield 7f + 26f + 10f + text + 18f + 26f + 14f;
+                float text = Math.max(Fonts.TEXT_BOLD.width(name, 10f), Fonts.TEXT.width("Выключен", 8.5f));
+                yield 6f + 24f + 9f + text + 16f + 26f + 13f;
             }
             case WARNING -> {
-                float text = Math.max(Fonts.TEXT_BOLD.width(warnTitle, 10.5f), Fonts.TEXT.width(warnDetail, 8.5f));
-                yield 7f + 26f + 10f + text + 18f;
+                float text = Math.max(Fonts.TEXT_BOLD.width(warnTitle, 10f), Fonts.TEXT.width(warnDetail, 8.5f));
+                yield 6f + 24f + 9f + text + 18f;
             }
             case TARGET -> {
-                float text = Math.max(Fonts.TEXT_BOLD.width(targetName, 10.5f), 92f);
-                yield 7f + 30f + 10f + text + 14f + healthWidth() + 16f;
+                float text = Math.max(Fonts.TEXT_BOLD.width(targetName, 10f), 92f);
+                yield 6f + 30f + 9f + text + 14f + healthWidth() + 14f;
             }
+            case BOSS -> Math.max(130f, Math.min(220f, Fonts.TEXT_BOLD.width(bossName, 9f))) + 36f
+                    + (bossExtra > 0 ? Fonts.TEXT_BOLD.width("+" + bossExtra, 8f) + 10f : 0f);
         };
     }
 
     private float healthWidth() {
-        return Fonts.TEXT_BOLD.digitAdvance() * 10.5f / Fonts.TEXT_BOLD.base() * 3f
-                + Fonts.TEXT_BOLD.width(".", 10.5f) + 4f + 9f;
+        return Fonts.TEXT_BOLD.digitAdvance() * 10f / Fonts.TEXT_BOLD.base() * 3f
+                + Fonts.TEXT_BOLD.width(".", 10f) + 4f + 9f;
     }
-
-    // ---------------------------------------------------------------- idle wordmark
 
     private float wordmarkWidth() {
         if (!wordmark.enabled()) {
@@ -238,26 +441,185 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         return LOGO_SIZE + LOGO_GAP + Fonts.BRAND.width(WORDMARK, WORDMARK_SIZE);
     }
 
-    private float idleWidth() {
-        return 20f + wordmarkWidth() + 20f;
+    // ------------------------------------------------------------------ geometry
+
+    private float pillX(float x) {
+        return x + (width - pillW) * 0.5f;
+    }
+
+    private float barX(float x, float bw) {
+        float l = lean.get();
+        float px = pillX(x);
+        if (bw <= pillW) {
+            return px + (pillW - bw) * l;
+        }
+        return x + (width - bw) * 0.5f;
+    }
+
+    private float row2Y() {
+        return h.get() + SPLIT_GAP * split.get() * rowPresence.get();
+    }
+
+    /** Places the cards of both rows; the gap for a dragged card opens at its drop index. */
+    private void placeCards(float x) {
+        slots.clear();
+        float step = DIVIDER * 2f + 1f;
+        for (int row = 0; row < 2; row++) {
+            List<String> cards = shownRow(row);
+            boolean gap = dragKey != null && dropRow == row;
+            float total = row == 0 ? row1W : row2W;
+            float start;
+            if (row == 0) {
+                start = pillX(x) + (pillW - total) * 0.5f;
+            } else {
+                float bw = rowW.get();
+                start = barX(x, bw) + (bw - total) * 0.5f;
+            }
+            float px = start;
+            int n = cards.size() + (gap ? 1 : 0);
+            int ci = 0;
+            for (int i = 0; i < n; i++) {
+                if (gap && i == dropIndex) {
+                    px += cardWidth(dragKey) + step;
+                    continue;
+                }
+                String card = cards.get(ci++);
+                float cw = cardWidth(card);
+                Anim ax = cardX.computeIfAbsent(card + row, k -> new Anim(Float.NaN, 16f));
+                if (Float.isNaN(ax.get())) {
+                    ax.snap(px - x);
+                }
+                slots.add(new Slot(card, row, px - x, cw));
+                px += cw + step;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ dragging cards
+
+    private Slot slotAt(float lx, float ly) {
+        for (Slot slot : slots) {
+            boolean firstRow = slot.row == 0;
+            if (firstRow && kind != Kind.IDLE) {
+                continue;
+            }
+            float top = firstRow ? 0f : row2Y();
+            float hh = firstRow ? h.get() : ROW_H;
+            float sx = cardX.get(slot.key + slot.row).get();
+            if (lx >= sx - DIVIDER && lx <= sx + slot.w + DIVIDER && ly >= top && ly <= top + hh) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    @Override
+    protected boolean hold(float lx, float ly) {
+        Slot slot = slotAt(lx, ly);
+        if (slot == null) {
+            return false;
+        }
+        dragKey = slot.key;
+        float sx = cardX.get(slot.key + slot.row).get();
+        float cy = slot.row == 0 ? h.get() * 0.5f : row2Y() + ROW_H * 0.5f;
+        grabDX = lx - sx;
+        grabDY = ly - cy;
+        dragX = lx;
+        dragY = ly;
+        dropRow = slot.row;
+        dropIndex = (slot.row == 0 ? row1 : row2).indexOf(slot.key);
+        return true;
+    }
+
+    @Override
+    protected void clickDrag(float lx, float ly) {
+        if (dragKey == null) {
+            return;
+        }
+        dragX = lx;
+        dragY = ly;
+        updateDrop();
+    }
+
+    /** Which row and index the dragged card would land in; -1 when it is pulled out of the island. */
+    private void updateDrop() {
+        float topH = h.get();
+        float r2 = row2Y();
+        boolean inside = dragX >= -24f && dragX <= width + 24f && dragY >= -24f && dragY <= r2 + ROW_H + 26f;
+        if (!inside) {
+            dropRow = -1;
+            return;
+        }
+        int row = dragY < (topH + r2) * 0.5f + 2f ? 0 : 1;
+        float cx = dragX - grabDX + cardWidth(dragKey) * 0.5f;
+        int index = 0;
+        for (Slot slot : slots) {
+            if (slot.row == row && cardX.get(slot.key + slot.row).get() + slot.w * 0.5f < cx) {
+                index++;
+            }
+        }
+        dropRow = row;
+        dropIndex = index;
+    }
+
+    @Override
+    protected void clickRelease(float lx, float ly) {
+        if (dragKey == null) {
+            return;
+        }
+        String key = dragKey;
+        if (!Float.isNaN(lx)) {
+            List<String> first = new ArrayList<>(top.get());
+            List<String> second = new ArrayList<>(bottom.get());
+            first.remove(key);
+            second.remove(key);
+            if (dropRow >= 0) {
+                List<String> into = dropRow == 0 ? first : second;
+                List<String> shown = dropRow == 0 ? shownRow(0) : shownRow(1);
+                // the drop index counts shown cards; map it onto the stored list, which may hold unavailable ones
+                int at = into.size();
+                if (dropIndex < shown.size()) {
+                    at = Math.max(0, into.indexOf(shown.get(dropIndex)));
+                }
+                into.add(at, key);
+                Anim ax = cardX.computeIfAbsent(key + dropRow, k -> new Anim(Float.NaN, 16f));
+                ax.snap(dragX - grabDX);
+            }
+            top.set(new LinkedHashSet<>(first));
+            bottom.set(new LinkedHashSet<>(second));
+            HudManager.save();
+        }
+        dragKey = null;
+        dropRow = -1;
+    }
+
+    @Override
+    protected boolean overControl(float lx, float ly) {
+        return dragKey != null;
     }
 
     // ------------------------------------------------------------------ render
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
+        placeCards(x);
+        for (Slot slot : slots) {
+            cardX.get(slot.key + slot.row).update(frame.dt, slot.x);
+        }
         float topH = h.get();
         float r = topH * 0.5f;
         float vis = rowPresence.get();
-        Shape shape = Shape.rect(x, y, width, topH, r);
+        float px = pillX(x);
+        Shape shape = Shape.rect(px, y, pillW, topH, r);
         float rowH = ROW_H * vis;
         boolean apart = view() == View.SPLIT;
         float gap = SPLIT_GAP * split.get() * vis;
-        float bw = apart ? rowW.get() : Math.min(rowW.get(), width - FILLET * 2f - 6f);
-        float bx = x + (width - bw) * 0.5f;
+        float bw = rowW.get();
+        float bx = barX(x, bw);
+        float rr = rowH * 0.5f;
         if (apart && vis > 0.01f && bw > 4f) {
             // split view: the row is its own pill under the island
-            Shape rowShape = Shape.rect(bx, y + topH + gap, bw, rowH, rowH * 0.5f);
+            Shape rowShape = Shape.rect(bx, y + topH + gap, bw, rowH, rr);
             int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
             c.shadow(shape, 18f, shadow, true);
             c.shadow(rowShape, 16f, shadow, true);
@@ -266,10 +628,17 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             c.stroke(shape, 1f, Theme.HAIRLINE);
             c.stroke(rowShape, 1f, Theme.HAIRLINE);
         } else if (vis > 0.01f && bw > 4f) {
-            // the readout row hangs under the pill and grows out of it with plain rounded corners
-            float rr = Math.min(ROW_H * 0.5f, rowH * 0.5f + r * 0.5f);
-            shape = Shape.rect(bx, y + r, bw, topH - r + rowH).radii(0f, 0f, rr, rr)
-                    .fillet(x, y, width, topH, r, FILLET * Math.min(1f, vis * 1.5f));
+            float fillet = FILLET * Math.min(1f, vis * 1.5f);
+            if (bw <= pillW) {
+                // the second row hangs under the pill and grows out of it with rounded fillets
+                float rad = Math.min(ROW_H * 0.5f, rr + r * 0.5f);
+                shape = Shape.rect(bx, y + r, bw, topH - r + rowH).radii(0f, 0f, rad, rad)
+                        .fillet(px, y, pillW, topH, r, fillet);
+            } else {
+                // the second row is the wider one: the pill sits on it
+                shape = Shape.rect(px, y, pillW, topH + rr).radii(r, r, 0f, 0f)
+                        .fillet(bx, y + topH, bw, rowH, rr, fillet);
+            }
         }
         if (!apart || vis <= 0.01f || bw <= 4f) {
             frame.panel(c, shape);
@@ -277,7 +646,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
         float in = Easing.outCubic(Easing.clamp01((switchTime - 0.06f) * 5f));
         float out = 1f - Easing.clamp01(switchTime * 6f);
-        c.pushClip(x, y, width, topH);
+        c.pushClip(px, y, pillW, topH);
         if (previous != null && out > 0.001f) {
             c.pushAlpha(out);
             drawContent(c, frame, previous, x, y, -4f * (1f - out));
@@ -288,44 +657,100 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.popAlpha();
         c.popClip();
 
-        if (vis > 0.01f && !rowItems.isEmpty()) {
-            c.pushClip(bx, y + topH + gap, bw, rowH + 1f);
+        if (vis > 0.01f) {
+            float rowTop = y + topH + gap;
+            c.pushClip(Math.min(bx, px), rowTop, Math.max(bw, pillW), rowH + 1f);
             c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-            float rw = readouts.rowWidth(rowItems, DIVIDER);
-            float rowCy = y + topH + gap + ROW_H * 0.5f - 1.5f * (1f - split.get());
-            readouts.drawRow(c, rowItems, x + (width - rw) * 0.5f, rowCy, DIVIDER, frame.dt);
+            float rowCy = rowTop + ROW_H * 0.5f - 1f * (1f - split.get());
+            if (dragKey != null && shownRow(1).isEmpty()) {
+                // an empty second row while dragging: a quiet drop zone
+                c.dashed(Shape.rect(bx + 4f, rowTop + 3f, bw - 8f, ROW_H - 6f, (ROW_H - 6f) * 0.5f), 1f, 6f, time * 10f,
+                        Colors.alpha(Theme.accent, dropRow == 1 ? 0.8f : 0.35f));
+            }
+            drawCards(c, frame, 1, y, rowCy);
             c.popAlpha();
             c.popClip();
+        }
+
+        if (dragKey != null) {
+            drawDragged(c, frame, x, y);
+        }
+    }
+
+    private void drawCards(Canvas c, HudFrame frame, int row, float y, float cy) {
+        Slot last = null;
+        for (Slot slot : slots) {
+            if (slot.row != row) {
+                continue;
+            }
+            float sx = cardX.get(slot.key + slot.row).get();
+            if (last != null) {
+                float lx = cardX.get(last.key + last.row).get() + last.w;
+                float mid = (lx + sx) * 0.5f;
+                if (sx - lx < DIVIDER * 4f) {
+                    c.rect(mid - 0.5f, cy - 4.5f, 1f, 9f, 0.5f, Theme.HAIRLINE);
+                }
+            }
+            drawCard(c, frame, slot.key, sx, cy);
+            last = slot;
+        }
+    }
+
+    private void drawCard(Canvas c, HudFrame frame, String option, float left, float cy) {
+        if (option.equals(LOGO_CARD)) {
+            float ww = wordmarkWidth();
+            // the only gradient of the client: logo and wordmark share one slowly flowing wave
+            c.beginGradientLoop(left, cy - 8f, left + Math.max(ww, 60f) * 1.25f, cy + 8f, Theme.ACCENT_2, phase);
+            c.icon(Icons.LOGO, left + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
+            if (wordmark.enabled()) {
+                c.text(Fonts.BRAND, WORDMARK, left + LOGO_SIZE + LOGO_GAP, cy + 0.5f, WORDMARK_SIZE, Theme.accent);
+            }
+            c.endGradient();
+            return;
+        }
+        Readouts.Item item = items.get(Readouts.keyOf(option));
+        if (item == null) {
+            return;
+        }
+        readouts.drawIcon(c, item, left + Readouts.ICON * 0.5f, cy);
+        readouts.drawValues(c, item, left + Readouts.ICON + Readouts.ICON_GAP, cy, frame.dt);
+    }
+
+    /** The card in the hand: a small raised pill under the cursor, faded when it would be removed. */
+    private void drawDragged(Canvas c, HudFrame frame, float x, float y) {
+        float lift = dragLift.get();
+        float cw = cardWidth(dragKey);
+        float k = 1f + (HOLD_SCALE - 1f) * lift;
+        float left = x + dragX - grabDX;
+        float cy = y + dragY - grabDY;
+        float pw = cw + 16f;
+        float ph = 20f;
+        boolean out = dropRow < 0;
+        c.pushTransform(left + cw * 0.5f, cy, k);
+        c.pushAlpha(out ? 0.55f : 1f);
+        Shape pill = Shape.rect(-pw * 0.5f, -ph * 0.5f, pw, ph, ph * 0.5f);
+        c.shadow(pill, 14f, Colors.alpha(Theme.SHADOW, 0.8f), false);
+        frame.surface(c, pill);
+        c.stroke(pill, 1f, out ? Colors.alpha(CRIMSON, 0.7f) : Colors.alpha(Theme.accent, 0.6f));
+        drawCard(c, frame, dragKey, -cw * 0.5f, 0f);
+        c.popAlpha();
+        c.popTransform();
+        if (out) {
+            c.icon(Icons.CLOSE, left + cw + 14f, cy - 10f, 9f, CRIMSON);
         }
     }
 
     private void drawContent(Canvas c, HudFrame frame, Kind k, float x, float y, float lift) {
         float cy = y + h.get() * 0.5f + lift;
-        float cw = contentWidth(k, frame);
-        float left = x + (width - cw) * 0.5f;
+        float cw = contentWidth(k);
+        float left = pillX(x) + (pillW - cw) * 0.5f;
         switch (k) {
-            case IDLE -> drawIdle(c, frame, x, cy);
+            case IDLE -> drawCards(c, frame, 0, y, cy + 0.5f);
             case TOGGLE -> drawToggle(c, left, cy);
             case WARNING -> drawWarning(c, left, cy);
             case TARGET -> drawTarget(c, frame, left, cy);
+            case BOSS -> drawBoss(c, left, cy, cw);
         }
-    }
-
-    /**
-     * Logo and wordmark, always centered on the pill. The only gradient of the client: both share
-     * one wave between the two logo colors that slowly flows across them.
-     */
-    private float phase;
-
-    private void drawIdle(Canvas c, HudFrame frame, float x, float cy) {
-        float ww = wordmarkWidth();
-        float wx = x + (width - ww) * 0.5f;
-        c.beginGradientLoop(wx, cy - 8f, wx + Math.max(ww, 60f) * 1.25f, cy + 8f, Theme.ACCENT_2, phase);
-        c.icon(Icons.LOGO, wx + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
-        if (wordmark.enabled()) {
-            c.text(Fonts.BRAND, WORDMARK, wx + LOGO_SIZE + LOGO_GAP, cy + 0.5f, WORDMARK_SIZE, Theme.accent);
-        }
-        c.endGradient();
     }
 
     private void drawToggle(Canvas c, float left, float cy) {
@@ -333,44 +758,40 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             return;
         }
         float k = switchKnob.get();
-        float cx = left + 7f + 13f;
+        float cx = left + 6f + 12f;
         Category category = toggleModule.category();
-        c.circle(cx, cy, 13f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
-        c.icon(category.icon(), cx, cy, 12f, Colors.lerp(Theme.TEXT_DIM, Theme.ON_ACCENT, k));
+        c.circle(cx, cy, 12f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
+        c.icon(category.icon(), cx, cy, 11f, Colors.lerp(Theme.TEXT_DIM, Theme.ON_ACCENT, k));
 
-        float tx = left + 7f + 26f + 10f;
-        c.text(Fonts.TEXT_BOLD, toggleModule.name(), tx, cy - 6f, 10.5f, Theme.TEXT);
-        c.text(Fonts.TEXT, toggleOn ? "Включён" : "Выключен", tx, cy + 7f, 8.5f, toggleOn ? Theme.accent : Theme.TEXT_DIM);
+        float tx = left + 6f + 24f + 9f;
+        c.text(Fonts.TEXT_BOLD, toggleModule.name(), tx, cy - 5.5f, 10f, Theme.TEXT);
+        c.text(Fonts.TEXT, toggleOn ? "Включён" : "Выключен", tx, cy + 6.5f, 8.5f, toggleOn ? Theme.accent : Theme.TEXT_DIM);
 
-        float sw = 30f;
+        float sw = 28f;
         float sh = 14f;
-        float sx = left + contentWidth(Kind.TOGGLE, null) - 14f - sw;
+        float sx = left + contentWidth(Kind.TOGGLE) - 13f - sw;
         Switch.draw(c, sx, cy - sh * 0.5f, sw, sh, k, 0f);
     }
 
     private void drawWarning(Canvas c, float left, float cy) {
-        float cx = left + 7f + 13f;
-        c.circle(cx, cy, 13f, Colors.alpha(Theme.WARN, 0.18f));
-        c.icon(warnIcon, cx, cy, 12f, Theme.WARN);
-        float tx = left + 7f + 26f + 10f;
-        c.text(Fonts.TEXT_BOLD, warnTitle, tx, cy - 6f, 10.5f, Theme.TEXT);
-        c.text(Fonts.TEXT, warnDetail, tx, cy + 7f, 8.5f, Theme.TEXT_DIM);
+        float cx = left + 6f + 12f;
+        c.circle(cx, cy, 12f, Colors.alpha(Theme.WARN, 0.18f));
+        c.icon(warnIcon, cx, cy, 11f, Theme.WARN);
+        float tx = left + 6f + 24f + 9f;
+        c.text(Fonts.TEXT_BOLD, warnTitle, tx, cy - 5.5f, 10f, Theme.TEXT);
+        c.text(Fonts.TEXT, warnDetail, tx, cy + 6.5f, 8.5f, Theme.TEXT_DIM);
     }
 
     private void drawTarget(Canvas c, HudFrame frame, float left, float cy) {
-        float cx = left + 7f + 15f;
-        c.circle(cx, cy, 15f, Theme.SURFACE_ACTIVE);
-        if (target instanceof net.minecraft.entity.player.PlayerEntity) {
-            // the face is drawn by the game over this circle, see drawVanilla
-        } else {
-        String initial = targetName.isEmpty() ? "?" : targetName.substring(0, targetName.offsetByCodePoints(0, 1)).toUpperCase(Locale.ROOT);
-        c.textCentered(Fonts.DISPLAY, initial, cx, cy, 12f, Theme.TEXT);
-        }
+        float ps = 30f;
+        float wx = left + 6f;
+        // the portrait (live model or face) is drawn by the game into this well, see drawVanilla
+        c.rect(wx, cy - ps * 0.5f, ps, ps, ps * 0.5f, Theme.WELL);
 
-        float tx = left + 7f + 30f + 10f;
-        c.text(Fonts.TEXT_BOLD, targetName, tx, cy - 6.5f, 10.5f, Theme.TEXT);
-        float barW = Math.max(Fonts.TEXT_BOLD.width(targetName, 10.5f), 92f);
-        float barY = cy + 6f;
+        float tx = left + 6f + 30f + 9f;
+        c.text(Fonts.TEXT_BOLD, targetName, tx, cy - 6f, 10f, Theme.TEXT);
+        float barW = Math.max(Fonts.TEXT_BOLD.width(targetName, 10f), 92f);
+        float barY = cy + 5.5f;
         float ratio = healthBar.get();
         int color = ratio < 0.3f ? Theme.WARN : Theme.accent;
         c.rect(tx, barY, barW, 4f, 2f, Theme.CONTROL);
@@ -380,28 +801,40 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float value = target == null ? 0f : target.getHealth();
         String text = String.format(Locale.ROOT, "%.1f", value);
         float right = tx + barW + 14f + healthWidth() - 13f;
-        health.draw(c, Fonts.TEXT_BOLD, text, right, cy, 10.5f, Theme.TEXT, frame.dt);
-        c.icon(Icons.HEART, right + 8f, cy, 10f, color);
+        health.draw(c, Fonts.TEXT_BOLD, text, right, cy, 10f, Theme.TEXT, frame.dt);
+        c.icon(Icons.HEART, right + 8f, cy, 9.5f, color);
+    }
+
+    /** Boss bar: the name and a smooth bar in the boss color with a trail where health was lost; no numbers. */
+    private void drawBoss(Canvas c, float left, float cy, float cw) {
+        float inner = left + 18f;
+        float right = left + cw - 18f;
+        float extraW = bossExtra > 0 ? Fonts.TEXT_BOLD.width("+" + bossExtra, 8f) + 10f : 0f;
+        float barRight = right - extraW;
+        String name = Fonts.TEXT_BOLD.trim(bossName, 9f, barRight - inner);
+        c.textCentered(Fonts.TEXT_BOLD, name, (inner + barRight) * 0.5f, cy - 5f, 9f, Theme.TEXT);
+        float by = cy + 5f;
+        float bw = barRight - inner;
+        float bh = 4f;
+        c.rect(inner, by - bh * 0.5f, bw, bh, bh * 0.5f, Theme.CONTROL);
+        c.rect(inner, by - bh * 0.5f, Math.max(bh, bw * bossTrail.get()), bh, bh * 0.5f, Colors.alpha(bossColor, 0.35f));
+        float fill = Math.max(bh, bw * bossBar.get());
+        c.shadow(Shape.rect(inner, by - bh * 0.5f, fill, bh, bh * 0.5f), 6f, Colors.alpha(bossColor, 0.45f), false);
+        c.rect(inner, by - bh * 0.5f, fill, bh, bh * 0.5f, bossColor);
+        if (bossExtra > 0) {
+            String more = "+" + bossExtra;
+            c.textRight(Fonts.TEXT_BOLD, more, right, cy, 8f, Theme.TEXT_DIM);
+        }
     }
 
     @Override
-    protected void drawVanilla(net.minecraft.client.gui.DrawContext context, HudFrame frame) {
-        if (kind != Kind.TARGET || switchTime < 0.2f || !(target instanceof net.minecraft.entity.player.PlayerEntity player)) {
+    protected void drawVanilla(DrawContext context, HudFrame frame) {
+        if (kind != Kind.TARGET || switchTime < 0.2f || target == null) {
             return;
         }
-        float left = (width - contentWidth(Kind.TARGET, frame)) * 0.5f;
-        float cx = left + 7f + 15f;
+        float left = (width - pillW) * 0.5f + (pillW - contentWidth(Kind.TARGET)) * 0.5f;
+        float ps = 30f;
         float cy = h.get() * 0.5f;
-        float size = 18f;
-        var skin = frame.client.getNetworkHandler() == null ? null
-                : frame.client.getNetworkHandler().getPlayerListEntry(player.getUuid());
-        var textures = skin != null ? skin.getSkinTextures()
-                : net.minecraft.client.util.DefaultSkinHelper.getSkinTextures(player.getUuid());
-        var m = context.getMatrices();
-        m.pushMatrix();
-        m.translate(cx - size * 0.5f, cy - size * 0.5f);
-        m.scale(size / 16f, size / 16f);
-        net.minecraft.client.gui.PlayerSkinDrawer.draw(context, textures, 0, 0, 16);
-        m.popMatrix();
+        HudManager.TARGET.drawPortrait(context, frame, target, left + 6f, cy - ps * 0.5f, ps);
     }
 }

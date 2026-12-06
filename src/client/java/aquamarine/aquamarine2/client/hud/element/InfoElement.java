@@ -46,6 +46,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private final Anim panelH = new Anim(-1f, 12f);
     private final Anim topW = new Anim(-1f, 12f);
     private final Anim gap = new Anim(0f, 12f);
+    private final Anim topLean = new Anim(0.5f, 10f);
     private List<Readouts.Item> items = List.of();
     private Mode mode = Mode.ROW;
     private int split;
@@ -55,7 +56,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private enum Mode { ROW, TWO_ROWS, COLUMN }
 
     public InfoElement() {
-        super("info", "Информация", Icons.GAUGE, 0f, 0f);
+        super("info", "Info", Icons.GAUGE, 0f, 0f);
         views(true, VIEW_FULL);
         headerSetting(true).visibleWhen(() -> layoutMode.is("Столбцом"));
         labels = add(new BoolSetting("Подписи", true)).visibleWhen(() -> layoutMode.is("Столбцом"));
@@ -76,6 +77,19 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         return !shownItems.get().isEmpty();
     }
 
+    /** Which screen side the block leans to: -1 left, 0 centered, 1 right. */
+    private int side() {
+        float[] b = bounds();
+        float cx = b[0] + b[2] * 0.5f;
+        float sw = lastScreenW;
+        if (cx < sw * 0.4f) {
+            return -1;
+        }
+        return cx > sw * 0.6f ? 1 : 0;
+    }
+
+    private float lastScreenW = 960f;
+
     private float cellWidth(Readouts.Item item) {
         return readouts.itemWidth(item) + CELL_PAD * 2f;
     }
@@ -91,6 +105,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     @Override
     protected void layout(HudFrame frame) {
         dt = frame.dt;
+        lastScreenW = frame.screenW;
         items = readouts.collect(frame, shownItems);
         readouts.update(items, frame.dt);
         mode = switch (layoutMode.get()) {
@@ -125,7 +140,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             }
             default -> {
                 block.rowH = view() == View.FULL ? 16f : 20f;
-                block.update(view(), headerOn(), frame.dt);
+                block.update(view(), headerOn(), side() > 0, frame.dt);
                 labelW = 0f;
                 float valueW = 0f;
                 for (Readouts.Item item : items) {
@@ -161,10 +176,22 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         @Override
         public void content(Canvas c, int index, float x, float right, float cy) {
             Readouts.Item item = items.get(index);
+            if (block.mirrored()) {
+                // on the right side everything leans to the screen edge: values first, labels by the icons
+                if (labels.enabled()) {
+                    c.textRight(Fonts.TEXT, item.label(), right, cy, LABEL, Theme.TEXT_DIM);
+                    readouts.drawValues(c, item, x, cy, dt);
+                } else {
+                    readouts.drawValues(c, item, right - readouts.valuesWidth(item), cy, dt);
+                }
+                return;
+            }
             if (labels.enabled()) {
                 c.text(Fonts.TEXT, item.label(), x, cy, LABEL, Theme.TEXT_DIM);
+                readouts.drawValues(c, item, right - readouts.valuesWidth(item), cy, dt);
+            } else {
+                readouts.drawValues(c, item, x, cy, dt);
             }
-            readouts.drawValues(c, item, right - readouts.valuesWidth(item), cy, dt);
         }
     };
 
@@ -225,7 +252,9 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private void renderTwoRows(Canvas c, HudFrame frame, float x, float y) {
         float g = gap.get();
         float tw = Math.min(topW.get(), width - FILLET * 2f - 4f);
-        float tx = x + (width - tw) * 0.5f;
+        // the shorter top row leans to the screen side the block is on, or stays centered
+        float lean = topLean.update(dt, side() * 0.5f + 0.5f);
+        float tx = x + (width - tw) * lean;
         float r = ROW_H * 0.5f;
         float bottomY = y + ROW_H + g;
         switch (view()) {
@@ -259,8 +288,9 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         c.pushClip(x, y, width, height);
         float firstW = readouts.rowWidth(first, DIVIDER);
         float secondW = readouts.rowWidth(second, DIVIDER);
-        readouts.drawRow(c, first, x + (width - firstW) * 0.5f, y + ROW_H * 0.5f + (view() == View.FULL ? 1f : 0f), DIVIDER, dt);
-        readouts.drawRow(c, second, x + (width - secondW) * 0.5f, bottomY + ROW_H * 0.5f, DIVIDER, dt);
+        readouts.drawRow(c, first, tx + (tw - firstW) * 0.5f, y + ROW_H * 0.5f + (view() == View.FULL ? 1f : 0f), DIVIDER, dt);
+        float sx = x + PAD + Math.max(0f, width - PAD * 2f - secondW) * lean;
+        readouts.drawRow(c, second, sx, bottomY + ROW_H * 0.5f, DIVIDER, dt);
         c.popClip();
     }
 }

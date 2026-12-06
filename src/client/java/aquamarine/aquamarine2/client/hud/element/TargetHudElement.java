@@ -35,7 +35,8 @@ import java.util.Locale;
  * The current opponent: a portrait (the live 3D model, or the face from the skin for players), the
  * name, health with a trailing bar and absorption, and a bottom line with the equipment or the
  * distance and the health difference. Separate by default; it can also live in the island instead.
- * Hits shake the card a little. The portrait is drawn by the game on top of the card.
+ * Hits shake the card a little. The portrait is drawn by the game on top of the card. Shaped like the
+ * island: a pill with the portrait in a round well at its rounded end.
  */
 public final class TargetHudElement extends HudElement {
     public static final String SEPARATE = "Отдельно";
@@ -80,7 +81,7 @@ public final class TargetHudElement extends HudElement {
     private boolean active;
 
     public TargetHudElement() {
-        super("target", "Цель", Icons.TARGET, 0.5f, 0.66f);
+        super("target", "Target", Icons.TARGET, 0.5f, 0.66f);
         views(false, VIEW_FULL);
         framing.visibleWhen(() -> !portrait.is(NONE));
         turn.visibleWhen(() -> portrait.is(MODEL));
@@ -188,7 +189,7 @@ public final class TargetHudElement extends HudElement {
 
         float nameW = Math.min(Fonts.TEXT_BOLD.width(name, NAME), 120f);
         float info = Math.max(112f, nameW + 14f + healthWidth());
-        float tw = infoX() + info + PAD + 2f;
+        float tw = infoX() + info + PAD + 2f + (PAD * 2f + portraitSize()) * 0.18f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
         }
@@ -220,25 +221,25 @@ public final class TargetHudElement extends HudElement {
         float card = portraitCard();
         if (sp < 0.5f) {
             c.pushAlpha(1f - sp * 2f);
-            frame.panel(c, Shape.rect(x, y, width, height, 11f));
+            frame.panel(c, Shape.rect(x, y, width, height, height * 0.5f));
             c.popAlpha();
         }
         if (sp > 0.01f) {
             c.pushAlpha(Easing.clamp01(sp * 1.6f));
             if (hasPortrait()) {
-                frame.panel(c, Shape.rect(x, y, card, height, 11f));
+                frame.panel(c, Shape.rect(x, y, card, height, Math.min(card, height) * 0.5f));
             }
             float ix = hasPortrait() ? x + card + GAP : x;
-            frame.panel(c, Shape.rect(ix, y, x + width - ix, height, 11f));
+            frame.panel(c, Shape.rect(ix, y, x + width - ix, height, height * 0.5f));
             c.popAlpha();
         }
         if (hasPortrait()) {
             float px = x + PAD * (1f - sp) + (card - ps) * 0.5f * sp;
-            c.rect(px, y + PAD, ps, ps, 8f, Theme.WELL);
+            c.rect(px, y + PAD, ps, ps, ps * 0.5f, Theme.WELL);
         }
 
         float ix = x + infoX();
-        float right = x + width - PAD - 3f;
+        float right = x + width - PAD - 3f - height * 0.18f;
         float top = y + PAD;
         float cy = top + 7f;
         String shownName = Fonts.TEXT_BOLD.trim(name, NAME, right - ix - healthWidth() - 8f);
@@ -301,6 +302,15 @@ public final class TargetHudElement extends HudElement {
                 ItemIcons.draw(context, stack, gx, gy, GEAR);
                 gx += GEAR + 3f;
             }
+        }
+    }
+
+    /** The portrait as this block is set up (the face for players or the live model), for the island. */
+    public void drawPortrait(DrawContext context, HudFrame frame, LivingEntity e, float x, float y, float size) {
+        if (portrait.is(FACE) && e instanceof PlayerEntity player) {
+            drawFace(context, player, x, y, size);
+        } else {
+            drawModel(context, frame, e, x, y, size);
         }
     }
 

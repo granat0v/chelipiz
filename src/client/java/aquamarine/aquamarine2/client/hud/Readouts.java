@@ -31,6 +31,15 @@ public final class Readouts {
     public static final List<String> OPTIONS = List.of("FPS", "Пинг", "Скорость", "Координаты", "Координаты Ада",
             "Направление", "Часы", "Сервер");
 
+    private static final java.util.Map<String, String> KEYS = java.util.Map.of("FPS", "fps", "Пинг", "ping",
+            "Скорость", "speed", "Координаты", "xyz", "Координаты Ада", "nether", "Направление", "dir", "Часы", "clock",
+            "Сервер", "server");
+
+    /** Key of the item produced for a selection option, or null. */
+    public static String keyOf(String option) {
+        return KEYS.get(option);
+    }
+
     /** Icon id drawn by hand: three rounded bars of a connection. */
     public static final int ICON_SIGNAL = -1;
 
@@ -41,7 +50,7 @@ public final class Readouts {
     private static final float VALUE_GAP = 4f;
     private static final float UNIT_GAP = 2.5f;
     private static final float SHRINK_DELAY = 1.4f;
-    private static final String[] DIRECTIONS = {"Юг", "Запад", "Север", "Восток"};
+    private static final String[] DIRECTIONS = {"South", "West", "North", "East"};
     private static final String[] AXES = {"+Z", "-X", "-Z", "+X"};
 
     /**
@@ -106,45 +115,45 @@ public final class Readouts {
                 ping = entry == null ? 0 : entry.getLatency();
             }
             int level = ping < 90 ? 3 : ping < 200 ? 2 : 1;
-            items.add(new Item("ping", ICON_SIGNAL, "Пинг", new String[]{String.valueOf(ping)}, "мс", false, level));
+            items.add(new Item("ping", ICON_SIGNAL, "Ping", new String[]{String.valueOf(ping)}, "ms", false, level));
         }
         if (selection.has("Скорость")) {
-            items.add(new Item("speed", Icons.FOOT, "Скорость", new String[]{String.format(Locale.ROOT, "%.1f", speed())},
-                    "б/с", false, 0));
+            items.add(new Item("speed", Icons.FOOT, "Speed", new String[]{String.format(Locale.ROOT, "%.1f", speed())},
+                    "bps", false, 0));
         }
         if (player != null) {
             boolean nether = client.world != null && client.world.getRegistryKey() == World.NETHER;
             if (selection.has("Координаты")) {
-                items.add(coords("xyz", Icons.LOCATION, nether ? "Ад" : "Мир", player.getX(), player.getY(), player.getZ()));
+                items.add(coords("xyz", Icons.LOCATION, nether ? "Nether" : "World", player.getX(), player.getY(), player.getZ()));
             }
             if (selection.has("Координаты Ада") && client.world != null
                     && (nether || client.world.getRegistryKey() == World.OVERWORLD)) {
                 double k = nether ? 8.0 : 0.125;
-                items.add(coords("nether", Icons.FIRE, nether ? "Мир" : "Ад", player.getX() * k, player.getY(), player.getZ() * k));
+                items.add(coords("nether", Icons.FIRE, nether ? "World" : "Nether", player.getX() * k, player.getY(), player.getZ() * k));
             }
             if (selection.has("Направление")) {
                 int q = Math.floorMod(Math.round(player.getYaw() / 90f), 4);
-                items.add(new Item("dir", Icons.COMPASS, "Взгляд", new String[]{DIRECTIONS[q], AXES[q]}, "", true, 0));
+                items.add(new Item("dir", Icons.COMPASS, "Facing", new String[]{DIRECTIONS[q], AXES[q]}, "", true, 0));
             }
         }
         if (selection.has("Часы")) {
             LocalTime now = LocalTime.now();
-            items.add(new Item("clock", Icons.CLOCK, "Время",
+            items.add(new Item("clock", Icons.CLOCK, "Time",
                     new String[]{String.format(Locale.ROOT, "%02d:%02d", now.getHour(), now.getMinute())}, "", false, 0));
         }
         if (selection.has("Сервер")) {
-            items.add(new Item("server", Icons.SERVER, "Сервер", new String[]{serverName(client)}, "", true, 0));
+            items.add(new Item("server", Icons.SERVER, "Server", new String[]{serverName(client)}, "", true, 0));
         }
         return items;
     }
 
     private static String serverName(MinecraftClient client) {
         if (client.isInSingleplayer()) {
-            return "Одиночная игра";
+            return "Singleplayer";
         }
         ServerInfo info = client.getCurrentServerEntry();
         if (info == null) {
-            return "Нет сервера";
+            return "No server";
         }
         String address = info.address;
         if (address.endsWith(":25565")) {

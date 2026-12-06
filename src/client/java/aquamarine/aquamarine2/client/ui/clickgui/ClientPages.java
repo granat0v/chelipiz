@@ -1,6 +1,5 @@
 package aquamarine.aquamarine2.client.ui.clickgui;
 
-import aquamarine.aquamarine2.client.hud.HudEditorScreen;
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.module.ModuleManager;
@@ -15,7 +14,6 @@ import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
-import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 
 import java.util.ArrayList;
@@ -101,25 +99,43 @@ final class ClientPages {
         }
     }
 
-    /** HUD settings, which blocks are shown, and the way into the layout editor. */
+    /**
+     * HUD page: the blocks on the left (a switch each, a click selects), the settings of the selected
+     * block on the right. Placing the blocks happens in the open chat, a hint at the top says how.
+     */
     static final class HudPage extends CardsPage {
-        private static final float ROW = 24f;
-        private final Screen owner;
-        private final Map<HudElement, Anim> rowHover = new HashMap<>();
-        private final Map<HudElement, Anim> rowState = new HashMap<>();
-        private final Anim editorHover = new Anim(0f, 16f);
+        private static final float ROW = 26f;
+        private static final float LIST_W = 196f;
+        private static final float HINT_H = 40f;
+        private final Map<Object, SettingsCard> cardOf = new HashMap<>();
+        private final Map<Object, Anim> rowHover = new HashMap<>();
+        private final Map<Object, Anim> rowState = new HashMap<>();
+        private final Map<Object, Anim> rowSelected = new HashMap<>();
         private final Anim resetHover = new Anim(0f, 16f);
-        private float blocksX;
-        private float blocksY;
-        private float blocksW;
-        private float buttonsY;
+        private final Anim layoutHover = new Anim(0f, 16f);
+        private final Anim selectionY = new Anim(-1f, 16f);
+        /** The selected block, or this page for the HUD-wide settings. */
+        private Object selected = this;
+        private float listX;
+        private float listY;
+        private float listW;
+        private float detailX;
+        private float detailY;
+        private float detailW;
+        private float detailButtonsY;
 
         HudPage(Screen owner) {
-            this.owner = owner;
-            cards.add(new SettingsCard("Отображение", ModuleManager.get(HudModule.class).settings()));
+            cardOf.put(this, new SettingsCard("Общие", ModuleManager.get(HudModule.class).settings()));
             for (HudElement element : HudManager.elements()) {
-                cards.add(new SettingsCard(element.title(), element.settings()));
+                cardOf.put(element, new SettingsCard(element.title(), element.settings()));
             }
+            select(this);
+        }
+
+        private void select(Object key) {
+            selected = key;
+            cards.clear();
+            cards.add(cardOf.get(key));
         }
 
         @Override
@@ -138,49 +154,105 @@ final class ClientPages {
             return Icons.LAYOUT;
         }
 
-        @Override
-        float render(Canvas c, float x, float y, float w, float viewH, float mx, float my, float dt, boolean live) {
-            boolean wide = w >= 470f;
-            float colW = wide ? (w - GAP) * 0.5f : w;
-            float left = column(c, cards, x, y, colW, mx, my, dt);
-            float bx = wide ? x + colW + GAP : x;
-            float by = wide ? y : y + left + GAP;
-            float bh = blocks(c, bx, by, colW, mx, my, dt);
-            return wide ? Math.max(left, bh) : left + GAP + bh;
+        private List<Object> rows() {
+            List<Object> rows = new ArrayList<>();
+            rows.add(this);
+            rows.addAll(HudManager.elements());
+            return rows;
         }
 
-        private float blocks(Canvas c, float x, float y, float w, float mx, float my, float dt) {
-            List<HudElement> elements = HudManager.elements();
-            float h = 30f + elements.size() * ROW + 12f + 26f + 12f;
-            blocksX = x;
-            blocksY = y;
-            blocksW = w;
+        @Override
+        float render(Canvas c, float x, float y, float w, float viewH, float mx, float my, float dt, boolean live) {
+            hint(c, x, y, w);
+            float top = y + HINT_H + GAP;
+            boolean wide = w >= 470f;
+            float lw = wide ? Math.min(LIST_W, w * 0.4f) : w;
+            float lh = list(c, x, top, lw, mx, my, dt);
+            float dx = wide ? x + lw + GAP : x;
+            float dy = wide ? top : top + lh + GAP;
+            float dw = wide ? w - lw - GAP : w;
+            float dh = detail(c, dx, dy, dw, mx, my, dt);
+            return HINT_H + GAP + (wide ? Math.max(lh, dh) : lh + GAP + dh);
+        }
+
+        /** How to place the blocks: in the open chat. */
+        private void hint(Canvas c, float x, float y, float w) {
+            c.rect(x, y, w, HINT_H, Theme.CARD_RADIUS, Colors.alpha(Theme.accent, 0.1f));
+            float cy = y + HINT_H * 0.5f;
+            c.circle(x + 20f, cy, 10f, Colors.alpha(Theme.accent, 0.18f));
+            c.icon(Icons.CHAT, x + 20f, cy, 10f, Theme.accent);
+            c.text(Fonts.TEXT_BOLD, "Блоки расставляются в открытом чате", x + 38f, cy - 6f, Widgets.LABEL, Theme.TEXT);
+            c.text(Fonts.TEXT, "ЛКМ — перетащить или сменить вид  ·  ПКМ — настройки блока  ·  уголок — размер",
+                    x + 38f, cy + 6f, Widgets.SMALL, Theme.TEXT_DIM);
+        }
+
+        private float list(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+            List<Object> rows = rows();
+            float h = 8f + rows.size() * ROW + 4f + 8f + 26f + 10f;
+            listX = x;
+            listY = y;
+            listW = w;
             c.rect(x, y, w, h, Theme.CARD_RADIUS, Theme.SURFACE);
-            c.text(Fonts.TEXT_BOLD, "Блоки", x + 12f, y + 16f, Widgets.NAME, Theme.TEXT);
-            float ry = y + 30f;
-            for (HudElement element : elements) {
+            float ry = y + 8f;
+            int index = rows.indexOf(selected);
+            float selTarget = y + 8f + index * ROW + (index > 0 ? 4f : 0f);
+            if (selectionY.get() < 0f) {
+                selectionY.snap(selTarget);
+            }
+            float sy = selectionY.update(dt, selTarget);
+            c.rect(x + 4f, sy, w - 8f, ROW, 7f, Colors.alpha(Theme.accent, 0.14f));
+            c.rect(x + 4f, sy + 7f, 2.5f, ROW - 14f, 1.25f, Theme.accent);
+            for (int i = 0; i < rows.size(); i++) {
+                Object key = rows.get(i);
+                if (i == 1) {
+                    c.rect(x + 12f, ry + 1.5f, w - 24f, 1f, 0f, Theme.HAIRLINE);
+                    ry += 4f;
+                }
                 boolean over = Widgets.inside(mx, my, x + 4f, ry, w - 8f, ROW);
-                float hv = rowHover.computeIfAbsent(element, e -> new Anim(0f, 16f)).update(dt, over ? 1f : 0f);
-                float on = rowState.computeIfAbsent(element, e -> new Anim(e.visible() ? 1f : 0f, 14f))
-                        .update(dt, element.visible() ? 1f : 0f);
-                if (hv > 0.01f) {
-                    c.rect(x + 4f, ry, w - 8f, ROW, 6f, Colors.alpha(Theme.SURFACE_HOVER, hv));
+                float hv = rowHover.computeIfAbsent(key, e -> new Anim(0f, 16f)).update(dt, over ? 1f : 0f);
+                float sel = rowSelected.computeIfAbsent(key, e -> new Anim(0f, 14f)).update(dt, key == selected ? 1f : 0f);
+                if (hv > 0.01f && key != selected) {
+                    c.rect(x + 4f, ry, w - 8f, ROW, 7f, Colors.alpha(Theme.SURFACE_HOVER, hv));
                 }
                 float cy = ry + ROW * 0.5f;
-                c.icon(element.icon(), x + 20f, cy, 11f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, on));
-                c.text(Fonts.TEXT, element.title(), x + 34f, cy, Widgets.LABEL, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, on));
-                Widgets.drawSwitch(c, x + w - 12f - Widgets.SWITCH_W, cy - Widgets.SWITCH_H * 0.5f, on, hv);
+                if (key instanceof HudElement element) {
+                    float on = rowState.computeIfAbsent(key, e -> new Anim(element.visible() ? 1f : 0f, 14f))
+                            .update(dt, element.visible() ? 1f : 0f);
+                    int iconColor = Colors.lerp(Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, on), Theme.accent, sel);
+                    c.icon(element.icon(), x + 20f, cy, 11f, iconColor);
+                    c.text(Fonts.TEXT, element.title(), x + 34f, cy, Widgets.LABEL, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, sel)));
+                    Widgets.drawSwitch(c, x + w - 10f - Widgets.SWITCH_W, cy - Widgets.SWITCH_H * 0.5f, on,
+                            Widgets.inside(mx, my, x + w - 14f - Widgets.SWITCH_W, ry, Widgets.SWITCH_W + 10f, ROW) ? 1f : 0f);
+                } else {
+                    c.icon(Icons.SETTINGS, x + 20f, cy, 11f, Colors.lerp(Theme.TEXT_DIM, Theme.accent, sel));
+                    c.text(Fonts.TEXT_BOLD, "Общие", x + 34f, cy, Widgets.LABEL, Theme.TEXT);
+                }
                 ry += ROW;
             }
-            buttonsY = ry + 12f;
-            String edit = "Расставить блоки";
-            String reset = "Сбросить";
-            float ew = Widgets.buttonWidth(edit);
-            float rw = Widgets.buttonWidth(reset);
-            float eh = editorHover.update(dt, Widgets.inside(mx, my, x + 12f, buttonsY, ew, 26f) ? 1f : 0f);
-            float rh = resetHover.update(dt, Widgets.inside(mx, my, x + 12f + ew + 6f, buttonsY, rw, 26f) ? 1f : 0f);
-            Widgets.button(c, edit, x + 12f, buttonsY, ew, 26f, true, eh);
-            Widgets.button(c, reset, x + 12f + ew + 6f, buttonsY, rw, 26f, false, rh);
+            float by = ry + 8f;
+            String reset = "Вернуть расположение";
+            float rw = w - 16f;
+            float lh = layoutHover.update(dt, Widgets.inside(mx, my, x + 8f, by, rw, 26f) ? 1f : 0f);
+            Widgets.button(c, reset, x + 8f, by, rw, 26f, false, lh);
+            return h;
+        }
+
+        private float detail(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+            detailX = x;
+            detailY = y;
+            detailW = w;
+            SettingsCard card = cardOf.get(selected);
+            float h = card.layout(w, dt);
+            card.render(c, x, y, w, mx, my, dt);
+            detailButtonsY = -1f;
+            if (selected instanceof HudElement) {
+                detailButtonsY = y + h + GAP;
+                String reset = "Сбросить настройки блока";
+                float bw = Widgets.buttonWidth(reset);
+                float rh = resetHover.update(dt, Widgets.inside(mx, my, x, detailButtonsY, bw, 26f) ? 1f : 0f);
+                Widgets.button(c, reset, x, detailButtonsY, bw, 26f, false, rh);
+                h += GAP + 26f;
+            }
             return h;
         }
 
@@ -192,23 +264,33 @@ final class ClientPages {
             if (button != 0) {
                 return false;
             }
-            float ry = blocksY + 30f;
-            for (HudElement element : HudManager.elements()) {
-                if (Widgets.inside(mx, my, blocksX + 4f, ry, blocksW - 8f, ROW)) {
-                    element.setVisible(!element.visible());
-                    HudManager.save();
+            float ry = listY + 8f;
+            List<Object> rows = rows();
+            for (int i = 0; i < rows.size(); i++) {
+                Object key = rows.get(i);
+                if (i == 1) {
+                    ry += 4f;
+                }
+                if (Widgets.inside(mx, my, listX + 4f, ry, listW - 8f, ROW)) {
+                    boolean onSwitch = mx >= listX + listW - 14f - Widgets.SWITCH_W;
+                    if (key instanceof HudElement element && (onSwitch || key == selected)) {
+                        element.setVisible(!element.visible());
+                        HudManager.save();
+                    } else {
+                        select(key);
+                    }
                     return true;
                 }
                 ry += ROW;
             }
-            float ew = Widgets.buttonWidth("Расставить блоки");
-            if (Widgets.inside(mx, my, blocksX + 12f, buttonsY, ew, 26f)) {
-                MinecraftClient client = MinecraftClient.getInstance();
-                client.setScreen(new HudEditorScreen(owner));
+            if (Widgets.inside(mx, my, listX + 8f, ry + 8f, listW - 16f, 26f)) {
+                HudManager.resetLayout();
+                HudManager.save();
                 return true;
             }
-            if (Widgets.inside(mx, my, blocksX + 12f + ew + 6f, buttonsY, Widgets.buttonWidth("Сбросить"), 26f)) {
-                HudManager.resetLayout();
+            if (selected instanceof HudElement element && detailButtonsY >= 0f
+                    && Widgets.inside(mx, my, detailX, detailButtonsY, Widgets.buttonWidth("Сбросить настройки блока"), 26f)) {
+                element.resetSettings();
                 HudManager.save();
                 return true;
             }
@@ -217,7 +299,8 @@ final class ClientPages {
 
         @Override
         boolean wantsPointer(float mx, float my) {
-            return Widgets.inside(mx, my, blocksX, blocksY + 30f, blocksW, buttonsY + 26f - blocksY - 30f);
+            return Widgets.inside(mx, my, listX, listY, listW, 8f + (HudManager.elements().size() + 1) * ROW + 4f + 8f + 26f)
+                    || detailButtonsY >= 0f && Widgets.inside(mx, my, detailX, detailButtonsY, detailW, 26f);
         }
     }
 

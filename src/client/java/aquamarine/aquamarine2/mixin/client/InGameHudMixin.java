@@ -27,6 +27,40 @@ public abstract class InGameHudMixin {
         HudManager.update(net.minecraft.client.MinecraftClient.getInstance(), context);
     }
 
+    /**
+     * The vanilla vignette sits on top of everything the GUI pass draws, our blocks included (they are
+     * drawn before it). While the HUD is on it is skipped here and drawn by us under the blocks, with
+     * the same strength. The red world border warning (a tinted multiply) stays vanilla.
+     */
+    @Inject(method = "renderVignetteOverlay(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/entity/Entity;)V",
+            at = @At("HEAD"), cancellable = true)
+    private void aquamarine$vignette(DrawContext context, net.minecraft.entity.Entity camera, CallbackInfo ci) {
+        net.minecraft.client.MinecraftClient client = net.minecraft.client.MinecraftClient.getInstance();
+        if (!HudManager.shouldRender(client) || client.world == null) {
+            return;
+        }
+        if (camera != null) {
+            net.minecraft.world.border.WorldBorder border = client.world.getWorldBorder();
+            double distance = border.getDistanceInsideBorder(camera);
+            double moving = Math.min(border.getShrinkingSpeed() * border.getWarningTime(),
+                    Math.abs(border.getSizeLerpTarget() - border.getSize()));
+            if (distance < Math.max(border.getWarningBlocks(), moving)) {
+                return;
+            }
+        }
+        float darkness = Math.max(0f, Math.min(1f, ((InGameHud) (Object) this).vignetteDarkness));
+        aquamarine.aquamarine2.client.render.AquaRenderer.queueVignette(darkness);
+        ci.cancel();
+    }
+
+    /** Boss bars move into the island. */
+    @Inject(method = "renderBossBarHud", at = @At("HEAD"), cancellable = true)
+    private void aquamarine$bossBars(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        if (HudManager.replacesBossBars()) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "renderHotbar", at = @At("HEAD"), cancellable = true)
     private void aquamarine$hideHotbar(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         if (HudManager.replacesHotbar()) {

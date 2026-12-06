@@ -44,8 +44,7 @@ public final class HudEvents {
             HudManager.ISLAND.showToggle(module, enabled);
         }
         if (notify) {
-            HudManager.NOTIFICATIONS.push(module.category().icon(), module.name(),
-                    enabled ? "Модуль включён" : "Модуль выключен", enabled ? Theme.accent : Theme.TEXT_DIM);
+            HudManager.NOTIFICATIONS.pushToggle(module.category().icon(), module.name(), enabled);
         }
     }
 

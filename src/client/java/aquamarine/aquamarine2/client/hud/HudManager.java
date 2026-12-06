@@ -8,6 +8,7 @@ import aquamarine.aquamarine2.client.hud.element.HotbarElement;
 import aquamarine.aquamarine2.client.hud.element.TargetHudElement;
 import aquamarine.aquamarine2.client.hud.element.InfoElement;
 import aquamarine.aquamarine2.client.hud.element.IslandElement;
+import aquamarine.aquamarine2.client.hud.element.KeyBindsElement;
 import aquamarine.aquamarine2.client.hud.element.MediaPlayerElement;
 import aquamarine.aquamarine2.client.hud.element.ModuleListElement;
 import aquamarine.aquamarine2.client.hud.element.NotificationsElement;
@@ -52,9 +53,10 @@ public final class HudManager {
     public static final CooldownsElement COOLDOWNS = new CooldownsElement();
     public static final ArmorElement ARMOR = new ArmorElement();
     public static final MediaPlayerElement MEDIA = new MediaPlayerElement();
+    public static final KeyBindsElement KEYBINDS = new KeyBindsElement();
 
     private static final List<HudElement> ELEMENTS = List.of(CHAT, HOTBAR, ISLAND, MODULES, EFFECTS, SCOREBOARD, INFO,
-            TARGET, COOLDOWNS, ARMOR, MEDIA, NOTIFICATIONS);
+            TARGET, COOLDOWNS, ARMOR, MEDIA, KEYBINDS, NOTIFICATIONS);
 
     /** Top edge and width of our hotbar in GUI-scaled units, or -1 while it is not drawn. */
     private static float hotbarTop = -1f;
@@ -86,6 +88,11 @@ public final class HudManager {
         return isActive() && HOTBAR.visible();
     }
 
+    /** The island shows the boss bars instead of the vanilla ones. */
+    public static boolean replacesBossBars() {
+        return isActive() && ISLAND.visible() && ISLAND.showsBossBars();
+    }
+
     /** Our chat replaces the vanilla chat lines while the HUD and the block are on. */
     public static boolean replacesChat() {
         return isActive() && CHAT.visible();
@@ -115,14 +122,12 @@ public final class HudManager {
         return ModuleManager.get(HudModule.class).isEnabled();
     }
 
-    /** Whether the in-game HUD should be drawn this frame (no vanilla screen covers the world). */
+    /**
+     * Whether the in-game HUD should be drawn this frame: like the vanilla HUD it stays under every
+     * screen (the pause menu, inventories), which dim and blur it the same way.
+     */
     public static boolean shouldRender(MinecraftClient client) {
-        if (client.player == null || client.world == null || client.options.hudHidden || !isActive()) {
-            return false;
-        }
-        return client.currentScreen == null || client.currentScreen instanceof ChatScreen
-                || client.currentScreen instanceof aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen
-                || client.currentScreen instanceof HudEditorScreen;
+        return client.player != null && client.world != null && !client.options.hudHidden && isActive();
     }
 
     private static boolean updated;
@@ -138,6 +143,7 @@ public final class HudManager {
      * vanilla pieces (items, faces, models) on top of where their panels will be drawn.
      */
     public static void update(MinecraftClient client, DrawContext context) {
+        overPending = false;
         if (!shouldRender(client)) {
             return;
         }
@@ -146,7 +152,8 @@ public final class HudManager {
         lastUpdate = now;
         float scale = AquaRenderer.scaleNow();
         Window window = client.getWindow();
-        boolean editor = client.currentScreen instanceof HudEditorScreen;
+        // the layout editor lives in the open chat: blocks with nothing to show draw a sample there
+        boolean editor = client.currentScreen instanceof ChatScreen && HudEditor.chatEnabled();
         FRAME.client = client;
         FRAME.player = client.player;
         FRAME.settings = ModuleManager.get(HudModule.class);
@@ -170,7 +177,7 @@ public final class HudManager {
         for (HudElement element : ELEMENTS) {
             prepare(element, FRAME);
             boolean show = element.visible() && element.hasContent(FRAME);
-            element.presence.update(dt, editor ? (element.visible() ? 1f : 0.32f) : show ? 1f : 0f);
+            element.presence.update(dt, show ? 1f : 0f);
             place(element, FRAME, element == dragged ? List.of() : element == CHAT ? inputOnly : areas);
         }
 
@@ -186,6 +193,7 @@ public final class HudManager {
             }
         }
         updated = true;
+        overPending = true;
     }
 
     /** Whether {@link #update} ran this frame, so there is a HUD to draw. */
@@ -201,6 +209,26 @@ public final class HudManager {
             if (p > 0.004f) {
                 c.pushAlpha(p);
                 element.draw(c, FRAME);
+                c.popAlpha();
+            }
+        }
+    }
+
+    private static boolean overPending;
+
+    /** Whether blocks have pieces to draw over the vanilla items this frame (no screen but the chat covers them). */
+    public static boolean hasOver(MinecraftClient client) {
+        return overPending && (client.currentScreen == null || client.currentScreen instanceof ChatScreen);
+    }
+
+    /** Draws what goes over the vanilla items; called after the GUI pass. */
+    public static void renderOver(Canvas c) {
+        overPending = false;
+        for (HudElement element : ELEMENTS) {
+            float p = element.presence.get();
+            if (p > 0.004f && element.visible()) {
+                c.pushAlpha(p);
+                element.drawOver(c, FRAME);
                 c.popAlpha();
             }
         }

@@ -58,7 +58,7 @@ public final class ArmorElement extends HudElement {
     }
 
     public ArmorElement() {
-        super("armor", "Броня", Icons.ARMOR, 0.74f, 1f);
+        super("armor", "Armor", Icons.ARMOR, 0.74f, 1f);
         views(true, VIEW_FULL);
         headerSetting(true).visibleWhen(this::columnMode);
         names.visibleWhen(this::columnMode);
@@ -169,7 +169,7 @@ public final class ArmorElement extends HudElement {
         boolean col = columnMode();
         column.update(frame.dt, col ? 1f : 0f);
         split.update(frame.dt, view() == View.FULL ? 0f : 1f);
-        block.update(view(), headerOn(), frame.dt);
+        block.update(view(), headerOn(), alignRight(), frame.dt);
         float tw;
         float th;
         if (col) {
@@ -211,17 +211,29 @@ public final class ArmorElement extends HudElement {
         @Override
         public void content(Canvas c, int index, float x, float right, float cy) {
             Piece p = pieces.get(index);
+            boolean m = block.mirrored();
             if (names.enabled()) {
-                c.text(Fonts.TEXT, p.stack.getName().getString(), x, cy, 9f, Theme.TEXT);
+                String name = p.stack.getName().getString();
+                if (m) {
+                    c.textRight(Fonts.TEXT, name, right, cy, 9f, Theme.TEXT);
+                } else {
+                    c.text(Fonts.TEXT, name, x, cy, 9f, Theme.TEXT);
+                }
             }
             String v = value(p);
             if (!v.isEmpty()) {
-                c.textRight(Fonts.TEXT_BOLD, v, right, cy, 9f, color(p));
+                if (m) {
+                    c.text(Fonts.TEXT_BOLD, v, x, cy, 9f, color(p));
+                } else {
+                    c.textRight(Fonts.TEXT_BOLD, v, right, cy, 9f, color(p));
+                }
             }
             if (durability.is("Полоской") && p.share >= 0f) {
-                float bx = names.enabled() ? right - 40f : x;
-                c.rect(bx, cy - 1f, right - bx, 2f, 1f, Theme.HAIRLINE);
-                c.rect(bx, cy - 1f, (right - bx) * p.share, 2f, 1f, wearColor.enabled() ? color(p) : Theme.accent);
+                float bx = names.enabled() ? (m ? x : right - 40f) : x;
+                float bw = names.enabled() ? 40f : right - x;
+                c.rect(bx, cy - 1f, bw, 2f, 1f, Theme.HAIRLINE);
+                c.rect(m && names.enabled() ? bx + bw * (1f - p.share) : bx, cy - 1f, bw * p.share, 2f, 1f,
+                        wearColor.enabled() ? color(p) : Theme.accent);
             }
         }
     };
@@ -276,7 +288,7 @@ public final class ArmorElement extends HudElement {
     @Override
     protected void drawVanilla(DrawContext context, HudFrame frame) {
         if (columnMode()) {
-            float cx = block.iconCx(0f);
+            float cx = block.iconCx(0f, width);
             for (int i = 0; i < pieces.size(); i++) {
                 float cy = block.rowCy(0f, i);
                 if (!pieces.get(i).stack.isEmpty() && cy + 6f <= height) {

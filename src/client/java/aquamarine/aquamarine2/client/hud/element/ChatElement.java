@@ -105,13 +105,27 @@ public final class ChatElement extends HudElement {
     private boolean primed;
 
     public ChatElement() {
-        super("chat", "Чат", Icons.CHAT, 0f, 1f);
+        super("chat", "Chat", Icons.CHAT, 0f, 1f);
         views(false, VIEW_FULL);
     }
 
+    /** The chat can be dragged around from the open chat; a plain click is left to the messages. */
     @Override
-    protected boolean editableInChat() {
+    protected boolean cycleOnClick() {
         return false;
+    }
+
+    /** Only the messages take the mouse, the empty room above them stays the world's. */
+    @Override
+    protected boolean hit(float lx, float ly) {
+        return ly >= height - contentH - 8f;
+    }
+
+    /** Links keep the pointing hand and the outline away. */
+    @Override
+    protected boolean overControl(float lx, float ly) {
+        Style style = styleAt(screenX(lx), screenY(ly));
+        return style != null && style.getClickEvent() != null;
     }
 
     private float size() {

@@ -57,7 +57,7 @@ public final class CooldownsElement extends HudElement {
     }
 
     public CooldownsElement() {
-        super("cooldowns", "Перезарядка", Icons.TIMER, 0.5f, 0.8f);
+        super("cooldowns", "Cooldowns", Icons.TIMER, 0.5f, 0.8f);
         views(true, VIEW_FULL);
         headerSetting(true);
     }
@@ -174,7 +174,7 @@ public final class CooldownsElement extends HudElement {
     protected void layout(HudFrame frame) {
         dt = frame.dt;
         collect(frame);
-        block.update(view(), headerOn(), frame.dt);
+        block.update(view(), headerOn(), alignRight(), frame.dt);
         float nameW = 0f;
         float timeW = 0f;
         for (Row row : rows) {
@@ -212,12 +212,18 @@ public final class CooldownsElement extends HudElement {
         @Override
         public void content(Canvas c, int index, float x, float right, float cy) {
             Row row = rows.get(index);
+            boolean m = block.mirrored();
             if (names.enabled()) {
-                c.text(Fonts.TEXT, row.name, x, cy, NAME, Theme.TEXT);
+                if (m) {
+                    c.textRight(Fonts.TEXT, row.name, right, cy, NAME, Theme.TEXT);
+                } else {
+                    c.text(Fonts.TEXT, row.name, x, cy, NAME, Theme.TEXT);
+                }
             }
             boolean ending = row.left < 1f;
+            float timeRight = m && names.enabled() ? x + timeWidth(time(row)) : right;
             timers.computeIfAbsent(row.key, k -> new Odometer())
-                    .draw(c, Fonts.TEXT_BOLD, time(row), right, cy, TIME, ending ? Theme.accent : Theme.TEXT_DIM, dt);
+                    .draw(c, Fonts.TEXT_BOLD, time(row), timeRight, cy, TIME, ending ? Theme.accent : Theme.TEXT_DIM, dt);
             if (bar.enabled()) {
                 float by = cy + 7f;
                 c.rect(x, by, right - x, 1.5f, 0.75f, Theme.HAIRLINE);
@@ -239,7 +245,7 @@ public final class CooldownsElement extends HudElement {
 
     @Override
     protected void drawVanilla(DrawContext context, HudFrame frame) {
-        float cx = block.iconCx(0f);
+        float cx = block.iconCx(0f, width);
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
             float cy = block.rowCy(0f, i);

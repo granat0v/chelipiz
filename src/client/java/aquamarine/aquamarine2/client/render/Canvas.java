@@ -39,6 +39,9 @@ public final class Canvas {
     public static final int KIND_SPRITE = 11;
     public static final int KIND_DASHED = 12;
     public static final int KIND_ARTWORK = 13;
+    public static final int KIND_VIGNETTE = 14;
+    public static final int KIND_WAVE = 15;
+    public static final int KIND_HAZE = 16;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -250,6 +253,24 @@ public final class Canvas {
     /** The current cover art ({@link aquamarine.aquamarine2.client.media.MediaArtwork}) filling the shape; argb tints it. */
     public void artwork(Shape shape, int argb) {
         shape(shape, KIND_ARTWORK, argb, 0f, 0f, 0f, 0f, true);
+    }
+
+    /** The vanilla vignette over the box (the whole screen); the alpha of argb is its strength. */
+    public void vignette(float x, float y, float w, float h, int argb) {
+        shape(Shape.rect(x, y, w, h, 0f), KIND_VIGNETTE, argb, 0f, 0f, 0f, 0f, true);
+    }
+
+    /**
+     * Sine wave through the box: the amplitude fills the box height and eases out at both ends, so
+     * it starts and ends level. {@code phase} shifts it along, logical units.
+     */
+    public void wave(float x, float y, float w, float h, float lineWidth, float wavelength, float phase, int argb) {
+        shape(Shape.rect(x, y, w, h, 0f), KIND_WAVE, argb, lineWidth * s, 0f, phase * s, wavelength * s, true);
+    }
+
+    /** Shape filled with slowly drifting haze between two colors; {@code time} drives the drift. */
+    public void haze(Shape shape, int argb, int second, float time) {
+        shape(shape, KIND_HAZE, argb, 0f, 0f, time, (float) (second & 0xFFFFFF), true);
     }
 
     /** Right triangle filling the bottom-right half of the box, with rounded corners. */

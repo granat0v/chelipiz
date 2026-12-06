@@ -14,6 +14,7 @@ import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
+import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
@@ -38,6 +39,8 @@ public final class ModuleListElement extends HudElement {
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
     private final List<Entry> order = new ArrayList<>();
     private final Anim boxW = new Anim(80f, 14f);
+    private final Anim neck = new Anim(6f, 11f);
+    private final Anim edgeAlpha = new Anim(0f, 11f);
     private final Anim gap = new Anim(0f, 12f);
     private static final float NECK = 9f;
 
@@ -58,7 +61,7 @@ public final class ModuleListElement extends HudElement {
     }
 
     public ModuleListElement() {
-        super("modules", "Список модулей", Icons.LAYERS, 1f, 0f);
+        super("modules", "ArrayList", Icons.LAYERS, 1f, 0f);
         views(true, VIEW_FULL);
     }
 
@@ -110,6 +113,12 @@ public final class ModuleListElement extends HudElement {
         } else {
             order.sort((a, b) -> Float.compare(b.fullWidth(), a.fullWidth()));
         }
+        neck.update(dt, switch (view()) {
+            case FULL -> 6f;
+            case SEMI -> NECK;
+            case SPLIT -> 0f;
+        });
+        edgeAlpha.update(dt, view() == View.SPLIT ? 1f : 0f);
         float g = gap.update(dt, switch (view()) {
             case FULL -> 0f;
             case SEMI -> 2f;
@@ -152,15 +161,16 @@ public final class ModuleListElement extends HudElement {
             float rx = right ? x + width - w : x;
             float ry = bottom ? y + height - entry.offset.get() - h : y + entry.offset.get();
             Shape shape = Shape.rect(rx, ry, w, h, Math.min(5f, h * 0.5f));
-            if (hasPrev && view() == View.FULL) {
-                shape.merge(prevX, prevY, prevW, prevH, Math.min(5f, prevH * 0.5f), 6f);
-            } else if (hasPrev && view() == View.SEMI) {
-                // semi-split: rows stay apart but hang together by narrow rounded necks
-                shape.fillet(prevX, prevY, prevW, prevH, Math.min(5f, prevH * 0.5f), NECK);
+            // whole: rows flow into each other; semi-split: narrow rounded necks; split: apart. The neck
+            // width and the edge are animated, so a view change is one smooth motion
+            float nk = neck.get();
+            if (hasPrev && nk > 0.05f) {
+                shape.fillet(prevX, prevY, prevW, prevH, Math.min(5f, prevH * 0.5f), nk);
             }
             frame.surface(c, shape);
-            if (view() == View.SPLIT) {
-                c.stroke(shape, 1f, Theme.HAIRLINE);
+            float edge = edgeAlpha.get();
+            if (edge > 0.01f) {
+                c.stroke(shape, 1f, Colors.alpha(Theme.HAIRLINE, edge));
             }
             prevX = rx;
             prevY = ry;

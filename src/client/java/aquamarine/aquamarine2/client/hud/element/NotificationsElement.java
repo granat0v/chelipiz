@@ -9,6 +9,7 @@ import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Colors;
+import aquamarine.aquamarine2.client.ui.Switch;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
@@ -18,11 +19,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Stack of short messages. Cards slide in from the nearest screen edge, the stack reflows on springs
- * when a card leaves, and a hairline at the bottom of each card shows the time it has left.
+ * Stack of short messages in the island's look: pills with a round icon, a title and a line of text;
+ * module toggles get the island's switch. Cards slide in from the nearest screen edge and lean to it
+ * (mirrored on the right, centered in the middle), the stack reflows on springs when a card leaves,
+ * and a thin line along the bottom shows the time a card has left.
  */
 public final class NotificationsElement extends HudElement {
     private static final float CARD_H = 34f;
+    private static final float R = CARD_H * 0.5f;
     private static final float GAP = 6f;
     private static final float MIN_W = 150f;
     private static final int MAX = 4;
@@ -34,7 +38,20 @@ public final class NotificationsElement extends HudElement {
     private final BoolSetting timeLine = add(new BoolSetting("Полоска времени", true));
 
     public NotificationsElement() {
-        super("notifications", "Уведомления", Icons.BELL, 1f, 0.82f);
+        super("notifications", "Notifications", Icons.BELL, 1f, 0.82f);
+    }
+
+    /** A module toggle: the card carries a switch that flips as it arrives. */
+    public void pushToggle(int icon, String title, boolean on) {
+        push(icon, title, on ? "Включён" : "Выключен", on ? Theme.accent : Theme.TEXT_DIM);
+        for (Note note : notes) {
+            if (!note.leaving && note.title.equals(title)) {
+                if (note.toggle == null) {
+                    note.knob.snap(on ? 0f : 1f);
+                }
+                note.toggle = on;
+            }
+        }
     }
 
     public void push(int icon, String title, String text, int color) {
@@ -45,6 +62,7 @@ public final class NotificationsElement extends HudElement {
                 note.color = color;
                 note.icon = icon;
                 note.age = 0f;
+                note.toggle = null;
                 return;
             }
         }
@@ -75,6 +93,7 @@ public final class NotificationsElement extends HudElement {
                 note.leaving = true;
             }
             float slide = note.slide.update(dt, note.leaving ? 0f : 1f);
+            note.knob.update(dt, Boolean.TRUE.equals(note.toggle) ? 1f : 0f);
             if (note.leaving && slide < 0.01f) {
                 notes.remove(i);
             }
@@ -97,7 +116,8 @@ public final class NotificationsElement extends HudElement {
     }
 
     private float cardWidth(Note note) {
-        return 10f + 22f + 10f + Math.max(Fonts.TEXT_BOLD.width(note.title, 9.5f), Fonts.TEXT.width(note.text, 8.5f)) + 14f;
+        float text = Math.max(Fonts.TEXT_BOLD.width(note.title, 9.5f), Fonts.TEXT.width(note.text, 8.5f));
+        return 6f + 22f + 9f + text + (note.toggle != null ? 12f + 26f : 0f) + 15f;
     }
 
     @Override
@@ -106,37 +126,75 @@ public final class NotificationsElement extends HudElement {
             if (frame.editing) {
                 Note sample = new Note(Icons.BELL, "Уведомления", "Здесь появятся события", Theme.accent);
                 sample.age = duration.get().floatValue() * 0.35f;
-                drawCard(c, frame, sample, x + width - cardWidth(sample), y, 1f);
+                drawCard(c, frame, sample, x + width - cardWidth(sample), y, 1f, side(frame) == 1);
             }
             return;
         }
-        boolean right = alignRight();
+        int side = side(frame);
         boolean bottom = alignBottom();
         for (Note note : notes) {
             float e = note.slide.get();
             float cw = cardWidth(note);
             float slideOut = (1f - Easing.outCubic(e)) * (cw * 0.6f);
-            float cx = right ? x + width - cw + slideOut : x - slideOut;
+            float cx = switch (side) {
+                case 1 -> x + width - cw + slideOut;
+                case -1 -> x - slideOut;
+                default -> x + (width - cw) * 0.5f;
+            };
             float cy = bottom ? y + height - CARD_H - note.offset.get() : y + note.offset.get();
-            drawCard(c, frame, note, cx, cy, e);
+            if (side == 0) {
+                cy += (bottom ? 1f : -1f) * (1f - Easing.outCubic(e)) * 10f;
+            }
+            drawCard(c, frame, note, cx, cy, e, side == 1);
         }
     }
 
-    private void drawCard(Canvas c, HudFrame frame, Note note, float x, float y, float alpha) {
+    /** -1 left, 0 centered, 1 right. */
+    private int side(HudFrame frame) {
+        float[] b = bounds();
+        float cx = b[0] + b[2] * 0.5f;
+        return cx < frame.screenW * 0.4f ? -1 : cx > frame.screenW * 0.6f ? 1 : 0;
+    }
+
+    private void drawCard(Canvas c, HudFrame frame, Note note, float x, float y, float alpha, boolean mirror) {
         float cw = cardWidth(note);
         c.pushAlpha(Easing.clamp01(alpha * 1.4f));
-        frame.panel(c, Shape.rect(x, y, cw, CARD_H, 11f));
-        float icx = x + 10f + 11f;
+        Shape pill = Shape.rect(x, y, cw, CARD_H, R);
+        frame.panel(c, pill);
         float cy = y + CARD_H * 0.5f;
-        c.circle(icx, cy, 11f, Colors.alpha(note.color, 0.16f));
-        c.icon(note.icon, icx, cy, 11f, note.color);
-        float tx = x + 10f + 22f + 10f;
-        c.text(Fonts.TEXT_BOLD, note.title, tx, cy - 5.5f, 9.5f, Theme.TEXT);
-        c.text(Fonts.TEXT, note.text, tx, cy + 6f, 8.5f, Theme.TEXT_DIM);
+        float icx = mirror ? x + cw - 6f - 11f : x + 6f + 11f;
+        boolean toggle = note.toggle != null;
+        float k = note.knob.get();
+        if (toggle) {
+            c.circle(icx, cy, 11f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
+            c.icon(note.icon, icx, cy, 10.5f, Colors.lerp(Theme.TEXT_DIM, Theme.ON_ACCENT, k));
+        } else {
+            c.circle(icx, cy, 11f, Colors.alpha(note.color, 0.16f));
+            c.icon(note.icon, icx, cy, 10.5f, note.color);
+        }
+        float sw = 26f;
+        float sh = 13f;
+        if (mirror) {
+            float tr = x + cw - 6f - 22f - 9f;
+            c.textRight(Fonts.TEXT_BOLD, note.title, tr, cy - 5.5f, 9.5f, Theme.TEXT);
+            c.textRight(Fonts.TEXT, note.text, tr, cy + 6f, 8.5f, toggle ? note.color : Theme.TEXT_DIM);
+            if (toggle) {
+                Switch.draw(c, x + 13f, cy - sh * 0.5f, sw, sh, k, 0f);
+            }
+        } else {
+            float tx = x + 6f + 22f + 9f;
+            c.text(Fonts.TEXT_BOLD, note.title, tx, cy - 5.5f, 9.5f, Theme.TEXT);
+            c.text(Fonts.TEXT, note.text, tx, cy + 6f, 8.5f, toggle ? note.color : Theme.TEXT_DIM);
+            if (toggle) {
+                Switch.draw(c, x + cw - 13f - sw, cy - sh * 0.5f, sw, sh, k, 0f);
+            }
+        }
         if (timeLine.enabled()) {
+            // time left: a thin line inside the bottom curve of the pill, shrinking toward the icon
             float left = Easing.clamp01(1f - note.age / duration.get().floatValue());
-            float lineW = cw - 22f;
-            c.rect(x + 11f, y + CARD_H - 2.5f, lineW * left, 1.2f, 0.6f, Colors.alpha(note.color, 0.55f));
+            float lineW = (cw - R * 2f) * left;
+            float lx = mirror ? x + cw - R - lineW : x + R;
+            c.rect(lx, y + CARD_H - 2.5f, lineW, 1.2f, 0.6f, Colors.alpha(note.color, 0.55f));
         }
         c.popAlpha();
     }
@@ -149,6 +207,9 @@ public final class NotificationsElement extends HudElement {
         float age;
         boolean leaving;
         boolean fresh = true;
+        /** Module state for toggle cards, null for plain messages. */
+        Boolean toggle;
+        final Anim knob = new Anim(0f, 12f);
         final Anim slide = new Anim(0f, 11f);
         final Spring offset = new Spring(0f, 260f, 24f);
 

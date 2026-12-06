@@ -15,6 +15,8 @@ import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 import aquamarine.aquamarine2.client.ui.anim.Spring;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
@@ -42,7 +44,7 @@ public final class HotbarElement extends HudElement {
     private final NumberSetting smooth = add(new NumberSetting("Плавность", 60, 0, 100, 5, "%"));
     private final BoolSetting wrap = add(new BoolSetting("Прокрутка по кругу", true));
     private final BoolSetting enlarge = add(new BoolSetting("Увеличивать выбранный", true));
-    private final BoolSetting numbers = add(new BoolSetting("Номера слотов", false));
+    private final BoolSetting numbers = add(new BoolSetting("Показывать номера слотов", true));
     private final BoolSetting offhand = add(new BoolSetting("Слот второй руки", true));
     private final BoolSetting attack = add(new BoolSetting("Индикатор удара", true));
     private final ModeSetting bars = add(new ModeSetting("Здоровье и опыт", BARS_ABOVE, BARS_ABOVE, BARS_FIT, BARS_VANILLA));
@@ -60,7 +62,7 @@ public final class HotbarElement extends HudElement {
     private float attackProgress = 1f;
 
     public HotbarElement() {
-        super("hotbar", "Хотбар", Icons.HOTBAR, 0.5f, 1f);
+        super("hotbar", "Hotbar", Icons.HOTBAR, 0.5f, 1f);
         views(false, VIEW_FULL);
         for (int i = 0; i < 9; i++) {
             grow[i] = new Anim(0f, 14f);
@@ -174,11 +176,6 @@ public final class HotbarElement extends HudElement {
         }
         c.popClip();
 
-        if (numbers.enabled()) {
-            for (int i = 0; i < 9; i++) {
-                c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), slotX(x, i) + 3f, y + pd + 5f, 6.5f, Theme.TEXT_FAINT);
-            }
-        }
 
         // off-hand tile slides out from under the bar
         float o = Easing.outCubic(off.get());
@@ -204,6 +201,64 @@ public final class HotbarElement extends HudElement {
         }
     }
 
+    /**
+     * Over the game's items: slot numbers, stack counts in the client font and a slim durability
+     * bar in the theme's shape (the game's own overlays are not drawn), and the item cooldown.
+     */
+    @Override
+    protected void renderOver(Canvas c, HudFrame frame, float x, float y) {
+        ClientPlayerEntity player = frame.player;
+        if (player == null) {
+            return;
+        }
+        float tick = frame.client.getRenderTickCounter().getTickProgress(false);
+        float pd = pad();
+        int selected = player.getInventory().getSelectedSlot();
+        for (int i = 0; i < 9; i++) {
+            float sx = slotX(x, i);
+            if (numbers.enabled()) {
+                int color = i == selected ? Colors.alpha(Theme.accent, 0.95f) : Colors.alpha(Theme.TEXT, 0.42f);
+                c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.5f, y + pd + 4.5f, 6f, color);
+            }
+            ItemStack stack = player.getInventory().getStack(i);
+            if (!stack.isEmpty()) {
+                overlay(c, player, stack, sx, y + pd, tick);
+            }
+        }
+        float o = Easing.outCubic(off.get());
+        if (o > 0.6f && !offStack.isEmpty()) {
+            float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
+            float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
+            overlay(c, player, offStack, ox + slide, y + pd, tick);
+        }
+    }
+
+    private static void overlay(Canvas c, ClientPlayerEntity player, ItemStack stack, float sx, float sy, float tick) {
+        float cool = player.getItemCooldownManager().getCooldownProgress(stack, tick);
+        if (cool > 0f) {
+            // the cooldown drains from the top like the vanilla sweep, in a rounded veil
+            float vh = (SLOT - 4f) * cool;
+            c.rect(sx + 2f, sy + 2f + (SLOT - 4f) - vh, SLOT - 4f, vh, 5f, Colors.alpha(Theme.TEXT, 0.22f));
+        }
+        if (stack.isItemBarVisible()) {
+            float bw = SLOT - 10f;
+            float bx = sx + 5f;
+            float by = sy + SLOT - 4.5f;
+            float share = Easing.clamp01(stack.getItemBarStep() / 13f);
+            int color = 0xFF000000 | stack.getItemBarColor();
+            c.rect(bx, by, bw, 2f, 1f, Colors.alpha(Theme.SHADOW, 0.7f));
+            c.rect(bx, by, Math.max(2f, bw * share), 2f, 1f, Colors.lerp(color, Theme.TEXT, 0.15f));
+        }
+        int count = stack.getCount();
+        if (count > 1) {
+            String text = String.valueOf(count);
+            float tx = sx + SLOT - 2.5f;
+            float ty = sy + SLOT - (stack.isItemBarVisible() ? 9f : 6f);
+            c.textRight(Fonts.TEXT_BOLD, text, tx + 0.6f, ty + 0.6f, 7.5f, Colors.alpha(0xFF000000, 0.55f));
+            c.textRight(Fonts.TEXT_BOLD, text, tx, ty, 7.5f, Theme.TEXT);
+        }
+    }
+
     private void drawSelection(Canvas c, float sx, float sy) {
         switch (selection.get()) {
             case "Рамка" -> {
@@ -226,24 +281,29 @@ public final class HotbarElement extends HudElement {
             return;
         }
         float tick = frame.client.getRenderTickCounter().getTickProgress(false);
+        // The themed counts/durability are drawn in the post-GUI pass, which is skipped while a
+        // screen (not the chat) is open, so they would not end up on top of it. Fall back to the
+        // vanilla overlay then: it is drawn in this pass and stays under the screen.
+        Screen screen = frame.client.currentScreen;
+        boolean vanilla = screen != null && !(screen instanceof ChatScreen);
         float y = pad() + SLOT * 0.5f;
         for (int i = 0; i < 9; i++) {
             ItemStack stack = player.getInventory().getStack(i);
             if (!stack.isEmpty()) {
                 float k = 1f + 0.12f * Easing.outCubic(grow[i].get());
-                item(context, frame, player, stack, slotX(0f, i) + SLOT * 0.5f, y, k, tick, i + 1);
+                item(context, frame, player, stack, slotX(0f, i) + SLOT * 0.5f, y, k, tick, i + 1, vanilla);
             }
         }
         float o = Easing.outCubic(off.get());
         if (o > 0.6f && !offStack.isEmpty()) {
             float ox = offLeft ? -OFF_GAP - SLOT : width + OFF_GAP;
             float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
-            item(context, frame, player, offStack, ox + slide + SLOT * 0.5f, y, 1f, tick, 10);
+            item(context, frame, player, offStack, ox + slide + SLOT * 0.5f, y, 1f, tick, 10, vanilla);
         }
     }
 
     private static void item(DrawContext context, HudFrame frame, ClientPlayerEntity player, ItemStack stack,
-                             float cx, float cy, float k, float tick, int seed) {
+                             float cx, float cy, float k, float tick, int seed, boolean vanilla) {
         var m = context.getMatrices();
         m.pushMatrix();
         m.translate(cx, cy);
@@ -260,7 +320,9 @@ public final class HotbarElement extends HudElement {
         } else {
             context.drawItem(player, stack, -8, -8, seed);
         }
-        context.drawStackOverlay(frame.client.textRenderer, stack, -8, -8);
+        if (vanilla) {
+            context.drawStackOverlay(frame.client.textRenderer, stack, -8, -8);
+        }
         m.popMatrix();
     }
 }

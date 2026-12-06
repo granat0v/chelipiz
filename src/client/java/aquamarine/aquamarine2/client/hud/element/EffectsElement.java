@@ -10,12 +10,14 @@ import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Odometer;
+import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.entity.effect.StatusEffect;
+import net.minecraft.entity.effect.StatusEffectCategory;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -41,6 +43,9 @@ public final class EffectsElement extends HudElement {
     private final BoolSetting blink = add(new BoolSetting("Мигать перед концом", true));
     private final NumberSetting warnAt = add(new NumberSetting("Предупреждать за", 10, 3, 30, 1, " с"));
     private final BoolSetting bar = add(new BoolSetting("Полоска времени", false));
+    private final BoolSetting harmful = add(new BoolSetting("Негативные малиновым", true));
+    /** Crimson for harmful effects: deep enough to read as a warning, soft enough not to shout. */
+    private static final int CRIMSON = 0xFFE5486A;
 
     private final ListBlock block = new ListBlock();
     private final Anim panelW = new Anim(-1f, 12f);
@@ -56,7 +61,7 @@ public final class EffectsElement extends HudElement {
     }
 
     public EffectsElement() {
-        super("effects", "Эффекты", Icons.FLASK, 0f, 0.3f);
+        super("effects", "Potions", Icons.FLASK, 0f, 0.08f);
         views(true, VIEW_FULL);
         headerSetting(true);
     }
@@ -92,6 +97,9 @@ public final class EffectsElement extends HudElement {
                     levels.enabled() ? "II" : "", "1:24", 1680));
             rows.add(new Row("sample.fire", StatusEffects.FIRE_RESISTANCE,
                     StatusEffects.FIRE_RESISTANCE.value().getName().getString(), "", "0:07", 140));
+            rows.add(new Row("sample.slow", StatusEffects.SLOWNESS, StatusEffects.SLOWNESS.value().getName().getString(),
+                    "", "0:32", 640));
+            longest.putIfAbsent("sample.slow", 1200);
             longest.putIfAbsent("sample.speed", 3600);
             longest.putIfAbsent("sample.fire", 3600);
         }
@@ -140,7 +148,7 @@ public final class EffectsElement extends HudElement {
     protected void layout(HudFrame frame) {
         dt = frame.dt;
         collect(frame);
-        block.update(view(), headerOn(), frame.dt);
+        block.update(view(), headerOn(), alignRight(), frame.dt);
         float nameW = 0f;
         float timeW = 0f;
         for (Row row : rows) {
@@ -195,18 +203,33 @@ public final class EffectsElement extends HudElement {
         @Override
         public void content(Canvas c, int index, float x, float right, float cy) {
             Row row = rows.get(index);
-            float adv = c.text(Fonts.TEXT, row.name, x, cy, NAME, Theme.TEXT);
-            if (!row.level.isEmpty()) {
-                c.text(Fonts.TEXT_BOLD, row.level, x + adv + 4f, cy, NAME, Theme.TEXT_DIM);
-            }
+            boolean bad = harmful.enabled() && row.type.value().getCategory() == StatusEffectCategory.HARMFUL;
+            int nameColor = bad ? CRIMSON : Theme.TEXT;
+            int levelColor = bad ? Colors.alpha(CRIMSON, 0.7f) : Theme.TEXT_DIM;
             boolean ending = row.ticks >= 0 && row.ticks <= warnTicks();
-            timers.computeIfAbsent(row.key, k -> new Odometer())
-                    .draw(c, Fonts.TEXT_BOLD, row.time, right, cy, TIME, ending ? Theme.WARN : Theme.TEXT_DIM, dt);
+            int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.8f) : Theme.TEXT_DIM;
+            Odometer timer = timers.computeIfAbsent(row.key, k -> new Odometer());
+            if (block.mirrored()) {
+                // toward the right screen edge: the name hugs the icon on the right, the time leads
+                float nameX = right - nameWidth(row);
+                float adv = c.text(Fonts.TEXT, row.name, nameX, cy, NAME, nameColor);
+                if (!row.level.isEmpty()) {
+                    c.text(Fonts.TEXT_BOLD, row.level, nameX + adv + 4f, cy, NAME, levelColor);
+                }
+                timer.draw(c, Fonts.TEXT_BOLD, row.time, x + timeWidth(row.time), cy, TIME, timeColor, dt);
+            } else {
+                float adv = c.text(Fonts.TEXT, row.name, x, cy, NAME, nameColor);
+                if (!row.level.isEmpty()) {
+                    c.text(Fonts.TEXT_BOLD, row.level, x + adv + 4f, cy, NAME, levelColor);
+                }
+                timer.draw(c, Fonts.TEXT_BOLD, row.time, right, cy, TIME, timeColor, dt);
+            }
             if (bar.enabled() && row.ticks >= 0) {
                 float share = Math.min(1f, row.ticks / (float) Math.max(1, longest.getOrDefault(row.key, row.ticks)));
                 float by = cy + 7f;
+                float bw = (right - x) * share;
                 c.rect(x, by, right - x, 1.5f, 0.75f, Theme.HAIRLINE);
-                c.rect(x, by, (right - x) * share, 1.5f, 0.75f, ending ? Theme.WARN : Theme.accent);
+                c.rect(block.mirrored() ? right - bw : x, by, bw, 1.5f, 0.75f, ending ? Theme.WARN : bad ? CRIMSON : Theme.accent);
             }
         }
     };

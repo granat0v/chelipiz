@@ -27,8 +27,8 @@ import java.util.List;
  *       give when released. Shift drags without snapping.</li>
  *   <li>The hovered block gets a marching dashed outline and a rounded triangle in its corner that
  *       scales it.</li>
- *   <li>A click on a block slides out its settings; a click on empty space (editor screen only)
- *       slides out the HUD-wide settings. Right click switches the block's view.</li>
+ *   <li>A left click on a block switches its view, a left drag moves it; a right click slides out
+ *       its settings, a right click on empty space the HUD-wide settings.</li>
  * </ul>
  */
 public final class HudEditor {
@@ -37,6 +37,8 @@ public final class HudEditor {
 
     private static final float SNAP = 5f;
     private static final float DRAG_START = 3f;
+    /** Holding a block still this long hands the gesture to the block (e.g. to move a card inside it). */
+    private static final float HOLD_TIME = 0.32f;
     private static final float HANDLE = 9f;
     private static final float OUTLINE = 4f;
 
@@ -56,6 +58,8 @@ public final class HudEditor {
     private boolean chatMouseDown;
     private float pressX;
     private float pressY;
+    /** Wall-clock seconds of the press (frame time is capped, holds must not depend on the frame rate). */
+    private double pressTime;
     private float grabX;
     private float grabY;
     private float resizeLeft;
@@ -120,7 +124,8 @@ public final class HudEditor {
             if (!pickable(e)) {
                 continue;
             }
-            if (mx >= ex(e) - OUTLINE && my >= ey(e) - OUTLINE && mx <= ex(e) + ew(e) + OUTLINE && my <= ey(e) + eh(e) + OUTLINE) {
+            if (mx >= ex(e) - OUTLINE && my >= ey(e) - OUTLINE && mx <= ex(e) + ew(e) + OUTLINE && my <= ey(e) + eh(e) + OUTLINE
+                    && e.hit(e.localX(mx), e.localY(my))) {
                 return e;
             }
         }
@@ -315,17 +320,15 @@ public final class HudEditor {
                 panel.hide();
                 return true;
             }
-            if (!chat && button == 0) {
+            // right click on empty space: the HUD-wide settings (block list, behaviour)
+            if (button == 1 || !chat && button == 0) {
                 openGeneral();
                 return true;
             }
             return false;
         }
         if (button == 1) {
-            if (hit.cycleView()) {
-                showToast(hit, "Вид: " + hit.view.get().toLowerCase());
-                HudManager.save();
-            }
+            openElement(hit);
             return true;
         }
         if (button != 0) {
@@ -342,6 +345,7 @@ public final class HudEditor {
         pressed = hit;
         pressX = mx;
         pressY = my;
+        pressTime = System.nanoTime() / 1.0e9;
         grabX = mx - hit.targetX(screenW);
         grabY = my - hit.targetY(screenH);
         return true;
@@ -370,6 +374,13 @@ public final class HudEditor {
             resizing.scale.set(next);
             // keep the top-left corner where it was while the block grows or shrinks
             resizing.setFromPosition(resizeLeft, resizeTop, screenW, screenH);
+            return;
+        }
+        if (chat && pressed != null && dragging == null && System.nanoTime() / 1.0e9 - pressTime >= HOLD_TIME
+                && Math.hypot(mx - pressX, my - pressY) <= DRAG_START && pressed.hold(pressed.localX(mx), pressed.localY(my))) {
+            interacting = pressed;
+            pressed = null;
+            interacting.clickDrag(interacting.localX(mx), interacting.localY(my));
             return;
         }
         if (pressed != null && dragging == null && pressed.movable() && Math.hypot(mx - pressX, my - pressY) > DRAG_START) {
@@ -463,9 +474,18 @@ public final class HudEditor {
             return;
         }
         if (pressed != null) {
+            // a plain left click switches the view; blocks without views open their settings
             HudElement clicked = pressed;
             pressed = null;
-            openElement(clicked);
+            if (!clicked.cycleOnClick()) {
+                return;
+            }
+            if (clicked.cycleView()) {
+                showToast(clicked, "View: " + clicked.view.get().toLowerCase());
+                HudManager.save();
+            } else {
+                openElement(clicked);
+            }
         }
     }
 
