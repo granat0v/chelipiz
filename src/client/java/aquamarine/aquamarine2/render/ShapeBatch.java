@@ -42,6 +42,7 @@ public final class ShapeBatch {
     private int scissorDepth;
 
     private final float[] tmp = new float[8];
+    private static boolean flushLogged;
 
     public void init() {
         shader = new ShaderProgram("shape");
@@ -117,6 +118,8 @@ public final class ShapeBatch {
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glDisable(GL11.GL_CULL_FACE);
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        GL11.glColorMask(true, true, true, true);
     }
 
     public int width() { return fbW; }
@@ -138,6 +141,7 @@ public final class ShapeBatch {
 
     public void flush() {
         if (quadCount == 0) return;
+        int drawn = quadCount;
 
         shader.use();
         shader.setVec2("uViewport", fbW, fbH);
@@ -151,6 +155,13 @@ public final class ShapeBatch {
         GL15.glBufferSubData(GL15.GL_ARRAY_BUFFER, 0, verts);
         GL11.glDrawElements(GL11.GL_TRIANGLES, quadCount * INDS_PER_QUAD, GL11.GL_UNSIGNED_INT, 0L);
         GL30.glBindVertexArray(0);
+        if (!flushLogged) {
+            flushLogged = true;
+            int fbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            int err = GL11.glGetError();
+            System.out.println("[aquamarine2] flush#1 quads=" + drawn
+                    + " drawFbo=" + fbo + " glErr=0x" + Integer.toHexString(err));
+        }
 
         verts.clear();
         quadCount = 0;

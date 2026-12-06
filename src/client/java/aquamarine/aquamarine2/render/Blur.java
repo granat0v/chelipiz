@@ -104,7 +104,12 @@ public final class Blur {
      */
     public void captureAndBlur(int fbW, int fbH) {
         init();
+        int prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         ensureTargets(fbW, fbH);
+        // ensureTargets left FB0 bound — restore MC's target before the copy/draws
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
 
         // 1) capture current read framebuffer
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, captureTex);
@@ -148,7 +153,8 @@ public final class Blur {
             srcH = dh;
         }
         finalTex = upTex[0];
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, prevRead);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, prevDraw);
         GL11.glEnable(GL11.GL_BLEND);
     }
 

@@ -8,6 +8,7 @@ import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 
+import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
 /**
@@ -23,6 +24,8 @@ public final class GLState {
     private int program, activeTex, tex0, texActive, vao, arrayBuf;
     private int vpX, vpY, vpW, vpH;
     private int srcRGB, dstRGB, srcAlpha, dstAlpha;
+    private int drawFbo, readFbo;
+    private boolean cmR, cmG, cmB, cmA;
     private boolean saved;
 
     public void save() {
@@ -31,6 +34,12 @@ public final class GLState {
         blend = GL11.glIsEnabled(GL11.GL_BLEND);
         scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        ByteBuffer cmb = BufferUtils.createByteBuffer(4);
+        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, cmb);
+        cmR = cmb.get(0) != 0; cmG = cmb.get(1) != 0;
+        cmB = cmb.get(2) != 0; cmA = cmb.get(3) != 0;
         vao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         arrayBuf = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
 
@@ -77,7 +86,10 @@ public final class GLState {
 
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, arrayBuf);
         GL30.glBindVertexArray(vao);
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
         GL11.glViewport(vpX, vpY, vpW, vpH);
+        GL11.glColorMask(cmR, cmG, cmB, cmA);
         GL14.glBlendFuncSeparate(srcRGB, dstRGB, srcAlpha, dstAlpha);
     }
 
