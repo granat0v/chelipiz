@@ -17,6 +17,8 @@ final class ColorView extends SettingView {
     private static final float SV_H = 72f;
     private static final float BAR_H = 8f;
     private static final float GAP = 8f;
+    /** Swatches are small rounded squares, so they never read as switches. */
+    private static final float SWATCH_R = 3.5f;
 
     private static final int NONE = 0;
     private static final int SV = 1;
@@ -88,15 +90,15 @@ final class ColorView extends SettingView {
         // translucent colors: the right half shows the real alpha over a well, the left half the pure hue
         boolean translucent = (argb >>> 24) != 0xFF;
         if (translucent) {
-            c.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f, Theme.WELL);
-            c.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f, argb);
+            c.rect(sx, sy, swatchW, swatchH, SWATCH_R, Theme.WELL);
+            c.rect(sx, sy, swatchW, swatchH, SWATCH_R, argb);
             c.pushClip(sx, sy, swatchW * 0.5f, swatchH);
         }
-        c.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f, Colors.withAlpha(argb, 0xFF));
+        c.rect(sx, sy, swatchW, swatchH, SWATCH_R, Colors.withAlpha(argb, 0xFF));
         if (translucent) {
             c.popClip();
         }
-        c.stroke(Shape.rect(sx, sy, swatchW, swatchH, swatchH * 0.5f), 1f, Theme.HAIRLINE);
+        c.stroke(Shape.rect(sx, sy, swatchW, swatchH, SWATCH_R), 1f, Theme.HAIRLINE);
 
         if (t <= 0.001f) {
             return;
