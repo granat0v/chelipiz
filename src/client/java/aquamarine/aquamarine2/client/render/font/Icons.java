@@ -1,25 +1,107 @@
 package aquamarine.aquamarine2.client.render.font;
 
-/** Codepoints of the bundled Lucide subset (lucide_ui.ttf). */
+/** Codepoints of the bundled MingCute Fill subset (mingcute_ui.ttf), compiled from the official SVGs. */
 public final class Icons {
-    public static final int SWORDS = 0xE2B4;
-    public static final int WIND = 0xE1B0;
-    public static final int EYE = 0xE0BA;
-    public static final int USER = 0xE468;
-    public static final int GLOBE = 0xE0E8;
-    public static final int SETTINGS = 0xE154;
-    public static final int SEARCH = 0xE151;
-    public static final int KEYBOARD = 0xE284;
-    public static final int CHEVRON_DOWN = 0xE06D;
-    public static final int CHECK = 0xE06C;
-    public static final int CLOSE = 0xE1B2;
-    public static final int SLIDERS = 0xE29A;
-    public static final int PIPETTE = 0xE13B;
-    public static final int RESET = 0xE148;
-    public static final int LAYERS = 0xE529;
-    public static final int PALETTE = 0xE1DD;
-    public static final int POINTER = 0xE1C3;
-    public static final int LINK = 0xE102;
+    /** MingCute sword-fill. */
+    public static final int SWORD = 0xE000;
+    /** MingCute run-fill. */
+    public static final int RUN = 0xE001;
+    /** MingCute eye-2-fill. */
+    public static final int EYE = 0xE002;
+    /** MingCute user-3-fill. */
+    public static final int USER = 0xE003;
+    /** MingCute globe-fill. */
+    public static final int GLOBE = 0xE004;
+    /** MingCute settings-3-fill. */
+    public static final int SETTINGS = 0xE005;
+    /** MingCute search-3-fill. */
+    public static final int SEARCH = 0xE006;
+    /** MingCute down-fill. */
+    public static final int CHEVRON_DOWN = 0xE007;
+    /** MingCute check-fill. */
+    public static final int CHECK = 0xE008;
+    /** MingCute close-fill. */
+    public static final int CLOSE = 0xE009;
+    /** MingCute keyboard-fill. */
+    public static final int KEYBOARD = 0xE00A;
+    /** MingCute dashboard-3-fill. */
+    public static final int GAUGE = 0xE00B;
+    /** MingCute signal-fill. */
+    public static final int SIGNAL = 0xE00C;
+    /** MingCute compass-fill. */
+    public static final int COMPASS = 0xE00D;
+    /** MingCute time-fill. */
+    public static final int CLOCK = 0xE00E;
+    /** MingCute sun-fill. */
+    public static final int SUN = 0xE00F;
+    /** MingCute moon-fill. */
+    public static final int MOON = 0xE010;
+    /** MingCute heart-fill. */
+    public static final int HEART = 0xE011;
+    /** MingCute shield-fill. */
+    public static final int SHIELD = 0xE012;
+    /** MingCute notification-fill. */
+    public static final int BELL = 0xE013;
+    /** MingCute music-2-fill. */
+    public static final int MUSIC = 0xE014;
+    /** MingCute warning-fill. */
+    public static final int WARNING = 0xE015;
+    /** MingCute move-fill. */
+    public static final int MOVE = 0xE016;
+    /** MingCute grid-fill. */
+    public static final int GRID = 0xE017;
+    /** MingCute box-3-fill. */
+    public static final int CUBE = 0xE018;
+    /** MingCute flash-fill. */
+    public static final int BOLT = 0xE019;
+    /** MingCute trophy-fill. */
+    public static final int TROPHY = 0xE01A;
+    /** MingCute flask-fill. */
+    public static final int FLASK = 0xE01B;
+    /** MingCute target-fill. */
+    public static final int TARGET = 0xE01C;
+    /** MingCute rain-fill. */
+    public static final int RAIN = 0xE01D;
+    /** MingCute thunderstorm-fill. */
+    public static final int STORM = 0xE01E;
+    /** MingCute location-fill. */
+    public static final int LOCATION = 0xE01F;
+    /** MingCute foot-fill. */
+    public static final int FOOT = 0xE020;
+    /** MingCute power-fill. */
+    public static final int POWER = 0xE021;
+    /** MingCute refresh-1-fill. */
+    public static final int REFRESH = 0xE022;
+    /** MingCute eye-close-fill. */
+    public static final int EYE_OFF = 0xE023;
+    /** MingCute pickax-fill. */
+    public static final int PICKAX = 0xE024;
+    /** MingCute check-circle-fill. */
+    public static final int CHECK_CIRCLE = 0xE025;
+    /** MingCute close-circle-fill. */
+    public static final int CLOSE_CIRCLE = 0xE026;
+    /** MingCute sparkles-fill. */
+    public static final int SPARKLES = 0xE027;
+    /** MingCute game-2-fill. */
+    public static final int GAME = 0xE028;
+    /** MingCute diamond-fill. */
+    public static final int DIAMOND = 0xE029;
+    /** MingCute magnet-fill. */
+    public static final int MAGNET = 0xE02A;
+    /** MingCute hand-fill. */
+    public static final int HAND = 0xE02B;
+    /** MingCute palette-fill. */
+    public static final int PALETTE = 0xE02C;
+    /** MingCute layers-fill. */
+    public static final int LAYERS = 0xE02D;
+    /** MingCute star-fill. */
+    public static final int STAR = 0xE02E;
+    /** MingCute fire-fill. */
+    public static final int FIRE = 0xE02F;
+    /** MingCute aiming-2-fill. */
+    public static final int CROSSHAIR = 0xE030;
+    /** MingCute layout-4-fill. */
+    public static final int LAYOUT = 0xE031;
 
     private Icons() {
     }

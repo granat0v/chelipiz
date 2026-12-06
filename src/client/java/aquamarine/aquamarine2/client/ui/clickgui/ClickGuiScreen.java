@@ -1,5 +1,6 @@
 package aquamarine.aquamarine2.client.ui.clickgui;
 
+import aquamarine.aquamarine2.client.hud.HudEditorScreen;
 import aquamarine.aquamarine2.client.module.Category;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.module.ModuleManager;
@@ -37,26 +38,28 @@ import java.util.Map;
 /**
  * Main menu of the client. The screen itself only routes input; all drawing goes through
  * the Aquamarine renderer via {@link UiLayer}. The world stays visible: there is no dimming,
- * only the panel and the dock blur what is behind them.
+ * only the panel blurs what is behind it. Page buttons live in a rail inside the panel.
  */
 public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float RADIUS = 16f;
     private static final float HEADER = 52f;
     private static final float INSET = 14f;
     private static final float CARD_GAP = 8f;
-    private static final float DOCK_R = 15f;
-    private static final float DOCK_STEP = 40f;
-    private static final float DOCK_GAP = 11f;
-    private static final float DOCK_SPACE = DOCK_GAP + DOCK_R * 2f;
-    private static final float MERGE = 30f;
-    private static final float MIN_W = 420f;
-    private static final float MIN_H = 260f;
+    /** Width of the page rail on the left edge of the panel. */
+    private static final float RAIL = 52f;
+    private static final float DOCK_R = 14f;
+    private static final float DOCK_STEP = 34f;
+    private static final float MERGE = 24f;
+    private static final float WELL_R = 12f;
+    private static final float WELL_PAD = 8f;
+    private static final float MIN_W = 460f;
+    private static final float MIN_H = 316f;
     private static final float HANDLE = 16f;
     private static final String SEARCH_PAGE = "search";
 
     private static Category lastCategory = Category.COMBAT;
-    private static float panelW = 600f;
-    private static float panelH = 350f;
+    private static float panelW = 640f;
+    private static float panelH = 380f;
 
     private final Category[] categories = Category.values();
     private final Map<Module, ModuleCard> cards = new IdentityHashMap<>();
@@ -71,6 +74,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Spring posY = new Spring(0f, 170f, 21f);
     private final Anim[] dockHover = new Anim[Category.values().length];
     private final Anim handleHover = new Anim(0f, 16f);
+    private final Anim editorHover = new Anim(0f, 16f);
     private final Anim searchFocus = new Anim(0f, 14f);
     private final Anim searchHover = new Anim(0f, 16f);
     private final Odometer counter = new Odometer();
@@ -122,15 +126,35 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float centerY() {
-        return (screenH - panelH - DOCK_SPACE) * 0.5f;
+        return (screenH - panelH) * 0.5f;
     }
 
-    private float dockX(int index) {
-        return panelX() + panelW * 0.5f + (index - (categories.length - 1) * 0.5f) * DOCK_STEP;
+    private float railX() {
+        return panelX() + RAIL * 0.5f;
     }
 
-    private float dockY() {
-        return panelY() + panelH + DOCK_GAP + DOCK_R;
+    private float railY(int index) {
+        return panelY() + HEADER + DOCK_R + 2f + index * DOCK_STEP;
+    }
+
+    private float editorY() {
+        return panelY() + panelH - INSET - DOCK_R;
+    }
+
+    private float wellX() {
+        return panelX() + RAIL;
+    }
+
+    private float wellY() {
+        return panelY() + HEADER;
+    }
+
+    private float wellW() {
+        return panelW - RAIL - INSET;
+    }
+
+    private float wellH() {
+        return panelH - HEADER - INSET;
     }
 
     private float searchW() {
@@ -139,7 +163,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void clampSize() {
         float maxW = Math.max(MIN_W, screenW - 24f);
-        float maxH = Math.max(MIN_H, screenH - 24f - DOCK_SPACE);
+        float maxH = Math.max(MIN_H, screenH - 24f);
         panelW = Math.max(MIN_W, Math.min(maxW, panelW));
         panelH = Math.max(MIN_H, Math.min(maxH, panelH));
     }
@@ -189,14 +213,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float scale = 0.95f + 0.05f * eo;
 
         c.pushAlpha(eo);
-        c.pushScale(px + panelW * 0.5f, py + panelH * 0.5f + DOCK_SPACE * 0.5f, scale);
+        c.pushScale(px + panelW * 0.5f, py + panelH * 0.5f, scale);
 
-        int active = category.ordinal();
-        float bx = dockX(0) + bubble.get() * DOCK_STEP;
-        float by = dockY();
-        Shape panel = Shape.rect(px, py, panelW, panelH, RADIUS)
-                .merge(bx - DOCK_R, by - DOCK_R, DOCK_R * 2f, DOCK_R * 2f, DOCK_R, MERGE);
-
+        Shape panel = Shape.rect(px, py, panelW, panelH, RADIUS);
         c.shadow(panel, 34f, Theme.SHADOW, true);
         int tintAlpha = Math.round(settings.tint.get().floatValue() * 2.55f);
         if (settings.blur.enabled()) {
@@ -206,32 +225,83 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         c.stroke(panel, 1f, Theme.HAIRLINE);
 
-        // the only glow in the interface: behind the active category icon
-        c.shadow(Shape.circle(bx, by, 6.5f), 16f, Colors.withAlpha(Theme.accent, 0x8C), false);
-        // icons inside the travelling bubble use the same distance weights as the dock fade,
-        // so a category icon is never visible twice while the bubble moves
-        for (int i = 0; i < categories.length; i++) {
-            float w = Easing.clamp01(1f - Math.abs(dockX(i) - bx) / (DOCK_R * 2.2f));
-            if (w > 0.01f) {
-                c.pushAlpha(w);
-                c.icon(categories[i].icon(), bx, by, 13f, Theme.accent);
-                c.popAlpha();
-            }
-        }
-
+        renderRail(c, o, mx, my, dt);
         renderHeader(c, px, py, mx, my, dt);
         renderBody(c, px, py, mx, my, dt);
         renderHandle(c, px, py, mx, my, dt);
         c.popTransform();
-
-        renderDock(c, active, bx, mx, my, o, dt);
         c.popAlpha();
+    }
+
+    /**
+     * Page rail inside the panel. The content well and the bubble of the active page are one
+     * smooth-unioned shape, so the bubble flows along the well edge when the page changes.
+     */
+    private void renderRail(Canvas c, float o, float mx, float my, float dt) {
+        float rx = railX();
+        float by = railY(0) + bubble.get() * DOCK_STEP;
+
+        // monogram: the wordmark's capital, scaled so its flourishes stay inside the rail
+        float size = 24f;
+        float[] ink = Fonts.SCRIPT.inkBounds("A", size);
+        float fit = Math.min(1f, (RAIL - 14f) / Math.max(1f, ink[1] - ink[0]));
+        size *= fit;
+        ink = Fonts.SCRIPT.inkBounds("A", size);
+        c.text(Fonts.SCRIPT, "A", rx - (ink[0] + ink[1]) * 0.5f, panelY() + 27f - (ink[2] + ink[3]) * 0.5f, size, Theme.TEXT);
+
+        Shape well = Shape.rect(wellX(), wellY(), wellW(), wellH(), WELL_R)
+                .merge(rx - DOCK_R, by - DOCK_R, DOCK_R * 2f, DOCK_R * 2f, DOCK_R, MERGE);
+        c.fill(well, Theme.WELL);
+
+        // the only glow in the interface: behind the active category icon
+        c.shadow(Shape.circle(rx, by, 6f), 15f, Colors.withAlpha(Theme.accent, 0x8C), false);
+        for (int i = 0; i < categories.length; i++) {
+            float cy = railY(i);
+            float appear = Easing.outCubic(Easing.clamp01(o * 1.6f - i * 0.08f));
+            float hidden = Easing.clamp01(1f - Math.abs(cy - by) / (DOCK_R * 2.2f));
+            boolean over = categories[i] != category && Widgets.inside(mx, my, rx - DOCK_R, cy - DOCK_R, DOCK_R * 2f, DOCK_R * 2f);
+            if (over) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+            float hv = dockHover[i].update(dt, over ? 1f : 0f);
+            float shift = (1f - appear) * -6f;
+            if (hv > 0.01f) {
+                c.circle(rx + shift, cy, DOCK_R - 1f, Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - hidden)));
+            }
+            c.pushAlpha(appear * (1f - hidden));
+            c.icon(categories[i].icon(), rx + shift, cy, 12f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, hv));
+            c.popAlpha();
+            // the bubble carries the accent copy of whichever icon it is passing,
+            // so no icon is ever visible twice while it moves
+            if (hidden > 0.01f) {
+                c.pushAlpha(hidden * appear);
+                c.icon(categories[i].icon(), rx, by, 13f, Theme.accent);
+                c.popAlpha();
+            }
+        }
+
+        float ey = editorY();
+        boolean overEditor = Widgets.inside(mx, my, rx - DOCK_R, ey - DOCK_R, DOCK_R * 2f, DOCK_R * 2f);
+        if (overEditor) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+        float ev = editorHover.update(dt, overEditor ? 1f : 0f);
+        c.circle(rx, ey, DOCK_R - 1f, Colors.lerp(Theme.SURFACE, Theme.SURFACE_HOVER, ev));
+        c.icon(Icons.LAYOUT, rx, ey, 11f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, ev));
+        if (ev > 0.01f) {
+            float tw = Fonts.TEXT.width("Редактор HUD", Widgets.SMALL);
+            float tx = rx + DOCK_R + 8f;
+            c.pushAlpha(ev);
+            c.rect(tx, ey - 9f, tw + 14f, 18f, 9f, Theme.CONTROL);
+            c.text(Fonts.TEXT, "Редактор HUD", tx + 7f, ey, Widgets.SMALL, Theme.TEXT);
+            c.popAlpha();
+        }
     }
 
     private void renderHeader(Canvas c, float px, float py, float mx, float my, float dt) {
         float cy = py + 27f;
         float e = Easing.outCubic(page.get());
-        float titleX = px + 20f;
+        float titleX = px + RAIL + 6f;
         if (previousPage != null && e < 1f) {
             c.pushAlpha(1f - e);
             c.text(Fonts.DISPLAY, pageTitle(previousPage), titleX, cy - 6f * e, Widgets.TITLE, Theme.TEXT);
@@ -247,7 +317,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             tw = pw + (tw - pw) * e;
         }
         String count = String.valueOf(modulesOf(currentPage).size());
-        float countRight = titleX + tw + 8f + Fonts.TEXT.digitAdvance() * Widgets.LABEL / SdfFont.BASE * count.length();
+        float countRight = titleX + tw + 8f + Fonts.TEXT.digitAdvance() * Widgets.LABEL / Fonts.TEXT.base() * count.length();
         counter.draw(c, Fonts.TEXT, count, countRight, cy + 0.5f, Widgets.LABEL, Theme.TEXT_FAINT, dt);
 
         float sw = searchW();
@@ -282,10 +352,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void renderBody(Canvas c, float px, float py, float mx, float my, float dt) {
-        float bx = px + INSET;
-        float by = py + HEADER;
-        float bw = panelW - INSET * 2f;
-        float bh = panelH - HEADER - INSET;
+        float bx = wellX() + WELL_PAD;
+        float by = wellY() + WELL_PAD;
+        float bw = wellW() - WELL_PAD * 2f;
+        float bh = wellH() - WELL_PAD * 2f;
         boolean inBody = Widgets.inside(mx, my, bx, by, bw, bh);
         float cmx = inBody ? mx : -1.0e4f;
         float cmy = inBody ? my : -1.0e4f;
@@ -312,7 +382,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float scrollValue = scrollAnim(currentPage).get();
             float barH = Math.max(24f, bh * bh / content);
             float barY = by + (bh - barH) * (scrollValue / (content - bh));
-            c.rect(px + panelW - 7f, barY, 2f, barH, 1f, Colors.alpha(Theme.TEXT_FAINT, inBody ? 0.8f : 0.35f));
+            c.rect(wellX() + wellW() - 4.5f, barY, 2f, barH, 1f, Colors.alpha(Theme.TEXT_FAINT, inBody ? 0.8f : 0.35f));
         }
     }
 
@@ -369,39 +439,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float size = 9f + hv;
         c.triangle(px + panelW - 8f - size, py + panelH - 8f - size, size, size, 1.6f,
                 Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv));
-    }
-
-    private void renderDock(Canvas c, int active, float bubbleX, float mx, float my, float o, float dt) {
-        float by = dockY();
-        ClickGuiModule settings = ModuleManager.get(ClickGuiModule.class);
-        int tintAlpha = Math.round(settings.tint.get().floatValue() * 2.55f);
-        for (int i = 0; i < categories.length; i++) {
-            float cx = dockX(i);
-            float appear = Easing.outBack(Easing.clamp01(o * 1.5f - i * 0.07f));
-            float hidden = Easing.clamp01(1f - Math.abs(cx - bubbleX) / (DOCK_R * 2.2f));
-            float visibility = (1f - hidden) * Easing.clamp01(appear);
-            if (visibility <= 0.01f) {
-                continue;
-            }
-            float cy = by + (1f - appear) * 14f;
-            boolean over = i != active && Widgets.inside(mx, my, cx - DOCK_R, cy - DOCK_R, DOCK_R * 2f, DOCK_R * 2f);
-            if (over) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            float hv = dockHover[i].update(dt, over ? 1f : 0f);
-            float r = DOCK_R * (0.92f + 0.08f * visibility) + hv * 0.8f;
-            Shape circle = Shape.circle(cx, cy, r);
-            c.pushAlpha(visibility);
-            if (settings.blur.enabled()) {
-                c.backdrop(circle, Colors.withAlpha(Theme.DOCK_TINT, tintAlpha));
-            } else {
-                c.fill(circle, Colors.withAlpha(Theme.DOCK_TINT, Math.max(tintAlpha, 0xE6)));
-            }
-            c.fill(circle, Colors.alpha(Theme.SURFACE_HOVER, hv));
-            c.stroke(circle, 1f, Theme.HAIRLINE);
-            c.icon(categories[i].icon(), cx, cy, 12f, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv));
-            c.popAlpha();
-        }
     }
 
     // ------------------------------------------------------------------ data
@@ -519,16 +556,24 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         searchFocused = false;
 
-        float by = dockY();
+        float rx = railX();
         for (int i = 0; i < categories.length; i++) {
-            float dx = mx - dockX(i);
-            float dy = my - by;
+            float dx = mx - rx;
+            float dy = my - railY(i);
             if (dx * dx + dy * dy <= (DOCK_R + 2f) * (DOCK_R + 2f)) {
                 if (categories[i] != category || query.length() > 0) {
                     selectCategory(categories[i]);
                 }
                 return true;
             }
+        }
+        float ex = mx - rx;
+        float ey = my - editorY();
+        if (ex * ex + ey * ey <= (DOCK_R + 2f) * (DOCK_R + 2f)) {
+            if (client != null) {
+                client.setScreen(new HudEditorScreen(this));
+            }
+            return true;
         }
 
         if (button == 0 && Widgets.inside(mx, my, px + panelW - HANDLE - 2f, py + panelH - HANDLE - 2f, HANDLE, HANDLE)) {
@@ -540,7 +585,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return true;
         }
 
-        boolean inBody = Widgets.inside(mx, my, px + INSET, py + HEADER, panelW - INSET * 2f, panelH - HEADER - INSET);
+        boolean inBody = Widgets.inside(mx, my, wellX() + WELL_PAD, wellY() + WELL_PAD, wellW() - WELL_PAD * 2f, wellH() - WELL_PAD * 2f);
         boolean handled = false;
         for (ModuleCard card : interactive) {
             if (!handled && inBody && card.contains(mx, my)) {
@@ -557,11 +602,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float mx = AquaRenderer.fromGuiScaled(click.x());
         float my = AquaRenderer.fromGuiScaled(click.y());
         if (resizing) {
-            // while dragging the panel is anchored at its top-left corner, so the dock and
-            // the far edges must stay on screen relative to that anchor, not to the center
+            // while dragging the panel is anchored at its top-left corner, so the far edges
+            // must stay on screen relative to that anchor, not to the center
             float edge = 12f;
             panelW = Math.min(mx + grabX - anchorX, screenW - edge - anchorX);
-            panelH = Math.min(my + grabY - anchorY, screenH - edge - DOCK_SPACE - anchorY);
+            panelH = Math.min(my + grabY - anchorY, screenH - edge - anchorY);
             clampSize();
             return true;
         }

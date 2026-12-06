@@ -1,5 +1,6 @@
 package aquamarine.aquamarine2.client.render;
 
+import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -15,7 +16,8 @@ import java.nio.ByteBuffer;
 
 /**
  * Entry point of the custom renderer. Runs once per frame right after the vanilla GUI pass,
- * so everything drawn here sits on top of the HUD and vanilla screens.
+ * so everything drawn here sits on top of the vanilla HUD: first the Aquamarine HUD (in game, under chat
+ * and the ClickGui), then the open Aquamarine screen.
  */
 public final class AquaRenderer {
     private static final int FRAME_UNIFORM_SIZE = 96;
@@ -47,7 +49,9 @@ public final class AquaRenderer {
         float dt = lastFrame < 0L ? 0f : Math.min((now - lastFrame) / 1.0e9f, 0.1f);
         lastFrame = now;
 
-        if (!(client.currentScreen instanceof UiLayer layer)) {
+        UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
+        boolean hud = HudManager.shouldRender(client);
+        if (layer == null && !hud) {
             return;
         }
 
@@ -64,7 +68,12 @@ public final class AquaRenderer {
 
         CANVAS.begin(fbWidth, fbHeight);
         CANVAS.pushTransform(0f, 0f, uiScale);
-        layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
+        if (hud) {
+            HudManager.render(CANVAS, uiScale, dt);
+        }
+        if (layer != null) {
+            layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
+        }
         CANVAS.popTransform();
         if (CANVAS.isEmpty()) {
             return;

@@ -3,8 +3,8 @@ package aquamarine.aquamarine2.client.module;
 import aquamarine.aquamarine2.client.render.font.Icons;
 
 public enum Category {
-    COMBAT("Бой", Icons.SWORDS),
-    MOVEMENT("Движение", Icons.WIND),
+    COMBAT("Бой", Icons.SWORD),
+    MOVEMENT("Движение", Icons.RUN),
     VISUALS("Визуал", Icons.EYE),
     PLAYER("Игрок", Icons.USER),
     WORLD("Мир", Icons.GLOBE),

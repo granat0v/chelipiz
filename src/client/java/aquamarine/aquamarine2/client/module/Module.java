@@ -1,5 +1,6 @@
 package aquamarine.aquamarine2.client.module;
 
+import aquamarine.aquamarine2.client.hud.HudEvents;
 import aquamarine.aquamarine2.client.module.setting.BindSetting;
 import aquamarine.aquamarine2.client.module.setting.Setting;
 
@@ -69,6 +70,7 @@ public abstract class Module {
         } else {
             onDisable();
         }
+        HudEvents.onToggle(this, value);
     }
 
     protected void onEnable() {

@@ -287,11 +287,11 @@ public final class Canvas {
             return 0f;
         }
         float screenSize = size * s;
-        float k = screenSize / SdfFont.BASE;
+        float k = screenSize / font.base();
         float startX = tx + s * x;
         float baseline = ty + s * cy + font.capHeight() * k * 0.5f;
         float penX = startX;
-        float bias = Math.max(0f, Math.min(0.22f, (15f - screenSize) * 0.03f));
+        float bias = Math.max(0f, Math.min(0.22f, (15f - screenSize) * 0.03f)) + font.embolden();
         int col = multiplyAlpha(argb, alpha);
         SdfFont.Glyph prev = null;
         for (int i = 0; i < str.length(); ) {
@@ -305,7 +305,7 @@ public final class Canvas {
             float advance = digit ? font.digitAdvance() : g.advance();
             float offset = digit ? (font.digitAdvance() - g.advance()) * 0.5f : 0f;
             if (!g.empty()) {
-                glyph(g, penX + (g.xoff() + offset) * k, baseline + g.yoff() * k, k, col, bias);
+                glyph(font, g, penX + (g.xoff() + offset) * k, baseline + g.yoff() * k, k, col, bias);
             }
             penX += advance * k;
             prev = g;
@@ -336,13 +336,13 @@ public final class Canvas {
         if (g.empty()) {
             return;
         }
-        float k = size * s / SdfFont.BASE;
+        float k = size * s / font.base();
         float scx = tx + s * cx;
         float scy = ty + s * cy;
         float hw = g.width() * k * 0.5f;
         float hh = g.height() * k * 0.5f;
         if (angle == 0f) {
-            glyph(g, scx - hw, scy - hh, k, multiplyAlpha(argb, alpha), 0f);
+            glyph(font, g, scx - hw, scy - hh, k, multiplyAlpha(argb, alpha), 0f);
             return;
         }
         if (scx + hw * 1.5f < clipX0 || scx - hw * 1.5f > clipX1 || scy + hh * 1.5f < clipY0 || scy - hh * 1.5f > clipY1) {
@@ -350,7 +350,7 @@ public final class Canvas {
         }
         float cos = (float) Math.cos(angle);
         float sin = (float) Math.sin(angle);
-        setGlyphAttributes(k, multiplyAlpha(argb, alpha), 0f);
+        setGlyphAttributes(font, k, multiplyAlpha(argb, alpha), 0f);
         ensureCapacity();
         long p = base + (long) quads * 4 * STRIDE;
         float[] lx = {-hw, -hw, hw, hw};
@@ -365,22 +365,22 @@ public final class Canvas {
         quads++;
     }
 
-    private void glyph(SdfFont.Glyph g, float x0, float y0, float k, int col, float bias) {
+    private void glyph(SdfFont font, SdfFont.Glyph g, float x0, float y0, float k, int col, float bias) {
         float x1 = x0 + g.width() * k;
         float y1 = y0 + g.height() * k;
         if (x1 < clipX0 || x0 > clipX1 || y1 < clipY0 || y0 > clipY1) {
             return;
         }
-        setGlyphAttributes(k, col, bias);
+        setGlyphAttributes(font, k, col, bias);
         quad(x0, y0, x1, y1, g.u0(), g.v0(), g.u1(), g.v1());
     }
 
-    private void setGlyphAttributes(float k, int col, float bias) {
+    private void setGlyphAttributes(SdfFont font, float k, int col, float bias) {
         color = col;
         sh0 = 0f;
         sh1 = 0f;
         sh2 = KIND_TEXT;
-        sh3 = 255f * SdfFont.SPREAD / 128f * k;
+        sh3 = 255f * font.spread() / 128f * k;
         ra0 = ra1 = ra2 = ra3 = 0f;
         me0 = me1 = me2 = me3 = 0f;
         ex0 = ex1 = 0f;

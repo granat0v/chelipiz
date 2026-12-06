@@ -22,7 +22,7 @@ public final class Odometer {
             columns.add(new Column());
         }
 
-        float k = size / SdfFont.BASE;
+        float k = size / font.base();
         float digitWidth = font.digitAdvance() * k;
         float lineHeight = size * 1.25f;
 

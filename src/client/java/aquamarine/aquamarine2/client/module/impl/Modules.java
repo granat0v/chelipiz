@@ -92,9 +92,7 @@ public final class Modules {
         }});
 
         list.add(new ClickGuiModule());
-        list.add(new Placeholder("Hud", "Элементы интерфейса поверх игры", Category.CLIENT) {{
-            add(new MultiSetting("Элементы", List.of("Список модулей", "Координаты", "FPS", "Пинг"), "Список модулей", "FPS"));
-        }});
+        list.add(new HudModule());
         return list;
     }
 

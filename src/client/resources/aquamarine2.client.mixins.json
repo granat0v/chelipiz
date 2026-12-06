@@ -4,7 +4,9 @@
   "package": "aquamarine.aquamarine2.mixin.client",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ClientPlayerInteractionManagerMixin",
     "GameRendererMixin",
+    "InGameHudMixin",
     "KeyboardMixin"
   ],
   "injectors": {
