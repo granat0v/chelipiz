@@ -1,0 +1,110 @@
+package aquamarine.aquamarine2.client.render;
+
+import aquamarine.aquamarine2.client.render.font.Fonts;
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.util.Window;
+import org.joml.Matrix4f;
+import org.lwjgl.system.MemoryUtil;
+
+import java.nio.ByteBuffer;
+
+/**
+ * Entry point of the custom renderer. Runs once per frame right after the vanilla GUI pass,
+ * so everything drawn here sits on top of the HUD and vanilla screens.
+ */
+public final class AquaRenderer {
+    private static final int FRAME_UNIFORM_SIZE = 96;
+
+    private static final Canvas CANVAS = new Canvas();
+    private static final BackdropBlur BLUR = new BackdropBlur();
+    private static final Matrix4f PROJECTION = new Matrix4f();
+    private static GpuBuffer frameUniforms;
+    private static long lastFrame = -1L;
+    private static float uiScale = 2f;
+
+    private AquaRenderer() {
+    }
+
+    /** Logical-to-framebuffer scale: the UI is laid out for a 960x540 logical screen. */
+    public static float uiScale() {
+        return uiScale;
+    }
+
+    /** Converts a coordinate in vanilla GUI-scaled units to logical UI units. */
+    public static float fromGuiScaled(double value) {
+        Window window = MinecraftClient.getInstance().getWindow();
+        return (float) (value * window.getScaleFactor() / uiScale);
+    }
+
+    public static void renderFrame() {
+        MinecraftClient client = MinecraftClient.getInstance();
+        long now = System.nanoTime();
+        float dt = lastFrame < 0L ? 0f : Math.min((now - lastFrame) / 1.0e9f, 0.1f);
+        lastFrame = now;
+
+        if (!(client.currentScreen instanceof UiLayer layer)) {
+            return;
+        }
+
+        Window window = client.getWindow();
+        int fbWidth = window.getFramebufferWidth();
+        int fbHeight = window.getFramebufferHeight();
+        if (fbWidth <= 0 || fbHeight <= 0) {
+            return;
+        }
+        uiScale = computeScale(fbWidth, fbHeight);
+
+        double mx = client.mouse.getX() * fbWidth / Math.max(1, window.getWidth());
+        double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
+
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
+        CANVAS.popTransform();
+        if (CANVAS.isEmpty()) {
+            return;
+        }
+
+        Framebuffer framebuffer = client.getFramebuffer();
+        GpuTextureView target = framebuffer.getColorAttachmentView();
+        GpuTextureView blurred = CANVAS.usesBlur()
+                ? BLUR.apply(target, framebuffer.textureWidth, framebuffer.textureHeight)
+                : BLUR.fallback();
+        GpuTextureView atlas = Fonts.ATLAS.view();
+        CANVAS.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
+    }
+
+    private static float computeScale(int width, int height) {
+        float scale = Math.min(width / 960f, height / 540f);
+        return Math.max(1f, Math.min(4f, Math.round(scale * 4f) / 4f));
+    }
+
+    private static GpuBufferSlice writeFrameUniforms(int width, int height) {
+        if (frameUniforms == null || frameUniforms.isClosed()) {
+            frameUniforms = RenderSystem.getDevice().createBuffer(() -> "Aquamarine frame uniforms",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, FRAME_UNIFORM_SIZE);
+        }
+        PROJECTION.setOrtho(0f, width, height, 0f, -1f, 1f);
+        ByteBuffer data = MemoryUtil.memCalloc(FRAME_UNIFORM_SIZE);
+        try {
+            PROJECTION.get(0, data);
+            data.putFloat(64, width);
+            data.putFloat(68, height);
+            data.putFloat(72, 1f / width);
+            data.putFloat(76, 1f / height);
+            data.putFloat(80, uiScale);
+            data.putFloat(84, (System.nanoTime() % 1_000_000_000_000L) / 1.0e9f);
+            data.position(0);
+            data.limit(FRAME_UNIFORM_SIZE);
+            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(frameUniforms.slice(), data);
+        } finally {
+            MemoryUtil.memFree(data);
+        }
+        return frameUniforms.slice();
+    }
+}

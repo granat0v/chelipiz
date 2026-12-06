@@ -1,10 +1,18 @@
 package aquamarine.aquamarine2.client;
 
+import aquamarine.aquamarine2.client.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
 public class Aquamarine2Client implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        ModuleManager.init();
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.player != null) {
+                ModuleManager.tick();
+            }
+        });
     }
 }
