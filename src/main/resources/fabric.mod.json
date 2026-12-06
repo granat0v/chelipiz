@@ -2,9 +2,11 @@
   "schemaVersion": 1,
   "id": "aquamarine2",
   "version": "${version}",
-  "name": "aquamarine2",
-  "description": "",
-  "authors": [],
+  "name": "Aquamarine",
+  "description": "Aquamarine — a clean Fabric client with a custom core-profile OpenGL renderer, Kawase blur, neon waves and 50 themes.",
+  "authors": [
+    "granat0v"
+  ],
   "contact": {},
   "license": "All-Rights-Reserved",
   "icon": "assets/aquamarine2/icon.png",
