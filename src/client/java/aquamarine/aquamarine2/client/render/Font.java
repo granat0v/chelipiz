@@ -2,7 +2,7 @@ package aquamarine.aquamarine2.client.render;
 
 import aquamarine.aquamarine2.client.util.Util;
 import org.lwjgl.BufferUtils;
-import org.lwjgl.stb.STBTrueType;
+import org.lwjgl.stb.STBTruetype;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
@@ -42,12 +42,12 @@ public final class Font {
         ByteBuffer data = BufferUtils.createByteBuffer(ttfBytes.length);
         data.put(ttfBytes);
         data.flip();
-        STBTrueType.stbtt_fontinfo info = STBTrueType.stbtt_fontinfo.create();
-        if (STBTrueType.stbtt_InitFont(info, data, 0) == 0) {
+        STBTruetype.STBTTFontinfo info = STBTruetype.STBTTFontinfo.create();
+        if (STBTruetype.stbtt_InitFont(info, data, 0) == 0) {
             info.free();
             return;
         }
-        float scale = STBTrueType.stbtt_ScaleForPixelHeight(info, PIXEL_HEIGHT);
+        float scale = STBTruetype.stbtt_ScaleForPixelHeight(info, PIXEL_HEIGHT);
 
         List<Integer> codepoints = new ArrayList<>();
         for (int cp = 32; cp <= 255; cp++) codepoints.add(cp);
@@ -62,10 +62,10 @@ public final class Font {
         int[] w = new int[1], h = new int[1], xoff = new int[1], yoff = new int[1];
 
         for (int cp : codepoints) {
-            int index = STBTrueType.stbtt_GetCodepointIndex(info, cp);
+            int index = STBTruetype.stbtt_GetCodepointIndex(info, cp);
             if (index == 0) continue;
-            STBTrueType.stbtt_GetGlyphInfo(info, scale, scale, index, advance, bearingX, bearingY);
-            ByteBuffer bmp = STBTrueType.stbtt_GetCodepointBitmap(info, scale, scale, cp, w, h, xoff, yoff);
+            STBTruetype.stbtt_GetGlyphInfo(info, scale, scale, index, advance, bearingX, bearingY);
+            ByteBuffer bmp = STBTruetype.stbtt_GetCodepointBitmap(info, scale, scale, cp, w, h, xoff, yoff);
             if (bmp == null) continue;
             int gw = w[0], gh = h[0];
             if (penX + gw + PADDING > ATLAS) {
@@ -74,7 +74,7 @@ public final class Font {
                 rowH = 0;
             }
             if (penY + gh + PADDING > ATLAS) {
-                STBTrueType.stbtt_FreeBitmap(bmp);
+                STBTruetype.stbtt_FreeBitmap(bmp);
                 continue;
             }
             for (int row = 0; row < gh; row++) {
@@ -84,7 +84,7 @@ public final class Font {
                     atlas[dst + col] = bmp.get(src + col);
                 }
             }
-            STBTrueType.stbtt_FreeBitmap(bmp);
+            STBTruetype.stbtt_FreeBitmap(bmp);
             Glyph g = new Glyph();
             g.x = penX;
             g.y = penY;

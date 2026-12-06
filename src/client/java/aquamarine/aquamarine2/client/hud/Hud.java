@@ -7,6 +7,7 @@ import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.module.setting.BooleanSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.module.setting.SliderSetting;
+import aquamarine.aquamarine2.client.render.Anim;
 import aquamarine.aquamarine2.client.render.Blur;
 import aquamarine.aquamarine2.client.render.Font;
 import aquamarine.aquamarine2.client.render.Fonts;
@@ -18,6 +19,7 @@ import aquamarine.aquamarine2.client.util.Util;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
@@ -456,8 +458,9 @@ public final class Hud {
         float s = scaleOf(m);
         PlayerEntity player = mc.player;
         List<ItemStack> stacks = new ArrayList<>();
-        for (int i = 3; i >= 0; i--) {
-            ItemStack st = player.getInventory().getArmorStack(i);
+        EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+        for (EquipmentSlot es : slots) {
+            ItemStack st = player.getEquippedStack(es);
             if (!st.isEmpty()) stacks.add(st);
         }
         if (stacks.isEmpty()) return;

@@ -3,7 +3,9 @@ package aquamarine.aquamarine2.client.render;
 import aquamarine.aquamarine2.client.util.Util;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -168,18 +170,29 @@ public final class Render2D {
     private static float globalAlpha = 1f;
     private static boolean additive;
 
-    // saved GL state
+    // saved GL state (restored exactly so Minecraft's GlStateManager cache stays valid)
     private static boolean savedBlend;
     private static boolean savedDepth;
     private static boolean savedCull;
     private static boolean savedScissor;
     private static boolean savedDepthMask;
-    private static int savedSrc;
-    private static int savedDst;
+    private static int savedSrcRgb, savedDstRgb, savedSrcAlpha, savedDstAlpha;
+    private static int savedEqRgb, savedEqAlpha;
     private static int savedProgram;
     private static int savedVao;
+    private static int savedArrayBuffer;
+    private static int savedActiveTexture;
+    private static int savedTexture0;
+    private static int savedDrawFbo;
+    private static int savedReadFbo;
+    private static final boolean[] savedColorMask = new boolean[4];
     private static final int[] savedViewport = new int[4];
     private static final int[] savedScissorBox = new int[4];
+
+    // render target: our own FBO with Minecraft's main color texture attached
+    private static int targetFbo;
+    private static int targetTex;
+    private static int drawTarget;
 
     public static void init() {
         if (initialized) return;
@@ -189,9 +202,9 @@ public final class Render2D {
         roundedOutlineProg = new ShaderProgram(VERTEX, FRAG_ROUNDED_OUTLINE);
         blurProg = new ShaderProgram(VERTEX, FRAG_BLUR);
         compositeProg = new ShaderProgram(VERTEX, FRAG_COMPOSITE);
-        vao = GL20.glGenVertexArrays();
+        vao = GL30.glGenVertexArrays();
         vbo = GL15.glGenBuffers();
-        GL20.glBindVertexArray(vao);
+        GL30.glBindVertexArray(vao);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo);
         GL20.glEnableVertexAttribArray(0);
         GL20.glEnableVertexAttribArray(1);
@@ -200,12 +213,75 @@ public final class Render2D {
         GL20.glVertexAttribPointer(1, 2, GL11.GL_FLOAT, false, 32, 8L);
         GL20.glVertexAttribPointer(2, 4, GL11.GL_FLOAT, false, 32, 16L);
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
-        GL20.glBindVertexArray(0);
+        GL30.glBindVertexArray(0);
         initialized = true;
     }
 
+    /** Framebuffer every Aquamarine draw goes into (Minecraft's main color buffer). */
+    public static int targetFbo() {
+        return drawTarget;
+    }
+
+    private static int resolveTarget(int fallback) {
+        try {
+            net.minecraft.client.gl.Framebuffer mainFb = net.minecraft.client.MinecraftClient.getInstance().getFramebuffer();
+            if (mainFb == null) return fallback;
+            com.mojang.blaze3d.textures.GpuTexture color = mainFb.getColorAttachment();
+            if (!(color instanceof net.minecraft.client.texture.GlTexture gl)) return fallback;
+            int tex = gl.getGlId();
+            if (tex <= 0) return fallback;
+            if (targetFbo == 0) targetFbo = GL30.glGenFramebuffers();
+            if (tex != targetTex) {
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, targetFbo);
+                GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, tex, 0);
+                if (GL30.glCheckFramebufferStatus(GL30.GL_FRAMEBUFFER) != GL30.GL_FRAMEBUFFER_COMPLETE) {
+                    targetTex = 0;
+                    return fallback;
+                }
+                targetTex = tex;
+            }
+            fbW = Math.max(1, mainFb.textureWidth);
+            fbH = Math.max(1, mainFb.textureHeight);
+            return targetFbo;
+        } catch (Throwable t) {
+            return fallback;
+        }
+    }
+
     public static void begin(int scaledW, int scaledH, int framebufferW, int framebufferH, float guiScale) {
+        // 1) snapshot everything we touch
+        savedBlend = GL11.glIsEnabled(GL11.GL_BLEND);
+        savedDepth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        savedCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        savedScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        savedDepthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        savedSrcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
+        savedDstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        savedSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+        savedDstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        savedEqRgb = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_RGB);
+        savedEqAlpha = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_ALPHA);
+        savedProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        savedVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        savedArrayBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        savedActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        savedTexture0 = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        savedDrawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        savedReadFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        ByteBuffer cm = BufferUtils.createByteBuffer(4);
+        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, cm);
+        for (int i = 0; i < 4; i++) savedColorMask[i] = cm.get(i) != 0;
+        IntBuffer vp = BufferUtils.createIntBuffer(4);
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, vp);
+        for (int i = 0; i < 4; i++) savedViewport[i] = vp.get(i);
+        IntBuffer sb = BufferUtils.createIntBuffer(4);
+        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, sb);
+        for (int i = 0; i < 4; i++) savedScissorBox[i] = sb.get(i);
+
+        // 2) lazy init (after snapshot so init's binds don't pollute it)
         init();
+
         screenW = Math.max(1, scaledW);
         screenH = Math.max(1, scaledH);
         fbW = Math.max(1, framebufferW);
@@ -214,46 +290,39 @@ public final class Render2D {
         globalAlpha = 1f;
         additive = false;
 
-        savedBlend = GL11.glIsEnabled(GL11.GL_BLEND);
-        savedDepth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
-        savedCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
-        savedScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-        savedDepthMask = GL11.glIsEnabled(GL11.GL_DEPTH_WRITEMASK);
-        savedSrc = GL11.glGetInteger(GL11.GL_BLEND_SRC_ALPHA);
-        savedDst = GL11.glGetInteger(GL11.GL_BLEND_DST_ALPHA);
-        savedProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        savedVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        IntBuffer vp = BufferUtils.createIntBuffer(4);
-        GL11.glGetInteger(GL11.GL_VIEWPORT, vp);
-        savedViewport[0] = vp.get(0); savedViewport[1] = vp.get(1); savedViewport[2] = vp.get(2); savedViewport[3] = vp.get(3);
-        IntBuffer sb = BufferUtils.createIntBuffer(4);
-        GL11.glGetInteger(GL11.GL_SCISSOR_BOX, sb);
-        savedScissorBox[0] = sb.get(0); savedScissorBox[1] = sb.get(1); savedScissorBox[2] = sb.get(2); savedScissorBox[3] = sb.get(3);
-
+        // 3) our state
+        drawTarget = resolveTarget(savedDrawFbo);
+        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, drawTarget);
         GL11.glViewport(0, 0, fbW, fbH);
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(false);
         GL11.glDisable(GL11.GL_CULL_FACE);
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        GL11.glColorMask(true, true, true, true);
         GL11.glEnable(GL11.GL_BLEND);
+        GL14.glBlendEquation(GL14.GL_FUNC_ADD);
         GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA);
-        GL20.glBindVertexArray(vao);
+        GL30.glBindVertexArray(vao);
     }
 
     public static void end() {
-        GL20.glBindVertexArray(savedVao);
+        GL30.glBindVertexArray(savedVao);
         GL20.glUseProgram(savedProgram);
-        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, 0);
+        GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, savedArrayBuffer);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, 0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, savedTexture0);
+        GL13.glActiveTexture(savedActiveTexture);
+        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, savedDrawFbo);
+        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, savedReadFbo);
         GL11.glViewport(savedViewport[0], savedViewport[1], savedViewport[2], savedViewport[3]);
         setEnabled(GL11.GL_BLEND, savedBlend);
         setEnabled(GL11.GL_DEPTH_TEST, savedDepth);
         setEnabled(GL11.GL_CULL_FACE, savedCull);
         setEnabled(GL11.GL_SCISSOR_TEST, savedScissor);
         GL11.glDepthMask(savedDepthMask);
-        GL11.glBlendFunc(savedSrc, savedDst);
+        GL11.glColorMask(savedColorMask[0], savedColorMask[1], savedColorMask[2], savedColorMask[3]);
+        GL20.glBlendEquationSeparate(savedEqRgb, savedEqAlpha);
+        GL14.glBlendFuncSeparate(savedSrcRgb, savedDstRgb, savedSrcAlpha, savedDstAlpha);
         GL11.glScissor(savedScissorBox[0], savedScissorBox[1], savedScissorBox[2], savedScissorBox[3]);
         additive = false;
         globalAlpha = 1f;
@@ -536,8 +605,8 @@ public final class Render2D {
         GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, w, h, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, rgba);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_CLAMP_TO_EDGE);
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0);
         return tex;
     }
