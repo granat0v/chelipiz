@@ -347,7 +347,7 @@ public final class Canvas {
 
     /**
      * Text and icons drawn until {@link #endGradient} blend linearly from their own color at
-     * (x0, y0) to {@code endColor} at (x1, y1). Used only by the logo and the wordmark.
+     * (x0, y0) to {@code endColor} at (x1, y1), alpha included (so text can fade out).
      */
     public void beginGradient(float x0, float y0, float x1, float y1, int endColor) {
         float sx0 = tx + s * x0;
@@ -525,7 +525,10 @@ public final class Canvas {
             ra0 = ((gradientColor >> 16) & 0xFF) / 255f;
             ra1 = ((gradientColor >> 8) & 0xFF) / 255f;
             ra2 = (gradientColor & 0xFF) / 255f;
-            ra3 = 1f;
+            // end alpha relative to the start color's, so text can also fade out along the gradient
+            float startA = ((col >>> 24) & 0xFF) / 255f;
+            float endA = ((gradientColor >>> 24) & 0xFF) / 255f * alpha;
+            ra3 = startA <= 0.001f ? 1f : Math.min(4f, endA / startA);
             me0 = gx;
             me1 = gy;
             me2 = gdx;

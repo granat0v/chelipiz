@@ -36,8 +36,8 @@ import java.util.concurrent.TimeUnit;
 final class WindowsSmtcBackend implements MediaBackend {
     private static final Logger LOG = LoggerFactory.getLogger("aquamarine2/media");
 
-    /** Cover lookups after a track change, in ms: players often fill in the cover a moment late. */
-    private static final long[] ART_TRIES = {0L, 400L, 1000L, 2000L, 3500L, 6000L, 10_000L};
+    /** Cover lookups after a track change, in ms: players often fill in the cover late (browsers much later). */
+    private static final long[] ART_TRIES = {0L, 400L, 1000L, 2000L, 3500L, 6000L, 10_000L, 18_000L, 30_000L, 60_000L};
     /** PowerShell failures in a row before MediaPlayerInfo takes over everything. */
     private static final int HELPER_FAILURES_TO_FALL_BACK = 2;
 
@@ -298,14 +298,12 @@ final class WindowsSmtcBackend implements MediaBackend {
                 continue;
             }
             tries++;
-            for (MediaPlayerInfoBridge.Session s : MediaPlayerInfoBridge.sessions()) {
-                if (s.matches(want.app(), want.title()) && s.artwork().length > 0) {
-                    int hash = Arrays.hashCode(s.artwork());
-                    if (hash != lastHash) {
-                        lastHash = hash;
-                        MediaSession.publishArtwork(key, s.artwork());
-                    }
-                    break;
+            MediaPlayerInfoBridge.Session s = MediaPlayerInfoBridge.find(MediaPlayerInfoBridge.sessions(), want.app(), want.title());
+            if (s != null && s.artwork().length > 0) {
+                int hash = Arrays.hashCode(s.artwork());
+                if (hash != lastHash) {
+                    lastHash = hash;
+                    MediaSession.publishArtwork(key, s.artwork());
                 }
             }
             if (tries >= ART_TRIES.length && lastHash == 0 && !key.equals(helperArtKey)) {

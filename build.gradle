@@ -41,13 +41,13 @@ dependencies {
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
     // MediaPlayerInfo by Redstonecrafter0: native WinRT reader for Windows media sessions, used for cover
-    // art and as a fallback when PowerShell is unavailable. Reached through reflection (MediaPlayerInfoBridge),
-    // so it is only needed at runtime; its Linux part (dbus-java) is not used, MPRIS goes through playerctl.
-    runtimeOnly("dev.redstones.mediaplayerinfo:media-player-info:${project.mediaplayerinfo_version}") { transitive = false }
+    // art and as a full fallback when PowerShell is unavailable (see MediaPlayerInfoBridge). Its Linux part
+    // (dbus-java) is left out on purpose, MPRIS goes through playerctl. Kotlin runtime bundled alongside.
+    implementation("dev.redstones.mediaplayerinfo:media-player-info:${project.mediaplayerinfo_version}") { transitive = false }
     include "dev.redstones.mediaplayerinfo:media-player-info:${project.mediaplayerinfo_version}"
-    runtimeOnly "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}"
     include "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}"
-    runtimeOnly "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
     include "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
 }
 

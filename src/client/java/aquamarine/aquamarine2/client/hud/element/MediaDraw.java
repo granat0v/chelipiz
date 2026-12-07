@@ -61,10 +61,32 @@ final class MediaDraw {
         if (clip) {
             c.pushClip(x, cy - size, maxW, size * 2f);
         }
+        // a row that does not fit fades out at the edge where text is cut, instead of a hard cut
+        float fade = clip ? Math.min(size * 1.6f, maxW * 0.18f) : 0f;
+        float fadeL = shift > 0.5f ? fade : 0f;
+        float fadeR = full - shift > maxW + 0.5f ? fade : 0f;
         float ox = x - shift;
         if (!byWord || words.isEmpty()) {
-            boolean on = t >= line.start();
-            c.text(font, line.text(), ox, cy, size, on ? bright : faint);
+            int color = t >= line.start() ? bright : faint;
+            if (!clip) {
+                c.text(font, line.text(), ox, cy, size, color);
+            } else {
+                String text = line.text();
+                float px = ox;
+                int i = 0;
+                while (i < text.length()) {
+                    int j = text.indexOf(' ', i);
+                    j = j < 0 ? text.length() : j + 1;
+                    String seg = text.substring(i, j);
+                    float advance = font.width(seg, size);
+                    String ink = seg.stripTrailing();
+                    if (!ink.isEmpty() && px + advance > x - 4f && px < x + maxW + 4f) {
+                        edgeText(c, font, ink, px, cy, size, color, x, maxW, fadeL, fadeR);
+                    }
+                    px += advance;
+                    i = j;
+                }
+            }
         } else {
             float px = ox;
             for (Lyrics.Word w : words) {
@@ -75,9 +97,9 @@ final class MediaDraw {
                     float p = wordProgress(w, t);
                     float lift = -0.8f * Easing.outCubic(Easing.clamp01((t - w.start()) / 240f));
                     if (p >= 1f) {
-                        c.text(font, ink, px, cy + lift, size, bright);
+                        edgeText(c, font, ink, px, cy + lift, size, bright, x, maxW, fadeL, fadeR);
                     } else if (p <= 0f) {
-                        c.text(font, ink, px, cy, size, faint);
+                        edgeText(c, font, ink, px, cy, size, faint, x, maxW, fadeL, fadeR);
                     } else {
                         float iw = font.width(ink, size);
                         float feather = Math.max(3f, size * 0.6f);
@@ -92,6 +114,23 @@ final class MediaDraw {
         }
         if (clip) {
             c.popClip();
+        }
+    }
+
+    /** A word that fades to nothing where it crosses a soft edge of the row (only one edge at a time). */
+    private static void edgeText(Canvas c, SdfFont font, String ink, float px, float cy, float size, int color,
+                                 float x, float maxW, float fadeL, float fadeR) {
+        float right = x + maxW;
+        if (fadeL > 0f && px < x + fadeL) {
+            c.beginGradient(x + fadeL, cy, x, cy, Colors.alpha(color, 0f));
+            c.text(font, ink, px, cy, size, color);
+            c.endGradient();
+        } else if (fadeR > 0f && px + font.width(ink, size) > right - fadeR) {
+            c.beginGradient(right - fadeR, cy, right, cy, Colors.alpha(color, 0f));
+            c.text(font, ink, px, cy, size, color);
+            c.endGradient();
+        } else {
+            c.text(font, ink, px, cy, size, color);
         }
     }
 

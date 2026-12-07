@@ -30,8 +30,9 @@ import java.util.function.BooleanSupplier;
  * <p>
  * A lookup starts once the track has been stable for a moment (players often send the title before
  * the artist). All {@link LyricsSources sources} are asked at the same time, each on its own thread,
- * for every reading of the metadata; the lookup ends as soon as the best possible answer is in
- * (word timing from a source no better source is still working on) or after {@link #DEADLINE_MS}.
+ * for every reading of the metadata. The first synced answer is shown the moment it arrives and is
+ * replaced only by a clearly better one (word timing over line timing); the lookup ends once word
+ * timing is in and better-ranked sources had {@link #WORD_GRACE_MS} to answer, or after {@link #DEADLINE_MS}.
  * Answers rank word-timed over line-timed over plain, then by source. Newer tracks cancel older
  * lookups, and the result is cached in memory and on disk, so a song heard again shows its lyrics at
  * once. Every candidate is checked against the track; when nothing passes, nothing is shown.
@@ -40,6 +41,8 @@ public final class LyricsService {
     private static final Logger LOG = LoggerFactory.getLogger("aquamarine2/lyrics");
     private static final long SETTLE_MS = 450L;
     private static final long DEADLINE_MS = 9000L;
+    /** How long a word-timed answer waits for better-ranked sources that are still working. */
+    private static final long WORD_GRACE_MS = 1200L;
     private static final long MISS_TTL_MS = 2L * 24 * 3600 * 1000;
 
     public enum Status { IDLE, LOADING, FOUND, NOT_FOUND, INSTRUMENTAL, FAILED }
@@ -205,10 +208,17 @@ public final class LyricsService {
             }
             boolean[] finished = new boolean[PROVIDERS.size()];
             Answer best = null;
+            Answer shown = null;
+            long bestAt = 0L;
             int remaining = PROVIDERS.size();
             try {
                 while (remaining > 0 && !stale(generation)) {
-                    long wait = deadline - System.currentTimeMillis();
+                    long now = System.currentTimeMillis();
+                    long wait = deadline - now;
+                    // a word-timed answer only waits a short while for better-ranked sources
+                    if (best != null && best.quality == 3) {
+                        wait = Math.min(wait, bestAt + WORD_GRACE_MS - now);
+                    }
                     Future<Answer> f = wait > 0L ? done.poll(wait, TimeUnit.MILLISECONDS) : null;
                     if (f == null) {
                         break;
@@ -225,9 +235,19 @@ public final class LyricsService {
                     failedAny |= a.failed;
                     if (a.found != null && a.quality > 0 && (best == null || better(a, best))) {
                         best = a;
+                        bestAt = System.currentTimeMillis();
                     }
                     if (best != null && best.quality == 3 && allBetterFinished(finished, best.provider.rank)) {
                         break;
+                    }
+                    // show synced lyrics the moment they exist; a better answer replaces them later
+                    if (best != null && best != shown && best.quality >= 2
+                            && (shown == null || best.quality > shown.quality)) {
+                        Result interim = toResult(key, best.found, s, plain, started, true);
+                        if (interim.status == Status.FOUND && !stale(generation)) {
+                            shown = best;
+                            finish(generation, key, interim);
+                        }
                     }
                 }
             } catch (InterruptedException e) {
@@ -256,18 +276,34 @@ public final class LyricsService {
             finish(generation, key, new Result(key, failedAny ? Status.FAILED : Status.NOT_FOUND, null));
             return;
         }
-        if (found.format().equals(LyricsSources.Found.INSTRUMENTAL)) {
-            finish(generation, key, new Result(key, Status.INSTRUMENTAL, null));
+        Result r = result;
+        if (r.key.equals(key) && r.status == Status.FOUND && r.lyrics != null
+                && found.source().equals(r.lyrics.source())) {
+            finish(generation, key, r); // the interim answer was already the best one
             return;
         }
-        Lyrics lyrics = found.parse(s.durationMs());
+        finish(generation, key, toResult(key, found, s, plain, started, false));
+    }
+
+    private static Result toResult(String key, LyricsSources.Found found, MediaState s, boolean plain,
+                                   long started, boolean interim) {
+        if (found.format().equals(LyricsSources.Found.INSTRUMENTAL)) {
+            return new Result(key, Status.INSTRUMENTAL, null);
+        }
+        Lyrics lyrics;
+        try {
+            lyrics = found.parse(s.durationMs());
+        } catch (RuntimeException e) {
+            LOG.debug("Lyrics from {} could not be parsed: {}", found.source(), e.toString());
+            lyrics = null;
+        }
         if (lyrics != null && !lyrics.synced() && !plain) {
             lyrics = null;
         }
-        LOG.info("Lyrics for \"{}\" from {} ({}, {} ms)", s.title(), found.source(),
+        LOG.info("Lyrics for \"{}\" from {} ({}, {} ms{})", s.title(), found.source(),
                 lyrics == null ? "unusable" : lyrics.wordTimed() ? "word-synced" : lyrics.synced() ? "line-synced" : "plain",
-                System.currentTimeMillis() - started);
-        finish(generation, key, lyrics == null ? new Result(key, Status.NOT_FOUND, null) : new Result(key, Status.FOUND, lyrics));
+                System.currentTimeMillis() - started, interim ? ", first" : "");
+        return lyrics == null ? new Result(key, Status.NOT_FOUND, null) : new Result(key, Status.FOUND, lyrics);
     }
 
     /** Asks one source for each reading of the metadata until one gives a usable answer. */

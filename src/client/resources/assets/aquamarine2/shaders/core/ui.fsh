@@ -192,6 +192,7 @@ void main() {
             float t = clamp(dot(vScreen - vMerge.xy, vMerge.zw), 0.0, 1.0);
             t = t * t * (3.0 - 2.0 * t);
             rgb = mix(vColor.rgb, vRadius.rgb, t);
+            alpha = min(alpha * mix(1.0, vRadius.a, t), 1.0);
         }
     } else if (kind == 5) {
         vec2 uv = clamp(p / (vShape.xy * 2.0) + 0.5, 0.0, 1.0);
