@@ -956,7 +956,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             }
             if (!s.playing()) {
                 c.rect(ax, ay, MEDIA_ART, MEDIA_ART, r, Colors.alpha(0xFF000000, 0.35f));
-                c.icon(Icons.PAUSE, ax + MEDIA_ART * 0.5f, cy, 9f, 0xFFFFFFFF);
+                c.icon(Icons.PLAY, ax + MEDIA_ART * 0.5f + 0.6f, cy, 9f, 0xFFFFFFFF); // the click resumes
             }
         }
         float tx = left + mediaLeft();

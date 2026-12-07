@@ -79,6 +79,8 @@ public final class MediaPlayerElement extends HudElement {
     private final Spring[] buttonPress = {new Spring(1f, 420f, 18f), new Spring(1f, 420f, 18f), new Spring(1f, 420f, 18f)};
     private final Anim barHover = new Anim(0f, 14f);
     private final Spring scroll = new Spring(0f, 130f, 21f);
+    /** First line in the lyric window; before the current one only near the end of the song. */
+    private int windowFirst;
     private final MediaDraw.Levels levels = new MediaDraw.Levels();
 
     /** What is drawn: the live state, the last one while fading out, or the editor sample. */
@@ -344,6 +346,17 @@ public final class MediaPlayerElement extends HudElement {
             int rows = lyrics.lines().get(i).gap() ? 1 : Math.min(2, layouts[i].rows);
             h += rows * rowH + (counted > 0 ? gap : 0f);
             counted++;
+        }
+        // near the end there are not enough lines ahead: show the last ones instead of shrinking,
+        // the window stops and the highlight walks down through them
+        windowFirst = first;
+        for (int i = first - 1; i >= 0 && counted < n && cur >= 0; i--) {
+            if (lyrics.lines().get(i).gap()) {
+                continue;
+            }
+            h += Math.min(2, layouts[i].rows) * rowH + gap;
+            counted++;
+            windowFirst = i;
         }
         if (cur < 0 && introGap()) {
             h = Math.max(h, rowH);
@@ -740,7 +753,8 @@ public final class MediaPlayerElement extends HudElement {
             cursor += h + (lines.get(i).gap() ? lineGap * openness[i] : lineGap);
         }
         int cur = currentLine;
-        float target = cur < 0 ? 0f : lineTop[cur];
+        int top0 = cur < 0 ? -1 : Math.max(0, Math.min(cur, windowFirst));
+        float target = top0 < 0 ? 0f : lineTop[top0];
         scroll.target(target);
         scroll.update(dt);
         float sc = scroll.get();
