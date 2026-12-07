@@ -103,7 +103,7 @@ public final class Trajectories extends VisualModule {
     private final float[] screen = new float[3];
 
     public Trajectories() {
-        super("Trajectories", "Shows where your bow, pearl or potion will land", Category.COMBAT);
+        super("Trajectories", "Shows where your bow, pearl or potion will land", Category.VISUALS);
     }
 
     private record Kind(double speed, double gravity, double drag, float pitchOffset, int count, ItemStack icon) {

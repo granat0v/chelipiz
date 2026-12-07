@@ -28,6 +28,24 @@ public final class WetGroundRenderer {
     private static final long START = System.nanoTime();
 
     private static ShaderProgram program;
+    /** One program per reflection mode / step count / glossy tracing, see {@link ShaderProgram#inject}. */
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<ShaderProgram> VARIANTS =
+            new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+
+    /** @param pass 0 everything in one pass, 1 the half-resolution reflection pass, 2 the composite reading it */
+    private static ShaderProgram variant(int reflections, int steps, boolean glossy, int pass) {
+        int key = reflections | (steps << 2) | (glossy ? 1 << 12 : 0) | (pass << 13);
+        ShaderProgram p = VARIANTS.get(key);
+        if (p == null) {
+            p = ShaderProgram.fromResources("aquamarine:wet_ground_" + key,
+                    "assets/aquamarine2/fx/fullscreen.vsh", "assets/aquamarine2/fx/wet_ground.fsh",
+                    "#define VARIANT\n#define REFLECTIONS " + reflections + "\n#define STEPS " + steps
+                            + "\n#define GLOSSY " + (glossy ? 1 : 0)
+                            + (pass == 1 ? "\n#define SSR_PASS" : pass == 2 ? "\n#define SSR_TEXTURE" : ""));
+            VARIANTS.put(key, p);
+        }
+        return p;
+    }
     private static int vertexArray;
     private static int linearSampler;
     private static int nearestSampler;
@@ -37,6 +55,9 @@ public final class WetGroundRenderer {
     private static int copyWidth;
     private static int copyHeight;
     private static boolean broken;
+    /** Half-resolution screen-space reflections (premultiplied colour, confidence). */
+    private static final aquamarine.aquamarine2.client.render.gl.RenderTarget SSR =
+            new aquamarine.aquamarine2.client.render.gl.RenderTarget();
 
     private WetGroundRenderer() {
     }
@@ -73,7 +94,43 @@ public final class WetGroundRenderer {
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFramebuffer);
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 
-            // 2) redraw it wet into the main colour buffer
+            // 2) screen-space reflections at half resolution: the ray march is the heavy part of the effect, and a
+            // reflection in rippled water is soft anyway; the composite upsamples it bilinearly
+            boolean halfSsr = module.reflectionMode() == 2;
+            glDisable(GL_BLEND);
+            glDisable(GL_CULL_FACE);
+            glDepthMask(false);
+            glColorMask(true, true, true, true);
+            glBindVertexArray(vertexArray);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, copyTexture);
+            glBindSampler(0, linearSampler);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, depth.getGlId());
+            glBindSampler(1, nearestSampler);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, heights);
+            glBindSampler(2, nearestSampler);
+            glActiveTexture(GL_TEXTURE0);
+            if (halfSsr) {
+                SSR.ensureSize(Math.max(1, width / 2), Math.max(1, height / 2));
+                SSR.bindAsOutput();
+                glClearColor(0f, 0f, 0f, 0f);
+                glClear(GL_COLOR_BUFFER_BIT);
+                program = variant(module.reflectionMode(), module.traceSteps(), module.glossyTrace(), 1);
+                program.bind();
+                program.setInt("uScene", 0);
+                program.setInt("uDepth", 1);
+                program.setInt("uHeights", 2);
+                setUniforms(module, width, height);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                glActiveTexture(GL_TEXTURE3);
+                glBindTexture(GL_TEXTURE_2D, SSR.texture());
+                glBindSampler(3, linearSampler);
+                glActiveTexture(GL_TEXTURE0);
+            }
+
+            // 3) redraw it wet into the main colour buffer
             glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
             glViewport(0, 0, width, height);
             glDisable(GL_BLEND);
@@ -93,10 +150,12 @@ public final class WetGroundRenderer {
             glBindSampler(2, nearestSampler);
             glActiveTexture(GL_TEXTURE0);
 
+            program = variant(module.reflectionMode(), module.traceSteps(), module.glossyTrace(), halfSsr ? 2 : 0);
             program.bind();
             program.setInt("uScene", 0);
             program.setInt("uDepth", 1);
             program.setInt("uHeights", 2);
+            program.setInt("uSsr", 3);
             setUniforms(module, width, height);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         } catch (Throwable t) {

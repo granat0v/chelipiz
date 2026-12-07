@@ -120,7 +120,7 @@ public final class TargetEsp extends VisualModule {
     private final double[] loop = new double[96 * 3];
 
     public TargetEsp() {
-        super("TargetESP", "A glowing mark on the entity you are fighting", Category.COMBAT);
+        super("TargetESP", "A glowing mark on the entity you are fighting", Category.VISUALS);
     }
 
     @Override

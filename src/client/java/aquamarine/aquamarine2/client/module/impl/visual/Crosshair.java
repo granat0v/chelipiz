@@ -80,7 +80,7 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
     private long lastFrame;
 
     public Crosshair() {
-        super("Crosshair", "A clean customisable crosshair with a cooldown arc and hit marker", Category.COMBAT);
+        super("Crosshair", "A clean customisable crosshair with a cooldown arc and hit marker", Category.VISUALS);
         instance = this;
         FxEvents.register(this);
     }

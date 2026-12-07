@@ -25,7 +25,9 @@ public abstract class InGameHudMixin {
     /** The screen-space effects are recorded first, so their item icons sit under the vanilla HUD. */
     @Inject(method = "render", at = @At("HEAD"))
     private void aquamarine$fxOverlay(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        aquamarine.aquamarine2.client.dev.FxProfiler.begin(aquamarine.aquamarine2.client.dev.FxProfiler.OVERLAY);
         FxOverlay.record(context);
+        aquamarine.aquamarine2.client.dev.FxProfiler.end(aquamarine.aquamarine2.client.dev.FxProfiler.OVERLAY);
     }
 
     /** Our blocks are laid out at the end of the vanilla HUD pass and add their vanilla pieces there. */

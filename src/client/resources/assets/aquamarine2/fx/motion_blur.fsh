@@ -12,7 +12,13 @@ uniform mat4 uPrevViewProj;
 uniform vec3 uCamDelta;     // current camera - previous camera (blocks)
 uniform float uScale;
 uniform float uMaxLen;      // fraction of the screen width
+#ifdef SAMPLES
+const int uSamples = SAMPLES;   // compiled per quality: a fixed loop the compiler can unroll
+#define LOOP_MAX SAMPLES
+#else
 uniform int uSamples;
+#define LOOP_MAX 18
+#endif
 uniform float uAspect;
 
 void main() {
@@ -48,7 +54,7 @@ void main() {
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 sum = vec3(0.0);
     float wsum = 0.0;
-    for (int i = 0; i < 18; i++) {
+    for (int i = 0; i < LOOP_MAX; i++) {
         if (i >= uSamples) {
             break;
         }

@@ -17,6 +17,7 @@ public class Aquamarine2Client implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null) {
                 aquamarine.aquamarine2.client.render.fx.FxEvents.tick();
+                aquamarine.aquamarine2.client.dev.FxBench.tick();
                 ModuleManager.tick();
             }
             HudManager.tick(client);

@@ -38,6 +38,18 @@ public final class HandChamsRenderer {
     private static boolean broken;
 
     private static ShaderProgram composite;
+    /** The composite compiled once per mode (lazily), see {@link ShaderProgram#inject}. */
+    private static final ShaderProgram[] COMPOSITES = new ShaderProgram[8];
+
+    private static ShaderProgram compositeFor(int mode) {
+        int i = Math.max(0, Math.min(COMPOSITES.length - 1, mode));
+        if (COMPOSITES[i] == null) {
+            COMPOSITES[i] = ShaderProgram.fromResources("aquamarine:hand_chams_" + i,
+                    "assets/aquamarine2/fx/hand_bounds.vsh", "assets/aquamarine2/fx/hand_chams.fsh",
+                    "#define MODE " + i);
+        }
+        return COMPOSITES[i];
+    }
     private static ShaderProgram prepProgram;
     private static ShaderProgram fluidProgram;
     private static ShaderProgram normalProgram;
@@ -53,6 +65,9 @@ public final class HandChamsRenderer {
     private static final RenderTarget PREP = new RenderTarget(false, false, GL_RGBA16F);
     /** Successive 4x4 averages of the coverage, down to 1x1. */
     private static final RenderTarget[] REDUCE = new RenderTarget[8];
+    /** Screen bounds of the hand, 4x4 merged down to one texel (hand_bounds.fsh). */
+    private static final RenderTarget[] BOUNDS = new RenderTarget[8];
+    private static ShaderProgram boundsProgram;
     /** Weighted colour of the item and hand, and its averages down to 1x1 ("item colour"). */
     private static final RenderTarget TINT = new RenderTarget(false, false, GL_RGBA16F);
     private static final RenderTarget[] REDUCE_TINT = new RenderTarget[8];
@@ -168,7 +183,9 @@ public final class HandChamsRenderer {
             GlStateBackup.neutral();
             glDisable(GL_BLEND);
             glDepthMask(false);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lapStart();
             copy(color.getGlId(), HAND, width, height);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.copy");
 
             // coverage mask (mip-mapped: the top level is the hand's centre)
             int div = module.divisor();
@@ -184,7 +201,9 @@ public final class HandChamsRenderer {
             prepProgram.setInt("uHand", 1);
             prepProgram.setVec2("uLowTexel", 1f / lw, 1f / lh);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.prep");
             int centre = reduce(PREP.texture(), REDUCE, lw, lh);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.reduce");
             int itemTexture = centre;
             boolean useItem = module.itemColour();
             if (useItem) {
@@ -211,6 +230,7 @@ public final class HandChamsRenderer {
             normalProgram.setVec2("uTanHalf", tanHalf * aspect, tanHalf);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.normal");
             int mode = module.mode();
             int blurTexture = PREP.texture();
             int strength = module.blurStrength();
@@ -223,6 +243,7 @@ public final class HandChamsRenderer {
                 blurTexture = blur.resultTexture();
             }
 
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.blur");
             int fluidTexture = PREP.texture();
             if (module.usesFluid()) {
                 fluidTexture = stepFluid(module, mode, lw, lh, width / (float) height, dt);
@@ -230,6 +251,8 @@ public final class HandChamsRenderer {
                 fluidMode = -1;
             }
 
+            int bounds = bounds(PREP.texture(), fluidTexture, module.usesFluid(), lw, lh);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.fluid");
             // composite into the main colour buffer
             glBindFramebuffer(GL_FRAMEBUFFER, mainFramebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color.getGlId(), 0);
@@ -244,8 +267,10 @@ public final class HandChamsRenderer {
             bind(6, NORMAL.texture(), linear);
             bind(7, centre, linear);
             bind(8, itemTexture, linear);
+            bind(9, bounds, nearest);
             glActiveTexture(GL_TEXTURE0);
 
+            composite = compositeFor(mode);
             composite.bind();
             composite.setInt("uScene", 0);
             composite.setInt("uHand", 1);
@@ -256,6 +281,9 @@ public final class HandChamsRenderer {
             composite.setInt("uNormal", 6);
             composite.setInt("uCentre", 7);
             composite.setInt("uItem", 8);
+            composite.setInt("uBounds", 9);
+            float pad = padding(module, mode, div, width, height);
+            composite.setVec2("uPad", pad / width, pad / height);
             composite.setFloat("uUseItem", useItem ? 1f : 0f);
             composite.setFloat("uRim", Math.max(2f, 4f * height / 1080f));
             composite.setVec2("uTexel", 1f / width, 1f / height);
@@ -270,7 +298,8 @@ public final class HandChamsRenderer {
             composite.setVec3("uColB", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f, (b & 0xFF) / 255f);
             module.params(PARAMS, height / 1080f);
             glUniform1fv(composite.uniform("uP"), PARAMS);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.comp");
         } catch (Throwable t) {
             fail(t);
         } finally {
@@ -279,6 +308,57 @@ public final class HandChamsRenderer {
     }
 
     /** Averages {@code start} (lw x lh) down to one texel through {@code chain}; returns that texture. */
+    /** How far (pixels) the mode changes the frame outside the hand's coverage. */
+    private static float padding(HandChams module, int mode, int div, int width, int height) {
+        float pad = 2f * div + 6f;
+        pad += Math.max(2f, 4f * height / 1080f);
+        if (mode == HandChams.GRADIENT) {
+            pad += PARAMS_OUTLINE_MAX * height / 1080f;
+        }
+        if (!module.blursWorld() && module.blurStrength() > 0) {
+            pad += KawaseBlur.reach(module.blurStrength()) * div;
+        }
+        if (mode == HandChams.GLASS) {
+            pad += 14f;
+        } else if (mode == HandChams.HOLOGRAM) {
+            pad += 0.04f * width;
+        }
+        return pad;
+    }
+
+    /** Upper bound of the gradient outline width at 1080p (the setting's maximum plus its 0.5x tap). */
+    private static final float PARAMS_OUTLINE_MAX = 12f;
+
+    private static int bounds(int prep, int fluid, boolean useFluid, int lw, int lh) {
+        boundsProgram.bind();
+        boundsProgram.setInt("uSource", 0);
+        boundsProgram.setInt("uFluid", 1);
+        boundsProgram.setInt("uUseFluid", useFluid ? 1 : 0);
+        bind(1, fluid, nearest);
+        int source = prep;
+        int sw = lw;
+        int sh = lh;
+        boolean first = true;
+        for (RenderTarget target : BOUNDS) {
+            int w = Math.max(1, (sw + 3) / 4);
+            int h = Math.max(1, (sh + 3) / 4);
+            target.ensureSize(w, h);
+            target.bindAsOutput();
+            bind(0, source, nearest);
+            boundsProgram.setInt("uFirst", first ? 1 : 0);
+            glUniform2i(boundsProgram.uniform("uSourceSize"), sw, sh);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            first = false;
+            source = target.texture();
+            sw = w;
+            sh = h;
+            if (w == 1 && h == 1) {
+                break;
+            }
+        }
+        return source;
+    }
+
     private static int reduce(int start, RenderTarget[] chain, int lw, int lh) {
         reduceProgram.bind();
         reduceProgram.setInt("uSource", 0);
@@ -356,11 +436,10 @@ public final class HandChamsRenderer {
     }
 
     private static void init() {
-        if (composite != null) {
+        if (prepProgram != null) {
             return;
         }
         String vsh = "assets/aquamarine2/fx/fullscreen.vsh";
-        composite = ShaderProgram.fromResources("aquamarine:hand_chams", vsh, "assets/aquamarine2/fx/hand_chams.fsh");
         prepProgram = ShaderProgram.fromResources("aquamarine:hand_prep", vsh, "assets/aquamarine2/fx/hand_prep.fsh");
         fluidProgram = ShaderProgram.fromResources("aquamarine:hand_fluid", vsh,
                 "assets/aquamarine2/fx/hand_fluid.fsh");
@@ -368,7 +447,10 @@ public final class HandChamsRenderer {
                 "assets/aquamarine2/fx/hand_normal.fsh");
         reduceProgram = ShaderProgram.fromResources("aquamarine:hand_reduce", vsh,
                 "assets/aquamarine2/fx/hand_reduce.fsh");
+        boundsProgram = ShaderProgram.fromResources("aquamarine:hand_bounds", vsh,
+                "assets/aquamarine2/fx/hand_bounds.fsh");
         for (int i = 0; i < REDUCE.length; i++) {
+            BOUNDS[i] = new RenderTarget(false, false, GL_RGBA16F);
             REDUCE[i] = new RenderTarget(false, false, GL_RGBA16F);
             REDUCE_TINT[i] = new RenderTarget(false, false, GL_RGBA16F);
         }

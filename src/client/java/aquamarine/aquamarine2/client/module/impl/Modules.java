@@ -35,13 +35,14 @@ public final class Modules {
 
     public static List<Module> create() {
         return List.of(
-                new KillAura(), new Velocity(), new Criticals(), new AutoTotem(),
-                new FakePlayer(), new Crosshair(), new DamageNumbers(), new Esp(), new Trajectories(),
-                new KillEffect(), new TargetEsp(), new TotemPopChams(),
+                new KillAura(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
                 new Sprint(), new Speed(), new NoSlow(),
-                new AspectRatio(), new Chams(), new FreeLook(), new FuckTrash(), new FullBright(), new HandChams(),
-                new ItemPhysic(), new MotionBlur(), new WetGround(), new Zoom(),
-                new BlockOutline(), new CustomFog(), new Halo(), new JumpCircles(), new Particles(), new Trails(),
+                // visuals: combat marks first, then world effects, then camera and screen tweaks
+                new TargetEsp(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(),
+                new KillEffect(), new TotemPopChams(), new Trajectories(),
+                new Particles(), new Trails(), new JumpCircles(), new Halo(), new BlockOutline(),
+                new CustomFog(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
+                new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
                 new AutoTool(), new FastPlace(), new NoFall(),
                 new Timer(), new Weather(),
                 new ClickGuiModule(), new HudModule(), new InterfaceModule());

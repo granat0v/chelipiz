@@ -59,7 +59,7 @@ public final class Esp extends VisualModule {
             .describe("Flash red when the entity takes damage"));
 
     public Esp() {
-        super("ESP", "Players, mobs and items through walls: glowing boxes or their own models", Category.COMBAT);
+        super("ESP", "Players, mobs and items through walls: glowing boxes or their own models", Category.VISUALS);
         instance = this;
     }
 

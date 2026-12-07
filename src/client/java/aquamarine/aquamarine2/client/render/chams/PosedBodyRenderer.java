@@ -47,6 +47,29 @@ public final class PosedBodyRenderer {
 
     private static boolean broken;
     private static SimpleFramebuffer mask;
+    /** Pixels the composite can change (see {@link aquamarine.aquamarine2.client.render.gl.ScreenRect}). */
+    private static final aquamarine.aquamarine2.client.render.gl.ScreenRect RECT =
+            new aquamarine.aquamarine2.client.render.gl.ScreenRect();
+    /** The composite compiled per mode (burn / hologram): no dead branch in either. */
+    private static ShaderProgram burn;
+    private static ShaderProgram holo;
+
+    private static ShaderProgram burnProgram() {
+        if (burn == null) {
+            burn = ShaderProgram.fromResources("aquamarine:posed_body_burn", "assets/aquamarine2/fx/fullscreen.vsh",
+                    "assets/aquamarine2/fx/posed_body.fsh", "#define MODE 0");
+        }
+        return burn;
+    }
+
+    private static ShaderProgram hologramProgram() {
+        if (holo == null) {
+            holo = ShaderProgram.fromResources("aquamarine:posed_body_holo", "assets/aquamarine2/fx/fullscreen.vsh",
+                    "assets/aquamarine2/fx/posed_body.fsh", "#define MODE 1");
+        }
+        return holo;
+    }
+
     private static ShaderProgram composite;
     private static ShaderProgram prepProgram;
     private static KawaseBlur blur;
@@ -195,6 +218,7 @@ public final class PosedBodyRenderer {
             bind(1, maskColour, nearest);
             bind(2, maskDepth, nearest);
             bind(3, glowTex, linear);
+            composite = hologram ? hologramProgram() : burnProgram();
             composite.bind();
             composite.setInt("uDepth", 0);
             composite.setInt("uMask", 1);
@@ -220,7 +244,16 @@ public final class PosedBodyRenderer {
             glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
             Matrix4f invView = new Matrix4f(WorldProjection.view()).invert();
             glUniformMatrix4fv(composite.uniform("uInvView"), false, invView.get(MATRIX));
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            // only around the body (posed bodies may lie or kneel: a box as wide as the body is tall)
+            RECT.reset();
+            double hw = Math.max(1.0, body.height * 0.75) + 0.4;
+            RECT.add(body.x - hw, body.y - 0.6, body.z - hw, body.x + hw,
+                    baseY + Math.max(0.5f, body.height) + 0.8, body.z + hw);
+            int pad = 10 + (glowTex != 0 ? KawaseBlur.reach(4) * 2 : 0);
+            if (RECT.apply(width, height, pad)) {
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glDisable(GL_SCISSOR_TEST);
             for (int unit = 3; unit >= 0; unit--) {
                 bind(unit, 0, 0);
             }
@@ -247,7 +280,7 @@ public final class PosedBodyRenderer {
             return;
         }
         String vsh = "assets/aquamarine2/fx/fullscreen.vsh";
-        composite = ShaderProgram.fromResources("aquamarine:posed_body", vsh, "assets/aquamarine2/fx/posed_body.fsh");
+        composite = burnProgram();
         prepProgram = ShaderProgram.fromResources("aquamarine:posed_body_prep", vsh,
                 "assets/aquamarine2/fx/player_chams_prep.fsh");
         blur = new KawaseBlur(true);

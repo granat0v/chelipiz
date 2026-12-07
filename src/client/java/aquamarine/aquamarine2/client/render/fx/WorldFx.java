@@ -163,7 +163,111 @@ public final class WorldFx {
 
     private static final List<Source> SOURCES = new ArrayList<>();
 
+    /** The full shader (every shape): the fallback when too many variants exist. */
     private static ShaderProgram program;
+    private static String vertexSource;
+    private static String fragmentSource;
+    /**
+     * Shader variants specialised to the shapes a draw actually contains (and to the refraction pass). The shape
+     * switch of world_fx.fsh is a long if/else chain over ~45 shapes; compiled as one program it costs every effect
+     * the registers of the heaviest shape (low GPU occupancy), and software GL evaluates all of it per pixel. A
+     * variant has the unused branches folded away. Keyed by shape mask, bit 63 = refraction pass.
+     */
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<ShaderProgram> VARIANTS =
+            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static final int MAX_VARIANTS = 96;
+    private static final java.util.regex.Pattern SHAPE_TEST = java.util.regex.Pattern.compile("shape == (\\d+)");
+    private static ShaderProgram current;
+    // uniform values of the frame, re-applied whenever another variant gets bound
+    private static final float[] U_VIEW = new float[16];
+    private static final float[] U_PROJ = new float[16];
+    private static float uTime;
+    private static float uScreenW;
+    private static float uScreenH;
+    private static float uDaylight;
+    private static int uAdditive;
+    private static float uOffX;
+    private static float uOffY;
+    private static float uOffZ;
+    private static boolean refractPass;
+
+    private static ShaderProgram variant(long shapes, boolean refract) {
+        long key = (shapes & 0x7FFF_FFFF_FFFF_FFFFL) | (refract ? Long.MIN_VALUE : 0L);
+        ShaderProgram p = VARIANTS.get(key);
+        if (p != null) {
+            return p;
+        }
+        if (VARIANTS.size() >= MAX_VARIANTS) {
+            return program;
+        }
+        try {
+            p = new ShaderProgram("aquamarine:world_fx#" + Long.toHexString(key), vertexSource,
+                    specialise(fragmentSource, shapes, refract));
+        } catch (RuntimeException e) {
+            LOGGER.warn("World effects: specialised shader failed, using the full one", e);
+            p = program;
+        }
+        VARIANTS.put(key, p);
+        return p;
+    }
+
+    /** Folds every shape test the mask does not contain (and the refraction switch) to a constant. */
+    static String specialise(String source, long shapes, boolean refract) {
+        java.util.regex.Matcher m = SHAPE_TEST.matcher(source);
+        StringBuilder out = new StringBuilder(source.length());
+        while (m.find()) {
+            int n = Integer.parseInt(m.group(1));
+            boolean used = n < 63 && (shapes & (1L << n)) != 0;
+            m.appendReplacement(out, used ? m.group() : "false");
+        }
+        m.appendTail(out);
+        String s = out.toString();
+        if ((shapes & (0xFL << EDGE)) == 0) {
+            s = s.replace("shape >= 13 && shape <= 16", "false");
+        }
+        return s.replace("uRefract == 1", refract ? "true" : "false");
+    }
+
+    /** Binds the variant for a draw, re-applying the frame's uniforms when it changes. */
+    private static void use(long shapes, boolean refract) {
+        ShaderProgram p = variant(shapes, refract);
+        if (p == current) {
+            return;
+        }
+        current = p;
+        p.bind();
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer m = stack.mallocFloat(16);
+            m.put(U_VIEW).flip();
+            glUniformMatrix4fv(p.uniform("uView"), false, m);
+            m.clear();
+            m.put(U_PROJ).flip();
+            glUniformMatrix4fv(p.uniform("uProj"), false, m);
+        }
+        p.setFloat("uTime", uTime);
+        p.setVec3("uOffset", uOffX, uOffY, uOffZ);
+        p.setInt("uRefract", refract ? 1 : 0);
+        p.setInt("uAdditive", uAdditive);
+        p.setInt("uScene", 0);
+        p.setVec2("uScreen", uScreenW, uScreenH);
+        p.setFloat("uDaylight", uDaylight);
+    }
+
+    private static void setAdditive(int value) {
+        uAdditive = value;
+        if (current != null) {
+            current.setInt("uAdditive", value);
+        }
+    }
+
+    private static void setOffset(float x, float y, float z) {
+        uOffX = x;
+        uOffY = y;
+        uOffZ = z;
+        if (current != null) {
+            current.setVec3("uOffset", x, y, z);
+        }
+    }
     private static int vertexArray;
     private static int vertexBuffer;
     private static int framebuffer;
@@ -236,16 +340,17 @@ public final class WorldFx {
         fwdX = -VIEW.m02();
         fwdY = -VIEW.m12();
         fwdZ = -VIEW.m22();
-        NORMAL.count = 0;
-        ADDITIVE.count = 0;
-        OPAQUE.count = 0;
-        REFRACT.count = 0;
+        NORMAL.reset();
+        ADDITIVE.reset();
+        OPAQUE.reset();
+        REFRACT.reset();
         MESHES.clear();
-        XRAY_NORMAL.count = 0;
-        XRAY_ADDITIVE.count = 0;
-        BLOOM.count = 0;
-        XRAY_BLOOM.count = 0;
+        XRAY_NORMAL.reset();
+        XRAY_ADDITIVE.reset();
+        BLOOM.reset();
+        XRAY_BLOOM.reset();
         float delta = WorldProjection.tickDelta();
+        aquamarine.aquamarine2.client.dev.FxProfiler.lapStart();
         for (Source source : SOURCES) {
             if (source.fxActive()) {
                 try {
@@ -268,6 +373,11 @@ public final class WorldFx {
                 && XRAY_BLOOM.count == 0) {
             return;
         }
+        aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.build");
+        aquamarine.aquamarine2.client.dev.FxProfiler.count("w.v", NORMAL.count + ADDITIVE.count + OPAQUE.count
+                + XRAY_NORMAL.count + XRAY_ADDITIVE.count);
+        aquamarine.aquamarine2.client.dev.FxProfiler.count("w.bloomv", BLOOM.count + XRAY_BLOOM.count);
+        aquamarine.aquamarine2.client.dev.FxProfiler.count("w.refrv", REFRACT.count);
         draw(mc);
     }
 
@@ -310,28 +420,26 @@ public final class WorldFx {
             glEnable(GL_BLEND);
             glColorMask(true, true, true, false);
 
-            program.bind();
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                FloatBuffer m = stack.mallocFloat(16);
-                glUniformMatrix4fv(program.uniform("uView"), false, VIEW.get(m));
-                glUniformMatrix4fv(program.uniform("uProj"), false, WorldProjection.projection().get(m));
-            }
-            program.setFloat("uTime", time());
-            program.setVec3("uOffset", 0f, 0f, 0f);
-            program.setInt("uRefract", 0);
-            program.setInt("uScene", 0);
-            program.setVec2("uScreen", width, height);
-            program.setFloat("uDaylight", daylight(mc));
+            VIEW.get(U_VIEW);
+            WorldProjection.projection().get(U_PROJ);
+            uTime = time();
+            uScreenW = width;
+            uScreenH = height;
+            uDaylight = daylight(mc);
+            uAdditive = 0;
+            refractPass = false;
+            current = null;
+            setOffset(0f, 0f, 0f);
 
             if (!MESHES.isEmpty() || OPAQUE.count > 0) {
                 // solids: write depth so they hide each other (the hand clears depth after this pass anyway)
                 glDepthMask(depthOk);
                 glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-                program.setInt("uAdditive", 0);
+                setAdditive(0);
                 for (Mesh mesh : MESHES) {
                     mesh.draw();
                 }
-                program.setVec3("uOffset", 0f, 0f, 0f);
+                setOffset(0f, 0f, 0f);
                 glBindVertexArray(vertexArray);
                 glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
                 if (OPAQUE.count > 0) {
@@ -342,43 +450,46 @@ public final class WorldFx {
             glBindVertexArray(vertexArray);
             glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
 
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.opaque");
             if (REFRACT.count > 0 && copyScene(width, height)) {
                 glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
                 glActiveTexture(GL_TEXTURE0);
                 glBindTexture(GL_TEXTURE_2D, sceneTexture);
                 glBindSampler(0, 0);
                 glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-                program.setInt("uAdditive", 0);
-                program.setInt("uRefract", 1);
+                setAdditive(0);
+                refractPass = true;
                 drawBatch(REFRACT);
-                program.setInt("uRefract", 0);
+                refractPass = false;
             }
 
             if (NORMAL.count > 0) {
                 glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-                program.setInt("uAdditive", 0);
+                setAdditive(0);
                 drawBatch(NORMAL);
             }
             if (ADDITIVE.count > 0) {
                 glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
-                program.setInt("uAdditive", 1);
+                setAdditive(1);
                 drawBatch(ADDITIVE);
             }
             if (XRAY_NORMAL.count > 0 || XRAY_ADDITIVE.count > 0) {
                 glDisable(GL_DEPTH_TEST);
                 if (XRAY_NORMAL.count > 0) {
                     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-                    program.setInt("uAdditive", 0);
+                    setAdditive(0);
                     drawBatch(XRAY_NORMAL);
                 }
                 if (XRAY_ADDITIVE.count > 0) {
                     glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
-                    program.setInt("uAdditive", 1);
+                    setAdditive(1);
                     drawBatch(XRAY_ADDITIVE);
                 }
             }
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.draw");
             if (BLOOM.count > 0 || XRAY_BLOOM.count > 0) {
                 bloom(width, height, depthId);
+                aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.bloom");
             }
         } catch (Throwable t) {
             broken = true;
@@ -426,28 +537,26 @@ public final class WorldFx {
             bloomBoundDepth = -1;
         }
         glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
-        if (bloomBoundDepth != depthId) {
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthOk ? depthId : 0, 0);
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
-            }
-            bloomBoundDepth = depthId;
-        }
+        // the glow target is half size, so it needs a half-size copy of the world depth: attaching the full-size
+        // depth would test every glow pixel against the depth of a different place on screen
+        boolean bloomDepth = depthOk && halfDepth(depthId, width, height, bw, bh);
         glViewport(0, 0, bw, bh);
         glColorMask(true, true, true, true);
         glClearColor(0f, 0f, 0f, 0f);
         glClear(GL_COLOR_BUFFER_BIT);
-        program.bind();
-        program.setInt("uAdditive", 1);
-        program.setInt("uRefract", 0);
+        setAdditive(1);
+        refractPass = false;
         glBindVertexArray(vertexArray);
         glBindBuffer(GL_ARRAY_BUFFER, vertexBuffer);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE);
         glDepthMask(false);
         if (BLOOM.count > 0) {
-            if (depthOk) {
+            if (bloomDepth) {
                 glEnable(GL_DEPTH_TEST);
+                glDepthFunc(GL_LEQUAL);
+            } else {
+                glDisable(GL_DEPTH_TEST);
             }
             // the projection still maps to full-screen NDC; the half-res viewport clamps the rasterisation
             drawBatch(BLOOM);
@@ -456,8 +565,10 @@ public final class WorldFx {
             glDisable(GL_DEPTH_TEST);
             drawBatch(XRAY_BLOOM);
         }
+        aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.b.src");
         bloomTight.render(bloomTexture, bw, bh, 3, 1.15f);
         bloomWide.render(bloomTexture, bw, bh, 8, 1.1f);
+        aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.b.blur");
 
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glViewport(0, 0, width, height);
@@ -479,6 +590,58 @@ public final class WorldFx {
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, 0);
         glActiveTexture(GL_TEXTURE0);
+    }
+
+    private static int halfDepthBuffer;
+    private static int halfDepthFormat;
+    private static int halfDepthWidth;
+    private static int halfDepthHeight;
+    private static int depthReadFramebuffer;
+    private static boolean halfDepthBroken;
+
+    /**
+     * Copies the world depth, halved (nearest), into a renderbuffer attached to the bloom framebuffer (bound on
+     * entry and on return). False when the driver refuses it — the glow is then drawn without depth.
+     */
+    private static boolean halfDepth(int depthId, int width, int height, int bw, int bh) {
+        if (halfDepthBroken) {
+            return false;
+        }
+        glBindTexture(GL_TEXTURE_2D, depthId);
+        int format = glGetTexLevelParameteri(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        if (halfDepthBuffer == 0 || format != halfDepthFormat || bw != halfDepthWidth || bh != halfDepthHeight) {
+            if (halfDepthBuffer == 0) {
+                halfDepthBuffer = glGenRenderbuffers();
+                depthReadFramebuffer = glGenFramebuffers();
+            }
+            glBindRenderbuffer(GL_RENDERBUFFER, halfDepthBuffer);
+            glRenderbufferStorage(GL_RENDERBUFFER, format, bw, bh);
+            glBindRenderbuffer(GL_RENDERBUFFER, 0);
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, halfDepthBuffer);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+                halfDepthBroken = true;
+                return false;
+            }
+            halfDepthFormat = format;
+            halfDepthWidth = bw;
+            halfDepthHeight = bh;
+        }
+        for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) {
+            // drop errors left by others: only the blit's own result matters below
+        }
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFramebuffer);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthId, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, bloomFramebuffer);
+        glBlitFramebuffer(0, 0, width, height, 0, 0, bw, bh, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
+        if (glGetError() != GL_NO_ERROR) {
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+            halfDepthBroken = true;
+            return false;
+        }
+        return true;
     }
 
     /** 0.2 at night .. 1 at noon, for lit surfaces. */
@@ -535,9 +698,10 @@ public final class WorldFx {
         upload.clear();
         upload.put(batch.data, 0, floats);
         upload.flip();
-        // orphan the store every draw: the driver never waits for the previous frame
-        glBufferData(GL_ARRAY_BUFFER, (long) upload.capacity() * 4L, GL_STREAM_DRAW);
+        // orphan the store every draw (only as much as is used): the driver never waits for the previous frame
+        glBufferData(GL_ARRAY_BUFFER, (long) floats * 4L, GL_STREAM_DRAW);
         glBufferSubData(GL_ARRAY_BUFFER, 0L, upload);
+        use(batch.shapes, refractPass);
         glDrawArrays(GL_TRIANGLES, 0, batch.count);
     }
 
@@ -545,8 +709,10 @@ public final class WorldFx {
         if (program != null) {
             return;
         }
-        program = ShaderProgram.fromResources("aquamarine:world_fx",
-                "assets/aquamarine2/fx/world_fx.vsh", "assets/aquamarine2/fx/world_fx.fsh");
+        vertexSource = aquamarine.aquamarine2.client.fxutil.Resources.readString("assets/aquamarine2/fx/world_fx.vsh");
+        fragmentSource = aquamarine.aquamarine2.client.fxutil.Resources.readString(
+                "assets/aquamarine2/fx/world_fx.fsh");
+        program = new ShaderProgram("aquamarine:world_fx", vertexSource, fragmentSource);
         vertexArray = glGenVertexArrays();
         vertexBuffer = glGenBuffers();
         glBindVertexArray(vertexArray);
@@ -574,6 +740,13 @@ public final class WorldFx {
         double baseY;
         double baseZ;
         boolean camera = true;
+        /** Bit n set when shape n was written: picks the specialised shader (see {@link #use}). */
+        long shapes;
+
+        void reset() {
+            count = 0;
+            shapes = 0L;
+        }
 
         void vertex(double x, double y, double z, int argb, float u, float v, int shape) {
             int i = count * FLOATS;
@@ -599,6 +772,7 @@ public final class WorldFx {
             d[i + 7] = u;
             d[i + 8] = v;
             d[i + 9] = shape;
+            shapes |= 1L << (shape & 63);
             d[i + 10] = paramA;
             d[i + 11] = paramB;
             d[i + 12] = paramC;
@@ -616,6 +790,7 @@ public final class WorldFx {
         private int vbo;
         private boolean dirty;
         private int uploaded;
+        private long uploadedShapes;
 
         public Mesh() {
             camera = false;
@@ -652,12 +827,14 @@ public final class WorldFx {
                     MemoryUtil.memFree(buf);
                 }
                 uploaded = count;
+                uploadedShapes = shapes;
                 dirty = false;
             }
             if (uploaded == 0) {
                 return;
             }
-            program.setVec3("uOffset", (float) (baseX - camX), (float) (baseY - camY), (float) (baseZ - camZ));
+            setOffset((float) (baseX - camX), (float) (baseY - camY), (float) (baseZ - camZ));
+            use(uploadedShapes, false);
             glDrawArrays(GL_TRIANGLES, 0, uploaded);
         }
 
@@ -670,7 +847,7 @@ public final class WorldFx {
 
     /** Starts (re)building {@code mesh} around an origin; following quad calls go into it. */
     public static void beginMesh(Mesh mesh, double originX, double originY, double originZ) {
-        mesh.count = 0;
+        mesh.reset();
         mesh.baseX = originX;
         mesh.baseY = originY;
         mesh.baseZ = originZ;
@@ -741,6 +918,11 @@ public final class WorldFx {
      */
     public static void glow(float strength) {
         glowMul = Math.max(0f, strength);
+    }
+
+    /** The current glow multiplier (see {@link #glow}), to restore it after a few non-glowing pieces. */
+    public static float glowStrength() {
+        return glowMul;
     }
 
     /** Following geometry goes only into the bloom pass: pure soft light, no hard shape (reset after every source). */
@@ -957,32 +1139,21 @@ public final class WorldFx {
         uz /= ul;
 
         // ---- body: a tapered tube, sides quads around ----
+        double[] ct = cosTable(sides);
+        double[] st = sinTable(sides);
         for (int i = 0; i < sides; i++) {
-            double u0 = i / (double) sides;
-            double u1 = (i + 1) / (double) sides;
-            double a0 = u0 * Math.PI * 2.0;
-            double a1 = u1 * Math.PI * 2.0;
-            double c0 = Math.cos(a0), s0 = Math.sin(a0);
-            double c1 = Math.cos(a1), s1 = Math.sin(a1);
-            double tx = ax + rTail * (c0 * rx + s0 * ux);
-            double ty = ay + rTail * (c0 * ry + s0 * uy);
-            double tz = az + rTail * (c0 * rz + s0 * uz);
-            double hxv = bx + rHead * (c0 * rx + s0 * ux);
-            double hyv = by + rHead * (c0 * ry + s0 * uy);
-            double hzv = bz + rHead * (c0 * rz + s0 * uz);
-            double tx2 = ax + rTail * (c1 * rx + s1 * ux);
-            double ty2 = ay + rTail * (c1 * ry + s1 * uy);
-            double tz2 = az + rTail * (c1 * rz + s1 * uz);
-            double hxv2 = bx + rHead * (c1 * rx + s1 * ux);
-            double hyv2 = by + rHead * (c1 * ry + s1 * uy);
-            double hzv2 = bz + rHead * (c1 * rz + s1 * uz);
-            int n0 = shade(c0 * rx + s0 * ux, c0 * ry + s0 * uy, c0 * rz + s0 * uz, light, base);
-            int n1 = shade(c1 * rx + s1 * ux, c1 * ry + s1 * uy, c1 * rz + s1 * uz, light, base);
+            float u0 = i / (float) sides;
+            float u1 = (i + 1) / (float) sides;
+            double n0x = ct[i] * rx + st[i] * ux, n0y = ct[i] * ry + st[i] * uy, n0z = ct[i] * rz + st[i] * uz;
+            double n1x = ct[i + 1] * rx + st[i + 1] * ux, n1y = ct[i + 1] * ry + st[i + 1] * uy,
+                    n1z = ct[i + 1] * rz + st[i + 1] * uz;
+            int c0 = shade(n0x, n0y, n0z, light, base);
+            int c1 = shade(n1x, n1y, n1z, light, base);
             quadUv(additive, shape,
-                    tx, ty, tz, n0, (float) u0, 0f,
-                    hxv, hyv, hzv, n0, (float) u0, 1f,
-                    hxv2, hyv2, hzv2, n1, (float) u1, 1f,
-                    tx2, ty2, tz2, n1, (float) u1, 0f);
+                    ax + rTail * n0x, ay + rTail * n0y, az + rTail * n0z, c0, u0, 0f,
+                    bx + rHead * n0x, by + rHead * n0y, bz + rHead * n0z, c0, u0, 1f,
+                    bx + rHead * n1x, by + rHead * n1y, bz + rHead * n1z, c1, u1, 1f,
+                    ax + rTail * n1x, ay + rTail * n1y, az + rTail * n1z, c1, u1, 0f);
         }
 
         // ---- caps: hemispheres centred at each end, bulging outward along the axis ----
@@ -995,63 +1166,80 @@ public final class WorldFx {
                             double ohx, double ohy, double ohz, float radius, int sides, int rings,
                             double rx, double ry, double rz, double ux, double uy, double uz,
                             float[] light, int base, float vBase) {
+        double[] ca = cosTable(sides);
+        double[] sa = sinTable(sides);
+        double[] cp = cosTable(rings * 4);
+        double[] sp = sinTable(rings * 4);
         for (int i = 0; i < sides; i++) {
-            double u0 = i / (double) sides;
-            double u1 = (i + 1) / (double) sides;
+            float u0 = i / (float) sides;
+            float u1 = (i + 1) / (float) sides;
+            // around the axis: cos(a)*right + sin(a)*up for both edges of the slice
+            double e0x = ca[i] * rx + sa[i] * ux;
+            double e0y = ca[i] * ry + sa[i] * uy;
+            double e0z = ca[i] * rz + sa[i] * uz;
+            double e1x = ca[i + 1] * rx + sa[i + 1] * ux;
+            double e1y = ca[i + 1] * ry + sa[i + 1] * uy;
+            double e1z = ca[i + 1] * rz + sa[i + 1] * uz;
             for (int j = 0; j < rings; j++) {
-                double v0 = j / (double) rings;
-                double v1 = (j + 1) / (double) rings;
-                double phi0 = v0 * Math.PI * 0.5;
-                double phi1 = v1 * Math.PI * 0.5;
-                double a0 = u0 * Math.PI * 2.0;
-                double a1 = u1 * Math.PI * 2.0;
-                // local direction: cos(phi)*outwardAxis + sin(phi)*(cos(a)*right + sin(a)*up)
-                double[] p00 = capPoint(cx, cy, cz, ohx, ohy, ohz, radius, phi0, a0, rx, ry, rz, ux, uy, uz);
-                double[] p10 = capPoint(cx, cy, cz, ohx, ohy, ohz, radius, phi0, a1, rx, ry, rz, ux, uy, uz);
-                double[] p11 = capPoint(cx, cy, cz, ohx, ohy, ohz, radius, phi1, a1, rx, ry, rz, ux, uy, uz);
-                double[] p01 = capPoint(cx, cy, cz, ohx, ohy, ohz, radius, phi1, a0, rx, ry, rz, ux, uy, uz);
-                int n00 = capShade(phi0, a0, ohx, ohy, ohz, rx, ry, rz, ux, uy, uz, light, base);
-                int n10 = capShade(phi0, a1, ohx, ohy, ohz, rx, ry, rz, ux, uy, uz, light, base);
-                int n11 = capShade(phi1, a1, ohx, ohy, ohz, rx, ry, rz, ux, uy, uz, light, base);
-                int n01 = capShade(phi1, a0, ohx, ohy, ohz, rx, ry, rz, ux, uy, uz, light, base);
+                // phi runs over a quarter turn: table index j of a (rings * 4)-gon
+                double c0 = cp[j];
+                double s0 = sp[j];
+                double c1 = cp[j + 1];
+                double s1 = sp[j + 1];
+                // local direction: cos(phi)*outwardAxis + sin(phi)*edge
+                double n00x = c0 * ohx + s0 * e0x, n00y = c0 * ohy + s0 * e0y, n00z = c0 * ohz + s0 * e0z;
+                double n10x = c0 * ohx + s0 * e1x, n10y = c0 * ohy + s0 * e1y, n10z = c0 * ohz + s0 * e1z;
+                double n11x = c1 * ohx + s1 * e1x, n11y = c1 * ohy + s1 * e1y, n11z = c1 * ohz + s1 * e1z;
+                double n01x = c1 * ohx + s1 * e0x, n01y = c1 * ohy + s1 * e0y, n01z = c1 * ohz + s1 * e0z;
+                float v0 = j / (float) rings;
+                float v1 = (j + 1) / (float) rings;
                 // tail cap: y runs from the pole (-0.15) to the body junction (0); head cap: from the junction (1)
                 // to the pole (1.15) - so the caps never overlap the body and there is no double-drawn seam
-                double y0 = vBase < 0.5 ? (-0.15 + 0.15 * v0) : (1.15 - 0.15 * v0);
-                double y1 = vBase < 0.5 ? (-0.15 + 0.15 * v1) : (1.15 - 0.15 * v1);
+                float y0 = vBase < 0.5f ? (-0.15f + 0.15f * v0) : (1.15f - 0.15f * v0);
+                float y1 = vBase < 0.5f ? (-0.15f + 0.15f * v1) : (1.15f - 0.15f * v1);
                 quadUv(additive, shape,
-                        p00[0], p00[1], p00[2], n00, (float) u0, (float) y0,
-                        p10[0], p10[1], p10[2], n10, (float) u1, (float) y0,
-                        p11[0], p11[1], p11[2], n11, (float) u1, (float) y1,
-                        p01[0], p01[1], p01[2], n01, (float) u0, (float) y1);
+                        cx + radius * n00x, cy + radius * n00y, cz + radius * n00z,
+                        shade(n00x, n00y, n00z, light, base), u0, y0,
+                        cx + radius * n10x, cy + radius * n10y, cz + radius * n10z,
+                        shade(n10x, n10y, n10z, light, base), u1, y0,
+                        cx + radius * n11x, cy + radius * n11y, cz + radius * n11z,
+                        shade(n11x, n11y, n11z, light, base), u1, y1,
+                        cx + radius * n01x, cy + radius * n01y, cz + radius * n01z,
+                        shade(n01x, n01y, n01z, light, base), u0, y1);
             }
         }
     }
 
-    /** A point on a hemisphere: local dir = cos(phi)*oh + sin(phi)*(cos(a)*right + sin(a)*up). */
-    private static double[] capPoint(double cx, double cy, double cz, double ohx, double ohy, double ohz, float radius,
-                                     double phi, double a, double rx, double ry, double rz, double ux, double uy, double uz) {
-        double cp = Math.cos(phi);
-        double sp = Math.sin(phi);
-        double ca = Math.cos(a);
-        double sa = Math.sin(a);
-        double nx = cp * ohx + sp * (ca * rx + sa * ux);
-        double ny = cp * ohy + sp * (ca * ry + sa * uy);
-        double nz = cp * ohz + sp * (ca * rz + sa * uz);
-        return new double[]{cx + radius * nx, cy + radius * ny, cz + radius * nz};
+    private static final double[][] COS_TABLES = new double[33][];
+    private static final double[][] SIN_TABLES = new double[33][];
+
+    /** cos(2 pi i / n) for i = 0..n (n <= 32), cached: capsules are built thousands of times a frame. */
+    private static double[] cosTable(int n) {
+        double[] t = n < COS_TABLES.length ? COS_TABLES[n] : null;
+        if (t == null) {
+            t = new double[n + 1];
+            for (int i = 0; i <= n; i++) {
+                t[i] = Math.cos(i * Math.PI * 2.0 / n);
+            }
+            if (n < COS_TABLES.length) {
+                COS_TABLES[n] = t;
+            }
+        }
+        return t;
     }
 
-    /** World normal of a cap point, shaded. */
-    private static int capShade(double phi, double a, double ohx, double ohy, double ohz,
-                                double rx, double ry, double rz, double ux, double uy, double uz,
-                                float[] light, int base) {
-        double cp = Math.cos(phi);
-        double sp = Math.sin(phi);
-        double ca = Math.cos(a);
-        double sa = Math.sin(a);
-        double nx = cp * ohx + sp * (ca * rx + sa * ux);
-        double ny = cp * ohy + sp * (ca * ry + sa * uy);
-        double nz = cp * ohz + sp * (ca * rz + sa * uz);
-        return shade(nx, ny, nz, light, base);
+    private static double[] sinTable(int n) {
+        double[] t = n < SIN_TABLES.length ? SIN_TABLES[n] : null;
+        if (t == null) {
+            t = new double[n + 1];
+            for (int i = 0; i <= n; i++) {
+                t[i] = Math.sin(i * Math.PI * 2.0 / n);
+            }
+            if (n < SIN_TABLES.length) {
+                SIN_TABLES[n] = t;
+            }
+        }
+        return t;
     }
 
     /** Shade a base colour by a world normal (light direction) into a vertex colour. */

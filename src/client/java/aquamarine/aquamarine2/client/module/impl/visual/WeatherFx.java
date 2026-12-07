@@ -23,6 +23,9 @@ public final class WeatherFx implements WorldFx.Source {
 
     private static final int MAX = 5000;
     private static final float RADIUS = 15f;
+    /** Drops closer than this (blocks) are full capsules, then lighter capsules, then strips. */
+    private static final double NEAR_DETAIL = 3.5;
+    private static final double MID_DETAIL = 6.5;
 
     private final double[] x = new double[MAX];
     private final double[] y = new double[MAX];
@@ -162,10 +165,29 @@ public final class WeatherFx implements WorldFx.Source {
             double ty = y[i] + l;
             double tz = z[i] - wz * lean * l;
             int c = ((int) (fade * 0.8f * 255f) << 24) | 0xCFE4F8;
-            // a real 3D teardrop capsule: a tapered body with a bead at the falling end, lit by the sun.
-            // 6 sides / 2 cap rings: a smooth teardrop that reads as 3D without bloating the vertex count
-            WorldFx.capsule(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i], z[i],
-                    width[i] * 0.5f, width[i] * 1.7f, 6, 2, sun, c);
+            // a real 3D teardrop capsule: a tapered body with a bead at the falling end, lit by the sun. Detail by
+            // distance: a drop a few millimetres wide covers a handful of pixels a few blocks away, so far drops
+            // are a lit camera-facing teardrop strip (6 vertices instead of 180) with the same shading in the shader
+            if (dist < NEAR_DETAIL) {
+                // 6 sides / 2 cap rings: a smooth teardrop that reads as 3D up close
+                WorldFx.capsule(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i], z[i],
+                        width[i] * 0.5f, width[i] * 1.7f, 6, 2, sun, c);
+            } else if (dist < MID_DETAIL) {
+                WorldFx.capsule(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i], z[i],
+                        width[i] * 0.5f, width[i] * 1.7f, 4, 1, sun, c);
+            } else {
+                // lit from the sun as seen from the camera side; the strip ends below the bead like the capsule
+                double ux = cx - x[i];
+                double uy = cy - y[i];
+                double uz = cz - z[i];
+                double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+                float lit = ul > 1.0e-6 ? (float) ((ux * sun[0] + uy * sun[1] + uz * sun[2]) / ul) : 0f;
+                float k = 0.55f + 0.45f * Math.max(0f, lit);
+                int shaded = (c & 0xFF000000) | ((int) (0xCF * k) << 16) | ((int) (0xE4 * k) << 8) | (int) (0xF8 * k);
+                double drop = width[i] * 1.7f;
+                WorldFx.streak(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i] - drop, z[i],
+                        width[i] * 2.4f, shaded, shaded);
+            }
         }
         WorldFx.refract(false);
         // flakes are drawn normally (no refraction)

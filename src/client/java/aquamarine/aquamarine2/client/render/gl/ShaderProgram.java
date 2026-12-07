@@ -35,6 +35,29 @@ public final class ShaderProgram {
         return new ShaderProgram(name, Resources.readString(vertexPath), Resources.readString(fragmentPath));
     }
 
+    /**
+     * Same as {@link #fromResources(String, String, String)} with {@code defines} injected right after the
+     * {@code #version} line of the fragment shader. Used to build one specialised program per mode of an uber
+     * shader: the dead branches are compiled out, which lowers register pressure (GPU occupancy) and spares
+     * software rasterisers, which evaluate every branch of divergent code.
+     */
+    public static ShaderProgram fromResources(String name, String vertexPath, String fragmentPath, String defines) {
+        return new ShaderProgram(name, Resources.readString(vertexPath),
+                inject(Resources.readString(fragmentPath), defines));
+    }
+
+    /** Inserts {@code defines} after the first line ({@code #version ...}). */
+    public static String inject(String source, String defines) {
+        if (defines == null || defines.isEmpty()) {
+            return source;
+        }
+        int eol = source.indexOf('\n');
+        if (eol < 0 || !source.startsWith("#version")) {
+            return defines + "\n" + source;
+        }
+        return source.substring(0, eol + 1) + defines + "\n#line 2\n" + source.substring(eol + 1);
+    }
+
     private static int compile(String name, int type, String source) {
         int shader = glCreateShader(type);
         glShaderSource(shader, source);

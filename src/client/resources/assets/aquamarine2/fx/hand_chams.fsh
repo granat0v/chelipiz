@@ -26,7 +26,13 @@ uniform vec2 uTexel;
 uniform float uAspect;
 uniform float uTime;        // already scaled by the speed setting
 uniform vec2 uTanHalf;      // tan(fov / 2) * (aspect, 1) of the hand projection
-uniform int uMode;          // 0 gradient, 1 glow, 2 flame, 3 glass, 4 crystals, 5 hologram, 6 smoke
+// 0 gradient, 1 glow, 2 flame, 3 glass, 4 crystals, 5 hologram, 6 smoke. Compiled per mode (MODE) so the other
+// modes' code is dropped; the uniform remains as a fallback.
+#ifdef MODE
+const int uMode = MODE;
+#else
+uniform int uMode;
+#endif
 uniform float uOpacity;
 uniform vec3 uColA;
 uniform vec3 uColB;

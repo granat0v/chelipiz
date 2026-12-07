@@ -55,7 +55,7 @@ public final class DamageNumbers extends VisualModule implements FxEvents.Listen
     private final float[] screen = new float[3];
 
     public DamageNumbers() {
-        super("DamageNumbers", "Floating damage numbers over whatever gets hurt", Category.COMBAT);
+        super("DamageNumbers", "Floating damage numbers over whatever gets hurt", Category.VISUALS);
         FxEvents.register(this);
     }
 

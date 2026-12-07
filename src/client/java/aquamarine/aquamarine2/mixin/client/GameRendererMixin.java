@@ -1,6 +1,7 @@
 package aquamarine.aquamarine2.mixin.client;
 
 import aquamarine.aquamarine2.client.camera.CameraController;
+import aquamarine.aquamarine2.client.dev.FxProfiler;
 import aquamarine.aquamarine2.client.module.impl.render.AspectRatio;
 import aquamarine.aquamarine2.client.render.AquaRenderer;
 import aquamarine.aquamarine2.client.render.fx.MotionBlurPass;
@@ -24,6 +25,7 @@ public abstract class GameRendererMixin {
     /** Camera animations (zoom, free-look return) advance once per frame, before the camera update. */
     @Inject(method = "render", at = @At("HEAD"))
     private void aquamarine$cameraFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+        aquamarine.aquamarine2.client.dev.FxBench.frame();
         CameraController.frame();
     }
 
@@ -34,9 +36,15 @@ public abstract class GameRendererMixin {
     @Inject(method = "renderWorld", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))
     private void aquamarine$worldFx(RenderTickCounter tickCounter, CallbackInfo ci) {
+        FxProfiler.begin(FxProfiler.WET);
         WetGroundRenderer.render();
+        FxProfiler.end(FxProfiler.WET);
+        FxProfiler.begin(FxProfiler.WORLD_FX);
         WorldFx.render();
+        FxProfiler.end(FxProfiler.WORLD_FX);
+        FxProfiler.begin(FxProfiler.MOTION_BLUR);
         MotionBlurPass.render();
+        FxProfiler.end(FxProfiler.MOTION_BLUR);
     }
 
     /** AspectRatio: the world's projection drawn for another screen ratio, stretched over the real one. */
@@ -70,6 +78,7 @@ public abstract class GameRendererMixin {
             target = "Lnet/minecraft/client/render/VertexConsumerProvider$Immediate;draw()V",
             shift = At.Shift.AFTER, ordinal = 0))
     private void aquamarine$beforeHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
+        FxProfiler.begin(FxProfiler.HAND);
         HandChamsRenderer.beginHand();
     }
 
@@ -84,13 +93,16 @@ public abstract class GameRendererMixin {
                 HandChamsRenderer.endRest();
             }
         }
+        FxProfiler.end(FxProfiler.HAND);
     }
 
     /** Since 1.21.6 the GUI is drawn in one deferred pass; our layer goes right before and after it. */
     @Inject(method = "render", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/gui/render/GuiRenderer;render(Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V"))
     private void aquamarine$renderUnderGui(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+        FxProfiler.begin(FxProfiler.UI);
         AquaRenderer.renderUnderGui();
+        FxProfiler.end(FxProfiler.UI);
     }
 
     @Inject(method = "render", at = @At(value = "INVOKE",

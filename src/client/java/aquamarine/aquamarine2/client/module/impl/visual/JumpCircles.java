@@ -572,6 +572,7 @@ public final class JumpCircles extends VisualModule {
         int cz = (int) Math.floor(c.z);
         int rr = (int) Math.ceil(range) + 1;
         float hopH = hop.getFloat();
+        float glowMul = WorldFx.glowStrength();
         for (int dz = -rr; dz <= rr; dz++) {
             for (int dx = -rr; dx <= rr; dx++) {
                 double bx = cx + dx + 0.5;
@@ -595,13 +596,27 @@ public final class JumpCircles extends VisualModule {
                 float alphaK = a * k * fadeAll * (0.4f + 0.6f * fall);
                 double x0 = cx + dx;
                 double z0 = cz + dz;
-                double y0 = g - 1 + lift;
-                WorldFx.edgeBox(x0 + 0.001, y0, z0 + 0.001, x0 + 0.999, g + lift + 0.002, z0 + 0.999,
-                        alpha(col, alphaK), 0.035f, WorldFx.EDGE, true);
-                WorldFx.quad(true, WorldFx.FILL, x0, g + lift + 0.004, z0, alpha(col, alphaK * 0.5f),
-                        x0 + 1, g + lift + 0.004, z0, alpha(col, alphaK * 0.5f),
-                        x0 + 1, g + lift + 0.004, z0 + 1, alpha(col, alphaK * 0.5f),
-                        x0, g + lift + 0.004, z0 + 1, alpha(col, alphaK * 0.5f));
+                double top = g + lift + 0.002;
+                // only the part above the ground can show: a shallow box (no bottom face) instead of a full block
+                // keeps the overdraw of dozens of blocks down; the fill stays out of the bloom (the edges glow)
+                double y0 = g + lift - Math.max(0.3, lift + 0.05);
+                int ec = alpha(col, alphaK);
+                float ew = (float) (top - y0);
+                WorldFx.edgeFace(true, WorldFx.EDGE, ec, 0.035f, 0.998f, 0.998f, x0 + 0.001, top, z0 + 0.001,
+                        x0 + 0.999, top, z0 + 0.001, x0 + 0.999, top, z0 + 0.999, x0 + 0.001, top, z0 + 0.999);
+                WorldFx.edgeFace(true, WorldFx.EDGE, ec, 0.035f, 0.998f, ew, x0 + 0.001, y0, z0 + 0.001,
+                        x0 + 0.999, y0, z0 + 0.001, x0 + 0.999, top, z0 + 0.001, x0 + 0.001, top, z0 + 0.001);
+                WorldFx.edgeFace(true, WorldFx.EDGE, ec, 0.035f, 0.998f, ew, x0 + 0.001, y0, z0 + 0.999,
+                        x0 + 0.999, y0, z0 + 0.999, x0 + 0.999, top, z0 + 0.999, x0 + 0.001, top, z0 + 0.999);
+                WorldFx.edgeFace(true, WorldFx.EDGE, ec, 0.035f, 0.998f, ew, x0 + 0.001, y0, z0 + 0.001,
+                        x0 + 0.001, y0, z0 + 0.999, x0 + 0.001, top, z0 + 0.999, x0 + 0.001, top, z0 + 0.001);
+                WorldFx.edgeFace(true, WorldFx.EDGE, ec, 0.035f, 0.998f, ew, x0 + 0.999, y0, z0 + 0.001,
+                        x0 + 0.999, y0, z0 + 0.999, x0 + 0.999, top, z0 + 0.999, x0 + 0.999, top, z0 + 0.001);
+                int fc = alpha(col, alphaK * 0.5f);
+                WorldFx.glow(0f);
+                WorldFx.quad(true, WorldFx.FILL, x0, g + lift + 0.004, z0, fc, x0 + 1, g + lift + 0.004, z0, fc,
+                        x0 + 1, g + lift + 0.004, z0 + 1, fc, x0, g + lift + 0.004, z0 + 1, fc);
+                WorldFx.glow(glowMul);
             }
         }
     }

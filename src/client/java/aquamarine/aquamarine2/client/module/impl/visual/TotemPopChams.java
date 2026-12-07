@@ -38,7 +38,7 @@ public final class TotemPopChams extends VisualModule {
     private final List<Pop> pops = new ArrayList<>();
 
     public TotemPopChams() {
-        super("TotemPops", "A minimalist copy of the player floats up and fades when they pop a totem", Category.COMBAT);
+        super("TotemPops", "A minimalist copy of the player floats up and fades when they pop a totem", Category.VISUALS);
         TotemPops.listen(this::onPop);
     }
 

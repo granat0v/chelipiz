@@ -16,6 +16,15 @@ public final class KawaseBlur {
     };
     private static final int MAX_ITERATIONS = 5;
 
+    /**
+     * Roughly how far (in pixels of the blurred source) a blur of this strength spreads a single bright pixel
+     * before it fades below one 8-bit step. Used to pad scissor boxes.
+     */
+    public static int reach(int strength) {
+        float[] level = LEVELS[Math.max(1, Math.min(LEVELS.length, strength)) - 1];
+        return (int) Math.ceil(level[1] * (1 << ((int) level[0] + 1)) * 1.25f);
+    }
+
     private final ShaderProgram down;
     private final ShaderProgram up;
     private final RenderTarget[] targets = new RenderTarget[MAX_ITERATIONS];

@@ -31,14 +31,31 @@ uniform float uWetness;           // 0..1, already includes the weather
 uniform float uPuddles;           // puddle coverage 0..1
 uniform int uPuddleShift;         // puddle cell = 1 << shift blocks
 uniform float uRadius;
+// compiled per quality (VARIANT): fixed loop counts and no dead reflection code; uniforms as a fallback
+#ifdef VARIANT
+const int uReflections = REFLECTIONS; // 0 off, 1 sky, 2 screen space
+const int uSteps = STEPS;
+const int uGlossySsr = GLOSSY;        // 1: damp surfaces also trace the scene
+#define LOOP_MAX STEPS
+#else
 uniform int uReflections;         // 0 off, 1 sky, 2 screen space
 uniform int uSteps;
 uniform int uGlossySsr;           // 1: damp surfaces also trace the scene
+#define LOOP_MAX 96
+#endif
 uniform float uRain;              // raindrop ripples 0..1
 uniform float uWalls;             // wetness of exposed walls 0..1
 uniform vec3 uSky;                // horizon colour (fog)
 uniform int uRippleCount;
-uniform vec4 uRipples[16];        // x, z relative to uCamBlock, age in seconds, strength
+uniform vec4 uRipples[16];
+#ifdef SSR_TEXTURE
+uniform sampler2D uSsr;           // the reflections traced at half resolution (premultiplied)
+#endif
+#ifdef SSR_PASS
+#define SCENE_OUT vec4(0.0)
+#else
+#define SCENE_OUT scene
+#endif        // x, z relative to uCamBlock, age in seconds, strength
 
 const uint SEED_PUDDLE = 1u;
 
@@ -171,7 +188,7 @@ vec4 trace(vec3 origin, vec3 dir) {
     float stepLen = 0.12 + length(origin) * 0.015;
     vec3 pos = origin + dir * 0.04;
     vec3 prev = pos;
-    for (int i = 0; i < 96; i++) {
+    for (int i = 0; i < LOOP_MAX; i++) {
         if (i >= uSteps) {
             break;
         }
@@ -220,7 +237,7 @@ void main() {
     vec4 scene = texture(uScene, vUv);
     float depth = texture(uDepth, vUv).r;
     if (depth >= 0.99999 || uWetness <= 0.001) {
-        fragColor = scene;
+        fragColor = SCENE_OUT;
         return;
     }
     vec3 vpos = viewPos(vUv, depth);
@@ -228,7 +245,7 @@ void main() {
     float dist = length(wrel);
     float fade = fadeOut(uRadius * 0.72, uRadius, length(wrel.xz));
     if (fade <= 0.0) {
-        fragColor = scene;
+        fragColor = SCENE_OUT;
         return;
     }
 
@@ -258,7 +275,7 @@ void main() {
         }
     }
     if (exposure <= 0.0) {
-        fragColor = scene;
+        fragColor = SCENE_OUT;
         return;
     }
 
@@ -314,7 +331,18 @@ void main() {
             vec3 reflected = skyColor(r);
             bool traceIt = uReflections == 2 && (puddle > 0.02 || uGlossySsr == 1);
             if (traceIt) {
+#if defined(SSR_PASS)
+                // half-resolution pass: only the reflection, premultiplied so bilinear upsampling stays clean
+                vec4 traced = trace(vpos, normalize(mat3(uView) * r));
+                fragColor = vec4(traced.rgb * traced.a, traced.a);
+                return;
+                vec4 hit = traced;   // (unreachable; keeps the shared code below compiling)
+#elif defined(SSR_TEXTURE)
+                vec4 stored = texture(uSsr, vUv);
+                vec4 hit = vec4(stored.rgb / max(stored.a, 1.0e-4), stored.a);
+#else
                 vec4 hit = trace(vpos, normalize(mat3(uView) * r));
+#endif
                 // damp surfaces are rough: their scene reflection stays faint
                 float sharp = puddle > 0.02 ? 1.0 : 0.45;
                 reflected = mix(reflected, hit.rgb, hit.a * sharp);
@@ -322,5 +350,9 @@ void main() {
             col = mix(col, reflected, clamp(amount, 0.0, 0.92));
         }
     }
+#ifdef SSR_PASS
+    fragColor = vec4(0.0);
+#else
     fragColor = vec4(col, scene.a);
+#endif
 }

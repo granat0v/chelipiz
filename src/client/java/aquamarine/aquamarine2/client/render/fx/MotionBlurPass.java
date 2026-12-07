@@ -32,6 +32,20 @@ public final class MotionBlurPass {
     private static final Matrix4f TMP = new Matrix4f();
 
     private static ShaderProgram program;
+    /** One program per sample count (fixed loop), see {@link ShaderProgram#inject}. */
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<ShaderProgram> VARIANTS =
+            new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+
+    private static ShaderProgram variant(int samples) {
+        ShaderProgram p = VARIANTS.get(samples);
+        if (p == null) {
+            p = ShaderProgram.fromResources("aquamarine:motion_blur_" + samples,
+                    "assets/aquamarine2/fx/fullscreen.vsh", "assets/aquamarine2/fx/motion_blur.fsh",
+                    "#define SAMPLES " + samples);
+            VARIANTS.put(samples, p);
+        }
+        return p;
+    }
     private static int framebuffer;
     private static int vertexArray;
     private static int linear;
@@ -101,6 +115,7 @@ public final class MotionBlurPass {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, SCENE.texture());
             glBindSampler(0, linear);
+            program = variant(module.samples());
             program.bind();
             program.setInt("uScene", 0);
             program.setInt("uDepth", 1);

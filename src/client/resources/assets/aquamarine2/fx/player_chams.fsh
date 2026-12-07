@@ -19,11 +19,16 @@ uniform sampler2D uGlow;       // blurred coverage: r all shown pixels, g visibl
 uniform vec2 uTexel;
 uniform float uScale;          // screen height / 1080
 uniform float uTime;
+#ifdef MODE
+const int uMode = MODE;     // compiled per mode: the other modes' code is dropped
+#else
 uniform int uMode;
+#endif
 uniform float uOpacity;        // visible players
 uniform float uWalls;          // players behind walls; 0 = not shown
 uniform float uSkin;           // how much of the skin is kept
 uniform float uOutline;        // outline width, pixels
+uniform float uGate;           // 1 = the blurred coverage (uGlow.r) reaches past the outline: zero there means no edge nearby
 uniform vec3 uColA;
 uniform vec3 uColB;
 uniform mat4 uInvProj;
@@ -69,6 +74,18 @@ float fbm(vec3 p) {
         a *= 0.5;
     }
     return v;
+}
+
+// 3 octaves: for normal ripples, where the two finest octaves of fbm() only add sub-pixel noise
+float fbm3(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 3; i++) {
+        v += a * vnoise(p);
+        p = p * 2.03 + vec3(1.7, 9.2, 3.1);
+        a *= 0.5;
+    }
+    return v * 1.107;   // same range as the 5-octave sum
 }
 
 // ---------------------------------------------------------------- geometry
@@ -240,8 +257,9 @@ vec3 chrome(vec2 uv, vec3 n, vec3 v, vec3 w) {
     // ripples flowing over the metal bend the normal
     vec3 flow = w * 1.3 + vec3(0.0, -uTime * 0.5, 0.0);
     float e = 0.2;
-    float n0 = fbm(flow);
-    vec3 grad = vec3(fbm(flow + vec3(e, 0, 0)) - n0, fbm(flow + vec3(0, e, 0)) - n0, fbm(flow + vec3(0, 0, e)) - n0);
+    float n0 = fbm3(flow);
+    vec3 grad = vec3(fbm3(flow + vec3(e, 0, 0)) - n0, fbm3(flow + vec3(0, e, 0)) - n0,
+                     fbm3(flow + vec3(0, 0, e)) - n0);
     vec3 nn = normalize(n + grad * 2.0 * uP[1]);
     vec3 r = reflect(-v, nn);
     vec3 rw = normalize(mat3(uInvView) * r);
@@ -381,7 +399,7 @@ void main() {
     // outline just outside the silhouette (and along it, for players behind walls)
     if (uOutline > 0.0) {
         float o = 0.0;
-        if (a <= 0.0) {
+        if (a <= 0.0 && (uGate < 0.5 || glowTex.r > 0.0)) {
             for (int i = 0; i < 12; i++) {
                 float ang = float(i) * 0.5235988;
                 vec2 d = vec2(cos(ang), sin(ang)) * uTexel * uOutline;

@@ -44,6 +44,18 @@ public final class PlayerChamsRenderer {
     private static boolean rendering;
     private static SimpleFramebuffer mask;
     private static ShaderProgram composite;
+    /** The composite compiled once per mode (lazily), see {@link ShaderProgram#inject}. */
+    private static final ShaderProgram[] COMPOSITES = new ShaderProgram[8];
+
+    private static ShaderProgram compositeFor(int mode) {
+        int i = Math.max(0, Math.min(COMPOSITES.length - 1, mode));
+        if (COMPOSITES[i] == null) {
+            COMPOSITES[i] = ShaderProgram.fromResources("aquamarine:player_chams_" + i,
+                    "assets/aquamarine2/fx/fullscreen.vsh", "assets/aquamarine2/fx/player_chams.fsh",
+                    "#define MODE " + i);
+        }
+        return COMPOSITES[i];
+    }
     private static ShaderProgram prepProgram;
     private static ShaderProgram backProgram;
     private static boolean haveBefore;
@@ -157,7 +169,9 @@ public final class PlayerChamsRenderer {
             }
             RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(mask.getColorAttachment(), 0,
                     mask.getDepthAttachment(), 1.0);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lapStart();
             drawMask(state, players, manager, queue, dispatcher, immediate);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("c.mask");
         } catch (Throwable t) {
             fail(t);
             return;
@@ -166,6 +180,12 @@ public final class PlayerChamsRenderer {
                 && mask.getDepthAttachment() instanceof GlTexture maskDepth
                 && main.getColorAttachment() instanceof GlTexture colour
                 && main.getDepthAttachment() instanceof GlTexture depth) {
+            RECT.reset();
+            for (EntityRenderState p : players) {
+                // generous: swinging limbs, armour, capes and elytra reach outside the hitbox
+                double hw = p.width * 0.5 + 0.6;
+                RECT.add(p.x - hw, p.y - 0.4, p.z - hw, p.x + hw, p.y + p.height + 0.6, p.z + hw);
+            }
             composite(module, width, height, colour.getGlId(), depth.getGlId(), maskColour.getGlId(),
                     maskDepth.getGlId());
         }
@@ -235,6 +255,20 @@ public final class PlayerChamsRenderer {
         }
     }
 
+    /** Pixels the composite can change: the players, their outline and their halo. */
+    private static final aquamarine.aquamarine2.client.render.gl.ScreenRect RECT =
+            new aquamarine.aquamarine2.client.render.gl.ScreenRect();
+
+    /** How far (full-resolution pixels) the halo of the mode reaches outside the silhouette. */
+    private static int padding(Chams module, int height) {
+        int pad = (int) Math.ceil(module.outlinePx() * Math.max(1f, height / 1080f)) + 8;
+        int mode = module.mode();
+        if (mode == 1 || mode == 3 || mode == 5) {
+            pad += KawaseBlur.reach(module.maskBlur()) * 2;
+        }
+        return pad;
+    }
+
     private static void composite(Chams module, int width, int height, int colour, int depth, int maskColour,
                                   int maskDepth) {
         long now = System.nanoTime();
@@ -248,7 +282,9 @@ public final class PlayerChamsRenderer {
             init();
             glDisable(GL_BLEND);
             glDepthMask(false);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lapStart();
             copy(colour, SCENE, width, height);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("c.copy");
 
             // coverage at half resolution: r everything, g only the visible part — blurred into the glow
             int lw = Math.max(1, width / 2);
@@ -264,11 +300,18 @@ public final class PlayerChamsRenderer {
             prepProgram.setFloat("uWalls", module.throughWalls() ? 1f : 0f);
             Matrix4f inverse = new Matrix4f(WorldProjection.projection()).invert();
             glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, inverse.get(MATRIX));
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            // only around the players: the rest is plain "no coverage"
+            glClearColor(0f, 0f, 0f, 1f);
+            glClear(GL_COLOR_BUFFER_BIT);
+            if (RECT.apply(lw, lh, 4)) {
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glDisable(GL_SCISSOR_TEST);
             // the frame without the visible players
             int backTexture = SCENE.texture();
             if (haveBefore && BEFORE.width() == width && BEFORE.height() == height) {
-                BACK.ensureSize(width, height);
+                // outside the players it is just the frame: a blit, and the shader only where they are
+                copy(SCENE.texture(), BACK, width, height);
                 BACK.bindAsOutput();
                 bind(0, SCENE.texture(), linear);
                 bind(1, BEFORE.texture(), linear);
@@ -277,10 +320,14 @@ public final class PlayerChamsRenderer {
                 backProgram.setInt("uScene", 0);
                 backProgram.setInt("uBefore", 1);
                 backProgram.setInt("uPrep", 2);
-                glDrawArrays(GL_TRIANGLES, 0, 3);
+                if (RECT.apply(width, height, 8)) {
+                    glDrawArrays(GL_TRIANGLES, 0, 3);
+                }
+                glDisable(GL_SCISSOR_TEST);
                 backTexture = BACK.texture();
             }
             haveBefore = false;
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("c.prepBack");
             maskBlur.render(PREP.texture(), lw, lh, module.maskBlur(), 1f);
             int glow = maskBlur.resultTexture();
             int blurred = backTexture;
@@ -290,6 +337,7 @@ public final class PlayerChamsRenderer {
                 blurred = sceneBlur.resultTexture();
             }
 
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("c.blur");
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
             glViewport(0, 0, width, height);
@@ -303,6 +351,7 @@ public final class PlayerChamsRenderer {
             bind(6, backTexture, linear);
             glActiveTexture(GL_TEXTURE0);
 
+            composite = compositeFor(module.mode());
             composite.bind();
             composite.setInt("uScene", 0);
             composite.setInt("uBlur", 1);
@@ -312,7 +361,10 @@ public final class PlayerChamsRenderer {
             composite.setInt("uGlow", 5);
             composite.setInt("uBack", 6);
             composite.setVec2("uTexel", 1f / width, 1f / height);
+            boolean onScreen = RECT.apply(width, height, padding(module, height));
             composite.setFloat("uScale", height / 1080f);
+            float outlinePx = module.outlinePx() * Math.max(1f, height / 1080f);
+            composite.setFloat("uGate", KawaseBlur.reach(module.maskBlur()) * 2 >= outlinePx * 2 + 4 ? 1f : 0f);
             composite.setFloat("uTime", time);
             composite.setInt("uMode", module.mode());
             composite.setFloat("uOpacity", module.opacity());
@@ -330,7 +382,11 @@ public final class PlayerChamsRenderer {
                     (float) (WorldProjection.cameraY() % 512.0), (float) (WorldProjection.cameraZ() % 512.0));
             module.params(PARAMS);
             glUniform1fv(composite.uniform("uP"), PARAMS);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (onScreen) {
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glDisable(GL_SCISSOR_TEST);
+            aquamarine.aquamarine2.client.dev.FxProfiler.lap("c.comp");
         } catch (Throwable t) {
             fail(t);
         } finally {
@@ -356,12 +412,10 @@ public final class PlayerChamsRenderer {
     }
 
     private static void init() {
-        if (composite != null) {
+        if (prepProgram != null) {
             return;
         }
         String vsh = "assets/aquamarine2/fx/fullscreen.vsh";
-        composite = ShaderProgram.fromResources("aquamarine:player_chams", vsh,
-                "assets/aquamarine2/fx/player_chams.fsh");
         prepProgram = ShaderProgram.fromResources("aquamarine:player_chams_prep", vsh,
                 "assets/aquamarine2/fx/player_chams_prep.fsh");
         backProgram = ShaderProgram.fromResources("aquamarine:player_chams_back", vsh,

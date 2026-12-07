@@ -14,7 +14,11 @@ uniform sampler2D uMask;
 uniform sampler2D uMaskDepth;
 uniform sampler2D uGlow;       // g = visible coverage, blurred
 uniform int uHasGlow;
+#ifdef MODE
+const int uMode = MODE;   // compiled per mode
+#else
 uniform int uMode;
+#endif
 uniform float uProgress;       // burn: 0..1 burnt; hologram: shown up to this part of its height
 uniform float uAlpha;
 uniform float uTime;

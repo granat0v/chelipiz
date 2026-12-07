@@ -142,7 +142,7 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
     private static final int[] SAKURA = {0xFFFFE3EC, 0xFFFFC9DA, 0xFFFFB3CA, 0xFFF79CBF, 0xFFFF8FB1};
 
     public KillEffect() {
-        super("KillEffect", "Lightning, souls, a shockwave, sakura or cubes where your target falls", Category.COMBAT);
+        super("KillEffect", "Lightning, souls, a shockwave, sakura or cubes where your target falls", Category.VISUALS);
         instance = this;
         FxEvents.register(this);
     }

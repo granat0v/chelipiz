@@ -54,7 +54,9 @@ public abstract class FxWorldRendererMixin {
     private void aquamarine$beforeEntities(MatrixStack matrices, WorldRenderState state,
                                            net.minecraft.client.render.command.OrderedRenderCommandQueue queue,
                                            CallbackInfo ci) {
+        aquamarine.aquamarine2.client.dev.FxProfiler.begin(aquamarine.aquamarine2.client.dev.FxProfiler.CHAMS_BEFORE);
         PlayerChamsRenderer.beforeEntities(state);
+        aquamarine.aquamarine2.client.dev.FxProfiler.end(aquamarine.aquamarine2.client.dev.FxProfiler.CHAMS_BEFORE);
     }
 
     /**
@@ -64,6 +66,7 @@ public abstract class FxWorldRendererMixin {
     @Inject(method = "renderBlockDamage", at = @At("HEAD"))
     private void aquamarine$playerChams(MatrixStack matrices, VertexConsumerProvider.Immediate effects,
                                         WorldRenderState state, CallbackInfo ci) {
+        aquamarine.aquamarine2.client.dev.FxProfiler.begin(aquamarine.aquamarine2.client.dev.FxProfiler.CHAMS_AFTER);
         aquamarine.aquamarine2.client.render.chams.PosedBodyRenderer.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
         PlayerChamsRenderer.afterEntities(state, entityRenderManager, entityRenderCommandQueue,
@@ -72,6 +75,7 @@ public abstract class FxWorldRendererMixin {
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
         aquamarine.aquamarine2.client.render.chams.TargetScanRenderer.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
+        aquamarine.aquamarine2.client.dev.FxProfiler.end(aquamarine.aquamarine2.client.dev.FxProfiler.CHAMS_AFTER);
     }
 
     /** BlockOutline replaces the vanilla black frame around the targeted block. */

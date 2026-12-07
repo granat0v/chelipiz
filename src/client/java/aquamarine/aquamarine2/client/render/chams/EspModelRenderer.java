@@ -46,6 +46,9 @@ public final class EspModelRenderer {
     private static boolean broken;
     private static SimpleFramebuffer mask;
     private static ShaderProgram composite;
+    /** Pixels the composite can change (see {@link aquamarine.aquamarine2.client.render.gl.ScreenRect}). */
+    private static final aquamarine.aquamarine2.client.render.gl.ScreenRect RECT =
+            new aquamarine.aquamarine2.client.render.gl.ScreenRect();
     private static ShaderProgram prepProgram;
     private static KawaseBlur blur;
     private static int vertexArray;
@@ -95,6 +98,11 @@ public final class EspModelRenderer {
                 && mask.getDepthAttachment() instanceof GlTexture maskDepth
                 && main.getColorAttachment() instanceof GlTexture colour
                 && main.getDepthAttachment() instanceof GlTexture depth) {
+            RECT.reset();
+            for (EntityRenderState p : list) {
+                double hw = p.width * 0.5 + 0.6;
+                RECT.add(p.x - hw, p.y - 0.4, p.z - hw, p.x + hw, p.y + p.height + 0.6, p.z + hw);
+            }
             composite(module, width, height, colour.getGlId(), depth.getGlId(), maskColour.getGlId(),
                     maskDepth.getGlId());
         }
@@ -232,7 +240,13 @@ public final class EspModelRenderer {
             int c = module.modelColour();
             composite.setVec3("uColor", ((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f);
             glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            // only around the entities: outline, rim and halo never reach further
+            int pad = (int) Math.ceil(module.modelOutline() * Math.max(1f, height / 1080f)) + 8
+                    + (glowTex != 0 ? KawaseBlur.reach(5) * 2 : 0);
+            if (RECT.apply(width, height, pad)) {
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glDisable(GL_SCISSOR_TEST);
             for (int unit = 4; unit >= 0; unit--) {
                 bind(unit, 0, 0);
             }

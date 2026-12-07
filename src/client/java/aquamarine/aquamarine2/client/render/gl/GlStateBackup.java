@@ -20,9 +20,9 @@ public final class GlStateBackup {
     private long uniformBuffer0Size;
     private int activeTexture;
     /**
-     * Texture units our passes use: 0..1 (blur, liquid glass), 2 (wet ground heights), up to 8 (hand chams).
+     * Texture units our passes use: 0..1 (blur, liquid glass), 2 (wet ground heights), up to 9 (hand chams: 9 = its bounds).
      */
-    private static final int UNITS = 9;
+    private static final int UNITS = 10;
     private final int[] textures = new int[UNITS];
     private final int[] samplers = new int[UNITS];
     private int drawFramebuffer;
