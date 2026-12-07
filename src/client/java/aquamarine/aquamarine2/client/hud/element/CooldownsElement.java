@@ -59,6 +59,7 @@ public final class CooldownsElement extends HudElement {
     public CooldownsElement() {
         super("cooldowns", "Cooldowns", Icons.TIMER, 0.5f, 0.8f);
         views(true, VIEW_FULL);
+        iconSideSetting();
         headerSetting(true);
     }
 
@@ -174,7 +175,7 @@ public final class CooldownsElement extends HudElement {
     protected void layout(HudFrame frame) {
         dt = frame.dt;
         collect(frame);
-        block.update(view(), headerOn(), alignRight(), frame.dt);
+        block.update(view(), headerOn(), iconsRight(alignRight()), frame.dt);
         float nameW = 0f;
         float timeW = 0f;
         for (Row row : rows) {
@@ -221,7 +222,9 @@ public final class CooldownsElement extends HudElement {
                 }
             }
             boolean ending = row.left < 1f;
-            float timeRight = m && names.enabled() ? x + timeWidth(time(row)) : right;
+            // with a name the time takes the far end; alone it leans to the icon side
+            boolean atRight = names.enabled() != m;
+            float timeRight = atRight ? right : x + timeWidth(time(row));
             timers.computeIfAbsent(row.key, k -> new Odometer())
                     .draw(c, Fonts.TEXT_BOLD, time(row), timeRight, cy, TIME, ending ? Theme.accent : Theme.TEXT_DIM, dt);
             if (bar.enabled()) {
@@ -237,7 +240,7 @@ public final class CooldownsElement extends HudElement {
         if (rows.isEmpty()) {
             return;
         }
-        block.render(c, frame, x, y, width, height, headerView, icon(), title(), String.valueOf(rows.size()), lines, frame.dt);
+        block.render(c, frame, x, y, width, height, headerView, icon(), title(), lines, frame.dt);
         if (timers.size() > 32) {
             timers.clear();
         }
@@ -254,5 +257,27 @@ public final class CooldownsElement extends HudElement {
             }
             ItemIcons.draw(context, row.stack, cx, cy, ListBlock.ICON);
         }
+    }
+
+    // ------------------------------------------------------------------ the icon column (semi-split)
+
+    @Override
+    protected boolean hold(float lx, float ly) {
+        return true && view() == View.SEMI && block.grabSpine(lx, ly, width, height);
+    }
+
+    @Override
+    protected void clickDrag(float lx, float ly) {
+        block.dragSpine(lx);
+    }
+
+    @Override
+    protected void clickRelease(float lx, float ly) {
+        dropIconSide(block.releaseSpine(lx));
+    }
+
+    @Override
+    protected boolean overControl(float lx, float ly) {
+        return block.draggingSpine();
     }
 }

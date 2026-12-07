@@ -282,6 +282,24 @@ void main() {
         float sheen = (1.0 - smoothstep(-1.0, 0.0, uv.y)) * 0.12;
         rgb += sheen;
         alpha *= coverage(d);
+    } else if (kind == 17) {
+        // gradient fill. vShape.w mode: 0 vertical (own color at the top), 1 horizontal (own color at the
+        // left), 2 horizontal fading out toward both ends. vExtra.z end alpha (relative), vExtra.w end rgb
+        float d = shapeDistance(p);
+        float c2 = vExtra.w;
+        vec3 second = vec3(floor(c2 / 65536.0), mod(floor(c2 / 256.0), 256.0), mod(c2, 256.0)) / 255.0;
+        vec2 uv = p / max(vShape.xy, vec2(1.0));
+        float mode = vShape.w;
+        if (mode > 1.5) {
+            float t = abs(uv.x);
+            rgb = mix(vColor.rgb, second, t);
+            alpha *= 1.0 - smoothstep(0.15, 1.0, t);
+        } else {
+            float t = clamp((mode > 0.5 ? uv.x : uv.y) * 0.5 + 0.5, 0.0, 1.0);
+            rgb = mix(vColor.rgb, second, t);
+            alpha = min(alpha * mix(1.0, vExtra.z, t), 1.0);
+        }
+        alpha *= coverage(d);
     } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);

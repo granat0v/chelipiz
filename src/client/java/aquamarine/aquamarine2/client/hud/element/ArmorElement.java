@@ -60,6 +60,7 @@ public final class ArmorElement extends HudElement {
     public ArmorElement() {
         super("armor", "Armor", Icons.ARMOR, 0.74f, 1f);
         views(true, VIEW_FULL);
+        iconSideSetting();
         headerSetting(true).visibleWhen(this::columnMode);
         names.visibleWhen(this::columnMode);
     }
@@ -169,7 +170,7 @@ public final class ArmorElement extends HudElement {
         boolean col = columnMode();
         column.update(frame.dt, col ? 1f : 0f);
         split.update(frame.dt, view() == View.FULL ? 0f : 1f);
-        block.update(view(), headerOn(), alignRight(), frame.dt);
+        block.update(view(), headerOn(), iconsRight(alignRight()), frame.dt);
         float tw;
         float th;
         if (col) {
@@ -222,10 +223,12 @@ public final class ArmorElement extends HudElement {
             }
             String v = value(p);
             if (!v.isEmpty()) {
-                if (m) {
-                    c.text(Fonts.TEXT_BOLD, v, x, cy, 9f, color(p));
-                } else {
+                // with a name the value takes the far end; alone it leans to the icon side
+                boolean atRight = names.enabled() != m;
+                if (atRight) {
                     c.textRight(Fonts.TEXT_BOLD, v, right, cy, 9f, color(p));
+                } else {
+                    c.text(Fonts.TEXT_BOLD, v, x, cy, 9f, color(p));
                 }
             }
             if (durability.is("Полоской") && p.share >= 0f) {
@@ -244,7 +247,7 @@ public final class ArmorElement extends HudElement {
             return;
         }
         if (columnMode()) {
-            block.render(c, frame, x, y, width, height, headerView, icon(), title(), null, lines, frame.dt);
+            block.render(c, frame, x, y, width, height, headerView, icon(), title(), lines, frame.dt);
             return;
         }
         float sp = split.get();
@@ -305,5 +308,27 @@ public final class ArmorElement extends HudElement {
                 ItemIcons.draw(context, p.stack, x + cellW() * 0.5f, pad + CELL * 0.5f, ITEM);
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the icon column (semi-split)
+
+    @Override
+    protected boolean hold(float lx, float ly) {
+        return columnMode() && view() == View.SEMI && block.grabSpine(lx, ly, width, height);
+    }
+
+    @Override
+    protected void clickDrag(float lx, float ly) {
+        block.dragSpine(lx);
+    }
+
+    @Override
+    protected void clickRelease(float lx, float ly) {
+        dropIconSide(block.releaseSpine(lx));
+    }
+
+    @Override
+    protected boolean overControl(float lx, float ly) {
+        return block.draggingSpine();
     }
 }

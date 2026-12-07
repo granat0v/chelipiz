@@ -29,6 +29,10 @@ public abstract class HudElement {
     public static final String VIEW_SEMI = "Полураздельный";
     public static final String VIEW_SPLIT = "Раздельный";
 
+    public static final String ICONS_AUTO = "Авто";
+    public static final String ICONS_LEFT = "Слева";
+    public static final String ICONS_RIGHT = "Справа";
+
     /** How the element is cut into surfaces. */
     public enum View { FULL, SEMI, SPLIT }
 
@@ -47,6 +51,8 @@ public abstract class HudElement {
     protected final NumberSetting scale = new NumberSetting("Масштаб", 100, 50, 200, 5, "%");
     protected ModeSetting view;
     protected BoolSetting header;
+    /** Side of the icon column in the semi-split view; set by dragging the column in the open chat. */
+    protected ModeSetting iconSide;
 
     /** Measured size of the current frame in logical units, before {@link #scale()}. */
     protected float width;
@@ -92,6 +98,36 @@ public abstract class HudElement {
     protected BoolSetting headerSetting(boolean on) {
         header = add(new BoolSetting("Заголовок", on));
         return header;
+    }
+
+    /** Adds the setting for the side of the icon column, shown with the semi-split view. */
+    protected void iconSideSetting() {
+        iconSide = add(new ModeSetting("Колонка иконок", ICONS_AUTO, ICONS_AUTO, ICONS_LEFT, ICONS_RIGHT));
+        iconSide.visibleWhen(() -> view() == View.SEMI);
+    }
+
+    /**
+     * Whether list rows put their icons on the right: in the semi-split view the side the icon column
+     * was dragged to, otherwise (and on "auto") {@code auto}, the screen side the block is on.
+     */
+    protected boolean iconsRight(boolean auto) {
+        if (iconSide != null && view() == View.SEMI) {
+            if (iconSide.is(ICONS_LEFT)) {
+                return false;
+            }
+            if (iconSide.is(ICONS_RIGHT)) {
+                return true;
+            }
+        }
+        return auto;
+    }
+
+    /** Stores the side the icon column was dropped on. */
+    protected void dropIconSide(Boolean right) {
+        if (right != null && iconSide != null) {
+            iconSide.set(right ? ICONS_RIGHT : ICONS_LEFT);
+            HudManager.save();
+        }
     }
 
     /** Element settings in display order, the scale last. */

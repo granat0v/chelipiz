@@ -48,14 +48,9 @@ final class NumberView extends SettingView {
         float trackY = y + TRACK_Y;
         float knobX = x + Math.max(2f, Math.min(w - 2f, w * p));
         float gap = 5f + hv * 0.8f;
-        // the filled part is a wave that keeps flowing toward the knob; the rest stays a flat track
-        phase += dt * (14f + 10f * hv);
-        float amp = 2.4f + 0.8f * hv;
-        float line = 2.4f;
+        float line = 4f;
         float activeW = knobX - gap - x;
-        if (activeW > 10f) {
-            c.wave(x, trackY - amp - line * 0.5f, activeW, amp * 2f + line, line, WAVE_LENGTH, phase, Theme.accent);
-        } else if (activeW > 0.5f) {
+        if (activeW > 0.5f) {
             c.rect(x, trackY - line * 0.5f, activeW, line, line * 0.5f, Theme.accent);
         }
         float restX = knobX + gap;

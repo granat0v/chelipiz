@@ -42,6 +42,7 @@ public final class Canvas {
     public static final int KIND_VIGNETTE = 14;
     public static final int KIND_WAVE = 15;
     public static final int KIND_HAZE = 16;
+    public static final int KIND_GRADIENT = 17;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -271,6 +272,27 @@ public final class Canvas {
     /** Shape filled with slowly drifting haze between two colors; {@code time} drives the drift. */
     public void haze(Shape shape, int argb, int second, float time) {
         shape(shape, KIND_HAZE, argb, 0f, 0f, time, (float) (second & 0xFFFFFF), true);
+    }
+
+    /** Shape filled from {@code argb} at the top to {@code end} at the bottom (alpha included). */
+    public void gradientV(Shape shape, int argb, int end) {
+        gradientFill(shape, argb, end, 0f);
+    }
+
+    /** Shape filled from {@code argb} at the left to {@code end} at the right (alpha included). */
+    public void gradientH(Shape shape, int argb, int end) {
+        gradientFill(shape, argb, end, 1f);
+    }
+
+    /** Shape in {@code argb} at its horizontal center, fading out toward both ends: soft dividers. */
+    public void fadeLine(Shape shape, int argb) {
+        gradientFill(shape, argb, argb, 2f);
+    }
+
+    private void gradientFill(Shape shape, int argb, int end, float mode) {
+        float a0 = Math.max(1f, (argb >>> 24) & 0xFF);
+        float a1 = ((end >>> 24) & 0xFF);
+        shape(shape, KIND_GRADIENT, argb, mode, 0f, a1 / a0, (float) (end & 0xFFFFFF), true);
     }
 
     /** Right triangle filling the bottom-right half of the box, with rounded corners. */

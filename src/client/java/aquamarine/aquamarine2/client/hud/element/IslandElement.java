@@ -72,9 +72,14 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private static final float FILLET = 8f;
     private static final float FILLET_ROOM = FILLET * 2f + 14f;
     private static final float SPLIT_GAP = 5f;
+    /** Split view: room around a card inside its own pill, and the gap between card pills. */
+    private static final float CARD_PAD = 9f;
+    private static final float CARD_GAP = 5f;
+    /** Media transport in the open chat: radii of the previous, play and next buttons. */
+    private static final float[] MEDIA_BTN = {7.5f, 9.5f, 7.5f};
+    private static final float MEDIA_BTN_GAP = 3f;
     private static final float TOGGLE_TIME = 2.2f;
     private static final float WARNING_TIME = 3.4f;
-    private static final float TARGET_TIME = 4.5f;
     private static final float HOLD_SCALE = 1.06f;
     private static final int CRIMSON = 0xFFE5486A;
 
@@ -107,6 +112,15 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private final Map<String, Anim> cardX = new HashMap<>();
     private final Anim mediaArt = new Anim(0f, 7f);
     private final Anim mediaLine = new Anim(1f, 8f);
+    /** Transport buttons instead of the level bars while the chat is open. */
+    private final Anim mediaCtl = new Anim(0f, 10f);
+    private final Anim[] mediaHover = {new Anim(0f, 16f), new Anim(0f, 16f), new Anim(0f, 16f)};
+    private final Anim mediaBarHover = new Anim(0f, 16f);
+    private boolean mediaChat;
+    private boolean mediaSeeking;
+    private float mediaSeekFrac;
+    /** Split view: 1 while every card of the top row is its own pill (idle), 0 while the pill shows something else. */
+    private final Anim cardsApart = new Anim(0f, 11f);
     private final MediaDraw.Levels mediaLevels = new MediaDraw.Levels();
     private int mediaShownLine = -1;
     private int mediaPrevLine = -1;
@@ -202,7 +216,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             healthBar.snap(ratio);
             healthTrail.snap(ratio);
         }
-        targetUntil = time + TARGET_TIME;
+        targetUntil = time + HudManager.TARGET.holdSeconds();
     }
 
     private static float ratio(LivingEntity entity) {
@@ -333,7 +347,17 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             total += cardWidth(dragKey);
             n++;
         }
-        return total + Math.max(0, n - 1) * (DIVIDER * 2f + 1f);
+        return total + Math.max(0, n - 1) * step();
+    }
+
+    /** Distance between neighbouring cards: a divider in one pill, or a gap between pills in the split view. */
+    private float step() {
+        return view() == View.SPLIT ? CARD_PAD * 2f + CARD_GAP : DIVIDER * 2f + 1f;
+    }
+
+    /** Room at the ends of a row of cards. */
+    private float rowPad(boolean top) {
+        return view() == View.SPLIT ? CARD_PAD : top ? SIDE_PAD : ROW_PAD;
     }
 
     @Override
@@ -379,7 +403,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         boolean second = !shownRow(1).isEmpty() || dragKey != null;
         row2W = second ? rowWidth(shownRow(1), dragKey != null && dropRow == 1) : 0f;
 
-        float bar = second ? Math.max(row2W, dragKey != null ? 40f : 0f) + ROW_PAD * 2f : 0f;
+        float bar = second ? Math.max(row2W, dragKey != null ? 40f : 0f) + rowPad(false) * 2f : 0f;
         float content = contentWidth(kind);
         boolean apart = view() == View.SPLIT;
         float tw = content;
@@ -411,6 +435,12 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float gap = SPLIT_GAP * split.update(dt, apart ? 1f : 0f);
         height = Math.max(16f, h.update(dt)) + (ROW_H + gap) * rowPresence.get();
 
+        cardsApart.update(dt, apart && kind == Kind.IDLE ? 1f : 0f);
+        mediaChat = frame.chatOpen && kind == Kind.MEDIA && HudManager.MEDIA.state().present();
+        mediaCtl.update(dt, mediaChat ? 1f : 0f);
+        if (!mediaChat) {
+            mediaSeeking = false;
+        }
         updateMedia(dt);
         switchKnob.update(dt, toggleOn ? 1f : 0f);
         if (target != null) {
@@ -435,7 +465,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     private float contentWidth(Kind k) {
         return switch (k) {
-            case IDLE -> Math.max(row1W, dragKey != null ? 30f : 0f) + SIDE_PAD * 2f;
+            case IDLE -> Math.max(row1W, dragKey != null ? 30f : 0f) + rowPad(true) * 2f;
             case TOGGLE -> {
                 String name = toggleModule == null ? "" : toggleModule.name();
                 float text = Math.max(Fonts.TEXT_BOLD.width(name, 10f), Fonts.TEXT.width("Выключен", 8.5f));
@@ -451,7 +481,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             }
             case BOSS -> Math.max(130f, Math.min(220f, Fonts.TEXT_BOLD.width(bossName, 9f))) + 36f
                     + (bossExtra > 0 ? Fonts.TEXT_BOLD.width("+" + bossExtra, 8f) + 10f : 0f);
-            case MEDIA -> mediaLeft() + mediaTextWidth() + 10f + MediaDraw.Levels.width() + 13f;
+            case MEDIA -> mediaLeft() + mediaTextWidth() + 10f + mediaRightW() + 13f;
         };
     }
 
@@ -489,7 +519,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     /** Places the cards of both rows; the gap for a dragged card opens at its drop index. */
     private void placeCards(float x) {
         slots.clear();
-        float step = DIVIDER * 2f + 1f;
+        float step = step();
         for (int row = 0; row < 2; row++) {
             List<String> cards = shownRow(row);
             boolean gap = dragKey != null && dropRow == row;
@@ -559,6 +589,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     @Override
     protected void clickDrag(float lx, float ly) {
+        if (mediaSeeking) {
+            mediaSeekFrac = seekFrac(lx);
+            return;
+        }
         if (dragKey == null) {
             return;
         }
@@ -590,6 +624,14 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     @Override
     protected void clickRelease(float lx, float ly) {
+        if (mediaSeeking) {
+            mediaSeeking = false;
+            long dur = HudManager.MEDIA.state().durationMs();
+            if (!Float.isNaN(lx) && dur > 0L) {
+                MediaSession.seek((long) (seekFrac(lx) * dur));
+            }
+            return;
+        }
         if (dragKey == null) {
             return;
         }
@@ -621,16 +663,87 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     @Override
     protected boolean overControl(float lx, float ly) {
-        return dragKey != null || overMediaArt(lx, ly);
+        return dragKey != null || mediaSeeking || overMediaArt(lx, ly) || mediaButtonAt(lx, ly) >= 0 || overMediaBar(lx, ly);
     }
 
     @Override
     protected boolean click(float lx, float ly) {
+        int b = mediaButtonAt(lx, ly);
+        if (b >= 0) {
+            switch (b) {
+                case 0 -> MediaSession.previous();
+                case 1 -> MediaSession.togglePlay();
+                default -> MediaSession.next();
+            }
+            return true;
+        }
+        if (overMediaBar(lx, ly)) {
+            mediaSeeking = true;
+            mediaSeekFrac = seekFrac(lx);
+            return true;
+        }
         if (overMediaArt(lx, ly)) {
             MediaSession.togglePlay();
             return true;
         }
         return false;
+    }
+
+    /** Left edge of the media content in local units. */
+    private float mediaContentLeft() {
+        return (width - pillW) * 0.5f + (pillW - contentWidth(Kind.MEDIA)) * 0.5f;
+    }
+
+    /** Center x of media button {@code i} for content starting at {@code left} with width {@code cw}. */
+    private static float mediaButtonX(float left, float cw, int i) {
+        float next = left + cw - 13f - MEDIA_BTN[2];
+        float play = next - MEDIA_BTN[2] - MEDIA_BTN_GAP - MEDIA_BTN[1];
+        float prev = play - MEDIA_BTN[1] - MEDIA_BTN_GAP - MEDIA_BTN[0];
+        return i == 0 ? prev : i == 1 ? play : next;
+    }
+
+    /** Width of the right end of the media pill: level bars, or the buttons in the open chat. */
+    private float mediaRightW() {
+        float buttons = MEDIA_BTN[0] * 2f + MEDIA_BTN[1] * 2f + MEDIA_BTN[2] * 2f + MEDIA_BTN_GAP * 2f;
+        float levels = MediaDraw.Levels.width();
+        return levels + (buttons - levels) * Easing.inOutCubic(mediaCtl.get());
+    }
+
+    private int mediaButtonAt(float lx, float ly) {
+        if (!mediaChat || mediaCtl.get() < 0.5f || switchTime < 0.2f) {
+            return -1;
+        }
+        float left = mediaContentLeft();
+        float cw = contentWidth(Kind.MEDIA);
+        float cy = h.get() * 0.5f;
+        for (int i = 0; i < 3; i++) {
+            float bx = mediaButtonX(left, cw, i);
+            float r = MEDIA_BTN[i] + 2f;
+            if ((lx - bx) * (lx - bx) + (ly - cy) * (ly - cy) <= r * r) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The progress line along the bottom of the pill, which seeks while the chat is open. */
+    private boolean overMediaBar(float lx, float ly) {
+        if (!mediaChat || !MediaSession.canSeek() || !HudManager.MEDIA.progressShown()
+                || HudManager.MEDIA.state().durationMs() <= 0L) {
+            return false;
+        }
+        float inset = h.get() * 0.5f;
+        float left = (width - pillW) * 0.5f + inset;
+        float right = (width + pillW) * 0.5f - inset;
+        float by = h.get() - 3f;
+        return lx >= left - 3f && lx <= right + 3f && ly >= by - 4.5f && ly <= h.get() + 2f;
+    }
+
+    private float seekFrac(float lx) {
+        float inset = h.get() * 0.5f;
+        float left = (width - pillW) * 0.5f + inset;
+        float w = Math.max(1f, pillW - inset * 2f);
+        return Easing.clamp01((lx - left) / w);
     }
 
     /** The cover of the track in the pill, which pauses and resumes from the open chat. */
@@ -647,6 +760,13 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
+        float mlx = mediaChat ? localX(frame.mouseX) : Float.NaN;
+        float mly = mediaChat ? localY(frame.mouseY) : Float.NaN;
+        int hb = mediaButtonAt(mlx, mly);
+        for (int i = 0; i < 3; i++) {
+            mediaHover[i].update(frame.dt, hb == i ? 1f : 0f);
+        }
+        mediaBarHover.update(frame.dt, mediaSeeking || overMediaBar(mlx, mly) ? 1f : 0f);
         placeCards(x);
         for (Slot slot : slots) {
             cardX.get(slot.key + slot.row).update(frame.dt, slot.x);
@@ -662,16 +782,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float bw = rowW.get();
         float bx = barX(x, bw);
         float rr = rowH * 0.5f;
-        if (apart && vis > 0.01f && bw > 4f) {
-            // split view: the row is its own pill under the island
-            Shape rowShape = Shape.rect(bx, y + topH + gap, bw, rowH, rr);
-            int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
-            c.shadow(shape, 18f, shadow, true);
-            c.shadow(rowShape, 16f, shadow, true);
-            frame.surface(c, shape);
-            frame.surface(c, rowShape);
-            c.stroke(shape, 1f, Theme.HAIRLINE);
-            c.stroke(rowShape, 1f, Theme.HAIRLINE);
+        if (apart) {
+            // split view: every card is a pill of its own, in both rows; the top row merges back into
+            // one pill while the island shows a track, a toggle or a warning
+            drawSplit(c, frame, x, y, shape, topH, gap, vis);
         } else if (vis > 0.01f && bw > 4f) {
             float fillet = FILLET * Math.min(1f, vis * 1.5f);
             if (bw <= pillW) {
@@ -685,7 +799,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
                         .fillet(bx, y + topH, bw, rowH, rr, fillet);
             }
         }
-        if (!apart || vis <= 0.01f || bw <= 4f) {
+        if (!apart) {
             frame.panel(c, shape);
         }
 
@@ -722,6 +836,46 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         }
     }
 
+    /** Surfaces of the split view: one pill per card, the top row merging into the island pill when busy. */
+    private void drawSplit(Canvas c, HudFrame frame, float x, float y, Shape pill, float topH, float gap, float vis) {
+        int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
+        float t = Easing.inOutCubic(cardsApart.get());
+        if (t < 0.99f) {
+            c.pushAlpha(1f - t);
+            c.shadow(pill, 18f, shadow, true);
+            frame.surface(c, pill);
+            c.stroke(pill, 1f, Theme.HAIRLINE);
+            c.popAlpha();
+        }
+        float px = pill.x();
+        float pw = pill.width();
+        for (Slot slot : slots) {
+            float sx = x + cardX.get(slot.key + slot.row).get() - CARD_PAD;
+            float sw = slot.w + CARD_PAD * 2f;
+            Shape card;
+            if (slot.row == 0) {
+                if (t <= 0.01f) {
+                    continue;
+                }
+                float cx = px + (sx - px) * t;
+                float cw = pw + (sw - pw) * t;
+                card = Shape.rect(cx, y, cw, topH, topH * 0.5f);
+                c.pushAlpha(t);
+            } else {
+                if (vis <= 0.01f) {
+                    continue;
+                }
+                float rh = ROW_H * vis;
+                card = Shape.rect(sx, y + topH + gap, sw, rh, rh * 0.5f);
+                c.pushAlpha(Easing.clamp01(vis * 1.5f));
+            }
+            c.shadow(card, 16f, shadow, true);
+            frame.surface(c, card);
+            c.stroke(card, 1f, Theme.HAIRLINE);
+            c.popAlpha();
+        }
+    }
+
     private void drawCards(Canvas c, HudFrame frame, int row, float y, float cy) {
         Slot last = null;
         for (Slot slot : slots) {
@@ -732,7 +886,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             if (last != null) {
                 float lx = cardX.get(last.key + last.row).get() + last.w;
                 float mid = (lx + sx) * 0.5f;
-                if (sx - lx < DIVIDER * 4f) {
+                if (sx - lx < DIVIDER * 4f && view() != View.SPLIT) {
                     c.rect(mid - 0.5f, cy - 4.5f, 1f, 9f, 0.5f, Theme.HAIRLINE);
                 }
             }
@@ -908,7 +1062,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     }
 
     private static String mediaArtist(MediaState s) {
-        return s.artist().isEmpty() ? s.appName() : s.artist();
+        return s.artist();
     }
 
     private static String mediaSubtitle(MediaState s) {
@@ -973,18 +1127,53 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         drawMediaText(c, s, lyrics, mediaShownLine, tx, cy + 3f * (1f - e), maxW, t, m.byWord());
         c.popAlpha();
 
-        float lx = left + cw - 13f - MediaDraw.Levels.width();
-        mediaLevels.draw(c, lx, cy, 11f, Colors.alpha(accent, 0.9f));
+        float ctl = Easing.inOutCubic(mediaCtl.get());
+        if (ctl < 0.999f) {
+            c.pushAlpha(1f - ctl);
+            float lx = left + cw - 13f - MediaDraw.Levels.width();
+            mediaLevels.draw(c, lx, cy, 11f, Colors.alpha(accent, 0.9f));
+            c.popAlpha();
+        }
+        if (ctl > 0.001f) {
+            drawMediaButtons(c, left, cy, cw, ctl);
+        }
 
         if (m.progressShown() && s.durationMs() > 0L) {
             float inset = h.get() * 0.5f;
             float px = left - (pillW - cw) * 0.5f + inset; // the pill's left edge plus its corner
             float pw = pillW - inset * 2f;
-            float py = y + h.get() - 3f;
-            float frac = Easing.clamp01(m.positionMs() / (float) s.durationMs());
-            c.rect(px, py, pw, 1.5f, 0.75f, Colors.alpha(Theme.TEXT, 0.1f));
-            c.rect(px, py, Math.max(1.5f, pw * frac), 1.5f, 0.75f, Colors.alpha(accent, 0.85f));
+            float hv = mediaBarHover.get();
+            float bh = 1.5f + 1.5f * ctl + 0.8f * hv;
+            float py = y + h.get() - 3f - (bh - 1.5f) * 0.5f;
+            float frac = mediaSeeking ? mediaSeekFrac : Easing.clamp01(m.positionMs() / (float) s.durationMs());
+            c.rect(px, py, pw, bh, bh * 0.5f, Colors.alpha(Theme.TEXT, 0.1f + 0.04f * ctl));
+            c.rect(px, py, Math.max(bh, pw * frac), bh, bh * 0.5f, Colors.alpha(accent, 0.85f + 0.15f * hv));
+            if (hv > 0.01f) {
+                c.circle(px + pw * frac, py + bh * 0.5f, 3.2f * hv + 0.4f, Colors.alpha(Theme.KNOB, hv));
+            }
         }
+    }
+
+    /** Previous, play / pause and next, faded in over the level bars while the chat is open. */
+    private void drawMediaButtons(Canvas c, float left, float cy, float cw, float ctl) {
+        boolean playing = HudManager.MEDIA.state().playing();
+        c.pushAlpha(ctl);
+        int[] icons = {Icons.PREV, playing ? Icons.PAUSE : Icons.PLAY, Icons.NEXT};
+        for (int i = 0; i < 3; i++) {
+            float bx = mediaButtonX(left, cw, i);
+            float hv = mediaHover[i].get();
+            float r = MEDIA_BTN[i];
+            if (i == 1) {
+                c.circle(bx, cy, r, Colors.lerp(Colors.alpha(Theme.TEXT, 0.1f), Colors.alpha(Theme.TEXT, 0.18f), hv));
+                c.icon(icons[i], bx + (playing ? 0f : 0.6f), cy, 8.5f, Theme.TEXT);
+            } else {
+                if (hv > 0.01f) {
+                    c.circle(bx, cy, r, Colors.alpha(Theme.SURFACE_HOVER, hv));
+                }
+                c.icon(icons[i], bx, cy, 7.5f, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv));
+            }
+        }
+        c.popAlpha();
     }
 
     /** Two rows: the sung line over title and artist, or title over artist when nothing is sung. */
@@ -994,8 +1183,11 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             MediaDraw.row(c, lyrics.lines().get(line), tx, cy - 5f, 9.5f, maxW, t, byWord, Theme.TEXT, faint);
             c.text(Fonts.TEXT, Fonts.TEXT.trim(mediaSubtitle(s), 7.5f, maxW), tx, cy + 6.5f, 7.5f, Theme.TEXT_DIM);
         } else {
-            c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(s.title(), 9.5f, maxW), tx, cy - 5f, 9.5f, Theme.TEXT);
-            c.text(Fonts.TEXT, Fonts.TEXT.trim(mediaArtist(s), 7.5f, maxW), tx, cy + 6.5f, 7.5f, Theme.TEXT_DIM);
+            boolean alone = mediaArtist(s).isEmpty();
+            c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(s.title(), 9.5f, maxW), tx, alone ? cy : cy - 5f, 9.5f, Theme.TEXT);
+            if (!alone) {
+                c.text(Fonts.TEXT, Fonts.TEXT.trim(mediaArtist(s), 7.5f, maxW), tx, cy + 6.5f, 7.5f, Theme.TEXT_DIM);
+            }
         }
     }
 

@@ -264,6 +264,10 @@ public final class HudEditor {
         List<SettingsPanel.Section> sections = new ArrayList<>();
         List<Setting<?>> own = new ArrayList<>(e.settings());
         sections.add(new SettingsPanel.Section("Настройки", own));
+        if (e == HudManager.ISLAND && HudManager.TARGET.inIsland()) {
+            // the target block has no box of its own while it lives in the island: its settings are here
+            sections.add(new SettingsPanel.Section(HudManager.TARGET.title(), HudManager.TARGET.islandSettings()));
+        }
         sections.add(new SettingsPanel.Section("Блок", List.of(e.shownSetting())));
         List<SettingsPanel.Action> actions = List.of(
                 new SettingsPanel.Action("Сбросить настройки блока", () -> {

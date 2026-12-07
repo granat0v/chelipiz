@@ -623,8 +623,10 @@ public final class MediaPlayerElement extends HudElement {
         float maxW = Math.max(10f, textRight - textX);
         float e = Easing.outCubic(change.get());
         String title = shown.title();
-        String artist = shown.artist().isEmpty() ? shown.appName() : shown.artist();
-        float titleCy = y + rowCy - 5.5f;
+        String artist = shown.artist();
+        // without an artist the title alone sits in the middle of the row
+        boolean alone = artist.isEmpty() && prevArtist.isEmpty();
+        float titleCy = y + rowCy + (alone ? 0f : -5.5f);
         float artistCy = y + rowCy + 6f;
         if (e < 0.999f) {
             c.pushAlpha(1f - e);

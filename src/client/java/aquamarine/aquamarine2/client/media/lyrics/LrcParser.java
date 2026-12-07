@@ -28,6 +28,11 @@ public final class LrcParser {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern TOKEN = Pattern.compile("\\S+\\s*");
 
+    /** Whether a line is a credit (composer, producer, ...) rather than sung text. */
+    static boolean isCredit(String line) {
+        return CREDIT.matcher(line).matches();
+    }
+
     private LrcParser() {
     }
 

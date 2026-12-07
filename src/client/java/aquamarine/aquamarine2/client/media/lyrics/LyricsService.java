@@ -40,10 +40,10 @@ import java.util.function.BooleanSupplier;
 public final class LyricsService {
     private static final Logger LOG = LoggerFactory.getLogger("aquamarine2/lyrics");
     private static final long SETTLE_MS = 450L;
-    private static final long DEADLINE_MS = 9000L;
+    private static final long DEADLINE_MS = 12000L;
     /** How long a word-timed answer waits for better-ranked sources that are still working. */
     private static final long WORD_GRACE_MS = 1200L;
-    private static final long MISS_TTL_MS = 2L * 24 * 3600 * 1000;
+    private static final long MISS_TTL_MS = 6L * 3600 * 1000; // a miss is retried after six hours
 
     public enum Status { IDLE, LOADING, FOUND, NOT_FOUND, INSTRUMENTAL, FAILED }
 
@@ -173,10 +173,13 @@ public final class LyricsService {
     private static final List<Provider> PROVIDERS = List.of(
             new Provider(LyricsSources.BETTER_LYRICS, 0, (q, c) -> LyricsSources.betterLyrics(q)),
             new Provider(LyricsSources.LYRICS_PLUS, 1, LyricsSources::lyricsPlus),
-            new Provider(LyricsSources.LRC_RED, 2, (q, c) -> LyricsSources.lrcRed(q)),
-            new Provider(LyricsSources.LRCLIB, 3, (q, c) -> LyricsSources.lrclib(q)),
-            new Provider(LyricsSources.NETEASE, 4, (q, c) -> LyricsSources.netease(q)),
-            new Provider(LyricsSources.UNISON, 5, (q, c) -> LyricsSources.unison(q)));
+            new Provider(LyricsSources.MUSIXMATCH, 2, (q, c) -> LyricsSources.musixmatch(q)),
+            new Provider(LyricsSources.LRC_RED, 3, (q, c) -> LyricsSources.lrcRed(q)),
+            new Provider(LyricsSources.LRCLIB, 4, (q, c) -> LyricsSources.lrclib(q)),
+            new Provider(LyricsSources.NETEASE, 5, (q, c) -> LyricsSources.netease(q)),
+            new Provider(LyricsSources.KUGOU, 6, (q, c) -> LyricsSources.kugou(q)),
+            new Provider(LyricsSources.QQ, 7, (q, c) -> LyricsSources.qq(q)),
+            new Provider(LyricsSources.UNISON, 8, (q, c) -> LyricsSources.unison(q)));
 
     private record Answer(Provider provider, LyricsSources.Found found, int quality, boolean failed) {
     }
@@ -352,7 +355,7 @@ public final class LyricsService {
     private static Path cacheFile(TrackQuery q) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-1").digest(q.cacheKey().getBytes(StandardCharsets.UTF_8));
-            return FabricLoader.getInstance().getConfigDir().resolve("aquamarine2").resolve("lyrics2")
+            return FabricLoader.getInstance().getConfigDir().resolve("aquamarine2").resolve("lyrics3")
                     .resolve(HexFormat.of().formatHex(digest, 0, 10) + ".json");
         } catch (Exception e) {
             return null;

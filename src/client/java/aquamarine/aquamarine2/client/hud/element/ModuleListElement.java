@@ -40,9 +40,9 @@ public final class ModuleListElement extends HudElement {
     private final List<Entry> order = new ArrayList<>();
     private final Anim boxW = new Anim(80f, 14f);
     private final Anim neck = new Anim(6f, 11f);
+    private final Anim cut = new Anim(0f, 11f);
     private final Anim edgeAlpha = new Anim(0f, 11f);
     private final Anim gap = new Anim(0f, 12f);
-    private static final float NECK = 9f;
 
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
@@ -113,11 +113,8 @@ public final class ModuleListElement extends HudElement {
         } else {
             order.sort((a, b) -> Float.compare(b.fullWidth(), a.fullWidth()));
         }
-        neck.update(dt, switch (view()) {
-            case FULL -> 6f;
-            case SEMI -> NECK;
-            case SPLIT -> 0f;
-        });
+        neck.update(dt, view() == View.FULL ? 6f : 0f);
+        cut.update(dt, view() == View.SEMI ? 1f : 0f);
         edgeAlpha.update(dt, view() == View.SPLIT ? 1f : 0f);
         float g = gap.update(dt, switch (view()) {
             case FULL -> 0f;
@@ -142,6 +139,16 @@ public final class ModuleListElement extends HudElement {
         height = Math.max(ROW, offset - g);
     }
 
+    private Entry lastShown() {
+        Entry last = null;
+        for (Entry entry : order) {
+            if (Easing.outCubic(entry.presence.get()) >= 0.01f) {
+                last = entry;
+            }
+        }
+        return last;
+    }
+
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
@@ -160,8 +167,21 @@ public final class ModuleListElement extends HudElement {
             float h = ROW * p;
             float rx = right ? x + width - w : x;
             float ry = bottom ? y + height - entry.offset.get() - h : y + entry.offset.get();
-            Shape shape = Shape.rect(rx, ry, w, h, Math.min(5f, h * 0.5f));
-            // whole: rows flow into each other; semi-split: narrow rounded necks; split: apart. The neck
+            float rr = Math.min(5f, h * 0.5f);
+            Shape shape = Shape.rect(rx, ry, w, h, rr);
+            float sc = cut.get();
+            if (sc > 0.01f) {
+                // semi-split: the rows are pieces of one stack cut by thin straight gaps; the corners
+                // toward the screen edge are tight between rows, the free side stays round
+                float tight = rr + (Math.min(2.5f, rr) - rr) * sc;
+                boolean firstRow = !hasPrev;
+                boolean lastRow = entry == lastShown();
+                float edgeTop = (bottom ? lastRow : firstRow) ? rr : tight;
+                float edgeBottom = (bottom ? firstRow : lastRow) ? rr : tight;
+                shape = right ? Shape.rect(rx, ry, w, h).radii(rr, edgeTop, edgeBottom, rr)
+                        : Shape.rect(rx, ry, w, h).radii(edgeTop, rr, rr, edgeBottom);
+            }
+            // whole: rows flow into each other; semi-split: thin straight cuts; split: apart. The neck
             // width and the edge are animated, so a view change is one smooth motion
             float nk = neck.get();
             if (hasPrev && nk > 0.05f) {

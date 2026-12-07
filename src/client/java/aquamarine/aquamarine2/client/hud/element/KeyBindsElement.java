@@ -43,6 +43,7 @@ public final class KeyBindsElement extends HudElement {
     public KeyBindsElement() {
         super("keybinds", "KeyBinds", Icons.KEYBOARD, 1f, 0.34f);
         views(true, VIEW_FULL);
+        iconSideSetting();
         headerSetting(true);
     }
 
@@ -73,7 +74,7 @@ public final class KeyBindsElement extends HudElement {
     protected void layout(HudFrame frame) {
         collect(frame);
         block.rowH = view() == View.FULL ? 17f : 19f;
-        block.update(view(), headerOn(), alignRight(), frame.dt);
+        block.update(view(), headerOn(), iconsRight(alignRight()), frame.dt);
         float nameW = 0f;
         float keyW = 0f;
         for (int i = 0; i < rows.size(); i++) {
@@ -147,16 +148,31 @@ public final class KeyBindsElement extends HudElement {
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
-        int enabled = 0;
-        for (Module module : rows) {
-            if (module.isEnabled()) {
-                enabled++;
-            }
-        }
-        String count = rows.isEmpty() ? null : enabled + "/" + rows.size();
-        block.render(c, frame, x, y, width, height, headerView, icon(), title(), count, lines, frame.dt);
+        block.render(c, frame, x, y, width, height, headerView, icon(), title(), lines, frame.dt);
         if (state.size() > 64) {
             state.keySet().retainAll(rows);
         }
+    }
+
+    // ------------------------------------------------------------------ the icon column (semi-split)
+
+    @Override
+    protected boolean hold(float lx, float ly) {
+        return true && view() == View.SEMI && block.grabSpine(lx, ly, width, height);
+    }
+
+    @Override
+    protected void clickDrag(float lx, float ly) {
+        block.dragSpine(lx);
+    }
+
+    @Override
+    protected void clickRelease(float lx, float ly) {
+        dropIconSide(block.releaseSpine(lx));
+    }
+
+    @Override
+    protected boolean overControl(float lx, float ly) {
+        return block.draggingSpine();
     }
 }

@@ -15,6 +15,7 @@ import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
+import aquamarine.aquamarine2.client.ui.anim.Easing;
 import net.minecraft.client.MinecraftClient;
 
 import java.util.List;
@@ -22,8 +23,8 @@ import java.util.List;
 /**
  * FPS, ping, speed, position and the rest of {@link Readouts}, laid out as one row, two rows or a
  * labelled column. Each layout has the three views: whole (one surface; two rows are two pills, the
- * shorter one on top, joined by rounded fillets), semi-split (every cell or row its own pill, joined
- * to its neighbour by a narrow rounded neck; the column puts its icons on a shared spine) and split
+ * shorter one on top, joined by rounded fillets), semi-split (the same body cut by thin straight gaps,
+ * tight corners along the cuts; the column gets its own icon column) and split
  * (separate pills of one group). The column also gets the animated header.
  */
 public final class InfoElement extends HudElement implements HudManager.Ticking {
@@ -33,7 +34,8 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private static final float LABEL = 8.5f;
     private static final float DIVIDER = 8f;
     private static final float FILLET = 7f;
-    private static final float NECK = 10f;
+    /** Corners along the cuts of the semi-split view. */
+    private static final float CUT = 4f;
 
     private final MultiSetting shownItems = add(new MultiSetting("Показывать", Readouts.OPTIONS,
             "FPS", "Пинг", "Скорость", "Координаты"));
@@ -58,6 +60,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     public InfoElement() {
         super("info", "Info", Icons.GAUGE, 0f, 0f);
         views(true, VIEW_FULL);
+        iconSideSetting();
         headerSetting(true).visibleWhen(() -> layoutMode.is("Столбцом"));
         labels = add(new BoolSetting("Подписи", true)).visibleWhen(() -> layoutMode.is("Столбцом"));
     }
@@ -140,7 +143,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             }
             default -> {
                 block.rowH = view() == View.FULL ? 16f : 20f;
-                block.update(view(), headerOn(), side() > 0, frame.dt);
+                block.update(view(), headerOn(), iconsRight(side() > 0), frame.dt);
                 labelW = 0f;
                 float valueW = 0f;
                 for (Readouts.Item item : items) {
@@ -203,8 +206,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         switch (mode) {
             case ROW -> renderRow(c, frame, x, y);
             case TWO_ROWS -> renderTwoRows(c, frame, x, y);
-            default -> block.render(c, frame, x, y, width, height, headerView, icon(), title(),
-                    null, column, frame.dt);
+            default -> block.render(c, frame, x, y, width, height, headerView, icon(), title(), column, frame.dt);
         }
     }
 
@@ -222,17 +224,23 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         float r = height * 0.5f;
         int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
         float px = x;
-        for (Readouts.Item item : items) {
-            c.shadow(Shape.rect(px, y, cellWidth(item), height, r), 16f, shadow, true);
-            px += cellWidth(item) + g;
+        if (semi) {
+            c.shadow(Shape.rect(x, y, width, height, r), 16f, shadow, true);
+        } else {
+            for (Readouts.Item item : items) {
+                c.shadow(Shape.rect(px, y, cellWidth(item), height, r), 16f, shadow, true);
+                px += cellWidth(item) + g;
+            }
         }
         px = x;
         for (int i = 0; i < items.size(); i++) {
             float cw = cellWidth(items.get(i));
             Shape cell = Shape.rect(px, y, cw, height, r);
-            if (semi && i + 1 < items.size()) {
-                // a narrow rounded neck to the next cell
-                cell.fillet(px + cw + g, y, cellWidth(items.get(i + 1)), height, r, NECK);
+            if (semi) {
+                // one pill cut by thin straight gaps: round ends outside, tight corners along the cuts
+                float left = i == 0 ? r : CUT;
+                float right = i == items.size() - 1 ? r : CUT;
+                cell = Shape.rect(px, y, cw, height).radii(left, right, right, left);
             }
             frame.surface(c, cell);
             if (!semi) {
@@ -264,12 +272,18 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                 frame.panel(c, shape);
             }
             case SEMI -> {
-                Shape topShape = Shape.rect(tx, y, tw, ROW_H, r);
-                Shape bottomShape = Shape.rect(x, bottomY, width, ROW_H, r);
+                // two pieces of one body, cut by a thin straight gap: the corners along the cut are
+                // tight where the pieces face each other and round where the wider one sticks out
+                float outL = Easing.clamp01((tx - x) / r);
+                float outR = Easing.clamp01((x + width - tx - tw) / r);
+                Shape topShape = Shape.rect(tx, y, tw, ROW_H).radii(r, r, CUT, CUT);
+                Shape bottomShape = Shape.rect(x, bottomY, width, ROW_H)
+                        .radii(CUT + (r - CUT) * outL, CUT + (r - CUT) * outR, r, r);
                 int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
                 c.shadow(topShape, 16f, shadow, true);
                 c.shadow(bottomShape, 16f, shadow, true);
-                frame.surface(c, Shape.rect(tx, y, tw, ROW_H, r).fillet(x, bottomY, width, ROW_H, r, NECK));
+                frame.surface(c, topShape);
+                frame.surface(c, bottomShape);
             }
             case SPLIT -> {
                 Shape topShape = Shape.rect(tx, y, tw, ROW_H, r);
@@ -292,5 +306,27 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         float sx = x + PAD + Math.max(0f, width - PAD * 2f - secondW) * lean;
         readouts.drawRow(c, second, sx, bottomY + ROW_H * 0.5f, DIVIDER, dt);
         c.popClip();
+    }
+
+    // ------------------------------------------------------------------ the icon column (semi-split)
+
+    @Override
+    protected boolean hold(float lx, float ly) {
+        return mode == Mode.COLUMN && view() == View.SEMI && block.grabSpine(lx, ly, width, height);
+    }
+
+    @Override
+    protected void clickDrag(float lx, float ly) {
+        block.dragSpine(lx);
+    }
+
+    @Override
+    protected void clickRelease(float lx, float ly) {
+        dropIconSide(block.releaseSpine(lx));
+    }
+
+    @Override
+    protected boolean overControl(float lx, float ly) {
+        return block.draggingSpine();
     }
 }

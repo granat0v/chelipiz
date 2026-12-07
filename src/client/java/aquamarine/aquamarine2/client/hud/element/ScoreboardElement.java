@@ -45,8 +45,9 @@ public final class ScoreboardElement extends HudElement {
     private final Anim panelH = new Anim(-1f, 12f);
     private final Anim gap = new Anim(0f, 12f);
     private static final float PIECE = 15f;
-    private static final float TITLE_PIECE = 20f;
-    private static final float NECK = 10f;
+    private static final float TITLE_PIECE = 25f;
+    /** Corners along the cuts of the semi-split view. */
+    private static final float CUT = 3f;
 
     private final BoolSetting scores = add(new BoolSetting("Очки", true));
     private final ModeSetting scoreColor = add(new ModeSetting("Цвет очков", "Приглушённый", "Приглушённый", "Как на сервере"));
@@ -125,7 +126,7 @@ public final class ScoreboardElement extends HudElement {
     protected void layout(HudFrame frame) {
         collect(frame);
         boolean head = headerOn();
-        float w = head ? title.width(9.5f) : 0f;
+        float w = head ? title.width(view() == View.FULL ? 9.5f : 11f) : 0f;
         for (Line line : lines) {
             float scoreW = !scores.enabled() || line.score.isBlank() ? 0f : line.score.width(SIZE) + 12f;
             w = Math.max(w, line.name.width(SIZE) + scoreW);
@@ -162,11 +163,12 @@ public final class ScoreboardElement extends HudElement {
         }
         c.pushClip(x, y, width, height);
         if (head) {
-            float tw = title.width(9.5f);
+            float ts = full ? 9.5f : 11f;
+            float tw = title.width(ts);
             float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
-            title.draw(c, tx, y + titleH * 0.5f + (full ? 1f : 0f), 9.5f, Theme.TEXT);
+            title.draw(c, tx, y + titleH * 0.5f + (full ? 1f : 0f), ts, Theme.TEXT);
             if (full) {
-                headerView.rule(c, x + PAD, y + HEADER, width - PAD * 2f);
+                headerView.divider(c, x + PAD, y + HEADER, width - PAD * 2f);
             }
         }
         float right = x + width - PAD;
@@ -191,7 +193,7 @@ public final class ScoreboardElement extends HudElement {
         }
     }
 
-    /** Semi-split: pieces joined to the next by narrow rounded necks. Split: separate cards. */
+    /** Semi-split: one body cut by thin straight gaps. Split: separate cards. */
     private void drawPieces(Canvas c, HudFrame frame, float x, float y, boolean head, float firstRow, float rowH, float g) {
         boolean semi = view() == View.SEMI;
         int count = lines.size() + (head ? 1 : 0);
@@ -207,15 +209,25 @@ public final class ScoreboardElement extends HudElement {
             heights[n++] = rowH;
         }
         int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
-        for (int i = 0; i < n; i++) {
-            c.shadow(Shape.rect(x, tops[i], width, heights[i], 7f), 16f, shadow, true);
+        if (semi) {
+            c.shadow(Shape.rect(x, y, width, height, 7f), 16f, shadow, true);
+        } else {
+            for (int i = 0; i < n; i++) {
+                c.shadow(Shape.rect(x, tops[i], width, heights[i], 7f), 16f, shadow, true);
+            }
         }
         for (int i = 0; i < n; i++) {
             Shape piece = Shape.rect(x, tops[i], width, heights[i], 7f);
-            if (semi && i + 1 < n) {
-                piece.fillet(x, tops[i + 1], width, heights[i + 1], 7f, NECK);
+            if (semi) {
+                // one body cut by thin straight gaps: round outer corners, tight ones along the cuts
+                float top = i == 0 ? 7f : CUT;
+                float bottom = i == n - 1 ? 7f : CUT;
+                piece = Shape.rect(x, tops[i], width, heights[i]).radii(top, top, bottom, bottom);
             }
             frame.surface(c, piece);
+            if (head && i == 0) {
+                headerView.wash(c, piece, false);
+            }
             if (!semi) {
                 c.stroke(piece, 1f, Theme.HAIRLINE);
             }

@@ -52,6 +52,8 @@ public final class TargetHudElement extends HudElement {
     private static final float NAME = 10f;
     private static final float BAR_H = 4f;
     private static final float GEAR = 11f;
+    /** Corner radius of the panels: rounded, but no longer a full pill. */
+    private static final float RADIUS = 13f;
     private static final EquipmentSlot[] GEAR_SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
             EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
 
@@ -85,6 +87,16 @@ public final class TargetHudElement extends HudElement {
         views(false, VIEW_FULL);
         framing.visibleWhen(() -> !portrait.is(NONE));
         turn.visibleWhen(() -> portrait.is(MODEL));
+    }
+
+    /** The settings that matter while the block shows in the island, for the island's panel in the editor. */
+    public List<aquamarine.aquamarine2.client.module.setting.Setting<?>> islandSettings() {
+        return List.of(place, portrait, framing, turn, hold);
+    }
+
+    /** How long a target stays on screen, seconds. */
+    public float holdSeconds() {
+        return hold.get().floatValue();
     }
 
     public boolean inIsland() {
@@ -189,7 +201,7 @@ public final class TargetHudElement extends HudElement {
 
         float nameW = Math.min(Fonts.TEXT_BOLD.width(name, NAME), 120f);
         float info = Math.max(112f, nameW + 14f + healthWidth());
-        float tw = infoX() + info + PAD + 2f + (PAD * 2f + portraitSize()) * 0.18f;
+        float tw = infoX() + info + PAD + 4f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
         }
@@ -221,25 +233,25 @@ public final class TargetHudElement extends HudElement {
         float card = portraitCard();
         if (sp < 0.5f) {
             c.pushAlpha(1f - sp * 2f);
-            frame.panel(c, Shape.rect(x, y, width, height, height * 0.5f));
+            frame.panel(c, Shape.rect(x, y, width, height, RADIUS));
             c.popAlpha();
         }
         if (sp > 0.01f) {
             c.pushAlpha(Easing.clamp01(sp * 1.6f));
             if (hasPortrait()) {
-                frame.panel(c, Shape.rect(x, y, card, height, Math.min(card, height) * 0.5f));
+                frame.panel(c, Shape.rect(x, y, card, height, RADIUS));
             }
             float ix = hasPortrait() ? x + card + GAP : x;
-            frame.panel(c, Shape.rect(ix, y, x + width - ix, height, height * 0.5f));
+            frame.panel(c, Shape.rect(ix, y, x + width - ix, height, RADIUS));
             c.popAlpha();
         }
         if (hasPortrait()) {
             float px = x + PAD * (1f - sp) + (card - ps) * 0.5f * sp;
-            c.rect(px, y + PAD, ps, ps, ps * 0.5f, Theme.WELL);
+            c.rect(px, y + PAD, ps, ps, RADIUS - PAD, Theme.WELL);
         }
 
         float ix = x + infoX();
-        float right = x + width - PAD - 3f - height * 0.18f;
+        float right = x + width - PAD - 4f;
         float top = y + PAD;
         float cy = top + 7f;
         String shownName = Fonts.TEXT_BOLD.trim(name, NAME, right - ix - healthWidth() - 8f);
@@ -269,8 +281,6 @@ public final class TargetHudElement extends HudElement {
                 c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f м", dist), ix, ly, 8.5f, Theme.TEXT_DIM);
                 String diff = (adv >= 0f ? "+" : "\u2212") + String.format(Locale.ROOT, "%.1f", Math.abs(adv));
                 c.textRight(Fonts.TEXT_BOLD, diff, right, ly, 8.5f, adv >= 0f ? Theme.accent : Theme.WARN);
-            } else if (bottom.is(EQUIPMENT) && gear.isEmpty()) {
-                c.text(Fonts.TEXT, "без снаряжения", ix, ly, 8f, Theme.TEXT_FAINT);
             }
             c.popAlpha();
         }
