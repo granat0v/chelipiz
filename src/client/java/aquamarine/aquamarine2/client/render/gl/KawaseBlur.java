@@ -1,0 +1,130 @@
+package aquamarine.aquamarine2.client.render.gl;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * Dual Kawase blur (Marius Bjørge, "Bandwidth-Efficient Rendering", SIGGRAPH 2015) — the same technique KDE
+ * KWin and modern compositors use for frosted glass. The source is repeatedly down-sampled with a 5-tap filter
+ * and up-sampled with an 8-tap tent filter, which gives a very wide, smooth gaussian-like blur for a fraction of
+ * the cost of a separable gaussian.
+ */
+public final class KawaseBlur {
+    /** {iterations, offset} per strength level 1..10. */
+    private static final float[][] LEVELS = {
+            {1, 1.25f}, {2, 1.5f}, {2, 2.5f}, {3, 2.0f}, {3, 2.75f},
+            {3, 3.5f}, {4, 2.75f}, {4, 3.5f}, {5, 3.0f}, {5, 4.0f}
+    };
+    private static final int MAX_ITERATIONS = 5;
+
+    private final ShaderProgram down;
+    private final ShaderProgram up;
+    private final RenderTarget[] targets = new RenderTarget[MAX_ITERATIONS];
+    private final int vertexArray;
+    private final int sampler;
+
+    private int resultTexture;
+    private int resultWidth;
+    private int resultHeight;
+
+    public KawaseBlur() {
+        this(false);
+    }
+
+    /** @param hdr half-float targets: no banding in faint gradients (bloom), values above 1 survive */
+    public KawaseBlur(boolean hdr) {
+        down = ShaderProgram.fromResources("aquamarine:blur_down",
+                "assets/aquamarine2/fx/fullscreen.vsh", "assets/aquamarine2/fx/blur_down.fsh");
+        up = ShaderProgram.fromResources("aquamarine:blur_up",
+                "assets/aquamarine2/fx/fullscreen.vsh", "assets/aquamarine2/fx/blur_up.fsh");
+        for (int i = 0; i < targets.length; i++) {
+            targets[i] = hdr ? new RenderTarget(false, false, org.lwjgl.opengl.GL30.GL_RGBA16F) : new RenderTarget();
+        }
+        vertexArray = glGenVertexArrays();
+
+        // Minecraft binds its own sampler objects to texture units, which would override texture parameters.
+        // We use a dedicated linear/clamp sampler so every tap of the kernel is bilinear-filtered.
+        sampler = glGenSamplers();
+        glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+
+    /**
+     * Blurs {@code sourceTexture}. Must be called with GL state saved; it leaves arbitrary state behind.
+     *
+     * @param strength   1..10
+     * @param saturation colour saturation applied on the final pass (1 = unchanged)
+     */
+    public void render(int sourceTexture, int width, int height, int strength, float saturation) {
+        float[] level = LEVELS[Math.max(1, Math.min(LEVELS.length, strength)) - 1];
+        int iterations = (int) level[0];
+        float offset = level[1];
+
+        for (int i = 0; i < iterations; i++) {
+            targets[i].ensureSize(width >> (i + 1), height >> (i + 1));
+        }
+
+        glDisable(GL_BLEND);
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_STENCIL_TEST);
+        glColorMask(true, true, true, true);
+        glBindVertexArray(vertexArray);
+        glActiveTexture(GL_TEXTURE0);
+        glBindSampler(0, sampler);
+
+        // Down-sampling chain.
+        down.bind();
+        down.setInt("uTexture", 0);
+        down.setFloat("uOffset", offset);
+        for (int i = 0; i < iterations; i++) {
+            RenderTarget target = targets[i];
+            target.bindAsOutput();
+            glBindTexture(GL_TEXTURE_2D, i == 0 ? sourceTexture : targets[i - 1].texture());
+            down.setVec2("uHalfPixel", 0.5f / target.width(), 0.5f / target.height());
+            down.setFloat("uSaturation", iterations == 1 ? saturation : 1.0f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+
+        // Up-sampling chain (stops at half resolution — the result is magnified bilinearly for free).
+        up.bind();
+        up.setInt("uTexture", 0);
+        up.setFloat("uOffset", offset);
+        for (int i = iterations - 1; i > 0; i--) {
+            RenderTarget target = targets[i - 1];
+            target.bindAsOutput();
+            glBindTexture(GL_TEXTURE_2D, targets[i].texture());
+            up.setVec2("uHalfPixel", 0.5f / target.width(), 0.5f / target.height());
+            up.setFloat("uSaturation", i == 1 ? saturation : 1.0f);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        }
+
+        resultTexture = targets[0].texture();
+        resultWidth = targets[0].width();
+        resultHeight = targets[0].height();
+    }
+
+    public int resultTexture() {
+        return resultTexture;
+    }
+
+    public int resultWidth() {
+        return resultWidth;
+    }
+
+    public int resultHeight() {
+        return resultHeight;
+    }
+
+    public void delete() {
+        for (RenderTarget target : targets) {
+            target.delete();
+        }
+        down.delete();
+        up.delete();
+        glDeleteVertexArrays(vertexArray);
+        glDeleteSamplers(sampler);
+    }
+}

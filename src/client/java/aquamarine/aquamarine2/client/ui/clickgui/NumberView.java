@@ -38,7 +38,7 @@ final class NumberView extends SettingView {
         float p = fill.update(dt, number.progress());
 
         float labelY = y + 9f;
-        c.text(Fonts.TEXT, number.name(), x, labelY, Widgets.LABEL, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT, number.label(), x, labelY, Widgets.LABEL, Theme.TEXT_DIM);
         float right = x + w;
         if (!number.suffix().isEmpty()) {
             right -= c.textRight(Fonts.TEXT, number.suffix(), right, labelY, Widgets.LABEL, Theme.TEXT_FAINT);

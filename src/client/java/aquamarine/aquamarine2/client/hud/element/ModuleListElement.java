@@ -79,7 +79,7 @@ public final class ModuleListElement extends HudElement {
             if (module.category() == Category.CLIENT) {
                 continue;
             }
-            boolean on = module.isEnabled() && !hidden.has(module.category().title());
+            boolean on = module.isEnabled() && module.isDrawn() && !hidden.has(module.category().title());
             if (on) {
                 any = true;
             }

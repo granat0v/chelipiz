@@ -6,6 +6,7 @@ import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
@@ -36,5 +37,34 @@ public abstract class ClientPlayNetworkHandlerMixin {
             return;
         }
         knockback.ifPresent(action);
+    }
+
+    /**
+     * Totem pops and deaths (TotemPops). {@code onEntityStatus} first runs on the network thread, where
+     * {@code forceMainThread} re-schedules it and throws, so TAIL is only reached once, on the client thread.
+     */
+    @Inject(method = "onEntityStatus", at = @At("TAIL"))
+    private void aquamarine$entityStatus(net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket packet,
+                                         org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null) {
+            return;
+        }
+        Entity entity = packet.getEntity(mc.world);
+        if (entity == null) {
+            return;
+        }
+        if (packet.getStatus() == 35) {
+            aquamarine.aquamarine2.client.combat.TotemPops.onPop(entity);
+        } else if (packet.getStatus() == 3) {
+            aquamarine.aquamarine2.client.combat.TotemPops.onDeath(entity);
+        }
+    }
+
+    /** Explosions hurt the FakePlayer dummy too. */
+    @Inject(method = "onExplosion", at = @At("TAIL"))
+    private void aquamarine$fakeExplosion(net.minecraft.network.packet.s2c.play.ExplosionS2CPacket packet,
+                                          org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        aquamarine.aquamarine2.client.module.impl.combat.FakePlayer.onExplosion(packet.center(), packet.radius());
     }
 }

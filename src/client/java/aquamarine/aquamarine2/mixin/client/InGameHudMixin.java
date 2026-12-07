@@ -1,6 +1,7 @@
 package aquamarine.aquamarine2.mixin.client;
 
-import aquamarine.aquamarine2.client.module.impl.Crosshair;
+import aquamarine.aquamarine2.client.module.impl.visual.Crosshair;
+import aquamarine.aquamarine2.client.render.fx.FxOverlay;
 import aquamarine.aquamarine2.client.hud.HudManager;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
@@ -19,6 +20,12 @@ public abstract class InGameHudMixin {
         if (HudManager.replacesScoreboard()) {
             ci.cancel();
         }
+    }
+
+    /** The screen-space effects are recorded first, so their item icons sit under the vanilla HUD. */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void aquamarine$fxOverlay(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        FxOverlay.record(context);
     }
 
     /** Our blocks are laid out at the end of the vanilla HUD pass and add their vanilla pieces there. */
@@ -101,7 +108,7 @@ public abstract class InGameHudMixin {
 
     @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
     private void aquamarine$hideCrosshair(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
-        if (Crosshair.replacesVanilla()) {
+        if (Crosshair.active() != null) {
             ci.cancel();
         }
     }

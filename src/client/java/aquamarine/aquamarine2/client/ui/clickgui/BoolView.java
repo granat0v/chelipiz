@@ -27,7 +27,7 @@ final class BoolView extends SettingView {
     void render(Canvas c, float mx, float my, float dt) {
         float t = state.update(dt, bool.enabled() ? 1f : 0f);
         float hv = hover.update(dt, hovered(mx, my, H) ? 1f : 0f);
-        c.text(Fonts.TEXT, bool.name(), x, y + H * 0.5f, Widgets.LABEL, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT, bool.label(), x, y + H * 0.5f, Widgets.LABEL, Theme.TEXT_DIM);
         Widgets.drawSwitch(c, x + w - Widgets.SWITCH_W, y + (H - Widgets.SWITCH_H) * 0.5f, t, hv);
     }
 

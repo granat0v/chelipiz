@@ -14,12 +14,18 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Melee hits feed the island and Criticals; block breaking feeds AutoTool. */
+/** Melee hits feed the island, the effects, the FakePlayer dummy and Criticals; block breaking feeds AutoTool. */
 @Mixin(ClientPlayerInteractionManager.class)
 public abstract class ClientPlayerInteractionManagerMixin {
-    @Inject(method = "attackEntity", at = @At("HEAD"))
+    @Inject(method = "attackEntity", at = @At("HEAD"), cancellable = true)
     private void aquamarine$onAttack(PlayerEntity player, Entity target, CallbackInfo ci) {
         HudEvents.onAttack(target);
+        aquamarine.aquamarine2.client.render.fx.FxEvents.onAttack(target);
+        // hits on the FakePlayer dummy stay on the client: the server has never heard of that entity id
+        if (aquamarine.aquamarine2.client.module.impl.combat.FakePlayer.attack(player, target)) {
+            ci.cancel();
+            return;
+        }
         Criticals.beforeAttack(target);
     }
 

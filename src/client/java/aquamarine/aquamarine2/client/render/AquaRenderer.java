@@ -5,7 +5,7 @@ import aquamarine.aquamarine2.client.ui.theme.ThemeManager;
 
 import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.module.ModuleManager;
-import aquamarine.aquamarine2.client.module.impl.Crosshair;
+import aquamarine.aquamarine2.client.render.fx.FxOverlay;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
@@ -62,10 +62,10 @@ public final class AquaRenderer {
     public static void renderUnderGui() {
         MinecraftClient client = MinecraftClient.getInstance();
         boolean hud = HudManager.shouldDraw(client);
-        boolean crosshair = Crosshair.shouldDraw(client);
+        Canvas fx = FxOverlay.take();
         float vig = vignette;
         vignette = -1f;
-        if (!hud && !crosshair && vig <= 0f) {
+        if (!hud && fx == null && vig <= 0f) {
             return;
         }
         Window window = client.getWindow();
@@ -75,17 +75,25 @@ public final class AquaRenderer {
             return;
         }
         uiScale = computeScale(fbWidth, fbHeight);
+        if (vig > 0f && fx != null) {
+            // the vignette goes under the effects layer
+            CANVAS.begin(fbWidth, fbHeight);
+            CANVAS.vignette(0f, 0f, fbWidth, fbHeight, ((int) (vig * 255f + 0.5f)) << 24);
+            flush(client, fbWidth, fbHeight);
+            vig = 0f;
+        }
+        if (fx != null) {
+            flush(client, fx, fbWidth, fbHeight);
+        }
+        if (!hud) {
+            return;
+        }
         CANVAS.begin(fbWidth, fbHeight);
         if (vig > 0f) {
             CANVAS.vignette(0f, 0f, fbWidth, fbHeight, ((int) (vig * 255f + 0.5f)) << 24);
         }
         CANVAS.pushTransform(0f, 0f, uiScale);
-        if (crosshair) {
-            ModuleManager.get(Crosshair.class).draw(CANVAS, fbWidth / uiScale, fbHeight / uiScale);
-        }
-        if (hud) {
-            HudManager.render(CANVAS);
-        }
+        HudManager.render(CANVAS);
         CANVAS.popTransform();
         flush(client, fbWidth, fbHeight);
     }
@@ -132,16 +140,20 @@ public final class AquaRenderer {
     }
 
     private static void flush(MinecraftClient client, int fbWidth, int fbHeight) {
-        if (CANVAS.isEmpty()) {
+        flush(client, CANVAS, fbWidth, fbHeight);
+    }
+
+    private static void flush(MinecraftClient client, Canvas canvas, int fbWidth, int fbHeight) {
+        if (canvas.isEmpty()) {
             return;
         }
         Framebuffer framebuffer = client.getFramebuffer();
         GpuTextureView target = framebuffer.getColorAttachmentView();
-        GpuTextureView blurred = CANVAS.usesBlur()
+        GpuTextureView blurred = canvas.usesBlur()
                 ? BLUR.apply(target, framebuffer.textureWidth, framebuffer.textureHeight, aquamarine.aquamarine2.client.ui.Material.blurStrength())
                 : BLUR.fallback();
         GpuTextureView atlas = Fonts.ATLAS.view();
-        CANVAS.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
+        canvas.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
     }
 
     /** Current logical-to-framebuffer scale computed from the window, for code that runs before the passes. */

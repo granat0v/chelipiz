@@ -1,0 +1,394 @@
+package aquamarine.aquamarine2.client.render.chams;
+
+import aquamarine.aquamarine2.client.module.impl.render.Chams;
+import aquamarine.aquamarine2.client.render.gl.GlStateBackup;
+import aquamarine.aquamarine2.client.render.gl.KawaseBlur;
+import aquamarine.aquamarine2.client.render.gl.RenderTarget;
+import aquamarine.aquamarine2.client.render.gl.ShaderProgram;
+import aquamarine.aquamarine2.client.render.world.WorldProjection;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
+import net.minecraft.client.render.command.RenderDispatcher;
+import net.minecraft.client.render.entity.EntityRenderManager;
+import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.render.entity.state.EndCrystalEntityRenderState;
+import net.minecraft.client.render.state.WorldRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * Player chams. Right after the world's entities are drawn (before translucent blocks), the players are drawn a
+ * second time into a framebuffer of our own — skin colour and their own depth, with nothing in front of them. That
+ * mask, compared with the world's depth, tells which pixels of a player are visible and which are behind a wall;
+ * the {@code player_chams} shader then redraws those pixels over the frame.
+ */
+public final class PlayerChamsRenderer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Aquamarine/Chams");
+    private static final GlStateBackup STATE = new GlStateBackup();
+
+    private static boolean broken;
+    private static boolean rendering;
+    private static SimpleFramebuffer mask;
+    private static ShaderProgram composite;
+    private static ShaderProgram prepProgram;
+    private static ShaderProgram backProgram;
+    private static boolean haveBefore;
+    private static KawaseBlur maskBlur;
+    private static KawaseBlur sceneBlur;
+    private static int vertexArray;
+    private static int linear;
+    private static int nearest;
+    private static int framebuffer;
+    private static final RenderTarget SCENE = new RenderTarget();
+    private static final RenderTarget BEFORE = new RenderTarget();
+    private static final RenderTarget BACK = new RenderTarget();
+    private static final RenderTarget PREP = new RenderTarget(false, false, GL_RGBA16F);
+    private static final float[] PARAMS = new float[8];
+    private static final float[] MATRIX = new float[16];
+    private static long lastNanos;
+    private static float time;
+
+    private PlayerChamsRenderer() {
+    }
+
+    /** Whether the chams pass is drawing players into the mask right now. */
+    public static boolean isRendering() {
+        return rendering;
+    }
+
+    /**
+     * Called inside the world's main pass right before the entities are submitted: keeps a copy of the frame (sky
+     * and terrain) — what glass and crystals show behind a visible player.
+     */
+    public static void beforeEntities(WorldRenderState state) {
+        haveBefore = false;
+        Chams module = Chams.active();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken || module == null || rendering || mc.world == null || !hasPlayers(state, module)) {
+            return;
+        }
+        Framebuffer main = mc.getFramebuffer();
+        if (!(main.getColorAttachment() instanceof GlTexture colour)) {
+            return;
+        }
+        STATE.save();
+        try {
+            GlStateBackup.neutral();
+            init();
+            copy(colour.getGlId(), BEFORE, main.textureWidth, main.textureHeight);
+            haveBefore = true;
+        } catch (Throwable t) {
+            fail(t);
+        } finally {
+            STATE.restore();
+        }
+    }
+
+    private static boolean hasPlayers(WorldRenderState state, Chams module) {
+        for (EntityRenderState s : state.entityRenderStates) {
+            if (wanted(s, module)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Players (by the module's own rules) and, when asked for, end crystals. */
+    private static boolean wanted(EntityRenderState s, Chams module) {
+        if (s.invisible) {
+            return false;
+        }
+        if (s instanceof PlayerEntityRenderState p) {
+            return module.applies(p.id);
+        }
+        return s instanceof EndCrystalEntityRenderState && module.endCrystals();
+    }
+
+    /**
+     * Called inside the world's main pass, after the entities were drawn and before the block-breaking overlay and
+     * translucent terrain.
+     */
+    public static void afterEntities(WorldRenderState state, EntityRenderManager manager,
+                                     OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
+                                     VertexConsumerProvider.Immediate immediate) {
+        Chams module = Chams.active();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken || module == null || rendering || mc.world == null || !WorldProjection.isReady()) {
+            return;
+        }
+        if (!hasPlayers(state, module)) {
+            haveBefore = false;
+            return;
+        }
+        List<EntityRenderState> players = new ArrayList<>();
+        for (EntityRenderState s : state.entityRenderStates) {
+            if (wanted(s, module)) {
+                players.add(s);
+            }
+        }
+        if (players.isEmpty()) {
+            return;
+        }
+        Framebuffer main = mc.getFramebuffer();
+        int width = main.textureWidth;
+        int height = main.textureHeight;
+        try {
+            // whatever vanilla still has buffered goes to the screen now, not into our mask
+            immediate.draw(net.minecraft.client.render.RenderLayers.waterMask());
+            immediate.draw();
+            if (mask == null) {
+                mask = new SimpleFramebuffer("Aquamarine chams", width, height, true);
+            } else if (mask.textureWidth != width || mask.textureHeight != height) {
+                mask.resize(width, height);
+            }
+            RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(mask.getColorAttachment(), 0,
+                    mask.getDepthAttachment(), 1.0);
+            drawMask(state, players, manager, queue, dispatcher, immediate);
+        } catch (Throwable t) {
+            fail(t);
+            return;
+        }
+        if (mask.getColorAttachment() instanceof GlTexture maskColour
+                && mask.getDepthAttachment() instanceof GlTexture maskDepth
+                && main.getColorAttachment() instanceof GlTexture colour
+                && main.getDepthAttachment() instanceof GlTexture depth) {
+            composite(module, width, height, colour.getGlId(), depth.getGlId(), maskColour.getGlId(),
+                    maskDepth.getGlId());
+        }
+    }
+
+    private static void drawMask(WorldRenderState state, List<EntityRenderState> players,
+                                 EntityRenderManager manager, OrderedRenderCommandQueueImpl queue,
+                                 RenderDispatcher dispatcher, VertexConsumerProvider.Immediate immediate) {
+        Vec3d camera = state.cameraRenderState.pos;
+        int n = players.size();
+        Text[] names = new Text[n];
+        Text[] displayNames = new Text[n];
+        boolean[] fire = new boolean[n];
+        net.minecraft.util.math.Vec3d[] beams = new net.minecraft.util.math.Vec3d[n];
+        int[] outline = new int[n];
+        List<List<EntityRenderState.ShadowPiece>> shadows = new ArrayList<>(n);
+        List<List<EntityRenderState.LeashData>> leashes = new ArrayList<>(n);
+        rendering = true;
+        RenderSystem.outputColorTextureOverride = mask.getColorAttachmentView();
+        RenderSystem.outputDepthTextureOverride = mask.getDepthAttachmentView();
+        try {
+            MatrixStack matrices = new MatrixStack();
+            for (int i = 0; i < n; i++) {
+                EntityRenderState p = players.get(i);
+                // only the body: no name, fire, shadow, leash, crystal beam or vanilla glow outline in the mask
+                if (p instanceof PlayerEntityRenderState player) {
+                    names[i] = player.playerName;
+                    player.playerName = null;
+                }
+                if (p instanceof EndCrystalEntityRenderState crystal) {
+                    beams[i] = crystal.beamOffset;
+                    crystal.beamOffset = null;
+                }
+                displayNames[i] = p.displayName;
+                fire[i] = p.onFire;
+                outline[i] = p.outlineColor;
+                shadows.add(new ArrayList<>(p.shadowPieces));
+                leashes.add(p.leashDatas);
+                p.displayName = null;
+                p.onFire = false;
+                p.outlineColor = 0;
+                p.shadowPieces.clear();
+                p.leashDatas = null;
+                manager.render(p, state.cameraRenderState, p.x - camera.x, p.y - camera.y, p.z - camera.z, matrices,
+                        queue);
+            }
+            dispatcher.render();
+            immediate.draw();
+        } finally {
+            RenderSystem.outputColorTextureOverride = null;
+            RenderSystem.outputDepthTextureOverride = null;
+            rendering = false;
+            for (int i = 0; i < n; i++) {
+                EntityRenderState p = players.get(i);
+                if (p instanceof PlayerEntityRenderState player) {
+                    player.playerName = names[i];
+                }
+                if (p instanceof EndCrystalEntityRenderState crystal) {
+                    crystal.beamOffset = beams[i];
+                }
+                p.displayName = displayNames[i];
+                p.onFire = fire[i];
+                p.outlineColor = outline[i];
+                p.shadowPieces.addAll(shadows.get(i));
+                p.leashDatas = leashes.get(i);
+            }
+        }
+    }
+
+    private static void composite(Chams module, int width, int height, int colour, int depth, int maskColour,
+                                  int maskDepth) {
+        long now = System.nanoTime();
+        float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, Math.max(0f, (now - lastNanos) / 1.0e9f));
+        lastNanos = now;
+        time = (time + dt * module.speed()) % 3600f;
+
+        STATE.save();
+        try {
+            GlStateBackup.neutral();
+            init();
+            glDisable(GL_BLEND);
+            glDepthMask(false);
+            copy(colour, SCENE, width, height);
+
+            // coverage at half resolution: r everything, g only the visible part — blurred into the glow
+            int lw = Math.max(1, width / 2);
+            int lh = Math.max(1, height / 2);
+            PREP.ensureSize(lw, lh);
+            PREP.bindAsOutput();
+            glBindVertexArray(vertexArray);
+            bind(0, depth, nearest);
+            bind(1, maskDepth, nearest);
+            prepProgram.bind();
+            prepProgram.setInt("uDepth", 0);
+            prepProgram.setInt("uMaskDepth", 1);
+            prepProgram.setFloat("uWalls", module.throughWalls() ? 1f : 0f);
+            Matrix4f inverse = new Matrix4f(WorldProjection.projection()).invert();
+            glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, inverse.get(MATRIX));
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            // the frame without the visible players
+            int backTexture = SCENE.texture();
+            if (haveBefore && BEFORE.width() == width && BEFORE.height() == height) {
+                BACK.ensureSize(width, height);
+                BACK.bindAsOutput();
+                bind(0, SCENE.texture(), linear);
+                bind(1, BEFORE.texture(), linear);
+                bind(2, PREP.texture(), linear);
+                backProgram.bind();
+                backProgram.setInt("uScene", 0);
+                backProgram.setInt("uBefore", 1);
+                backProgram.setInt("uPrep", 2);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+                backTexture = BACK.texture();
+            }
+            haveBefore = false;
+            maskBlur.render(PREP.texture(), lw, lh, module.maskBlur(), 1f);
+            int glow = maskBlur.resultTexture();
+            int blurred = backTexture;
+            int sceneStrength = module.sceneBlur();
+            if (sceneStrength > 0) {
+                sceneBlur.render(backTexture, width, height, sceneStrength, 1f);
+                blurred = sceneBlur.resultTexture();
+            }
+
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
+            glViewport(0, 0, width, height);
+            glBindVertexArray(vertexArray);
+            bind(0, SCENE.texture(), linear);
+            bind(1, blurred, linear);
+            bind(2, depth, nearest);
+            bind(3, maskColour, nearest);
+            bind(4, maskDepth, nearest);
+            bind(5, glow, linear);
+            bind(6, backTexture, linear);
+            glActiveTexture(GL_TEXTURE0);
+
+            composite.bind();
+            composite.setInt("uScene", 0);
+            composite.setInt("uBlur", 1);
+            composite.setInt("uDepth", 2);
+            composite.setInt("uMask", 3);
+            composite.setInt("uMaskDepth", 4);
+            composite.setInt("uGlow", 5);
+            composite.setInt("uBack", 6);
+            composite.setVec2("uTexel", 1f / width, 1f / height);
+            composite.setFloat("uScale", height / 1080f);
+            composite.setFloat("uTime", time);
+            composite.setInt("uMode", module.mode());
+            composite.setFloat("uOpacity", module.opacity());
+            composite.setFloat("uWalls", module.wallsOpacity());
+            composite.setFloat("uSkin", module.skin());
+            composite.setFloat("uOutline", module.outlinePx() * Math.max(1f, height / 1080f));
+            int a = module.colourA();
+            int b = module.colourB();
+            composite.setVec3("uColA", ((a >> 16) & 0xFF) / 255f, ((a >> 8) & 0xFF) / 255f, (a & 0xFF) / 255f);
+            composite.setVec3("uColB", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f, (b & 0xFF) / 255f);
+            glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
+            Matrix4f view = new Matrix4f(WorldProjection.view()).invert();
+            glUniformMatrix4fv(composite.uniform("uInvView"), false, view.get(MATRIX));
+            composite.setVec3("uCamera", (float) (WorldProjection.cameraX() % 512.0),
+                    (float) (WorldProjection.cameraY() % 512.0), (float) (WorldProjection.cameraZ() % 512.0));
+            module.params(PARAMS);
+            glUniform1fv(composite.uniform("uP"), PARAMS);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        } catch (Throwable t) {
+            fail(t);
+        } finally {
+            STATE.restore();
+        }
+    }
+
+    // ================================================================== helpers
+
+    private static void bind(int unit, int texture, int sampler) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glBindSampler(unit, sampler);
+    }
+
+    private static void copy(int sourceTexture, RenderTarget target, int width, int height) {
+        target.ensureSize(width, height);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sourceTexture, 0);
+        target.bindAsOutput();
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+        glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    }
+
+    private static void init() {
+        if (composite != null) {
+            return;
+        }
+        String vsh = "assets/aquamarine2/fx/fullscreen.vsh";
+        composite = ShaderProgram.fromResources("aquamarine:player_chams", vsh,
+                "assets/aquamarine2/fx/player_chams.fsh");
+        prepProgram = ShaderProgram.fromResources("aquamarine:player_chams_prep", vsh,
+                "assets/aquamarine2/fx/player_chams_prep.fsh");
+        backProgram = ShaderProgram.fromResources("aquamarine:player_chams_back", vsh,
+                "assets/aquamarine2/fx/player_chams_back.fsh");
+        maskBlur = new KawaseBlur();
+        sceneBlur = new KawaseBlur();
+        vertexArray = glGenVertexArrays();
+        linear = sampler(GL_LINEAR, GL_LINEAR);
+        nearest = sampler(GL_NEAREST, GL_NEAREST);
+        framebuffer = glGenFramebuffers();
+    }
+
+    private static int sampler(int min, int mag) {
+        int s = glGenSamplers();
+        glSamplerParameteri(s, GL_TEXTURE_MIN_FILTER, min);
+        glSamplerParameteri(s, GL_TEXTURE_MAG_FILTER, mag);
+        glSamplerParameteri(s, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(s, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(s, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+        return s;
+    }
+
+    private static void fail(Throwable t) {
+        broken = true;
+        rendering = false;
+        RenderSystem.outputColorTextureOverride = null;
+        RenderSystem.outputDepthTextureOverride = null;
+        LOGGER.error("Chams are not available on this system", t);
+    }
+}

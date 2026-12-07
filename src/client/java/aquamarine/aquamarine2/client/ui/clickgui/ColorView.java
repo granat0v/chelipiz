@@ -102,7 +102,7 @@ final class ColorView extends SettingView {
         float sy = y + (ROW - swatchH) * 0.5f;
         float hv = hover.update(dt, Widgets.inside(mx, my, x, y, w, ROW) ? 1f : 0f);
 
-        c.text(Fonts.TEXT, color.name(), x, y + ROW * 0.5f, Widgets.LABEL, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT, color.label(), x, y + ROW * 0.5f, Widgets.LABEL, Theme.TEXT_DIM);
         String hex = String.format(Locale.ROOT, "%06X", argb & 0xFFFFFF);
         if (color.hasAlpha() && (argb >>> 24) != 0xFF) {
             hex += String.format(Locale.ROOT, " %d%%", Math.round(alpha * 100f));

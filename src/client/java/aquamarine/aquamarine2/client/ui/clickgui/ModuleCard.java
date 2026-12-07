@@ -141,7 +141,7 @@ final class ModuleCard {
                 Widgets.NAME, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, 0.55f + hv * 0.45f)));
         if (ls < 0.99f) {
             c.pushAlpha(1f - ls);
-            c.text(Fonts.TEXT, Fonts.TEXT.trim(module.description(), Widgets.DESC, textWidth), x + PAD, cy + 7f,
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(aquamarine.aquamarine2.client.i18n.Lang.t(module.description()), Widgets.DESC, textWidth), x + PAD, cy + 7f,
                     Widgets.DESC, Theme.TEXT_FAINT);
             c.popAlpha();
         }
@@ -258,12 +258,21 @@ final class ModuleCard {
         return false;
     }
 
+    boolean charTyped(String text) {
+        for (SettingView view : views) {
+            if (view.charTyped(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     boolean capturesKeys() {
         if (listening) {
             return true;
         }
         for (SettingView view : views) {
-            if (view instanceof BindView bind && bind.listening()) {
+            if (view instanceof BindView bind && bind.listening() || view.capturesKeys()) {
                 return true;
             }
         }

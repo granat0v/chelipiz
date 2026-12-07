@@ -43,6 +43,9 @@ public final class Canvas {
     public static final int KIND_WAVE = 15;
     public static final int KIND_HAZE = 16;
     public static final int KIND_GRADIENT = 17;
+    public static final int KIND_LINE = 18;
+    private float softText;
+    public static final int KIND_ARC = 19;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -293,6 +296,88 @@ public final class Canvas {
         float a0 = Math.max(1f, (argb >>> 24) & 0xFF);
         float a1 = ((end >>> 24) & 0xFF);
         shape(shape, KIND_GRADIENT, argb, mode, 0f, a1 / a0, (float) (end & 0xFFFFFF), true);
+    }
+
+    /** Straight line with round caps, {@code width} logical units thick, at any angle. */
+    public void line(float x1, float y1, float x2, float y2, float width, int argb) {
+        float ax = tx + s * x1;
+        float ay = ty + s * y1;
+        float bx = tx + s * x2;
+        float by = ty + s * y2;
+        float hw = Math.max(0.25f, width * s * 0.5f);
+        float pad = hw + 1.5f;
+        float x0 = Math.max(Math.min(ax, bx) - pad, clipX0);
+        float y0 = Math.max(Math.min(ay, by) - pad, clipY0);
+        float xe = Math.min(Math.max(ax, bx) + pad, clipX1);
+        float ye = Math.min(Math.max(ay, by) + pad, clipY1);
+        if (xe <= x0 || ye <= y0) {
+            return;
+        }
+        float cx = (ax + bx) * 0.5f;
+        float cy = (ay + by) * 0.5f;
+        color = multiplyAlpha(argb, alpha);
+        sh0 = sh1 = 0f;
+        sh2 = KIND_LINE;
+        sh3 = hw;
+        ra0 = ra1 = ra2 = ra3 = 0f;
+        me0 = ax - cx;
+        me1 = ay - cy;
+        me2 = bx - cx;
+        me3 = by - cy;
+        ex0 = ex1 = ex2 = ex3 = 0f;
+        quad(x0, y0, xe, ye, x0 - cx, y0 - cy, xe - cx, ye - cy);
+    }
+
+    /**
+     * Arc stroke with round caps around (cx, cy): angles in radians, clockwise on screen from +x, like
+     * NanoVG's {@code nvgArc(..., NVG_CW)}.
+     */
+    public void arc(float cx, float cy, float radius, float from, float to, float width, int argb) {
+        float sweep = to - from;
+        if (sweep <= 1.0e-4f) {
+            return;
+        }
+        float tau = (float) (Math.PI * 2);
+        sweep = Math.min(sweep, tau);
+        float sx = tx + s * cx;
+        float sy = ty + s * cy;
+        float r = radius * s;
+        float hw = Math.max(0.25f, width * s * 0.5f);
+        float ext = r + hw + 1.5f;
+        float x0 = Math.max(sx - ext, clipX0);
+        float y0 = Math.max(sy - ext, clipY0);
+        float x1 = Math.min(sx + ext, clipX1);
+        float y1 = Math.min(sy + ext, clipY1);
+        if (x1 <= x0 || y1 <= y0) {
+            return;
+        }
+        float start = (float) (from - Math.floor(from / tau) * tau);
+        color = multiplyAlpha(argb, alpha);
+        sh0 = sh1 = 0f;
+        sh2 = KIND_ARC;
+        sh3 = hw;
+        ra0 = r;
+        ra1 = start > Math.PI ? start - tau : start;
+        ra2 = sweep;
+        ra3 = 0f;
+        me0 = me1 = me2 = me3 = 0f;
+        ex0 = ex1 = ex2 = ex3 = 0f;
+        quad(x0, y0, x1, y1, x0 - sx, y0 - sy, x1 - sx, y1 - sy);
+    }
+
+    /** A ring centred on the stroke (NanoVG style), unlike {@link #stroke} which strokes inside the edge. */
+    public void ring(float cx, float cy, float radius, float width, int argb) {
+        stroke(Shape.circle(cx, cy, radius + width * 0.5f), width, argb);
+    }
+
+    /** Text with a soft glow edge ({@code blur} logical units), for glows under numbers. */
+    public float textSoft(SdfFont font, String str, float x, float cy, float size, int argb, float blur) {
+        softText = Math.max(0.5f, blur * s);
+        try {
+            return text(font, str, x, cy, size, argb);
+        } finally {
+            softText = 0f;
+        }
     }
 
     /** Right triangle filling the bottom-right half of the box, with rounded corners. */
@@ -556,6 +641,10 @@ public final class Canvas {
             me2 = gdx;
             me3 = gdy;
             ex3 = gradientLoop ? 2f : 1f;
+        } else if (softText > 0f) {
+            ra0 = ra1 = ra2 = ra3 = 0f;
+            me0 = me1 = me2 = me3 = 0f;
+            ex3 = 10f + softText;
         } else {
             ra0 = ra1 = ra2 = ra3 = 0f;
             me0 = me1 = me2 = me3 = 0f;

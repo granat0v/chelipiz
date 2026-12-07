@@ -1,5 +1,6 @@
 package aquamarine.aquamarine2.client.module.setting;
 
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -9,7 +10,7 @@ public final class MultiSetting extends Setting<Set<String>> {
     private final List<String> options;
 
     public MultiSetting(String name, List<String> options, String... enabled) {
-        super(name, new LinkedHashSet<>(List.of(enabled)));
+        super(name, Collections.unmodifiableSet(new LinkedHashSet<>(List.of(enabled))));
         this.options = List.copyOf(options);
     }
 
@@ -17,7 +18,15 @@ public final class MultiSetting extends Setting<Set<String>> {
         return options;
     }
 
+    public List<String> getOptions() {
+        return options;
+    }
+
     public boolean has(String option) {
+        return value.contains(option);
+    }
+
+    public boolean isEnabled(String option) {
         return value.contains(option);
     }
 
@@ -27,5 +36,29 @@ public final class MultiSetting extends Setting<Set<String>> {
             next.add(option);
         }
         set(next);
+    }
+
+    public void enableOnly(String... keep) {
+        Set<String> next = new LinkedHashSet<>();
+        for (String option : keep) {
+            if (options.contains(option)) {
+                next.add(option);
+            }
+        }
+        set(next);
+    }
+
+    @Override
+    protected Set<String> sanitize(Set<String> newValue) {
+        if (newValue == null) {
+            return defaultValue();
+        }
+        Set<String> ordered = new LinkedHashSet<>();
+        for (String option : options) {
+            if (newValue.contains(option)) {
+                ordered.add(option);
+            }
+        }
+        return Collections.unmodifiableSet(ordered);
     }
 }

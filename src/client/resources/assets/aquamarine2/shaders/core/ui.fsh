@@ -187,6 +187,10 @@ void main() {
             // looping gradient: one full cosine wave there and back per span, the origin travels with time
             float t = dot(vScreen - vMerge.xy, vMerge.zw);
             rgb = mix(vColor.rgb, vRadius.rgb, 0.5 - 0.5 * cos(6.2831853 * t));
+        } else if (vExtra.w > 9.5) {
+            // soft text (a glow): the distance field ramped over a wider band instead of a crisp edge
+            float soft = max(vExtra.w - 10.0, 0.5);
+            alpha = vColor.a * smoothstep(-soft, soft * 0.35, d);
         } else if (vExtra.w > 0.5) {
             // linear gradient: origin in vMerge.xy, direction pre-divided by its squared length in vMerge.zw
             float t = clamp(dot(vScreen - vMerge.xy, vMerge.zw), 0.0, 1.0);
@@ -298,6 +302,30 @@ void main() {
             float t = clamp((mode > 0.5 ? uv.x : uv.y) * 0.5 + 0.5, 0.0, 1.0);
             rgb = mix(vColor.rgb, second, t);
             alpha = min(alpha * mix(1.0, vExtra.z, t), 1.0);
+        }
+        alpha *= coverage(d);
+    } else if (kind == 18) {
+        // line segment with round caps: endpoints relative to the quad center in vMerge, half width in vShape.w
+        vec2 a = vMerge.xy;
+        vec2 ba = vMerge.zw - a;
+        vec2 pa = p - a;
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1.0e-4), 0.0, 1.0);
+        alpha *= coverage(length(pa - ba * h) - vShape.w);
+    } else if (kind == 19) {
+        // arc stroke around the quad center, round caps. vRadius: radius, start angle, sweep (clockwise on
+        // screen, radians); vShape.w half width
+        float r = vRadius.x;
+        float from = vRadius.y;
+        float sweep = vRadius.z;
+        float ang = atan(p.y, p.x);
+        float rel = mod(ang - from, 6.2831853);
+        float d;
+        if (rel <= sweep) {
+            d = abs(length(p) - r) - vShape.w;
+        } else {
+            vec2 e0 = r * vec2(cos(from), sin(from));
+            vec2 e1 = r * vec2(cos(from + sweep), sin(from + sweep));
+            d = min(length(p - e0), length(p - e1)) - vShape.w;
         }
         alpha *= coverage(d);
     } else if (kind == 8) {

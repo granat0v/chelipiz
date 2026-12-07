@@ -137,6 +137,16 @@ final class ModulesPage extends Page {
     }
 
     @Override
+    boolean charTyped(String text) {
+        for (ModuleCard card : shown) {
+            if (card.capturesKeys()) {
+                return card.charTyped(text);
+            }
+        }
+        return false;
+    }
+
+    @Override
     boolean capturesKeys() {
         for (ModuleCard card : shown) {
             if (card.capturesKeys()) {

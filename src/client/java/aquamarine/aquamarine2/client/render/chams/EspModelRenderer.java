@@ -1,0 +1,283 @@
+package aquamarine.aquamarine2.client.render.chams;
+
+import aquamarine.aquamarine2.client.module.impl.visual.Esp;
+import aquamarine.aquamarine2.client.render.gl.GlStateBackup;
+import aquamarine.aquamarine2.client.render.gl.KawaseBlur;
+import aquamarine.aquamarine2.client.render.gl.RenderTarget;
+import aquamarine.aquamarine2.client.render.gl.ShaderProgram;
+import aquamarine.aquamarine2.client.render.world.WorldProjection;
+import com.mojang.blaze3d.systems.RenderSystem;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gl.Framebuffer;
+import net.minecraft.client.gl.SimpleFramebuffer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
+import net.minecraft.client.render.command.RenderDispatcher;
+import net.minecraft.client.render.entity.EntityRenderManager;
+import net.minecraft.client.render.entity.state.BipedEntityRenderState;
+import net.minecraft.client.render.entity.state.EntityRenderState;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.render.state.WorldRenderState;
+import net.minecraft.client.texture.GlTexture;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
+import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import static org.lwjgl.opengl.GL33C.*;
+
+/**
+ * ESP "Model": the chosen entities are drawn a second time into a mask of our own (colour + their own depth). Where
+ * the mask lies behind the world's depth the {@code esp_model} shader shows the model through the blocks, lightly
+ * tinted, with an outline and a bloom halo blurred from the hidden coverage (one blur for everything — no seams).
+ */
+public final class EspModelRenderer {
+    private static final Logger LOGGER = LoggerFactory.getLogger("Aquamarine/EspModel");
+    private static final GlStateBackup STATE = new GlStateBackup();
+    private static final RenderTarget SCENE = new RenderTarget();
+    private static final RenderTarget PREP = new RenderTarget(false, false, GL_RGBA16F);
+    private static final float[] MATRIX = new float[16];
+
+    private static boolean broken;
+    private static SimpleFramebuffer mask;
+    private static ShaderProgram composite;
+    private static ShaderProgram prepProgram;
+    private static KawaseBlur blur;
+    private static int vertexArray;
+    private static int linear;
+    private static int nearest;
+    private static int framebuffer;
+
+    private EspModelRenderer() {
+    }
+
+    public static void afterEntities(WorldRenderState state, EntityRenderManager manager,
+                                     OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
+                                     VertexConsumerProvider.Immediate immediate) {
+        Esp module = Esp.models();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken || module == null || mc.world == null || !WorldProjection.isReady()) {
+            return;
+        }
+        List<EntityRenderState> list = new ArrayList<>();
+        for (EntityRenderState s : state.entityRenderStates) {
+            if (module.wantsModel(s)) {
+                list.add(s);
+            }
+        }
+        if (list.isEmpty()) {
+            return;
+        }
+        Framebuffer main = mc.getFramebuffer();
+        int width = main.textureWidth;
+        int height = main.textureHeight;
+        try {
+            immediate.draw(net.minecraft.client.render.RenderLayers.waterMask());
+            immediate.draw();
+            if (mask == null) {
+                mask = new SimpleFramebuffer("Aquamarine ESP models", width, height, true);
+            } else if (mask.textureWidth != width || mask.textureHeight != height) {
+                mask.resize(width, height);
+            }
+            RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(mask.getColorAttachment(), 0,
+                    mask.getDepthAttachment(), 1.0);
+            drawMask(state, list, manager, queue, dispatcher, immediate, module.modelArmour());
+        } catch (Throwable t) {
+            fail(t);
+            return;
+        }
+        if (mask.getColorAttachment() instanceof GlTexture maskColour
+                && mask.getDepthAttachment() instanceof GlTexture maskDepth
+                && main.getColorAttachment() instanceof GlTexture colour
+                && main.getDepthAttachment() instanceof GlTexture depth) {
+            composite(module, width, height, colour.getGlId(), depth.getGlId(), maskColour.getGlId(),
+                    maskDepth.getGlId());
+        }
+    }
+
+    private static void drawMask(WorldRenderState state, List<EntityRenderState> list, EntityRenderManager manager,
+                                 OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
+                                 VertexConsumerProvider.Immediate immediate, boolean armour) {
+        Vec3d camera = state.cameraRenderState.pos;
+        int n = list.size();
+        Text[] names = new Text[n];
+        Text[] displayNames = new Text[n];
+        boolean[] fire = new boolean[n];
+        int[] outline = new int[n];
+        ItemStack[][] gear = new ItemStack[n][];
+        List<List<EntityRenderState.ShadowPiece>> shadows = new ArrayList<>(n);
+        List<List<EntityRenderState.LeashData>> leashes = new ArrayList<>(n);
+        RenderSystem.outputColorTextureOverride = mask.getColorAttachmentView();
+        RenderSystem.outputDepthTextureOverride = mask.getDepthAttachmentView();
+        try {
+            MatrixStack matrices = new MatrixStack();
+            for (int i = 0; i < n; i++) {
+                EntityRenderState p = list.get(i);
+                if (p instanceof PlayerEntityRenderState player) {
+                    names[i] = player.playerName;
+                    player.playerName = null;
+                }
+                if (!armour && p instanceof BipedEntityRenderState biped) {
+                    gear[i] = new ItemStack[]{biped.equippedHeadStack, biped.equippedChestStack,
+                            biped.equippedLegsStack, biped.equippedFeetStack};
+                    biped.equippedHeadStack = ItemStack.EMPTY;
+                    biped.equippedChestStack = ItemStack.EMPTY;
+                    biped.equippedLegsStack = ItemStack.EMPTY;
+                    biped.equippedFeetStack = ItemStack.EMPTY;
+                }
+                displayNames[i] = p.displayName;
+                fire[i] = p.onFire;
+                outline[i] = p.outlineColor;
+                shadows.add(new ArrayList<>(p.shadowPieces));
+                leashes.add(p.leashDatas);
+                p.displayName = null;
+                p.onFire = false;
+                p.outlineColor = 0;
+                p.shadowPieces.clear();
+                p.leashDatas = null;
+                manager.render(p, state.cameraRenderState, p.x - camera.x, p.y - camera.y, p.z - camera.z, matrices,
+                        queue);
+            }
+            dispatcher.render();
+            immediate.draw();
+        } finally {
+            RenderSystem.outputColorTextureOverride = null;
+            RenderSystem.outputDepthTextureOverride = null;
+            for (int i = 0; i < n; i++) {
+                EntityRenderState p = list.get(i);
+                if (p instanceof PlayerEntityRenderState player) {
+                    player.playerName = names[i];
+                }
+                if (gear[i] != null && p instanceof BipedEntityRenderState biped) {
+                    biped.equippedHeadStack = gear[i][0];
+                    biped.equippedChestStack = gear[i][1];
+                    biped.equippedLegsStack = gear[i][2];
+                    biped.equippedFeetStack = gear[i][3];
+                }
+                p.displayName = displayNames[i];
+                p.onFire = fire[i];
+                p.outlineColor = outline[i];
+                p.shadowPieces.addAll(shadows.get(i));
+                p.leashDatas = leashes.get(i);
+            }
+        }
+    }
+
+    private static void composite(Esp module, int width, int height, int colour, int depth, int maskColour,
+                                  int maskDepth) {
+        STATE.save();
+        try {
+            GlStateBackup.neutral();
+            init();
+            glDisable(GL_BLEND);
+            glDepthMask(false);
+            // the frame aside
+            SCENE.ensureSize(width, height);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
+            SCENE.bindAsOutput();
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+
+            Matrix4f inverse = new Matrix4f(WorldProjection.projection()).invert();
+            // coverage at half resolution (r all, g visible) — the hidden part is blurred into the halo
+            int lw = Math.max(1, width / 2);
+            int lh = Math.max(1, height / 2);
+            PREP.ensureSize(lw, lh);
+            PREP.bindAsOutput();
+            glBindVertexArray(vertexArray);
+            bind(0, depth, nearest);
+            bind(1, maskDepth, nearest);
+            prepProgram.bind();
+            prepProgram.setInt("uDepth", 0);
+            prepProgram.setInt("uMaskDepth", 1);
+            prepProgram.setFloat("uWalls", 1f);
+            glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, inverse.get(MATRIX));
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            float glow = module.modelGlow();
+            int glowTex = 0;
+            if (glow > 0.001f) {
+                blur.render(PREP.texture(), lw, lh, 5, 1f);
+                glowTex = blur.resultTexture();
+            }
+
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
+            glViewport(0, 0, width, height);
+            glBindVertexArray(vertexArray);
+            bind(0, SCENE.texture(), linear);
+            bind(1, depth, nearest);
+            bind(2, maskColour, nearest);
+            bind(3, maskDepth, nearest);
+            bind(4, glowTex, linear);
+            glActiveTexture(GL_TEXTURE0);
+            composite.bind();
+            composite.setInt("uScene", 0);
+            composite.setInt("uDepth", 1);
+            composite.setInt("uMask", 2);
+            composite.setInt("uMaskDepth", 3);
+            composite.setInt("uGlow", 4);
+            composite.setInt("uHasGlow", glowTex != 0 ? 1 : 0);
+            composite.setVec2("uTexel", 1f / width, 1f / height);
+            composite.setFloat("uOpacity", module.modelOpacity());
+            composite.setFloat("uTint", module.modelTint());
+            composite.setFloat("uGlowAmount", glow);
+            composite.setFloat("uOutline", module.modelOutline() * Math.max(1f, height / 1080f));
+            composite.setFloat("uTime", (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f);
+            int c = module.modelColour();
+            composite.setVec3("uColor", ((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f);
+            glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            for (int unit = 4; unit >= 0; unit--) {
+                bind(unit, 0, 0);
+            }
+        } catch (Throwable t) {
+            fail(t);
+        } finally {
+            STATE.restore();
+        }
+    }
+
+    private static void bind(int unit, int texture, int sampler) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glBindSampler(unit, sampler);
+    }
+
+    private static void init() {
+        if (composite != null) {
+            return;
+        }
+        String vsh = "assets/aquamarine2/fx/fullscreen.vsh";
+        composite = ShaderProgram.fromResources("aquamarine:esp_model", vsh, "assets/aquamarine2/fx/esp_model.fsh");
+        prepProgram = ShaderProgram.fromResources("aquamarine:esp_model_prep", vsh,
+                "assets/aquamarine2/fx/player_chams_prep.fsh");
+        blur = new KawaseBlur(true);
+        vertexArray = glGenVertexArrays();
+        linear = sampler(GL_LINEAR);
+        nearest = sampler(GL_NEAREST);
+        framebuffer = glGenFramebuffers();
+    }
+
+    private static int sampler(int filter) {
+        int s = glGenSamplers();
+        glSamplerParameteri(s, GL_TEXTURE_MIN_FILTER, filter);
+        glSamplerParameteri(s, GL_TEXTURE_MAG_FILTER, filter);
+        glSamplerParameteri(s, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(s, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(s, GL_TEXTURE_COMPARE_MODE, GL_NONE);
+        return s;
+    }
+
+    private static void fail(Throwable t) {
+        broken = true;
+        RenderSystem.outputColorTextureOverride = null;
+        RenderSystem.outputDepthTextureOverride = null;
+        LOGGER.error("ESP models are not available on this system", t);
+    }
+}

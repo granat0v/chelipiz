@@ -15,7 +15,15 @@ public abstract class KeyboardMixin {
     @Inject(method = "onKey", at = @At("HEAD"))
     private void aquamarine$onKey(long window, int action, KeyInput input, CallbackInfo ci) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (action != GLFW.GLFW_PRESS || window != client.getWindow().getHandle()) {
+        if (window != client.getWindow().getHandle()) {
+            return;
+        }
+        if (action == GLFW.GLFW_RELEASE) {
+            // released keys always reach the modules, so a held Zoom key never sticks behind a screen
+            ModuleManager.onKeyRelease(input.key());
+            return;
+        }
+        if (action != GLFW.GLFW_PRESS) {
             return;
         }
         if (client.currentScreen == null && input.key() != GLFW.GLFW_KEY_UNKNOWN) {

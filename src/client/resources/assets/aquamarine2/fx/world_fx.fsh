@@ -1,0 +1,797 @@
+#version 330 core
+
+// Shapes of the world effects, computed from the quad UV (shape ids mirrored in WorldFx.java). Signed distances are
+// anti-aliased with fwidth, so every shape stays crisp at any distance and soft at its edges; nothing is a texture.
+//
+// vParam carries three per-shape numbers (seed, light, progress...). The refraction pass (uRefract = 1) also gets a
+// copy of the frame in uScene for bubbles and liquid-glass waves.
+in vec4 vColor;
+in vec2 vUv;
+in vec3 vParam;
+in vec3 vRel;
+flat in int vShape;
+
+uniform float uTime;
+uniform int uAdditive;
+uniform int uRefract;
+uniform sampler2D uScene;
+uniform vec2 uScreen;
+uniform float uDaylight;
+
+out vec4 fragColor;
+
+const float PI = 3.14159265;
+const float TAU = 6.2831853;
+
+// ------------------------------------------------------------------ helpers
+
+float aa(float d) {
+    float w = max(fwidth(d), 1e-4);
+    return clamp(0.5 - d / w, 0.0, 1.0);
+}
+
+float dot2(vec2 v) {
+    return dot(v, v);
+}
+
+float hash1(float n) {
+    return fract(sin(n * 12.9898 + 4.1414) * 43758.5453);
+}
+
+float hash2(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash2(i);
+    float b = hash2(i + vec2(1.0, 0.0));
+    float c = hash2(i + vec2(0.0, 1.0));
+    float d = hash2(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+    float v = 0.0;
+    float amp = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += vnoise(p) * amp;
+        p = p * 2.03 + vec2(17.1, 9.2);
+        amp *= 0.5;
+    }
+    return v;
+}
+
+float sdSeg(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a;
+    vec2 ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    return length(pa - ba * h);
+}
+
+float sdEllipse(vec2 p, vec2 r) {
+    // cheap approximation, good enough for soft shapes
+    float k0 = length(p / r);
+    float k1 = length(p / (r * r));
+    return k0 * (k0 - 1.0) / max(k1, 1e-4);
+}
+
+float smin(float a, float b, float k) {
+    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+    return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float sdStar5(vec2 p, float r, float rf) {
+    const vec2 k1 = vec2(0.809016994375, -0.587785252292);
+    const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+    p.x = abs(p.x);
+    p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+    p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+    p.x = abs(p.x);
+    p.y -= r;
+    vec2 ba = rf * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+    float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+    return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
+
+float sdHeart(vec2 p) {
+    p.x = abs(p.x);
+    if (p.y + p.x > 1.0) {
+        return sqrt(dot2(p - vec2(0.25, 0.75))) - sqrt(2.0) / 4.0;
+    }
+    return sqrt(min(dot2(p - vec2(0.0, 1.0)), dot2(p - 0.5 * max(p.x + p.y, 0.0)))) * sign(p.x - p.y);
+}
+
+float sdSnow(vec2 p) {
+    float r = length(p);
+    float sector = PI / 3.0;
+    float ang = atan(p.y, p.x);
+    ang = mod(ang + sector * 0.5, sector) - sector * 0.5;
+    vec2 q = vec2(cos(ang), abs(sin(ang))) * r;
+    float d = sdSeg(q, vec2(0.0), vec2(0.84, 0.0)) - 0.06;
+    d = min(d, sdSeg(q, vec2(0.46, 0.0), vec2(0.64, 0.18)) - 0.045);
+    d = min(d, sdSeg(q, vec2(0.24, 0.0), vec2(0.36, 0.12)) - 0.04);
+    d = min(d, r - 0.16);
+    return d;
+}
+
+float sdLeafOld(vec2 p) {
+    vec2 q = vec2(abs(p.x), p.y);
+    return length(vec2(q.x + 0.6, q.y)) - 0.98;
+}
+
+// glow outside a signed distance, fading out before the quad border
+float halo(float d, float k, vec2 p) {
+    return exp(-max(d, 0.0) * k) * (1.0 - smoothstep(0.75, 1.0, max(abs(p.x), abs(p.y))));
+}
+
+vec3 sceneAt(vec2 offsetPx) {
+    vec2 uv = (gl_FragCoord.xy + offsetPx) / uScreen;
+    return texture(uScene, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+}
+
+// ------------------------------------------------------------------ leaves (autumn, sakura)
+
+// colour work shared by the leaves: darker veins, a dry rim, the paler underside when the leaf turns over
+vec3 leafTint(vec3 rgb, float vein, float rim, float seed) {
+    rgb *= 1.0 - 0.28 * vein;
+    vec3 dry = rgb * vec3(0.62, 0.48, 0.36);
+    rgb = mix(rgb, dry, rim * (0.35 + 0.35 * hash1(seed * 3.1)));
+    float side = vParam.z;
+    rgb = mix(rgb * 0.82 + vec3(0.06), rgb, side);
+    return rgb * vParam.x;
+}
+
+vec4 maple(vec2 p, vec3 rgb, float seed) {
+    vec2 c = p - vec2(0.0, 0.08);
+    float a = atan(c.x, c.y);
+    float r = length(c);
+    // five pointed lobes, the two lower ones smaller, fine teeth along the rim
+    float lobes = pow(0.5 + 0.5 * cos(5.0 * a), 1.7);
+    float lower = 1.0 - 0.42 * smoothstep(1.7, 2.9, abs(a));
+    float rr = (0.36 + 0.5 * lobes) * lower + 0.035 * pow(abs(cos(15.0 * a)), 4.0) - 0.07 * smoothstep(2.75, 3.14, abs(a));
+    float d = (r - rr * 0.92) * 0.8;
+    float stem = sdSeg(p, vec2(0.0, -0.12), vec2(0.03, -0.96)) - 0.028;
+    float alpha = max(aa(d), aa(stem));
+    float vein = 0.0;
+    for (int k = 0; k < 5; k++) {
+        float ang = float(k - 2) * TAU / 5.0;
+        vec2 dir = vec2(sin(ang), cos(ang));
+        float along = dot(c, dir);
+        float off = length(c - dir * along);
+        vein = max(vein, (1.0 - smoothstep(0.0, 0.03, off)) * step(0.0, along) * (1.0 - smoothstep(0.55, 0.8, along)));
+    }
+    float rim = smoothstep(0.55, 1.0, r / max(rr, 0.05));
+    return vec4(leafTint(rgb * (0.9 + 0.2 * (1.0 - r)), vein, rim, seed), alpha);
+}
+
+vec4 oak(vec2 p, vec3 rgb, float seed) {
+    vec2 q = vec2(p.x / 0.56, (p.y - 0.05) / 0.9);
+    float a = atan(q.x, q.y);
+    float r = length(q);
+    // rounded lobes along both sides, a narrow base
+    float lobes = 0.86 + 0.14 * cos(a * 9.0 + 0.6) - 0.22 * smoothstep(2.4, 3.14, abs(a));
+    float d = (r - lobes) * 0.55;
+    float stem = sdSeg(p, vec2(0.0, -0.78), vec2(0.0, -0.98)) - 0.03;
+    float alpha = max(aa(d), aa(stem));
+    float rib = (1.0 - smoothstep(0.0, 0.03, abs(p.x))) * step(p.y, 0.85);
+    float side = (1.0 - smoothstep(0.0, 0.025, abs(fract((p.y - abs(p.x) * 0.8) * 3.5) - 0.5) - 0.46))
+            * smoothstep(0.03, 0.1, abs(p.x));
+    float rim = smoothstep(0.6, 1.0, r / lobes);
+    return vec4(leafTint(rgb, max(rib, side * 0.6), rim, seed), alpha);
+}
+
+vec4 birch(vec2 p, vec3 rgb, float seed) {
+    vec2 q = vec2(p.x / 0.6, (p.y + 0.05) / 0.86);
+    float a = atan(q.x, q.y);
+    float r = length(q);
+    // an oval coming to a point at the tip, small saw teeth
+    float tip = 1.0 + 0.18 * smoothstep(0.9, 0.0, abs(a));
+    float teeth = 0.025 * abs(sin(a * 26.0));
+    float d = (r - tip + teeth) * 0.55;
+    float stem = sdSeg(p, vec2(0.0, -0.75), vec2(-0.03, -0.98)) - 0.026;
+    float alpha = max(aa(d), aa(stem));
+    float rib = (1.0 - smoothstep(0.0, 0.028, abs(p.x))) * step(p.y, 0.9);
+    float side = (1.0 - smoothstep(0.0, 0.022, abs(fract((p.y - abs(p.x) * 1.1) * 4.5) - 0.5) - 0.47))
+            * smoothstep(0.03, 0.1, abs(p.x));
+    float rim = smoothstep(0.65, 1.0, r / tip);
+    return vec4(leafTint(rgb, max(rib, side * 0.5), rim, seed), alpha);
+}
+
+vec4 petal(vec2 p, vec3 rgb, float seed) {
+    // a sakura petal: narrow at the base, wide and notched at the tip
+    vec2 q = p - vec2(0.0, 0.05);
+    float widen = mix(0.28, 0.66, smoothstep(-0.95, 0.35, q.y));
+    float cut = (q.y - 0.62) - abs(q.x) * 0.75;
+    float d = max(sdEllipse(vec2(q.x / widen * 0.62, q.y), vec2(0.62, 0.9)), cut * 0.8);
+    float alpha = aa(d * 0.8);
+    float base = smoothstep(-0.9, 0.5, q.y);
+    vec3 col = mix(rgb * vec3(1.06, 0.96, 1.0) + vec3(0.1), rgb, base * 0.85);
+    float veins = (1.0 - smoothstep(0.0, 0.02, abs(fract(atan(q.x, q.y + 1.1) * 7.0) - 0.5) - 0.47)) * base * 0.35;
+    col *= 1.0 - 0.18 * veins;
+    float side = vParam.z;
+    col = mix(col * 0.86 + vec3(0.08), col, side);
+    return vec4(col * vParam.x, alpha);
+}
+
+vec4 blossom(vec2 p, vec3 rgb, float seed) {
+    float r = length(p);
+    float a = atan(p.y, p.x) + seed * 6.0;
+    float sector = TAU / 5.0;
+    float a2 = mod(a + sector * 0.5, sector) - sector * 0.5;
+    vec2 q = vec2(cos(a2), sin(a2)) * r;
+    float body = sdEllipse(q - vec2(0.48, 0.0), vec2(0.46, 0.3));
+    float notch = 0.06 - length(q - vec2(0.93, 0.0));
+    float d = max(body, notch);
+    float alpha = aa(d * 0.8);
+    vec3 col = mix(vec3(1.0, 0.94, 0.96), rgb, smoothstep(0.1, 0.8, r));
+    col *= 0.9 + 0.12 * (1.0 - abs(q.y) * 2.0);
+    float centre = 1.0 - smoothstep(0.1, 0.16, r);
+    float stamen = 0.0;
+    for (int k = 0; k < 7; k++) {
+        float ang = float(k) * TAU / 7.0 + seed;
+        vec2 tip = vec2(cos(ang), sin(ang)) * 0.24;
+        stamen = max(stamen, 1.0 - smoothstep(0.025, 0.045, length(p - tip)));
+    }
+    col = mix(col, vec3(0.86, 0.32, 0.45), centre * 0.8);
+    col = mix(col, vec3(1.0, 0.86, 0.45), stamen);
+    alpha = max(alpha, stamen);
+    float side = vParam.z;
+    col = mix(col * 0.88 + vec3(0.06), col, side);
+    return vec4(col * vParam.x, alpha);
+}
+
+// ------------------------------------------------------------------ snow
+
+// a random snowflake: dendrite arms with side branches, or a hexagonal plate; seed picks the design
+vec4 flake(vec2 p, vec3 rgb, float seed) {
+    float r = length(p);
+    float sector = PI / 3.0;
+    float ang = atan(p.y, p.x);
+    ang = mod(ang + sector * 0.5, sector) - sector * 0.5;
+    vec2 q = vec2(cos(ang), abs(sin(ang))) * r;
+    float h0 = hash1(seed);
+    float h1 = hash1(seed + 1.7);
+    float h2 = hash1(seed + 3.3);
+    float h3 = hash1(seed + 5.9);
+    float th = mix(0.035, 0.07, h1);
+    float d;
+    if (h0 < 0.22) {
+        // plate with inner ribs
+        vec2 hq = abs(p);
+        float hex = max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.5, 0.7, h2);
+        d = abs(hex) - th;
+        d = min(d, sdSeg(q, vec2(0.0), vec2(mix(0.45, 0.66, h2), 0.0)) - th * 0.8);
+        d = min(d, abs(max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.2, 0.32, h3)) - th * 0.6);
+    } else {
+        float len = mix(0.7, 0.9, h2);
+        d = sdSeg(q, vec2(0.0), vec2(len, 0.0)) - th;
+        int branches = 2 + int(h3 * 2.99);
+        for (int i = 0; i < 4; i++) {
+            if (i >= branches) {
+                break;
+            }
+            float t = mix(0.25, 0.75, (float(i) + 0.5) / float(branches)) * len + (hash1(seed + float(i) * 9.1) - 0.5) * 0.06;
+            float bl = mix(0.12, 0.34, hash1(seed + float(i) * 4.7)) * (1.1 - t / len * 0.6);
+            vec2 a = vec2(t, 0.0);
+            d = min(d, sdSeg(q, a, a + vec2(0.5, 0.866) * bl) - th * 0.75);
+        }
+        if (h0 > 0.7) {
+            // tipped with small plates
+            d = min(d, length(q - vec2(len, 0.0)) - th * 1.8);
+        }
+        d = min(d, r - mix(0.08, 0.18, h1));
+    }
+    float alpha = aa(d) + halo(d, 10.0, p) * 0.28;
+    vec3 col = rgb * (0.9 + 0.14 * (1.0 - r));
+    return vec4(col * vParam.x, alpha);
+}
+
+vec4 snowball(vec2 p, vec3 rgb, float seed) {
+    float ang = atan(p.y, p.x);
+    float r = length(p);
+    float rough = (vnoise(vec2(ang * 2.2 + seed * 11.0, seed * 3.0)) - 0.5) * 0.18;
+    float d = r + rough - 0.82;
+    float alpha = aa(d);
+    float z = sqrt(max(0.0, 1.0 - r * r / 0.7));
+    vec3 n = normalize(vec3(p, z * 1.2));
+    float diff = max(dot(n, normalize(vec3(-0.4, 0.7, 0.6))), 0.0);
+    float grain = vnoise(p * 9.0 + seed * 20.0);
+    vec3 col = rgb * (0.62 + 0.42 * diff) * (0.94 + 0.08 * grain);
+    col += vec3(0.05, 0.07, 0.1) * (1.0 - z);
+    return vec4(col * vParam.x, alpha);
+}
+
+// ------------------------------------------------------------------ others
+
+vec4 footprint(vec2 p, vec3 rgb) {
+    if (vParam.x > 0.5) {
+        p.x = -p.x;
+    }
+    p.x += 0.06 * (p.y * p.y - 0.3);
+    float fore = sdEllipse(p - vec2(0.02, 0.32), vec2(0.36, 0.48));
+    float heel = sdEllipse(p - vec2(-0.02, -0.58), vec2(0.27, 0.3));
+    float arch = sdSeg(p, vec2(0.04, 0.1), vec2(0.0, -0.45)) - 0.17;
+    float d = smin(smin(fore, heel, 0.12), arch, 0.1);
+    float ridges = 0.85 + 0.15 * step(0.5, fract(p.y * 7.0));
+    float inner = aa(d) * ridges * 0.75;
+    float line = aa(abs(d + 0.02) - 0.035);
+    float alpha = max(inner, line) + halo(d, 9.0, p) * 0.45;
+    return vec4(mix(rgb, vec3(1.0), line * 0.35), alpha);
+}
+
+vec2 rotate2(vec2 p) {
+    const float c = 0.866;
+    const float s = 0.5;
+    return vec2(c * p.x + s * p.y, -s * p.x + c * p.y);
+}
+
+vec4 note(vec2 p, vec3 rgb, int type) {
+    float d;
+    if (type == 1) {
+        // two beamed eighths
+        float h1 = sdEllipse(rotate2(p - vec2(-0.42, -0.5)), vec2(0.22, 0.15));
+        float h2 = sdEllipse(rotate2(p - vec2(0.38, -0.36)), vec2(0.22, 0.15));
+        float s1 = sdSeg(p, vec2(-0.23, -0.47), vec2(-0.23, 0.55)) - 0.045;
+        float s2 = sdSeg(p, vec2(0.57, -0.33), vec2(0.57, 0.69)) - 0.045;
+        float beam = sdSeg(p, vec2(-0.23, 0.55), vec2(0.57, 0.69)) - 0.09;
+        d = min(min(min(h1, h2), min(s1, s2)), beam);
+    } else {
+        float head = sdEllipse(rotate2(p - vec2(-0.14, -0.48)), vec2(0.26, 0.18));
+        float stem = sdSeg(p, vec2(0.08, -0.45), vec2(0.08, 0.72)) - 0.05;
+        d = min(head, stem);
+        if (type == 0) {
+            vec2 f = p - vec2(0.08, 0.72);
+            float flag = abs(length(f - vec2(0.3, -0.18)) - 0.3) - 0.05;
+            flag = max(flag, -f.x);
+            flag = max(flag, f.y - 0.02);
+            flag = max(flag, -0.55 - f.y);
+            d = min(d, flag);
+        }
+    }
+    float alpha = aa(d) + halo(d, 8.0, p) * 0.45;
+    return vec4(mix(rgb, vec3(1.0), aa(d + 0.06) * 0.25), alpha);
+}
+
+vec4 edgeFace(vec3 rgb, int style) {
+    vec2 size = max(vParam.xy, vec2(1e-4));
+    float lw = max(vParam.z, 1e-4);
+    vec2 uv = vUv;
+    float e = min(min(uv.x, size.x - uv.x), min(uv.y, size.y - uv.y));
+    float w = max(fwidth(e), 1e-5);
+    float core = 1.0 - smoothstep(lw * 0.5, lw * 0.5 + w * 1.2, e);
+    float glow = exp(-e / (lw * 2.6)) * 0.6;
+    float a = max(core, glow);
+    vec3 col = mix(rgb, vec3(1.0), core * 0.35);
+    if (style == 0) {
+        return vec4(col, a);
+    }
+    vec2 q = uv / max(size.x, size.y);
+    float t = uTime;
+    vec3 fill;
+    float fa;
+    if (style == 1) {
+        // space: drifting nebula and twinkling stars
+        float n = fbm(q * 3.0 + vec2(t * 0.05, -t * 0.03));
+        float n2 = fbm(q * 6.0 - vec2(t * 0.04, t * 0.06) + n);
+        vec3 deep = vec3(0.02, 0.01, 0.06);
+        vec3 neb = mix(rgb * 0.7, vec3(0.55, 0.2, 0.85), n2);
+        fill = mix(deep, neb, smoothstep(0.35, 0.85, n) * 0.9);
+        vec2 cell = floor(q * 26.0);
+        float star = step(0.93, hash2(cell));
+        float tw = 0.5 + 0.5 * sin(t * (2.0 + hash2(cell + 3.1) * 4.0) + hash2(cell) * 40.0);
+        float sd = length(fract(q * 26.0) - 0.5 - (vec2(hash2(cell + 1.3), hash2(cell + 7.7)) - 0.5) * 0.6);
+        fill += vec3(1.0) * star * tw * (1.0 - smoothstep(0.0, 0.12, sd));
+        fa = 0.9;
+    } else if (style == 2) {
+        // aurora: soft curtains of light flowing across the face
+        float flow = fbm(vec2(q.x * 2.0 + t * 0.12, q.y * 0.6));
+        float band = 0.0;
+        for (int k = 0; k < 3; k++) {
+            float y = 0.25 + 0.25 * float(k) + (flow - 0.5) * 0.5 + 0.08 * sin(q.x * 5.0 + t * 0.7 + float(k) * 2.0);
+            band += exp(-pow((q.y - y) * 9.0, 2.0)) * (0.6 + 0.4 * sin(q.x * 18.0 + t * 1.3 + float(k)));
+        }
+        vec3 c1 = rgb;
+        vec3 c2 = vec3(0.35, 1.0, 0.75);
+        fill = mix(vec3(0.01, 0.03, 0.05), mix(c1, c2, q.y), clamp(band, 0.0, 1.0));
+        fa = 0.35 + 0.55 * clamp(band, 0.0, 1.0);
+    } else {
+        // hologram: a fine grid, a scan line sweeping up, a little flicker
+        vec2 g = abs(fract(uv * 8.0) - 0.5);
+        float grid = 1.0 - smoothstep(0.0, 0.06, min(g.x, g.y) - 0.44);
+        float scan = exp(-pow((fract(uv.y / size.y - t * 0.35) - 0.5) * 14.0, 2.0));
+        float flicker = 0.92 + 0.08 * sin(t * 37.0 + uv.y * 40.0);
+        fill = rgb * (0.15 + grid * 0.5 + scan * 0.9) * flicker;
+        fa = 0.18 + grid * 0.35 + scan * 0.5;
+    }
+    col = mix(fill, col, a);
+    return vec4(col, max(a, fa));
+}
+
+// ------------------------------------------------------------------ main
+
+void main() {
+    vec2 uv = vUv;
+    vec2 p = uv * 2.0 - 1.0;
+    float a = 1.0;
+    vec3 rgb = vColor.rgb;
+    int shape = vShape;
+    float seed = vParam.y;
+    float t = uTime;
+
+    if (shape == 1) {
+        float d = length(p);
+        a = exp(-d * d * 3.6) * (1.0 - smoothstep(0.75, 1.0, d)) + smoothstep(0.32, 0.0, d) * 0.35;
+    } else if (shape == 2) {
+        a = pow(sin(PI * clamp(uv.y, 0.0, 1.0)), 1.6);
+    } else if (shape == 3) {
+        float d = sdStar5(p * vec2(1.0, -1.0) + vec2(0.0, 0.08), 0.82, 0.45);
+        a = aa(d) + halo(d, 7.0, p) * 0.45;
+    } else if (shape == 4) {
+        vec2 q = p * 1.22 + vec2(0.0, 0.62);
+        float d = sdHeart(q) / 1.22;
+        a = aa(d) + halo(d, 8.0, p) * 0.4;
+    } else if (shape == 5) {
+        float d = sdSnow(p);
+        a = aa(d) + halo(d, 9.0, p) * 0.35;
+    } else if (shape == 6) {
+        float d = sdLeafOld(p * 1.05);
+        float stem = sdSeg(p, vec2(0.0, -0.95), vec2(0.0, -0.6)) - 0.035;
+        a = max(aa(d), aa(stem));
+        float rib = (1.0 - smoothstep(0.0, 0.05, abs(p.x))) * step(p.y, 0.7);
+        rgb *= 1.0 - 0.32 * rib;
+    } else if (shape == 7) {
+        vec2 q = vec2(p.x, p.y * 3.2);
+        float d2 = dot(q, q);
+        a = exp(-d2 * 2.4) + exp(-d2 * 14.0) * 0.6;
+        a *= 1.0 - smoothstep(0.85, 1.0, abs(p.x));
+    } else if (shape == 8) {
+        float d = length(p) - 0.8;
+        a = aa(d) + halo(d, 9.0, p) * 0.35;
+    } else if (shape == 9) {
+        float d = abs(length(p) - 0.74) - 0.06;
+        a = aa(d) + halo(d, 11.0, p) * 0.55;
+    } else if (shape == 10) {
+        float v = abs(uv.y - 0.5) * 2.0;
+        a = exp(-v * v * 4.5) * 0.75 + (1.0 - smoothstep(0.18, 0.42, v)) * 0.6;
+    } else if (shape == 11) {
+        float d = (abs(p.x) + abs(p.y) * 0.72 - 0.78) * 0.7;
+        a = aa(d) + halo(d, 10.0, p) * 0.4;
+    } else if (shape == 12) {
+        float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+        a = mix(1.0, 0.28, smoothstep(0.0, 0.35, e));
+    } else if (shape >= 13 && shape <= 16) {
+        vec4 r = edgeFace(rgb, shape - 13);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 17) {
+        // bubble: a sphere lens that bends the picture behind it (chromatic split), thin-film colours on the
+        // rim, an internal caustic ring and a window highlight. The offset is scaled to this quad's own pixel
+        // size, so the distortion reads right at any distance and never stitches.
+        float r = length(p);
+        float pop = vParam.x;
+        float edge = aa(r - 0.97);
+        float z = sqrt(max(0.0, 1.0 - r * r));
+        float rim = pow(1.0 - z, 2.4);
+        vec3 film = 0.5 + 0.5 * cos(TAU * (rim * 1.4 + seed + vec3(0.0, 0.33, 0.67)) + t * 0.6);
+        // pixel size of this quad: fwidth is constant across a flat quad, so the lens scale is seamless
+        float px = max(fwidth(uv.x) * uScreen.x, 1.0);
+        vec2 off = p * (1.0 - z) * px * 0.5;
+        vec3 back;
+        if (uRefract == 1) {
+            back.r = sceneAt(off * 1.12).r;
+            back.g = sceneAt(off).g;
+            back.b = sceneAt(off * 0.88).b;
+        } else {
+            back = rgb * 0.2;
+        }
+        vec3 col = mix(back, film * mix(vec3(1.0), rgb, 0.4), rim * 0.6);
+        // the light gathered inside, a bright ring just inside the rim, breathing
+        float caust = exp(-pow((r - 0.72) * 9.0, 2.0)) * (0.55 + 0.45 * sin(t * 2.2 + seed * 9.0));
+        col += vec3(0.8, 0.9, 1.0) * caust * 0.45;
+        float spot = exp(-dot2((p - vec2(-0.36, 0.42)) * vec2(3.2, 4.6)) * 2.0);
+        float spot2 = exp(-dot2((p - vec2(0.42, -0.5)) * 6.0) * 2.0) * 0.35;
+        col += vec3(1.0) * (spot * 0.9 + spot2);
+        a = edge * (uRefract == 1 ? 1.0 : rim * 0.8 + spot);
+        if (pop > 0.0) {
+            // the skin tears apart from one point and shrinks into droplets
+            float ang = atan(p.y, p.x) / TAU + 0.5;
+            float torn = smoothstep(pop - 0.15, pop, fract(ang + seed) * 1.0 + vnoise(vec2(ang * 20.0, seed)) * 0.2);
+            a *= (1.0 - pop) * torn * smoothstep(0.6, 0.9, r);
+            col = mix(col, film, 0.5);
+        }
+        rgb = col;
+    } else if (shape == 41) {
+        // 3D rain capsule body: real 3D geometry (a tapered teardrop) with baked sun shading in rgb. The UV runs
+        // around the axis (u) and along it (v). Smooth the slice edges so the sides quads blend into one capsule
+        // with no seams, then bend the light behind it and add a rim and a glint.
+        float u = uv.x;
+        float v = uv.y;
+        float edge = smoothstep(0.0, 0.09, min(u, 1.0 - u));
+        float px = max(fwidth(u) * uScreen.x, 1.0);
+        vec2 off = vec2((u - 0.5) * px * 1.7, (v - 0.5) * px * 0.45);
+        vec3 back = uRefract == 1 ? sceneAt(off) : rgb * 0.2;
+        vec3 col = mix(back * vec3(0.82, 0.9, 1.0), rgb, 0.5);
+        // a cool rim where the surface curves away, and a travelling glint near the bead
+        float rim = pow(1.0 - abs(u - 0.5) * 2.0, 4.0);
+        col += vec3(0.6, 0.8, 1.0) * rim * 0.35;
+        float glint = exp(-dot2(vec2((u - 0.3) * 9.0, (v - 0.78) * 18.0)));
+        col += vec3(1.0) * glint * 0.5;
+        a = edge * (uRefract == 1 ? 0.92 : 0.5);
+        rgb = col;
+    } else if (shape == 43) {
+        // true 3D bubble: a real sphere mesh with baked sun shading (rgb). The normal is reconstructed from the UV
+        // (the sphere is built on world axes). Refract the scene through the volume, with a thin-film rim at the
+        // equator (where the surface is edge-on to the view), an internal caustic and a glint. Pops expand and fade.
+        float u = uv.x;
+        float v = uv.y;
+        float aa_ = u * 6.2831853;
+        float bb_ = v * 3.1415927;
+        float nx = sin(bb_) * cos(aa_);
+        float ny = cos(bb_);
+        float nz = sin(bb_) * sin(aa_);
+        float pop = vParam.x;
+        float seam = smoothstep(0.0, 0.07, min(u, 1.0 - u));
+        float px = max(fwidth(u) * uScreen.x, 1.0);
+        vec2 off = vec2(nx, nz) * px * 0.55;
+        vec3 back = uRefract == 1 ? sceneAt(off) : rgb * 0.2;
+        float rim = pow(1.0 - abs(ny), 3.0);
+        vec3 film = 0.5 + 0.5 * cos(TAU * (rim * 1.5 + seed + vec3(0.0, 0.33, 0.67)) + t * 0.6);
+        vec3 col = mix(back, film * mix(vec3(1.0), rgb, 0.35), rim * 0.7);
+        float caust = exp(-pow((abs(ny) - 0.55) * 5.0, 2.0)) * (0.5 + 0.5 * sin(t * 2.0 + seed * 8.0));
+        col += vec3(0.7, 0.85, 1.0) * caust * 0.4;
+        float glint = exp(-dot2(vec2((u - 0.35) * 7.0, (v - 0.62) * 12.0)));
+        col += vec3(1.0) * glint * 0.6;
+        a = seam * (0.22 + rim * 0.78) * (1.0 - pop) * (uRefract == 1 ? 1.0 : 0.8);
+        rgb = col;
+    } else if (shape == 42) {
+        // water bead at the end of a rain streak: a small sphere that refracts the scene behind it
+        float r = length(p);
+        float edge = aa(r - 0.95);
+        float z = sqrt(max(0.0, 1.0 - r * r));
+        float px = max(fwidth(uv.x) * uScreen.x, 1.0);
+        vec2 off = p * (1.0 - z) * px * 0.45;
+        vec3 back = uRefract == 1 ? sceneAt(off) : rgb * 0.3;
+        vec3 col = back * vec3(0.82, 0.9, 1.0);
+        float rim = pow(1.0 - z, 2.0);
+        col = mix(col, vec3(0.62, 0.82, 1.0), rim * 0.55);
+        float spot = exp(-dot2((p - vec2(-0.3, 0.4)) * vec2(4.0, 5.0)));
+        col += vec3(1.0) * spot * 0.85;
+        a = edge * (uRefract == 1 ? 1.0 : rim * 0.7 + spot * 0.5);
+        rgb = col;
+    } else if (shape == 18) {
+        // flame: noise climbing a tapering tongue, white core, the colour at the edges
+        vec2 q = vec2((uv.x - 0.5) * 2.0, uv.y);
+        float n = fbm(vec2(q.x * 2.2 + seed * 13.0, q.y * 2.6 - t * 2.4 - seed * 5.0));
+        float n2 = vnoise(vec2(q.x * 5.0 + seed, q.y * 6.0 - t * 4.0));
+        float width = mix(0.95, 0.06, pow(q.y, 0.85));
+        float d = abs(q.x + (n - 0.5) * 0.5 * q.y) / max(width, 0.02);
+        float body = 1.0 - smoothstep(0.55, 1.0, d + (n2 - 0.5) * 0.35);
+        body *= smoothstep(0.0, 0.07, uv.y) * (1.0 - smoothstep(0.75, 1.0, q.y + (n - 0.5) * 0.3));
+        float heat = body * (1.0 - q.y * 0.75);
+        vec3 c1 = rgb * 0.55;
+        vec3 c3 = mix(rgb, vec3(1.0, 0.97, 0.82), 0.8);
+        rgb = mix(mix(c1, rgb, smoothstep(0.1, 0.5, heat)), c3, smoothstep(0.55, 0.95, heat));
+        a = body * vParam.x;
+    } else if (shape == 19) {
+        // glitch hole: a jagged opening into a tunnel of rings, torn by sliding scanline blocks and colour split
+        float slice = floor((p.y + 1.0) * 10.0);
+        float tick = floor(t * 12.0 + seed * 7.0);
+        float jitter = step(0.78, hash2(vec2(slice, tick))) * (hash2(vec2(slice + 3.0, tick)) - 0.5) * 0.35;
+        vec2 q = p + vec2(jitter, 0.0);
+        float ang = atan(q.y, q.x);
+        float rimR = 0.78 + (floor(vnoise(vec2(ang * 2.5 + seed * 9.0, seed)) * 5.0) / 5.0 - 0.5) * 0.18;
+        float r = length(q) / rimR;
+        float open = aa(r - 1.0);
+        vec3 col = vec3(0.0);
+        for (int k = 0; k < 3; k++) {
+            float rk = length(q + vec2(float(k - 1) * 0.035, 0.0)) / rimR;
+            float tunnel = fract(0.35 / max(rk, 0.04) - t * 0.9);
+            float ringk = (1.0 - smoothstep(0.0, 0.12, abs(tunnel - 0.5) - 0.38)) * smoothstep(0.02, 0.5, rk);
+            col[k] = ringk * (0.25 + 0.75 * rk);
+        }
+        col *= mix(rgb, vec3(1.0), 0.3);
+        float noiseBlock = step(0.9, hash2(vec2(floor(q.x * 8.0), floor(q.y * 8.0) + tick)));
+        col += vec3(0.8, 0.2, 1.0) * noiseBlock * 0.4 * open;
+        float rimGlow = exp(-abs(r - 1.0) * 14.0);
+        col = mix(col, rgb * 1.2 + 0.1, rimGlow * 0.8);
+        rgb = col;
+        a = max(open * 0.96, rimGlow * 0.9) * vParam.x;
+    } else if (shape == 20) {
+        vec4 r = note(p, rgb, int(vParam.x + 0.5));
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 21) {
+        if (vParam.x > 0.5) {
+            // a radiant cross, the long arm down
+            float d = min(max(abs(p.x) - 0.11, abs(p.y + 0.1) - 0.78), max(abs(p.y - 0.25) - 0.11, abs(p.x) - 0.5));
+            a = aa(d) + halo(d, 6.0, p) * 0.6;
+            rgb = mix(rgb, vec3(1.0), aa(d + 0.05) * 0.5);
+        } else {
+            float ax = abs(p.x);
+            float ay = abs(p.y);
+            float ray = max(exp(-ax * 22.0) * exp(-ay * 2.4), exp(-ay * 22.0) * exp(-ax * 2.4));
+            float diag = max(exp(-abs(p.x - p.y) * 30.0), exp(-abs(p.x + p.y) * 30.0)) * exp(-length(p) * 4.0) * 0.5;
+            a = ray + diag + exp(-dot(p, p) * 18.0);
+            a *= 1.0 - smoothstep(0.85, 1.0, max(ax, ay));
+            rgb = mix(rgb, vec3(1.0), exp(-dot(p, p) * 30.0));
+        }
+    } else if (shape == 22) {
+        // smoke puff
+        float n = fbm(p * 1.4 + vec2(seed * 7.0, t * 0.12 + seed * 3.0));
+        float d = length(p) + (n - 0.5) * 0.7;
+        a = (1.0 - smoothstep(0.25, 0.95, d)) * 0.85;
+        rgb *= 0.75 + 0.5 * n;
+    } else if (shape == 23) {
+        vec4 r = maple(p, rgb, seed);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 24) {
+        vec4 r = oak(p, rgb, seed);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 25) {
+        vec4 r = birch(p, rgb, seed);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 26) {
+        vec4 r = petal(p, rgb, seed);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 27) {
+        vec4 r = blossom(p, rgb, seed);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 28) {
+        vec4 r = flake(p, rgb, seed);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 29) {
+        vec4 r = snowball(p, rgb, seed);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 30) {
+        vec4 r = footprint(p, rgb);
+        rgb = r.rgb;
+        a = r.a;
+    } else if (shape == 31) {
+        // liquid glass wave: a thick lens ring that bends the picture behind it through a real lens - chromatic
+        // split, a bright rim and a soft inner lens, so the wave reads as glass rather than a painted ring.
+        float r = length(p);
+        float ringR = vParam.x;
+        float th = max(vParam.y, 0.02);
+        float x = (r - ringR) / th;
+        float band = exp(-x * x * 2.0);
+        vec2 dir = r > 1e-3 ? p / r : vec2(0.0);
+        // the lens offset: strongest in the band, fading inside and outside
+        float bend = -x * band * vParam.z;
+        // a soft inner lens: everything inside the ring is bent towards the centre a little
+        float inner = smoothstep(ringR, ringR - th * 2.5, r) * (1.0 - band) * vParam.z * 0.5;
+        vec2 off = dir * (bend + inner);
+        if (uRefract == 1) {
+            vec3 sc;
+            sc.r = sceneAt(off * 1.15).r;
+            sc.g = sceneAt(off).g;
+            sc.b = sceneAt(off * 0.85).b;
+            rgb = sc + rgb * band * 0.18;
+            a = band * 0.95 * (1.0 - smoothstep(0.92, 1.0, r)) + inner * 0.5;
+        } else {
+            a = band * 0.25 * (1.0 - smoothstep(0.92, 1.0, r));
+        }
+    } else if (shape == 32) {
+        // five lines of a music staff, fading at the ends
+        float lines = 0.0;
+        for (int k = 0; k < 5; k++) {
+            float y = 0.1 + 0.2 * float(k);
+            lines = max(lines, exp(-pow((uv.y - y) / 0.03, 2.0)));
+        }
+        a = lines * smoothstep(0.0, 0.12, uv.x) * (1.0 - smoothstep(0.88, 1.0, uv.x));
+    } else if (shape == 33) {
+        // spirit: an orb hollowed inside, light gathering at its rim
+        float r = length(p);
+        float body = aa(r - 0.78);
+        float depth = smoothstep(0.0, 0.78, r);
+        vec3 inner = mix(rgb * 0.18, rgb * 1.15, pow(depth, 2.2));
+        float rim = exp(-pow((r - 0.72) * 9.0, 2.0));
+        vec3 col = inner + vec3(1.0) * rim * 0.45;
+        float glow = halo(r - 0.78, 5.0, p) * 0.55;
+        rgb = mix(rgb, col, body);
+        a = max(body * 0.95, glow);
+    } else if (shape == 34) {
+        // ghost: round head, a body ending in a wavy hem, dark eyes; brighter at the top
+        vec2 q = p;
+        float sway = sin(t * 3.0 + seed * 6.0);
+        q.x += sway * 0.06 * (0.4 - q.y);
+        float head = length(q - vec2(0.0, 0.2)) - 0.5;
+        float body = max(abs(q.x) - 0.5 + 0.08 * (q.y + 0.2), abs(q.y + 0.25) - 0.45);
+        float d = smin(head, body, 0.12);
+        float hem = q.y + 0.62 + 0.09 * sin(q.x * 11.0 + t * 7.0 + seed * 4.0);
+        d = max(d, -hem);
+        float eyes = min(sdEllipse(q - vec2(-0.18, 0.25), vec2(0.08, 0.13)), sdEllipse(q - vec2(0.18, 0.25), vec2(0.08, 0.13)));
+        float mouth = sdEllipse(q - vec2(0.0, 0.0), vec2(0.07, 0.06 + 0.03 * sway));
+        float body2 = aa(d);
+        float fadeDown = smoothstep(-0.8, 0.3, q.y);
+        vec3 col = mix(rgb, vec3(1.0), 0.25 + 0.4 * smoothstep(0.0, 0.7, q.y));
+        float holes = max(aa(eyes), aa(mouth));
+        col = mix(col, rgb * 0.12, holes);
+        rgb = col;
+        a = body2 * (0.55 + 0.4 * fadeDown) + halo(d, 6.0, p) * 0.5;
+    } else if (shape == 35) {
+        float flicker = 0.7 + 0.3 * sin(t * 13.0 + seed * 40.0) * sin(t * 7.3 + seed * 13.0);
+        float r = length(p);
+        a = (exp(-r * r * 9.0) + exp(-r * r * 40.0) * 0.8) * flicker;
+        rgb = mix(rgb, vec3(1.0, 0.95, 0.8), exp(-r * r * 40.0));
+    } else if (shape == 36) {
+        // droplet pointing up, a highlight and a darker rim
+        vec2 q = p;
+        float circle = length(q - vec2(0.0, -0.25)) - 0.52;
+        float cone = (abs(q.x) - (0.85 - q.y) * 0.42) * 0.85;
+        float d = smin(circle, max(cone, -q.y - 0.25), 0.15);
+        d = max(d, q.y - 0.85);
+        float inside = aa(d);
+        float rim = smoothstep(-0.25, 0.0, d);
+        float spot = exp(-dot2((q - vec2(-0.18, -0.12)) * vec2(6.0, 4.0)));
+        rgb = mix(rgb * 0.8, rgb * 1.25, rim) + vec3(1.0) * spot * 0.8;
+        a = inside * (0.55 + 0.45 * rim) + halo(d, 10.0, p) * 0.3;
+    } else if (shape == 37) {
+        // a falling raindrop: a thin motion-blurred trail that ends in a round bead bending the light behind it
+        float x = uv.x;
+        float y = p.y;
+        float w = mix(0.14, 0.9, smoothstep(0.5, 0.9, x)) * (1.0 - smoothstep(0.95, 1.0, x));
+        float d = abs(y) - w;
+        float body = 1.0 - smoothstep(-0.12, 0.06, d);
+        float trail = smoothstep(0.0, 0.6, x);
+        float ww = max(w, 0.05);
+        float z = sqrt(max(0.0, 1.0 - (y * y) / (ww * ww)));
+        vec3 back = uRefract == 1 ? sceneAt(vec2(-y / ww * 7.0, (z - 1.0) * 9.0)) : rgb * 0.45;
+        float spec = exp(-dot2(vec2((y + 0.4 * ww) / max(0.04, ww * 0.25), (x - 0.82) * 9.0)));
+        // the scene bent through the drop, brightened a touch (water catches the sky light), plus its glint
+        rgb = back * mix(vec3(0.92, 0.96, 1.0), rgb, 0.3) * (1.0 + 0.45 * (1.0 - z)) + rgb * 0.12
+                + vec3(1.0) * spec * 0.8;
+        a = body * trail * (uRefract == 1 ? 0.95 : 0.5);
+    } else if (shape == 38) {
+        // snow drift mesh: shading baked in the colour, light from the world, a few glints
+        float light = max(vParam.x * uDaylight, vParam.y) * 0.84 + 0.16;
+        vec2 g = floor(uv * 22.0);
+        float glint = step(0.994, hash2(g)) * pow(0.5 + 0.5 * sin(t * 2.5 + hash2(g + 2.0) * 50.0), 6.0);
+        rgb = rgb * light + vec3(0.6, 0.7, 0.8) * glint * light;
+    } else if (shape == 40) {
+        // a pool of light with slow soft rays
+        float r = length(p);
+        float rays = 0.8 + 0.2 * sin(atan(p.y, p.x) * 7.0 + t * 0.7 + seed * 6.0) * sin(atan(p.y, p.x) * 3.0 - t * 0.4);
+        a = exp(-r * r * 3.2) * rays * (1.0 - smoothstep(0.7, 1.0, r)) + exp(-r * r * 22.0) * 0.4;
+    } else if (shape == 44) {
+        // a glowing plus/cross: two soft bars crossing, a hot core at the intersection, a soft halo
+        vec2 q = p;
+        float hw = 0.13;
+        float barX = 1.0 - smoothstep(0.0, hw, abs(q.y));
+        float barY = 1.0 - smoothstep(0.0, hw, abs(q.x));
+        float body = max(barX, barY);
+        float core = exp(-dot2(q) * 14.0);
+        float rim = smoothstep(0.92, 1.0, max(abs(q.x), abs(q.y)));
+        vec3 col = rgb * (0.55 + 0.45 * body) + vec3(1.0) * core * 0.8;
+        col += vec3(1.0) * body * rim * 0.3;
+        a = body * vParam.x + core * 0.5;
+        rgb = col;
+    } else if (shape == 50) {
+        // glossy little sphere
+        float r = length(p);
+        float body = aa(r - 0.62);
+        float z = sqrt(max(0.0, 1.0 - r * r / 0.384));
+        vec3 n = normalize(vec3(p / 0.62, z));
+        float diff = max(dot(n, normalize(vec3(-0.4, 0.6, 0.7))), 0.0);
+        float spec = pow(max(dot(reflect(-normalize(vec3(-0.4, 0.6, 0.7)), n), vec3(0.0, 0.0, 1.0)), 0.0), 18.0);
+        vec3 col = rgb * (0.35 + 0.75 * diff) + vec3(1.0) * spec * 0.8;
+        rgb = mix(rgb, col, body);
+        a = max(body, halo(r - 0.62, 6.0, p) * 0.6);
+    }
+    a = clamp(a, 0.0, 1.0) * vColor.a;
+    if (a < 0.002) {
+        discard;
+    }
+    fragColor = vec4(rgb, a);
+}

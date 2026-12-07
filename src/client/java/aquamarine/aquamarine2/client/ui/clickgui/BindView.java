@@ -46,7 +46,7 @@ final class BindView extends SettingView {
         float hv = hover.update(dt, Widgets.inside(mx, my, pillX, py, pw, PILL_H) ? 1f : 0f);
         float ls = listen.update(dt, listening ? 1f : 0f);
 
-        c.text(Fonts.TEXT, bind.name(), x, y + H * 0.5f, Widgets.LABEL, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT, bind.label(), x, y + H * 0.5f, Widgets.LABEL, Theme.TEXT_DIM);
         int idle = Colors.lerp(Theme.SURFACE_HOVER, Theme.SURFACE_ACTIVE, hv);
         c.rect(pillX, py, pw, PILL_H, PILL_H * 0.5f, Colors.lerp(idle, Colors.withAlpha(Theme.accent, 0x2C), ls));
         int fg = Colors.lerp(bind.isBound() ? Theme.TEXT : Theme.TEXT_FAINT, Theme.accent, ls);

@@ -1,12 +1,14 @@
 package aquamarine.aquamarine2.client.module.setting;
 
-import java.util.Locale;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 public final class NumberSetting extends Setting<Double> {
     private final double min;
     private final double max;
     private final double step;
-    private final String suffix;
+    private final int decimals;
+    private String suffix;
 
     public NumberSetting(String name, double defaultValue, double min, double max, double step) {
         this(name, defaultValue, min, max, step, "");
@@ -18,12 +20,24 @@ public final class NumberSetting extends Setting<Double> {
         this.max = max;
         this.step = step;
         this.suffix = suffix;
+        this.decimals = Math.max(0, BigDecimal.valueOf(step).stripTrailingZeros().scale());
     }
 
     @Override
-    public void set(Double v) {
-        double snapped = Math.round((v - min) / step) * step + min;
-        super.set(Math.max(min, Math.min(max, snapped)));
+    protected Double sanitize(Double v) {
+        if (v == null || v.isNaN()) {
+            return defaultValue();
+        }
+        double clamped = Math.max(min, Math.min(max, v));
+        double snapped = min + Math.round((clamped - min) / step) * step;
+        snapped = Math.max(min, Math.min(max, snapped));
+        return BigDecimal.valueOf(snapped).setScale(Math.min(6, decimals), RoundingMode.HALF_UP).doubleValue();
+    }
+
+    /** Sets the unit drawn after the value. */
+    public NumberSetting suffix(String suffix) {
+        this.suffix = suffix;
+        return this;
     }
 
     public double min() {
@@ -31,6 +45,14 @@ public final class NumberSetting extends Setting<Double> {
     }
 
     public double max() {
+        return max;
+    }
+
+    public double getMin() {
+        return min;
+    }
+
+    public double getMax() {
         return max;
     }
 
@@ -42,20 +64,25 @@ public final class NumberSetting extends Setting<Double> {
         return suffix;
     }
 
+    public float getFloat() {
+        return value.floatValue();
+    }
+
+    public int getInt() {
+        return (int) Math.round(value);
+    }
+
     public float progress() {
-        return (float) ((value - min) / (max - min));
+        return max == min ? 0f : (float) ((value - min) / (max - min));
     }
 
     public int decimals() {
-        if (step >= 1.0) {
-            return 0;
-        }
-        String s = String.valueOf(step);
-        int dot = s.indexOf('.');
-        return dot < 0 ? 0 : Math.min(3, s.length() - dot - 1);
+        return Math.min(3, decimals);
     }
 
     public String format() {
-        return String.format(Locale.ROOT, "%." + decimals() + "f", value);
+        return decimals() == 0
+                ? Long.toString(Math.round(value))
+                : BigDecimal.valueOf(value).setScale(decimals(), RoundingMode.HALF_UP).toPlainString();
     }
 }

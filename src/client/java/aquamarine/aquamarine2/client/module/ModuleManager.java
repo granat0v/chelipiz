@@ -74,8 +74,22 @@ public final class ModuleManager {
         }
     }
 
+    /** Called for key releases while no screen is open (the Zoom key). */
+    public static void onKeyRelease(int key) {
+        for (Module module : MODULES) {
+            if (module.isEnabled()) {
+                module.onKeyReleased(key);
+            }
+        }
+    }
+
     /** Called for key presses while no screen is open. */
     public static void onKey(int key) {
+        for (Module module : MODULES) {
+            if (module.isEnabled()) {
+                module.onKeyPressed(key);
+            }
+        }
         for (Module module : MODULES) {
             if (module.bind().key() != key) {
                 continue;
@@ -154,6 +168,8 @@ public final class ModuleManager {
                 s.set(set);
             } else if (setting instanceof ColorSetting s) {
                 s.set((int) Long.parseLong(value.getAsString(), 16));
+            } else if (setting instanceof aquamarine.aquamarine2.client.module.setting.StringSetting s) {
+                s.set(value.getAsString());
             }
         } catch (RuntimeException e) {
             LOG.warn("Ignoring bad value for {}", setting.name());
@@ -179,7 +195,7 @@ public final class ModuleManager {
         JsonObject root = new JsonObject();
         for (Module module : MODULES) {
             JsonObject o = new JsonObject();
-            o.addProperty("enabled", module.isEnabled());
+            o.addProperty("enabled", module.isEnabled() && !module.isMomentary());
             o.addProperty("bind", module.bind().key());
             JsonObject settings = new JsonObject();
             for (Setting<?> setting : module.settings()) {
@@ -205,6 +221,8 @@ public final class ModuleManager {
             settings.add(s.name(), array);
         } else if (setting instanceof ColorSetting s) {
             settings.addProperty(s.name(), String.format("%08X", s.argb()));
+        } else if (setting instanceof aquamarine.aquamarine2.client.module.setting.StringSetting s) {
+            settings.addProperty(s.name(), s.get());
         }
     }
 }

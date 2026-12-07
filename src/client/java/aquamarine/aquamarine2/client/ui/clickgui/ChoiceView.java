@@ -66,7 +66,7 @@ final class ChoiceView extends SettingView {
         float cx = 0f;
         float cy = 0f;
         for (int i = 0; i < options.size(); i++) {
-            float cw = Fonts.TEXT.width(options.get(i), Widgets.SMALL) + PAD * 2f;
+            float cw = Fonts.TEXT.width(ModeSetting.label(options.get(i)), Widgets.SMALL) + PAD * 2f;
             if (cx > 0f && cx + cw > width) {
                 cx = 0f;
                 cy += CHIP_H + GAP;
@@ -88,7 +88,7 @@ final class ChoiceView extends SettingView {
     @Override
     void render(Canvas c, float mx, float my, float dt) {
         layout(w);
-        c.text(Fonts.TEXT, setting.name(), x, y + 7f, Widgets.LABEL, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT, setting.label(), x, y + 7f, Widgets.LABEL, Theme.TEXT_DIM);
         for (int i = 0; i < options.size(); i++) {
             float bx = x + chipX[i];
             float by = y + LABEL_H + chipY[i];
@@ -105,7 +105,7 @@ final class ChoiceView extends SettingView {
                 fg = Colors.lerp(Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, h), Theme.accent, s);
             }
             c.rect(bx, by, chipW[i], CHIP_H, CHIP_H * 0.5f, bg);
-            c.textCentered(Fonts.TEXT, options.get(i), bx + chipW[i] * 0.5f, by + CHIP_H * 0.5f, Widgets.SMALL, fg);
+            c.textCentered(Fonts.TEXT, ModeSetting.label(options.get(i)), bx + chipW[i] * 0.5f, by + CHIP_H * 0.5f, Widgets.SMALL, fg);
         }
     }
 

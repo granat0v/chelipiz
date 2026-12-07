@@ -9,12 +9,15 @@ import java.util.Collections;
 import java.util.List;
 
 public abstract class Module {
+    protected static final net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
     private final String name;
     private final String description;
     private final Category category;
     private final List<Setting<?>> settings = new ArrayList<>();
     private final BindSetting bind;
     private boolean enabled;
+    /** Listed in the HUD module list (FreeLook and Zoom are not: their keys are momentary). */
+    private boolean drawn = true;
 
     protected Module(String name, String description, Category category) {
         this(name, description, category, -1);
@@ -42,6 +45,67 @@ public abstract class Module {
 
     public String name() {
         return name;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    /** The description as drawn (translated when the table has it). */
+    public String displayDescription() {
+        return aquamarine.aquamarine2.client.i18n.Lang.t(description);
+    }
+
+    public BindSetting getBind() {
+        return bind;
+    }
+
+    public List<Setting<?>> getSettings() {
+        return settings();
+    }
+
+    public boolean isDrawn() {
+        return drawn;
+    }
+
+    public void setDrawn(boolean value) {
+        drawn = value;
+    }
+
+    /** Initial state before the config is loaded; does not fire callbacks. */
+    protected void enabledByDefault() {
+        enabled = true;
+    }
+
+    /** Any key pressed in game (no screen open) while the module is enabled; for modules with extra binds. */
+    public void onKeyPressed(int key) {
+    }
+
+    /** Any key released in game while the module is enabled. */
+    public void onKeyReleased(int key) {
+    }
+
+    /** Momentary modules are on only while used: no notification and no saved on/off state. */
+    public boolean isMomentary() {
+        return false;
+    }
+
+    /** False for modules whose keys live in their settings (Zoom, FreeLook): the KeyBinds HUD skips them. */
+    public boolean listedInKeyBinds() {
+        return !isMomentary();
+    }
+
+    /** Text next to the name in the module list, or null for the default (the first mode). */
+    public String getSuffix() {
+        return null;
     }
 
     public String description() {
@@ -84,6 +148,10 @@ public abstract class Module {
 
     /** Short state shown next to the name in the module list, usually the mode. */
     public String suffix() {
+        String own = getSuffix();
+        if (own != null) {
+            return own;
+        }
         for (Setting<?> setting : settings) {
             if (setting instanceof aquamarine.aquamarine2.client.module.setting.ModeSetting mode) {
                 return mode.get();

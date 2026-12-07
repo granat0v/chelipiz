@@ -9,6 +9,10 @@ public final class BoolSetting extends Setting<Boolean> {
         return value;
     }
 
+    public boolean isEnabled() {
+        return value;
+    }
+
     public void toggle() {
         set(!value);
     }

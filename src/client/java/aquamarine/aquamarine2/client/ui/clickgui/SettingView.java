@@ -45,6 +45,12 @@ abstract class SettingView {
         if (setting instanceof BindSetting s) {
             return new BindView(s);
         }
+        if (setting instanceof aquamarine.aquamarine2.client.module.setting.ActionSetting s) {
+            return new ActionView(s);
+        }
+        if (setting instanceof aquamarine.aquamarine2.client.module.setting.StringSetting s) {
+            return new StringView(s);
+        }
         throw new IllegalArgumentException("No view for " + setting.getClass().getSimpleName());
     }
 
@@ -64,6 +70,15 @@ abstract class SettingView {
     }
 
     boolean keyPressed(int key) {
+        return false;
+    }
+
+    boolean charTyped(String text) {
+        return false;
+    }
+
+    /** True while this view takes every key press (binding a key, typing text). */
+    boolean capturesKeys() {
         return false;
     }
 

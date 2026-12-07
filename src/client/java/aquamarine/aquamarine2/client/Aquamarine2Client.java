@@ -10,10 +10,13 @@ public class Aquamarine2Client implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // the interface is Russian: settings of the ported effects carry English keys translated from lang/ru.json
+        aquamarine.aquamarine2.client.i18n.Lang.set(aquamarine.aquamarine2.client.i18n.Lang.Language.RU);
         ModuleManager.init();
         HudManager.load();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null) {
+                aquamarine.aquamarine2.client.render.fx.FxEvents.tick();
                 ModuleManager.tick();
             }
             HudManager.tick(client);
