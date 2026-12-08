@@ -41,12 +41,12 @@ public final class CameraController {
 
     /** Camera yaw: the free-look camera or vanilla. */
     public static float yaw(Entity entity, float vanilla) {
-        return FreeLook.overrides() && entity == mc.player ? FreeLook.yaw() : vanilla;
+        return FreeLook.overrides() && entity == mc.player ? FreeLook.yaw(vanilla) : vanilla;
     }
 
     /** Camera pitch, see {@link #yaw}. */
     public static float pitch(Entity entity, float vanilla) {
-        return FreeLook.overrides() && entity == mc.player ? FreeLook.pitch() : vanilla;
+        return FreeLook.overrides() && entity == mc.player ? FreeLook.pitch(vanilla) : vanilla;
     }
 
     /** Field of view after the zoom. */

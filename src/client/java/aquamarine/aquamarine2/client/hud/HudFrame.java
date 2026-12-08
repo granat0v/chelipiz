@@ -43,7 +43,7 @@ public final class HudFrame {
     }
 
     public void panel(Canvas c, Shape shape, boolean outline) {
-        c.shadow(shape, 18f, Colors.alpha(Theme.SHADOW, 0.7f), true);
+        c.shadow(shape, 12f, Colors.alpha(Theme.SHADOW, 0.5f), true);
         surface(c, shape);
         if (outline) {
             c.stroke(shape, 1f, Theme.HAIRLINE);

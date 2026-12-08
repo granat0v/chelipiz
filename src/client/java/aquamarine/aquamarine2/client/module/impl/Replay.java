@@ -77,7 +77,13 @@ public final class Replay extends Module {
                 s.displayName = e == mc.player ? null : s.displayName;
                 s.outlineColor = 0;
                 s.leashDatas = null;
-                actors.add(new ReplayClip.Actor(e.getId(), s, e.getX(), e.getY(), e.getZ(), e == mc.player));
+                ReplayClip.Pose pose = null;
+                if (e instanceof net.minecraft.entity.LivingEntity l) {
+                    pose = new ReplayClip.Pose(l.bodyYaw, l.headYaw, l.getPitch(), Math.max(l.hurtTime,
+                            l.deathTime > 0 ? 10 : 0), l.getHandSwingProgress(1f),
+                            l.limbAnimator.getAnimationProgress(1f), l.limbAnimator.getAmplitude(1f));
+                }
+                actors.add(new ReplayClip.Actor(e.getId(), s, e.getX(), e.getY(), e.getZ(), e == mc.player, pose));
                 if (actors.size() >= 40) {
                     break;
                 }

@@ -44,6 +44,9 @@ public final class EffectsElement extends HudElement {
     private final NumberSetting warnAt = add(new NumberSetting("Предупреждать за", 10, 3, 30, 1, " с"));
     private final BoolSetting bar = add(new BoolSetting("Полоска времени", false));
     private final BoolSetting harmful = add(new BoolSetting("Негативные малиновым", true));
+    private final BoolSetting hidden = add(new BoolSetting("Скрытые эффекты", true)
+            .describe("Эффекты, у которых сервер спрятал значок (так делают многие PvP-серверы). Игра их не "
+                    + "показывает, но они действуют"));
     /** Crimson for harmful effects: deep enough to read as a warning, soft enough not to shout. */
     private static final int CRIMSON = 0xFFE5486A;
 
@@ -76,7 +79,7 @@ public final class EffectsElement extends HudElement {
         rows.clear();
         if (frame.player != null) {
             for (StatusEffectInstance effect : frame.player.getStatusEffects()) {
-                if (!effect.shouldShowIcon()) {
+                if (!effect.shouldShowIcon() && !hidden.enabled()) {
                     continue;
                 }
                 RegistryEntry<StatusEffect> type = effect.getEffectType();

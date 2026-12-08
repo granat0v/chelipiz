@@ -31,6 +31,11 @@ public final class ReplayRenderer {
     private ReplayRenderer() {
     }
 
+    private static float swingOf(LivingEntityRenderState l) {
+        return l instanceof net.minecraft.client.render.entity.state.ArmedEntityRenderState arm
+                ? arm.handSwingProgress : 0f;
+    }
+
     public static boolean active() {
         return ReplayScreen.current() != null;
     }
@@ -75,17 +80,34 @@ public final class ReplayRenderer {
                 s.z = z;
                 s.outlineColor = 0;
                 s.shadowPieces.clear();
-                if (s instanceof LivingEntityRenderState l && to.state() instanceof LivingEntityRenderState m && m != l) {
+                if (s instanceof LivingEntityRenderState l && actor.pose() != null) {
+                    ReplayClip.Pose p0 = actor.pose();
+                    ReplayClip.Pose p1 = to.pose() != null ? to.pose() : p0;
                     saved.add(new float[]{l.bodyYaw, l.relativeHeadYaw, l.pitch, l.limbSwingAnimationProgress,
-                            l.limbSwingAmplitude, l.age});
+                            l.limbSwingAmplitude, l.age, l.hurt ? 1f : 0f, swingOf(l)});
                     touched.add(l);
-                    l.bodyYaw = l.bodyYaw + MathHelper.wrapDegrees(m.bodyYaw - l.bodyYaw) * a;
-                    l.relativeHeadYaw = l.relativeHeadYaw + MathHelper.wrapDegrees(m.relativeHeadYaw - l.relativeHeadYaw) * a;
-                    l.pitch = MathHelper.lerp(a, l.pitch, m.pitch);
-                    l.limbSwingAnimationProgress = MathHelper.lerp(a, l.limbSwingAnimationProgress,
-                            m.limbSwingAnimationProgress);
-                    l.limbSwingAmplitude = MathHelper.lerp(a, l.limbSwingAmplitude, m.limbSwingAmplitude);
-                    l.age = MathHelper.lerp(a, l.age, m.age);
+                    float body = p0.bodyYaw() + MathHelper.wrapDegrees(p1.bodyYaw() - p0.bodyYaw()) * a;
+                    float head = p0.headYaw() + MathHelper.wrapDegrees(p1.headYaw() - p0.headYaw()) * a;
+                    l.bodyYaw = body;
+                    l.relativeHeadYaw = MathHelper.wrapDegrees(head - body);
+                    l.pitch = MathHelper.lerp(a, p0.pitch(), p1.pitch());
+                    if (l.flipUpsideDown) {
+                        l.pitch = -l.pitch;
+                        l.relativeHeadYaw = -l.relativeHeadYaw;
+                    }
+                    l.limbSwingAnimationProgress = MathHelper.lerp(a, p0.limb(), p1.limb());
+                    l.limbSwingAmplitude = MathHelper.lerp(a, p0.limbAmp(), p1.limbAmp());
+                    if (to.state() instanceof LivingEntityRenderState m && m != l) {
+                        l.age = MathHelper.lerp(a, l.age, m.age);
+                    }
+                    // the red hit flash: on for the hurt ticks, exactly like in the game
+                    l.hurt = p0.hurtTime() > 0;
+                    if (l instanceof net.minecraft.client.render.entity.state.ArmedEntityRenderState arm) {
+                        float s0 = p0.swing();
+                        float s1 = p1.swing() < s0 ? 1f : p1.swing(); // the swing ended between the two ticks
+                        arm.handSwingProgress = Math.min(1f, MathHelper.lerp(a, s0, s1)) >= 1f && p1.swing() < s0
+                                ? 0f : MathHelper.lerp(a, s0, s1);
+                    }
                 }
                 manager.render(s, state.cameraRenderState, x - camera.x, y - camera.y, z - camera.z, matrices, queue);
             }
@@ -104,6 +126,10 @@ public final class ReplayRenderer {
                 l.limbSwingAnimationProgress = v[3];
                 l.limbSwingAmplitude = v[4];
                 l.age = v[5];
+                l.hurt = v[6] > 0.5f;
+                if (l instanceof net.minecraft.client.render.entity.state.ArmedEntityRenderState arm) {
+                    arm.handSwingProgress = v[7];
+                }
             }
         }
     }

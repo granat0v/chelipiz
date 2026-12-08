@@ -85,6 +85,7 @@ public final class ModuleManager {
 
     /** Called for key presses while no screen is open. */
     public static void onKey(int key) {
+        aquamarine.aquamarine2.client.module.impl.Sounds.userInput();
         for (Module module : MODULES) {
             if (module.isEnabled()) {
                 module.onKeyPressed(key);

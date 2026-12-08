@@ -1862,5 +1862,17 @@
   "Watch key": "Клавиша просмотра",
   "Where friends get the friend colour": "Где друзья окрашиваются в цвет друга",
   "Which actions make a sound": "Какие действия звучат",
-  "Whose": "Чьи"
+  "Whose": "Чьи",
+  "Extras": "Дополнительно",
+  "Beam far away": "Луч издалека",
+  "Particles amount": "Количество частиц",
+  "Label": "Подпись",
+  "Aura": "Аура",
+  "Beacon": "Маяк",
+  "Comet": "Комета",
+  "Helix": "Спираль",
+  "Stardust": "Звёздная пыль",
+  "How many sparks the trail sheds": "Сколько искр оставляет след",
+  "Aura: a soft glow with motes rising around the item. Beacon: a pillar of light seen from afar. Orbit: little comets circling it. Halo: a ring on the ground throwing sparks up": "Аура: мягкое свечение и поднимающиеся вокруг предмета искры. Маяк: столб света, видный издалека. Орбита: маленькие кометы кружат вокруг. Ореол: кольцо на земле, из которого вылетают искры",
+  "Beam far away: past 24 blocks every mode turns into a thin pillar, so items stay findable": "Луч издалека: дальше 24 блоков любой режим превращается в тонкий столб, чтобы предмет было видно"
 }

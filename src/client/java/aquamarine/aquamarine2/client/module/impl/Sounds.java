@@ -49,12 +49,31 @@ public final class Sounds extends Module {
         Module.watchToggles(this::onToggle);
     }
 
+    private static long lastInput;
+    private static long lastNotify;
+
+    /** Called on real input (clicks, keys, wheel, binds): only changes right after it make a sound. */
+    public static void userInput() {
+        lastInput = System.currentTimeMillis();
+    }
+
+    /** True while the user is acting: a mouse button held, or input within the last moment. */
+    private static boolean userActive() {
+        if (System.currentTimeMillis() - lastInput < 350L) {
+            return true;
+        }
+        long w = mc.getWindow().getHandle();
+        return org.lwjgl.glfw.GLFW.glfwGetMouseButton(w, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+                || org.lwjgl.glfw.GLFW.glfwGetMouseButton(w, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+    }
+
     private static boolean inMenu() {
         return mc.currentScreen instanceof ClickGuiScreen || mc.currentScreen instanceof ChatScreen;
     }
 
     private void onSetting(Setting<?> setting, Object before, Object after) {
-        if (!isEnabled() || !inMenu() || setting == preview) {
+        if (!isEnabled() || !inMenu() || setting == preview || !userActive()
+                || java.util.Objects.equals(before, after)) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -83,7 +102,7 @@ public final class Sounds extends Module {
     }
 
     private void onToggle(Module module, boolean on) {
-        if (!isEnabled() || !events.has("Modules") || mc.player == null && !inMenu()) {
+        if (!isEnabled() || !events.has("Modules") || mc.player == null && !inMenu() || !userActive()) {
             return;
         }
         if (module == this && !on) {
@@ -118,7 +137,10 @@ public final class Sounds extends Module {
     /** An island notification or warning. */
     public static void notification() {
         Sounds s = instance;
-        if (s != null && s.isEnabled() && s.events.has("Notifications") && mc.player != null) {
+        long now = System.currentTimeMillis();
+        if (s != null && s.isEnabled() && s.events.has("Notifications") && mc.player != null
+                && now - lastNotify > 1200L) {
+            lastNotify = now;
             s.play(Sfx.NOTIFY, 0.8f, false);
         }
     }

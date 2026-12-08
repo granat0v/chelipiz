@@ -8,14 +8,9 @@ import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 
 /**
- * Header of a HUD block: the icon on a small glowing tile and the title, nothing else (no counters).
- * The tile is a soft accent gradient with a faint rim and glow; the title carries a quiet gradient
- * from the text color into the accent. Inside a whole panel the header sits on a faint drifting
- * haze and ends in a hairline that fades out toward both sides; as a piece of its own (semi-split
- * and split views) it is larger and gets an accent wash from the icon side.
- * <p>
- * Every time the block appears the tile fades and settles in, the title slides in from the icon and
- * the hairline opens from the middle. Nothing bounces.
+ * Header of a HUD block: a plain accent icon and a solid title, nothing else - no tile, glow, gradient text or
+ * haze. Inside a whole panel it ends in a hairline; as a piece of its own (semi-split and split views) it is
+ * larger. When the block appears the icon and title fade in; nothing bounces.
  */
 public final class HudHeader {
     /** Height inside a whole panel. */
@@ -55,80 +50,46 @@ public final class HudHeader {
         return Fonts.TEXT_BOLD.width(title, TITLE * k);
     }
 
-    /** The accent tile with the icon, centered at (cx, cy). */
-    public void tile(Canvas c, int icon, float cx, float cy, float k) {
-        float e = Easing.outCubic(Easing.clamp01(time / 0.35f));
-        if (e <= 0.01f) {
-            return;
-        }
-        float s = TILE * k * (0.9f + 0.1f * e);
-        float r = 4.2f * k;
-        Shape box = Shape.rect(cx - s * 0.5f, cy - s * 0.5f, s, s, r);
-        c.pushAlpha(e);
-        c.shadow(box, 6f * k, Colors.alpha(Theme.accent, 0.22f), false);
-        c.gradientV(box, Colors.alpha(Theme.accent, 0.3f), Colors.alpha(Theme.ACCENT_2, 0.1f));
-        c.stroke(box, 1f, Colors.alpha(Theme.accent, 0.2f));
-        c.icon(icon, cx, cy, 8.5f * k, Theme.accent);
-        c.popAlpha();
-    }
-
-    /** The title starting at {@code x}; it slides in from the tile side ({@code fromRight} for mirrored blocks). */
-    public void title(Canvas c, String title, float x, float cy, float k, boolean fromRight) {
-        float e = Easing.outCubic(Easing.clamp01((time - 0.06f) / 0.45f));
-        if (e <= 0.01f) {
-            return;
-        }
-        float size = TITLE * k;
-        float tw = Fonts.TEXT_BOLD.width(title, size);
-        float shift = (1f - e) * 4f * (fromRight ? 1f : -1f);
-        float tx = x + shift;
-        c.pushAlpha(e);
-        int end = Colors.lerp(Theme.TEXT, Theme.accent, 0.4f);
-        if (fromRight) {
-            c.beginGradient(tx + tw, cy, tx, cy, end);
-        } else {
-            c.beginGradient(tx, cy, tx + tw, cy, end);
-        }
-        c.text(Fonts.TEXT_BOLD, title, tx, cy, size, Theme.TEXT);
-        c.endGradient();
-        c.popAlpha();
-    }
-
     /**
-     * Haze behind the header in a whole panel: the two accent colors drift into each other at a low
-     * strength, so the header reads as tinted glass rather than a colored bar.
+     * The icon, centered at (cx, cy): plain, in the accent, no tile, glow or rim. It settles in with a short fade
+     * when the block appears.
      */
+    public void tile(Canvas c, int icon, float cx, float cy, float k) {
+        float e = Easing.outCubic(Easing.clamp01(time / 0.3f));
+        if (e <= 0.01f) {
+            return;
+        }
+        c.pushAlpha(e);
+        c.icon(icon, cx, cy, 9.5f * k, Colors.alpha(Theme.accent, 0.9f));
+        c.popAlpha();
+    }
+
+    /** The title starting at {@code x}: one solid colour, fading in with a small slide from the icon side. */
+    public void title(Canvas c, String title, float x, float cy, float k, boolean fromRight) {
+        float e = Easing.outCubic(Easing.clamp01((time - 0.04f) / 0.35f));
+        if (e <= 0.01f) {
+            return;
+        }
+        float shift = (1f - e) * 3f * (fromRight ? 1f : -1f);
+        c.pushAlpha(e);
+        c.text(Fonts.TEXT_BOLD, title, x + shift, cy, TITLE * k, Theme.TEXT);
+        c.popAlpha();
+    }
+
+    /** Nothing behind the header in a whole panel: the panel itself is the surface. */
     public void haze(Canvas c, Shape shape) {
-        float e = Easing.clamp01(time / 0.4f);
-        if (e > 0.01f) {
-            c.haze(shape, Colors.alpha(Theme.accent, 0.09f * e), Theme.ACCENT_2, time * 0.8f + 3f);
-        }
     }
 
-    /** Accent wash over a header piece, strongest on the icon side and gone at the other end. */
+    /** Header pieces carry no colour wash; they are plain surfaces like the rows. */
     public void wash(Canvas c, Shape shape, boolean fromRight) {
-        float e = Easing.clamp01(time / 0.4f);
-        if (e <= 0.01f) {
-            return;
-        }
-        int strong = Colors.alpha(Theme.accent, 0.13f * e);
-        int none = Colors.alpha(Theme.ACCENT_2, 0f);
-        if (fromRight) {
-            c.gradientH(shape, none, strong);
-        } else {
-            c.gradientH(shape, strong, none);
-        }
     }
 
-    /** Hairline under the header in a whole panel: opens from the middle and fades out toward both ends. */
+    /** A plain hairline under the header in a whole panel, inset like the rows. */
     public void divider(Canvas c, float x, float y, float w) {
-        float e = Easing.outCubic(Easing.clamp01((time - 0.1f) / 0.6f));
+        float e = Easing.clamp01((time - 0.05f) / 0.3f);
         if (e <= 0.01f) {
             return;
         }
-        float ww = w * e;
-        float cx = x + w * 0.5f;
-        c.fadeLine(Shape.rect(cx - ww * 0.5f, y - 2f, ww, 4f, 2f), Colors.alpha(Theme.accent, 0.07f));
-        c.fadeLine(Shape.rect(cx - ww * 0.5f, y - 0.5f, ww, 1f), Colors.alpha(Theme.accent, 0.5f));
+        c.rect(x, y - 0.5f, w, 1f, 0f, Colors.alpha(Theme.HAIRLINE, e));
     }
 }

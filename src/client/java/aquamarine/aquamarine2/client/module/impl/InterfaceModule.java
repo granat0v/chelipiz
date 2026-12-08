@@ -24,8 +24,9 @@ public final class InterfaceModule extends Module {
             .visibleWhen(this::anyGlass));
 
     public final aquamarine.aquamarine2.client.module.setting.BoolSetting coverAccent = add(
-            new aquamarine.aquamarine2.client.module.setting.BoolSetting("Акцент из обложки", true)
-                    .describe("Пока играет трек, акцент плавно перетекает в цвета его обложки"));
+            new aquamarine.aquamarine2.client.module.setting.BoolSetting("Акцент по обложке трека", false)
+                    .describe("Пока играет музыка, акцент темы берёт цвета обложки трека. Выключено — тема не "
+                            + "меняется сама"));
     public final NumberSetting coverStrength = add(new NumberSetting("Сила акцента обложки", 85, 10, 100, 5, "%")
             .visibleWhen(coverAccent::enabled));
     public final aquamarine.aquamarine2.client.module.setting.BoolSetting coverOnlyPlaying = add(

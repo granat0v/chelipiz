@@ -31,10 +31,16 @@ import java.util.Set;
 public final class Drops extends VisualModule {
     private final ModeSetting minimum = add(new ModeSetting("From", "Rare", "Rare", "Epic", "Legendary")
             .describe("The least valuable tier that is highlighted"));
-    private final MultiSetting styles = add(new MultiSetting("Style", List.of("Glow", "Pillar", "Ring", "Name"),
-            "Glow", "Pillar", "Name"));
-    private final NumberSetting pillar = add(new NumberSetting("Pillar height", 6, 2, 24, 1).suffix(" bl")
-            .visibleWhen(() -> styles.has("Pillar")));
+    private final ModeSetting mode = add(new ModeSetting("Effect", "Aura", "Aura", "Beacon", "Orbit", "Halo")
+            .describe("Aura: a soft glow with motes rising around the item. Beacon: a pillar of light seen from "
+                    + "afar. Orbit: little comets circling it. Halo: a ring on the ground throwing sparks up"));
+    private final MultiSetting extras = add(new MultiSetting("Extras", List.of("Label", "Particles", "Beam far away"),
+            "Label", "Particles", "Beam far away")
+            .describe("Beam far away: past 24 blocks every mode turns into a thin pillar, so items stay findable"));
+    private final NumberSetting pillar = add(new NumberSetting("Pillar height", 7, 2, 24, 1).suffix(" bl")
+            .visibleWhen(() -> mode.is("Beacon") || extras.has("Beam far away")));
+    private final NumberSetting density = add(new NumberSetting("Particles amount", 60, 10, 100, 5).suffix("%")
+            .visibleWhen(() -> extras.has("Particles")));
     private final NumberSetting range = add(new NumberSetting("Range", 64, 16, 160, 8).suffix(" bl"));
     private final NumberSetting opacity = add(new NumberSetting("Opacity", 85, 20, 100, 5).suffix("%"));
 
@@ -87,7 +93,7 @@ public final class Drops extends VisualModule {
 
     @Override
     public String getSuffix() {
-        return minimum.get();
+        return mode.get();
     }
 
     @Override
@@ -107,45 +113,138 @@ public final class Drops extends VisualModule {
         }
         float a = opacity.getFloat() / 100f;
         float t = WorldFx.time();
-        WorldFx.glow(0.8f);
+        boolean motes = extras.has("Particles");
+        float amount = density.getFloat() / 100f;
         for (Drop d : drops) {
             ItemEntity e = d.entity;
             double x = ix(e, tickDelta);
             double y = iy(e, tickDelta);
             double z = iz(e, tickDelta);
             int c = COLOURS[d.tier];
-            float pulse = 0.85f + 0.15f * (float) Math.sin(t * 2.4f + e.getId());
+            int light = ColorUtil.lerp(c, 0xFFFFFFFF, 0.45f);
+            float seed = (e.getId() * 0.618034f) % 1f;
             double dist = WorldFx.distance(x, y, z);
-            // nearby items glow, far ones are mostly the pillar
-            float near = (float) Math.max(0.0, Math.min(1.0, 1.0 - (dist - 8.0) / 40.0));
-            if (styles.has("Glow")) {
-                float size = 0.9f + 0.25f * d.tier;
-                WorldFx.billboard(true, WorldFx.GLOW, x, y + 0.3, z, size, 0f, alpha(c, 0.55f * a * pulse * near));
-                WorldFx.billboard(true, WorldFx.SPARKLE, x, y + 0.35, z, 0.5f, t * 0.6f + e.getId(),
-                        alpha(ColorUtil.lerp(c, 0xFFFFFFFF, 0.4f), 0.7f * a * near));
+            // close up the chosen effect; far away (optionally) a thin beam
+            float near = (float) Math.max(0.0, Math.min(1.0, 1.0 - (dist - 20.0) / 8.0));
+            float far = extras.has("Beam far away") ? 1f - near : 0f;
+            WorldFx.param(1f, seed, 1f);
+            if (far > 0.01f || mode.is("Beacon") && near > 0.01f) {
+                float h = pillar.getFloat() * (0.7f + 0.15f * d.tier);
+                float k = mode.is("Beacon") ? Math.max(near, far) : far;
+                float wide = mode.is("Beacon") ? 0.34f + 0.06f * d.tier : 0.3f;
+                WorldFx.glow(0.6f);
+                // grows wider with distance so it stays a few pixels across
+                float grow = (float) Math.max(1.0, dist / 24.0);
+                WorldFx.streak(true, WorldFx.PILLAR, x, y - 0.05, z, x, y + h * grow, z, wide * grow,
+                        alpha(c, 0.6f * a * k), alpha(c, 0.6f * a * k));
+                if (mode.is("Beacon") && near > 0.01f) {
+                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.25, z, 1.1f + 0.15f * d.tier, 0f,
+                            alpha(c, 0.45f * a * near));
+                    WorldFx.ground(true, WorldFx.LIGHT_POOL, x, y + 0.015, z, 1.6f, t * 0.2f,
+                            alpha(c, 0.3f * a * near));
+                    if (motes) {
+                        rising(x, y, z, 0.18f, h * 0.8f, (int) (10 * amount) + 4, 0.55f, seed, t, c, a * near);
+                    }
+                }
             }
-            if (styles.has("Pillar")) {
-                float h = pillar.getFloat() * (0.6f + 0.2f * d.tier);
-                float far = (float) Math.min(1.0, 0.45 + dist / 40.0);
-                WorldFx.streak(true, WorldFx.BEAM, x, y, z, x, y + h, z, 0.22f + 0.06f * d.tier,
-                        alpha(c, 0.75f * a * far), alpha(c, 0f));
-                // the wide haze fades in above the ground, so the ground does not cut it with a hard line
-                WorldFx.streak(true, WorldFx.STRIP, x, y - 0.1, z, x, y + 0.7, z, 0.9f, alpha(c, 0f),
-                        alpha(c, 0.12f * a * far));
-                WorldFx.streak(true, WorldFx.STRIP, x, y + 0.7, z, x, y + h * 0.7, z, 0.9f,
-                        alpha(c, 0.12f * a * far), alpha(c, 0f));
+            if (near <= 0.01f) {
+                continue;
             }
-            if (styles.has("Ring")) {
-                float ring = 0.9f + 0.15f * (float) Math.sin(t * 3f + e.getId());
-                WorldFx.ground(true, WorldFx.RING, x, y + 0.02, z, ring, t, alpha(c, 0.8f * a * near));
-                WorldFx.ground(true, WorldFx.LIGHT_POOL, x, y + 0.015, z, 1.8f, 0f, alpha(c, 0.25f * a * near));
+            WorldFx.glow(0.85f);
+            switch (mode.get()) {
+                case "Aura" -> {
+                    float breathe = 0.9f + 0.1f * (float) Math.sin(t * 2.2f + seed * 6f);
+                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.3, z, (1.4f + 0.3f * d.tier) * breathe, 0f,
+                            alpha(c, 0.42f * a * near));
+                    WorldFx.billboard(true, WorldFx.MOTE, x, y + 0.32, z, 0.55f, t * 0.4f + seed * 6f,
+                            alpha(light, 0.8f * a * near));
+                    if (motes) {
+                        rising(x, y, z, 0.45f, 1.5f, (int) (14 * amount) + 4, 0.35f, seed, t, c, a * near);
+                    }
+                }
+                case "Orbit" -> {
+                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.3, z, 1.1f + 0.2f * d.tier, 0f,
+                            alpha(c, 0.4f * a * near));
+                    int orbs = d.tier + 1;
+                    for (int k = 0; k < orbs; k++) {
+                        orbit(x, y + 0.3, z, k, orbs, seed, t, c, light, a * near);
+                    }
+                    if (motes) {
+                        rising(x, y, z, 0.6f, 1.0f, (int) (8 * amount) + 2, 0.3f, seed, t, c, a * near * 0.7f);
+                    }
+                }
+                case "Halo" -> {
+                    float ring = 1.05f + 0.06f * (float) Math.sin(t * 2.6f + seed * 6f);
+                    WorldFx.ground(true, WorldFx.RING, x, y + 0.02, z, ring, t * 0.3f, alpha(c, 0.85f * a * near));
+                    WorldFx.ground(true, WorldFx.LIGHT_POOL, x, y + 0.015, z, 2.1f, -t * 0.2f,
+                            alpha(c, 0.3f * a * near));
+                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.3, z, 0.9f, 0f, alpha(light, 0.4f * a * near));
+                    if (motes) {
+                        // sparks leave the ring and rise straight up
+                        rising(x, y, z, 0.47f * ring, 1.3f, (int) (16 * amount) + 4, 0f, seed, t, c, a * near);
+                    }
+                }
+                default -> {
+                }
             }
         }
+        WorldFx.resetParam();
+    }
+
+    /**
+     * Motes rising around an item: stateless, every mote's height is a looping phase from the clock, so nothing has
+     * to be stored per item. {@code swirl} turns the path into a slow spiral.
+     */
+    private void rising(double x, double y, double z, float radius, float height, int count, float swirl,
+                        float seed, float t, int c, float a) {
+        for (int k = 0; k < count; k++) {
+            float h1 = hash(k * 12.9898f + seed * 78.233f);
+            float h2 = hash(k * 39.346f + seed * 11.135f);
+            float speed = 0.28f + 0.22f * h2;
+            float ph = (t * speed + h1) % 1f;
+            double ang = h2 * Math.PI * 2.0 + ph * swirl * Math.PI * 2.0 + t * swirl * 0.5;
+            double r = radius * (0.55 + 0.45 * h1) * (1.0 - ph * 0.35);
+            float life = (float) Math.sin(Math.PI * ph);
+            float alpha = life * life * a;
+            if (alpha < 0.02f) {
+                continue;
+            }
+            WorldFx.param(1f, h1, 1f);
+            WorldFx.billboard(true, WorldFx.MOTE, x + Math.cos(ang) * r, y + 0.08 + ph * height,
+                    z + Math.sin(ang) * r, 0.16f + 0.1f * h2, ph * 3f,
+                    alpha(ColorUtil.lerp(c, 0xFFFFFFFF, h2 * 0.4f), alpha));
+        }
+    }
+
+    private final double[] orbitLine = new double[16 * 3];
+
+    /** One little comet circling the item on a tilted orbit, its tail sampled from the same orbit back in time. */
+    private void orbit(double x, double y, double z, int k, int count, float seed, float t, int c, int light, float a) {
+        double tilt = 0.35 + 0.25 * k;
+        double base = k * Math.PI * 2.0 / count + seed * 6.0;
+        int n = orbitLine.length / 3;
+        for (int i = 0; i < n; i++) {
+            double ang = base + (t - (n - 1 - i) * 0.035) * (2.2 + 0.3 * k);
+            double cx = Math.cos(ang) * 0.55;
+            double cz = Math.sin(ang) * 0.55;
+            orbitLine[i * 3] = x + cx;
+            orbitLine[i * 3 + 1] = y + Math.sin(ang + k) * tilt * 0.45;
+            orbitLine[i * 3 + 2] = z + cz;
+        }
+        WorldFx.ribbon(true, WorldFx.TRAIL, orbitLine, n, 0.1f, u -> alpha(c, a * 0.9f * u));
+        int h = (n - 1) * 3;
+        WorldFx.billboard(true, WorldFx.LENS, orbitLine[h], orbitLine[h + 1], orbitLine[h + 2], 0.38f, 0f,
+                alpha(light, a));
+    }
+
+    private static float hash(float v) {
+        double s = Math.sin(v) * 43758.5453;
+        return (float) (s - Math.floor(s));
     }
 
     @Override
     public boolean overlayActive() {
-        return isEnabled() && styles.has("Name") && !drops.isEmpty();
+        return isEnabled() && extras.has("Label") && !drops.isEmpty();
     }
 
     @Override

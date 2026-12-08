@@ -43,6 +43,10 @@ public final class FreeLook extends Module {
     private float yaw;
     private float pitch;
     private boolean returning;
+    /** The glide back: the camera's offset from the player's view at release, eased to zero over a fixed time. */
+    private float returnYaw;
+    private float returnPitch;
+    private float returnT;
     /** View before we switched to third person, or null if we did not switch. */
     private Perspective restore;
 
@@ -100,7 +104,12 @@ public final class FreeLook extends Module {
     }
 
     private void start() {
-        if (!returning) {
+        if (returning) {
+            // grabbed again mid-glide: continue from where the camera is now
+            float e = returnEase();
+            yaw = mc.player.getYaw() + returnYaw * e;
+            pitch = mc.player.getPitch() + returnPitch * e;
+        } else {
             yaw = mc.player.getYaw();
             pitch = mc.player.getPitch();
         }
@@ -120,6 +129,21 @@ public final class FreeLook extends Module {
             restore = null;
         }
         returning = smoothReturn.isEnabled() && mc.player != null;
+        if (returning) {
+            returnYaw = MathHelper.wrapDegrees(yaw - mc.player.getYaw());
+            returnPitch = pitch - mc.player.getPitch();
+            returnT = 0f;
+            if (Math.abs(returnYaw) < 0.5f && Math.abs(returnPitch) < 0.5f) {
+                returning = false;
+            }
+        }
+    }
+
+    /** How much of the release offset is left (1 at release, 0 when back). */
+    private float returnEase() {
+        float t = Math.min(1f, returnT);
+        float inv = 1f - t;
+        return inv * inv * inv;
     }
 
     /** Once per frame (from the camera controller): the glide back after release. */
@@ -140,12 +164,10 @@ public final class FreeLook extends Module {
         if (!self.returning) {
             return;
         }
-        float k = (float) (1.0 - Math.exp(-dt * 10.0 * self.returnSpeed.get()));
-        float dy = MathHelper.wrapDegrees(mc.player.getYaw() - self.yaw);
-        float dp = mc.player.getPitch() - self.pitch;
-        self.yaw += dy * k;
-        self.pitch += dp * k;
-        if (Math.abs(dy) < 0.15f && Math.abs(dp) < 0.15f) {
+        // a fixed, short glide (0.3 s at 1x): the mouse turns the view at full speed meanwhile, because the
+        // offset is added to the player's live rotation instead of chasing it
+        self.returnT += dt / (0.3f / (float) Math.max(0.3, self.returnSpeed.get()));
+        if (self.returnT >= 1f) {
             self.returning = false;
         }
     }
@@ -171,12 +193,15 @@ public final class FreeLook extends Module {
         return self != null && self.active && mc.player != null;
     }
 
-    public static float yaw() {
-        return instance.yaw;
+    /** Camera yaw; {@code vanilla} is the player's own (frame-interpolated) yaw. */
+    public static float yaw(float vanilla) {
+        FreeLook self = instance;
+        return self.active ? self.yaw : vanilla + self.returnYaw * self.returnEase();
     }
 
-    public static float pitch() {
-        return instance.pitch;
+    public static float pitch(float vanilla) {
+        FreeLook self = instance;
+        return self.active ? self.pitch : vanilla + self.returnPitch * self.returnEase();
     }
 
     /** Mouse movement in the units of {@code Entity.changeLookDirection}. */

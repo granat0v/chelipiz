@@ -210,11 +210,15 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     }
 
     public void showWarning(int icon, String title, String detail) {
+        // warnings are re-posted every tick while they hold: only a new one makes a sound
+        boolean fresh = time >= warnUntil || !title.equals(warnTitle);
         warnIcon = icon;
         warnTitle = title;
         warnDetail = detail;
         warnUntil = time + WARNING_TIME;
-        aquamarine.aquamarine2.client.module.impl.Sounds.notification();
+        if (fresh) {
+            aquamarine.aquamarine2.client.module.impl.Sounds.notification();
+        }
     }
 
     /** A short event (a friend joined, the target popped a totem): coloured icon with a ping ring. */
@@ -228,7 +232,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             eventStart = time;
         }
         eventUntil = time + EVENT_TIME;
-        aquamarine.aquamarine2.client.module.impl.Sounds.notification();
+        if (!same) {
+            aquamarine.aquamarine2.client.module.impl.Sounds.notification();
+        }
     }
 
     public void showTarget(LivingEntity entity) {

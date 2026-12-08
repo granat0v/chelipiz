@@ -60,8 +60,9 @@ public final class NumberSetting extends Setting<Double> {
         return step;
     }
 
+    /** The unit after the value, in the interface language (" bl" reads " бл" in Russian). */
     public String suffix() {
-        return suffix;
+        return aquamarine.aquamarine2.client.i18n.Lang.t(suffix);
     }
 
     public float getFloat() {

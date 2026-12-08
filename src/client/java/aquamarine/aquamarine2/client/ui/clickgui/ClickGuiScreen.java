@@ -758,6 +758,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        aquamarine.aquamarine2.client.module.impl.Sounds.userInput();
         if (closing) {
             return true;
         }
@@ -822,6 +823,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        aquamarine.aquamarine2.client.module.impl.Sounds.userInput();
         float mx = AquaRenderer.fromGuiScaled(click.x());
         float my = AquaRenderer.fromGuiScaled(click.y());
         if (resizing) {
@@ -851,6 +853,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        aquamarine.aquamarine2.client.module.impl.Sounds.userInput();
         float mx = AquaRenderer.fromGuiScaled(mouseX);
         float my = AquaRenderer.fromGuiScaled(mouseY);
         if (peek != null) {
@@ -868,6 +871,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean keyPressed(KeyInput input) {
+        aquamarine.aquamarine2.client.module.impl.Sounds.userInput();
         int key = input.key();
         if (peek != null) {
             if (peek.capturesKeys()) {
@@ -935,6 +939,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean charTyped(CharInput input) {
+        aquamarine.aquamarine2.client.module.impl.Sounds.userInput();
         if (!input.isValidChar()) {
             return false;
         }

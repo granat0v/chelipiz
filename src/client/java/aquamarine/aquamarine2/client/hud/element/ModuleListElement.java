@@ -46,7 +46,7 @@ public final class ModuleListElement extends HudElement {
 
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
-    private final BoolSetting bar = add(new BoolSetting("Полоска акцента", true));
+    private final BoolSetting bar = add(new BoolSetting("Акцентная метка", false));
     private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
     private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
 

@@ -62,9 +62,16 @@ public final class Odometer {
                 int base = (int) Math.floor(column.pos);
                 float frac = column.pos - base;
                 float centerX = x + cell * 0.5f;
-                drawDigit(canvas, font, base, centerX, cy - frac * lineHeight, size, cellColor);
-                if (frac > 0.001f) {
-                    drawDigit(canvas, font, base + 1, centerX, cy + (1f - frac) * lineHeight, size, cellColor);
+                // each digit also fades as it leaves the cell, so no sliver of a neighbour ever peeks out of the clip
+                float fadeOut = leave(frac);
+                if (fadeOut > 0.004f) {
+                    drawDigit(canvas, font, base, centerX, cy - frac * lineHeight, size,
+                            Colors.alpha(cellColor, fadeOut));
+                }
+                float fadeIn = leave(1f - frac);
+                if (fadeIn > 0.004f) {
+                    drawDigit(canvas, font, base + 1, centerX, cy + (1f - frac) * lineHeight, size,
+                            Colors.alpha(cellColor, fadeIn));
                 }
             } else {
                 column.pos = -1f;
@@ -83,6 +90,12 @@ public final class Odometer {
         canvas.textCentered(font, String.valueOf((char) ('0' + d)), centerX, cy, size, color);
     }
 
+    /** Opacity of a digit that is {@code d} line heights away from the centre: gone before it reaches the clip. */
+    private static float leave(float d) {
+        float t = Math.max(0f, Math.min(1f, (d - 0.2f) / 0.35f));
+        return 1f - t * t * (3f - 2f * t);
+    }
+
     private static float cellWidth(SdfFont font, char c, float digitWidth, float size) {
         return c >= '0' && c <= '9' ? digitWidth : font.width(String.valueOf(c), size);
     }
@@ -90,7 +103,7 @@ public final class Odometer {
     private static float approach(float current, float target, float dt) {
         float k = 1f - (float) Math.exp(-14f * dt);
         float next = current + (target - current) * k;
-        return Math.abs(target - next) < 0.002f ? target : next;
+        return Math.abs(target - next) < 0.01f ? target : next;
     }
 
     private static final class Column {

@@ -125,8 +125,16 @@ float sdLeafOld(vec2 p) {
 }
 
 // glow outside a signed distance, fading out before the quad border
+// Smooth radial window: 1 in the middle, 0 with a flat slope at the quad's inscribed circle. Every soft falloff is
+// multiplied by it, so no glow is ever cut by the edge of its quad.
+float win(float r) {
+    float k = clamp(1.0 - r * r, 0.0, 1.0);
+    return k * k;
+}
+
 float halo(float d, float k, vec2 p) {
-    return exp(-max(d, 0.0) * k) * (1.0 - smoothstep(0.75, 1.0, max(abs(p.x), abs(p.y))));
+    float r = length(p);
+    return exp(-max(d, 0.0) * k) * (1.0 - smoothstep(0.55, 1.0, r));
 }
 
 vec3 sceneAt(vec2 offsetPx) {
@@ -425,7 +433,7 @@ void main() {
 
     if (shape == 1) {
         float d = length(p);
-        a = exp(-d * d * 3.6) * (1.0 - smoothstep(0.75, 1.0, d)) + smoothstep(0.32, 0.0, d) * 0.35;
+        a = (exp(-d * d * 4.2) + exp(-d * d * 30.0) * 0.35) * win(d);
     } else if (shape == 2) {
         a = pow(sin(PI * clamp(uv.y, 0.0, 1.0)), 1.6);
     } else if (shape == 3) {
@@ -447,8 +455,8 @@ void main() {
     } else if (shape == 7) {
         vec2 q = vec2(p.x, p.y * 3.2);
         float d2 = dot(q, q);
-        a = exp(-d2 * 2.4) + exp(-d2 * 14.0) * 0.6;
-        a *= 1.0 - smoothstep(0.85, 1.0, abs(p.x));
+        a = exp(-d2 * 3.2) + exp(-d2 * 14.0) * 0.6;
+        a *= win(length(p));
     } else if (shape == 8) {
         float d = length(p) - 0.8;
         a = aa(d) + halo(d, 9.0, p) * 0.35;
@@ -457,7 +465,7 @@ void main() {
         a = aa(d) + halo(d, 11.0, p) * 0.55;
     } else if (shape == 10) {
         float v = abs(uv.y - 0.5) * 2.0;
-        a = exp(-v * v * 4.5) * 0.75 + (1.0 - smoothstep(0.18, 0.42, v)) * 0.6;
+        a = (exp(-v * v * 5.0) * 0.75 + exp(-v * v * 40.0) * 0.6) * win(v);
     } else if (shape == 11) {
         float d = (abs(p.x) + abs(p.y) * 0.72 - 0.78) * 0.7;
         a = aa(d) + halo(d, 10.0, p) * 0.4;
@@ -614,10 +622,9 @@ void main() {
         } else {
             float ax = abs(p.x);
             float ay = abs(p.y);
-            float ray = max(exp(-ax * 22.0) * exp(-ay * 2.4), exp(-ay * 22.0) * exp(-ax * 2.4));
+            float ray = max(exp(-ax * 22.0) * exp(-ay * 3.0), exp(-ay * 22.0) * exp(-ax * 3.0));
             float diag = max(exp(-abs(p.x - p.y) * 30.0), exp(-abs(p.x + p.y) * 30.0)) * exp(-length(p) * 4.0) * 0.5;
-            a = ray + diag + exp(-dot(p, p) * 18.0);
-            a *= 1.0 - smoothstep(0.85, 1.0, max(ax, ay));
+            a = (ray + diag) * win(max(ax, ay)) + exp(-dot(p, p) * 18.0) * win(length(p));
             rgb = mix(rgb, vec3(1.0), exp(-dot(p, p) * 30.0));
         }
     } else if (shape == 22) {
@@ -763,7 +770,7 @@ void main() {
         // a pool of light with slow soft rays
         float r = length(p);
         float rays = 0.8 + 0.2 * sin(atan(p.y, p.x) * 7.0 + t * 0.7 + seed * 6.0) * sin(atan(p.y, p.x) * 3.0 - t * 0.4);
-        a = exp(-r * r * 3.2) * rays * (1.0 - smoothstep(0.7, 1.0, r)) + exp(-r * r * 22.0) * 0.4;
+        a = (exp(-r * r * 3.2) * rays + exp(-r * r * 22.0) * 0.4) * win(r);
     } else if (shape == 44) {
         // a glowing plus/cross: two soft bars crossing, a hot core at the intersection, a soft halo
         vec2 q = p;
@@ -777,6 +784,51 @@ void main() {
         col += vec3(1.0) * body * rim * 0.3;
         a = body * vParam.x + core * 0.5;
         rgb = col;
+    } else if (shape == 45) {
+        // a lens glow: wide soft body, tight hot core that runs to white, faint chromatic fringe
+        float r = length(p);
+        float w = win(r);
+        float body = exp(-r * r * 5.0);
+        float core = exp(-r * r * 46.0);
+        float fringe = exp(-pow(r - 0.42, 2.0) * 60.0) * 0.08;
+        a = (body * 0.7 + core * 0.8 + fringe) * w;
+        rgb = mix(rgb, vec3(1.0), clamp(core * 0.6, 0.0, 1.0)) + vec3(0.0, 0.03, 0.06) * fringe;
+    } else if (shape == 46) {
+        // an energy trail (U along it, tail 0 to tip 1, V across): it narrows toward the tail, has a white-hot
+        // thread in the middle, a coloured body that flows toward the tail and a wide faint haze
+        float u = clamp(uv.x, 0.0, 1.0);
+        float v = abs(uv.y - 0.5) * 2.0;
+        float hw = mix(0.18, 1.0, pow(u, 0.55));
+        float q = v / hw;
+        float w = win(q) * step(q, 1.0);
+        float flow = vnoise(vec2(u * 22.0 - t * 7.0 + seed * 17.0, uv.y * 2.0 + seed * 3.0));
+        float core = exp(-q * q * 70.0);
+        float body = exp(-q * q * 7.0) * (0.7 + 0.6 * flow);
+        float haze = exp(-q * q * 1.8) * 0.28;
+        a = (core * 0.95 + body * 0.75 + haze) * w * smoothstep(0.0, 0.12, u);
+        rgb = mix(rgb, vec3(1.0), clamp(core * 0.8 * u, 0.0, 1.0));
+    } else if (shape == 47) {
+        // a twinkling mote: round glow, four thin rays and a pin-point core
+        float r = length(p);
+        float ax = abs(p.x);
+        float ay = abs(p.y);
+        float tw = 0.55 + 0.45 * sin(t * 8.0 + seed * 43.0);
+        float rays = (exp(-ax * 26.0) * exp(-ay * 3.4) + exp(-ay * 26.0) * exp(-ax * 3.4)) * tw;
+        float core = exp(-r * r * 70.0);
+        a = (exp(-r * r * 9.0) * 0.75 + rays * 0.7 + core) * win(r);
+        rgb = mix(rgb, vec3(1.0), clamp(core * 0.9 + rays * 0.25, 0.0, 1.0));
+    } else if (shape == 48) {
+        // a pillar of light (U up: 0 at the base, 1 at the top; V across): a white thread, a coloured shaft with
+        // slow rising bands, fading up and softly into the ground
+        float u = clamp(uv.x, 0.0, 1.0);
+        float v = abs(uv.y - 0.5) * 2.0;
+        float bands = 0.78 + 0.22 * sin(u * 26.0 - t * 3.2 + seed * 6.0) * sin(u * 9.0 - t * 1.3);
+        float core = exp(-v * v * 120.0) * 0.8;
+        float shaft = exp(-v * v * 10.0) * bands;
+        float haze = exp(-v * v * 2.4) * 0.22;
+        float along = pow(1.0 - u, 1.35) * smoothstep(0.0, 0.05, u);
+        a = (core + shaft * 0.7 + haze) * win(v) * along;
+        rgb = mix(rgb, vec3(1.0), clamp(core * 0.5, 0.0, 1.0));
     } else if (shape == 50) {
         // glossy little sphere
         float r = length(p);

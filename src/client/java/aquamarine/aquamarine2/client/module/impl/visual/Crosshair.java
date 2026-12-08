@@ -119,14 +119,18 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
 
     /** Draws a pattern centred on (cx, cy): the dark outline of all cells first, then the cells. */
     public void drawPattern(float cx, float cy, boolean[] cells, int colour, boolean outlined) {
-        float px = pixel.getFloat();
+        float ps = aquamarine.aquamarine2.client.render.AquaRenderer.scaleNow();
+        float px = Math.max(1, Math.round(pixel.getFloat() * ps)) / ps;
+        // the grid starts on a device pixel corner
+        cx = Math.round((cx - GRID / 2f * px) * ps) / ps + GRID / 2f * px;
+        cy = Math.round((cy - GRID / 2f * px) * ps) / ps + GRID / 2f * px;
         float half = GRID / 2f;
         if (outlined) {
             for (int j = 0; j < GRID; j++) {
                 for (int i = 0; i < GRID; i++) {
                     if (cells[j * GRID + i]) {
-                        Render2D.rect(cx + (i - half) * px - 0.75f, cy + (j - half) * px - 0.75f, px + 1.5f, px + 1.5f,
-                                0x99000000);
+                        Render2D.rect(cx + (i - half) * px - 1f / ps, cy + (j - half) * px - 1f / ps,
+                                px + 2f / ps, px + 2f / ps, 0x99000000);
                     }
                 }
             }
@@ -176,8 +180,10 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
         long now = System.nanoTime();
         float dt = lastFrame == 0L ? 0f : Math.min(0.1f, (now - lastFrame) / 1.0e9f);
         lastFrame = now;
-        float cx = Math.round(width / 2f);
-        float cy = Math.round(height / 2f);
+        // everything is laid out in whole device pixels, so lines are never smeared over two pixel rows
+        float ps = aquamarine.aquamarine2.client.render.AquaRenderer.scaleNow();
+        int centrePx = (int) Math.floor(width * ps / 2f);
+        int centrePy = (int) Math.floor(height * ps / 2f);
         float cool = mc.player.getAttackCooldownProgress(0f);
         // dynamic gap: movement speed + falling + the swing
         float want = 0f;
@@ -201,15 +207,15 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
         float len = length.getFloat();
         float g = gap.getFloat() + spread;
         boolean out = outline.isEnabled();
+        int thPx = Math.max(1, Math.round(th * ps));
+        // the centre of the crosshair: a pixel centre for odd widths, a pixel corner for even ones
+        float cx = (centrePx + ((thPx & 1) == 1 ? 0.5f : 0f)) / ps;
+        float cy = (centrePy + ((thPx & 1) == 1 ? 0.5f : 0f)) / ps;
 
         switch (style.get()) {
             case "Dot" -> dot(cx, cy, th * 1.4f, main, out);
             case "Custom" -> {
-                float k = 1f + spread * 0.06f;
-                Render2D.save();
-                Render2D.scale(cx, cy, k);
                 drawPattern(cx, cy, pattern(), main, out);
-                Render2D.restore();
             }
             case "Circle" -> {
                 float r = g + len * 0.5f;
@@ -241,13 +247,8 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
                 }
             }
             default -> {
-                arm(cx, cy - g, cx, cy - g - len, th, main, out);
-                arm(cx, cy + g, cx, cy + g + len, th, main, out);
-                arm(cx - g, cy, cx - g - len, cy, th, main, out);
-                arm(cx + g, cy, cx + g + len, cy, th, main, out);
-                if (style.is("Cross + dot")) {
-                    dot(cx, cy, th * 0.9f, main, out);
-                }
+                crispCross(centrePx, centrePy, ps, thPx, Math.max(1, Math.round(len * ps)),
+                        Math.max(0, Math.round(g * ps)), main, out, style.is("Cross + dot"));
             }
         }
 
@@ -276,6 +277,41 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
                 }
             }
         }
+    }
+
+    /**
+     * The cross out of pixel-exact rectangles: {@code t} wide, {@code l} long, {@code g} from the centre block, all
+     * in device pixels. The outline is a one-pixel frame drawn under all arms first, so arms never cover it.
+     */
+    private static void crispCross(int cxp, int cyp, float ps, int t, int l, int g, int color, boolean outline,
+                                   boolean dot) {
+        int lo = -((t - 1) / 2);
+        int hi = lo + t; // exclusive
+        int[][] arms = {
+                {cxp + lo, cyp + lo - g - l, t, l},      // up
+                {cxp + lo, cyp + hi + g, t, l},          // down
+                {cxp + lo - g - l, cyp + lo, l, t},      // left
+                {cxp + hi + g, cyp + lo, l, t},          // right
+        };
+        int[] centre = {cxp + lo, cyp + lo, t, t};
+        if (outline) {
+            for (int[] a : arms) {
+                pxRect(a[0] - 1, a[1] - 1, a[2] + 2, a[3] + 2, ps, 0x99000000);
+            }
+            if (dot) {
+                pxRect(centre[0] - 1, centre[1] - 1, centre[2] + 2, centre[3] + 2, ps, 0x99000000);
+            }
+        }
+        for (int[] a : arms) {
+            pxRect(a[0], a[1], a[2], a[3], ps, color);
+        }
+        if (dot) {
+            pxRect(centre[0], centre[1], centre[2], centre[3], ps, color);
+        }
+    }
+
+    private static void pxRect(int x, int y, int w, int h, float ps, int color) {
+        Render2D.rect(x / ps, y / ps, w / ps, h / ps, color);
     }
 
     private static void arm(float x1, float y1, float x2, float y2, float th, int color, boolean outline) {

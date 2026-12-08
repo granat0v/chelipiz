@@ -246,7 +246,7 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
         c.popAlpha();
 
         // the hint at the top, fading out
-        float hintA = e * Math.max(0f, Math.min(1f, 4f - shownTime));
+        float hintA = e * Math.max(0f, Math.min(1f, (4f - shownTime) / 0.35f));
         shownTime += dt;
         if (hintA > 0.01f) {
             String hint = cameraMode == 1
@@ -259,7 +259,7 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
             c.fill(pill, Theme.solidPanel());
             c.stroke(pill, 1f, Theme.HAIRLINE);
             c.icon(Icons.PLAY, (sw - hw) * 0.5f + 13f, 30f, 8f, Theme.accent);
-            c.text(Fonts.TEXT, hint, (sw - hw) * 0.5f + 21f, 30f, 9f, Theme.TEXT_DIM);
+            c.text(Fonts.TEXT, hint, (sw - hw) * 0.5f + 21f, 30f, 9f, Theme.TEXT);
             c.popAlpha();
         }
     }

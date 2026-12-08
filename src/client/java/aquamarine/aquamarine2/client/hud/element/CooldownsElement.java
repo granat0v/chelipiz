@@ -5,6 +5,7 @@ import aquamarine.aquamarine2.client.hud.HudFrame;
 import aquamarine.aquamarine2.client.hud.ListBlock;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
+import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
@@ -42,6 +43,9 @@ public final class CooldownsElement extends HudElement {
     private final BoolSetting names = add(new BoolSetting("Названия предметов", true));
     private final BoolSetting bar = add(new BoolSetting("Полоска времени", true));
     private final BoolSetting attack = add(new BoolSetting("Перезарядка удара", false));
+    private final NumberSetting maxRows = add(new NumberSetting("Максимум строк", 5, 1, 10, 1));
+    /** Names longer than this are cut with an ellipsis (server items often carry long custom names). */
+    private static final float NAME_MAX = 84f;
 
     private final ListBlock block = new ListBlock();
     private final Anim panelW = new Anim(-1f, 12f);
@@ -87,7 +91,9 @@ public final class CooldownsElement extends HudElement {
                         continue;
                     }
                     ItemStack stack = stackFor(player, manager, entry.getKey());
-                    rows.add(new Row(entry.getKey().toString(), stack, stack.getName().getString(), left, share));
+                    // the item's own name, not a server's custom one; clipped so a long name can't stretch the block
+                    String name = Fonts.TEXT.trim(stack.getItem().getName().getString(), NAME, NAME_MAX);
+                    rows.add(new Row(entry.getKey().toString(), stack, name, left, share));
                     if (!seen.contains(entry.getKey())) {
                         seen.add(entry.getKey());
                     }
@@ -111,6 +117,10 @@ public final class CooldownsElement extends HudElement {
             rows.sort((a, b) -> Integer.compare(index(a), index(b)));
         }
         seen.removeIf(id -> rows.stream().noneMatch(r -> r.key.equals(id.toString())));
+        int cap = maxRows.get().intValue();
+        while (rows.size() > cap) {
+            rows.remove(rows.size() - 1);
+        }
         if (stacks.size() > 32) {
             stacks.clear();
         }
@@ -138,16 +148,19 @@ public final class CooldownsElement extends HudElement {
         if (cached != null) {
             return cached;
         }
-        ItemStack found = ItemStack.EMPTY;
-        var inventory = player.getInventory();
-        for (int i = 0; i < inventory.size() && found.isEmpty(); i++) {
-            ItemStack stack = inventory.getStack(i);
-            if (!stack.isEmpty() && group.equals(manager.getGroup(stack))) {
-                found = stack.copyWithCount(1);
+        // a plain item of that kind: copies of server items keep their custom models, which can be any size
+        ItemStack found = Registries.ITEM.getOptionalValue(group).map(ItemStack::new).orElse(ItemStack.EMPTY);
+        if (found.isEmpty()) {
+            var inventory = player.getInventory();
+            for (int i = 0; i < inventory.size() && found.isEmpty(); i++) {
+                ItemStack stack = inventory.getStack(i);
+                if (!stack.isEmpty() && group.equals(manager.getGroup(stack))) {
+                    found = new ItemStack(stack.getItem());
+                }
             }
         }
         if (found.isEmpty()) {
-            found = Registries.ITEM.getOptionalValue(group).map(ItemStack::new).orElse(new ItemStack(Items.CLOCK));
+            found = new ItemStack(Items.CLOCK);
         }
         stacks.put(group, found);
         return found;

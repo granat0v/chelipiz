@@ -111,6 +111,14 @@ public final class WorldFx {
     public static final int BUBBLE_3D = 43;
     /** A glowing plus / cross: two thin bars crossing, used by the Particles crosses type. */
     public static final int CROSS = 44;
+    /** Lens glow: soft body, white-hot core, faint fringe. */
+    public static final int LENS = 45;
+    /** Energy trail for ribbons: tapers to the tail (U 0), white thread, flowing body, wide haze. */
+    public static final int TRAIL = 46;
+    /** Twinkling particle: round glow, four thin rays, pin-point core. */
+    public static final int MOTE = 47;
+    /** Pillar of light for streaks (U up): white thread, banded shaft, haze, fades up and into the ground. */
+    public static final int PILLAR = 48;
 
     private static final int FLOATS = 13;
     /** Opaque solids (cubes, swords, spikes, drifts): drawn first, with depth writes, so they hide each other. */

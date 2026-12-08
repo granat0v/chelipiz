@@ -174,6 +174,7 @@ public final class HudManager {
         List<float[]> areas = chat && FRAME.settings.avoidChat.enabled() ? ChatArea.areas(client) : List.of();
         HudElement dragged = chat ? HudEditor.CHAT.dragging() : null;
         List<float[]> inputOnly = areas.isEmpty() ? areas : areas.subList(0, 1);
+        TAKEN.clear();
         for (HudElement element : ELEMENTS) {
             prepare(element, FRAME);
             boolean show = element.visible() && element.hasContent(FRAME);
@@ -262,6 +263,7 @@ public final class HudManager {
         if (!areas.isEmpty()) {
             ty -= ChatArea.lift(areas, tx, ty, element.boxW(), element.boxH());
         }
+        ty = avoid(element, frame, tx, ty);
         if (!element.placed) {
             element.placed = true;
             element.drawX.snap(tx);
@@ -272,6 +274,45 @@ public final class HudManager {
         element.drawY.target(ty);
         element.drawX.update(frame.dt);
         element.drawY.update(frame.dt);
+    }
+
+    /** Boxes of the blocks already placed this frame (x, y, w, h), in priority order. */
+    private static final List<float[]> TAKEN = new java.util.ArrayList<>();
+    private static final float AVOID_GAP = 4f;
+
+    /**
+     * Keeps blocks from piling on top of each other: a block that would overlap one placed before it (a growing
+     * module list running into the key binds, say) moves just past it - down when it lives in the upper half of
+     * the screen, up in the lower half - and slides back once there is room. The editor shows the true positions.
+     */
+    private static float avoid(HudElement element, HudFrame frame, float tx, float ty) {
+        float w = element.boxW();
+        float h = element.boxH();
+        boolean solid = element.presence.get() > 0.5f && element != CHAT && element != HOTBAR && element != ISLAND
+                && w > 1f && h > 1f;
+        if (!solid) {
+            return ty;
+        }
+        if (!frame.editing) {
+            boolean down = ty + h * 0.5f < frame.screenH * 0.5f;
+            for (int pass = 0; pass < 4; pass++) {
+                boolean moved = false;
+                for (float[] r : TAKEN) {
+                    boolean overlapX = tx < r[0] + r[2] && tx + w > r[0];
+                    boolean overlapY = ty < r[1] + r[3] + AVOID_GAP && ty + h + AVOID_GAP > r[1];
+                    if (overlapX && overlapY) {
+                        ty = down ? r[1] + r[3] + AVOID_GAP : r[1] - h - AVOID_GAP;
+                        moved = true;
+                    }
+                }
+                if (!moved) {
+                    break;
+                }
+            }
+            ty = Math.max(0f, Math.min(frame.screenH - h, ty));
+        }
+        TAKEN.add(new float[]{tx, ty, w, h});
+        return ty;
     }
 
     public static void tick(MinecraftClient client) {
