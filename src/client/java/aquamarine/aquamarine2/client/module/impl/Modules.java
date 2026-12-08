@@ -35,7 +35,7 @@ public final class Modules {
 
     public static List<Module> create() {
         return List.of(
-                new KillAura(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
+                new AttackAura(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
                 new Sprint(), new Speed(), new NoSlow(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(),

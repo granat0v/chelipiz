@@ -22,7 +22,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /** Attacks entities in reach whenever the attack cooldown is ready. */
-public final class KillAura extends Module {
+public final class AttackAura extends Module {
     private final ModeSetting mode = add(new ModeSetting("Режим", "Одна цель", "Одна цель", "Переключение", "Несколько"));
     private final NumberSetting range = add(new NumberSetting("Радиус", 3.6, 2.5, 6.0, 0.1, " бл."));
     private final NumberSetting perHit = add(new NumberSetting("Цели за удар", 2, 2, 6, 1).visibleWhen(() -> mode.is("Несколько")));
@@ -34,8 +34,8 @@ public final class KillAura extends Module {
 
     private int switchIndex;
 
-    public KillAura() {
-        super("KillAura", "Бьёт цели в радиусе, как только готов удар", Category.COMBAT);
+    public AttackAura() {
+        super("AttackAura", "Бьёт цели в радиусе, как только готов удар", Category.COMBAT);
     }
 
     @Override

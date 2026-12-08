@@ -122,6 +122,10 @@ public final class ModuleManager {
 
     /** Applies a saved state: binds, settings and on/off of every module present in it. */
     public static void apply(JsonObject root) {
+        // renamed modules keep their saved binds and settings
+        if (root.has("KillAura") && !root.has("AttackAura")) {
+            root.add("AttackAura", root.get("KillAura"));
+        }
         {
             for (Module module : MODULES) {
                 if (!root.has(module.name())) {

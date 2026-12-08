@@ -34,7 +34,7 @@ public final class ModuleListElement extends HudElement {
     private static final float ROW = 15f;
     private static final float SIZE = 9f;
     private static final float PAD = 7f;
-    private static final String[] SAMPLE = {"KillAura", "Sprint", "ESP"};
+    private static final String[] SAMPLE = {"AttackAura", "Sprint", "ESP"};
 
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
     private final List<Entry> order = new ArrayList<>();
