@@ -300,6 +300,27 @@ public final class WorldFx {
         }
     }
 
+    private static volatile long lastWorldFrame;
+    private static float frameSeconds;
+
+    /**
+     * True while the world is actually being drawn. A minimised window (or a frozen frame) still ticks the game, but
+     * draws nothing: effects that spawn on ticks must not pile up then, or they all show at once on return.
+     */
+    public static boolean worldVisible() {
+        long last = lastWorldFrame;
+        return last != 0L && System.nanoTime() - last < 750_000_000L;
+    }
+
+    /**
+     * Real seconds between the last two drawn world frames (up to 5 s; uncapped by the usual 0.1 s physics clamp).
+     * Lifetimes must count this, not the clamped step: at low fps or after a stall a clamped clock makes effects live
+     * longer, so more of them pile up and the fps drops further.
+     */
+    public static float frameSeconds() {
+        return frameSeconds;
+    }
+
     /** Seconds since start (wrapped), for animations. */
     public static float time() {
         return ((System.nanoTime() - START) / 1.0e9f) % 3600f;
@@ -309,6 +330,9 @@ public final class WorldFx {
 
     /** Right after the world (and the wet pass), before the hand: collect and draw this frame's effects. */
     public static void render() {
+        long frameNow = System.nanoTime();
+        frameSeconds = lastWorldFrame == 0L ? 0f : Math.min(5f, (frameNow - lastWorldFrame) / 1.0e9f);
+        lastWorldFrame = frameNow;
         if (broken || !WorldProjection.isReady()) {
             return;
         }

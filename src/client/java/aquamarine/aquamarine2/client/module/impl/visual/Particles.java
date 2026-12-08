@@ -162,14 +162,14 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
 
     @Override
     public void onDamage(LivingEntity entity, float damage, boolean ours) {
-        if (!triggers.isEnabled("Hits") || entity == mc.player || trigger.is("My hits") && !ours) {
+        if (!canSpawn() || !triggers.isEnabled("Hits") || entity == mc.player || trigger.is("My hits") && !ours) {
             return;
         }
         burst(entity);
     }
 
     private void onTotem(Entity entity) {
-        if (!isEnabled() || !fromTotem.isEnabled() || entity == mc.player || mc.world == null) {
+        if (!isEnabled() || !fromTotem.isEnabled() || entity == mc.player || mc.world == null || !canSpawn()) {
             return;
         }
         // a fountain like the vanilla emitter: glitter shooting up and out in a loose spiral, slowly falling back
@@ -215,6 +215,16 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         if (player == null || mc.world == null) {
             return;
         }
+        if (!canSpawn()) {
+            // the window is minimised (or the frame froze): the game still ticks, but nobody sees the particles -
+            // drop them instead of piling up thousands that all show (and eat the fps) when you come back
+            clearAll();
+            stepX = player.getX();
+            stepZ = player.getZ();
+            wasOnGround = player.isOnGround();
+            worldTimer = 0f;
+            return;
+        }
         boolean onGround = player.isOnGround();
         if (triggers.isEnabled("Walking") && onGround && !player.isSneaking()) {
             double dx = player.getX() - stepX;
@@ -244,6 +254,17 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             }
         }
         wasOnGround = onGround;
+    }
+
+    /** Particles only spawn while the world is being drawn. */
+    private boolean canSpawn() {
+        return WorldFx.worldVisible() && !mc.getWindow().isMinimized();
+    }
+
+    private void clearAll() {
+        count = 0;
+        bolts.clear();
+        lastFrame = 0L;
     }
 
     /** Seconds since the last tick (the tick runs at ~20 Hz, so one tick is ~0.05 s). */
@@ -526,9 +547,12 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     @Override
     public void renderFx(float tickDelta) {
         long now = System.nanoTime();
-        float dt = lastFrame == 0L ? 0f : Math.min(0.1f, (now - lastFrame) / 1.0e9f);
+        // lifetimes run on real time (a stall or a minimised window must not keep particles alive), the motion on a
+        // clamped step so a long frame does not throw them through walls
+        float real = lastFrame == 0L ? 0f : Math.min(5f, Math.max(WorldFx.frameSeconds(), 0f));
+        float dt = Math.min(0.1f, real);
         lastFrame = now;
-        renderBolts(dt);
+        renderBolts(real);
         // physics in 20 Hz units so the speeds read like Minecraft's
         float k = dt * 20f;
         double drag = Math.pow(0.94, k);
@@ -539,7 +563,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             WorldFx.glow(0.8f);
         }
         for (int i = 0; i < count; i++) {
-            age[i * 3] += dt;
+            age[i * 3] += real;
             if (age[i * 3] >= age[i * 3 + 1]) {
                 // swap-remove
                 count--;
