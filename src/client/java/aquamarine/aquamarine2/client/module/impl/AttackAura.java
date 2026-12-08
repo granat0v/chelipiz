@@ -33,6 +33,13 @@ public final class AttackAura extends Module {
     private final NumberSetting cooldown = add(new NumberSetting("Готовность удара", 95, 50, 100, 1, "%"));
 
     private int switchIndex;
+    private static LivingEntity lastTarget;
+    private static long lastTargetAt;
+
+    /** The entity hit last within the past 5 s, or null. */
+    public static LivingEntity currentTarget() {
+        return System.currentTimeMillis() - lastTargetAt < 5000L ? lastTarget : null;
+    }
 
     public AttackAura() {
         super("AttackAura", "Бьёт цели в радиусе, как только готов удар", Category.COMBAT);
@@ -73,6 +80,8 @@ public final class AttackAura extends Module {
         for (LivingEntity target : hit) {
             client.interactionManager.attackEntity(player, target);
         }
+        lastTarget = hit.get(0);
+        lastTargetAt = System.currentTimeMillis();
         player.swingHand(Hand.MAIN_HAND);
     }
 
@@ -90,7 +99,7 @@ public final class AttackAura extends Module {
             }
             boolean allowed = living instanceof PlayerEntity p ? targets.has("Игроки") && !p.isSpectator()
                     : living instanceof Monster ? targets.has("Мобы") : targets.has("Животные");
-            if (!allowed) {
+            if (!allowed || Friends.protects(living)) {
                 continue;
             }
             if (living.getBoundingBox().squaredMagnitude(eyes) > reach * reach) {

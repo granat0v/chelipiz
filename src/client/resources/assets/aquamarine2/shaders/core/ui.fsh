@@ -156,6 +156,96 @@ float glassRim(vec2 p) {
     return clamp(rim + sheen, 0.0, 1.0);
 }
 
+// ---- ClickGui wallpapers (kind 20): cheap value noise, a few octaves at most
+
+float wpHash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float wpNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = wpHash(i);
+    float b = wpHash(i + vec2(1.0, 0.0));
+    float c = wpHash(i + vec2(0.0, 1.0));
+    float d = wpHash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float wpFbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += a * wpNoise(p);
+        p = p * 2.03 + vec2(1.7, 9.2);
+        a *= 0.5;
+    }
+    return v;
+}
+
+// northern lights: three curtains with a sharp lower edge and rays fading upward, faint stars behind
+vec3 wpAurora(vec2 uv, float t, vec3 a, vec3 b, vec3 base) {
+    vec3 col = base + mix(a, b, 0.5) * 0.035 * (1.0 - uv.y);
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float x = uv.x * (1.1 + fi * 0.3) + t * (0.025 + fi * 0.01) + fi * 1.7;
+        float centre = 0.42 + 0.11 * fi + 0.07 * sin(x * 2.1 + t * 0.13 + fi)
+                     + 0.08 * (wpFbm(vec2(x * 1.2, t * 0.04 + fi * 3.0)) - 0.5);
+        float d = uv.y - centre;
+        float hang = d < 0.0 ? exp(d * (5.0 + fi * 2.0)) : exp(-d * 45.0);
+        float rays = 0.45 + 0.55 * wpNoise(vec2(x * 16.0, t * 0.25 + fi * 5.0));
+        float k = hang * rays * (0.5 - fi * 0.11);
+        vec3 c = mix(a, b, clamp(0.5 + 0.5 * sin(x * 0.8 + fi * 1.3 + t * 0.05), 0.0, 1.0));
+        col += c * k;
+    }
+    vec2 g = uv * 85.0;
+    vec2 id = floor(g);
+    float h = wpHash(id);
+    float star = step(0.984, h) * smoothstep(0.32, 0.0, length(fract(g) - 0.5))
+               * (0.55 + 0.45 * sin(t * 1.7 + h * 40.0));
+    col += vec3(star) * 0.45 * (1.0 - uv.y * 0.7);
+    return col;
+}
+
+// liquid metal: a domain-warped height field shaded as banded chrome, tinted by the theme
+vec3 wpLiquid(vec2 uv, float t, vec3 a, vec3 b, vec3 base) {
+    vec2 q = uv * 1.9;
+    float tt = t * 0.09;
+    vec2 w = vec2(wpFbm(q + vec2(tt, -tt * 0.7)), wpFbm(q + vec2(5.2 - tt * 0.8, 1.3 + tt)));
+    float h = wpFbm(q + 2.2 * w + vec2(tt * 0.5, 0.0));
+    float bands = 0.5 + 0.5 * cos(h * 13.0 + tt * 1.5);
+    vec3 tint = mix(a, b, smoothstep(0.3, 0.7, w.x));
+    vec3 metal = mix(base * 2.5 + vec3(0.03), tint * 0.55 + vec3(0.07), pow(bands, 2.2));
+    metal += vec3(0.85, 0.9, 1.0) * pow(bands, 28.0) * 0.55;
+    metal += tint * pow(1.0 - bands, 10.0) * 0.12;
+    return metal;
+}
+
+// drifting particles: three depth layers of soft glowing dots rising slowly
+vec3 wpParticles(vec2 uv, float t, vec3 a, vec3 b, vec3 base) {
+    vec3 col = base + mix(a, b, uv.x) * 0.045 * (1.0 - uv.y);
+    for (int layer = 0; layer < 3; layer++) {
+        float fl = float(layer);
+        float scale = 6.0 + fl * 5.0;
+        vec2 g = uv * scale + vec2(t * 0.015 * (fl + 1.0), t * (0.04 + fl * 0.025));
+        vec2 id = floor(g);
+        vec2 f = fract(g) - 0.5;
+        float h = wpHash(id + fl * 17.0);
+        vec2 off = (vec2(wpHash(id + 3.1), wpHash(id + 7.7)) - 0.5) * 0.55;
+        off += 0.08 * vec2(sin(t * 0.5 + h * 6.28), cos(t * 0.4 + h * 6.28));
+        float d = length(f - off);
+        float size = (0.035 + 0.045 * h) / (1.0 + fl * 0.35);
+        float core = smoothstep(size, 0.0, d);
+        float glow = exp(-d * d / (size * size * 7.0)) * 0.3;
+        float tw = 0.6 + 0.4 * sin(t * (0.8 + h * 1.5) + h * 30.0);
+        col += mix(a, b, h) * (core + glow) * tw * (0.85 - fl * 0.22) * step(0.4, h);
+    }
+    return col;
+}
+
 void main() {
     int kind = int(vShape.z + 0.5);
     vec2 p = vLocal;
@@ -328,6 +418,28 @@ void main() {
             d = min(length(p - e0), length(p - e1)) - vShape.w;
         }
         alpha *= coverage(d);
+    } else if (kind == 20) {
+        // live ClickGui wallpaper. vShape.w mode (1 aurora, 2 liquid metal, 3 particles), vExtra.z time in
+        // seconds, vExtra.w second colour as 0xRRGGBB. uv: x 0..aspect, y 0..1 from the top
+        float c2 = vExtra.w;
+        vec3 second = vec3(floor(c2 / 65536.0), mod(floor(c2 / 256.0), 256.0), mod(c2, 256.0)) / 255.0;
+        vec2 uv = (p + vShape.xy) / max(vShape.y * 2.0, 1.0);
+        float t = vExtra.z;
+        int mode = int(vShape.w + 0.5);
+        vec3 base = vec3(0.016, 0.021, 0.028);
+        vec3 col;
+        if (mode == 2) {
+            col = wpLiquid(uv, t, vColor.rgb, second, base);
+        } else if (mode == 3) {
+            col = wpParticles(uv, t, vColor.rgb, second, base);
+        } else {
+            col = wpAurora(uv, t, vColor.rgb, second, base);
+        }
+        vec2 cuv = p / max(vShape.xy, vec2(1.0));
+        col *= 1.0 - 0.32 * dot(cuv, cuv) * 0.5;
+        // a little dither against banding in the dark gradients
+        col += (wpHash(vScreen) - 0.5) / 255.0;
+        rgb = col;
     } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);

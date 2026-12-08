@@ -16,6 +16,14 @@ import java.util.function.Consumer;
 /** Velocity: scales the knockback packets aimed at the local player. */
 @Mixin(ClientPlayNetworkHandler.class)
 public abstract class ClientPlayNetworkHandlerMixin {
+    /** Client commands ({@code .friends ...}) never leave the client. */
+    @Inject(method = "sendChatMessage", at = @At("HEAD"), cancellable = true)
+    private void aquamarine$clientCommands(String content, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (aquamarine.aquamarine2.client.social.ChatCommands.handle(content)) {
+            ci.cancel();
+        }
+    }
+
     @Redirect(method = "onEntityVelocityUpdate", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/entity/Entity;setVelocityClient(Lnet/minecraft/util/math/Vec3d;)V"))
     private void aquamarine$velocity(Entity entity, Vec3d velocity) {

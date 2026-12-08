@@ -20,6 +20,7 @@ public abstract class FxFogRendererMixin {
     private void aquamarine$fogColor(ByteBuffer buffer, int pos, Vector4f color, float environmentalStart,
                                      float environmentalEnd, float renderDistanceStart, float renderDistanceEnd,
                                      float skyEnd, float cloudEnd, CallbackInfo ci) {
+        aquamarine.aquamarine2.client.render.fx.NightSkyPass.captureFog(environmentalEnd);
         CustomFog module = CustomFog.active();
         if (module != null && renderDistanceEnd < 1.0e30f) {
             module.tint(color);

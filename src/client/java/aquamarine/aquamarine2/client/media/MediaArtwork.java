@@ -27,13 +27,17 @@ public final class MediaArtwork {
     public static final int SIZE = 192;
     private static final int MAX_BYTES = 12 << 20;
 
-    private record Pixels(String key, int[] argb, int average) {
+    private record Pixels(String key, int[] argb, int average, int[] palette) {
+        Pixels(String key, int[] argb, int average) {
+            this(key, argb, average, null);
+        }
     }
 
     private static volatile Pixels pending;
     private static NativeImageBackedTexture texture;
     private static String shownKey = "";
     private static int average = 0xFF808080;
+    private static int[] palette;
     private static int version;
 
     private MediaArtwork() {
@@ -174,7 +178,7 @@ public final class MediaArtwork {
         }
         int n = SIZE * SIZE;
         int avg = 0xFF000000 | (int) (sr / n) << 16 | (int) (sg / n) << 8 | (int) (sb / n);
-        return new Pixels(key, dst, avg);
+        return new Pixels(key, dst, avg, palette(dst));
     }
 
     /** Render thread, once per frame: uploads a freshly decoded cover. */
@@ -203,6 +207,7 @@ public final class MediaArtwork {
         }
         texture.upload();
         average = p.average;
+        palette = p.palette;
         version++;
     }
 
@@ -214,6 +219,96 @@ public final class MediaArtwork {
     /** Changes whenever a new cover is uploaded, so blocks can play their fade-in. */
     public static int version() {
         return version;
+    }
+
+    /**
+     * The two most characteristic colours of the cover (the strongest hue and a second one at least ~45 degrees
+     * away), or null for a grey cover or before the first one. Opaque ARGB.
+     */
+    public static int[] palette() {
+        return shownKey.isEmpty() ? null : palette;
+    }
+
+    /** Hue histogram weighted by saturation and brightness; the mean colour of the best bins. */
+    private static int[] palette(int[] px) {
+        final int bins = 30;
+        double[] weight = new double[bins];
+        double[] r = new double[bins];
+        double[] g = new double[bins];
+        double[] b = new double[bins];
+        float[] hsb = new float[3];
+        for (int i = 0; i < px.length; i += 3) {
+            int c = px[i];
+            int cr = (c >> 16) & 0xFF;
+            int cg = (c >> 8) & 0xFF;
+            int cb = c & 0xFF;
+            java.awt.Color.RGBtoHSB(cr, cg, cb, hsb);
+            if (hsb[1] < 0.18f || hsb[2] < 0.18f) {
+                continue;
+            }
+            double w = hsb[1] * hsb[1] * hsb[2];
+            int bin = Math.min(bins - 1, (int) (hsb[0] * bins));
+            weight[bin] += w;
+            r[bin] += cr * w;
+            g[bin] += cg * w;
+            b[bin] += cb * w;
+        }
+        // smooth over neighbours so a hue split between two bins still wins
+        double[] smooth = new double[bins];
+        for (int i = 0; i < bins; i++) {
+            smooth[i] = weight[i] + 0.5 * (weight[(i + 1) % bins] + weight[(i + bins - 1) % bins]);
+        }
+        int first = -1;
+        for (int i = 0; i < bins; i++) {
+            if (first < 0 || smooth[i] > smooth[first]) {
+                first = i;
+            }
+        }
+        double total = 0;
+        for (double w : weight) {
+            total += w;
+        }
+        if (first < 0 || total < px.length / 3.0 * 0.01) {
+            return null;
+        }
+        int second = -1;
+        for (int i = 0; i < bins; i++) {
+            int d = Math.abs(i - first);
+            d = Math.min(d, bins - d);
+            if (d < 4) {
+                continue;
+            }
+            if (second < 0 || smooth[i] > smooth[second]) {
+                second = i;
+            }
+        }
+        int a = binColour(first, weight, r, g, b, bins);
+        int c2;
+        if (second >= 0 && smooth[second] > smooth[first] * 0.12) {
+            c2 = binColour(second, weight, r, g, b, bins);
+        } else {
+            java.awt.Color.RGBtoHSB((a >> 16) & 0xFF, (a >> 8) & 0xFF, a & 0xFF, hsb);
+            c2 = 0xFF000000 | java.awt.Color.HSBtoRGB((hsb[0] + 0.11f) % 1f, hsb[1], hsb[2]);
+        }
+        return new int[]{a, c2};
+    }
+
+    private static int binColour(int bin, double[] weight, double[] r, double[] g, double[] b, int bins) {
+        double w = 0;
+        double sr = 0;
+        double sg = 0;
+        double sb = 0;
+        for (int k = -1; k <= 1; k++) {
+            int i = (bin + k + bins) % bins;
+            w += weight[i];
+            sr += r[i];
+            sg += g[i];
+            sb += b[i];
+        }
+        if (w <= 0) {
+            return 0xFF808080;
+        }
+        return 0xFF000000 | ((int) (sr / w) & 0xFF) << 16 | ((int) (sg / w) & 0xFF) << 8 | ((int) (sb / w) & 0xFF);
     }
 
     /** Mean color of the cover. */

@@ -19,6 +19,7 @@ uniform float uOutline;
 uniform float uTime;
 uniform vec3 uColor;
 uniform mat4 uInvProj;
+uniform int uMode;            // 0 ESP: the hidden parts; 1 ghost: the visible parts, as a hologram
 
 const float NONE = 0.99999;
 
@@ -27,14 +28,15 @@ float viewDistance(float d) {
     return -v.z / v.w;
 }
 
-/** 1 where a masked entity is hidden behind the world, else 0. */
+/** ESP: 1 where a masked entity is hidden behind the world. Ghost: 1 where it is in front of the world. */
 float hidden(vec2 uv) {
     float m = texture(uMaskDepth, uv).r;
     if (m >= NONE) {
         return 0.0;
     }
     float d = texture(uDepth, uv).r;
-    return viewDistance(m) <= viewDistance(d) * 1.003 + 0.03 ? 0.0 : 1.0;
+    bool behind = viewDistance(m) > viewDistance(d) * 1.003 + 0.03;
+    return (uMode == 1 ? !behind : behind) ? 1.0 : 0.0;
 }
 
 void main() {
@@ -53,7 +55,14 @@ void main() {
         }
         edge = clamp(edge / 3.0, 0.0, 1.0);
         tinted += uColor * edge * 0.45;
-        col = mix(col, tinted, uOpacity);
+        float k = uOpacity;
+        if (uMode == 1) {
+            // hologram: fine scan lines drifting up and a faint flicker
+            float line = 0.75 + 0.25 * sin(gl_FragCoord.y * 1.4 - uTime * 6.0);
+            k *= line * (0.94 + 0.06 * sin(uTime * 23.0));
+            tinted += uColor * 0.12;
+        }
+        col = mix(col, tinted, k);
     } else if (uOutline > 0.0) {
         float o = 0.0;
         for (int i = 0; i < 12; i++) {
@@ -70,7 +79,7 @@ void main() {
     }
     if (uHasGlow == 1) {
         vec4 g = texture(uGlow, vUv);
-        float halo = max(g.r - g.g, 0.0) * (1.0 - h);
+        float halo = (uMode == 1 ? g.g : max(g.r - g.g, 0.0)) * (1.0 - h);
         vec3 light = uColor * halo * uGlowAmount * 1.8;
         col = 1.0 - (1.0 - col) * (1.0 - clamp(light / (1.0 + light * 0.4), 0.0, 1.0));
     }

@@ -40,6 +40,7 @@ public abstract class GameRendererMixin {
         WetGroundRenderer.render();
         FxProfiler.end(FxProfiler.WET);
         FxProfiler.begin(FxProfiler.WORLD_FX);
+        aquamarine.aquamarine2.client.render.fx.NightSkyPass.render();
         WorldFx.render();
         FxProfiler.end(FxProfiler.WORLD_FX);
         FxProfiler.begin(FxProfiler.MOTION_BLUR);

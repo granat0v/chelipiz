@@ -106,6 +106,24 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private float screenH;
     private Cursor cursor = StandardCursors.ARROW;
 
+    // live preview: one card alone over the world, the rest of the menu steps aside
+    private ModuleCard peek;
+    private final Anim peekShown = new Anim(0f, 9f);
+    private final Anim peekScroll = new Anim(0f, 14f);
+    private final Anim peekBackHover = new Anim(0f, 16f);
+    private float peekX;
+    private float peekY;
+    private float peekW;
+    private float peekH;
+    private static final float PEEK_HINT = 30f;
+
+    // undo / redo toast
+    private String toastTitle = "";
+    private String toastText = "";
+    private float toastAge = 10f;
+
+    private float wallTime = (float) (System.nanoTime() % 100_000_000_000L / 1.0e9);
+
     public ClickGuiScreen() {
         super(Text.literal("Aquamarine"));
         for (Category category : Category.values()) {
@@ -204,6 +222,155 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float maxH = Math.max(MIN_H, screenH - 24f - (SEARCH_H + SEARCH_GAP));
         panelW = Math.max(MIN_W, Math.min(maxW, panelW));
         panelH = Math.max(MIN_H, Math.min(maxH, panelH));
+        SettingsHistory.install();
+        ModuleCard.peeked = null;
+        ModuleCard.peekHandler = this::startPeek;
+        aquamarine.aquamarine2.client.module.impl.Sounds.menu(aquamarine.aquamarine2.client.sound.UiSounds.Sfx.OPEN);
+    }
+
+    // ------------------------------------------------------------------ live preview
+
+    private void startPeek(ModuleCard card) {
+        peek = card;
+        ModuleCard.peeked = card;
+        peekScroll.snap(0f);
+        searchFocused = false;
+        aquamarine.aquamarine2.client.module.impl.Sounds.menu(aquamarine.aquamarine2.client.sound.UiSounds.Sfx.PAGE);
+    }
+
+    private void endPeek() {
+        if (peek != null) {
+            peek.cancelListening();
+            peek.mouseReleased();
+        }
+        peek = null;
+        ModuleCard.peeked = null;
+    }
+
+    /** The card alone at the right edge, inside a small glass panel with a "back" line on top. */
+    private void renderPeek(Canvas c, float mx, float my, float dt, float shown) {
+        ModuleCard card = peek;
+        if (card == null) {
+            return;
+        }
+        float e = Easing.outCubic(shown);
+        peekW = Math.min(300f, Math.max(240f, screenW * 0.3f));
+        float cardH = card.layout(peekW - 16f, 0f);
+        float maxH = screenH - 40f;
+        float fullH = cardH + PEEK_HINT + 16f;
+        peekH = Math.min(fullH, maxH);
+        peekX = screenW - peekW - 18f + (1f - e) * 40f;
+        peekY = (screenH - peekH) * 0.5f;
+        float overflow = Math.max(0f, fullH - peekH);
+        peekScroll.target(Math.max(0f, Math.min(overflow, peekScroll.target())));
+        float scroll = peekScroll.update(dt, peekScroll.target());
+
+        c.pushAlpha(e);
+        Shape pane = Shape.rect(peekX, peekY, peekW, peekH, Theme.RADIUS);
+        Glass.pane(c, pane, 26f);
+        // header: eye, title, back
+        float hy = peekY + PEEK_HINT * 0.5f + 3f;
+        c.icon(Icons.EYE, peekX + 18f, hy, 11f, Theme.accent);
+        c.text(Fonts.TEXT_BOLD, "Предпросмотр", peekX + 30f, hy, Widgets.LABEL, Theme.TEXT);
+        String back = "Esc — назад";
+        float bw = Fonts.TEXT.width(back, Widgets.SMALL) + 14f;
+        float bx = peekX + peekW - 10f - bw;
+        boolean overBack = Widgets.inside(mx, my, bx, hy - 8f, bw, 16f);
+        float bh = peekBackHover.update(dt, overBack ? 1f : 0f);
+        c.rect(bx, hy - 8f, bw, 16f, 8f, Colors.lerp(Theme.SURFACE, Theme.SURFACE_ACTIVE, bh));
+        c.textCentered(Fonts.TEXT, back, bx + bw * 0.5f, hy, Widgets.SMALL, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, bh));
+        if (overBack) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+        float top = peekY + PEEK_HINT + 6f;
+        c.pushClip(peekX, top, peekW, peekH - PEEK_HINT - 8f);
+        card.render(c, peekX + 8f, top - scroll, peekW - 16f, mx, my, dt);
+        c.popClip();
+        if (overflow > 0f) {
+            float viewH = peekH - PEEK_HINT - 8f;
+            float barH = Math.max(20f, viewH * viewH / (viewH + overflow));
+            float barY = top + (viewH - barH) * (scroll / overflow);
+            c.rect(peekX + peekW - 5f, barY, 2f, barH, 1f, Colors.alpha(Theme.TEXT_FAINT, 0.6f));
+        }
+        c.popAlpha();
+        if (!card.expanded()) {
+            endPeek();
+        }
+    }
+
+    private boolean insidePeek(float mx, float my) {
+        return Widgets.inside(mx, my, peekX, peekY, peekW, peekH);
+    }
+
+    // ------------------------------------------------------------------ undo / redo
+
+    private void undo(boolean forward) {
+        SettingsHistory.Entry e = forward ? SettingsHistory.redo() : SettingsHistory.undo();
+        if (e == null) {
+            toast(forward ? "Нечего повторять" : "Нечего отменять", "");
+            return;
+        }
+        aquamarine.aquamarine2.client.module.impl.Sounds.undo();
+        toast((forward ? "Повторено · " : "Отменено · ") + e.owner(), e.what());
+    }
+
+    private void toast(String title, String text) {
+        toastTitle = title;
+        toastText = text;
+        toastAge = 0f;
+    }
+
+    private void renderToast(Canvas c, float dt) {
+        toastAge += dt;
+        float life = 2.2f;
+        if (toastAge >= life) {
+            return;
+        }
+        float in = Easing.outCubic(Easing.clamp01(toastAge / 0.18f));
+        float out = Easing.clamp01((life - toastAge) / 0.35f);
+        float a = in * out;
+        float tw = Math.max(Fonts.TEXT_BOLD.width(toastTitle, Widgets.LABEL),
+                Fonts.TEXT.width(toastText, Widgets.SMALL));
+        float w = tw + 46f;
+        float h = toastText.isEmpty() ? 26f : 36f;
+        float x = (screenW - w) * 0.5f;
+        float y = panelY() + ph() + 12f + (1f - in) * 8f;
+        if (y + h > screenH - 6f) {
+            y = panelY() - h - 12f - SEARCH_H - SEARCH_GAP;
+        }
+        c.pushAlpha(a);
+        Shape pill = Shape.rect(x, y, w, h, h * 0.5f);
+        c.shadow(pill, 14f, Theme.SHADOW, true);
+        c.fill(pill, Theme.solidPanel());
+        c.stroke(pill, 1f, Theme.HAIRLINE);
+        c.icon(Icons.REFRESH, x + 17f, y + h * 0.5f, 10f, Theme.accent);
+        if (toastText.isEmpty()) {
+            c.text(Fonts.TEXT_BOLD, toastTitle, x + 30f, y + h * 0.5f, Widgets.LABEL, Theme.TEXT);
+        } else {
+            c.text(Fonts.TEXT_BOLD, toastTitle, x + 30f, y + 12f, Widgets.LABEL, Theme.TEXT);
+            c.text(Fonts.TEXT, toastText, x + 30f, y + 25f, Widgets.SMALL, Theme.TEXT_DIM);
+        }
+        c.popAlpha();
+    }
+
+    // ------------------------------------------------------------------ wallpaper
+
+    @Override
+    public void renderBackdrop(Canvas c, float dt) {
+        ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
+        int mode = gui.wallpaperMode();
+        wallTime += dt * gui.wallpaperSpeed.getFloat() / 100f;
+        if (mode == 0) {
+            return;
+        }
+        float o = Easing.outCubic(open.get());
+        float k = o * (1f - Easing.inOutCubic(peekShown.get())) * gui.wallpaperStrength.getFloat() / 100f;
+        if (k <= 0.003f) {
+            return;
+        }
+        float w = c.width() / AquaRenderer.uiScale();
+        float h = c.height() / AquaRenderer.uiScale();
+        c.wallpaper(0f, 0f, w, h, mode, wallTime, Colors.withAlpha(Theme.accent, Math.round(k * 255f)), Theme.ACCENT_2);
     }
 
     // ------------------------------------------------------------------ rendering
@@ -245,22 +412,37 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         cursor = StandardCursors.ARROW;
 
         float eo = Easing.outCubic(o);
+        float pk = peekShown.update(dt, peek != null && !closing ? 1f : 0f);
+        float pmx = mx;
+        float pmy = my;
+        if (peek != null) {
+            pmx = -1.0e4f;
+            pmy = -1.0e4f;
+        }
         float px = panelX();
         float py = panelY();
-        c.pushAlpha(eo);
+        c.pushAlpha(eo * (1f - 0.93f * Easing.inOutCubic(pk)));
         c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
         Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
         renderDockTab(c, px, py);
 
-        renderSearch(c, mx, my, dt);
-        renderDock(c, mx, my, dt);
+        renderSearch(c, pmx, pmy, dt);
+        renderDock(c, pmx, pmy, dt);
         if (titles()) {
             renderTitle(c, px, py, dt);
         }
-        renderBody(c, mx, my, dt);
-        renderHandle(c, px, py, mx, my, dt);
+        renderBody(c, pmx, pmy, dt);
+        renderHandle(c, px, py, pmx, pmy, dt);
         c.popTransform();
+        c.popAlpha();
+        if (pk > 0.005f && peek != null) {
+            c.pushAlpha(eo);
+            renderPeek(c, mx, my, dt, pk);
+            c.popAlpha();
+        }
+        c.pushAlpha(eo);
+        renderToast(c, dt);
         c.popAlpha();
     }
 
@@ -493,6 +675,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     // ------------------------------------------------------------------ navigation
 
     private void showPage(Page next, int direction) {
+        endPeek();
         if (next == current) {
             return;
         }
@@ -506,6 +689,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void selectDock(int index) {
         if (index != active) {
+            aquamarine.aquamarine2.client.module.impl.Sounds.menu(aquamarine.aquamarine2.client.sound.UiSounds.Sfx.PAGE);
             dropFrom = drop.get();
             dropAge = 0f;
             int dir = Integer.signum(index - active);
@@ -531,6 +715,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     // ------------------------------------------------------------------ input
 
     private void requestClose() {
+        if (!closing) {
+            aquamarine.aquamarine2.client.module.impl.Sounds.menu(aquamarine.aquamarine2.client.sound.UiSounds.Sfx.CLOSE);
+        }
+        endPeek();
         closing = true;
         searchFocused = false;
         resizing = false;
@@ -576,6 +764,19 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float mx = AquaRenderer.fromGuiScaled(click.x());
         float my = AquaRenderer.fromGuiScaled(click.y());
         int button = click.button();
+        if (peek != null) {
+            if (insidePeek(mx, my)) {
+                float hy = peekY + PEEK_HINT * 0.5f + 3f;
+                if (my < hy + 9f && mx > peekX + peekW * 0.5f) {
+                    endPeek();
+                } else {
+                    peek.mouseClicked(mx, my, button);
+                }
+            } else {
+                endPeek();
+            }
+            return true;
+        }
 
         float sw = searchW();
         float sx = (screenW - sw) * 0.5f;
@@ -630,6 +831,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             clampSize();
             return true;
         }
+        if (peek != null) {
+            peek.mouseDragged(mx, my);
+            return true;
+        }
         current.mouseDragged(mx, my);
         return true;
     }
@@ -637,6 +842,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     @Override
     public boolean mouseReleased(Click click) {
         resizing = false;
+        if (peek != null) {
+            peek.mouseReleased();
+        }
         current.mouseReleased();
         return true;
     }
@@ -645,6 +853,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         float mx = AquaRenderer.fromGuiScaled(mouseX);
         float my = AquaRenderer.fromGuiScaled(mouseY);
+        if (peek != null) {
+            peekScroll.target(peekScroll.target() - (float) verticalAmount * 36f);
+            return true;
+        }
         if (Widgets.inside(mx, my, panelX(), panelY(), pw(), ph())) {
             Anim s = scrollAnim(current);
             s.target(s.target() - (float) verticalAmount * 42f);
@@ -657,6 +869,23 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     @Override
     public boolean keyPressed(KeyInput input) {
         int key = input.key();
+        if (peek != null) {
+            if (peek.capturesKeys()) {
+                peek.keyPressed(key);
+                swallowChar = !peek.capturesKeys();
+                return true;
+            }
+            if (input.hasCtrl() && (key == GLFW.GLFW_KEY_Z || key == GLFW.GLFW_KEY_Y)) {
+                undo(key == GLFW.GLFW_KEY_Y || input.hasShift());
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+                endPeek();
+            } else {
+                peek.keyPressed(key);
+            }
+            return true;
+        }
         if (current.capturesKeys()) {
             current.keyPressed(key, input.hasCtrl());
             // the character event of this key arrives right after; it must not start a search
@@ -685,6 +914,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             caretTime = 0f;
             return true;
         }
+        if (input.hasCtrl() && (key == GLFW.GLFW_KEY_Z || key == GLFW.GLFW_KEY_Y)) {
+            undo(key == GLFW.GLFW_KEY_Y || input.hasShift());
+            swallowChar = true;
+            return true;
+        }
         if (current.keyPressed(key, input.hasCtrl())) {
             return true;
         }
@@ -706,6 +940,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         if (swallowChar) {
             swallowChar = false;
+            return true;
+        }
+        if (peek != null) {
+            peek.charTyped(input.asString());
             return true;
         }
         if (current.capturesKeys()) {

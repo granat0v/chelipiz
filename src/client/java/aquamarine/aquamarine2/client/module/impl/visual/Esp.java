@@ -149,7 +149,9 @@ public final class Esp extends VisualModule {
     }
 
     private int color(Entity e) {
-        int c = e instanceof PlayerEntity ? colorA() : e instanceof ItemEntity ? 0xFFFFD45A
+        int c = aquamarine.aquamarine2.client.module.impl.Friends.colours(e, "ESP")
+                ? aquamarine.aquamarine2.client.module.impl.Friends.colour()
+                : e instanceof PlayerEntity ? colorA() : e instanceof ItemEntity ? 0xFFFFD45A
                 : e instanceof Monster ? 0xFFFF6B5B : 0xFF7BE07A;
         if (hurt.isEnabled() && e instanceof LivingEntity living && living.hurtTime > 0) {
             c = ColorUtil.lerp(c, 0xFFFF2E43, living.hurtTime / 10f);

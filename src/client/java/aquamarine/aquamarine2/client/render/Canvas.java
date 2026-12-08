@@ -46,6 +46,7 @@ public final class Canvas {
     public static final int KIND_LINE = 18;
     private float softText;
     public static final int KIND_ARC = 19;
+    public static final int KIND_WALLPAPER = 20;
 
     private static final int STRIDE = 104;
     private static final int STACK = 64;
@@ -270,6 +271,14 @@ public final class Canvas {
      */
     public void wave(float x, float y, float w, float h, float lineWidth, float wavelength, float phase, int argb) {
         shape(Shape.rect(x, y, w, h, 0f), KIND_WAVE, argb, lineWidth * s, 0f, phase * s, wavelength * s, true);
+    }
+
+    /**
+     * Live wallpaper over the box: 1 aurora, 2 liquid metal, 3 particles, in the two colours; {@code time} in
+     * seconds drives it. The alpha of {@code argb} is the strength.
+     */
+    public void wallpaper(float x, float y, float w, float h, int mode, float time, int argb, int second) {
+        shape(Shape.rect(x, y, w, h, 0f), KIND_WALLPAPER, argb, mode, 0f, time % 4096f, (float) (second & 0xFFFFFF), true);
     }
 
     /** Shape filled with slowly drifting haze between two colors; {@code time} drives the drift. */

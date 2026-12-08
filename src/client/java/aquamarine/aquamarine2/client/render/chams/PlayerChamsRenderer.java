@@ -155,6 +155,36 @@ public final class PlayerChamsRenderer {
         if (players.isEmpty()) {
             return;
         }
+        // friends: a second pass in the friend colour, only when one is on screen
+        List<EntityRenderState> friends = null;
+        for (int i = players.size() - 1; i >= 0; i--) {
+            if (players.get(i) instanceof PlayerEntityRenderState ps
+                    && aquamarine.aquamarine2.client.module.impl.Friends.colours(ps.id, "Chams")) {
+                if (friends == null) {
+                    friends = new ArrayList<>();
+                }
+                friends.add(players.remove(i));
+            }
+        }
+        if (!players.isEmpty()) {
+            friendColour = 0;
+            pass(state, players, manager, queue, dispatcher, immediate, module, mc);
+        }
+        if (friends != null && !broken) {
+            friendColour = aquamarine.aquamarine2.client.module.impl.Friends.colour();
+            try {
+                pass(state, friends, manager, queue, dispatcher, immediate, module, mc);
+            } finally {
+                friendColour = 0;
+            }
+        }
+    }
+
+    private static int friendColour;
+
+    private static void pass(WorldRenderState state, List<EntityRenderState> players, EntityRenderManager manager,
+                             OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
+                             VertexConsumerProvider.Immediate immediate, Chams module, MinecraftClient mc) {
         Framebuffer main = mc.getFramebuffer();
         int width = main.textureWidth;
         int height = main.textureHeight;
@@ -371,8 +401,9 @@ public final class PlayerChamsRenderer {
             composite.setFloat("uWalls", module.wallsOpacity());
             composite.setFloat("uSkin", module.skin());
             composite.setFloat("uOutline", module.outlinePx() * Math.max(1f, height / 1080f));
-            int a = module.colourA();
-            int b = module.colourB();
+            int a = friendColour != 0 ? friendColour : module.colourA();
+            int b = friendColour != 0 ? aquamarine.aquamarine2.client.fxutil.ColorUtil.lerp(friendColour, 0xFFFFFFFF, 0.35f)
+                    : module.colourB();
             composite.setVec3("uColA", ((a >> 16) & 0xFF) / 255f, ((a >> 8) & 0xFF) / 255f, (a & 0xFF) / 255f);
             composite.setVec3("uColB", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f, (b & 0xFF) / 255f);
             glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));

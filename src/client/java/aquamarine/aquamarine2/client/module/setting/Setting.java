@@ -49,10 +49,31 @@ public abstract class Setting<T> {
         if (Objects.equals(sanitized, this.value)) {
             return;
         }
+        T before = this.value;
         this.value = sanitized;
         for (Consumer<T> listener : listeners) {
             listener.accept(this.value);
         }
+        for (Watcher watcher : WATCHERS) {
+            watcher.changed(this, before, this.value);
+        }
+    }
+
+    /** Hears every change of every setting (the undo history and the interface sounds). */
+    public interface Watcher {
+        void changed(Setting<?> setting, Object before, Object after);
+    }
+
+    private static final List<Watcher> WATCHERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void watch(Watcher watcher) {
+        WATCHERS.add(watcher);
+    }
+
+    /** Sets a value that came out of {@link Watcher} (undo / redo); unchecked on purpose. */
+    @SuppressWarnings("unchecked")
+    public void setRaw(Object value) {
+        set((T) value);
     }
 
     protected T sanitize(T newValue) {

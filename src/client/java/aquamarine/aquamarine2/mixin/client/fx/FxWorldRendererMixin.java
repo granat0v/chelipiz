@@ -68,6 +68,13 @@ public abstract class FxWorldRendererMixin {
     private void aquamarine$playerChams(MatrixStack matrices, VertexConsumerProvider.Immediate effects,
                                         WorldRenderState state, CallbackInfo ci) {
         aquamarine.aquamarine2.client.dev.FxProfiler.begin(aquamarine.aquamarine2.client.dev.FxProfiler.CHAMS_AFTER);
+        if (aquamarine.aquamarine2.client.replay.ReplayRenderer.active()) {
+            // a replay: only the recorded entities, none of the live effects on the hidden real ones
+            aquamarine.aquamarine2.client.replay.ReplayRenderer.afterEntities(state, entityRenderManager,
+                    entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
+            aquamarine.aquamarine2.client.dev.FxProfiler.end(aquamarine.aquamarine2.client.dev.FxProfiler.CHAMS_AFTER);
+            return;
+        }
         aquamarine.aquamarine2.client.render.chams.PosedBodyRenderer.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
         PlayerChamsRenderer.afterEntities(state, entityRenderManager, entityRenderCommandQueue,
@@ -75,6 +82,8 @@ public abstract class FxWorldRendererMixin {
         aquamarine.aquamarine2.client.render.chams.EspModelRenderer.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
         aquamarine.aquamarine2.client.render.chams.TargetScanRenderer.afterEntities(state, entityRenderManager,
+                entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
+        aquamarine.aquamarine2.client.module.impl.visual.Breadcrumbs.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
         aquamarine.aquamarine2.client.dev.FxProfiler.end(aquamarine.aquamarine2.client.dev.FxProfiler.CHAMS_AFTER);
     }

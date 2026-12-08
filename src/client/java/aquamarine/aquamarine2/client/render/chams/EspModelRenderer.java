@@ -59,6 +59,70 @@ public final class EspModelRenderer {
     private EspModelRenderer() {
     }
 
+    /** How a group of entities is drawn: the ESP look, or a ghost (Breadcrumbs). */
+    public interface Look {
+        boolean armour();
+
+        float opacity();
+
+        float tint();
+
+        float glow();
+
+        float outline();
+
+        int colour();
+
+        /** 0: only the parts hidden behind blocks (ESP); 1: only the visible parts, as a hologram (ghosts). */
+        default int mode() {
+            return 0;
+        }
+    }
+
+    private static Look espLook(Esp module) {
+        return new Look() {
+            public boolean armour() {
+                return module.modelArmour();
+            }
+
+            public float opacity() {
+                return module.modelOpacity();
+            }
+
+            public float tint() {
+                return module.modelTint();
+            }
+
+            public float glow() {
+                return module.modelGlow();
+            }
+
+            public float outline() {
+                return module.modelOutline();
+            }
+
+            public int colour() {
+                return module.modelColour();
+            }
+        };
+    }
+
+    /**
+     * Draws standalone render states (snapshots that are not in the world's list: ghosts, replays) with a look.
+     * Called from the same place as {@link #afterEntities}.
+     */
+    public static void renderStates(WorldRenderState state, EntityRenderManager manager,
+                                    OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
+                                    VertexConsumerProvider.Immediate immediate, List<EntityRenderState> list,
+                                    Look look) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken || list.isEmpty() || mc.world == null || !WorldProjection.isReady()) {
+            return;
+        }
+        colourOverride = 0;
+        pass(state, new ArrayList<>(list), manager, queue, dispatcher, immediate, look, mc);
+    }
+
     public static void afterEntities(WorldRenderState state, EntityRenderManager manager,
                                      OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
                                      VertexConsumerProvider.Immediate immediate) {
@@ -76,6 +140,36 @@ public final class EspModelRenderer {
         if (list.isEmpty()) {
             return;
         }
+        // friends get their own pass in the friend colour (only when one is on screen)
+        List<EntityRenderState> friends = null;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            if (list.get(i) instanceof PlayerEntityRenderState ps
+                    && aquamarine.aquamarine2.client.module.impl.Friends.colours(ps.id, "ESP")) {
+                if (friends == null) {
+                    friends = new ArrayList<>();
+                }
+                friends.add(list.remove(i));
+            }
+        }
+        if (!list.isEmpty()) {
+            colourOverride = 0;
+            pass(state, list, manager, queue, dispatcher, immediate, espLook(module), mc);
+        }
+        if (friends != null && !broken) {
+            colourOverride = aquamarine.aquamarine2.client.module.impl.Friends.colour();
+            try {
+                pass(state, friends, manager, queue, dispatcher, immediate, espLook(module), mc);
+            } finally {
+                colourOverride = 0;
+            }
+        }
+    }
+
+    private static int colourOverride;
+
+    private static void pass(WorldRenderState state, List<EntityRenderState> list, EntityRenderManager manager,
+                             OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
+                             VertexConsumerProvider.Immediate immediate, Look module, MinecraftClient mc) {
         Framebuffer main = mc.getFramebuffer();
         int width = main.textureWidth;
         int height = main.textureHeight;
@@ -89,7 +183,7 @@ public final class EspModelRenderer {
             }
             RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(mask.getColorAttachment(), 0,
                     mask.getDepthAttachment(), 1.0);
-            drawMask(state, list, manager, queue, dispatcher, immediate, module.modelArmour());
+            drawMask(state, list, manager, queue, dispatcher, immediate, module.armour());
         } catch (Throwable t) {
             fail(t);
             return;
@@ -176,7 +270,7 @@ public final class EspModelRenderer {
         }
     }
 
-    private static void composite(Esp module, int width, int height, int colour, int depth, int maskColour,
+    private static void composite(Look module, int width, int height, int colour, int depth, int maskColour,
                                   int maskDepth) {
         STATE.save();
         try {
@@ -207,7 +301,7 @@ public final class EspModelRenderer {
             prepProgram.setFloat("uWalls", 1f);
             glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, inverse.get(MATRIX));
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            float glow = module.modelGlow();
+            float glow = module.glow();
             int glowTex = 0;
             if (glow > 0.001f) {
                 blur.render(PREP.texture(), lw, lh, 5, 1f);
@@ -232,16 +326,17 @@ public final class EspModelRenderer {
             composite.setInt("uGlow", 4);
             composite.setInt("uHasGlow", glowTex != 0 ? 1 : 0);
             composite.setVec2("uTexel", 1f / width, 1f / height);
-            composite.setFloat("uOpacity", module.modelOpacity());
-            composite.setFloat("uTint", module.modelTint());
+            composite.setFloat("uOpacity", module.opacity());
+            composite.setFloat("uTint", module.tint());
+            composite.setInt("uMode", module.mode());
             composite.setFloat("uGlowAmount", glow);
-            composite.setFloat("uOutline", module.modelOutline() * Math.max(1f, height / 1080f));
+            composite.setFloat("uOutline", module.outline() * Math.max(1f, height / 1080f));
             composite.setFloat("uTime", (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f);
-            int c = module.modelColour();
+            int c = colourOverride != 0 ? colourOverride : module.colour();
             composite.setVec3("uColor", ((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f);
             glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
             // only around the entities: outline, rim and halo never reach further
-            int pad = (int) Math.ceil(module.modelOutline() * Math.max(1f, height / 1080f)) + 8
+            int pad = (int) Math.ceil(module.outline() * Math.max(1f, height / 1080f)) + 8
                     + (glowTex != 0 ? KawaseBlur.reach(5) * 2 : 0);
             if (RECT.apply(width, height, pad)) {
                 glDrawArrays(GL_TRIANGLES, 0, 3);

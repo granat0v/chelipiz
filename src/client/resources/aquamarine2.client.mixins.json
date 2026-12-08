@@ -39,7 +39,9 @@
     "fx.FxPosedModelMixin",
     "fx.FxPosedRendererMixin",
     "fx.FxWeatherRenderingMixin",
-    "fx.FxWorldRendererMixin"
+    "fx.FxWorldRendererMixin",
+    "fx.FxTextureTransformMixin",
+    "fx.FxRenderLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

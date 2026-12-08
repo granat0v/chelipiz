@@ -124,6 +124,13 @@ public final class AquaRenderer {
         double mx = client.mouse.getX() * fbWidth / Math.max(1, window.getWidth());
         double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
 
+        if (layer != null) {
+            CANVAS.begin(fbWidth, fbHeight);
+            CANVAS.pushTransform(0f, 0f, uiScale);
+            layer.renderBackdrop(CANVAS, dt);
+            CANVAS.popTransform();
+            flush(client, fbWidth, fbHeight);
+        }
         CANVAS.begin(fbWidth, fbHeight);
         CANVAS.pushTransform(0f, 0f, uiScale);
         if (over) {

@@ -83,7 +83,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private static final float HOLD_SCALE = 1.06f;
     private static final int CRIMSON = 0xFFE5486A;
 
-    private enum Kind { IDLE, TOGGLE, WARNING, TARGET, MEDIA, BOSS }
+    private enum Kind { IDLE, TOGGLE, WARNING, EVENT, TARGET, MEDIA, BOSS }
+    private static final float EVENT_TIME = 2.8f;
 
     private static final float MEDIA_H = 32f;
     private static final float MEDIA_ART = 22f;
@@ -157,6 +158,13 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private String warnDetail = "";
     private float warnUntil = -1f;
 
+    private int eventIcon = Icons.BELL;
+    private String eventTitle = "";
+    private String eventDetail = "";
+    private int eventColor;
+    private float eventStart = -10f;
+    private float eventUntil = -1f;
+
     private LivingEntity target;
     private String targetName = "";
     private float targetUntil = -1f;
@@ -206,6 +214,21 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         warnTitle = title;
         warnDetail = detail;
         warnUntil = time + WARNING_TIME;
+        aquamarine.aquamarine2.client.module.impl.Sounds.notification();
+    }
+
+    /** A short event (a friend joined, the target popped a totem): coloured icon with a ping ring. */
+    public void showEvent(int icon, String title, String detail, int color) {
+        boolean same = time < eventUntil && title.equals(eventTitle);
+        eventIcon = icon;
+        eventTitle = title;
+        eventDetail = detail;
+        eventColor = color;
+        if (!same) {
+            eventStart = time;
+        }
+        eventUntil = time + EVENT_TIME;
+        aquamarine.aquamarine2.client.module.impl.Sounds.notification();
     }
 
     public void showTarget(LivingEntity entity) {
@@ -256,6 +279,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private Kind resolve(boolean boss) {
         if (time < warnUntil) {
             return Kind.WARNING;
+        }
+        if (time < eventUntil) {
+            return Kind.EVENT;
         }
         if (time < toggleUntil && toggleModule != null) {
             return Kind.TOGGLE;
@@ -457,7 +483,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         return switch (k) {
             case IDLE -> IDLE_H;
             case BOSS -> 32f;
-            case TOGGLE, WARNING -> 36f;
+            case TOGGLE, WARNING, EVENT -> 36f;
             case TARGET -> 40f;
             case MEDIA -> MEDIA_H;
         };
@@ -473,6 +499,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             }
             case WARNING -> {
                 float text = Math.max(Fonts.TEXT_BOLD.width(warnTitle, 10f), Fonts.TEXT.width(warnDetail, 8.5f));
+                yield 6f + 24f + 9f + text + 18f;
+            }
+            case EVENT -> {
+                float text = Math.max(Fonts.TEXT_BOLD.width(eventTitle, 10f), Fonts.TEXT.width(eventDetail, 8.5f));
                 yield 6f + 24f + 9f + text + 18f;
             }
             case TARGET -> {
@@ -947,6 +977,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             case IDLE -> drawCards(c, frame, 0, y, cy + 0.5f);
             case TOGGLE -> drawToggle(c, left, cy);
             case WARNING -> drawWarning(c, left, cy);
+            case EVENT -> drawEvent(c, left, cy);
             case TARGET -> drawTarget(c, frame, left, cy);
             case BOSS -> drawBoss(c, left, cy, cw);
             case MEDIA -> drawMedia(c, left, y, cy, cw);
@@ -980,6 +1011,27 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float tx = left + 6f + 24f + 9f;
         c.text(Fonts.TEXT_BOLD, warnTitle, tx, cy - 5.5f, 10f, Theme.TEXT);
         c.text(Fonts.TEXT, warnDetail, tx, cy + 6.5f, 8.5f, Theme.TEXT_DIM);
+    }
+
+    private void drawEvent(Canvas c, float left, float cy) {
+        float cx = left + 6f + 12f;
+        float age = time - eventStart;
+        // the icon pops in, a ring pings out twice
+        float pop = Easing.clamp01(age / 0.35f);
+        float scale = 0.6f + 0.4f * (1f - (float) Math.pow(1f - pop, 3)) + 0.08f * (float) Math.sin(Math.min(1f, pop) * Math.PI);
+        for (int i = 0; i < 2; i++) {
+            float t = (age - i * 0.28f) / 0.9f;
+            if (t > 0f && t < 1f) {
+                float r = 12f + 9f * Easing.outCubic(t);
+                c.stroke(Shape.rect(cx - r, cy - r, r * 2f, r * 2f, r), 1.3f, Colors.alpha(eventColor, (1f - t) * 0.55f));
+            }
+        }
+        c.circle(cx, cy, 12f * scale, Colors.alpha(eventColor, 0.2f));
+        c.icon(eventIcon, cx, cy, 11f * scale, eventColor);
+        float tx = left + 6f + 24f + 9f;
+        float slide = (1f - Easing.outCubic(Easing.clamp01((age - 0.05f) / 0.3f))) * 6f;
+        c.text(Fonts.TEXT_BOLD, eventTitle, tx + slide, cy - 5.5f, 10f, Theme.TEXT);
+        c.text(Fonts.TEXT, eventDetail, tx + slide * 1.6f, cy + 6.5f, 8.5f, Theme.TEXT_DIM);
     }
 
     private void drawTarget(Canvas c, HudFrame frame, float left, float cy) {

@@ -12,7 +12,12 @@ import aquamarine.aquamarine2.client.module.impl.render.ItemPhysic;
 import aquamarine.aquamarine2.client.module.impl.render.MotionBlur;
 import aquamarine.aquamarine2.client.module.impl.render.WetGround;
 import aquamarine.aquamarine2.client.module.impl.render.Zoom;
+import aquamarine.aquamarine2.client.module.impl.visual.ArrowTrails;
 import aquamarine.aquamarine2.client.module.impl.visual.BlockOutline;
+import aquamarine.aquamarine2.client.module.impl.visual.Drops;
+import aquamarine.aquamarine2.client.module.impl.visual.Glint;
+import aquamarine.aquamarine2.client.module.impl.visual.NightSky;
+import aquamarine.aquamarine2.client.module.impl.visual.Breadcrumbs;
 import aquamarine.aquamarine2.client.module.impl.visual.Crosshair;
 import aquamarine.aquamarine2.client.module.impl.visual.CustomFog;
 import aquamarine.aquamarine2.client.module.impl.visual.DamageNumbers;
@@ -38,13 +43,13 @@ public final class Modules {
                 new AttackAura(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
                 new Sprint(), new Speed(), new NoSlow(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
-                new TargetEsp(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(),
-                new KillEffect(), new TotemPopChams(), new Trajectories(),
+                new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(),
+                new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),
                 new Particles(), new Trails(), new JumpCircles(), new Halo(), new BlockOutline(),
-                new CustomFog(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
+                new CustomFog(), new NightSky(), new Glint(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
                 new AutoTool(), new FastPlace(), new NoFall(),
-                new Timer(), new Weather(),
+                new Timer(), new Weather(), new Friends(), new Replay(), new Sounds(),
                 new ClickGuiModule(), new HudModule(), new InterfaceModule());
     }
 }

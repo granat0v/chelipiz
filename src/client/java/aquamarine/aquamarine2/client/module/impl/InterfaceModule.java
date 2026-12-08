@@ -23,6 +23,20 @@ public final class InterfaceModule extends Module {
     public final NumberSetting highlight = add(new NumberSetting("Блик", 100, 0, 200, 5, "%")
             .visibleWhen(this::anyGlass));
 
+    public final aquamarine.aquamarine2.client.module.setting.BoolSetting coverAccent = add(
+            new aquamarine.aquamarine2.client.module.setting.BoolSetting("Акцент из обложки", true)
+                    .describe("Пока играет трек, акцент плавно перетекает в цвета его обложки"));
+    public final NumberSetting coverStrength = add(new NumberSetting("Сила акцента обложки", 85, 10, 100, 5, "%")
+            .visibleWhen(coverAccent::enabled));
+    public final aquamarine.aquamarine2.client.module.setting.BoolSetting coverOnlyPlaying = add(
+            new aquamarine.aquamarine2.client.module.setting.BoolSetting("Только во время игры", true)
+                    .describe("На паузе возвращается цвет темы").visibleWhen(coverAccent::enabled));
+
+    /** Settings of the accent card (the rest is the material card). */
+    public java.util.List<aquamarine.aquamarine2.client.module.setting.Setting<?>> accentSettings() {
+        return java.util.List.of(coverAccent, coverStrength, coverOnlyPlaying);
+    }
+
     public InterfaceModule() {
         super("Interface", "Материал меню и HUD", Category.CLIENT);
     }

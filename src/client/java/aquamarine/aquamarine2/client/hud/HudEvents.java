@@ -48,6 +48,58 @@ public final class HudEvents {
         }
     }
 
+    /**
+     * A short event (friend joined, target popped a totem, a pearl flies at you) on the island or as a notification,
+     * the way module toggles are routed. {@code kind} is the option of the HUD "События" setting that allows it.
+     */
+    public static void event(String kind, int icon, String title, String detail, int color) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) {
+            return;
+        }
+        HudModule hud = ModuleManager.get(HudModule.class);
+        if (!hud.isEnabled() || !hud.events.has(kind)) {
+            return;
+        }
+        boolean island = HudManager.ISLAND.visible() && !hud.toggles.is("Уведомления");
+        boolean notify = !HudManager.ISLAND.visible() || !hud.toggles.is("Остров");
+        if (island) {
+            HudManager.ISLAND.showEvent(icon, title, detail, color);
+        }
+        if (notify) {
+            HudManager.NOTIFICATIONS.push(icon, title, detail, color);
+        }
+    }
+
+    /** Totem pop of the entity we fight (the last one hit in the past 15 s, or AttackAura's target). */
+    public static void onPop(Entity entity) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || entity == client.player) {
+            return;
+        }
+        Entity target = aquamarine.aquamarine2.client.render.fx.FxEvents.target(15_000L);
+        Entity aura = aquamarine.aquamarine2.client.module.impl.AttackAura.currentTarget();
+        if (entity != target && entity != aura) {
+            return;
+        }
+        int pops = aquamarine.aquamarine2.client.combat.TotemPops.count(entity);
+        String detail = pops == 1 ? "1 тотем-поп" : pops + " " + popsWord(pops);
+        event("Тотемы цели", aquamarine.aquamarine2.client.render.font.Icons.SHIELD,
+                entity.getName().getString() + " сломал тотем", detail, 0xFFFFC94A);
+    }
+
+    private static String popsWord(int n) {
+        int m10 = n % 10;
+        int m100 = n % 100;
+        if (m10 == 1 && m100 != 11) {
+            return "тотем-поп";
+        }
+        if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) {
+            return "тотем-попа";
+        }
+        return "тотем-попов";
+    }
+
     public static void onAttack(Entity target) {
         if (target instanceof LivingEntity living) {
             if (HudManager.TARGET.inIsland() || !HudManager.TARGET.visible()) {

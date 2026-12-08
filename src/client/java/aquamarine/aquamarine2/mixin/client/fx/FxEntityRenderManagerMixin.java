@@ -15,7 +15,7 @@ public abstract class FxEntityRenderManagerMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void aquamarine$hideKilled(Entity entity, Frustum frustum, double x, double y, double z,
                                        CallbackInfoReturnable<Boolean> cir) {
-        if (KillEffect.hides(entity)) {
+        if (KillEffect.hides(entity) || aquamarine.aquamarine2.client.replay.ReplayRenderer.hides(entity)) {
             cir.setReturnValue(false);
         }
     }

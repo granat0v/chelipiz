@@ -41,6 +41,14 @@ final class ModuleCard {
     private float y;
     private float w;
     private float height = HEADER;
+    private final Anim eyeHover = new Anim(0f, 16f);
+    private final Anim eyePresence = new Anim(0f, 12f);
+
+    /** The card shown alone over the world (the live preview), or null. Set by the screen. */
+    static ModuleCard peeked;
+    /** Asks the screen to show this card alone over the world, see {@link ClickGuiScreen}. */
+    static java.util.function.Consumer<ModuleCard> peekHandler = card -> {
+    };
 
     ModuleCard(Module module) {
         this.module = module;
@@ -57,6 +65,23 @@ final class ModuleCard {
 
     private boolean hasSettings() {
         return !views.isEmpty();
+    }
+
+    /** Visual effects can be previewed: the menu steps aside and only this card stays, over the world. */
+    private boolean canPeek() {
+        return module.category() == aquamarine.aquamarine2.client.module.Category.VISUALS && hasSettings();
+    }
+
+    private float eyeX() {
+        return chevronX() - 19f;
+    }
+
+    boolean expanded() {
+        return expanded;
+    }
+
+    float height() {
+        return height;
     }
 
     /** Updates animations and returns the current height for the given width. */
@@ -103,7 +128,18 @@ final class ModuleCard {
         }
 
         float cy = y + HEADER * 0.5f;
-        float right = hasSettings() ? chevronX() - 10f : switchX() - 10f;
+        float eye = eyePresence.update(dt, canPeek() && expanded && peeked != this ? 1f : 0f);
+        float right = hasSettings() ? chevronX() - 10f - eye * 19f : switchX() - 10f;
+        if (eye > 0.01f) {
+            boolean overEye = Widgets.inside(mx, my, eyeX() - 9f, y + 8f, 18f, HEADER - 16f);
+            float eh = eyeHover.update(dt, overEye ? 1f : 0f);
+            c.pushAlpha(eye);
+            if (eh > 0.01f) {
+                c.circle(eyeX(), cy, 9f, Colors.alpha(Theme.SURFACE_ACTIVE, eh));
+            }
+            c.icon(Icons.EYE, eyeX(), cy, 10.5f, Colors.lerp(Theme.TEXT_FAINT, Theme.accent, Math.max(eh, 0.25f)));
+            c.popAlpha();
+        }
 
         // keycap: the bind, or three dots while waiting for a key
         String key = module.bind().isBound() ? KeyNames.name(module.bind().key()) : "";
@@ -207,6 +243,12 @@ final class ModuleCard {
         }
         if (my < y + HEADER) {
             boolean onChevron = hasSettings() && mx >= chevronX() - 9f && mx < chevronX() + 9f;
+            boolean onEye = canPeek() && expanded && peeked != this && eyePresence.get() > 0.5f
+                    && mx >= eyeX() - 9f && mx < eyeX() + 9f;
+            if (onEye && button == 0) {
+                peekHandler.accept(this);
+                return true;
+            }
             if (button == 2) {
                 listening = true;
                 listenTime = 0f;

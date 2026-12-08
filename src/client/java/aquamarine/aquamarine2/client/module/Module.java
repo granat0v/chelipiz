@@ -135,6 +135,17 @@ public abstract class Module {
             onDisable();
         }
         HudEvents.onToggle(this, value);
+        for (java.util.function.BiConsumer<Module, Boolean> watcher : TOGGLE_WATCHERS) {
+            watcher.accept(this, value);
+        }
+    }
+
+    private static final List<java.util.function.BiConsumer<Module, Boolean>> TOGGLE_WATCHERS =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Hears every module switching on or off (the undo history and the interface sounds). */
+    public static void watchToggles(java.util.function.BiConsumer<Module, Boolean> watcher) {
+        TOGGLE_WATCHERS.add(watcher);
     }
 
     protected void onEnable() {

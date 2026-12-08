@@ -87,7 +87,83 @@ public final class ThemeManager {
         if (progress < 1f) {
             progress = Math.min(1f, progress + dt / TRANSITION);
         }
-        Theme.publish(ThemeManager::shownColor, ThemeManager::shownParam, current.dark);
+        cover(dt);
+        if (coverMix <= 0.001f) {
+            Theme.publish(ThemeManager::shownColor, ThemeManager::shownParam, current.dark);
+        } else {
+            float k = Easing.inOutCubic(coverMix) * coverStrength;
+            Theme.publish(role -> {
+                int base = shownColor(role);
+                if (role == ThemeColor.ACCENT) {
+                    return Colors.lerp(base, coverA, k);
+                }
+                if (role == ThemeColor.ACCENT_2) {
+                    return Colors.lerp(base, coverB, k);
+                }
+                return base;
+            }, ThemeManager::shownParam, current.dark);
+        }
+    }
+
+    // ------------------------------------------------------------------ accent from the cover art
+
+    private static aquamarine.aquamarine2.client.module.impl.InterfaceModule ui;
+    private static int coverA;
+    private static int coverB;
+    private static float coverMix;
+    private static float coverStrength = 1f;
+    private static boolean coverSeeded;
+
+    /**
+     * While a track with a cover is playing, the accent pair follows the cover: its strongest hue and a second
+     * one, at the brightness of the theme's own accent (so text on the accent stays readable). Both the switch
+     * in and the change between covers are smooth.
+     */
+    private static void cover(float dt) {
+        if (ui == null) {
+            try {
+                ui = aquamarine.aquamarine2.client.module.ModuleManager.get(
+                        aquamarine.aquamarine2.client.module.impl.InterfaceModule.class);
+            } catch (RuntimeException e) {
+                return;
+            }
+        }
+        boolean active = false;
+        int[] palette = null;
+        if (ui.coverAccent.enabled()) {
+            aquamarine.aquamarine2.client.media.MediaSession.want();
+            aquamarine.aquamarine2.client.media.MediaState st = aquamarine.aquamarine2.client.media.MediaSession.state();
+            palette = aquamarine.aquamarine2.client.media.MediaArtwork.palette();
+            active = st.present() && palette != null
+                    && aquamarine.aquamarine2.client.media.MediaArtwork.has(st.trackKey())
+                    && (st.playing() || !ui.coverOnlyPlaying.enabled());
+        }
+        coverStrength = ui.coverStrength.getFloat() / 100f;
+        if (active) {
+            int ta = fitAccent(palette[0], current.color(ThemeColor.ACCENT));
+            int tb = fitAccent(palette[1], current.color(ThemeColor.ACCENT_2));
+            if (!coverSeeded || coverMix <= 0.001f) {
+                coverA = ta;
+                coverB = tb;
+                coverSeeded = true;
+            } else {
+                float k = 1f - (float) Math.exp(-dt * 2.4f);
+                coverA = Colors.lerp(coverA, ta, k);
+                coverB = Colors.lerp(coverB, tb, k);
+            }
+        }
+        float target = active ? 1f : 0f;
+        float step = dt / 0.9f;
+        coverMix = coverMix < target ? Math.min(target, coverMix + step) : Math.max(target, coverMix - step);
+    }
+
+    /** Hue and (clamped) saturation of the cover colour, brightness of the theme colour it replaces. */
+    private static int fitAccent(int cover, int theme) {
+        float[] c = java.awt.Color.RGBtoHSB((cover >> 16) & 0xFF, (cover >> 8) & 0xFF, cover & 0xFF, null);
+        float[] t = java.awt.Color.RGBtoHSB((theme >> 16) & 0xFF, (theme >> 8) & 0xFF, theme & 0xFF, null);
+        float sat = Math.max(0.42f, Math.min(0.82f, c[1]));
+        float val = Math.max(0.72f, Math.min(1f, t[2]));
+        return (theme & 0xFF000000) | (java.awt.Color.HSBtoRGB(c[0], sat, val) & 0xFFFFFF);
     }
 
     // ------------------------------------------------------------------ user themes

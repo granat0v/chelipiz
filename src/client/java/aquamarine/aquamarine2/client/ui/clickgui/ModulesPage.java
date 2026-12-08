@@ -82,6 +82,11 @@ final class ModulesPage extends Page {
             ModuleCard card = cards.computeIfAbsent(modules.get(i), ModuleCard::new);
             int col = i % columns;
             float ch = card.layout(colW, dt);
+            if (card == ModuleCard.peeked) {
+                // shown alone over the world right now: keep its place, the screen draws it
+                heights[col] += ch + GAP;
+                continue;
+            }
             card.render(c, x + col * (colW + GAP), y + heights[col], colW, mx, my, dt);
             heights[col] += ch + GAP;
             if (live) {

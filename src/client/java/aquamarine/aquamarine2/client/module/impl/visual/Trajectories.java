@@ -66,6 +66,11 @@ public final class Trajectories extends VisualModule {
     private final NumberSetting flyingRange = add(new NumberSetting("Flying range", 64, 16, 128, 4).suffix(" bl")
             .visibleWhen(flying::isEnabled));
 
+    private final BoolSetting pearls = add(new BoolSetting("Pearl predict", true)
+            .describe("Ender pearls: a silhouette where the thrower will appear and a countdown; warns on the island "
+                    + "when someone else's pearl lands near you"));
+    private final java.util.Set<Integer> pearlAlerts = new java.util.HashSet<>();
+
     private static final int STEPS = 160;
     private static final int RING = 44;
     private static final int MAX_FLYING = 24;
@@ -93,6 +98,7 @@ public final class Trajectories extends VisualModule {
         String thrower = "";
         int colour;
         boolean mine;
+        boolean pearl;
     }
 
     private final Sim[] own = {new Sim(), new Sim(), new Sim()};
@@ -279,6 +285,7 @@ public final class Trajectories extends VisualModule {
             Sim s = own[i];
             simulate(s, x, y, z, vx, vy, vz, kind.gravity(), kind.drag(), mc.player, sideX, sideZ);
             s.stack = kind.icon();
+            s.pearl = kind.icon().isOf(Items.ENDER_PEARL);
             s.thrower = mc.player.getName().getString();
             s.mine = true;
             s.colour = colorA();
@@ -324,8 +331,17 @@ public final class Trajectories extends VisualModule {
             s.mine = owner == mc.player;
             s.thrower = owner != null ? owner.getName().getString() : "";
             s.stack = stack;
+            s.pearl = p instanceof net.minecraft.entity.projectile.thrown.EnderPearlEntity;
             double dx = s.hx - mc.player.getX();
             double dz = s.hz - mc.player.getZ();
+            if (s.pearl && !s.mine && pearls.isEnabled() && s.landed && dx * dx + dz * dz < 64.0
+                    && Math.abs(s.hy - mc.player.getY()) < 8.0 && pearlAlerts.add(p.getId())) {
+                aquamarine.aquamarine2.client.hud.HudEvents.event("Жемчуг врага",
+                        aquamarine.aquamarine2.client.render.font.Icons.TARGET,
+                        (s.thrower.isEmpty() ? "Жемчуг" : s.thrower) + " летит к вам",
+                        String.format(Locale.ROOT, "через %.1f с · %.0f м", s.ticks / 20f, Math.sqrt(dx * dx + dz * dz)),
+                        0xFFB278FF);
+            }
             boolean danger = !s.mine && (s.entity == mc.player || dx * dx + dz * dz < 9.0);
             s.colour = s.mine ? colorA() : danger ? 0xFFFF4D5E : colorB();
             if (s.n >= 2) {
@@ -334,6 +350,7 @@ public final class Trajectories extends VisualModule {
             }
         }
         flyingSims.keySet().retainAll(alive);
+        pearlAlerts.retainAll(alive);
     }
 
     /** Catmull-Rom subdivision of the tick points, so fast arrows draw a smooth arc instead of a polyline. */
@@ -403,6 +420,39 @@ public final class Trajectories extends VisualModule {
         } else {
             wallRing(s, r, base, pulse);
         }
+        if (s.pearl && pearls.isEnabled()) {
+            arrival(s, base);
+        }
+    }
+
+    /**
+     * Where the pearl's thrower appears: a player-sized glass silhouette standing on the landing spot (pushed out of
+     * the wall for side hits), a beam of light and a countdown ring closing in as the landing nears.
+     */
+    private void arrival(Sim s, int base) {
+        double x = s.hx;
+        double y = s.hy;
+        double z = s.hz;
+        if (s.side != Direction.UP) {
+            x += s.side.getOffsetX() * 0.35;
+            z += s.side.getOffsetZ() * 0.35;
+            y = s.side == Direction.DOWN ? y - 1.8 : y;
+        }
+        float t = WorldFx.time();
+        float soon = 1f - Math.min(1f, s.ticks / 40f);
+        float a = 0.55f + 0.45f * soon;
+        int c = s.mine ? base : 0xFFB278FF;
+        // silhouette: a soft capsule-like column (body) with a head bead
+        WorldFx.glow(0.6f);
+        WorldFx.box(x - 0.3, y, z - 0.3, x + 0.3, y + 1.8, z + 0.3, alpha(c, 0.07f * a), alpha(c, 0.75f * a), 0.022f,
+                true);
+        WorldFx.billboard(true, WorldFx.ORB, x, y + 1.55, z, 0.42f, 0f, alpha(c, 0.55f * a));
+        // beam
+        WorldFx.streak(true, WorldFx.BEAM, x, y, z, x, y + 3.2 + soon, z, 0.28f, alpha(c, 0.55f * a), alpha(c, 0f));
+        // countdown: a ring around the feet that closes from 1.4 to 0.4 blocks
+        float ring = 0.4f + 1.0f * Math.min(1f, s.ticks / 40f);
+        WorldFx.ground(true, WorldFx.RING, x, y + 0.03, z, ring * 2f, t * 0.8f, alpha(c, 0.8f * a));
+        WorldFx.ground(true, WorldFx.LIGHT_POOL, x, y + 0.02, z, 1.6f, 0f, alpha(c, 0.25f * a));
     }
 
     private double surfaceY(double x, double z, double refY) {

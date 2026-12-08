@@ -223,6 +223,17 @@ public final class TargetEsp extends VisualModule {
         WorldFx.glow(glowAmount.getFloat() / 100f);
         // body centre: the mark is built around it and scaled from it
         double cy = y + h * 0.5;
+        friendTint = aquamarine.aquamarine2.client.module.impl.Friends.colours(e, "TargetESP")
+                ? aquamarine.aquamarine2.client.module.impl.Friends.colour() : 0;
+        try {
+            drawMode(e, x, cy, z, w, h, s, time, a, hurt, dt);
+        } finally {
+            friendTint = 0;
+        }
+    }
+
+    private void drawMode(Entity e, double x, double cy, double z, float w, float h, float s, float time, float a,
+                          float hurt, float dt) {
         switch (mode.get()) {
             case "Ghosts" -> ghosts(x, cy, z, w, h, s, time, a, hurt, false);
             case "Spirits" -> ghosts(x, cy, z, w, h, s, time, a, hurt, true);
@@ -241,6 +252,9 @@ public final class TargetEsp extends VisualModule {
     }
 
     private int solid() {
+        if (friendTint != 0) {
+            return friendTint | 0xFF000000;
+        }
         return solidColour.is("Custom") ? customColour.getArgb() | 0xFF000000 : colorA();
     }
 

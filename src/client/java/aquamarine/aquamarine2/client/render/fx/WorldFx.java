@@ -333,7 +333,7 @@ public final class WorldFx {
         long frameNow = System.nanoTime();
         frameSeconds = lastWorldFrame == 0L ? 0f : Math.min(5f, (frameNow - lastWorldFrame) / 1.0e9f);
         lastWorldFrame = frameNow;
-        if (broken || !WorldProjection.isReady()) {
+        if (broken || !WorldProjection.isReady() || aquamarine.aquamarine2.client.replay.ReplayRenderer.active()) {
             return;
         }
         MinecraftClient mc = MinecraftClient.getInstance();

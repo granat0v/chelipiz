@@ -121,7 +121,7 @@ public final class FxOverlay {
             return null;
         }
         pending = false;
-        return CANVAS;
+        return aquamarine.aquamarine2.client.replay.ReplayRenderer.active() ? null : CANVAS;
     }
 
     /**

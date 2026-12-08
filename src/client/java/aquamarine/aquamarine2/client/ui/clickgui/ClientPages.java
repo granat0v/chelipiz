@@ -312,7 +312,11 @@ final class ClientPages {
             BindSetting key = gui.bind();
             menu.add(0, key);
             cards.add(new SettingsCard("Меню", menu));
-            cards.add(new SettingsCard("Материал", ModuleManager.get(InterfaceModule.class).settings()));
+            InterfaceModule ui = ModuleManager.get(InterfaceModule.class);
+            List<Setting<?>> material = new ArrayList<>(ui.settings());
+            material.removeAll(ui.accentSettings());
+            cards.add(new SettingsCard("Материал", material));
+            cards.add(new SettingsCard("Цвет", ui.accentSettings()));
         }
 
         @Override
@@ -325,9 +329,96 @@ final class ClientPages {
             return Icons.SETTINGS;
         }
 
+        // history of changes: the latest steps and the undo / redo buttons
+        private final Anim undoHover = new Anim(0f, 16f);
+        private final Anim redoHover = new Anim(0f, 16f);
+        private float undoX;
+        private float redoX;
+        private float buttonsY;
+        private float buttonW;
+
         @Override
         float render(Canvas c, float x, float y, float w, float viewH, float mx, float my, float dt, boolean live) {
-            return column(c, cards, x, y, w, mx, my, dt);
+            float content = column(c, cards, x, y, w, mx, my, dt);
+            float hy = y + content + GAP;
+            return content + GAP + history(c, x, hy, w, mx, my, dt);
+        }
+
+        private float history(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+            List<SettingsHistory.Entry> list = SettingsHistory.recent(8);
+            float pad = 12f;
+            float row = 22f;
+            float h = 30f + Math.max(1, list.size()) * row + pad;
+            c.rect(x, y, w, h, Theme.CARD_RADIUS, Theme.SURFACE);
+            c.text(Fonts.TEXT_BOLD, "История изменений", x + pad, y + 16f, Widgets.NAME, Theme.TEXT);
+            String hint = "Ctrl+Z · Ctrl+Shift+Z";
+            buttonW = Widgets.buttonWidth("Повторить");
+            redoX = x + w - pad - buttonW;
+            undoX = redoX - 6f - buttonW;
+            buttonsY = y + 7f;
+            float hintW = Fonts.TEXT.width(hint, Widgets.SMALL);
+            if (undoX - hintW - 12f > x + pad + Fonts.TEXT_BOLD.width("История изменений", Widgets.NAME) + 10f) {
+                c.text(Fonts.TEXT, hint, undoX - 10f - hintW, y + 16f, Widgets.SMALL, Theme.TEXT_FAINT);
+            }
+            float uh = undoHover.update(dt, SettingsHistory.canUndo() && Widgets.inside(mx, my, undoX, buttonsY, buttonW, 18f) ? 1f : 0f);
+            float rh = redoHover.update(dt, SettingsHistory.canRedo() && Widgets.inside(mx, my, redoX, buttonsY, buttonW, 18f) ? 1f : 0f);
+            c.pushAlpha(SettingsHistory.canUndo() ? 1f : 0.4f);
+            Widgets.button(c, "Отменить", undoX, buttonsY, buttonW, 18f, false, uh);
+            c.popAlpha();
+            c.pushAlpha(SettingsHistory.canRedo() ? 1f : 0.4f);
+            Widgets.button(c, "Повторить", redoX, buttonsY, buttonW, 18f, false, rh);
+            c.popAlpha();
+            float ry = y + 30f;
+            if (list.isEmpty()) {
+                c.text(Fonts.TEXT, "Пока ничего не менялось", x + pad, ry + row * 0.5f, Widgets.LABEL, Theme.TEXT_FAINT);
+                return h;
+            }
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < list.size(); i++) {
+                SettingsHistory.Entry e = list.get(i);
+                float cy = ry + row * 0.5f;
+                if (i > 0) {
+                    c.rect(x + pad, ry, w - pad * 2f, 1f, 0f, Theme.HAIRLINE);
+                }
+                c.circle(x + pad + 3f, cy, 2.5f, i == 0 ? Theme.accent : Colors.alpha(Theme.TEXT_FAINT, 0.7f));
+                float ox = x + pad + 12f;
+                float ow = c.text(Fonts.TEXT_BOLD, e.owner(), ox, cy, Widgets.LABEL, Theme.TEXT);
+                String ago = ago(now - e.at());
+                float agoW = Fonts.TEXT.width(ago, Widgets.SMALL);
+                float room = w - pad * 2f - 12f - ow - 10f - agoW - 10f;
+                c.text(Fonts.TEXT, Fonts.TEXT.trim(e.what(), Widgets.SMALL, Math.max(10f, room)), ox + ow + 8f, cy,
+                        Widgets.SMALL, Theme.TEXT_DIM);
+                c.text(Fonts.TEXT, ago, x + w - pad - agoW, cy, Widgets.SMALL, Theme.TEXT_FAINT);
+                ry += row;
+            }
+            return h;
+        }
+
+        private static String ago(long ms) {
+            long s = ms / 1000L;
+            if (s < 5) {
+                return "только что";
+            }
+            if (s < 60) {
+                return s + " с назад";
+            }
+            long m = s / 60;
+            return m < 60 ? m + " мин назад" : (m / 60) + " ч назад";
+        }
+
+        @Override
+        boolean mouseClicked(float mx, float my, int button) {
+            if (button == 0 && Widgets.inside(mx, my, undoX, buttonsY, buttonW, 18f) && SettingsHistory.canUndo()) {
+                SettingsHistory.undo();
+                aquamarine.aquamarine2.client.module.impl.Sounds.undo();
+                return true;
+            }
+            if (button == 0 && Widgets.inside(mx, my, redoX, buttonsY, buttonW, 18f) && SettingsHistory.canRedo()) {
+                SettingsHistory.redo();
+                aquamarine.aquamarine2.client.module.impl.Sounds.undo();
+                return true;
+            }
+            return super.mouseClicked(mx, my, button);
         }
     }
 }

@@ -69,8 +69,14 @@ public abstract class VisualModule extends Module implements WorldFx.Source, FxO
 
     // ------------------------------------------------------------------ colours
 
+    /** While non-zero, every colour of this module is the friend colour (set around drawing a friend). */
+    protected int friendTint;
+
     /** First colour (opaque). */
     public int colorA() {
+        if (friendTint != 0) {
+            return friendTint | 0xFF000000;
+        }
         if (colors == null || colors.is("Theme")) {
             return Theme.accent | 0xFF000000;
         }
@@ -82,6 +88,9 @@ public abstract class VisualModule extends Module implements WorldFx.Source, FxO
 
     /** Second colour (opaque). */
     public int colorB() {
+        if (friendTint != 0) {
+            return ColorUtil.lerp(friendTint | 0xFF000000, 0xFFFFFFFF, 0.4f);
+        }
         if (colors == null || colors.is("Theme")) {
             return Theme.ACCENT_2 | 0xFF000000;
         }
@@ -97,7 +106,7 @@ public abstract class VisualModule extends Module implements WorldFx.Source, FxO
      */
     public int gradient(float t) {
         t = t - (float) Math.floor(t);
-        if (colors != null && colors.is("Rainbow")) {
+        if (friendTint == 0 && colors != null && colors.is("Rainbow")) {
             return ColorUtil.hsv((t + WorldFx.time() * 0.12f) % 1f, 0.6f, 1f);
         }
         float k = t < 0.5f ? t * 2f : (1f - t) * 2f;
