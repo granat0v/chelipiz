@@ -2,7 +2,6 @@ package aquamarine.aquamarine2.mixin.client.fx;
 
 import aquamarine.aquamarine2.client.render.chams.PlayerChamsRenderer;
 import aquamarine.aquamarine2.client.render.world.WorldProjection;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import net.minecraft.client.render.BufferBuilderStorage;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.VertexConsumerProvider;
@@ -11,9 +10,7 @@ import net.minecraft.client.render.command.RenderDispatcher;
 import net.minecraft.client.render.entity.EntityRenderManager;
 import net.minecraft.client.render.state.WorldRenderState;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.util.ObjectAllocator;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Final;
@@ -39,12 +36,16 @@ public abstract class FxWorldRendererMixin {
     private BufferBuilderStorage bufferBuilders;
 
     /** Remembers the camera of this frame, so the UI can draw over world positions (name and item tags). */
+    // the arguments are picked by type (MixinExtras @Local), so the handler does not name the frame allocator: its
+    // class moved between yarn builds (client.util.ObjectAllocator -> client.util.memory.ObjectAllocator)
     @Inject(method = "render", at = @At("HEAD"))
-    private void aquamarine$captureCamera(ObjectAllocator allocator, RenderTickCounter tickCounter,
-                                          boolean renderBlockOutline, Camera camera, Matrix4f positionMatrix,
-                                          Matrix4f projectionMatrix, Matrix4f cullProjectionMatrix,
-                                          GpuBufferSlice fogBuffer, Vector4f fogColor, boolean renderSky,
-                                          CallbackInfo ci) {
+    private void aquamarine$captureCamera(CallbackInfo ci,
+                                          @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) Camera camera,
+                                          @com.llamalad7.mixinextras.sugar.Local(argsOnly = true, ordinal = 0)
+                                          Matrix4f positionMatrix,
+                                          @com.llamalad7.mixinextras.sugar.Local(argsOnly = true, ordinal = 1)
+                                          Matrix4f projectionMatrix,
+                                          @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) Vector4f fogColor) {
         WorldProjection.capture(camera, positionMatrix, projectionMatrix);
         WorldProjection.captureFog(fogColor);
     }
