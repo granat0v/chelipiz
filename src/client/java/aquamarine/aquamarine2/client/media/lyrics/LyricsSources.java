@@ -44,6 +44,12 @@ final class LyricsSources {
     static final String MUSIXMATCH = "Musixmatch";
     static final String KUGOU = "Kugou";
     static final String QQ = "QQ Music";
+    static final String MEGALOBIZ = "Megalobiz";
+    static final String LYRICS_OVH = "lyrics.ovh";
+    /** Sites that serve pages to browsers only. */
+    static final String[] BROWSER = {"User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+            "Accept", "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8"};
 
     private static final long TIMEOUT_S = 8L;
     /** Public LyricsPlus backends; the first that answers is used. */
@@ -58,7 +64,21 @@ final class LyricsSources {
     }
 
     /** Raw lyrics as delivered, kept in the cache and parsed with the track length when used. */
-    record Found(String source, String format, String text) {
+    record Found(String source, String format, String text, long lengthMs, Retime retime) {
+        Found(String source, String format, String text) {
+            this(source, format, text, 0L, null);
+        }
+
+        /** The same lyrics with the length of the recording they belong to, as the source states it. */
+        Found withLength(long ms) {
+            return new Found(source, format, text, ms, retime);
+        }
+
+        /** The original's lyrics moved onto the edited upload the reading asked for. */
+        Found retimed(TrackQuery q) {
+            return q.edited() ? new Found(source, format, text, lengthMs, Retime.of(q, lengthMs)) : this;
+        }
+
         static final String LRC = "lrc";
         static final String YRC = "yrc";
         static final String TTML = "ttml";
@@ -70,6 +90,13 @@ final class LyricsSources {
         static final String RICHSYNC = "richsync";
 
         Lyrics parse(long durationMs) {
+            if (retime == null) {
+                return parseRaw(durationMs);
+            }
+            return retime.apply(parseRaw(retime.parseLengthMs()));
+        }
+
+        private Lyrics parseRaw(long durationMs) {
             try {
                 return switch (format) {
                     case YRC -> LrcParser.parseYrc(text, source);
@@ -161,9 +188,10 @@ final class LyricsSources {
         return LrcParser.lastStart(parsed) > 0L && LrcParser.lastStart(parsed) <= durationMs + 3000L;
     }
 
-    /** Whether the length a source states for its recording fits the playing one. */
-    private static boolean lengthFits(long ourMs, long theirMs, long tolerance) {
-        return ourMs <= 0L || theirMs <= 0L || Math.abs(ourMs - theirMs) <= tolerance;
+    /** How far a catalog length is from the one wanted, for picking among versions. */
+    private static long distance(TrackQuery q, long theirMs) {
+        long want = q.expectedOriginalMs();
+        return want > 0L && theirMs > 0L ? Math.abs(theirMs - want) : 0L;
     }
 
     // ------------------------------------------------------------------ LRCLIB
@@ -213,7 +241,7 @@ final class LyricsSources {
                 if (TrackMatcher.matches(q, e.title, e.artist, e.durationMs)) {
                     Found f = e.found();
                     if (f != null && (f.synced() || f.format().equals(Found.INSTRUMENTAL)) && plausible(f, q.durationMs())) {
-                        return f;
+                        return f.withLength(e.durationMs);
                     }
                     if (f != null && f.format().equals(Found.PLAIN)) {
                         plainFallback = f;
@@ -237,15 +265,15 @@ final class LyricsSources {
         if (matching.isEmpty()) {
             return plainFallback;
         }
-        if (q.durationMs() <= 0L && !unambiguous(matching.stream().map(LrclibEntry::durationMs).toList())) {
+        if (q.durationMs() <= 0L && !q.edited() && !unambiguous(matching.stream().map(LrclibEntry::durationMs).toList())) {
             // no length to tell versions apart and the catalog has several: not sure, show nothing
             return null;
         }
-        matching.sort(Comparator.comparingLong(e -> q.durationMs() > 0L ? Math.abs(e.durationMs - q.durationMs()) : 0L));
+        matching.sort(Comparator.comparingLong(e -> distance(q, e.durationMs)));
         for (LrclibEntry e : matching) {
             Found f = e.found();
             if (f != null && f.synced() && plausible(f, q.durationMs())) {
-                return f;
+                return f.withLength(e.durationMs);
             }
         }
         for (LrclibEntry e : matching) {
@@ -340,6 +368,7 @@ final class LyricsSources {
             return null;
         }
         long bestId = -1L;
+        long bestDur = 0L;
         long bestDiff = Long.MAX_VALUE;
         for (JsonElement el : result.getAsJsonArray("songs")) {
             JsonObject song = el.getAsJsonObject();
@@ -353,9 +382,10 @@ final class LyricsSources {
             }
             long dur = millis(song, "dt", 1.0);
             if (TrackMatcher.matches(q, str(song, "name"), artists.toString(), dur)) {
-                long diff = q.durationMs() > 0L ? Math.abs(dur - q.durationMs()) : 0L;
+                long diff = distance(q, dur);
                 if (diff < bestDiff) {
                     bestDiff = diff;
+                    bestDur = dur;
                     bestId = song.get("id").getAsLong();
                 }
             }
@@ -370,18 +400,18 @@ final class LyricsSources {
         }
         JsonObject lr = JsonParser.parseString(lyric).getAsJsonObject();
         if (lr.has("pureMusic") && !lr.get("pureMusic").isJsonNull() && lr.get("pureMusic").getAsBoolean()) {
-            return new Found(NETEASE, Found.INSTRUMENTAL, "");
+            return new Found(NETEASE, Found.INSTRUMENTAL, "").withLength(bestDur);
         }
         String yrc = lr.has("yrc") && lr.get("yrc").isJsonObject() ? str(lr.getAsJsonObject("yrc"), "lyric") : "";
         if (!yrc.isBlank()) {
-            Found f = new Found(NETEASE, Found.YRC, yrc);
+            Found f = new Found(NETEASE, Found.YRC, yrc).withLength(bestDur);
             if (f.parse(q.durationMs()) != null && plausible(f, q.durationMs())) {
                 return f;
             }
         }
         String lrc = lr.has("lrc") && lr.get("lrc").isJsonObject() ? str(lr.getAsJsonObject("lrc"), "lyric") : "";
         if (!lrc.isBlank()) {
-            Found f = new Found(NETEASE, Found.LRC, lrc);
+            Found f = new Found(NETEASE, Found.LRC, lrc).withLength(bestDur);
             // NetEase marks unsynced uploads with all-zero stamps
             Lyrics parsed = f.parse(q.durationMs());
             if (parsed != null && LrcParser.lastStart(parsed) > 0L && plausible(f, q.durationMs())) {
@@ -413,10 +443,10 @@ final class LyricsSources {
     /** TTML whose stated length fits the track and whose lines stay inside it. */
     private static Found checkedTtml(String source, String ttml, TrackQuery q) {
         RichParsers.Parsed p = RichParsers.ttml(ttml, source);
-        if (p == null || !lengthFits(q.durationMs(), p.durationMs(), 10_000L)) {
+        if (p == null || !q.lengthFits(p.durationMs(), 10_000L)) {
             return null;
         }
-        Found f = new Found(source, Found.TTML, ttml);
+        Found f = new Found(source, Found.TTML, ttml).withLength(p.durationMs());
         return plausible(f, q.durationMs()) ? f : null;
     }
 
@@ -480,13 +510,13 @@ final class LyricsSources {
             JsonObject r = el.getAsJsonObject();
             long dur = millis(r, "duration", 1000.0);
             String url = str(r, "lyricsUrl");
-            if (url.isEmpty() || !lengthFits(q.durationMs(), dur, 8000L)
+            if (url.isEmpty() || !q.lengthFits(dur, 8000L)
                     || !TrackMatcher.looselyMatches(q, str(r, "track_name"), str(r, "artist_name"))) {
                 continue;
             }
             String timing = str(r, "timing_type");
             int rank = timing.equalsIgnoreCase("word") ? 0 : timing.equalsIgnoreCase("line") ? 1 : 2;
-            hits.add(new Hit(url, rank, q.durationMs() > 0L && dur > 0L ? Math.abs(dur - q.durationMs()) : 0L));
+            hits.add(new Hit(url, rank, distance(q, dur)));
         }
         hits.sort(Comparator.comparingInt(Hit::rank).thenComparingLong(Hit::diff));
         for (int i = 0; i < Math.min(3, hits.size()); i++) {
@@ -619,11 +649,11 @@ final class LyricsSources {
             }
             long len = millis(track, "track_length", 1000.0);
             if (!TrackMatcher.looselyMatches(q, str(track, "track_name"), str(track, "artist_name"))
-                    || !lengthFits(q.durationMs(), len, 6000L)) {
+                    || !q.lengthFits(len, 6000L)) {
                 return null;
             }
             if (track.has("instrumental") && !track.get("instrumental").isJsonNull() && track.get("instrumental").getAsInt() == 1) {
-                return new Found(MUSIXMATCH, Found.INSTRUMENTAL, "");
+                return new Found(MUSIXMATCH, Found.INSTRUMENTAL, "").withLength(len);
             }
             boolean rich = track.has("has_richsync") && !track.get("has_richsync").isJsonNull() && track.get("has_richsync").getAsInt() == 1;
             if (rich) {
@@ -635,7 +665,7 @@ final class LyricsSources {
                     JsonObject rm = rb == null ? null : obj(JsonParser.parseString(rb), "message");
                     String rich2 = str(obj(obj(rm, "body"), "richsync"), "richsync_body");
                     if (!rich2.isBlank()) {
-                        Found f = new Found(MUSIXMATCH, Found.RICHSYNC, rich2);
+                        Found f = new Found(MUSIXMATCH, Found.RICHSYNC, rich2).withLength(len);
                         if (f.parse(q.durationMs()) != null && plausible(f, q.durationMs())) {
                             return f;
                         }
@@ -651,7 +681,7 @@ final class LyricsSources {
                 JsonObject sub = obj(list.getAsJsonArray().get(0), "subtitle");
                 String lrc = str(sub, "subtitle_body");
                 if (!lrc.isBlank()) {
-                    Found f = new Found(MUSIXMATCH, Found.LRC, lrc);
+                    Found f = new Found(MUSIXMATCH, Found.LRC, lrc).withLength(len);
                     if (plausible(f, q.durationMs())) {
                         return f;
                     }
@@ -679,7 +709,7 @@ final class LyricsSources {
         if (cand == null || !cand.isJsonArray()) {
             return null;
         }
-        record Hit(String id, String key, long diff) {
+        record Hit(String id, String key, long diff, long dur) {
         }
         List<Hit> hits = new ArrayList<>();
         for (JsonElement el : cand.getAsJsonArray()) {
@@ -691,11 +721,11 @@ final class LyricsSources {
             String song = str(c, "song");
             String singer = str(c, "singer");
             boolean named = !song.isBlank();
-            boolean fits = named ? TrackMatcher.looselyMatches(q, song, singer) && lengthFits(q.durationMs(), dur, 5000L)
+            boolean fits = named ? TrackMatcher.looselyMatches(q, song, singer) && q.lengthFits(dur, 5000L)
                     // an unnamed candidate is trusted only on a nearly exact length
                     : q.durationMs() > 0L && dur > 0L && Math.abs(dur - q.durationMs()) <= 1500L;
             if (fits && !str(c, "id").isEmpty()) {
-                hits.add(new Hit(str(c, "id"), str(c, "accesskey"), q.durationMs() > 0L && dur > 0L ? Math.abs(dur - q.durationMs()) : 0L));
+                hits.add(new Hit(str(c, "id"), str(c, "accesskey"), distance(q, dur), dur));
             }
         }
         hits.sort(Comparator.comparingLong(Hit::diff));
@@ -707,7 +737,7 @@ final class LyricsSources {
             if (krc != null && !krc.isBlank()) {
                 String text = MoreParsers.decryptKrc(str(JsonParser.parseString(krc).getAsJsonObject(), "content"));
                 if (text != null) {
-                    Found f = new Found(KUGOU, Found.KRC, text);
+                    Found f = new Found(KUGOU, Found.KRC, text).withLength(h.dur);
                     if (f.parse(q.durationMs()) != null && plausible(f, q.durationMs())) {
                         return f;
                     }
@@ -718,7 +748,7 @@ final class LyricsSources {
                 String content = str(JsonParser.parseString(lrc).getAsJsonObject(), "content");
                 if (!content.isBlank()) {
                     String text = new String(java.util.Base64.getDecoder().decode(content.trim()), java.nio.charset.StandardCharsets.UTF_8);
-                    Found f = new Found(KUGOU, Found.LRC, text.startsWith("\uFEFF") ? text.substring(1) : text);
+                    Found f = new Found(KUGOU, Found.LRC, text.startsWith("\uFEFF") ? text.substring(1) : text).withLength(h.dur);
                     Lyrics parsed = f.parse(q.durationMs());
                     if (parsed != null && parsed.synced() && LrcParser.lastStart(parsed) > 0L && plausible(f, q.durationMs())) {
                         return f;
@@ -748,6 +778,7 @@ final class LyricsSources {
             return null;
         }
         String bestMid = null;
+        long bestDur = 0L;
         long bestDiff = Long.MAX_VALUE;
         for (JsonElement el : list.getAsJsonArray()) {
             if (!el.isJsonObject()) {
@@ -767,9 +798,10 @@ final class LyricsSources {
             String name = str(s, "name").isEmpty() ? str(s, "title") : str(s, "name");
             long dur = millis(s, "interval", 1000.0);
             if (TrackMatcher.matches(q, name, artists.toString(), dur)) {
-                long diff = q.durationMs() > 0L ? Math.abs(dur - q.durationMs()) : 0L;
+                long diff = distance(q, dur);
                 if (diff < bestDiff) {
                     bestDiff = diff;
+                    bestDur = dur;
                     bestMid = str(s, "mid");
                 }
             }
@@ -786,9 +818,119 @@ final class LyricsSources {
         if (text.isBlank()) {
             return null;
         }
-        Found f = new Found(QQ, Found.LRC, text);
+        Found f = new Found(QQ, Found.LRC, text).withLength(bestDur);
         Lyrics parsed = f.parse(q.durationMs());
         return parsed != null && parsed.synced() && LrcParser.lastStart(parsed) > 0L && plausible(f, q.durationMs()) ? f : null;
+    }
+
+    // ------------------------------------------------------------------ Megalobiz
+
+    private static final java.util.regex.Pattern MEGA_LINK = java.util.regex.Pattern.compile(
+            "<a[^>]*href=\"(/lrc/maker/[^\"#?]+)\"[^>]*>(.*?)</a>", java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern MEGA_TITLE_ATTR = java.util.regex.Pattern.compile("title=\"([^\"]*)\"");
+    private static final java.util.regex.Pattern MEGA_LENGTH = java.util.regex.Pattern.compile("\\[(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?]");
+    private static final java.util.regex.Pattern TAGS = java.util.regex.Pattern.compile("<[^>]+>");
+
+    /**
+     * Megalobiz: a large archive of user made LRC files, many for songs no catalog times. Its search
+     * lists "Title by Artist [length]"; the names and the length must fit, then the LRC is read from
+     * the page.
+     */
+    static Found megalobiz(TrackQuery q) throws Exception {
+        String core = searchTitle(q.title());
+        String term = (q.artist().isBlank() ? core : q.artist() + " " + core).trim();
+        String page = getOrMiss("https://www.megalobiz.com/search/all?qry=" + Net.encode(term).replace("%20", "+")
+                + "&searchButton.x=0&searchButton.y=0", BROWSER);
+        if (page == null || page.isBlank()) {
+            return null;
+        }
+        record Hit(String href, long diff, long dur) {
+        }
+        List<Hit> hits = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.regex.Matcher m = MEGA_LINK.matcher(page);
+        while (m.find() && hits.size() < 12) {
+            String href = m.group(1);
+            if (!seen.add(href)) {
+                continue;
+            }
+            java.util.regex.Matcher ta = MEGA_TITLE_ATTR.matcher(m.group());
+            String label = htmlEntities(TAGS.matcher(ta.find() ? ta.group(1) + " " + m.group(2) : m.group(2)).replaceAll(" ")).trim();
+            long dur = 0L;
+            java.util.regex.Matcher len = MEGA_LENGTH.matcher(label);
+            if (len.find()) {
+                dur = Long.parseLong(len.group(1)) * 60000L + Long.parseLong(len.group(2)) * 1000L;
+            }
+            if (!megalobizNames(q, label) || !q.lengthFits(dur, 4000L)) {
+                continue;
+            }
+            hits.add(new Hit(href, distance(q, dur), dur));
+        }
+        hits.sort(Comparator.comparingLong(Hit::diff));
+        for (int i = 0; i < Math.min(2, hits.size()); i++) {
+            Hit h = hits.get(i);
+            String lrcPage = getOrMiss("https://www.megalobiz.com" + h.href, BROWSER);
+            if (lrcPage == null) {
+                continue;
+            }
+            String id = h.href.substring(h.href.lastIndexOf('.') + 1);
+            java.util.regex.Matcher d = java.util.regex.Pattern.compile(
+                    "<div[^>]*id=\"lrc_" + java.util.regex.Pattern.quote(id) + "_details\"[^>]*>(.*?)</div>",
+                    java.util.regex.Pattern.DOTALL | java.util.regex.Pattern.CASE_INSENSITIVE).matcher(lrcPage);
+            if (!d.find()) {
+                continue;
+            }
+            String text = htmlEntities(TAGS.matcher(d.group(1).replaceAll("(?i)<br\\s*/?>", "\n")).replaceAll(""));
+            Found f = new Found(MEGALOBIZ, Found.LRC, text.trim()).withLength(h.dur);
+            Lyrics parsed = f.parse(q.durationMs());
+            if (parsed != null && parsed.synced() && LrcParser.lastStart(parsed) > 0L && plausible(f, q.durationMs())) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    /** Whether a Megalobiz label ("Title by Artist [03:21.00]") names the song. */
+    private static boolean megalobizNames(TrackQuery q, String label) {
+        String l = label.replaceAll("\\[[^]]*]", " ").replaceAll("(?i)\\(\\s*lyrics?\\s*\\)", " ").trim();
+        int by = l.toLowerCase(java.util.Locale.ROOT).lastIndexOf(" by ");
+        if (by > 0) {
+            String title = l.substring(0, by).trim();
+            String artist = l.substring(by + 4).trim();
+            return TrackMatcher.titleMatches(q.title(), title) && TrackMatcher.looselyMatches(q, title, artist);
+        }
+        // no "by": the label must hold the whole title and the artist
+        String f = " " + TrackMatcher.fold(l) + " ";
+        if (!f.contains(" " + TrackMatcher.core(q.title()) + " ") || q.artist().isBlank()) {
+            return false;
+        }
+        for (String a : TrackMatcher.artists(q.artist())) {
+            if (f.contains(" " + a + " ")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ lyrics.ovh
+
+    /** lyrics.ovh: plain text by artist and title, the last resort when plain lyrics are allowed. */
+    static Found lyricsOvh(TrackQuery q) throws Exception {
+        if (q.artist().isBlank()) {
+            return null;
+        }
+        String body = getOrMiss("https://api.lyrics.ovh/v1/" + Net.encode(q.artist()).replace("+", "%20") + "/"
+                + Net.encode(TrackMatcher.cleanTitle(q.title())).replace("+", "%20"));
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        String text = str(JsonParser.parseString(body).getAsJsonObject(), "lyrics").replace("\r\n", "\n").trim();
+        // the first line is often "Paroles de la chanson X par Y"
+        if (text.startsWith("Paroles de la chanson")) {
+            int nl = text.indexOf('\n');
+            text = nl < 0 ? "" : text.substring(nl + 1).trim();
+        }
+        return text.isBlank() ? null : new Found(LYRICS_OVH, Found.PLAIN, text);
     }
 
     private static String unwrapJsonp(String body) {

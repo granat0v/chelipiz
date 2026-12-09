@@ -1,5 +1,5 @@
-// Shared by the menu scene, the plain menu backdrop and the loading splash: noise, the dark smoky room with its
-// light shafts and the final grade. Prepended to every menu shader by MenuShaders (after the #version line).
+// Shared by the menu scene, the plain menu backdrop and the loading splash: noise, the abstract backdrop of light
+// and the final grade. Prepended to every menu shader by MenuShaders (after the #version line).
 
 uniform vec2 uRes;
 uniform float uTime;
@@ -63,78 +63,87 @@ float fbm4(vec2 p) {
     return s;
 }
 
-// the room is a photograph of a dusty attic (cover-fitted, drifting a little with the cursor); over it the light of
-// the window moves: soft shafts that breathe like clouds passing, a milky haze and a few motes of dust in the beams
-uniform sampler2D uRoomTex;   // 1376 x 768, mipmapped, top row first
-const vec2 ROOM_SIZE = vec2(1376.0, 768.0);
-const vec2 ROOM_WINDOW = vec2(0.835, 0.27);   // top-down uv of the window in the photo
+// the backdrop: no place, only light. A deep ink ground; slow folds of luminous silk drift across it in the colours
+// of the theme (a domain-warped field drawn as thin bright ridges), a few large soft glows breathe behind them, soft
+// beams sweep down from the upper right and a handful of out-of-focus motes float up. Everything moves slowly.
+// uSmoke scales the silk and the glows, uShafts the beams.
 
-vec2 roomUv(vec2 ndc, float aspect) {
-    float ia = ROOM_SIZE.x / ROOM_SIZE.y;
-    vec2 sc = aspect > ia ? vec2(1.0, ia / aspect) : vec2(aspect / ia, 1.0);
-    vec2 uv = vec2(ndc.x / aspect, -ndc.y) * 0.5 * sc / 1.07 + vec2(0.5);
-    return uv + vec2(uDrift.x, -uDrift.y) * 0.35;
+// thin bright ridges where a smooth field crosses its level lines
+float silk(vec2 p, float t) {
+    vec2 w = vec2(fbm4(p * 0.9 + vec2(t * 0.020, -t * 0.013)), fbm4(p * 0.9 + vec2(5.2 - t * 0.017, 1.3 + t * 0.011)));
+    float f = fbm4(p * 0.55 + w * 1.7 + vec2(t * 0.008, 0.0));
+    float v = f * 7.0 + t * 0.05;
+    float ridge = abs(fract(v) - 0.5) * 2.0;           // 0 on a level line
+    float fine = exp(-ridge * ridge * 60.0);            // the bright thread
+    float soft = exp(-ridge * ridge * 5.0);             // its glow
+    return fine * 0.55 + soft * 0.22 * smoothstep(0.25, 0.75, w.x);
 }
 
 vec3 room(vec2 ndc, float aspect, float t, vec3 acc, vec3 acc2) {
-    vec2 uv = roomUv(ndc, aspect);
-    vec3 base = lin(texture(uRoomTex, uv).rgb);
-    vec3 soft = lin(textureLod(uRoomTex, uv, 3.0).rgb);
-    vec3 wide = lin(textureLod(uRoomTex, uv, 5.0).rgb);
-    float hazeAmt = clamp(uSmoke, 0.0, 2.0);
-    // a dreamy softness: the picture melts into its own blur, the bright parts bloom
-    vec3 col = mix(base, soft, 0.28 * hazeAmt);
-    col += wide * wide * 1.6 * hazeAmt + soft * 0.05 * hazeAmt;
-    col *= 0.62;
+    vec2 uv = vec2(ndc.x / aspect, ndc.y);
+    vec2 p = ndc + uDrift * 0.6;
+    float haze = clamp(uSmoke, 0.0, 2.0);
+    vec3 ink = vec3(0.0055, 0.006, 0.009);
+    vec3 col = ink;
+    vec3 a = mix(acc, vec3(0.62, 0.66, 0.74), 0.35);
+    vec3 b = mix(acc2, vec3(0.62, 0.66, 0.74), 0.35);
 
-    // shafts from the window, in the space of the photo so they stay on it
-    float ia = ROOM_SIZE.x / ROOM_SIZE.y;
-    vec2 d = (uv - ROOM_WINDOW) * vec2(ia, 1.0);
-    float dist = length(d);
-    vec2 dir = normalize(vec2(-0.78, 0.62));
-    float along = dot(d, dir);
-    float ang = atan(d.y, d.x) - atan(dir.y, dir.x);
-    float n = vnoise2(vec2(ang * 9.0, t * 0.05)) * 0.6 + vnoise2(vec2(ang * 23.0 + 4.0, t * 0.085)) * 0.4;
-    float beams = smoothstep(0.35, 0.85, n);
-    float fan = smoothstep(0.42, 0.06, abs(ang)) * smoothstep(0.0, 0.18, along);
-    float breathe = 0.72 + 0.28 * vnoise2(vec2(t * 0.07, 2.3));
-    float shaft = beams * fan * exp(-dist * 1.1) * breathe * uShafts;
-    vec3 warm = lin(vec3(1.0, 0.9, 0.76));
-    // haze drifting through the light
-    float drift = fbm4(vec2(uv.x * 3.0 - t * 0.012, uv.y * 4.0 + t * 0.006));
-    col += warm * shaft * (0.05 + 0.1 * drift);
-    col += warm * fan * exp(-dist * 1.6) * smoothstep(0.35, 0.8, drift) * 0.025 * hazeAmt * breathe;
+    // big glows that breathe, slowly wandering
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        vec2 c = vec2(sin(t * (0.031 + fi * 0.011) + fi * 2.1) * 0.9 * aspect, cos(t * (0.027 + fi * 0.009) + fi * 1.7) * 0.6);
+        c += vec2(0.35 * aspect, 0.0);
+        vec2 d = (p - c) * vec2(0.7, 1.0);
+        float g = exp(-dot(d, d) * (1.4 + fi * 0.6));
+        col += mix(a, b, fi * 0.5) * g * (0.022 + 0.008 * sin(t * 0.21 + fi)) * haze;
+    }
 
-    // dust: few, small, only really visible in the light
-    float dust = 0.0;
+    // the silk: two layers at different scales and speeds, the far one dimmer
+    float s1 = silk(p * vec2(0.9, 1.1) + vec2(1.7, 0.0), t);
+    float s2 = silk(p * vec2(1.6, 1.9) + vec2(-3.1, 2.4), t * 1.3 + 40.0);
+    float band = smoothstep(-1.4, 0.4, p.x / aspect * 1.2 - p.y * 0.35);   // stronger towards the right
+    vec3 tone = mix(a, b, smoothstep(-0.8, 0.8, p.y + 0.25 * sin(t * 0.05 + p.x)));
+    col += tone * (s1 * 0.05 + s2 * 0.018) * band * haze;
+
+    // beams from the upper right, slowly sweeping
+    vec2 o = vec2(1.15 * aspect, 1.25);
+    vec2 d = ndc - o;
+    float ang = atan(d.y, d.x);
+    float r = length(d);
+    float rays = vnoise2(vec2(ang * 7.0, t * 0.04)) * 0.6 + vnoise2(vec2(ang * 17.0 + 3.0, t * 0.07)) * 0.4;
+    rays = smoothstep(0.45, 0.95, rays);
+    float fan = smoothstep(-1.2, -2.3, ang) * smoothstep(-3.0, -2.35, ang);
+    col += mix(vec3(0.9, 0.93, 1.0), a, 0.4) * rays * fan * exp(-r * 0.75) * 0.03 * uShafts;
+
+    // motes: few, large, out of focus, drifting up
+    float motes = 0.0;
     for (int layer = 0; layer < 2; layer++) {
         float fl = float(layer);
-        float cell = layer == 0 ? 0.06 : 0.035;
-        vec2 gp = vec2(uv.x * ia + fl * 3.7 + sin(t * 0.11 + fl) * 0.02, uv.y - t * (0.006 + 0.004 * fl)) / cell;
+        float cell = layer == 0 ? 0.22 : 0.13;
+        vec2 gp = vec2(uv.x * aspect + fl * 3.7 + sin(t * 0.05 + fl) * 0.05, uv.y - t * (0.012 + 0.008 * fl)) / cell;
         vec2 id = floor(gp);
         vec2 f = fract(gp);
         float h = hash12(id + vec2(fl * 17.0, 3.0));
-        if (h > 0.86) {
-            vec2 c = vec2(hash12(id + vec2(3.1, 9.2)), hash12(id + vec2(7.7, 1.3))) * 0.7 + vec2(0.15);
-            c += 0.12 * vec2(sin(t * 0.3 + h * 20.0), cos(t * 0.23 + h * 13.0));
-            vec2 dv = (f - c) * cell;
-            float size = 0.0009 + 0.0014 * hash12(id + vec2(1.7, 4.4));
-            float tw = 0.5 + 0.5 * sin(t * (0.7 + h * 1.5) + h * 40.0);
-            dust += exp(-dot(dv, dv) / (size * size)) * tw * (layer == 0 ? 1.0 : 0.55);
+        if (h > 0.8) {
+            vec2 c = vec2(hash12(id + vec2(3.1, 9.2)), hash12(id + vec2(7.7, 1.3))) * 0.6 + vec2(0.2);
+            c += 0.1 * vec2(sin(t * 0.2 + h * 20.0), cos(t * 0.17 + h * 13.0));
+            float size = (layer == 0 ? 0.11 : 0.06) * (0.6 + 0.4 * hash12(id + vec2(1.7, 4.4)));
+            float disc = smoothstep(1.0, 0.75, length(f - c) / (size / cell));
+            float tw = 0.5 + 0.5 * sin(t * (0.4 + h) + h * 40.0);
+            motes += disc * tw * (layer == 0 ? 1.0 : 0.6);
         }
     }
-    col += warm * dust * (0.01 + fan * exp(-dist * 1.2) * 0.5);
+    col += mix(a, vec3(1.0), 0.5) * motes * 0.006 * haze;
 
     // a faint glow of the accent where the subject stands
     vec2 g = (ndc - uLight) * vec2(0.85, 1.0);
     float gl = exp(-dot(g, g) * 1.2) * uGlow;
-    col += mix(acc, acc2, 0.35) * gl * 0.02;
+    col += mix(acc, acc2, 0.35) * gl * 0.03;
 
     // the left side, where the menu is, sinks into the shade; a soft vignette all round
-    float left = smoothstep(0.1, -1.0, ndc.x / aspect);
-    col *= 1.0 - 0.38 * left;
-    vec2 v = vec2(ndc.x / aspect, ndc.y);
-    col *= 1.0 - 0.45 * saturate1(dot(v, v) * 0.5);
+    float left = smoothstep(0.1, -1.0, uv.x);
+    col *= 1.0 - 0.45 * left;
+    col *= 1.0 - 0.5 * saturate1(dot(uv, uv) * 0.5);
     return col * uFade;
 }
 

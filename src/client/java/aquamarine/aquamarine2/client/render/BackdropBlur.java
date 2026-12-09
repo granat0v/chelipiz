@@ -24,7 +24,7 @@ import java.util.OptionalInt;
  * texels behind glass edges.
  */
 public final class BackdropBlur {
-    private static final int LEVELS = 5;
+    private static final int LEVELS = 6;
     /** Radius (full resolution pixels) at strength 0 and 1; above 1 it keeps growing linearly. */
     private static final float MIN_RADIUS = 2.5f;
     private static final float MAX_RADIUS = 40f;
@@ -65,9 +65,12 @@ public final class BackdropBlur {
         if (k > 1f) {
             radius *= 1f + (k - 1f) * 1.4f;
         }
-        // a chain of L levels with offset o spreads about o * 2^L pixels; keep o in its clean range (1..2)
-        levels = Math.max(1, Math.min(LEVELS, (int) Math.ceil(Math.log(radius / 2f) / Math.log(2))));
-        offset = Math.max(0.6f, Math.min(3.5f, radius / (1 << levels)));
+        // a chain of L levels with offset o spreads about o * 2^L pixels. o must stay in Kawase's clean range
+        // (1..2): wider taps skip texels, and the skipped detail crawls and sparkles like static as the
+        // world moves behind the glass. So the depth carries the radius and o only the fraction in between.
+        levels = Math.max(1, Math.min(LEVELS, (int) Math.floor(Math.log(radius) / Math.log(2))));
+        // the two full resolution passes keep tight taps, so the deeper ones make up for them
+        offset = Math.max(1f, Math.min(2f, radius / (1 << levels) * (levels > 2 ? 1f + 0.5f / (levels - 1) : 1f)));
         GpuDevice device = RenderSystem.getDevice();
         CommandEncoder encoder = device.createCommandEncoder();
         writeUniforms(encoder);
@@ -109,12 +112,14 @@ public final class BackdropBlur {
             float srcW = width;
             float srcH = height;
             for (int i = 1; i <= levels; i++) {
-                put(data, slot++, 0.5f / srcW, 0.5f / srcH);
+                // the first pass reads the full frame: tight taps so no pixel of it is skipped
+                put(data, slot++, 0.5f / srcW, 0.5f / srcH, i == 1 ? 1f : offset);
                 srcW = textures[i].getWidth(0);
                 srcH = textures[i].getHeight(0);
             }
             for (int i = levels - 1; i >= 0; i--) {
-                put(data, slot++, 0.5f / textures[i + 1].getWidth(0), 0.5f / textures[i + 1].getHeight(0));
+                // the last pass only lifts the result to full resolution: tight taps, nothing to alias
+                put(data, slot++, 0.5f / textures[i + 1].getWidth(0), 0.5f / textures[i + 1].getHeight(0), i == 0 ? 1f : offset);
             }
             data.position(0);
             data.limit(stride * passes);
@@ -124,11 +129,11 @@ public final class BackdropBlur {
         }
     }
 
-    private void put(ByteBuffer data, int slot, float hx, float hy) {
+    private void put(ByteBuffer data, int slot, float hx, float hy, float o) {
         int base = slot * stride;
         data.putFloat(base, hx);
         data.putFloat(base + 4, hy);
-        data.putFloat(base + 8, offset);
+        data.putFloat(base + 8, o);
     }
 
     private void resize(int w, int h) {

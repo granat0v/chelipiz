@@ -90,9 +90,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     private float back = 100f;
 
     // the keys of the phone: pressed amounts (left, middle, right)
-    private float keyL;
     private float keyM;
-    private float keyR;
     private boolean overPhone;
 
     private float sw = 960f;
@@ -180,18 +178,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
         phone.host(new PhoneUi.Host() {
             @Override
-            public List<PhoneUi.Entry> menu() {
-                List<PhoneUi.Entry> out = new ArrayList<>();
-                for (Item item : items) {
-                    if (item.disabled == null) {
-                        out.add(new PhoneUi.Entry(item.label, item.icon, false, () -> activate(item)));
-                    }
-                }
-                out.add(out.size() - 1, new PhoneUi.Entry("Aquamarine", Icons.LOGO, false, () -> {
-                    Sounds.menu(Sfx.OPEN);
-                    client.setScreen(new aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen(MainMenuScreen.this));
-                }));
-                return out;
+            public void openClickGui() {
+                Sounds.menu(Sfx.OPEN);
+                client.setScreen(new aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen(MainMenuScreen.this));
             }
 
             @Override
@@ -356,13 +345,11 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
         boolean hand = handOn();
         if (hand) {
-            keyL = Math.max(0f, keyL - dt * 5f);
             keyM = Math.max(0f, keyM - dt * 5f);
-            keyR = Math.max(0f, keyR - dt * 5f);
             pose();
             float[] p = phonePoint(mx, my);
             float[] d = displayPoint(p);
-            overPhone = interactive && onPhone(p);
+            overPhone = interactive && MenuRig.onPhone(p);
             phone.pointer(interactive && d != null ? d[0] : -1f, d != null ? d[1] : -1f);
             phone.update(dt, interactive ? Math.max(-1f, Math.min(1f, (mx / sw - 0.5f) * 2f)) : 0f,
                     interactive ? Math.max(-1f, Math.min(1f, (my / sh - 0.5f) * 2f)) : 0f);
@@ -374,9 +361,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         f.rig = hand ? rig : null;
         f.phone = phone;
         f.power = hand ? Math.min(1.15f, phone.backlight()) : 0f;
-        f.keyL = keyL;
         f.keyM = keyM;
-        f.keyR = keyR;
         f.glow = 0.16f + 0.26f * Math.min(1f, f.power);
         f.lightX = (hand ? rig.x / (5f * aspect) : 0.4f) * 0.45f;
         f.lightY = -0.12f;
@@ -464,60 +449,29 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         return rig.toPhone(nx, ny);
     }
 
-    private static boolean onPhone(float[] p) {
-        return Math.abs(p[0]) <= MenuRig.PW && Math.abs(p[1]) <= 1f;
-    }
-
     /** Phone point -> display (logical units of {@link PhoneUi}), or null off the display. */
     private static float[] displayPoint(float[] p) {
-        float u = (p[0] - MenuRig.SCR_CX) / MenuRig.SCR_HX * 0.5f + 0.5f;
-        float v = 0.5f - (p[1] - MenuRig.SCR_CY) / MenuRig.SCR_HY * 0.5f;
-        if (u < 0f || u > 1f || v < 0f || v > 1f) {
+        float[] uv = MenuRig.toScreen(p[0], p[1]);
+        if (uv[0] < 0f || uv[0] > 1f || uv[1] < 0f || uv[1] > 1f) {
             return null;
         }
-        return new float[]{u * PhoneUi.W, v * PhoneUi.H};
-    }
-
-    /** Which key of the phone is at a phone point: 0 left, 1 middle, 2 right, -1 none. */
-    private static int keyAt(float[] p) {
-        float dy = p[1] - MenuRig.KEY_Y;
-        if (Math.hypot(p[0], dy) <= MenuRig.KEY_MID_R * 1.15f) {
-            return 1;
-        }
-        if (Math.hypot(p[0] + MenuRig.KEY_SIDE_X, dy) <= MenuRig.KEY_SIDE_R * 1.3f) {
-            return 0;
-        }
-        if (Math.hypot(p[0] - MenuRig.KEY_SIDE_X, dy) <= MenuRig.KEY_SIDE_R * 1.3f) {
-            return 2;
-        }
-        return -1;
+        return new float[]{uv[0] * PhoneUi.W, uv[1] * PhoneUi.H};
     }
 
     /** A click on the phone; true when it hit it. */
     private boolean phoneClick(float mx, float my) {
         float[] p = phonePoint(mx, my);
-        if (!onPhone(p)) {
+        if (!MenuRig.onPhone(p)) {
             return false;
         }
-        int key = keyAt(p);
-        boolean did;
-        if (key == 0) {
-            keyL = 1f;
-            did = phone.left();
-        } else if (key == 1) {
+        if (MenuRig.onHome(p)) {
             keyM = 1f;
-            did = phone.ok();
-        } else if (key == 2) {
-            keyR = 1f;
-            did = phone.right();
-        } else {
-            float[] d = displayPoint(p);
-            did = d != null && phone.click(d[0], d[1]);
-            if (d == null) {
-                phone.poke();
-            }
+            phone.home();
+            Sounds.menu(Sfx.TICK);
+            return true;
         }
-        if (did || key >= 0) {
+        float[] d = displayPoint(p);
+        if (d != null && phone.click(d[0], d[1])) {
             Sounds.menu(Sfx.TICK);
         }
         return true;
@@ -1009,9 +963,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (handOn() && overPhone && phone.onList() && verticalAmount != 0) {
-            phone.move(verticalAmount > 0 ? -1 : 1);
-            Sounds.menu(Sfx.TICK);
+        if (handOn() && overPhone && verticalAmount != 0 && phone.scroll(verticalAmount > 0 ? -1 : 1)) {
             return true;
         }
         if (accountsOpen && scrollRows > 0) {
@@ -1064,8 +1016,12 @@ public final class MainMenuScreen extends Screen implements UiLayer {
                 return true;
             }
         }
-        if (key == GLFW.GLFW_KEY_ESCAPE && phone.back()) {
+        if ((key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE) && handOn() && phone.back()) {
+            keyM = 1f;
             Sounds.menu(Sfx.CLOSE);
+            return true;
+        }
+        if (handOn() && overPhone && phone.key(key)) {
             return true;
         }
         ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);

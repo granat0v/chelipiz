@@ -26,10 +26,11 @@ import java.nio.FloatBuffer;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * The backdrop of the menus, drawn with plain OpenGL: the attic (a photograph with the moving light of its window,
- * at a reduced resolution), the photographed hand holding the phone we draw, and the composite with the filmic
- * grade. The resolution never adapts: everything is cheap, and minimising the window cannot leave it degraded. Also draws the loading splash (the room with our logo and a progress line), which must work before
- * the resource packs are loaded: everything here comes straight from the mod jar.
+ * The backdrop of the menus, drawn with plain OpenGL: an abstract play of light (at a reduced resolution), the
+ * rendered hand holding the drawn phone with our display mapped into it, and the composite with the filmic grade.
+ * The resolution never adapts: everything is cheap, and minimising the window cannot leave it degraded. Also draws
+ * the loading splash (the backdrop with our logo and a progress line), which must work before the resource packs
+ * are loaded: everything here comes straight from the mod jar.
  */
 public final class MenuScene {
     private static final Logger LOGGER = LoggerFactory.getLogger("Aquamarine/Menu");
@@ -37,8 +38,8 @@ public final class MenuScene {
     private static final RenderTarget ROOM = new RenderTarget(false, false, GL_RGBA16F);
     private static final RenderTarget SCENE = new RenderTarget(false, false, GL_RGBA16F);
     private static final String VSH = "assets/aquamarine2/fx/fullscreen.vsh";
-    static final int SCREEN_W = 384;
-    static final int SCREEN_H = 480;
+    static final int SCREEN_W = 360;
+    static final int SCREEN_H = 640;
     private static final int LOGO_N = 160;
 
     private static ShaderProgram room;
@@ -49,9 +50,8 @@ public final class MenuScene {
     private static int sampler;
     private static int mipSampler;
     private static int logoTexture;
-    private static int roomTexture;
     private static int handTexture;
-    private static int aoTexture;
+    private static int maskTexture;
     private static boolean broken;
     private static final long START = System.nanoTime();
 
@@ -72,10 +72,8 @@ public final class MenuScene {
         MenuRig rig;
         PhoneUi phone;
         float power;
-        /** Pressed amount of the left, middle and right key. */
-        float keyL;
+        /** Pressed amount of the home button. */
         float keyM;
-        float keyR;
         float fade = 1f;
         float alpha = 1f;
         float glow = 0.15f;
@@ -136,8 +134,6 @@ public final class MenuScene {
             ROOM.bindAsOutput();
             room.bind();
             common(room, f, width, height, time);
-            bind(0, roomTexture, mipSampler);
-            room.setInt("uRoomTex", 0);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
             // the hand and the phone, always at the full resolution: it is only a few texture reads
@@ -149,10 +145,10 @@ public final class MenuScene {
                 sceneUniforms(f);
                 bind(0, ((GlTexture) screenTexture).getGlId(), sampler);
                 bind(1, handTexture, mipSampler);
-                bind(2, aoTexture, sampler);
+                bind(2, maskTexture, mipSampler);
                 scene.setInt("uScreen", 0);
                 scene.setInt("uHand", 1);
-                scene.setInt("uAO", 2);
+                scene.setInt("uMask", 2);
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
 
@@ -287,9 +283,8 @@ public final class MenuScene {
         glSamplerParameteri(mipSampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glSamplerParameteri(mipSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(mipSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        roomTexture = loadImage("assets/aquamarine2/menu/room.jpg", 4, true);
-        handTexture = loadImage("assets/aquamarine2/menu/hand.png", 4, true);
-        aoTexture = loadImage("assets/aquamarine2/menu/phone_ao.png", 1, false);
+        handTexture = loadImage("assets/aquamarine2/menu/hand_phone.png", 4, true);
+        maskTexture = loadImage("assets/aquamarine2/menu/hand_screen.png", 1, true);
 
         byte[] sdf = Resources.readBytes("assets/aquamarine2/menu/logo_sdf.bin");
         logoTexture = glGenTextures();
@@ -351,7 +346,11 @@ public final class MenuScene {
         scene.setFloat("uRigScale", r.ndcScale());
         scene.setFloat("uRigRot", r.roll);
         scene.setFloat("uPower", f.power);
-        scene.setVec3("uKeys", f.keyL, f.keyM, f.keyR);
+        scene.setVec3("uKeys", 0f, f.keyM, 0f);
+        float[] m = MenuRig.INV;
+        scene.setVec3("uHomo0", m[0], m[1], m[2]);
+        scene.setVec3("uHomo1", m[3], m[4], m[5]);
+        scene.setVec3("uHomo2", m[6], m[7], m[8]);
         int tint = f.phone != null ? f.phone.tint() : 0xFFFFFFFF;
         scene.setVec3("uScreenTint", lin((tint >> 16) & 0xFF), lin((tint >> 8) & 0xFF), lin(tint & 0xFF));
     }

@@ -1,9 +1,9 @@
 #version 330 core
 
-// The hand holding the phone. The hand is a photograph (keyed, straight alpha, mipmapped); the phone it holds is
-// drawn here, in the space of the photo, so the fingers wrap it exactly as they did in the picture: the photo keeps
-// the fingers over the left edge and the thumb over the face, the phone fills the hole between them. The shading the
-// phone had in the photo (the shadow of the thumb, the darkening near the fingers) comes along as an occlusion map.
+// The hand holding the phone. Both are one rendered picture (a softly stylised 3D hand, the phone inked like a
+// drawing), keyed to straight alpha and mipmapped. Its display was a flat green: that part is a mask, and the phone's
+// display texture is mapped into it through the homography of its four corners, so the picture on it sits in the
+// same slight perspective as the drawn glass. The home button gives a little when pressed.
 //
 // Phone space: units of half the phone's height, y up, origin in the middle of the phone. Output premultiplied.
 // MenuShaders prepends menu_common.glsl.
@@ -11,137 +11,32 @@
 in vec2 vUv;
 out vec4 fragColor;
 
-uniform sampler2D uHand;      // the photo: 1008 x 678, top row first
-uniform sampler2D uAO;        // occlusion of the phone in the photo: 205 x 466, top row first
+uniform sampler2D uHand;      // the picture: 966 x 698, top row first, straight alpha
+uniform sampler2D uMask;      // where its display is, same size
 uniform sampler2D uScreen;    // what the display shows, sRGB
 uniform vec2 uRigPos;         // phone centre, ndc (x scaled by the aspect)
 uniform float uRigScale;      // ndc per phone unit
 uniform float uRigRot;        // radians, counter-clockwise
 uniform float uPower;         // backlight 0..1.15
-uniform vec3 uKeys;           // pressed amount of the left, middle and right key
+uniform vec3 uKeys;           // y: pressed amount of the home button
 uniform vec3 uScreenTint;     // linear, rough colour of the display
+uniform vec3 uHomo0;          // phone point -> display uv, rows of the homography
+uniform vec3 uHomo1;
+uniform vec3 uHomo2;
 
-const float PW = 0.442;       // half width of the phone
-const float PR = 0.095;       // corner radius
-const vec2 SCR_C = vec2(0.0, 0.47);
-const vec2 SCR_H = vec2(0.33, 0.41);
-const float KEY_Y = -0.07;
+// picture: where the phone is (pixels), and how many pixels one phone unit is
+const vec2 PHOTO = vec2(966.0, 698.0);
+const vec2 PHOTO_C = vec2(176.0, 268.5);
+const float PHOTO_U = 259.5;
+// the forearm leaves the bottom edge of the picture going down and to the right
+const float ARM_SLOPE = 1.47;
+const vec2 HOME = vec2(0.0713, -0.8382);
+const float HOME_R = 0.081;
 
-// photo: where the phone was (pixels), and how many pixels one phone unit is
-const vec2 PHOTO = vec2(1008.0, 678.0);
-const vec2 PHOTO_C = vec2(174.5, 249.0);
-const float PHOTO_U = 233.0;
-
-float sdBox(vec2 p, vec2 h, float r) {
-    vec2 q = abs(p) - h + vec2(r);
-    return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - r;
-}
-
-float aa(float d, float px) {
-    return clamp(0.5 - d / px, 0.0, 1.0);
-}
-
-// a round key: a dark cap in a thin bright ring; returns colour, w = coverage
-vec4 roundKey(vec2 p, vec2 c, float r, vec3 ringC, float press, float px) {
-    vec2 d = p - c;
-    float dist = length(d);
-    float cover = aa(dist - r, px);
-    if (cover <= 0.0) {
-        return vec4(0.0);
-    }
-    float ringW = r * 0.16;
-    float ring = aa(abs(dist - r + ringW) - ringW * 0.5, px);
-    // the cap: a gentle dome, lit from the upper right, darker when pressed
-    vec2 n2 = d / max(r, 1e-4);
-    float dome = sqrt(max(0.0, 1.0 - dot(n2, n2)));
-    float lit = clamp(dot(normalize(vec3(n2 * 0.6, dome + 0.2)), normalize(vec3(0.55, 0.7, 0.6))), 0.0, 1.0);
-    vec3 cap = vec3(0.006) + vec3(0.03) * pow(lit, 6.0) * (1.0 - press * 0.7);
-    // the ring catches the light along its upper right
-    float catchL = 0.55 + 0.45 * clamp(dot(normalize(d + vec2(1e-5)), normalize(vec2(0.6, 0.8))), 0.0, 1.0);
-    vec3 ringCol = ringC * catchL * (1.0 - press * 0.35);
-    vec3 col = mix(cap, ringCol, ring);
-    // the gap around the key
-    col *= 1.0 - 0.6 * aa(abs(dist - r) - px * 0.6, px);
-    return vec4(col, cover);
-}
-
-float bar(vec2 p, vec2 c, vec2 h, float px) {
-    return aa(sdBox(p - c, h, h.y), px);
-}
-
-vec4 phone(vec2 p, float px) {
-    float d = sdBox(p, vec2(PW, 1.0), PR);
-    float cover = aa(d, px);
-    if (cover <= 0.0) {
-        return vec4(0.0);
-    }
-    // body: glossy black plastic
-    vec3 col = vec3(0.0032, 0.0034, 0.004);
-    // a soft sheen across the upper face, as if from the window up on the right
-    float sheen = smoothstep(0.32, 0.0, abs(p.x * 0.85 + p.y * 0.45 - 0.7));
-    col += vec3(0.007, 0.0075, 0.0085) * sheen;
-    // the rounded edge: lit on the top and the right, its far side in shadow
-    float e = 1.0 - smoothstep(0.0, 0.035, -d);
-    vec2 g = vec2(sdBox(p + vec2(0.002, 0.0), vec2(PW, 1.0), PR) - sdBox(p - vec2(0.002, 0.0), vec2(PW, 1.0), PR),
-                  sdBox(p + vec2(0.0, 0.002), vec2(PW, 1.0), PR) - sdBox(p - vec2(0.0, 0.002), vec2(PW, 1.0), PR));
-    vec2 n = normalize(-g + vec2(1e-6));
-    float rim = clamp(dot(n, normalize(vec2(0.55, 0.85))), 0.0, 1.0);
-    col += vec3(0.11, 0.115, 0.125) * e * pow(rim, 2.0);
-    col += vec3(0.012) * e;
-    // a crisp specular line just inside the edge on the top right
-    float line = aa(abs(d + 0.012) - 0.0025, px) * pow(rim, 4.0);
-    col += vec3(0.16, 0.17, 0.19) * line;
-
-    // the display: a window in the glass
-    float ds = sdBox(p - SCR_C, SCR_H, 0.025);
-    float scr = aa(ds, px);
-    // bezel shading around the window
-    col *= 1.0 - 0.45 * smoothstep(0.035, 0.0, ds) * (1.0 - scr);
-    if (scr > 0.0) {
-        vec2 suv = (p - SCR_C) / SCR_H * 0.5 + 0.5;
-        vec3 img = lin(texture(uScreen, suv).rgb);
-        // a hint of the pixel grid and the glass in front of it
-        vec3 shown = img * (0.92 * min(uPower, 1.15));
-        shown += vec3(0.004, 0.0045, 0.006);
-        // inner shadow of the bezel over the panel
-        shown *= 0.75 + 0.25 * smoothstep(-0.03, -0.004, -(-ds));
-        shown *= 1.0 - 0.35 * smoothstep(-0.03, 0.0, ds);
-        col = mix(col, shown, scr);
-    }
-    // glass reflections over everything on the face: a soft diagonal band and the window as a blurred highlight
-    float band = smoothstep(0.12, 0.0, abs(p.x * 0.9 - p.y * 0.42 + 0.05)) * 0.5
-               + smoothstep(0.03, 0.0, abs(p.x * 0.9 - p.y * 0.42 - 0.22)) * 0.35;
-    band *= smoothstep(-0.6, 0.4, p.y);
-    col += vec3(0.012, 0.013, 0.015) * band * smoothstep(0.0, -0.06, d);
-
-    // earpiece
-    float ear = bar(p, vec2(0.0, 0.945), vec2(0.065, 0.009), px);
-    col = mix(col, vec3(0.002), ear);
-    col += vec3(0.05) * bar(p, vec2(0.0, 0.952), vec2(0.06, 0.0025), px) * 0.6;
-
-    // the three round keys
-    vec4 k = roundKey(p, vec2(-0.255, KEY_Y), 0.062, vec3(0.62, 0.64, 0.68), uKeys.x, px);
-    col = mix(col, k.rgb, k.w);
-    k = roundKey(p, vec2(0.0, KEY_Y), 0.088, vec3(0.78, 0.80, 0.84), uKeys.y, px);
-    col = mix(col, k.rgb, k.w);
-    k = roundKey(p, vec2(0.255, KEY_Y), 0.062, vec3(0.78, 0.50, 0.54), uKeys.z, px);
-    col = mix(col, k.rgb, k.w);
-
-    // the small bar keys below
-    for (int i = 0; i < 4; i++) {
-        vec2 c = i < 2 ? vec2(i == 0 ? -0.235 : 0.235, -0.78) : vec2(i == 2 ? -0.11 : 0.11, -0.9);
-        vec2 h = i < 2 ? vec2(0.085, 0.013) : vec2(0.07, 0.013);
-        float b = bar(p, c, h, px);
-        float top = bar(p, c + vec2(0.0, 0.006), h - vec2(0.006, 0.008), px);
-        col = mix(col, vec3(0.012), b);
-        col += vec3(0.07, 0.072, 0.08) * top * 0.6;
-    }
-
-    // occlusion from the photo: the thumb's shadow, the darkening near the fingers
-    vec2 auv = vec2(p.x / PW * 0.5 + 0.5, 0.5 - p.y * 0.5);
-    float ao = texture(uAO, auv).r * 1.15;
-    col *= mix(0.25, 1.0, clamp(ao, 0.0, 1.0)) * (0.85 + 0.15 * clamp(ao, 0.0, 1.15));
-    return vec4(col, cover);
+vec2 screenUv(vec2 p) {
+    vec3 q = vec3(p, 1.0);
+    float w = dot(uHomo2, q);
+    return vec2(dot(uHomo0, q), dot(uHomo1, q)) / w;
 }
 
 void main() {
@@ -151,36 +46,58 @@ void main() {
     float sn = sin(uRigRot);
     vec2 q = (ndc - uRigPos) / uRigScale;
     vec2 p = vec2(cs * q.x + sn * q.y, -sn * q.x + cs * q.y);
-    float px = 2.0 / uRes.y / uRigScale;
 
-    // the photo; past its right and bottom edges the forearm carries on out of the frame
     vec2 pp = PHOTO_C + vec2(p.x, -p.y) * PHOTO_U;
+    float below = pp.y - (PHOTO.y - 1.5);
+    if (below > 0.0) {
+        // past the bottom edge the arm carries on along its own direction
+        pp = vec2(pp.x - below * ARM_SLOPE, PHOTO.y - 1.5);
+    }
     vec2 huv = pp / PHOTO;
-    if (huv.x > 1.0) {
-        huv.y -= (huv.x - 1.0) * 0.12;
+    if (huv.x < 0.0 || huv.x > 1.0 || huv.y < 0.0) {
+        fragColor = vec4(0.0);
+        return;
     }
-    vec4 hand = vec4(0.0);
-    if (huv.x >= 0.0 && huv.y >= 0.0 && huv.y <= 1.0) {
-        hand = texture(uHand, vec2(min(huv.x, 0.999), huv.y));
-    } else if (huv.y > 1.0 && huv.x > 0.55) {
-        hand = texture(uHand, vec2(min(huv.x, 0.999), 0.999));
+    vec4 hand = texture(uHand, huv);
+    if (hand.a < 0.002) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    float mask = below > 0.0 ? 0.0 : texture(uMask, huv).r;
+    vec3 col = lin(hand.rgb);
+
+    // the drawn phone is paper white: into the dusk of the backdrop, without losing its ink
+    float paper = smoothstep(0.55, 0.9, dot(hand.rgb, vec3(0.333))) * (1.0 - smoothstep(0.08, 0.2, abs(hand.r - hand.b)));
+    col *= mix(vec3(0.86, 0.86, 0.9), vec3(0.74, 0.76, 0.82), paper);
+    // the far forearm falls into the dark
+    float far = clamp((p.x - 0.9) / 2.8, 0.0, 1.0) + clamp(-p.y - 1.2, 0.0, 1.5) * 0.25;
+    col *= 1.0 - 0.5 * clamp(far, 0.0, 1.0);
+
+    // home button: pressed in, it darkens and its ring sinks
+    vec2 hd = p - HOME;
+    float hb = smoothstep(HOME_R, HOME_R * 0.8, length(hd));
+    col *= 1.0 - 0.35 * uKeys.y * hb;
+
+    if (mask > 0.001) {
+        vec2 suv = screenUv(p);
+        vec3 img = lin(texture(uScreen, vec2(clamp(suv.x, 0.0, 1.0), 1.0 - clamp(suv.y, 0.0, 1.0))).rgb);
+        vec3 shown = img * (0.95 * min(uPower, 1.15)) + vec3(0.003, 0.0032, 0.004);
+        // the glass of a drawing: two clean diagonal glints and a faint rim of shade along the bezel
+        float diag = suv.x * 0.8 + suv.y * 0.55;
+        float glint = smoothstep(0.035, 0.0, abs(diag - 0.32)) * 0.7 + smoothstep(0.012, 0.0, abs(diag - 0.4)) * 0.5;
+        glint *= smoothstep(0.75, 0.2, suv.y) * smoothstep(0.0, 0.15, suv.x);
+        shown += vec3(0.05, 0.052, 0.058) * glint;
+        vec2 e = min(suv, 1.0 - suv);
+        shown *= 0.82 + 0.18 * smoothstep(0.0, 0.03, min(e.x, e.y * 0.56));
+        col = mix(col, shown, mask);
     }
 
-    vec4 ph = phone(p, px);
-    vec3 col = ph.rgb * ph.a;
-    float a = ph.a;
+    // the display lights the thumb and the fingers next to it
+    float skin = clamp((hand.r - hand.b) * 4.0, 0.0, 1.0);
+    vec2 sc = screenUv(p);
+    vec2 out2 = max(max(-sc, sc - vec2(1.0)), vec2(0.0));
+    float near = exp(-length(out2) * 7.0) * (1.0 - mask);
+    col += uScreenTint * near * skin * min(uPower, 1.15) * 0.06;
 
-    if (hand.a > 0.001) {
-        vec3 skin = lin(hand.rgb);
-        // into the light of the room: dimmer, a touch cooler, the far forearm falling into the dark
-        float far = clamp((p.x - 1.0) / 2.6, 0.0, 1.0);
-        skin *= vec3(0.80, 0.80, 0.84) * (1.0 - 0.45 * far);
-        // the display lights the thumb and the fingers next to it
-        float ds = sdBox(p - SCR_C, SCR_H, 0.025);
-        float near = exp(-max(ds, 0.0) * 5.0) * smoothstep(-0.2, 0.3, p.y + 0.35);
-        skin += uScreenTint * near * min(uPower, 1.15) * 0.05 * (0.6 + 0.4 * dot(skin, vec3(0.33)) * 3.0);
-        col = col * (1.0 - hand.a) + skin * hand.a;
-        a = a + hand.a * (1.0 - a);
-    }
-    fragColor = vec4(col * uFade, a);
+    fragColor = vec4(col * uFade * hand.a, hand.a);
 }
