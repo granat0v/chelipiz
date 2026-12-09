@@ -35,7 +35,6 @@ import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 import net.minecraft.client.util.Window;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
@@ -46,7 +45,7 @@ import java.util.Locale;
 
 /**
  * The Aquamarine title screen. A hand rises out of the dark holding a phone, switches it on, steps aside, and the menu
- * comes in on the left: everything the vanilla title screen offers (singleplayer, multiplayer, Realms, options,
+ * comes in on the left: everything the vanilla title screen offers (singleplayer, multiplayer, options,
  * language, accessibility, credits, quit), the mods list when Mod Menu is installed, the ClickGui and our account
  * manager. Buttons other mods add to the screen are still drawn and work.
  */
@@ -59,13 +58,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     // timeline of the full intro, seconds
     private static final float RISE_A = 0.15f;
     private static final float RISE_B = 2.05f;
-    private static final float THUMB_IN_A = 1.9f;
-    private static final float THUMB_IN_B = 2.4f;
-    private static final float PRESS_A = 2.4f;
-    private static final float PRESS_B = 2.78f;
-    private static final float SWITCH = 2.58f;
-    private static final float THUMB_OUT_A = 2.95f;
-    private static final float THUMB_OUT_B = 3.5f;
+    private static final float PRESS_A = 2.3f;
+    private static final float PRESS_B = 2.75f;
+    private static final float SWITCH = 2.52f;
     private static final float SHIFT_A = 3.45f;
     private static final float SHIFT_B = 4.65f;
     private static final float UI_FULL = 4.05f;
@@ -94,11 +89,11 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     /** Seconds since we came back from another menu (the hand rises again, quicker). */
     private float back = 100f;
 
-    // where the phone display is on the screen, logical units
-    private float phoneX = -1000f;
-    private float phoneY;
-    private float phoneHalfW;
-    private float phoneHalfH;
+    // the keys of the phone: pressed amounts (left, middle, right)
+    private float keyL;
+    private float keyM;
+    private float keyR;
+    private boolean overPhone;
 
     private float sw = 960f;
     private float sh = 540f;
@@ -183,6 +178,40 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         for (int i = 0; i < rowHover.length; i++) {
             rowHover[i] = new Anim(0f, 14f);
         }
+        phone.host(new PhoneUi.Host() {
+            @Override
+            public List<PhoneUi.Entry> menu() {
+                List<PhoneUi.Entry> out = new ArrayList<>();
+                for (Item item : items) {
+                    if (item.disabled == null) {
+                        out.add(new PhoneUi.Entry(item.label, item.icon, false, () -> activate(item)));
+                    }
+                }
+                out.add(out.size() - 1, new PhoneUi.Entry("Aquamarine", Icons.LOGO, false, () -> {
+                    Sounds.menu(Sfx.OPEN);
+                    client.setScreen(new aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen(MainMenuScreen.this));
+                }));
+                return out;
+            }
+
+            @Override
+            public List<PhoneUi.Entry> contacts() {
+                AccountManager am = AccountManager.INSTANCE;
+                List<PhoneUi.Entry> out = new ArrayList<>();
+                out.add(new PhoneUi.Entry(am.originalName(), Icons.USER, am.originalActive(), () -> {
+                    am.restoreOriginal();
+                    Sounds.menu(Sfx.CLICK);
+                }));
+                for (AccountManager.Account a : am.accounts()) {
+                    out.add(new PhoneUi.Entry(a.name(), Icons.USER, am.isActive(a.name()), () -> {
+                        am.login(a.name());
+                        Sounds.menu(Sfx.CLICK);
+                    }));
+                }
+                out.add(new PhoneUi.Entry(Lang.t("Manage accounts"), Icons.EDIT, false, () -> openAccounts(true)));
+                return out;
+            }
+        });
         if (!this.full) {
             phone.switchOn();
             phone.skipBoot();
@@ -223,8 +252,6 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             Screen next = client.options.skipMultiplayerWarning ? new MultiplayerScreen(this) : new MultiplayerWarningScreen(this);
             client.setScreen(next);
         }, blocked));
-        items.add(new Item(Text.translatable("menu.online").getString(), Icons.SPARKLES,
-                () -> client.setScreen(new RealmsMainScreen(this)), blocked));
         Screen mods = modsScreenProbe();
         if (mods != null) {
             items.add(new Item(Lang.t("Mods"), Icons.LAYERS, () -> {
@@ -329,14 +356,16 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
         boolean hand = handOn();
         if (hand) {
+            keyL = Math.max(0f, keyL - dt * 5f);
+            keyM = Math.max(0f, keyM - dt * 5f);
+            keyR = Math.max(0f, keyR - dt * 5f);
             pose();
-            float ex = phoneX < -999f ? 0f : (mx - phoneX) / (sh * 0.35f);
-            float ey = phoneX < -999f ? 0f : (my - phoneY) / (sh * 0.35f);
-            if (!interactive) {
-                ex = 0f;
-                ey = 0f;
-            }
-            phone.update(dt, Math.max(-1f, Math.min(1f, ex)), Math.max(-1f, Math.min(1f, ey)));
+            float[] p = phonePoint(mx, my);
+            float[] d = displayPoint(p);
+            overPhone = interactive && onPhone(p);
+            phone.pointer(interactive && d != null ? d[0] : -1f, d != null ? d[1] : -1f);
+            phone.update(dt, interactive ? Math.max(-1f, Math.min(1f, (mx / sw - 0.5f) * 2f)) : 0f,
+                    interactive ? Math.max(-1f, Math.min(1f, (my / sh - 0.5f) * 2f)) : 0f);
         }
 
         MenuScene.Frame f = new MenuScene.Frame();
@@ -345,7 +374,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         f.rig = hand ? rig : null;
         f.phone = phone;
         f.power = hand ? Math.min(1.15f, phone.backlight()) : 0f;
-        f.press = rig.thumbPress;
+        f.keyL = keyL;
+        f.keyM = keyM;
+        f.keyR = keyR;
         f.glow = 0.16f + 0.26f * Math.min(1f, f.power);
         f.lightX = (hand ? rig.x / (5f * aspect) : 0.4f) * 0.45f;
         f.lightY = -0.12f;
@@ -381,18 +412,19 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     private void pose() {
         float aspect = sw / Math.max(1f, sh);
         float side = sideX(aspect);
+        float restY = -0.25f;
         float settle;
+        rig.scale = 2.55f;
         if (full) {
             float rise = Easing.outCubic(seg(t, RISE_A, RISE_B));
             shift = Easing.inOutCubic(seg(t, SHIFT_A, SHIFT_B));
-            rig.x = Easing.lerp(0f, side, shift);
-            rig.y = Easing.lerp(-10.5f, -0.3f, rise);
-            rig.z = 0f;
-            rig.pitch = Easing.lerp(-0.5f, -0.07f, rise);
-            rig.yaw = Easing.lerp(0.34f, 0.06f, rise) - 0.24f * shift;
-            rig.roll = Easing.lerp(-0.2f, 0f, rise) + 0.02f * shift;
-            rig.thumbHover = smooth(seg(t, THUMB_IN_A, THUMB_IN_B)) * (1f - smooth(seg(t, THUMB_OUT_A, THUMB_OUT_B)));
-            rig.thumbPress = (float) Math.sin(Math.PI * seg(t, PRESS_A, PRESS_B));
+            rig.x = Easing.lerp(0.4f, side, shift);
+            rig.y = Easing.lerp(-13f, restY, rise);
+            rig.roll = Easing.lerp(-0.22f, 0.03f, rise) - 0.02f * shift;
+            // the thumb pushes the middle key: the whole hand gives a little
+            float press = (float) Math.sin(Math.PI * seg(t, PRESS_A, PRESS_B));
+            keyM = Math.max(keyM, press);
+            rig.y -= 0.05f * press;
             if (!switched && t >= SWITCH) {
                 switched = true;
                 phone.switchOn();
@@ -403,37 +435,92 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             float rise = Easing.outCubic(seg(t, 0f, SHORT_RISE));
             shift = 1f;
             rig.x = side;
-            rig.y = Easing.lerp(-10.5f, -0.3f, rise);
-            rig.z = 0f;
-            rig.pitch = Easing.lerp(-0.42f, -0.07f, rise);
-            rig.yaw = Easing.lerp(0.1f, -0.18f, rise);
-            rig.roll = Easing.lerp(-0.16f, 0.02f, rise);
-            rig.thumbHover = 0f;
-            rig.thumbPress = 0f;
+            rig.y = Easing.lerp(-13f, restY, rise);
+            rig.roll = Easing.lerp(-0.16f, 0.01f, rise);
             settle = SHORT_RISE * 0.6f;
         }
         float again = 1f - Easing.outCubic(Easing.clamp01(back / 0.8f));
-        rig.y -= 9f * again;
-        rig.pitch -= 0.3f * again;
+        rig.y -= 10f * again;
+        rig.roll -= 0.08f * again;
         float idle = smooth(seg(t, settle - 0.6f, settle + 1.2f));
-        rig.y += idle * 0.07f * (float) Math.sin(t * 1.05f);
-        rig.roll += idle * 0.014f * (float) Math.sin(t * 0.77f + 1.3f);
-        rig.yaw += idle * lookX * 0.11f;
-        rig.pitch += idle * lookY * 0.07f;
-        rig.x += idle * lookX * 0.06f;
+        rig.y += idle * 0.06f * (float) Math.sin(t * 1.05f);
+        rig.roll += idle * 0.01f * (float) Math.sin(t * 0.77f + 1.3f);
+        rig.roll -= idle * lookX * 0.015f;
+        rig.x += idle * lookX * 0.08f;
+        rig.y -= idle * lookY * 0.05f;
         float vib = phone.vibration();
         if (vib > 0f) {
             rig.x += 0.016f * vib * (float) Math.sin(t * 97f);
-            rig.roll += 0.008f * vib * (float) Math.sin(t * 83f);
+            rig.roll += 0.006f * vib * (float) Math.sin(t * 83f);
         }
-        rig.clock = t;
         rig.update();
+    }
 
-        float[] h = rig.halo;
-        phoneX = sw * 0.5f + h[0] * sh * 0.5f;
-        phoneY = sh * 0.5f - h[1] * sh * 0.5f;
-        phoneHalfW = Math.abs(h[2]) * sh * 0.5f + Math.abs(h[4]) * sh * 0.5f * 0.2f;
-        phoneHalfH = Math.abs(h[5]) * sh * 0.5f;
+    /** Logical screen point -> phone space. */
+    private float[] phonePoint(float mx, float my) {
+        float aspect = sw / Math.max(1f, sh);
+        float nx = (mx / Math.max(1f, sw) * 2f - 1f) * aspect;
+        float ny = 1f - my / Math.max(1f, sh) * 2f;
+        return rig.toPhone(nx, ny);
+    }
+
+    private static boolean onPhone(float[] p) {
+        return Math.abs(p[0]) <= MenuRig.PW && Math.abs(p[1]) <= 1f;
+    }
+
+    /** Phone point -> display (logical units of {@link PhoneUi}), or null off the display. */
+    private static float[] displayPoint(float[] p) {
+        float u = (p[0] - MenuRig.SCR_CX) / MenuRig.SCR_HX * 0.5f + 0.5f;
+        float v = 0.5f - (p[1] - MenuRig.SCR_CY) / MenuRig.SCR_HY * 0.5f;
+        if (u < 0f || u > 1f || v < 0f || v > 1f) {
+            return null;
+        }
+        return new float[]{u * PhoneUi.W, v * PhoneUi.H};
+    }
+
+    /** Which key of the phone is at a phone point: 0 left, 1 middle, 2 right, -1 none. */
+    private static int keyAt(float[] p) {
+        float dy = p[1] - MenuRig.KEY_Y;
+        if (Math.hypot(p[0], dy) <= MenuRig.KEY_MID_R * 1.15f) {
+            return 1;
+        }
+        if (Math.hypot(p[0] + MenuRig.KEY_SIDE_X, dy) <= MenuRig.KEY_SIDE_R * 1.3f) {
+            return 0;
+        }
+        if (Math.hypot(p[0] - MenuRig.KEY_SIDE_X, dy) <= MenuRig.KEY_SIDE_R * 1.3f) {
+            return 2;
+        }
+        return -1;
+    }
+
+    /** A click on the phone; true when it hit it. */
+    private boolean phoneClick(float mx, float my) {
+        float[] p = phonePoint(mx, my);
+        if (!onPhone(p)) {
+            return false;
+        }
+        int key = keyAt(p);
+        boolean did;
+        if (key == 0) {
+            keyL = 1f;
+            did = phone.left();
+        } else if (key == 1) {
+            keyM = 1f;
+            did = phone.ok();
+        } else if (key == 2) {
+            keyR = 1f;
+            did = phone.right();
+        } else {
+            float[] d = displayPoint(p);
+            did = d != null && phone.click(d[0], d[1]);
+            if (d == null) {
+                phone.poke();
+            }
+        }
+        if (did || key >= 0) {
+            Sounds.menu(Sfx.TICK);
+        }
+        return true;
     }
 
     // ------------------------------------------------------------------ the interface
@@ -482,40 +569,18 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     }
 
     private void column(Canvas c, float x, float ui, float dt, boolean live) {
-        float brandH = 34f;
-        float tagH = 14f;
-        float gap = 26f;
-        float total = brandH + tagH + gap + items.size() * ITEM_H;
-        float top = Math.max(24f, (sh - total) * 0.5f - 12f);
-
-        // wordmark: the logo gradient, as on the island
-        float in0 = appear(ui, 0);
-        c.pushAlpha(in0);
-        float cy = top + brandH * 0.5f + (1f - in0) * 8f;
-        float logo = 30f;
-        float word = 25f;
-        float ww = Fonts.BRAND.width("Aquamarine", word);
-        float phase = (float) (System.nanoTime() % 60_000_000_000L / 1.0e9 * 0.12);
-        c.beginGradientLoop(x, cy - 10f, x + (logo + 10f + ww) * 1.25f, cy + 10f, Theme.ACCENT_2, phase);
-        c.icon(Icons.LOGO, x + logo * 0.5f, cy, logo, Theme.accent);
-        c.text(Fonts.BRAND, "Aquamarine", x + logo + 10f, cy + 1f, word, Theme.accent);
-        c.endGradient();
-        c.popAlpha();
-        float in1 = appear(ui, 1);
-        c.pushAlpha(in1);
-        c.text(Fonts.TEXT, "Minecraft " + gameVersion() + "  ·  by granatov", x + 1f, top + brandH + tagH * 0.5f + 2f
-                + (1f - in1) * 6f, 10f, INK_FAINT);
-        c.popAlpha();
+        float total = items.size() * ITEM_H;
+        float top = Math.max(24f, (sh - total) * 0.5f);
 
         // items, with one pill gliding to the one under the cursor
-        float y0 = top + brandH + tagH + gap;
+        float y0 = top;
         int over = -1;
         for (int i = 0; i < items.size(); i++) {
             Item item = items.get(i);
             item.y = y0 + i * ITEM_H + ITEM_H * 0.5f;
             item.w = 26f + Fonts.TEXT_BOLD.width(item.label, LABEL) + 30f;
             if (live && mouseX >= x - 12f && mouseX <= x + Math.max(item.w, 200f) && Math.abs(mouseY - item.y) <= ITEM_H * 0.5f
-                    && appear(ui, i + 2) > 0.6f) {
+                    && appear(ui, i) > 0.6f) {
                 over = i;
             }
         }
@@ -545,7 +610,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
         for (int i = 0; i < items.size(); i++) {
             Item item = items.get(i);
-            float in = appear(ui, i + 2);
+            float in = appear(ui, i);
             if (in <= 0f) {
                 continue;
             }
@@ -566,11 +631,6 @@ public final class MainMenuScreen extends Screen implements UiLayer {
                 cursor = StandardCursors.POINTING_HAND;
             }
         }
-    }
-
-    private static String gameVersion() {
-        return FabricLoader.getInstance().getModContainer("minecraft")
-                .map(m -> m.getMetadata().getVersion().getFriendlyString()).orElse("");
     }
 
     /** The account chip, the top right buttons and the copyright line. */
@@ -932,9 +992,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
                 client.setScreen(new CreditsAndAttributionScreen(this));
                 return true;
             }
-            if (handOn() && phoneX > -999f && Math.abs(mx - phoneX) < phoneHalfW * 1.2f
-                    && Math.abs(my - phoneY) < phoneHalfH * 1.4f) {
-                phone.poke();
+            if (handOn() && phoneClick(mx, my)) {
                 return true;
             }
         }
@@ -951,6 +1009,11 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (handOn() && overPhone && phone.onList() && verticalAmount != 0) {
+            phone.move(verticalAmount > 0 ? -1 : 1);
+            Sounds.menu(Sfx.TICK);
+            return true;
+        }
         if (accountsOpen && scrollRows > 0) {
             float target = scroll.target() - (float) Math.signum(verticalAmount);
             scroll.target(Math.max(0f, Math.min(scrollRows, target)));
@@ -1000,6 +1063,10 @@ public final class MainMenuScreen extends Screen implements UiLayer {
                 }
                 return true;
             }
+        }
+        if (key == GLFW.GLFW_KEY_ESCAPE && phone.back()) {
+            Sounds.menu(Sfx.CLOSE);
+            return true;
         }
         ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
         if (gui != null && key == gui.bind().key() && key > 0) {

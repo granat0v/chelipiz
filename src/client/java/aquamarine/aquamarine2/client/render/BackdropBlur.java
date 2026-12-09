@@ -16,11 +16,18 @@ import java.nio.ByteBuffer;
 import java.util.OptionalInt;
 
 /**
- * Dual Kawase blur of the current frame. The result lives in a half resolution texture that the
- * UI shader samples only inside panel shapes, so the rest of the world stays untouched.
+ * Dual Kawase blur of the current frame, sampled by the UI shader only inside panel shapes.
+ * <p>
+ * The radius follows the strength continuously: the depth of the chain is picked from the wanted radius and the
+ * tap offset makes up the rest, so 37% really is a bit more than 36% (not one of four fixed steps). The last
+ * up-sample writes a full resolution texture, so a light blur stays crisp instead of showing half-resolution
+ * texels behind glass edges.
  */
 public final class BackdropBlur {
-    private static final int LEVELS = 4;
+    private static final int LEVELS = 5;
+    /** Radius (full resolution pixels) at strength 0 and 1; above 1 it keeps growing linearly. */
+    private static final float MIN_RADIUS = 2.5f;
+    private static final float MAX_RADIUS = 40f;
 
     private final GpuTexture[] textures = new GpuTexture[LEVELS + 1];
     private final GpuTextureView[] views = new GpuTextureView[LEVELS + 1];
@@ -53,9 +60,14 @@ public final class BackdropBlur {
      */
     public GpuTextureView apply(GpuTextureView source, int frameWidth, int frameHeight, float strength) {
         resize(frameWidth, frameHeight);
-        float k = Math.max(0f, Math.min(1f, strength));
-        levels = 1 + Math.round(k * (LEVELS - 1));
-        offset = 1.0f + k * 1.6f;
+        float k = Math.max(0f, Math.min(2f, strength));
+        float radius = MIN_RADIUS * (float) Math.pow(MAX_RADIUS / MIN_RADIUS, Math.min(1f, k));
+        if (k > 1f) {
+            radius *= 1f + (k - 1f) * 1.4f;
+        }
+        // a chain of L levels with offset o spreads about o * 2^L pixels; keep o in its clean range (1..2)
+        levels = Math.max(1, Math.min(LEVELS, (int) Math.ceil(Math.log(radius / 2f) / Math.log(2))));
+        offset = Math.max(0.6f, Math.min(3.5f, radius / (1 << levels)));
         GpuDevice device = RenderSystem.getDevice();
         CommandEncoder encoder = device.createCommandEncoder();
         writeUniforms(encoder);
@@ -67,11 +79,11 @@ public final class BackdropBlur {
             pass(encoder, Pipelines.BLUR_DOWN, input, views[i], sampler, slot++);
             input = views[i];
         }
-        for (int i = levels - 1; i >= 1; i--) {
+        for (int i = levels - 1; i >= 0; i--) {
             pass(encoder, Pipelines.BLUR_UP, input, views[i], sampler, slot++);
             input = views[i];
         }
-        return views[1];
+        return views[0];
     }
 
     private void pass(CommandEncoder encoder, com.mojang.blaze3d.pipeline.RenderPipeline pipeline,
@@ -85,7 +97,7 @@ public final class BackdropBlur {
     }
 
     private void writeUniforms(CommandEncoder encoder) {
-        int passes = LEVELS * 2 - 1;
+        int passes = LEVELS * 2;
         if (uniforms == null || uniforms.isClosed()) {
             stride = Math.max(16, RenderSystem.getDevice().getUniformOffsetAlignment());
             uniforms = RenderSystem.getDevice().createBuffer(() -> "Aquamarine blur uniforms",
@@ -101,7 +113,7 @@ public final class BackdropBlur {
                 srcW = textures[i].getWidth(0);
                 srcH = textures[i].getHeight(0);
             }
-            for (int i = levels - 1; i >= 1; i--) {
+            for (int i = levels - 1; i >= 0; i--) {
                 put(data, slot++, 0.5f / textures[i + 1].getWidth(0), 0.5f / textures[i + 1].getHeight(0));
             }
             data.position(0);
@@ -120,14 +132,14 @@ public final class BackdropBlur {
     }
 
     private void resize(int w, int h) {
-        if (w == width && h == height && textures[1] != null) {
+        if (w == width && h == height && textures[0] != null) {
             return;
         }
         close();
         width = w;
         height = h;
         GpuDevice device = RenderSystem.getDevice();
-        for (int i = 1; i <= LEVELS; i++) {
+        for (int i = 0; i <= LEVELS; i++) {
             int lw = Math.max(1, w >> i);
             int lh = Math.max(1, h >> i);
             int level = i;
@@ -139,7 +151,7 @@ public final class BackdropBlur {
     }
 
     public void close() {
-        for (int i = 1; i <= LEVELS; i++) {
+        for (int i = 0; i <= LEVELS; i++) {
             if (views[i] != null) {
                 views[i].close();
                 views[i] = null;

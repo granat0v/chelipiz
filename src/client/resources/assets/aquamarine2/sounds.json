@@ -1,264 +1,40 @@
 {
-  "ui.glass_click": {
+  "ui.module_on": {
     "sounds": [
       {
-        "name": "aquamarine2:ui/glass_click",
+        "name": "aquamarine2:ui/module_on",
         "preload": true
       }
     ]
   },
-  "ui.glass_close": {
+  "ui.module_off": {
     "sounds": [
       {
-        "name": "aquamarine2:ui/glass_close",
+        "name": "aquamarine2:ui/module_off",
         "preload": true
       }
     ]
   },
-  "ui.glass_module_off": {
+  "ui.switch_on": {
     "sounds": [
       {
-        "name": "aquamarine2:ui/glass_module_off",
+        "name": "aquamarine2:ui/switch_on",
         "preload": true
       }
     ]
   },
-  "ui.glass_module_on": {
+  "ui.switch_off": {
     "sounds": [
       {
-        "name": "aquamarine2:ui/glass_module_on",
+        "name": "aquamarine2:ui/switch_off",
         "preload": true
       }
     ]
   },
-  "ui.glass_notify": {
+  "ui.notify": {
     "sounds": [
       {
-        "name": "aquamarine2:ui/glass_notify",
-        "preload": true
-      }
-    ]
-  },
-  "ui.glass_open": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/glass_open",
-        "preload": true
-      }
-    ]
-  },
-  "ui.glass_page": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/glass_page",
-        "preload": true
-      }
-    ]
-  },
-  "ui.glass_switch_off": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/glass_switch_off",
-        "preload": true
-      }
-    ]
-  },
-  "ui.glass_switch_on": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/glass_switch_on",
-        "preload": true
-      }
-    ]
-  },
-  "ui.glass_tick": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/glass_tick",
-        "preload": true
-      }
-    ]
-  },
-  "ui.glass_undo": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/glass_undo",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_click": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_click",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_close": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_close",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_module_off": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_module_off",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_module_on": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_module_on",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_notify": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_notify",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_open": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_open",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_page": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_page",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_switch_off": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_switch_off",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_switch_on": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_switch_on",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_tick": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_tick",
-        "preload": true
-      }
-    ]
-  },
-  "ui.soft_undo": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/soft_undo",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_click": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_click",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_close": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_close",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_module_off": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_module_off",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_module_on": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_module_on",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_notify": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_notify",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_open": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_open",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_page": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_page",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_switch_off": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_switch_off",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_switch_on": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_switch_on",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_tick": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_tick",
-        "preload": true
-      }
-    ]
-  },
-  "ui.tactile_undo": {
-    "sounds": [
-      {
-        "name": "aquamarine2:ui/tactile_undo",
+        "name": "aquamarine2:ui/notify",
         "preload": true
       }
     ]

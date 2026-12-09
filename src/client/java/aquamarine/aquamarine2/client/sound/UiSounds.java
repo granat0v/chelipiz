@@ -13,8 +13,9 @@ import java.util.EnumMap;
 import java.util.Locale;
 
 /**
- * Plays our interface sounds: short .ogg files of our own ({@code assets/aquamarine2/sounds/ui}, rendered from
- * {@link UiSynth}), through the game's sound engine. The engine streams on its own thread, owns the audio sources
+ * Plays our interface sounds: short .ogg files of our own ({@code assets/aquamarine2/sounds/ui}, rendered by
+ * {@code art/sounds/make_ui_sounds.py}: wooden bars and drops of water), through the game's sound engine. Only
+ * switching things on and off and notifications have a sound; the other events are silent on purpose. The engine streams on its own thread, owns the audio sources
  * and survives device changes, so a sound can never hang or loop. On top of that every event has a minimum gap and
  * there is a global cap of sounds per second, so code that changes settings in a loop cannot flood the mixer.
  */
@@ -44,9 +45,17 @@ public final class UiSounds {
         };
     }
 
-    /** Plays {@code sfx} of {@code pack}; {@code volume} 0..1, {@code pitch} around 1. */
-    public static void play(String pack, Sfx sfx, float volume, float pitch) {
-        if (broken || volume <= 0.001f) {
+    /** Whether {@code sfx} has a sound at all. */
+    public static boolean audible(Sfx sfx) {
+        return switch (sfx) {
+            case SWITCH_ON, SWITCH_OFF, MODULE_ON, MODULE_OFF, NOTIFY -> true;
+            default -> false;
+        };
+    }
+
+    /** Plays {@code sfx}; {@code volume} 0..1, {@code pitch} around 1. */
+    public static void play(Sfx sfx, float volume, float pitch) {
+        if (broken || volume <= 0.001f || !audible(sfx)) {
             return;
         }
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -66,8 +75,7 @@ public final class UiSounds {
         RECENT[recentIndex] = now;
         recentIndex = (recentIndex + 1) % MAX_PER_WINDOW;
         try {
-            Identifier id = Identifier.of("aquamarine2", "ui." + pack.toLowerCase(Locale.ROOT) + "_"
-                    + sfx.name().toLowerCase(Locale.ROOT));
+            Identifier id = Identifier.of("aquamarine2", "ui." + sfx.name().toLowerCase(Locale.ROOT));
             mc.getSoundManager().play(new PositionedSoundInstance(id, SoundCategory.MASTER, Math.min(1f, volume),
                     Math.max(0.5f, Math.min(2f, pitch)), RANDOM, false, 0, SoundInstance.AttenuationType.NONE,
                     0.0, 0.0, 0.0, true));

@@ -7,6 +7,7 @@
     "BossBarHudAccessor",
     "ChatHudAccessor",
     "ChatHudMixin",
+    "ChatInputSuggestorMixin",
     "ChatScreenAccessor",
     "ChatScreenMixin",
     "ClientPlayNetworkHandlerMixin",

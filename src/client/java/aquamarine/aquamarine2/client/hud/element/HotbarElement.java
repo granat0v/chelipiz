@@ -287,6 +287,19 @@ public final class HotbarElement extends HudElement {
         Screen screen = frame.client.currentScreen;
         boolean vanilla = screen != null && !(screen instanceof ChatScreen);
         float y = pad() + SLOT * 0.5f;
+        if (vanilla && numbers.enabled()) {
+            int selected = player.getInventory().getSelectedSlot();
+            var m = context.getMatrices();
+            for (int i = 0; i < 9; i++) {
+                int color = i == selected ? Colors.alpha(Theme.accent, 0.95f) : Colors.alpha(Theme.TEXT, 0.42f);
+                m.pushMatrix();
+                m.translate(slotX(0f, i) + 2.5f, pad() + 1.6f);
+                m.scale(0.75f, 0.75f);
+                context.drawText(frame.client.textRenderer,
+                        net.minecraft.text.Text.literal(String.valueOf(i + 1)).setStyle(DIGITS), 0, 0, color, false);
+                m.popMatrix();
+            }
+        }
         for (int i = 0; i < 9; i++) {
             ItemStack stack = player.getInventory().getStack(i);
             if (!stack.isEmpty()) {
@@ -321,8 +334,38 @@ public final class HotbarElement extends HudElement {
             context.drawItem(player, stack, -8, -8, seed);
         }
         if (vanilla) {
-            context.drawStackOverlay(frame.client.textRenderer, stack, -8, -8);
+            stackOverlay(context, frame, player, stack, tick);
         }
         m.popMatrix();
+    }
+
+    private static final net.minecraft.text.Style DIGITS = net.minecraft.text.Style.EMPTY.withFont(
+            new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("aquamarine2", "hud")));
+
+    /**
+     * The overlay of an item while a screen is open: drawn in the game's own pass (so it stays under the screen), but
+     * with the client's typeface (a vanilla font made of our digits) and the same shapes as the themed overlay.
+     */
+    private static void stackOverlay(DrawContext context, HudFrame frame, ClientPlayerEntity player, ItemStack stack,
+                                     float tick) {
+        float cool = player.getItemCooldownManager().getCooldownProgress(stack, tick);
+        if (cool > 0f) {
+            int top = -8 + Math.round(16f * (1f - cool));
+            context.fill(-8, top, 8, 8, Colors.alpha(Theme.TEXT, 0.22f));
+        }
+        if (stack.isItemBarVisible()) {
+            int w = Math.max(1, Math.round(13f * Easing.clamp01(stack.getItemBarStep() / 13f)));
+            int color = Colors.lerp(0xFF000000 | stack.getItemBarColor(), Theme.TEXT, 0.15f);
+            context.fill(-6, 5, 7, 6, Colors.alpha(Theme.SHADOW, 0.7f));
+            context.fill(-6, 5, -6 + w, 6, color);
+        }
+        int count = stack.getCount();
+        if (count > 1) {
+            net.minecraft.text.Text text = net.minecraft.text.Text.literal(String.valueOf(count)).setStyle(DIGITS);
+            int w = frame.client.textRenderer.getWidth(text);
+            int ty = stack.isItemBarVisible() ? -1 : 1;
+            context.drawText(frame.client.textRenderer, text, 8 - w + 1, ty + 1, Colors.alpha(0xFF000000, 0.55f), false);
+            context.drawText(frame.client.textRenderer, text, 8 - w, ty, Theme.TEXT, false);
+        }
     }
 }

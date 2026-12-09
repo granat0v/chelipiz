@@ -30,9 +30,9 @@ public final class Material {
         return module().hud.is(InterfaceModule.GLASS);
     }
 
-    /** Depth of the blur chain for this frame, in [0, 1]. */
+    /** Strength of the backdrop blur for this frame, in [0, 2] (1 = the theme's own blur at 100%). */
     public static float blurStrength() {
-        return Math.max(0f, Math.min(1f, Theme.BLUR * (float) (module().blur.get() / 100.0)));
+        return Math.max(0f, Math.min(2f, Theme.BLUR * (float) (module().blur.get() / 100.0)));
     }
 
     /** Whether surfaces should sample the blurred backdrop at all. */

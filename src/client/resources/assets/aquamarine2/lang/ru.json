@@ -1945,5 +1945,15 @@
   "Fitness": "Фитнес",
   "You have walked 0 blocks today": "Сегодня ты прошёл 0 блоков",
   "Auto": "Авто",
-  "Beauty": "Красота"
+  "Beauty": "Красота",
+  "Back": "Назад",
+  "Select": "Выбрать",
+  "Manage accounts": "Управление аккаунтами",
+  "Chat commands of the client": "Команды клиента в чате",
+  "Command prefix": "Префикс команд",
+  "Commands start with it: .help, .cfg, .gps, .friends": "С него начинаются команды: .help, .cfg, .gps, .friends",
+  "Soft sounds when modules and switches turn on and off": "Мягкие звуки при включении и выключении модулей и переключателей",
+  "The dusty attic with the light of the window behind the vanilla menus": "Пыльный чердак со светом из окна за ванильными меню",
+  "Phone display failed": "Не удалось создать экран телефона",
+  "The menu backdrop is not available on this system": "Фон меню недоступен на этой системе"
 }

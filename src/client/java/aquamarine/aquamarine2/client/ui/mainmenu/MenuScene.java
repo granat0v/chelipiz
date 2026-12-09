@@ -26,9 +26,9 @@ import java.nio.FloatBuffer;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * The 3D backdrop of the menus, drawn with plain OpenGL: the smoky room (at half resolution), the hand holding the
- * phone (ray marched only where it is, at the render scale of the quality setting) and the composite with the
- * filmic grade. Also draws the loading splash (the room with our logo and a progress line), which must work before
+ * The backdrop of the menus, drawn with plain OpenGL: the attic (a photograph with the moving light of its window,
+ * at a reduced resolution), the photographed hand holding the phone we draw, and the composite with the filmic
+ * grade. The resolution never adapts: everything is cheap, and minimising the window cannot leave it degraded. Also draws the loading splash (the room with our logo and a progress line), which must work before
  * the resource packs are loaded: everything here comes straight from the mod jar.
  */
 public final class MenuScene {
@@ -47,19 +47,17 @@ public final class MenuScene {
     private static int framebuffer;
     private static int vertexArray;
     private static int sampler;
+    private static int mipSampler;
     private static int logoTexture;
+    private static int roomTexture;
+    private static int handTexture;
+    private static int aoTexture;
     private static boolean broken;
     private static final long START = System.nanoTime();
 
     private static GpuTexture screenTexture;
     private static GpuTextureView screenView;
     private static final Canvas SCREEN_CANVAS = new Canvas();
-
-    /** Render scale of the hand (adapted to the frame rate in the Auto quality). */
-    private static float renderScale = 1f;
-    private static float frameAvg = 1f / 60f;
-    private static long lastFrame;
-    private static float adaptCooldown;
 
     private MenuScene() {
     }
@@ -74,7 +72,10 @@ public final class MenuScene {
         MenuRig rig;
         PhoneUi phone;
         float power;
-        float press;
+        /** Pressed amount of the left, middle and right key. */
+        float keyL;
+        float keyM;
+        float keyR;
         float fade = 1f;
         float alpha = 1f;
         float glow = 0.15f;
@@ -109,7 +110,6 @@ public final class MenuScene {
         }
         boolean withScene = f.scene && f.rig != null;
         if (withScene) {
-            adapt();
             try {
                 paintScreen(f.phone);
             } catch (Throwable t) {
@@ -129,28 +129,30 @@ public final class MenuScene {
             glDepthMask(false);
             glColorMask(true, true, true, true);
 
-            // the room
-            int rw = Math.max(64, width / 2);
-            int rh = Math.max(36, height / 2);
+            // the room (soft by nature: a reduced resolution is enough)
+            int rw = Math.max(64, (width * 2) / 3);
+            int rh = Math.max(36, (height * 2) / 3);
             ROOM.ensureSize(rw, rh);
             ROOM.bindAsOutput();
             room.bind();
             common(room, f, width, height, time);
+            bind(0, roomTexture, mipSampler);
+            room.setInt("uRoomTex", 0);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
-            // the hand and the phone
+            // the hand and the phone, always at the full resolution: it is only a few texture reads
             if (withScene) {
-                int sw = Math.max(64, Math.round(width * renderScale));
-                int sh = Math.max(36, Math.round(height * renderScale));
-                SCENE.ensureSize(sw, sh);
+                SCENE.ensureSize(width, height);
                 SCENE.clear();
                 scene.bind();
                 common(scene, f, width, height, time);
-                sceneUniforms(f, sh);
-                glActiveTexture(GL_TEXTURE0);
-                glBindTexture(GL_TEXTURE_2D, ((GlTexture) screenTexture).getGlId());
-                glBindSampler(0, sampler);
+                sceneUniforms(f);
+                bind(0, ((GlTexture) screenTexture).getGlId(), sampler);
+                bind(1, handTexture, mipSampler);
+                bind(2, aoTexture, sampler);
                 scene.setInt("uScreen", 0);
+                scene.setInt("uHand", 1);
+                scene.setInt("uAO", 2);
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
 
@@ -206,9 +208,66 @@ public final class MenuScene {
     }
 
     private static void bind(int unit, int texture) {
+        bind(unit, texture, sampler);
+    }
+
+    private static void bind(int unit, int texture, int withSampler) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, texture);
-        glBindSampler(unit, sampler);
+        glBindSampler(unit, withSampler);
+    }
+
+    /** Decodes an image of the mod jar into a new texture (rgba or one channel), with mipmaps if asked. */
+    private static int loadImage(String path, int channels, boolean mipmaps) {
+        byte[] bytes = Resources.readBytes(path);
+        ByteBuffer encoded = MemoryUtil.memAlloc(bytes.length);
+        int texture = glGenTextures();
+        int unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
+        int alignment = glGetInteger(GL_UNPACK_ALIGNMENT);
+        int rowLength = glGetInteger(GL_UNPACK_ROW_LENGTH);
+        int skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
+        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS);
+        ByteBuffer pixels = null;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            encoded.put(bytes).flip();
+            java.nio.IntBuffer w = stack.mallocInt(1);
+            java.nio.IntBuffer h = stack.mallocInt(1);
+            java.nio.IntBuffer comp = stack.mallocInt(1);
+            pixels = org.lwjgl.stb.STBImage.stbi_load_from_memory(encoded, w, h, comp, channels);
+            if (pixels == null) {
+                throw new IllegalStateException("Cannot decode " + path + ": " + org.lwjgl.stb.STBImage.stbi_failure_reason());
+            }
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, mipmaps ? 1000 : 0);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
+            int format = channels == 1 ? GL_RED : GL_RGBA;
+            glTexImage2D(GL_TEXTURE_2D, 0, channels == 1 ? GL_R8 : GL_RGBA8, w.get(0), h.get(0), 0, format,
+                    GL_UNSIGNED_BYTE, pixels);
+            if (mipmaps) {
+                glGenerateMipmap(GL_TEXTURE_2D);
+            }
+        } finally {
+            if (pixels != null) {
+                org.lwjgl.stb.STBImage.stbi_image_free(pixels);
+            }
+            MemoryUtil.memFree(encoded);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
+            glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
+            glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
+            glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
+            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
+            glBindTexture(GL_TEXTURE_2D, 0);
+        }
+        return texture;
     }
 
     private static void init() {
@@ -223,6 +282,14 @@ public final class MenuScene {
         glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        mipSampler = glGenSamplers();
+        glSamplerParameteri(mipSampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glSamplerParameteri(mipSampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glSamplerParameteri(mipSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(mipSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        roomTexture = loadImage("assets/aquamarine2/menu/room.jpg", 4, true);
+        handTexture = loadImage("assets/aquamarine2/menu/hand.png", 4, true);
+        aoTexture = loadImage("assets/aquamarine2/menu/phone_ao.png", 1, false);
 
         byte[] sdf = Resources.readBytes("assets/aquamarine2/menu/logo_sdf.bin");
         logoTexture = glGenTextures();
@@ -278,46 +345,15 @@ public final class MenuScene {
         p.setFloat("uShafts", module == null ? 1f : module.shafts.getFloat() / 100f);
     }
 
-    private static void sceneUniforms(Frame f, int targetHeight) {
+    private static void sceneUniforms(Frame f) {
         MenuRig r = f.rig;
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer m = stack.mallocFloat(9);
-            m.put(r.rot).flip();
-            // row-major P->stage read as column-major is its transpose: stage->P
-            glUniformMatrix3fv(scene.uniform("uRigT"), false, m);
-            FloatBuffer h = stack.mallocFloat(9);
-            h.put(new float[]{0f, -1f, 0f, -1f, 0f, 0f, 0f, 0f, 1f}).flip();
-            glUniformMatrix3fv(scene.uniform("uHandT"), false, h);
-            FloatBuffer dig = stack.mallocFloat(60);
-            dig.put(r.dig).flip();
-            glUniform3fv(scene.uniform("uDig"), dig);
-            FloatBuffer digR = stack.mallocFloat(20);
-            digR.put(r.digR).flip();
-            glUniform4fv(scene.uniform("uDigR"), digR);
-            FloatBuffer digB = stack.mallocFloat(20);
-            digB.put(r.digB).flip();
-            glUniform4fv(scene.uniform("uDigB"), digB);
-            FloatBuffer lat = stack.mallocFloat(15);
-            lat.put(r.digLat).flip();
-            glUniform3fv(scene.uniform("uDigLat"), lat);
-        }
-        scene.setVec3("uRigPos", r.x, r.y, r.z);
-        scene.setFloat("uRigScale", r.scale);
-        scene.setVec3("uHandC", MenuRig.CX, MenuRig.CY, MenuRig.CZ);
-        scene.setVec3("uElbow", r.elbow[0], r.elbow[1], r.elbow[2]);
-        scene.setVec3("uWrist", r.wrist[0], r.wrist[1], r.wrist[2]);
-        int loc = scene.uniform("uBound");
-        glUniform4f(loc, r.bound[0], r.bound[1], r.bound[2], r.bound[3]);
-        scene.setVec3("uCapA", r.capA[0], r.capA[1], r.capA[2]);
-        scene.setVec3("uCapB", r.capB[0], r.capB[1], r.capB[2]);
-        scene.setFloat("uCapR", r.capR);
+        scene.setVec2("uRigPos", r.ndcX(), r.ndcY());
+        scene.setFloat("uRigScale", r.ndcScale());
+        scene.setFloat("uRigRot", r.roll);
         scene.setFloat("uPower", f.power);
-        scene.setFloat("uPress", f.press);
+        scene.setVec3("uKeys", f.keyL, f.keyM, f.keyR);
         int tint = f.phone != null ? f.phone.tint() : 0xFFFFFFFF;
         scene.setVec3("uScreenTint", lin((tint >> 16) & 0xFF), lin((tint >> 8) & 0xFF), lin(tint & 0xFF));
-        scene.setVec3("uScreenPos", r.screenPos[0], r.screenPos[1], r.screenPos[2]);
-        scene.setVec3("uScreenN", r.screenN[0], r.screenN[1], r.screenN[2]);
-        scene.setFloat("uTarget", targetHeight);
     }
 
     private static float lin(int c) {
@@ -343,35 +379,5 @@ public final class MenuScene {
         phone.paint(SCREEN_CANVAS);
         SCREEN_CANVAS.popTransform();
         AquaRenderer.flushOffscreen(SCREEN_CANVAS, screenView, SCREEN_W, SCREEN_H, k);
-    }
-
-    // ------------------------------------------------------------------ quality
-
-    private static void adapt() {
-        long now = System.nanoTime();
-        float dt = lastFrame == 0L ? 1f / 60f : Math.min(0.25f, (now - lastFrame) / 1.0e9f);
-        lastFrame = now;
-        MainMenu module = MainMenu.get();
-        String q = module == null ? "Auto" : module.quality.get();
-        if ("Speed".equals(q)) {
-            renderScale = 0.6f;
-            return;
-        }
-        if ("Beauty".equals(q)) {
-            renderScale = 1f;
-            return;
-        }
-        frameAvg += (dt - frameAvg) * 0.08f;
-        adaptCooldown -= dt;
-        if (adaptCooldown > 0f) {
-            return;
-        }
-        if (frameAvg > 1f / 48f && renderScale > 0.5f) {
-            renderScale = Math.max(0.5f, renderScale - 0.1f);
-            adaptCooldown = 0.6f;
-        } else if (frameAvg < 1f / 56f && renderScale < 1f) {
-            renderScale = Math.min(1f, renderScale + 0.05f);
-            adaptCooldown = 1.2f;
-        }
     }
 }

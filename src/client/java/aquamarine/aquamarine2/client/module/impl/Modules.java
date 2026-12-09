@@ -49,7 +49,7 @@ public final class Modules {
                 new CustomFog(), new NightSky(), new Glint(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
                 new AutoTool(), new FastPlace(), new NoFall(),
-                new Timer(), new Weather(), new Friends(), new Replay(), new Sounds(), new MainMenu(),
+                new Timer(), new Weather(), new Friends(), new Replay(), new Sounds(), new MainMenu(), new Commands(),
                 new ClickGuiModule(), new HudModule(), new InterfaceModule());
     }
 }

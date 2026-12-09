@@ -9,6 +9,7 @@ import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
+import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 
 import java.time.LocalTime;
@@ -17,9 +18,11 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * What the phone in the main menu shows: the boot, our logo as a little character that lives on the screen (it
- * breathes, blinks and follows the cursor with its eyes), the status bar and, now and then, a notification sliding in
- * from the top. Drawn by the interface renderer into the texture the 3D display samples.
+ * What the phone in the main menu shows, and the phone's keys: the boot, the home screen with our mark, the status bar
+ * and now and then a notification; the left soft key opens the menu (everything the title screen offers), the right one
+ * the contacts (the accounts: picking one plays as it). The keys work as on any candybar phone: the soft keys under
+ * the labels, the middle key selects, the wheel moves. Drawn by the interface renderer into the texture the display
+ * of the phone samples.
  */
 final class PhoneUi {
     static final float W = 160f;
@@ -27,6 +30,29 @@ final class PhoneUi {
 
     private record Note(String title, String body, int icon, int iconColor, String link) {
     }
+
+    /** A line of a list on the phone. */
+    record Entry(String label, int icon, boolean checked, Runnable action) {
+    }
+
+    /** Where the lists come from. */
+    interface Host {
+        List<Entry> menu();
+
+        List<Entry> contacts();
+    }
+
+    private enum Page { HOME, MENU, CONTACTS }
+
+    private Host host;
+    private Page page = Page.HOME;
+    private float pageAge = 10f;
+    private Page lastPage = Page.HOME;
+    private int selected;
+    private int hoverRow = -1;
+    private final Anim selY = new Anim(0f, 18f);
+    private float listScroll;
+    private List<Entry> rows = List.of();
 
     private static final int YELLOW = 0xFFF2C55C;
     private static final int RED = 0xFFF0605A;
@@ -60,17 +86,16 @@ final class PhoneUi {
     private float boot = -1f;
     private float clock;
     private float nextNote = -1f;
-    private int shown;
+    // per game session, not per screen: returning to the title must not greet again
+    private static int shown;
     private Note note;
     private float noteAge;
     private float vibrate;
-    private int lastPool = -1;
-    private float blinkIn = 2.5f;
-    private float blink = -1f;
+    private static int lastPool = -1;
     private float lookX;
     private float lookY;
     private float bounce;
-    private final List<Integer> recent = new ArrayList<>();
+    private static final List<Integer> recent = new ArrayList<>();
 
     void switchOn() {
         if (boot < 0f) {
@@ -86,11 +111,164 @@ final class PhoneUi {
         }
     }
 
-    /** The phone was clicked: the character hops. */
+    void host(Host host) {
+        this.host = host;
+    }
+
+    /** The phone was clicked somewhere off the keys: the mark hops. */
     void poke() {
-        if (boot > 0.9f) {
+        if (boot > 0.9f && page == Page.HOME) {
             bounce = 1f;
         }
+    }
+
+    private boolean ready() {
+        return boot > 1.0f && host != null;
+    }
+
+    private void open(Page next) {
+        if (page == next) {
+            return;
+        }
+        lastPage = page;
+        page = next;
+        pageAge = 0f;
+        hoverRow = -1;
+        rows = next == Page.MENU ? host.menu() : next == Page.CONTACTS ? host.contacts() : List.of();
+        selected = 0;
+        if (next == Page.CONTACTS) {
+            for (int i = 0; i < rows.size(); i++) {
+                if (rows.get(i).checked()) {
+                    selected = i;
+                }
+            }
+        }
+        listScroll = Math.max(0f, selected - VISIBLE + 1f);
+        selY.snap(selected);
+        note = null;
+    }
+
+    /** Left soft key. */
+    boolean left() {
+        if (!ready()) {
+            return false;
+        }
+        if (page == Page.HOME) {
+            open(Page.MENU);
+        } else {
+            activate();
+        }
+        return true;
+    }
+
+    /** Right soft key. */
+    boolean right() {
+        if (!ready()) {
+            return false;
+        }
+        open(page == Page.HOME ? Page.CONTACTS : Page.HOME);
+        return true;
+    }
+
+    /** Middle key. */
+    boolean ok() {
+        if (!ready()) {
+            return false;
+        }
+        if (page == Page.HOME) {
+            open(Page.MENU);
+        } else {
+            activate();
+        }
+        return true;
+    }
+
+    /** Back to the home screen (Esc). */
+    boolean back() {
+        if (page == Page.HOME) {
+            return false;
+        }
+        open(Page.HOME);
+        return true;
+    }
+
+    boolean onList() {
+        return page != Page.HOME;
+    }
+
+    void move(int dir) {
+        if (page == Page.HOME || rows.isEmpty()) {
+            return;
+        }
+        selected = Math.floorMod(selected + dir, rows.size());
+        hoverRow = -1;
+        keepVisible();
+    }
+
+    private void keepVisible() {
+        if (selected < listScroll) {
+            listScroll = selected;
+        } else if (selected > listScroll + VISIBLE - 1) {
+            listScroll = selected - VISIBLE + 1;
+        }
+    }
+
+    private void activate() {
+        if (rows.isEmpty()) {
+            return;
+        }
+        Entry e = rows.get(Math.max(0, Math.min(rows.size() - 1, selected)));
+        Page from = page;
+        if (e.action() != null) {
+            e.action().run();
+        }
+        if (from == Page.CONTACTS && page == Page.CONTACTS) {
+            rows = host.contacts();
+        }
+    }
+
+    // display layout of the lists (logical units)
+    private static final float LIST_TOP = 38f;
+    private static final float ROW = 22f;
+    private static final int VISIBLE = 6;
+
+    /** The pointer over the display (logical units, or a negative x when it is elsewhere). */
+    void pointer(float x, float y) {
+        hoverRow = -1;
+        if (page == Page.HOME || x < 0f || x > W || y < LIST_TOP || y > LIST_TOP + VISIBLE * ROW) {
+            return;
+        }
+        int i = (int) Math.floor((y - LIST_TOP) / ROW + listScroll);
+        if (i >= 0 && i < rows.size()) {
+            hoverRow = i;
+            selected = i;
+        }
+    }
+
+    /** A click on the display (logical units); true when it did something. */
+    boolean click(float x, float y) {
+        if (!ready()) {
+            return false;
+        }
+        if (y > H - 22f) {
+            if (x < W * 0.4f) {
+                return left();
+            }
+            if (x > W * 0.6f) {
+                return right();
+            }
+            return ok();
+        }
+        if (page != Page.HOME) {
+            pointer(x, y);
+            if (hoverRow >= 0) {
+                activate();
+                return true;
+            }
+            return false;
+        }
+        poke();
+        return true;
     }
 
     boolean on() {
@@ -128,30 +306,19 @@ final class PhoneUi {
         }
         MainMenu module = MainMenu.get();
         boolean allowed = module != null && module.notifications.isEnabled();
-        if (allowed && note == null && nextNote >= 0f && boot >= nextNote) {
+        pageAge += dt;
+        if (page != Page.HOME) {
+            // no notifications over a list; the next one waits until we are home again
+            nextNote = Math.max(nextNote, boot + 6f);
+        }
+        if (allowed && page == Page.HOME && note == null && nextNote >= 0f && boot >= nextNote) {
             post();
         }
-        // eyes: the cursor, or the notification while it is there
-        float tx = targetLookX;
-        float ty = targetLookY;
-        if (note != null && noteAge < 4.2f) {
-            tx = 0f;
-            ty = -1f;
-        }
-        float k = 1f - (float) Math.exp(-dt * 7f);
-        lookX += (tx - lookX) * k;
-        lookY += (ty - lookY) * k;
-        blinkIn -= dt;
-        if (blink >= 0f) {
-            blink += dt;
-            if (blink > 0.16f) {
-                blink = -1f;
-            }
-        } else if (blinkIn <= 0f) {
-            blink = 0f;
-            blinkIn = 2.2f + ThreadLocalRandom.current().nextFloat() * 3.8f;
-        }
+        float k = 1f - (float) Math.exp(-dt * 4f);
+        lookX += (targetLookX - lookX) * k;
+        lookY += (targetLookY - lookY) * k;
         bounce = Math.max(0f, bounce - dt * 1.8f);
+        selY.update(dt, selected);
     }
 
     private void post() {
@@ -195,78 +362,25 @@ final class PhoneUi {
         }
         int accent = Theme.accent;
         int accent2 = Theme.ACCENT_2;
-        // wallpaper: deep, slightly tinted, lighter where the character stands
-        int top = Colors.lerp(0xFF0B0D12, accent, 0.22f);
-        int bottom = Colors.lerp(0xFF05060A, accent2, 0.08f);
-        c.gradientV(Shape.rect(0f, 0f, W, H), top, bottom);
-        float pulse = 0.5f + 0.5f * (float) Math.sin(clock * 1.4f);
-        c.shadow(Shape.circle(W * 0.5f, 92f, 34f), 46f, Colors.withAlpha(accent, (int) (70 + 30 * pulse)), false);
-        c.shadow(Shape.circle(W * 0.5f + 18f, 70f, 16f), 40f, Colors.withAlpha(accent2, 46), false);
+        // wallpaper: a deep grey with a breath of the accent, lighter behind the mark
+        c.gradientV(Shape.rect(0f, 0f, W, H), 0xFF1A1C21, 0xFF0C0D10);
+        float pulse = 0.5f + 0.5f * (float) Math.sin(clock * 1.2f);
 
-        float logoIn = Easing.clamp01((boot - 0.12f) / 0.75f);
         float statusIn = Easing.clamp01((boot - 1.0f) / 0.45f);
-        float noteDim = note != null ? smoothBump(noteAge, 0.3f, 4.2f, 0.5f) : 0f;
-
-        // the character
-        if (logoIn > 0f) {
-            float pop = Easing.outBack(logoIn);
-            float breathe = 1f + 0.025f * (float) Math.sin(clock * 2.1f);
-            float hop = (float) Math.sin(Math.min(1f, (1f - bounce)) * Math.PI) * bounce * 7f;
-            float cx = W * 0.5f + lookX * 2.5f;
-            float cy = 92f - hop + (float) Math.sin(clock * 1.05f) * 1.6f + lookY * 1.5f;
-            float size = 86f * pop * breathe;
-            float angle = (float) Math.sin(clock * 0.8f) * 0.06f + lookX * 0.05f;
-            c.pushAlpha(Math.min(1f, logoIn * 2f) * (1f - noteDim * 0.35f));
-            // cartoon outline: the mark in ink, nudged around, then the mark itself on top
-            int ink = 0xFF07080C;
-            float o = 2.4f * pop;
-            for (int i = 0; i < 8; i++) {
-                double a = i * Math.PI / 4.0;
-                c.icon(Icons.LOGO, cx + (float) Math.cos(a) * o, cy + (float) Math.sin(a) * o + 1.2f, size, angle, ink);
-            }
-            c.icon(Icons.LOGO, cx, cy + 3.2f, size, angle, Colors.withAlpha(accent, 120));
-            c.icon(Icons.LOGO, cx, cy, size, angle, 0xFFF4F6FA);
-            // eyes peeking from the hole in the middle
-            float eyeIn = Easing.clamp01((boot - 0.55f) / 0.35f);
-            if (eyeIn > 0f) {
-                float open = blink >= 0f ? Math.abs(blink / 0.08f - 1f) : 1f;
-                open = Math.max(0.12f, open) * Easing.outBack(eyeIn);
-                float ex = 6.2f * pop;
-                float ew = 6.4f * pop;
-                float eh = 8.6f * pop * open;
-                for (int side = -1; side <= 1; side += 2) {
-                    float x = cx + side * ex + lookX * 1.2f;
-                    float y = cy + 0.5f + lookY * 1.2f;
-                    c.rect(x - ew * 0.5f, y - eh * 0.5f, ew, eh, Math.min(ew, eh) * 0.5f, 0xFFF4F6FA);
-                    if (open > 0.4f) {
-                        float pr = 1.75f * pop;
-                        float px = x + lookX * 1.5f;
-                        float py = y + lookY * 2.2f;
-                        c.circle(px, py, pr, ink);
-                        c.circle(px - pr * 0.35f, py - pr * 0.4f, pr * 0.35f, 0xCCFFFFFF);
-                    }
-                }
-            }
+        float swap = Easing.outCubic(Easing.clamp01(pageAge / 0.28f));
+        if (page == Page.HOME) {
+            float noteDim = note != null ? smoothBump(noteAge, 0.3f, 4.2f, 0.5f) : 0f;
+            c.pushAlpha(lastPage == Page.HOME ? 1f : swap);
+            c.shadow(Shape.circle(W * 0.5f, 84f, 30f), 50f, Colors.withAlpha(Colors.lerp(0xFFFFFFFF, accent, 0.5f),
+                    (int) (34 + 16 * pulse)), false);
+            home(c, noteDim, lastPage == Page.HOME ? 0f : (1f - swap));
             c.popAlpha();
-        }
-
-        // wordmark, letter by letter
-        float wordIn = Easing.clamp01((boot - 0.5f) / 0.7f);
-        if (wordIn > 0f) {
-            String word = "aquamarine";
-            float size = 12.5f;
-            float w = Fonts.BRAND.width(word, size);
-            float x = (W - w) * 0.5f;
-            for (int i = 0; i < word.length(); i++) {
-                String ch = word.substring(i, i + 1);
-                float t = Easing.clamp01(wordIn * 1.6f - i * 0.06f);
-                if (t > 0f) {
-                    float y = 152f + (1f - Easing.outCubic(t)) * 5f;
-                    c.text(Fonts.BRAND, ch, x, y, size, Colors.alpha(0xFFF4F6FA, t * (1f - noteDim * 0.4f)));
-                }
-                x += Fonts.BRAND.width(ch, size);
-            }
-            c.textCentered(Fonts.TEXT, "1.21.11", W * 0.5f, 166f, 7.5f, Colors.alpha(0xFF9AA0AA, wordIn * 0.8f));
+        } else {
+            c.pushAlpha(swap);
+            c.pushTranslate((1f - swap) * 10f, 0f);
+            list(c);
+            c.popTransform();
+            c.popAlpha();
         }
 
         // status bar and soft keys
@@ -274,25 +388,26 @@ final class PhoneUi {
             c.pushAlpha(statusIn);
             LocalTime now = LocalTime.now();
             String time = String.format("%02d:%02d", now.getHour(), now.getMinute());
-            c.text(Fonts.TEXT_BOLD, time, 9f, 10f, 8.5f, 0xFFF4F6FA);
-            // signal
-            float sx = W - 46f;
+            c.text(Fonts.TEXT_BOLD, time, 9f, 11f, 8.5f, 0xFFF4F6FA);
+            float sx = W - 44f;
             for (int i = 0; i < 4; i++) {
                 float bh = 2.5f + i * 1.6f;
-                c.rect(sx + i * 3.6f, 13.5f - bh, 2.4f, bh, 0.8f, 0xFFF4F6FA);
+                c.rect(sx + i * 3.4f, 14f - bh, 2.2f, bh, 0.7f, 0xFFF4F6FA);
             }
-            // battery
             float bx = W - 25f;
-            c.stroke(Shape.rect(bx, 6.5f, 14f, 7f, 2f), 1f, 0xCCF4F6FA);
-            c.rect(bx + 14.6f, 8.6f, 1.4f, 2.8f, 0.6f, 0xCCF4F6FA);
-            c.rect(bx + 1.6f, 8.1f, 10.8f * (0.62f + 0.05f * (float) Math.sin(clock * 0.05f)), 3.8f, 1f, 0xFFF4F6FA);
-            c.text(Fonts.TEXT, Lang.t("Menu"), 9f, H - 9f, 7.5f, 0xAAF4F6FA);
-            c.textRight(Fonts.TEXT, Lang.t("Contacts"), W - 9f, H - 9f, 7.5f, 0xAAF4F6FA);
-            c.circle(W * 0.5f, H - 9f, 1.6f, 0x88F4F6FA);
+            c.stroke(Shape.rect(bx, 7f, 14f, 7f, 2f), 1f, 0xCCF4F6FA);
+            c.rect(bx + 14.6f, 9.1f, 1.4f, 2.8f, 0.6f, 0xCCF4F6FA);
+            c.rect(bx + 1.6f, 8.6f, 10.8f * 0.68f, 3.8f, 1f, 0xFFF4F6FA);
+            boolean home = page == Page.HOME;
+            String l = home ? Lang.t("Menu") : Lang.t("Select");
+            String r = home ? Lang.t("Contacts") : Lang.t("Back");
+            c.text(Fonts.TEXT_BOLD, l, 9f, H - 10f, 7.5f, 0xDDF4F6FA);
+            c.textRight(Fonts.TEXT_BOLD, r, W - 9f, H - 10f, 7.5f, 0xDDF4F6FA);
+            c.circle(W * 0.5f, H - 10f, 1.7f, 0x99F4F6FA);
             c.popAlpha();
         }
 
-        if (note != null) {
+        if (note != null && page == Page.HOME) {
             paintNote(c);
         }
 
@@ -300,6 +415,74 @@ final class PhoneUi {
         if (boot < 0.4f) {
             float f = 1f - boot / 0.4f;
             c.rect(0f, 0f, W, H, 0f, Colors.alpha(0xFFFFFFFF, f * f * 0.85f));
+        }
+    }
+
+    /** Home: our mark, the wordmark and the version, as on the box. */
+    private void home(Canvas c, float noteDim, float leaving) {
+        float logoIn = Easing.clamp01((boot - 0.12f) / 0.75f);
+        if (logoIn > 0f) {
+            float pop = Easing.outBack(logoIn);
+            float breathe = 1f + 0.015f * (float) Math.sin(clock * 1.6f);
+            float hop = (float) Math.sin(Math.min(1f, 1f - bounce) * Math.PI) * bounce * 6f;
+            float cx = W * 0.5f + lookX * 1.2f;
+            float cy = 84f - hop + lookY * 0.8f;
+            float size = 70f * pop * breathe;
+            c.pushAlpha(Math.min(1f, logoIn * 2f) * (1f - noteDim * 0.35f));
+            c.icon(Icons.LOGO, cx, cy + 2.4f, size, 0x66000000);
+            c.icon(Icons.LOGO, cx, cy, size, 0xFFF4F6FA);
+            c.popAlpha();
+        }
+        float wordIn = Easing.clamp01((boot - 0.5f) / 0.7f);
+        if (wordIn > 0f) {
+            String word = "aquamarine";
+            float size = 13f;
+            float w = Fonts.BRAND.width(word, size);
+            float x = (W - w) * 0.5f;
+            for (int i = 0; i < word.length(); i++) {
+                String ch = word.substring(i, i + 1);
+                float t = Easing.clamp01(wordIn * 1.6f - i * 0.06f);
+                if (t > 0f) {
+                    float y = 140f + (1f - Easing.outCubic(t)) * 5f;
+                    c.text(Fonts.BRAND, ch, x, y, size, Colors.alpha(0xFFF4F6FA, t * (1f - noteDim * 0.4f)));
+                }
+                x += Fonts.BRAND.width(ch, size);
+            }
+            c.textCentered(Fonts.TEXT, "1.21.11", W * 0.5f, 154f, 7.5f, Colors.alpha(0xFF9AA0AA, wordIn * 0.85f));
+        }
+    }
+
+    /** A list page: a title, the rows, the selection bar gliding between them. */
+    private void list(Canvas c) {
+        String title = page == Page.MENU ? Lang.t("Menu") : Lang.t("Contacts");
+        c.textCentered(Fonts.TEXT_BOLD, title, W * 0.5f, 27f, 9f, 0xFFF4F6FA);
+        c.rect(10f, 33.5f, W - 20f, 0.8f, 0.4f, 0x22FFFFFF);
+        c.pushClip(0f, LIST_TOP, W, VISIBLE * ROW);
+        float sel = selY.get();
+        float barY = LIST_TOP + (sel - listScroll) * ROW;
+        Shape bar = Shape.rect(6f, barY + 1.5f, W - 12f, ROW - 3f, 5f);
+        c.gradientH(bar, Colors.withAlpha(Theme.accent, 210), Colors.withAlpha(Theme.ACCENT_2, 190));
+        for (int i = 0; i < rows.size(); i++) {
+            float y = LIST_TOP + (i - listScroll) * ROW;
+            if (y + ROW < LIST_TOP || y > LIST_TOP + VISIBLE * ROW) {
+                continue;
+            }
+            Entry e = rows.get(i);
+            float on = Math.max(0f, 1f - Math.abs(sel - i));
+            int ink = Colors.lerp(0xFFD9DCE2, 0xFFFFFFFF, on);
+            float cy = y + ROW * 0.5f;
+            c.icon(e.icon(), 18f, cy, 9.5f, Colors.lerp(0xFF8F95A0, 0xFFFFFFFF, on));
+            c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(e.label(), 8.6f, W - 52f), 30f, cy + 0.5f, 8.6f, ink);
+            if (e.checked()) {
+                c.icon(Icons.CHECK, W - 17f, cy, 9f, Colors.lerp(Theme.accent, 0xFFFFFFFF, on));
+            }
+        }
+        c.popClip();
+        if (rows.size() > VISIBLE) {
+            float track = VISIBLE * ROW - 6f;
+            float thumb = track * VISIBLE / rows.size();
+            float ty = LIST_TOP + 3f + (track - thumb) * (listScroll / (rows.size() - VISIBLE));
+            c.rect(W - 3.5f, ty, 1.6f, thumb, 0.8f, 0x55FFFFFF);
         }
     }
 

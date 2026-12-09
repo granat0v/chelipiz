@@ -4,7 +4,6 @@ import aquamarine.aquamarine2.client.module.Category;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
-import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 
 /**
@@ -17,13 +16,10 @@ public final class MainMenu extends Module {
     public final BoolSetting loaders = add(new BoolSetting("Loading screens", true)
             .describe("Resource loading, joining worlds and servers, saving"));
     public final BoolSetting backgrounds = add(new BoolSetting("Menu backgrounds", true)
-            .describe("The dark room with smoke behind the vanilla menus instead of the panorama"));
+            .describe("The dusty attic with the light of the window behind the vanilla menus"));
     public final BoolSetting hand = add(new BoolSetting("Hand with phone", true)
             .describe("The hand holding the phone in the main menu"));
-    public final ModeSetting quality = add(new ModeSetting("Quality", "Auto", "Auto", "Speed", "Beauty")
-            .describe("Auto lowers the resolution of the hand when the frame rate drops")
-            .visibleWhen(hand::isEnabled));
-    public final NumberSetting smoke = add(new NumberSetting("Smoke", 100, 0, 150, 5, "%"));
+    public final NumberSetting smoke = add(new NumberSetting("Haze", 100, 0, 150, 5, "%"));
     public final NumberSetting shafts = add(new NumberSetting("Light shafts", 100, 0, 150, 5, "%"));
     public final BoolSetting notifications = add(new BoolSetting("Phone notifications", true)
             .describe("Now and then something arrives on the phone").visibleWhen(hand::isEnabled));

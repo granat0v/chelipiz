@@ -213,6 +213,7 @@ public final class HudManager {
                 c.popAlpha();
             }
         }
+        aquamarine.aquamarine2.client.gps.Gps.draw(c, FRAME);
     }
 
     private static boolean overPending;

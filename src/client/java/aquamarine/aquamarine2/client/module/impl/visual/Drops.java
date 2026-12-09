@@ -4,9 +4,6 @@ import aquamarine.aquamarine2.client.fxutil.ColorUtil;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.module.setting.MultiSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
-import aquamarine.aquamarine2.client.render.font.Fonts;
-import aquamarine.aquamarine2.client.render.fx.FxOverlay;
-import aquamarine.aquamarine2.client.render.fx.Render2D;
 import aquamarine.aquamarine2.client.render.fx.WorldFx;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
@@ -21,7 +18,7 @@ import java.util.Set;
 
 /**
  * Drops: valuable items on the ground stand out — a soft glow, a pillar of light visible from afar, a ring on the
- * ground and a name tag, coloured by how valuable the item is for a fight:
+ * ground, coloured by how valuable the item is for a fight:
  * <ul>
  *   <li>Legendary (gold): netherite, elytra, totems, enchanted golden apples, nether stars, maces, tridents.</li>
  *   <li>Epic (violet): diamond gear, golden apples, shulker boxes, enchanted books and gear, end crystals.</li>
@@ -34,8 +31,8 @@ public final class Drops extends VisualModule {
     private final ModeSetting mode = add(new ModeSetting("Effect", "Aura", "Aura", "Beacon", "Orbit", "Halo")
             .describe("Aura: a soft glow with motes rising around the item. Beacon: a pillar of light seen from "
                     + "afar. Orbit: little comets circling it. Halo: a ring on the ground throwing sparks up"));
-    private final MultiSetting extras = add(new MultiSetting("Extras", List.of("Label", "Particles", "Beam far away"),
-            "Label", "Particles", "Beam far away")
+    private final MultiSetting extras = add(new MultiSetting("Extras", List.of("Particles", "Beam far away"),
+            "Particles", "Beam far away")
             .describe("Beam far away: past 24 blocks every mode turns into a thin pillar, so items stay findable"));
     private final NumberSetting pillar = add(new NumberSetting("Pillar height", 7, 2, 24, 1).suffix(" bl")
             .visibleWhen(() -> mode.is("Beacon") || extras.has("Beam far away")));
@@ -48,7 +45,6 @@ public final class Drops extends VisualModule {
     public static final int EPIC = 2;
     public static final int LEGENDARY = 3;
     private static final int[] COLOURS = {0, 0xFF4FB2FF, 0xFFB56BFF, 0xFFFFB13B};
-    private static final String[] NAMES = {"", "Rare", "Epic", "Legendary"};
 
     private static final Set<Item> LEGENDARY_ITEMS = Set.of(Items.ELYTRA, Items.TOTEM_OF_UNDYING,
             Items.ENCHANTED_GOLDEN_APPLE, Items.NETHER_STAR, Items.BEACON, Items.DRAGON_EGG, Items.DRAGON_HEAD,
@@ -65,7 +61,6 @@ public final class Drops extends VisualModule {
     }
 
     private final List<Drop> drops = new ArrayList<>();
-    private final float[] screen = new float[3];
 
     public Drops() {
         super("Drops", "Valuable items on the ground glow by rarity", false);
@@ -240,55 +235,6 @@ public final class Drops extends VisualModule {
     private static float hash(float v) {
         double s = Math.sin(v) * 43758.5453;
         return (float) (s - Math.floor(s));
-    }
-
-    @Override
-    public boolean overlayActive() {
-        return isEnabled() && extras.has("Label") && !drops.isEmpty();
-    }
-
-    @Override
-    public void renderOverlay(float width, float height, float tickDelta) {
-        float a = opacity.getFloat() / 100f;
-        for (Drop d : drops) {
-            ItemEntity e = d.entity;
-            if (e.isRemoved()) {
-                continue;
-            }
-            if (!FxOverlay.toScreen(ix(e, tickDelta), iy(e, tickDelta) + 0.85, iz(e, tickDelta), screen)) {
-                continue;
-            }
-            float dist = screen[2];
-            if (dist > 32f) {
-                continue;
-            }
-            float k = Math.max(0.65f, Math.min(1f, 10f / Math.max(1f, dist)));
-            ItemStack stack = e.getStack();
-            String name = stack.getName().getString() + (stack.getCount() > 1 ? " ×" + stack.getCount() : "");
-            int c = COLOURS[d.tier];
-            float fs = 9.5f * k;
-            float small = 7.5f * k;
-            float pad = 5f * k;
-            float icon = 13f * k;
-            float tw = Math.max(Render2D.textWidth(name, Fonts.TEXT_BOLD, fs),
-                    Render2D.textWidth(aquamarine.aquamarine2.client.i18n.Lang.t(NAMES[d.tier]), Fonts.TEXT, small));
-            float w = pad * 3f + icon + tw;
-            float h = Math.max(icon, fs + small + 2f * k) + pad * 2f;
-            float bx = screen[0] - w / 2f;
-            float by = screen[1] - h;
-            float fade = Math.min(1f, (32f - dist) / 6f) * a;
-            float radius = Math.min(h / 2f, 8f * k);
-            Render2D.shadow(bx, by, w, h, radius, 9f * k, 0f, ColorUtil.withAlpha(c, 0.22f * fade));
-            Render2D.roundRect(bx, by, w, h, radius, ColorUtil.withAlpha(0xFF0C1116, 0.85f * fade));
-            Render2D.roundRectStroke(bx, by, w, h, radius, 0.7f, ColorUtil.withAlpha(c, 0.45f * fade));
-            Render2D.item(stack, bx + pad, by + (h - icon) / 2f, icon);
-            float tx = bx + pad * 2f + icon;
-            float ty = by + h / 2f;
-            Render2D.text(name, tx, ty - small / 2f - 0.5f * k, Fonts.TEXT_BOLD, fs,
-                    ColorUtil.withAlpha(0xFFFFFFFF, fade), Render2D.LEFT);
-            Render2D.text(aquamarine.aquamarine2.client.i18n.Lang.t(NAMES[d.tier]), tx, ty + fs / 2f + 0.5f * k, Fonts.TEXT, small, ColorUtil.withAlpha(c, fade),
-                    Render2D.LEFT);
-        }
     }
 
     @Override

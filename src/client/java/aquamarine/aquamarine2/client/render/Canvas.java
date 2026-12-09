@@ -168,6 +168,22 @@ public final class Canvas {
         clipY1 = Math.min(clipY1, ty + s * (y + h));
     }
 
+    /**
+     * Like {@link #pushClip} with the edges rounded to whole pixels: the clip edge is antialiased, so two clips
+     * that meet on a pixel boundary join without a soft seam (every pixel centre is either in or out).
+     */
+    public void pushClipPixel(float x, float y, float w, float h) {
+        int i = clipDepth++ * 4;
+        clipStack[i] = clipX0;
+        clipStack[i + 1] = clipY0;
+        clipStack[i + 2] = clipX1;
+        clipStack[i + 3] = clipY1;
+        clipX0 = Math.max(clipX0, Math.round(tx + s * x));
+        clipY0 = Math.max(clipY0, Math.round(ty + s * y));
+        clipX1 = Math.min(clipX1, Math.round(tx + s * (x + w)));
+        clipY1 = Math.min(clipY1, Math.round(ty + s * (y + h)));
+    }
+
     public void popClip() {
         int i = --clipDepth * 4;
         clipX0 = clipStack[i];

@@ -319,6 +319,8 @@ final class ClientPages {
             cards.add(new SettingsCard("Цвет", ui.accentSettings()));
             cards.add(new SettingsCard("Главное меню",
                     new ArrayList<>(ModuleManager.get(aquamarine.aquamarine2.client.module.impl.MainMenu.class).settings())));
+            cards.add(new SettingsCard("Команды",
+                    new ArrayList<>(ModuleManager.get(aquamarine.aquamarine2.client.module.impl.Commands.class).settings())));
         }
 
         @Override

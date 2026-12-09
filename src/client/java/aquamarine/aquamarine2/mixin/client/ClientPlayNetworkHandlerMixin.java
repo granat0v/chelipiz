@@ -19,7 +19,7 @@ public abstract class ClientPlayNetworkHandlerMixin {
     /** Client commands ({@code .friends ...}) never leave the client. */
     @Inject(method = "sendChatMessage", at = @At("HEAD"), cancellable = true)
     private void aquamarine$clientCommands(String content, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
-        if (aquamarine.aquamarine2.client.social.ChatCommands.handle(content)) {
+        if (aquamarine.aquamarine2.client.command.CommandManager.handle(content)) {
             ci.cancel();
         }
     }

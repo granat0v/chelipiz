@@ -139,25 +139,12 @@ public final class ModuleListElement extends HudElement {
         height = Math.max(ROW, offset - g);
     }
 
-    private Entry lastShown() {
-        Entry last = null;
-        for (Entry entry : order) {
-            if (Easing.outCubic(entry.presence.get()) >= 0.01f) {
-                last = entry;
-            }
-        }
-        return last;
-    }
-
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
         boolean bottom = alignBottom();
-        float prevX = 0f;
-        float prevY = 0f;
-        float prevW = 0f;
-        float prevH = 0f;
-        boolean hasPrev = false;
+        // the visible rows in screen order, top to bottom
+        rows.clear();
         for (Entry entry : order) {
             float p = Easing.outCubic(entry.presence.get());
             if (p < 0.01f) {
@@ -167,37 +154,128 @@ public final class ModuleListElement extends HudElement {
             float h = ROW * p;
             float rx = right ? x + width - w : x;
             float ry = bottom ? y + height - entry.offset.get() - h : y + entry.offset.get();
-            float rr = Math.min(5f, h * 0.5f);
-            Shape shape = Shape.rect(rx, ry, w, h, rr);
-            float sc = cut.get();
-            if (sc > 0.01f) {
-                // semi-split: the rows are pieces of one stack cut by thin straight gaps; the corners
-                // toward the screen edge are tight between rows, the free side stays round
-                float tight = rr + (Math.min(2.5f, rr) - rr) * sc;
-                boolean firstRow = !hasPrev;
-                boolean lastRow = entry == lastShown();
-                float edgeTop = (bottom ? lastRow : firstRow) ? rr : tight;
-                float edgeBottom = (bottom ? firstRow : lastRow) ? rr : tight;
-                shape = right ? Shape.rect(rx, ry, w, h).radii(rr, edgeTop, edgeBottom, rr)
-                        : Shape.rect(rx, ry, w, h).radii(edgeTop, rr, rr, edgeBottom);
-            }
-            // whole: rows flow into each other; semi-split: thin straight cuts; split: apart. The neck
-            // width and the edge are animated, so a view change is one smooth motion
-            float nk = neck.get();
-            if (hasPrev && nk > 0.05f) {
-                shape.fillet(prevX, prevY, prevW, prevH, Math.min(5f, prevH * 0.5f), nk);
-            }
-            frame.surface(c, shape);
-            float edge = edgeAlpha.get();
-            if (edge > 0.01f) {
-                c.stroke(shape, 1f, Colors.alpha(Theme.HAIRLINE, edge));
-            }
-            prevX = rx;
-            prevY = ry;
-            prevW = w;
-            prevH = h;
-            hasPrev = true;
+            rows.add(new float[]{rx, ry, w, h});
         }
+        rows.sort((m, n) -> Float.compare(m[1], n[1]));
+        float nk = neck.get();
+        float sc = cut.get();
+        float edge = edgeAlpha.get();
+        for (int i = 0; i < rows.size(); i++) {
+            float[] r = rows.get(i);
+            float[] above = i > 0 ? rows.get(i - 1) : null;
+            float[] below = i + 1 < rows.size() ? rows.get(i + 1) : null;
+            boolean joinUp = nk > 0.05f && above != null && r[1] - (above[1] + above[3]) < 1f;
+            boolean joinDown = nk > 0.05f && below != null && below[1] - (r[1] + r[3]) < 1f;
+            float rr = Math.min(5f, r[3] * 0.5f);
+            if (!joinUp && !joinDown) {
+                drawRow(c, frame, r, rr, above == null, below == null, right, sc, edge);
+                continue;
+            }
+            // whole view: the rows are one surface. Each row draws only its own band; where it meets a
+            // neighbour the corners turn square (and a round fillet fills the inner step), so neither a
+            // seam nor the rim of the glass shows between rows
+            float top = joinUp ? (above[1] + above[3] + r[1]) * 0.5f : r[1] - 2f;
+            float bot = joinDown ? (r[1] + r[3] + below[1]) * 0.5f : r[1] + r[3] + 2f;
+            float mid = r[1] + r[3] * 0.5f;
+            float wide = width + 40f;
+            // bands meet on whole pixels, so their antialiased clip edges leave no seam
+            c.pushClipPixel(x - 20f, top, wide, mid - top);
+            frame.surface(c, band(r, joinUp ? above : null, true, joinDown, x, right, rr, nk));
+            c.popClip();
+            c.pushClipPixel(x - 20f, mid, wide, bot - mid);
+            frame.surface(c, band(r, joinDown ? below : null, false, joinUp, x, right, rr, nk));
+            c.popClip();
+        }
+        renderText(c, x, y);
+    }
+
+    private final List<float[]> rows = new ArrayList<>();
+
+    /** How far a row reaches under its neighbour: past the bevel of the glass, so the seam is deep inside. */
+    private static final float REACH = 16f;
+
+    /**
+     * The shape of one half of a row in the whole view, joined to the neighbour {@code n} on that side (null when
+     * that side is a real edge). The distance field must not see an edge where the rows meet, or the bevel and
+     * the rim of the glass would draw a line there. So the row reaches {@link #REACH} under a neighbour at least
+     * as wide (and a fillet against the neighbour fills the inner step), or a narrower neighbour reaches into
+     * the row. A round union of two edges on one line would bulge, so the fillet partner is cut back from the
+     * screen-edge side, where the rows share one straight edge.
+     */
+    private Shape band(float[] r, float[] n, boolean up, boolean joinedOther, float x, boolean right, float rr,
+                       float nk) {
+        boolean wider = n != null && n[2] >= r[2] - 0.5f;
+        float top = r[1];
+        float bottom = r[1] + r[3];
+        float nearFree = rr;
+        float nearFlush = rr;
+        if (n != null) {
+            nearFlush = 0f;
+            nearFree = wider ? 0f : rr;
+            if (wider) {
+                if (up) {
+                    top -= REACH;
+                } else {
+                    bottom += REACH;
+                }
+            }
+        }
+        float farR = joinedOther ? 0f : rr;
+        if (joinedOther) {
+            if (up) {
+                bottom += REACH;
+            } else {
+                top -= REACH;
+            }
+        }
+        float upFree = up ? nearFree : farR;
+        float upFlush = up ? nearFlush : farR;
+        float downFree = up ? farR : nearFree;
+        float downFlush = up ? farR : nearFlush;
+        Shape shape = right ? Shape.rect(r[0], top, r[2], bottom - top).radii(upFree, upFlush, downFlush, downFree)
+                : Shape.rect(r[0], top, r[2], bottom - top).radii(upFlush, upFree, downFree, downFlush);
+        if (n == null) {
+            return shape;
+        }
+        if (wider) {
+            float step = n[2] - r[2];
+            if (step < 0.5f) {
+                return shape;
+            }
+            float cut = nk + 1.5f;
+            float mx = right ? n[0] : x + cut;
+            float mw = right ? x + width - cut - n[0] : n[0] + n[2] - (x + cut);
+            float my = up ? n[1] - 20f : n[1];
+            shape.fillet(mx, my, Math.max(0.5f, mw), n[3] + 20f, 0f, Math.min(nk, step));
+        } else {
+            // the narrower neighbour reaches into this row; a plain union, the inner step is in its own band
+            float my = up ? n[1] - 20f : n[1] - REACH;
+            shape.fillet(n[0], my, n[2], n[3] + 20f + REACH, 0f, 0.01f);
+        }
+        return shape;
+    }
+
+    /** A row on its own: semi-split pieces of one stack cut by thin straight gaps, or split pills. */
+    private void drawRow(Canvas c, HudFrame frame, float[] r, float rr, boolean first, boolean last, boolean right,
+                         float sc, float edge) {
+        Shape shape = Shape.rect(r[0], r[1], r[2], r[3], rr);
+        if (sc > 0.01f) {
+            // the corners toward the screen edge are tight between rows, the free side stays round
+            float tight = rr + (Math.min(2.5f, rr) - rr) * sc;
+            float edgeTop = first ? rr : tight;
+            float edgeBottom = last ? rr : tight;
+            shape = right ? Shape.rect(r[0], r[1], r[2], r[3]).radii(rr, edgeTop, edgeBottom, rr)
+                    : Shape.rect(r[0], r[1], r[2], r[3]).radii(edgeTop, rr, rr, edgeBottom);
+        }
+        frame.surface(c, shape);
+        if (edge > 0.01f) {
+            c.stroke(shape, 1f, Colors.alpha(Theme.HAIRLINE, edge));
+        }
+    }
+
+    private void renderText(Canvas c, float x, float y) {
+        boolean right = alignRight();
+        boolean bottom = alignBottom();
         for (Entry entry : order) {
             float p = Easing.outCubic(entry.presence.get());
             if (p < 0.2f) {
