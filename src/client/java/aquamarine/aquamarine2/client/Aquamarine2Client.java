@@ -22,6 +22,8 @@ public class Aquamarine2Client implements ClientModInitializer {
             }
             HudManager.tick(client);
         });
+        // the offline account chosen last time is put back once the game is up
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> aquamarine.aquamarine2.client.account.AccountManager.INSTANCE.restoreRemembered());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             ModuleManager.save();
             aquamarine.aquamarine2.client.media.MediaSession.shutdown();

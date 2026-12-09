@@ -124,8 +124,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private float wallTime = (float) (System.nanoTime() % 100_000_000_000L / 1.0e9);
 
+    /** Screen to go back to when the menu closes (the main menu), or null for the game. */
+    private final net.minecraft.client.gui.screen.Screen parent;
+
     public ClickGuiScreen() {
+        this(null);
+    }
+
+    public ClickGuiScreen(net.minecraft.client.gui.screen.Screen parent) {
         super(Text.literal("Aquamarine"));
+        this.parent = parent;
         for (Category category : Category.values()) {
             if (category != Category.CLIENT) {
                 dock.add(ModulesPage.of(category, cards));
@@ -738,8 +746,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     @Override
     public void tick() {
         if (closing && open.get() < 0.03f && client != null) {
-            client.setScreen(null);
+            client.setScreen(parent);
         }
+    }
+
+    public net.minecraft.client.gui.screen.Screen parent() {
+        return parent;
     }
 
     @Override

@@ -6,6 +6,7 @@ import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 import aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen;
+import aquamarine.aquamarine2.client.ui.mainmenu.MainMenuScreen;
 import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFW;
 
@@ -35,6 +36,8 @@ public final class ClickGuiModule extends Module {
         client.send(() -> {
             if (client.currentScreen == null) {
                 client.setScreen(new ClickGuiScreen());
+            } else if (client.currentScreen instanceof MainMenuScreen menu) {
+                client.setScreen(new ClickGuiScreen(menu));
             }
         });
     }

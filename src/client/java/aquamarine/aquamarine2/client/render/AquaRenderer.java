@@ -61,6 +61,7 @@ public final class AquaRenderer {
 
     public static void renderUnderGui() {
         MinecraftClient client = MinecraftClient.getInstance();
+        aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderUnderGui();
         boolean hud = HudManager.shouldDraw(client);
         Canvas fx = FxOverlay.take();
         float vig = vignette;
@@ -109,7 +110,9 @@ public final class AquaRenderer {
         UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
         boolean overlay = HudManager.hasOverlay(client);
         boolean over = HudManager.hasOver(client);
-        if (layer == null && !overlay && !over) {
+        boolean loader = aquamarine.aquamarine2.client.ui.mainmenu.Loader.pending();
+        if (layer == null && !overlay && !over && !loader) {
+            aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplash();
             return;
         }
 
@@ -124,6 +127,14 @@ public final class AquaRenderer {
         double mx = client.mouse.getX() * fbWidth / Math.max(1, window.getWidth());
         double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
 
+        if (loader) {
+            // a loading screen (or its fade-out) covers the game and the vanilla interface
+            CANVAS.begin(fbWidth, fbHeight);
+            CANVAS.pushTransform(0f, 0f, uiScale);
+            aquamarine.aquamarine2.client.ui.mainmenu.Loader.render(CANVAS, (float) (mx / uiScale), (float) (my / uiScale));
+            CANVAS.popTransform();
+            flush(client, fbWidth, fbHeight);
+        }
         if (layer != null) {
             CANVAS.begin(fbWidth, fbHeight);
             CANVAS.pushTransform(0f, 0f, uiScale);
@@ -144,6 +155,7 @@ public final class AquaRenderer {
         }
         CANVAS.popTransform();
         flush(client, fbWidth, fbHeight);
+        aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplash();
     }
 
     private static void flush(MinecraftClient client, int fbWidth, int fbHeight) {
@@ -161,6 +173,39 @@ public final class AquaRenderer {
                 : BLUR.fallback();
         GpuTextureView atlas = Fonts.ATLAS.view();
         canvas.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
+    }
+
+    private static GpuBuffer offscreenUniforms;
+
+    /**
+     * Draws {@code canvas} into an offscreen texture of {@code width} x {@code height} (the phone display of the main
+     * menu). No backdrop blur there: the canvas must not use glass or backdrop surfaces.
+     */
+    public static void flushOffscreen(Canvas canvas, GpuTextureView target, int width, int height, float scale) {
+        if (canvas.isEmpty()) {
+            return;
+        }
+        if (offscreenUniforms == null || offscreenUniforms.isClosed()) {
+            offscreenUniforms = RenderSystem.getDevice().createBuffer(() -> "Aquamarine offscreen uniforms",
+                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, FRAME_UNIFORM_SIZE);
+        }
+        Matrix4f projection = new Matrix4f().setOrtho(0f, width, height, 0f, -1f, 1f);
+        ByteBuffer data = MemoryUtil.memCalloc(FRAME_UNIFORM_SIZE);
+        try {
+            projection.get(0, data);
+            data.putFloat(64, width);
+            data.putFloat(68, height);
+            data.putFloat(72, 1f / width);
+            data.putFloat(76, 1f / height);
+            data.putFloat(80, scale);
+            data.putFloat(84, (System.nanoTime() % 1_000_000_000_000L) / 1.0e9f);
+            data.position(0);
+            data.limit(FRAME_UNIFORM_SIZE);
+            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(offscreenUniforms.slice(), data);
+        } finally {
+            MemoryUtil.memFree(data);
+        }
+        canvas.flush(target, offscreenUniforms.slice(), Fonts.ATLAS.view(), BLUR.fallback());
     }
 
     /** Current logical-to-framebuffer scale computed from the window, for code that runs before the passes. */
