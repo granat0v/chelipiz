@@ -17,6 +17,8 @@ public final class MainMenu extends Module {
             .describe("Resource loading, joining worlds and servers, saving"));
     public final BoolSetting backgrounds = add(new BoolSetting("Menu backgrounds", true)
             .describe("The dusty attic with the light of the window behind the vanilla menus"));
+    public final BoolSetting skin = add(new BoolSetting("Custom menus", true)
+            .describe("Our buttons, sliders, fields, lists and font in every other menu: options, worlds, servers"));
     public final BoolSetting hand = add(new BoolSetting("Hand with phone", true)
             .describe("The hand holding the phone in the main menu"));
     public final NumberSetting smoke = add(new NumberSetting("Haze", 100, 0, 150, 5, "%"));
@@ -55,6 +57,11 @@ public final class MainMenu extends Module {
     public static boolean loadersOn() {
         MainMenu m = get();
         return m != null && m.loaders.isEnabled();
+    }
+
+    public static boolean skinOn() {
+        MainMenu m = get();
+        return m != null && m.skin.isEnabled();
     }
 
     public static boolean backgroundsOn() {

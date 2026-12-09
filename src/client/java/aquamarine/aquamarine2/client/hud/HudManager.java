@@ -208,7 +208,7 @@ public final class HudManager {
         for (HudElement element : ELEMENTS) {
             float p = element.presence.get();
             if (p > 0.004f) {
-                c.pushAlpha(p);
+                c.pushAlpha(element.opacity());
                 element.draw(c, FRAME);
                 c.popAlpha();
             }
@@ -229,7 +229,7 @@ public final class HudManager {
         for (HudElement element : ELEMENTS) {
             float p = element.presence.get();
             if (p > 0.004f && element.visible()) {
-                c.pushAlpha(p);
+                c.pushAlpha(element.opacity());
                 element.drawOver(c, FRAME);
                 c.popAlpha();
             }

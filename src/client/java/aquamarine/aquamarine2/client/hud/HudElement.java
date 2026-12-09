@@ -355,7 +355,7 @@ public abstract class HudElement {
     }
 
     void drawOver(Canvas c, HudFrame frame) {
-        float k = scale() * (1f + 0.035f * lift.get());
+        float k = scale() * (1f + 0.035f * lift.get()) * entrance();
         float gx = drawX.get() - (k - scale()) * width * 0.5f;
         float gy = drawY.get() - (k - scale()) * height * 0.5f;
         c.pushTransform(gx, gy, k);
@@ -364,7 +364,7 @@ public abstract class HudElement {
     }
 
     void vanilla(DrawContext context, HudFrame frame, float g) {
-        float k = scale() * (1f + 0.035f * lift.get());
+        float k = scale() * (1f + 0.035f * lift.get()) * entrance();
         float x = drawX.get() - (k - scale()) * width * 0.5f;
         float y = drawY.get() - (k - scale()) * height * 0.5f;
         frame.vx = x * g;
@@ -377,9 +377,25 @@ public abstract class HudElement {
         context.getMatrices().popMatrix();
     }
 
+    /**
+     * Blocks come and go with a short settle instead of a bare fade: they grow from 95% while fading in (and
+     * shrink back while fading out), around their center, so nothing pops at the threshold of the fade.
+     */
+    float entrance() {
+        float p = Math.max(0f, Math.min(1f, presence.get()));
+        float e = 1f - (1f - p) * (1f - p) * (1f - p);
+        return 0.95f + 0.05f * e;
+    }
+
+    /** Opacity for the current presence: a smooth curve, so the fade neither starts nor ends abruptly. */
+    float opacity() {
+        float p = Math.max(0f, Math.min(1f, presence.get()));
+        return p * p * (3f - 2f * p);
+    }
+
     /** Draws at the current spring position with the element's scale. */
     void draw(Canvas c, HudFrame frame) {
-        float k = scale() * (1f + 0.035f * lift.get());
+        float k = scale() * (1f + 0.035f * lift.get()) * entrance();
         float x = drawX.get();
         float y = drawY.get();
         // lifted blocks grow around their center

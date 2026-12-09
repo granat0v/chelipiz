@@ -1955,5 +1955,7 @@
   "Soft sounds when modules and switches turn on and off": "Мягкие звуки при включении и выключении модулей и переключателей",
   "The dusty attic with the light of the window behind the vanilla menus": "Пыльный чердак со светом из окна за ванильными меню",
   "Phone display failed": "Не удалось создать экран телефона",
-  "The menu backdrop is not available on this system": "Фон меню недоступен на этой системе"
+  "The menu backdrop is not available on this system": "Фон меню недоступен на этой системе",
+  "Custom menus": "Свои меню",
+  "Our buttons, sliders, fields, lists and font in every other menu: options, worlds, servers": "Наши кнопки, ползунки, поля, списки и шрифт во всех остальных меню: настройки, миры, серверы"
 }
