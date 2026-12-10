@@ -128,6 +128,13 @@ public final class SdfFont {
         return digitAdvance;
     }
 
+    private final java.util.Map<Integer, Boolean> present = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Whether the face has a glyph of its own for the code point (no '?' stand-in). */
+    public boolean has(int codepoint) {
+        return present.computeIfAbsent(codepoint, cp -> STBTruetype.stbtt_FindGlyphIndex(info, cp) != 0);
+    }
+
     public Glyph glyph(int codepoint) {
         Glyph g = glyphs.get(codepoint);
         if (g == null) {

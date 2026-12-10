@@ -113,6 +113,7 @@ public final class AquaRenderer {
         CANVAS.pushTransform(0f, 0f, uiScale);
         HudManager.render(CANVAS);
         CANVAS.popTransform();
+        aquamarine.aquamarine2.client.render.text.VanillaText.flushHud();
         flush(client, fbWidth, fbHeight);
     }
 

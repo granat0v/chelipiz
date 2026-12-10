@@ -95,8 +95,19 @@ float finger(vec3 p, vec3 j0, vec3 j1, vec3 j2, vec3 j3, float r) {
 // down and to the right.
 const float BACK = -PHONE.z;
 
-// nail: a soft patch on the back of the last phalanx; .x weight along the segment, yzw the outward direction
+// nail of the nearest digit: .x how much of the nail plate the point is on, yzw the outward direction
 vec4 gNail;
+// skin crease of the nearest digit at its last joint (0..1)
+float gCrease;
+
+// a nail plate lying on the back of a fingertip: centre c, along the finger dir, outward n
+float nailPlate(vec3 p, vec3 c, vec3 dir, vec3 n, float r) {
+    vec3 side = normalize(cross(dir, n));
+    vec3 q = vec3(dot(p - c, side), dot(p - c, dir), dot(p - c, n));
+    // a little curved across, like a real nail
+    q.z += q.x * q.x * 2.2;
+    return sdEllipsoid(q, vec3(r * 0.6, r * 0.78, r * 0.16));
+}
 
 float fingers(vec3 p) {
     float d = 1.0e3;
@@ -108,19 +119,25 @@ float fingers(vec3 p) {
         float len = i == 3 ? 0.84 : (i == 1 ? 1.04 : (i == 2 ? 0.98 : 1.0));
         float fan = (fi - 1.5) * -0.035;
         vec3 j0 = vec3(0.27, y - 0.06 * fi, BACK - r - 0.05);
-        vec3 j1 = vec3(0.27 - 0.5 * len, y + fan * 0.5, BACK - r * 0.98);
-        vec3 j2 = vec3(-PHONE.x - r * 0.5, y + fan * 0.9, BACK + 0.005);
+        vec3 j1 = vec3(-PHONE.x + 0.1 - 0.06 * len, y + fan * 0.5, BACK - r * 0.95);
+        vec3 j2 = vec3(-PHONE.x - r * 0.82, y + fan * 0.9, -0.01);
         // the little finger is too short to come round: it stays on the side
-        vec3 j3 = i == 3 ? vec3(-PHONE.x - r * 0.62, y + fan - 0.02, PHONE.z + r * 0.2)
-                         : vec3(-PHONE.x - 0.012, y + fan - 0.012, PHONE.z + r * 0.68);
+        vec3 j3 = i == 3 ? vec3(-PHONE.x - r * 0.05, y + fan - 0.02, PHONE.z + r * 0.45)
+                         : vec3(-PHONE.x + 0.035, y + fan - 0.012, PHONE.z + r * 0.62);
         vec3 c = (j0 + j3) * 0.5;
         if (length(p.xy - c.xy) > 0.9) continue;
         float f = finger(p, j0, j1, j2, j3, r);
-        if (f < d) {
-            d = f;
-            vec3 dir = normalize(j3 - j2);
-            float along = clamp(dot(p - j2, dir) / max(length(j3 - j2), 1.0e-3), 0.0, 1.2);
-            gNail = vec4(smoothstep(0.3, 0.55, along) * smoothstep(1.15, 0.95, along), normalize(vec3(-dir.z, 0.0, dir.x)));
+        vec3 dir = normalize(j3 - j2);
+        vec3 out_ = normalize(vec3(-dir.z, 0.0, dir.x));
+        vec3 nc = j3 - dir * (r * 0.3) + out_ * (r * 0.78);
+        float nl = nailPlate(p, nc, dir, out_, r);
+        float fn = smin(f, nl, 0.012);
+        if (fn < d) {
+            d = fn;
+            gNail = vec4(smoothstep(0.004, -0.002, nl - f), out_);
+            // the crease where the last phalanx bends, on the back of the finger
+            float along = dot(p - j2, normalize(j2 - j1));
+            gCrease = exp(-pow(along / (r * 0.16), 2.0)) * smoothstep(0.0, 0.6, dot(normalize(p - j2), out_));
         }
     }
     return d;
@@ -134,8 +151,11 @@ float handSdf(vec3 p) {
     d = smin(d, sdEllipsoid(p - vec3(0.64, -0.6, BACK - 0.1), vec3(0.24, 0.36, 0.19)), 0.12);
     d = smin(d, sdEllipsoid(p - vec3(0.72, -0.9, BACK - 0.24), vec3(0.3, 0.26, 0.2)), 0.12);
     // wrist and forearm: slimmer at the wrist, wider towards the elbow, off to the bottom right
-    d = smin(d, sdRoundCone(p, vec3(0.86, -1.02, BACK - 0.26), vec3(1.35, -1.72, BACK - 0.36), 0.27, 0.27), 0.18);
-    d = smin(d, sdRoundCone(p, vec3(1.35, -1.72, BACK - 0.36), vec3(4.6, -5.9, BACK - 0.9), 0.27, 0.43), 0.14);
+    // the forearm comes from the viewer, low on the right: you are the one holding the phone
+    d = smin(d, sdRoundCone(p, vec3(0.86, -1.02, BACK - 0.26), vec3(1.2, -1.72, BACK + 0.18), 0.27, 0.275), 0.18);
+    d = smin(d, sdRoundCone(p, vec3(1.2, -1.72, BACK + 0.18), vec3(2.5, -4.9, 3.4), 0.275, 0.46), 0.16);
+    // a hint of the wrist bone on the outer side
+    d = smin(d, sdEllipsoid(p - vec3(1.08, -1.38, BACK - 0.02), vec3(0.09, 0.1, 0.08)), 0.1);
     // thumb: from the ball, bending at its two joints, the tip leaning over the edge of the glass
     vec3 t0 = vec3(0.68, -0.6, BACK - 0.06);
     vec3 t1 = vec3(0.67, -0.2, PHONE.z * 0.1);
@@ -146,23 +166,32 @@ float handSdf(vec3 p) {
     th = smin(th, sdRoundCone(p, t2, t3, 0.108, 0.094), 0.02);
     d = smin(d, th, 0.1);
     vec3 tdir = normalize(t3 - t2);
-    float talong = clamp(dot(p - t2, tdir) / length(t3 - t2), 0.0, 1.2);
-    vec4 thumbNail = vec4(smoothstep(0.35, 0.6, talong) * smoothstep(1.15, 0.95, talong) * step(th, d + 0.02),
-            normalize(vec3(0.35, 0.0, 0.94)));
+    vec3 tout = normalize(vec3(0.35, 0.0, 0.94) - tdir * dot(vec3(0.35, 0.0, 0.94), tdir));
+    float tn = nailPlate(p, t3 - tdir * 0.03 + tout * 0.074, tdir, tout, 0.094);
+    float thn = smin(th, tn, 0.012);
+    d = smin(d, thn, 0.012);
+    vec4 thumbNail = vec4(smoothstep(0.004, -0.002, tn - th), tout);
+    float thumbCrease = exp(-pow(dot(p - t2, normalize(t2 - t1)) / 0.018, 2.0)) * smoothstep(0.0, 0.6, dot(normalize(p - t2), tout));
     float f = fingers(p);
-    if (f < th) {
-        // gNail already holds the finger
-    } else {
+    if (f >= thn) {
         gNail = thumbNail;
+        gCrease = thumbCrease;
     }
     // fingers melt into the palm at the knuckles only
-    return smin(d, f, 0.05);
+    float all_ = smin(d, f, 0.05);
+    // nails and creases only where that digit is the surface
+    float w = smoothstep(0.012, 0.0, min(f, thn) - all_);
+    gNail.x *= w;
+    gCrease *= w;
+    return all_;
 }
 
 // whole scene: distance and material
 float sceneSdf(vec3 p, out int mat) {
     float h = handSdf(p);
     float ph = sdPhone(p);
+    // the power button on the top edge
+    ph = min(ph, sdRoundBox3(p - vec3(0.24, PHONE.y + 0.004, 0.0), vec3(0.075, 0.012, 0.018), 0.01));
     if (ph < h) {
         mat = MAT_PHONE;
         return ph;
@@ -254,11 +283,11 @@ vec3 shadePhone(vec3 p, vec3 n, vec3 rd, float px, vec3 L, float ao, out float g
     float side = 1.0 - smoothstep(0.55, 0.8, abs(n.z));
     col *= 1.0 - 0.12 * side;
     float seam = smoothstep(0.25, 0.0, abs(abs(n.z) - 0.72));
-    col = mix(col, vec3(0.08), 0.85 * seam * step(0.0, n.z + 0.9));
-    // hatching in the shade, like the pen drawing
-    vec2 hp = (p.xy + p.z) / px;
-    float hatch = step(0.5, fract((hp.x + hp.y) * 0.18)) * (1.0 - lit) * side;
-    col *= 1.0 - 0.18 * hatch;
+    col = mix(col, vec3(0.1), 0.6 * seam * step(0.0, n.z + 0.9));
+    // brushed metal of the band: a soft gradient along it and a polished chamfer catching the light
+    col *= 1.0 + side * (0.06 * sin(p.y * 3.0 + 1.0));
+    float chamfer = smoothstep(0.2, 0.0, abs(abs(n.z) - 0.86)) * step(0.0, n.z);
+    col += vec3(0.25) * chamfer * smoothstep(-0.2, 0.6, dot(reflect(rd, n), L));
 
     bool front = n.z > 0.92 && p.z > PHONE.z - 0.01;
     if (front) {
@@ -287,11 +316,11 @@ vec3 shadePhone(vec3 p, vec3 n, vec3 rd, float px, vec3 L, float ao, out float g
     }
     // the outline of the drawing where the surface turns away
     float rim = 1.0 - abs(dot(n, V));
-    col = mix(col, vec3(0.05), smoothstep(0.62, 0.86, rim));
+    col = mix(col, vec3(0.07), smoothstep(0.72, 0.92, rim));
     return col;
 }
 
-vec3 shadeSkin(vec3 p, vec3 n, vec3 rd, vec3 L, float ao, float nail) {
+vec3 shadeSkin(vec3 p, vec3 n, vec3 rd, vec3 L, float ao, float nail, float crease) {
     vec3 V = -rd;
     float ndl = dot(n, L);
     // warm, soft: wrapped diffuse (light seeps through skin), a red tint in the terminator, a gentle sheen
@@ -309,16 +338,20 @@ vec3 shadeSkin(vec3 p, vec3 n, vec3 rd, vec3 L, float ao, float nail) {
     col += lin(uAccent) * rim * 0.22;
     // a cool bounce from below
     col += vec3(0.02, 0.025, 0.04) * clamp(-n.y, 0.0, 1.0);
-    // nails: lighter, pinker, with a pale free edge
-    col = mix(col, vec3(0.78, 0.46, 0.4) * (0.55 + 0.45 * band) + 0.03, nail * 0.8);
+    // creases at the joints, soft and thin
+    col *= 1.0 - 0.32 * crease;
+    // nails: glossy plates, pinker at the bed, a pale free edge and a sharp highlight
+    vec3 nailCol = vec3(0.7, 0.4, 0.34) * (0.5 + 0.5 * band) + 0.01;
+    nailCol += vec3(1.0) * pow(max(dot(n, H), 0.0), 60.0) * 0.18;
+    col = mix(col, nailCol, nail * 0.9);
     col *= mix(0.55, 1.0, ao);
     // the display lights the skin in front of it
     vec2 dc = clamp(p.xy, DISPLAY.xy, DISPLAY.zw);
     float near = exp(-length(p.xy - dc) * 6.0) * smoothstep(-0.05, 0.12, p.z) * max(n.z, 0.0);
-    col += uScreenTint * near * min(uPower, 1.15) * 0.08;
-    // far forearm falls into the dark
-    float far = clamp((p.x - 1.0) / 3.0, 0.0, 1.0);
-    col *= 1.0 - 0.6 * far;
+    col += uScreenTint * near * min(uPower, 1.15) * 0.14;
+    // the forearm towards the viewer falls softly out of the light
+    float far = clamp((-p.y - 1.5) / 3.0, 0.0, 1.0);
+    col *= 1.0 - 0.45 * far;
     return col;
 }
 
@@ -341,7 +374,7 @@ void main() {
     float px = 2.0 / (uRes.y * uRigScale);
 
     float tFar;
-    float t = rayBox(ro, rd, vec3(-0.75, -6.2, -1.5), vec3(5.2, 1.08, 0.3), tFar);
+    float t = rayBox(ro, rd, vec3(-0.75, -6.2, -1.0), vec3(3.4, 1.08, 4.2), tFar);
     if (t < 0.0) {
         fragColor = vec4(0.0);
         return;
@@ -376,10 +409,12 @@ void main() {
     }
     int mat;
     gNail = vec4(0.0);
+    gCrease = 0.0;
     sceneSdf(p, mat);
     vec4 nailInfo = gNail;
+    float crease = gCrease;
     vec3 n = calcNormal(p);
-    float nail = nailInfo.x * smoothstep(0.45, 0.75, dot(n, nailInfo.yzw));
+    float nail = nailInfo.x;
     vec3 L = normalize(toLocal * vec3(-0.55, 0.7, 0.62));
     float ao = occlusion(p, n);
     vec3 col;
@@ -391,7 +426,7 @@ void main() {
             col = vec3(0.05);
         }
     } else {
-        col = shadeSkin(p, n, rd, L, ao, nail);
+        col = shadeSkin(p, n, rd, L, ao, nail, crease);
         // the hand has a soft dark edge, never an ink line
         if (!hit) {
             col *= 0.6;

@@ -254,6 +254,21 @@ public final class Canvas {
         alpha = alphaStack[--alphaDepth];
     }
 
+    /** Pixel position of a logical x under the current transform. */
+    public float pixelX(float x) {
+        return tx + s * x;
+    }
+
+    /** Pixel position of a logical y under the current transform. */
+    public float pixelY(float y) {
+        return ty + s * y;
+    }
+
+    /** Pixels per logical unit under the current transform. */
+    public float pixelScale() {
+        return s;
+    }
+
     public float alpha() {
         return alpha;
     }
@@ -372,6 +387,13 @@ public final class Canvas {
     }
 
     private void gradientFill(Shape shape, int argb, int end, float mode) {
+        if (mode < 1.5f && (argb >>> 24) == 0 && (end >>> 24) != 0) {
+            // a clear start cannot carry the relative end alpha: drawn from the other end instead
+            int t = argb;
+            argb = end;
+            end = t;
+            mode += 3f;
+        }
         float a0 = Math.max(1f, (argb >>> 24) & 0xFF);
         float a1 = ((end >>> 24) & 0xFF);
         shape(shape, KIND_GRADIENT, argb, mode, 0f, a1 / a0, (float) (end & 0xFFFFFF), true);

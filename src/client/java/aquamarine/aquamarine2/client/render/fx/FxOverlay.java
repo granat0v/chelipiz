@@ -79,6 +79,7 @@ public final class FxOverlay {
         ITEMS.clear();
         Render2D.begin(CANVAS);
         float delta = WorldProjection.tickDelta();
+        aquamarine.aquamarine2.client.render.text.VanillaText.direct(context);
         try {
             for (Source source : SOURCES) {
                 if (source.overlayActive()) {
@@ -90,6 +91,7 @@ public final class FxOverlay {
                 }
             }
         } finally {
+            aquamarine.aquamarine2.client.render.text.VanillaText.direct(null);
             Render2D.end();
             CANVAS.popTransform();
         }

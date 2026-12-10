@@ -46,7 +46,6 @@ import java.util.Map;
  */
 public final class Trajectories extends VisualModule {
     /** Main label colour of the landing tag, matching the NameTags text convention. */
-    private static final int TAG_TEXT = 0xFFFFFFFF;
 
     private final NumberSetting width = add(new NumberSetting("Line width", 0.05, 0.02, 0.15, 0.005).suffix(" bl"));
     private final BoolSetting lineGlow = add(new BoolSetting("Line glow", true)
@@ -644,11 +643,8 @@ public final class Trajectories extends VisualModule {
         float bx = x - w / 2f;
         float by = y - h;
         int accent = s.colour;
-        // use the exact same shared tag background as NameTags, so the projectile tag matches the name tag look
-        float radius = Math.min(h / 2f, 9f * k);
-        Render2D.shadow(bx, by, w, h, radius, 10f * k, 0f, ColorUtil.withAlpha(accent, 0.20f));
-        Render2D.roundRect(bx, by, w, h, radius, 0xD80C1116);
-        Render2D.roundRectStroke(bx, by, w, h, radius, 0.6f, 0x1CFFFFFF);
+        // the shared tag plate: the same look and material as the name tags
+        Tags.plate(Render2D.canvas(), bx, by, w, h, k, accent, 1f);
         float cx = bx + pad;
         if (showIcon) {
             Render2D.item(s.stack == null || s.stack.isEmpty() ? ARROW : s.stack, cx, by + (h - iconS) / 2f, iconS);
@@ -656,11 +652,11 @@ public final class Trajectories extends VisualModule {
         }
         float ly = by + (h - lines) / 2f;
         if (!top.isEmpty()) {
-            Render2D.text(top.toString(), cx, ly + fs / 2f, Fonts.TEXT_BOLD, fs, TAG_TEXT, Render2D.LEFT);
+            Render2D.text(top.toString(), cx, ly + fs / 2f, Fonts.TEXT_BOLD, fs, Tags.textColor(), Render2D.LEFT);
             ly += fs + 2f * k;
         }
         if (!who.isEmpty()) {
-            Render2D.text(who, cx, ly + small / 2f, Fonts.TEXT, small, Theme.TEXT_DIM, Render2D.LEFT);
+            Render2D.text(who, cx, ly + small / 2f, Fonts.TEXT, small, Tags.dimColor(), Render2D.LEFT);
         }
         // a small stem down to the spot
         Render2D.line(x, by + h, x, y + 6f * k, 1.2f * k, ColorUtil.withAlpha(accent, 0.55f));

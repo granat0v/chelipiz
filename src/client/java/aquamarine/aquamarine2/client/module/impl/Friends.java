@@ -30,8 +30,8 @@ public final class Friends extends Module {
             .describe("The middle mouse button on a player adds or removes a friend"));
     private final BoolSetting protect = add(new BoolSetting("Don't attack", true)
             .describe("AttackAura skips friends"));
-    private final MultiSetting highlight = add(new MultiSetting("Highlight", List.of("ESP", "Chams", "TargetESP"),
-            "ESP", "Chams", "TargetESP").describe("Where friends get the friend colour"));
+    private final MultiSetting highlight = add(new MultiSetting("Highlight", List.of("ESP", "Chams", "TargetESP", "Tags"),
+            "ESP", "Chams", "TargetESP", "Tags").describe("Where friends get the friend colour"));
     private final ColorSetting colour = add(new ColorSetting("Friend colour", 0xFF5BE38C, false));
     private final BoolSetting alerts = add(new BoolSetting("Join alerts", true)
             .describe("The island tells when a friend joins or leaves the server"));
@@ -58,7 +58,7 @@ public final class Friends extends Module {
         return f != null && f.protect.isEnabled() && FriendList.is(e);
     }
 
-    /** Whether the visual {@code where} ("ESP", "Chams", "TargetESP") should colour this entity as a friend. */
+    /** Whether the visual {@code where} ("ESP", "Chams", "TargetESP", "Tags") should colour this entity as a friend. */
     public static boolean colours(Entity e, String where) {
         Friends f = on();
         return f != null && f.highlight.has(where) && FriendList.is(e);

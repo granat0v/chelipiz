@@ -48,8 +48,10 @@ void main() {
         vec2 q = abs(l) - vec2(1.0);
         float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
         float size = length(uHaloY);
-        float g = exp(-max(d, 0.0) * size * 9.0) * 0.4 + exp(-max(d, 0.0) * size * 2.6) * 0.18;
-        col += mix(acc, vec3(0.9, 0.95, 1.0), 0.25) * g * uHalo * 0.22;
+        // three soft falloffs: a close glow off the glass, a wide bloom and a very wide wash of light
+        float dd = max(d, 0.0) * size;
+        float g = exp(-dd * 7.0) * 0.26 + exp(-dd * 2.4) * 0.13 + exp(-dd * 0.9) * 0.045;
+        col += mix(acc, vec3(0.9, 0.95, 1.0), 0.3) * g * uHalo * 0.22;
     }
 
     if (uSceneOn > 0.5) {

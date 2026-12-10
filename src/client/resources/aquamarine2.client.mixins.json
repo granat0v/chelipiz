@@ -55,7 +55,11 @@
     "MenuChromeWidgetMixin",
     "MenuChromeScrollMixin",
     "MenuChromeSliderMixin",
-    "MenuChromeListMixin"
+    "MenuChromeListMixin",
+    "MenuChromeTextMixin",
+    "MenuChromeTooltipMixin",
+    "DrawContextAccessor",
+    "TagsLabelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

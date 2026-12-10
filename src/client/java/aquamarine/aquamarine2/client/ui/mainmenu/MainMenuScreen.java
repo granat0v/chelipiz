@@ -389,9 +389,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             rig.x = Easing.lerp(0.4f, side, shift);
             rig.y = Easing.lerp(-13f, restY, rise);
             rig.roll = Easing.lerp(-0.22f, 0.03f, rise) - 0.02f * shift;
-            // it comes up face tilted back and turned away, and turns to the viewer, then a little to the menu
+            // it comes up face tilted back and turned away, and turns to face the viewer
             rig.pitch = Easing.lerp(-0.62f, 0.05f, rise);
-            rig.yaw = Easing.lerp(-0.45f, 0f, rise) + 0.2f * shift;
+            rig.yaw = Easing.lerp(-0.45f, 0f, rise) - 0.06f * shift;
             // the thumb pushes the middle key: the whole hand gives a little
             float press = (float) Math.sin(Math.PI * seg(t, PRESS_A, PRESS_B));
             keyM = Math.max(keyM, press);
@@ -409,7 +409,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             rig.y = Easing.lerp(-13f, restY, rise);
             rig.roll = Easing.lerp(-0.16f, 0.01f, rise);
             rig.pitch = Easing.lerp(-0.5f, 0.05f, rise);
-            rig.yaw = Easing.lerp(-0.2f, 0.2f, rise);
+            rig.yaw = Easing.lerp(-0.3f, -0.06f, rise);
             settle = SHORT_RISE * 0.6f;
         }
         float again = 1f - Easing.outCubic(Easing.clamp01(back / 0.8f));

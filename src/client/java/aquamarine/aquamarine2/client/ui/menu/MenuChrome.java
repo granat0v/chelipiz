@@ -3,16 +3,23 @@ package aquamarine.aquamarine2.client.ui.menu;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.UiLayer;
+import aquamarine.aquamarine2.client.render.font.Fonts;
 import aquamarine.aquamarine2.client.render.font.Icons;
+import aquamarine.aquamarine2.client.render.font.SdfFont;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Material;
+import aquamarine.aquamarine2.client.ui.Switch;
 import aquamarine.aquamarine2.client.ui.Theme;
+import aquamarine.aquamarine2.client.ui.anim.Easing;
 import aquamarine.aquamarine2.client.ui.mainmenu.MenuSkin;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
+import net.minecraft.client.gui.ScreenRect;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.AlwaysSelectedEntryListWidget;
 import net.minecraft.client.gui.widget.CheckboxWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.gui.widget.CyclingButtonWidget;
 import net.minecraft.client.gui.widget.EntryListWidget;
 import net.minecraft.client.gui.widget.LockButtonWidget;
 import net.minecraft.client.gui.widget.PressableWidget;
@@ -20,7 +27,11 @@ import net.minecraft.client.gui.widget.ScrollableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
 import net.minecraft.client.gui.widget.TabButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.text.OrderedText;
+import net.minecraft.text.StyleSpriteSource;
+import net.minecraft.text.TextColor;
 import net.minecraft.util.Identifier;
+import org.joml.Matrix3x2fc;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -31,12 +42,14 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Every vanilla menu (options, worlds, servers, languages, packs, the pause menu, the screens of other mods) drawn by
- * our renderer. The screens keep all their logic and layout, and still draw their text and icons; what Minecraft
- * would draw as the menu itself (the dark menu background, the list panels and separators, the selection boxes,
- * buttons, sliders, fields, checkboxes, tabs and scroll bars, the in-game blur and darkening) is dropped, and each
- * of those is recorded instead, in drawing order, with its state. Right before the vanilla GUI pass the record is
- * painted with our shapes, glass and animations, so the text and icons of the screen land on top of it.
+ * Every vanilla menu (options, worlds, servers, languages, packs, the pause menu, the screens of other mods) drawn
+ * by our renderer. The screens keep all their logic, layout and input; everything they would draw as the menu
+ * itself is dropped and recorded instead, in drawing order: the menu background, list panels, separators and
+ * selection boxes, buttons, sliders, fields, checkboxes, tabs, scroll bars, tooltips and the text. Right before the
+ * vanilla GUI pass the record is painted in our design: our glass, our SDF font, option buttons split into name and
+ * value, switches for on/off options, our sliders, hover and press animations, a soft entrance per screen. What
+ * stays vanilla is only what has no counterpart in our design (item icons, world icons, faces, glyphs our font
+ * does not have, text in fonts of resource packs), so nothing of a screen is ever lost.
  * <p>
  * In a world the HUD is not drawn under such a menu: our blur of the world replaces the vanilla one.
  */
@@ -50,11 +63,42 @@ public final class MenuChrome {
     private static final int SCROLLBAR = 6;
     private static final int SELECTED = 7;
     private static final int HOVER_ROW = 8;
+    private static final int TEXT = 9;
+    private static final int TOOLTIP = 10;
+    private static final int SWITCH = 11;
+
+    /** Em size of our font matching the 9 px line of the vanilla TrueType provider of the same face. */
+    private static final float EM = 7.5f;
+
+    private static final int INK = 0xFFF2F4F8;
+    private static final int INK_DIM = 0xB4DCE1EA;
 
     /** One recorded piece, in GUI-scaled units. */
-    private record Piece(int kind, Object key, float x, float y, float w, float h, boolean hovered, boolean focused,
-                         boolean enabled, float value, float v2, float v3, float clipX0, float clipY0, float clipX1,
-                         float clipY1, float alpha) {
+    private static final class Piece {
+        int kind;
+        Object key;
+        float x, y, w, h;
+        boolean hovered, focused, enabled = true;
+        float value, v2, v3;
+        float alpha = 1f;
+        float cx0 = -1e5f, cy0 = -1e5f, cx1 = 1e5f, cy1 = 1e5f;
+        Object owner;
+        // text
+        List<Run> runs;
+        float scale = 1f;
+        float vanillaWidth;
+        boolean title;
+        // option buttons
+        String label;
+        String valueText;
+        boolean dropOwnText;
+
+        boolean clipped() {
+            return cx0 > -1e4f;
+        }
+    }
+
+    private record Run(String text, int color, boolean bold) {
     }
 
     private static final Set<Identifier> SPRITES = new HashSet<>();
@@ -76,10 +120,14 @@ public final class MenuChrome {
 
     private static final List<Piece> PIECES = new ArrayList<>();
     private static final ArrayDeque<float[]> CLIPS = new ArrayDeque<>();
+    private static final ArrayDeque<Object[]> OWNERS = new ArrayDeque<>();
     private static final Map<Object, float[]> ANIM = new WeakHashMap<>();
     private static boolean active;
     private static boolean inWorld;
     private static Screen screen;
+    private static String titleText = "";
+    private static Screen shownScreen;
+    private static float entrance = 1f;
     private static long lastNanos;
 
     private MenuChrome() {
@@ -100,9 +148,11 @@ public final class MenuChrome {
     public static void beginScreen(Screen s) {
         active = handles(s);
         screen = s;
+        titleText = s == null || s.getTitle() == null ? "" : s.getTitle().getString();
         inWorld = MinecraftClient.getInstance().world != null;
         PIECES.clear();
         CLIPS.clear();
+        OWNERS.clear();
     }
 
     /** True while the current screen is one of ours to draw. */
@@ -125,25 +175,34 @@ public final class MenuChrome {
 
     // ------------------------------------------------------------------ recording
 
-    private static void add(int kind, Object key, float x, float y, float w, float h, boolean hovered, boolean focused,
-                            boolean enabled, float value, float alpha) {
-        add(kind, key, x, y, w, h, hovered, focused, enabled, value, 0f, 0f, alpha);
-    }
-
-    private static void add(int kind, Object key, float x, float y, float w, float h, boolean hovered, boolean focused,
-                            boolean enabled, float value, float v2, float v3, float alpha) {
+    private static Piece add(int kind, Object key, float x, float y, float w, float h) {
         float[] c = CLIPS.peek();
-        if (c == null) {
-            PIECES.add(new Piece(kind, key, x, y, w, h, hovered, focused, enabled, value, v2, v3, -1e5f, -1e5f, 1e5f, 1e5f, alpha));
-        } else {
-            if (y + h < c[1] || y > c[3]) {
-                return;
-            }
-            PIECES.add(new Piece(kind, key, x, y, w, h, hovered, focused, enabled, value, v2, v3, c[0], c[1], c[2], c[3], alpha));
+        if (c != null && (y + h < c[1] || y > c[3])) {
+            return null;
         }
+        Piece p = new Piece();
+        p.kind = kind;
+        p.key = key;
+        p.x = x;
+        p.y = y;
+        p.w = w;
+        p.h = h;
+        if (c != null) {
+            p.cx0 = c[0];
+            p.cy0 = c[1];
+            p.cx1 = c[2];
+            p.cy1 = c[3];
+        }
+        Object[] owner = OWNERS.peek();
+        p.owner = owner == null ? null : owner[0];
+        PIECES.add(p);
+        return p;
     }
 
-    /** At the start of {@link ClickableWidget#render}: lists put their panel under their rows and clip them. */
+    /**
+     * At the start of {@link ClickableWidget#render}: lists put their panel under their rows and clip them, widgets
+     * reserve their place so their text lands on top of them.
+     */
     public static void widgetStart(ClickableWidget w) {
         if (!active || !w.visible) {
             return;
@@ -157,9 +216,42 @@ public final class MenuChrome {
             if ((Object) list instanceof ScrollInfo info && info.aquamarine$overflows()) {
                 width = Math.max(width, info.aquamarine$scrollbarX() + 10f - left);
             }
-            add(LIST, list, left, list.getY(), width, list.getHeight(), false, list.isFocused(), true, 0f, 1f);
+            Piece p = add(LIST, list, left, list.getY(), width, list.getHeight());
+            if (p != null) {
+                p.focused = list.isFocused();
+            }
             CLIPS.push(new float[]{list.getX(), list.getY(), list.getRight(), list.getBottom()});
+            OWNERS.push(new Object[]{list, null});
+            return;
         }
+        int kind = kindOf(w);
+        Piece p = null;
+        if (kind >= 0) {
+            p = add(kind, w, w.getX(), w.getY(), w.getWidth(), w.getHeight());
+        }
+        OWNERS.push(new Object[]{w, p});
+    }
+
+    private static int kindOf(ClickableWidget w) {
+        if (w instanceof SliderWidget) {
+            return SLIDER;
+        }
+        if (w instanceof TextFieldWidget field) {
+            return field.drawsBackground() ? FIELD : -1;
+        }
+        if (w instanceof CheckboxWidget) {
+            return CHECK;
+        }
+        if (w instanceof TabButtonWidget) {
+            return TAB;
+        }
+        if (w instanceof LockButtonWidget) {
+            return -1;
+        }
+        if (w instanceof PressableWidget) {
+            return BUTTON;
+        }
+        return -1;
     }
 
     /** At the end of {@link ClickableWidget#render}: the widget with its state as it was drawn. */
@@ -167,56 +259,197 @@ public final class MenuChrome {
         if (!active || !w.visible) {
             return;
         }
+        Object[] owner = OWNERS.peek();
+        if (owner == null || owner[0] != w) {
+            return;
+        }
+        OWNERS.pop();
         if (w instanceof EntryListWidget<?>) {
             CLIPS.poll();
         }
-        boolean hovered = w.isHovered();
-        boolean focused = w.isFocused();
-        boolean enabled = w.active;
-        int kind = -1;
-        float value = 0f;
-        if (w instanceof SliderWidget slider) {
-            kind = SLIDER;
-            value = ((SliderValue) slider).aquamarine$value();
-        } else if (w instanceof TextFieldWidget field) {
-            if (field.drawsBackground()) {
-                kind = FIELD;
+        Piece p = (Piece) owner[1];
+        if (p != null) {
+            p.hovered = w.isHovered();
+            p.focused = w.isFocused();
+            p.enabled = w.active;
+            p.alpha = alpha;
+            switch (p.kind) {
+                case SLIDER -> {
+                    p.value = ((SliderValue) w).aquamarine$value();
+                    split(p, w);
+                }
+                case CHECK -> {
+                    p.value = ((CheckboxWidget) w).isChecked() ? 1f : 0f;
+                    float size = CheckboxWidget.getCheckboxSize(MinecraftClient.getInstance().textRenderer);
+                    p.w = size;
+                    p.h = size;
+                }
+                case TAB -> p.value = ((TabButtonWidget) w).isCurrentTab() ? 1f : 0f;
+                case BUTTON -> {
+                    if (w instanceof CyclingButtonWidget<?> cycling && cycling.getValue() instanceof Boolean on) {
+                        split(p, w);
+                        if (p.label != null) {
+                            p.kind = SWITCH;
+                            p.value = on ? 1f : 0f;
+                            p.valueText = null;
+                        }
+                    } else {
+                        split(p, w);
+                    }
+                }
+                default -> {
+                }
             }
-        } else if (w instanceof CheckboxWidget box) {
-            kind = CHECK;
-            value = box.isChecked() ? 1f : 0f;
-        } else if (w instanceof TabButtonWidget tab) {
-            kind = TAB;
-            value = tab.isCurrentTab() ? 1f : 0f;
-        } else if (w instanceof LockButtonWidget) {
-            kind = -1;
-        } else if (w instanceof PressableWidget) {
-            kind = BUTTON;
-        }
-        if (kind == CHECK) {
-            float size = CheckboxWidget.getCheckboxSize(MinecraftClient.getInstance().textRenderer);
-            add(kind, w, w.getX(), w.getY(), size, size, hovered, focused, enabled, value, alpha);
-        } else if (kind >= 0) {
-            add(kind, w, w.getX(), w.getY(), w.getWidth(), w.getHeight(), hovered, focused, enabled, value, alpha);
         }
         if (w instanceof ScrollableWidget && scroll != null && scroll.aquamarine$overflows()) {
-            add(SCROLLBAR, w, scroll.aquamarine$scrollbarX(), w.getY(), 6f, w.getHeight(), scroll.aquamarine$dragging(), focused, true,
-                    0f, scroll.aquamarine$thumbY(), scroll.aquamarine$thumbHeight(), 1f);
+            Piece bar = add(SCROLLBAR, w, scroll.aquamarine$scrollbarX(), w.getY(), 6f, w.getHeight());
+            if (bar != null) {
+                bar.hovered = scroll.aquamarine$dragging();
+                bar.v2 = scroll.aquamarine$thumbY();
+                bar.v3 = scroll.aquamarine$thumbHeight();
+            }
         }
+    }
+
+    /** "Name: Value" messages become a name on the left and the value on the right. */
+    private static void split(Piece p, ClickableWidget w) {
+        if (w.getMessage() == null || w.getWidth() < 90) {
+            return;
+        }
+        String s = w.getMessage().getString();
+        int i = s.indexOf(": ");
+        if (i <= 0 || i >= s.length() - 2 || !renderable(s)) {
+            return;
+        }
+        p.label = s.substring(0, i);
+        p.valueText = s.substring(i + 2);
+        if (Fonts.TEXT.width(p.label + "  " + p.valueText, EM) > w.getWidth() - 18f) {
+            p.label = null;
+            p.valueText = null;
+            return;
+        }
+        p.dropOwnText = true;
+        PIECES.removeIf(t -> t.kind == TEXT && t.owner == w);
     }
 
     /** The selection box of a list row, instead of the vanilla white frame. */
     public static void selection(Object entry, float x, float y, float w, float h, boolean focused) {
         if (active) {
-            add(SELECTED, entry, x, y, w, h, false, focused, true, 0f, 1f);
+            Piece p = add(SELECTED, entry, x, y, w, h);
+            if (p != null) {
+                p.focused = focused;
+            }
         }
     }
 
     /** A row of a selectable list under the cursor. */
     public static void hoverRow(EntryListWidget<?> list, Object entry, float x, float y, float w, float h) {
         if (active && list instanceof AlwaysSelectedEntryListWidget<?>) {
-            add(HOVER_ROW, entry, x, y, w, h, true, false, true, 0f, 1f);
+            Piece p = add(HOVER_ROW, entry, x, y, w, h);
+            if (p != null) {
+                p.hovered = true;
+            }
         }
+    }
+
+    /** A tooltip background (x, y, w, h of its content); true when it is ours to draw. */
+    public static boolean tooltip(int x, int y, int w, int h) {
+        if (!active) {
+            return false;
+        }
+        Piece p = new Piece();
+        p.kind = TOOLTIP;
+        p.key = TOOLTIP;
+        p.x = x - 5f;
+        p.y = y - 5f;
+        p.w = w + 10f;
+        p.h = h + 10f;
+        PIECES.add(p);
+        return true;
+    }
+
+    /**
+     * A text of the screen about to be added to the GUI pass. Returns true when it is ours to draw: everything in
+     * the default font that our font can show. Anything else (resource pack fonts, special glyphs, obfuscated text)
+     * stays vanilla so no symbol is ever lost.
+     */
+    public static boolean text(TextRenderer renderer, OrderedText text, Matrix3x2fc m, int x, int y, int color,
+                               ScreenRect clip) {
+        if (!active || text == null) {
+            return false;
+        }
+        Object[] owner = OWNERS.peek();
+        if (owner != null && owner[1] instanceof Piece op && op.dropOwnText) {
+            return true;
+        }
+        List<Run> runs = new ArrayList<>();
+        StringBuilder current = new StringBuilder();
+        StringBuilder plain = new StringBuilder();
+        int base = color;
+        int[] state = {Integer.MIN_VALUE, 0};
+        boolean[] ok = {true};
+        text.accept((index, style, cp) -> {
+            StyleSpriteSource font = style.getFont();
+            if (style.isObfuscated() || font != null && font != StyleSpriteSource.DEFAULT
+                    && !StyleSpriteSource.DEFAULT.equals(font) || cp != ' ' && !Fonts.TEXT.has(cp)) {
+                ok[0] = false;
+                return false;
+            }
+            TextColor tc = style.getColor();
+            int c = tc == null ? base : (base & 0xFF000000) | tc.getRgb();
+            int bold = style.isBold() ? 1 : 0;
+            if (!current.isEmpty() && (c != state[0] || bold != state[1])) {
+                runs.add(new Run(current.toString(), state[0], state[1] == 1));
+                current.setLength(0);
+            }
+            state[0] = c;
+            state[1] = bold;
+            current.appendCodePoint(cp);
+            plain.appendCodePoint(cp);
+            return true;
+        });
+        if (!ok[0]) {
+            return false;
+        }
+        if (!current.isEmpty()) {
+            runs.add(new Run(current.toString(), state[0], state[1] == 1));
+        }
+        if (runs.isEmpty()) {
+            return true;
+        }
+        float k = (float) Math.sqrt(m.m00() * m.m00() + m.m01() * m.m01());
+        float sx = m.m00() * x + m.m10() * y + m.m20();
+        float sy = m.m01() * x + m.m11() * y + m.m21();
+        Piece p = new Piece();
+        p.kind = TEXT;
+        p.key = TEXT;
+        p.x = sx;
+        p.y = sy;
+        p.scale = k;
+        p.runs = runs;
+        p.vanillaWidth = renderer.getWidth(text) * k;
+        p.alpha = 1f;
+        p.owner = owner == null ? null : owner[0];
+        p.title = sy < 48f && !titleText.isEmpty() && titleText.contentEquals(plain);
+        if (clip != null) {
+            p.cx0 = clip.getLeft();
+            p.cy0 = clip.getTop();
+            p.cx1 = clip.getRight();
+            p.cy1 = clip.getBottom();
+        }
+        PIECES.add(p);
+        return true;
+    }
+
+    private static boolean renderable(String s) {
+        for (int i = 0; i < s.length(); ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp != ' ' && !Fonts.TEXT.has(cp)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** What a scrollable widget knows about its bar. */
@@ -248,6 +481,13 @@ public final class MenuChrome {
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 0f : Math.min(0.1f, (now - lastNanos) / 1.0e9f);
         lastNanos = now;
+        if (screen != shownScreen) {
+            boolean fromMenu = shownScreen != null && handles(shownScreen);
+            shownScreen = screen;
+            entrance = fromMenu ? 0.35f : 0f;
+        }
+        entrance = Math.min(1f, entrance + dt / 0.22f);
+        float e = Easing.clamp01(1f - (1f - entrance) * (1f - entrance) * (1f - entrance));
         float sw = fbWidth / gui;
         float sh = fbHeight / gui;
         c.pushTransform(0f, 0f, gui);
@@ -255,28 +495,37 @@ public final class MenuChrome {
             // the world behind the menu, blurred and dimmed by us (the HUD is not drawn under it)
             Shape all = Shape.rect(0f, 0f, sw, sh, 0f);
             if (Material.blurOn()) {
-                c.backdrop(all, Colors.withAlpha(0x0A0B0E, 120));
+                c.backdrop(all, Colors.withAlpha(0x0A0B0E, (int) (40 + 80 * e)));
             } else {
-                c.fill(all, 0xA00A0B0E);
+                c.fill(all, Colors.withAlpha(0x0A0B0E, (int) (160 * e)));
             }
             c.gradientV(Shape.rect(0f, 0f, sw, sh, 0f), 0x00000000, 0x40000000);
+        } else {
+            // a soft shade behind the content so the panels read over the backdrop
+            c.fadeLine(Shape.rect(0f, 0f, sw, sh, 0f), 0x30000000);
         }
+        c.pushAlpha(0.25f + 0.75f * e);
+        c.pushTransform(0f, (1f - e) * 6f, 1f);
         sheet(c, sh);
+        float k = 1f - (float) Math.exp(-dt * 16f);
         for (Piece p : PIECES) {
-            boolean clip = p.clipX0 > -1e4f;
+            boolean clip = p.clipped();
             if (clip) {
-                c.pushClip(p.clipX0, p.clipY0, p.clipX1 - p.clipX0, p.clipY1 - p.clipY0);
+                c.pushClip(p.cx0, p.cy0, p.cx1 - p.cx0, p.cy1 - p.cy0);
             }
-            float[] a = ANIM.computeIfAbsent(p.key, k -> new float[]{p.hovered ? 1f : 0f, p.focused ? 1f : 0f, p.value, 0f});
-            if (p.kind != SCROLLBAR && p.kind != LIST) {
-                float k = 1f - (float) Math.exp(-dt * 16f);
-                a[0] += ((p.hovered ? 1f : 0f) - a[0]) * k;
-                a[1] += ((p.focused ? 1f : 0f) - a[1]) * k;
-                a[2] += (p.value - a[2]) * (p.kind == SLIDER ? 1f : k);
+            float[] a = null;
+            if (p.kind != TEXT && p.kind != TOOLTIP) {
+                a = ANIM.computeIfAbsent(p.key, key -> new float[]{p.hovered ? 1f : 0f, p.focused ? 1f : 0f, p.value, 0f});
+                if (p.kind != SCROLLBAR && p.kind != LIST) {
+                    a[0] += ((p.hovered ? 1f : 0f) - a[0]) * k;
+                    a[1] += ((p.focused ? 1f : 0f) - a[1]) * k;
+                    a[2] += (p.value - a[2]) * (p.kind == SLIDER ? Math.min(1f, k * 2.2f) : k);
+                }
             }
             c.pushAlpha(p.alpha);
             switch (p.kind) {
                 case BUTTON -> button(c, p, a);
+                case SWITCH -> switchButton(c, p, a);
                 case SLIDER -> slider(c, p, a);
                 case FIELD -> field(c, p, a);
                 case CHECK -> check(c, p, a);
@@ -284,7 +533,9 @@ public final class MenuChrome {
                 case LIST -> list(c, p);
                 case SCROLLBAR -> scrollbar(c, p);
                 case SELECTED -> selected(c, p);
-                case HOVER_ROW -> c.fill(Shape.rect(p.x + 1f, p.y, p.w - 2f, p.h, 5f), 0x0DFFFFFF);
+                case HOVER_ROW -> c.fill(Shape.rect(p.x + 1f, p.y, p.w - 2f, p.h, 6f), 0x0EFFFFFF);
+                case TEXT -> text(c, p);
+                case TOOLTIP -> tooltip(c, p);
                 default -> {
                 }
             }
@@ -293,6 +544,8 @@ public final class MenuChrome {
                 c.popClip();
             }
         }
+        c.popTransform();
+        c.popAlpha();
         c.popTransform();
         PIECES.clear();
     }
@@ -304,7 +557,7 @@ public final class MenuChrome {
             if (p.kind == LIST) {
                 return;
             }
-            if (p.kind == SELECTED || p.kind == HOVER_ROW || p.kind == SCROLLBAR) {
+            if (p.kind == TEXT || p.kind == TOOLTIP || p.kind == SELECTED || p.kind == HOVER_ROW || p.kind == SCROLLBAR) {
                 continue;
             }
             x0 = Math.min(x0, p.x);
@@ -335,36 +588,73 @@ public final class MenuChrome {
         return Colors.lerp(base, Colors.withAlpha(Theme.accent, 170), focus);
     }
 
-    private static void button(Canvas c, Piece p, float[] a) {
+    private static void body(Canvas c, Piece p, float[] a) {
         float r = Math.min(6f, p.h * 0.32f);
-        Shape s = Shape.rect(p.x, p.y, p.w, p.h, r);
+        // pressing sinks the button a little
+        boolean down = p.hovered && p.enabled && MinecraftClient.getInstance().mouse.wasLeftButtonClicked();
+        float inset = down ? 0.6f : 0f;
+        Shape s = Shape.rect(p.x + inset, p.y + inset, p.w - inset * 2f, p.h - inset * 2f, r);
         if (p.enabled) {
             c.shadow(s, 6f, Colors.withAlpha(0x000000, (int) (40 + 30 * a[0])), true);
         }
         c.fill(s, surface(p.enabled, a[0]));
-        // a soft top light, like the panels of the ClickGui
         c.gradientV(Shape.rect(p.x + 1f, p.y + 1f, p.w - 2f, p.h * 0.5f).radii(r - 1f, r - 1f, 0f, 0f),
                 Colors.withAlpha(0xFFFFFF, (int) (p.enabled ? 10 + 10 * a[0] : 4)), 0x00FFFFFF);
         c.stroke(s, 1f, edge(p.enabled, a[0], a[1] * (p.hovered ? 0.6f : 1f)));
     }
 
-    private static void slider(Canvas c, Piece p, float[] a) {
-        float r = Math.min(6f, p.h * 0.32f);
-        Shape s = Shape.rect(p.x, p.y, p.w, p.h, r);
-        c.fill(s, surface(p.enabled, a[0]));
-        float v = Math.max(0f, Math.min(1f, a[2]));
-        float knob = p.x + 4f + v * (p.w - 8f);
-        // the filled part, in the accent, fading towards the knob
-        if (knob - p.x > 2f) {
-            c.pushClip(p.x, p.y, knob - p.x, p.h);
-            c.gradientH(s, Colors.withAlpha(Theme.accent, p.enabled ? 34 : 14), Colors.withAlpha(Theme.accent, p.enabled ? 70 : 24));
-            c.popClip();
+    private static void button(Canvas c, Piece p, float[] a) {
+        body(c, p, a);
+        if (p.label != null) {
+            labelValue(c, p);
         }
-        c.stroke(s, 1f, edge(p.enabled, a[0], a[1]));
-        // a slim accent line under the label, so it never covers the text
-        float kh = p.h - 10f;
-        Shape k = Shape.rect(knob - 1f, p.y + 5f, 2f, kh, 1f);
-        c.fill(k, Colors.withAlpha(Theme.accent, p.enabled ? (int) (150 + 80 * a[0]) : 70));
+    }
+
+    private static void labelValue(Canvas c, Piece p) {
+        float cy = p.y + p.h * 0.5f;
+        int ink = p.enabled ? INK : 0x70DCE1EA;
+        c.text(Fonts.TEXT, p.label, p.x + 9f, cy, EM, ink);
+        if (p.valueText != null) {
+            c.textRight(Fonts.TEXT_BOLD, p.valueText, p.x + p.w - 9f, cy, EM,
+                    p.enabled ? Colors.lerp(INK_DIM, INK, 0.25f) : 0x50DCE1EA);
+        }
+    }
+
+    private static void switchButton(Canvas c, Piece p, float[] a) {
+        body(c, p, a);
+        float cy = p.y + p.h * 0.5f;
+        c.text(Fonts.TEXT, p.label, p.x + 9f, cy, EM, p.enabled ? INK : 0x70DCE1EA);
+        float sw = 20f;
+        float sh = 11f;
+        c.pushAlpha(p.enabled ? 1f : 0.45f);
+        Switch.draw(c, p.x + p.w - 9f - sw, cy - sh * 0.5f, sw, sh, a[2], a[0]);
+        c.popAlpha();
+    }
+
+    private static void slider(Canvas c, Piece p, float[] a) {
+        body(c, p, a);
+        float v = Easing.clamp01(a[2]);
+        if (p.label != null) {
+            float cy = p.y + p.h * 0.5f - 1.5f;
+            c.text(Fonts.TEXT, p.label, p.x + 9f, cy, EM, p.enabled ? INK : 0x70DCE1EA);
+            c.textRight(Fonts.TEXT_BOLD, p.valueText, p.x + p.w - 9f, cy, EM,
+                    p.enabled ? Colors.lerp(INK_DIM, INK, 0.25f) : 0x50DCE1EA);
+        }
+        // a slim track along the bottom with the filled part and a round knob
+        float tx = p.x + 9f;
+        float tw = p.w - 18f;
+        float ty = p.label != null ? p.y + p.h - 5.5f : p.y + p.h * 0.5f;
+        c.rect(tx, ty - 1f, tw, 2f, 1f, 0x1EFFFFFF);
+        float fill = tw * v;
+        if (fill > 0.5f) {
+            c.rect(tx, ty - 1f, fill, 2f, 1f, Colors.withAlpha(Theme.accent, p.enabled ? 230 : 90));
+        }
+        float knob = 2.6f + 0.7f * a[0] + 0.5f * a[1];
+        c.shadow(Shape.circle(tx + fill, ty, knob), 4f, 0x55000000, false);
+        c.fill(Shape.circle(tx + fill, ty, knob), p.enabled ? INK : 0x80DCE1EA);
+        if (a[0] > 0.01f) {
+            c.fill(Shape.circle(tx + fill, ty, knob + 3f), Colors.withAlpha(Theme.accent, (int) (40 * a[0])));
+        }
     }
 
     private static void field(Canvas c, Piece p, float[] a) {
@@ -409,12 +699,9 @@ public final class MenuChrome {
     }
 
     private static void scrollbar(Canvas c, Piece p) {
-        // v2 / v3 carry the thumb (y, height); the track is the widget's height
         float x = p.x + 2f;
-        float thumbY = p.v2;
-        float thumbH = p.v3;
         c.rect(x, p.y + 2f, 2.5f, p.h - 4f, 1.25f, 0x10FFFFFF);
-        c.rect(x - 0.25f, thumbY + 1f, 3f, Math.max(8f, thumbH - 2f), 1.5f, p.hovered ? 0xA0FFFFFF : 0x60FFFFFF);
+        c.rect(x - 0.25f, p.v2 + 1f, 3f, Math.max(8f, p.v3 - 2f), 1.5f, p.hovered ? 0xA0FFFFFF : 0x60FFFFFF);
     }
 
     private static void selected(Canvas c, Piece p) {
@@ -422,5 +709,44 @@ public final class MenuChrome {
         c.fill(s, 0x1CFFFFFF);
         c.stroke(s, 1f, p.focused ? Colors.withAlpha(Theme.accent, 170) : 0x30FFFFFF);
         c.rect(p.x + 3f, p.y + p.h * 0.5f - 4f, 2f, 8f, 1f, Colors.withAlpha(Theme.accent, p.focused ? 255 : 150));
+    }
+
+    private static void tooltip(Canvas c, Piece p) {
+        Shape s = Shape.rect(p.x, p.y, p.w, p.h, 7f);
+        c.shadow(s, 10f, 0x60000000, false);
+        c.fill(s, 0xF0141518);
+        c.stroke(s, 1f, 0x1CFFFFFF);
+    }
+
+    private static void text(Canvas c, Piece p) {
+        float size = EM * p.scale;
+        SdfFont display = Fonts.DISPLAY;
+        if (p.title) {
+            size = 10.5f * p.scale;
+            float w = 0f;
+            for (Run r : p.runs) {
+                w += display.width(r.text, size);
+            }
+            float x = p.x + (p.vanillaWidth - w) * 0.5f;
+            float cy = p.y + 4.5f * p.scale;
+            for (Run r : p.runs) {
+                x += c.text(display, r.text, x, cy, size, ink(r.color));
+            }
+            return;
+        }
+        float w = 0f;
+        for (Run r : p.runs) {
+            w += (r.bold ? Fonts.TEXT_BOLD : Fonts.TEXT).width(r.text, size);
+        }
+        float x = p.x + (p.vanillaWidth - w) * 0.5f;
+        float cy = p.y + 4.5f * p.scale;
+        for (Run r : p.runs) {
+            x += c.text(r.bold ? Fonts.TEXT_BOLD : Fonts.TEXT, r.text, x, cy, size, ink(r.color));
+        }
+    }
+
+    /** Pure white of vanilla becomes the ink of the interface. */
+    private static int ink(int color) {
+        return (color & 0xFFFFFF) == 0xFFFFFF ? (color & 0xFF000000) | (INK & 0xFFFFFF) : color;
     }
 }

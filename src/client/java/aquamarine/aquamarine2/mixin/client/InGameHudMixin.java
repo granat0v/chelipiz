@@ -41,6 +41,7 @@ public abstract class InGameHudMixin {
     /** Our blocks are laid out at the end of the vanilla HUD pass and add their vanilla pieces there. */
     @Inject(method = "render", at = @At("TAIL"))
     private void aquamarine$hudUpdate(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        aquamarine.aquamarine2.client.render.text.VanillaText.captureHud(context);
         HudManager.update(net.minecraft.client.MinecraftClient.getInstance(), context);
     }
 

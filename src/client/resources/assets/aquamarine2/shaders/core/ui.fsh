@@ -400,12 +400,17 @@ void main() {
         vec3 second = vec3(floor(c2 / 65536.0), mod(floor(c2 / 256.0), 256.0), mod(c2, 256.0)) / 255.0;
         vec2 uv = p / max(vShape.xy, vec2(1.0));
         float mode = vShape.w;
-        if (mode > 1.5) {
+        if (mode > 1.5 && mode < 2.5) {
             float t = abs(uv.x);
             rgb = mix(vColor.rgb, second, t);
             alpha *= 1.0 - smoothstep(0.15, 1.0, t);
         } else {
-            float t = clamp((mode > 0.5 ? uv.x : uv.y) * 0.5 + 0.5, 0.0, 1.0);
+            // 3 and 4: vertical / horizontal with the own color at the far end (a start that is fully clear)
+            bool horizontal = (mode > 0.5 && mode < 1.5) || mode > 3.5;
+            float t = clamp((horizontal ? uv.x : uv.y) * 0.5 + 0.5, 0.0, 1.0);
+            if (mode > 2.5) {
+                t = 1.0 - t;
+            }
             rgb = mix(vColor.rgb, second, t);
             alpha = min(alpha * mix(1.0, vExtra.z, t), 1.0);
         }

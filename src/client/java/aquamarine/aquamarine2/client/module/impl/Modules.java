@@ -21,6 +21,7 @@ import aquamarine.aquamarine2.client.module.impl.visual.Breadcrumbs;
 import aquamarine.aquamarine2.client.module.impl.visual.Crosshair;
 import aquamarine.aquamarine2.client.module.impl.visual.CustomFog;
 import aquamarine.aquamarine2.client.module.impl.visual.DamageNumbers;
+import aquamarine.aquamarine2.client.module.impl.visual.Tags;
 import aquamarine.aquamarine2.client.module.impl.visual.Esp;
 import aquamarine.aquamarine2.client.module.impl.visual.Halo;
 import aquamarine.aquamarine2.client.module.impl.visual.JumpCircles;
@@ -43,7 +44,7 @@ public final class Modules {
                 new AttackAura(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
                 new Sprint(), new Speed(), new NoSlow(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
-                new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(),
+                new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(), new Tags(),
                 new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),
                 new Particles(), new Trails(), new JumpCircles(), new Halo(), new BlockOutline(),
                 new CustomFog(), new NightSky(), new Glint(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
