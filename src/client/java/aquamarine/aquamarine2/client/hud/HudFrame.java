@@ -3,9 +3,6 @@ package aquamarine.aquamarine2.client.hud;
 import aquamarine.aquamarine2.client.module.impl.HudModule;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
-import aquamarine.aquamarine2.client.ui.Colors;
-import aquamarine.aquamarine2.client.ui.Material;
-import aquamarine.aquamarine2.client.ui.Theme;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 
@@ -37,21 +34,17 @@ public final class HudFrame {
         return vy + local * vk;
     }
 
-    /** Blurred panel tinted with the theme background and a hairline edge: the base of every HUD block. */
+    /** A HUD card (see {@link HudStyle#card}): the base of every block. */
     public void panel(Canvas c, Shape shape) {
-        panel(c, shape, true);
+        HudStyle.card(c, shape, true);
     }
 
     public void panel(Canvas c, Shape shape, boolean outline) {
-        c.shadow(shape, 12f, Colors.alpha(Theme.SHADOW, 0.5f), true);
-        surface(c, shape);
-        if (outline) {
-            c.stroke(shape, 1f, Theme.HAIRLINE);
-        }
+        HudStyle.card(c, shape, outline);
     }
 
-    /** Panel surface without shadow and outline, for shapes that are drawn as several merged pieces. */
+    /** Card material without shadow and outline, for shapes that are drawn as several merged pieces. */
     public void surface(Canvas c, Shape shape) {
-        Material.hud(c, shape, Theme.PANEL_TINT);
+        HudStyle.material(c, shape);
     }
 }

@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.hud.ListBlock;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
@@ -224,9 +225,11 @@ public final class CooldownsElement extends HudElement {
         }
 
         @Override
-        public void content(Canvas c, int index, float x, float right, float cy) {
+        public void content(Canvas c, int index, float x, float right, float rowCy) {
             Row row = rows.get(index);
             boolean m = block.mirrored();
+            // with the bar the text moves up a little, so the bar has the room under it
+            float cy = bar.enabled() ? rowCy - 1.5f : rowCy;
             if (names.enabled()) {
                 if (m) {
                     c.textRight(Fonts.TEXT, row.name, right, cy, NAME, Theme.TEXT);
@@ -241,9 +244,7 @@ public final class CooldownsElement extends HudElement {
             timers.computeIfAbsent(row.key, k -> new Odometer())
                     .draw(c, Fonts.TEXT_BOLD, time(row), timeRight, cy, TIME, ending ? Theme.accent : Theme.TEXT_DIM, dt);
             if (bar.enabled()) {
-                float by = cy + 7f;
-                c.rect(x, by, right - x, 1.5f, 0.75f, Theme.HAIRLINE);
-                c.rect(x, by, (right - x) * row.share, 1.5f, 0.75f, Colors.alpha(Theme.accent, 0.85f));
+                HudStyle.meter(c, x, rowCy + 4.5f, right - x, 1.5f, row.share, 0f, Colors.alpha(Theme.accent, 0.9f), m);
             }
         }
     };

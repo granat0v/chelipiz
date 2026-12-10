@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.hud.ListBlock;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
@@ -205,8 +206,9 @@ public final class EffectsElement extends HudElement {
         }
 
         @Override
-        public void content(Canvas c, int index, float x, float right, float cy) {
+        public void content(Canvas c, int index, float x, float right, float rowCy) {
             Row row = rows.get(index);
+            float cy = bar.enabled() && row.ticks >= 0 ? rowCy - 1.5f : rowCy;
             boolean bad = harmful.enabled() && row.type.value().getCategory() == StatusEffectCategory.HARMFUL;
             int nameColor = bad ? CRIMSON : Theme.TEXT;
             int levelColor = bad ? Colors.alpha(CRIMSON, 0.7f) : Theme.TEXT_DIM;
@@ -230,10 +232,8 @@ public final class EffectsElement extends HudElement {
             }
             if (bar.enabled() && row.ticks >= 0) {
                 float share = Math.min(1f, row.ticks / (float) Math.max(1, longest.getOrDefault(row.key, row.ticks)));
-                float by = cy + 7f;
-                float bw = (right - x) * share;
-                c.rect(x, by, right - x, 1.5f, 0.75f, Theme.HAIRLINE);
-                c.rect(block.mirrored() ? right - bw : x, by, bw, 1.5f, 0.75f, ending ? Theme.WARN : bad ? CRIMSON : Theme.accent);
+                HudStyle.meter(c, x, rowCy + 4.5f, right - x, 1.5f, share, 0f, ending ? Theme.WARN : bad ? CRIMSON : Theme.accent,
+                        block.mirrored());
             }
         }
     };

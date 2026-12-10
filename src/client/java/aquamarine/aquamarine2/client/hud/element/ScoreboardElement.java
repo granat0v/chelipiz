@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
@@ -48,6 +49,7 @@ public final class ScoreboardElement extends HudElement {
     private static final float TITLE_PIECE = 25f;
     /** Corners along the cuts of the semi-split view. */
     private static final float CUT = 3f;
+    private static final float INNER_PAD = 2f;
 
     private final BoolSetting scores = add(new BoolSetting("Очки", true));
     private final ModeSetting scoreColor = add(new ModeSetting("Цвет очков", "Приглушённый", "Приглушённый", "Как на сервере"));
@@ -133,13 +135,14 @@ public final class ScoreboardElement extends HudElement {
         }
         float g = gap.update(frame.dt, switch (view()) {
             case FULL -> 0f;
-            case SEMI -> 3f;
-            case SPLIT -> 4f;
+            case SEMI -> HudStyle.GAP_SEMI;
+            case SPLIT -> HudStyle.GAP_SPLIT;
         });
+        float in = inset();
         float tw = Math.max(110f, w + PAD * 2f);
         float th = view() == View.FULL
-                ? (head ? HEADER : PAD - 2f) + lines.size() * ROW + PAD - 2f
-                : (head ? TITLE_PIECE + g : 0f) + lines.size() * PIECE + Math.max(0, lines.size() - 1) * g;
+                ? (head ? HEADER + INNER_PAD : PAD - 2f) + lines.size() * ROW + (head ? INNER_PAD + HudStyle.INSET : PAD - 2f)
+                : in * 2f + (head ? titleH() + g : 0f) + lines.size() * PIECE + Math.max(0, lines.size() - 1) * g;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
@@ -148,28 +151,40 @@ public final class ScoreboardElement extends HudElement {
         height = panelH.update(frame.dt, th);
     }
 
+    /** Inset of the inner pieces of the semi-split body. */
+    private float inset() {
+        return view() == View.SEMI ? HudStyle.INSET : 0f;
+    }
+
+    /** Height of the title: on the semi-split body it stays on the card, a split title is a card of its own. */
+    private float titleH() {
+        return view() == View.SEMI ? HEADER - 1f : TITLE_PIECE;
+    }
+
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean head = headerOn();
         boolean full = view() == View.FULL;
         float g = gap.get();
-        float titleH = full ? HEADER : TITLE_PIECE;
+        float in = inset();
+        float titleH = full ? HEADER : titleH();
         float rowH = full ? ROW : PIECE;
-        float firstRow = full ? y + (head ? HEADER + 4f : PAD - 2f) : y + (head ? TITLE_PIECE + g : 0f);
+        float firstRow = full ? y + (head ? HEADER + INNER_PAD : PAD - 2f) : y + in + (head ? titleH + g : 0f);
         if (full) {
-            frame.panel(c, Shape.rect(x, y, width, height, 11f));
+            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+            if (head && !lines.isEmpty()) {
+                HudStyle.inner(c, Shape.rect(x + HudStyle.INSET, y + HEADER, width - HudStyle.INSET * 2f,
+                        height - HEADER - HudStyle.INSET, HudStyle.R_INNER));
+            }
         } else {
-            drawPieces(c, frame, x, y, head, firstRow, rowH, g);
+            drawPieces(c, x, y, head, firstRow, rowH, g, in);
         }
         c.pushClip(x, y, width, height);
         if (head) {
-            float ts = full ? 9.5f : 11f;
+            float ts = full ? 9.5f : view() == View.SEMI ? 10f : 11f;
             float tw = title.width(ts);
             float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
-            title.draw(c, tx, y + titleH * 0.5f + (full ? 1f : 0f), ts, Theme.TEXT);
-            if (full) {
-                headerView.divider(c, x + PAD, y + HEADER, width - PAD * 2f);
-            }
+            title.draw(c, tx, y + in + titleH * 0.5f + (full ? 0.5f : 0f), ts, Theme.TEXT);
         }
         float right = x + width - PAD;
         for (int i = 0; i < lines.size(); i++) {
@@ -193,44 +208,26 @@ public final class ScoreboardElement extends HudElement {
         }
     }
 
-    /** Semi-split: one body cut by thin straight gaps. Split: separate cards. */
-    private void drawPieces(Canvas c, HudFrame frame, float x, float y, boolean head, float firstRow, float rowH, float g) {
+    /** Semi-split: one card holding a lighter piece per line. Split: separate cards, the title the largest. */
+    private void drawPieces(Canvas c, float x, float y, boolean head, float firstRow, float rowH, float g, float in) {
         boolean semi = view() == View.SEMI;
-        int count = lines.size() + (head ? 1 : 0);
-        float[] tops = new float[count];
-        float[] heights = new float[count];
-        int n = 0;
+        if (semi) {
+            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+            for (int i = 0; i < lines.size(); i++) {
+                boolean first = i == 0 && !head;
+                boolean last = i == lines.size() - 1;
+                float top = first ? HudStyle.R_INNER : CUT + 1f;
+                float bottom = last ? HudStyle.R_INNER : CUT + 1f;
+                HudStyle.inner(c, Shape.rect(x + in, firstRow + i * (rowH + g), width - in * 2f, rowH)
+                        .radii(top, top, bottom, bottom));
+            }
+            return;
+        }
         if (head) {
-            tops[n] = y;
-            heights[n++] = TITLE_PIECE;
+            HudStyle.card(c, Shape.rect(x, y, width, TITLE_PIECE, HudStyle.R_PIECE + 1f));
         }
         for (int i = 0; i < lines.size(); i++) {
-            tops[n] = firstRow + i * (rowH + g);
-            heights[n++] = rowH;
-        }
-        int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
-        if (semi) {
-            c.shadow(Shape.rect(x, y, width, height, 7f), 16f, shadow, true);
-        } else {
-            for (int i = 0; i < n; i++) {
-                c.shadow(Shape.rect(x, tops[i], width, heights[i], 7f), 16f, shadow, true);
-            }
-        }
-        for (int i = 0; i < n; i++) {
-            Shape piece = Shape.rect(x, tops[i], width, heights[i], 7f);
-            if (semi) {
-                // one body cut by thin straight gaps: round outer corners, tight ones along the cuts
-                float top = i == 0 ? 7f : CUT;
-                float bottom = i == n - 1 ? 7f : CUT;
-                piece = Shape.rect(x, tops[i], width, heights[i]).radii(top, top, bottom, bottom);
-            }
-            frame.surface(c, piece);
-            if (head && i == 0) {
-                headerView.wash(c, piece, false);
-            }
-            if (!semi) {
-                c.stroke(piece, 1f, Theme.HAIRLINE);
-            }
+            HudStyle.card(c, Shape.rect(x, firstRow + i * (rowH + g), width, rowH, HudStyle.R_PIECE));
         }
     }
 

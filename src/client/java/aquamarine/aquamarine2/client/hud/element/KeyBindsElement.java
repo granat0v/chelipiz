@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.hud.ListBlock;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.module.ModuleManager;
@@ -67,13 +68,13 @@ public final class KeyBindsElement extends HudElement {
     }
 
     private float keyWidth(String key) {
-        return Fonts.TEXT_BOLD.width(key, KEY) + 9f;
+        return HudStyle.keycapWidth(key);
     }
 
     @Override
     protected void layout(HudFrame frame) {
         collect(frame);
-        block.rowH = view() == View.FULL ? 17f : 19f;
+        block.rowH = 17f;
         block.update(view(), headerOn(), iconsRight(alignRight()), frame.dt);
         float nameW = 0f;
         float keyW = 0f;
@@ -128,21 +129,15 @@ public final class KeyBindsElement extends HudElement {
             float t = on(index);
             String name = rows.get(index).name();
             String key = keys.get(index);
-            float kw = keyWidth(key);
-            float kh = 12f;
+            float kw = HudStyle.keycapWidth(key);
             int nameColor = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, t);
-            int capFill = Colors.lerp(Theme.CONTROL, Colors.alpha(Theme.accent, 0.22f), t);
-            int capText = Colors.lerp(Theme.TEXT_DIM, Theme.accent, t);
-            float kx;
             if (block.mirrored()) {
                 c.textRight(Fonts.TEXT, name, right, cy, NAME, nameColor);
-                kx = x;
+                HudStyle.keycap(c, key, x, cy, t);
             } else {
                 c.text(Fonts.TEXT, name, x, cy, NAME, nameColor);
-                kx = right - kw;
+                HudStyle.keycap(c, key, right - kw, cy, t);
             }
-            c.rect(kx, cy - kh * 0.5f, kw, kh, 4f, capFill);
-            c.textCentered(Fonts.TEXT_BOLD, key, kx + kw * 0.5f, cy, KEY, capText);
         }
     };
 

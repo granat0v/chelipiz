@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.hud.HudManager;
 import aquamarine.aquamarine2.client.hud.ListBlock;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
@@ -49,6 +50,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private final Anim topW = new Anim(-1f, 12f);
     private final Anim gap = new Anim(0f, 12f);
     private final Anim topLean = new Anim(0.5f, 10f);
+    private final Anim semiK = new Anim(0f, 12f);
     private List<Readouts.Item> items = List.of();
     private Mode mode = Mode.ROW;
     private int split;
@@ -100,9 +102,14 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private float gapTarget() {
         return switch (view()) {
             case FULL -> 0f;
-            case SEMI -> 3f;
-            case SPLIT -> 4f;
+            case SEMI -> HudStyle.GAP_SEMI;
+            case SPLIT -> HudStyle.GAP_SPLIT + 1f;
         };
+    }
+
+    /** Inset of the inner pieces of the semi-split view from the edge of the body. */
+    private float inset() {
+        return HudStyle.INSET * semiK.get();
     }
 
     @Override
@@ -117,6 +124,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             default -> Mode.ROW;
         };
         float g = gap.update(frame.dt, gapTarget());
+        float in = semiK.update(frame.dt, view() == View.SEMI ? 1f : 0f) * HudStyle.INSET;
         float tw;
         float th;
         float top = 0f;
@@ -129,7 +137,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                     for (Readouts.Item item : items) {
                         tw += cellWidth(item);
                     }
-                    tw += Math.max(0, items.size() - 1) * g;
+                    tw += Math.max(0, items.size() - 1) * g + in * 2f;
                 }
                 th = ROW_H;
             }
@@ -138,11 +146,11 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                 top = PAD * 2f + readouts.rowWidth(items.subList(0, split), DIVIDER);
                 float bottom = PAD * 2f + readouts.rowWidth(items.subList(split, items.size()), DIVIDER);
                 // the top pill always stays visibly shorter, so the fillets have room on both sides
-                tw = Math.max(bottom, top + FILLET * 2f + 12f);
+                tw = Math.max(bottom, top + FILLET * 2f + 12f) + in * 2f;
                 th = ROW_H * 2f + g;
             }
             default -> {
-                block.rowH = view() == View.FULL ? 16f : 20f;
+                block.rowH = 16f;
                 block.update(view(), headerOn(), iconsRight(side() > 0), frame.dt);
                 labelW = 0f;
                 float valueW = 0f;
@@ -212,8 +220,9 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
 
     private void renderRow(Canvas c, HudFrame frame, float x, float y) {
         float cy = y + height * 0.5f;
+        float r = height * 0.5f;
         if (view() == View.FULL) {
-            frame.panel(c, Shape.rect(x, y, width, height, height * 0.5f));
+            frame.panel(c, Shape.rect(x, y, width, height, r));
             c.pushClip(x, y, width, height);
             readouts.drawRow(c, items, x + PAD, cy, DIVIDER, dt);
             c.popClip();
@@ -221,34 +230,25 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         }
         boolean semi = view() == View.SEMI;
         float g = gap.get();
-        float r = height * 0.5f;
-        int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
-        float px = x;
+        float in = inset();
+        float px = x + in;
         if (semi) {
-            c.shadow(Shape.rect(x, y, width, height, r), 16f, shadow, true);
+            // one body holding a lighter piece per readout, like a segmented control
+            HudStyle.card(c, Shape.rect(x, y, width, height, r));
+            float ph = height - in * 2f;
+            for (Readouts.Item item : items) {
+                float cw = cellWidth(item);
+                HudStyle.inner(c, Shape.rect(px, y + in, cw, ph, ph * 0.5f));
+                px += cw + g;
+            }
         } else {
             for (Readouts.Item item : items) {
-                c.shadow(Shape.rect(px, y, cellWidth(item), height, r), 16f, shadow, true);
-                px += cellWidth(item) + g;
+                float cw = cellWidth(item);
+                HudStyle.card(c, Shape.rect(px, y, cw, height, r));
+                px += cw + g;
             }
         }
-        px = x;
-        for (int i = 0; i < items.size(); i++) {
-            float cw = cellWidth(items.get(i));
-            Shape cell = Shape.rect(px, y, cw, height, r);
-            if (semi) {
-                // one pill cut by thin straight gaps: round ends outside, tight corners along the cuts
-                float left = i == 0 ? r : CUT;
-                float right = i == items.size() - 1 ? r : CUT;
-                cell = Shape.rect(px, y, cw, height).radii(left, right, right, left);
-            }
-            frame.surface(c, cell);
-            if (!semi) {
-                c.stroke(cell, 1f, Theme.HAIRLINE);
-            }
-            px += cw + g;
-        }
-        px = x;
+        px = x + in;
         c.pushClip(x, y, width, height);
         for (Readouts.Item item : items) {
             readouts.drawRow(c, List.of(item), px + CELL_PAD, cy, DIVIDER, dt);
@@ -259,7 +259,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
 
     private void renderTwoRows(Canvas c, HudFrame frame, float x, float y) {
         float g = gap.get();
-        float tw = Math.min(topW.get(), width - FILLET * 2f - 4f);
+        float tw = Math.min(topW.get() + inset() * 2f, width - FILLET * 2f - 4f);
         // the shorter top row leans to the screen side the block is on, or stays centered
         float lean = topLean.update(dt, side() * 0.5f + 0.5f);
         float tx = x + (width - tw) * lean;
@@ -272,18 +272,14 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                 frame.panel(c, shape);
             }
             case SEMI -> {
-                // two pieces of one body, cut by a thin straight gap: the corners along the cut are
-                // tight where the pieces face each other and round where the wider one sticks out
-                float outL = Easing.clamp01((tx - x) / r);
-                float outR = Easing.clamp01((x + width - tx - tw) / r);
-                Shape topShape = Shape.rect(tx, y, tw, ROW_H).radii(r, r, CUT, CUT);
-                Shape bottomShape = Shape.rect(x, bottomY, width, ROW_H)
-                        .radii(CUT + (r - CUT) * outL, CUT + (r - CUT) * outR, r, r);
-                int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
-                c.shadow(topShape, 16f, shadow, true);
-                c.shadow(bottomShape, 16f, shadow, true);
-                frame.surface(c, topShape);
-                frame.surface(c, bottomShape);
+                // one body, as in the whole view, holding a lighter piece for each row
+                float in = inset();
+                Shape shape = Shape.rect(tx, y, tw, ROW_H + g + r).radii(r, r, 0f, 0f)
+                        .fillet(x, bottomY, width, ROW_H, r, FILLET);
+                HudStyle.card(c, shape);
+                float ph = ROW_H - in - g * 0.5f;
+                HudStyle.inner(c, Shape.rect(tx + in, y + in, tw - in * 2f, ph, ph * 0.5f));
+                HudStyle.inner(c, Shape.rect(x + in, bottomY + g * 0.5f, width - in * 2f, ph, ph * 0.5f));
             }
             case SPLIT -> {
                 Shape topShape = Shape.rect(tx, y, tw, ROW_H, r);

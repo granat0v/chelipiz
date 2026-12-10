@@ -14,11 +14,11 @@ import aquamarine.aquamarine2.client.ui.anim.Easing;
  */
 public final class HudHeader {
     /** Height inside a whole panel. */
-    public static final float HEIGHT = 18f;
+    public static final float HEIGHT = 20f;
     /** Height as its own piece. */
-    public static final float HEIGHT_PIECE = 25f;
+    public static final float HEIGHT_PIECE = 24f;
     /** Size factor of a header piece relative to the in-panel one. */
-    public static final float PIECE_SCALE = 1.22f;
+    public static final float PIECE_SCALE = 1.18f;
     public static final float TILE = 13f;
     public static final float TITLE = 9f;
     private static final float TITLE_GAP = 6f;

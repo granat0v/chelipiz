@@ -166,7 +166,7 @@ public final class ModuleListElement extends HudElement {
             float[] below = i + 1 < rows.size() ? rows.get(i + 1) : null;
             boolean joinUp = nk > 0.05f && above != null && r[1] - (above[1] + above[3]) < 1f;
             boolean joinDown = nk > 0.05f && below != null && below[1] - (r[1] + r[3]) < 1f;
-            float rr = Math.min(5f, r[3] * 0.5f);
+            float rr = Math.min(4.5f, r[3] * 0.5f);
             if (!joinUp && !joinDown) {
                 drawRow(c, frame, r, rr, above == null, below == null, right, sc, edge);
                 continue;
@@ -211,7 +211,8 @@ public final class ModuleListElement extends HudElement {
         float nearFlush = rr;
         if (n != null) {
             nearFlush = 0f;
-            nearFree = wider ? 0f : rr;
+            // the outer corner of a step is only as round as the step is deep, so a short step leaves no bite
+            nearFree = wider ? 0f : Math.min(rr, Math.max(0f, r[2] - n[2]));
             if (wider) {
                 if (up) {
                     top -= REACH;
@@ -246,7 +247,8 @@ public final class ModuleListElement extends HudElement {
             float mx = right ? n[0] : x + cut;
             float mw = right ? x + width - cut - n[0] : n[0] + n[2] - (x + cut);
             float my = up ? n[1] - 20f : n[1];
-            shape.fillet(mx, my, Math.max(0.5f, mw), n[3] + 20f, 0f, Math.min(nk, step));
+            // a small inner fillet: the steps read crisp, with just the edge of the corner softened
+            shape.fillet(mx, my, Math.max(0.5f, mw), n[3] + 20f, 0f, Math.min(nk * 0.3f, step));
         } else {
             // the narrower neighbour reaches into this row; a plain union, the inner step is in its own band
             float my = up ? n[1] - 20f : n[1] - REACH;

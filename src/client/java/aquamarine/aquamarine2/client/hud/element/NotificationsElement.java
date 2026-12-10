@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 import aquamarine.aquamarine2.client.render.Canvas;
@@ -26,7 +27,7 @@ import java.util.List;
  */
 public final class NotificationsElement extends HudElement {
     private static final float CARD_H = 34f;
-    private static final float R = CARD_H * 0.5f;
+    private static final float R = 12f;
     private static final float GAP = 6f;
     private static final float MIN_W = 150f;
     private static final int MAX = 4;
@@ -165,11 +166,13 @@ public final class NotificationsElement extends HudElement {
         float icx = mirror ? x + cw - 6f - 11f : x + 6f + 11f;
         boolean toggle = note.toggle != null;
         float k = note.knob.get();
+        // the icon on a lighter inner tile, lit by the module state
+        Shape tile = Shape.rect(icx - 11f, cy - 11f, 22f, 22f, R - 6f);
         if (toggle) {
-            c.circle(icx, cy, 11f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
-            c.icon(note.icon, icx, cy, 10.5f, Colors.lerp(Theme.TEXT_DIM, Theme.ON_ACCENT, k));
+            HudStyle.innerLit(c, tile, k);
+            c.icon(note.icon, icx, cy, 10.5f, Colors.lerp(Theme.TEXT_DIM, Theme.accent, k));
         } else {
-            c.circle(icx, cy, 11f, Colors.alpha(note.color, 0.16f));
+            c.fill(tile, Colors.alpha(note.color, 0.16f));
             c.icon(note.icon, icx, cy, 10.5f, note.color);
         }
         float sw = 26f;

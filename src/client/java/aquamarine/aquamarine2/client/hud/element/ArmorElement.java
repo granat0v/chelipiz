@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.hud.ListBlock;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
@@ -159,9 +160,13 @@ public final class ArmorElement extends HudElement {
         return textShown() ? TEXT_CELL : CELL;
     }
 
+    private float gapNow() {
+        return HudStyle.GAP_SEMI + (GAP - HudStyle.GAP_SEMI) * split.get();
+    }
+
     private float rowX(float x, int i) {
         float pad = PAD * (1f - split.get());
-        return x + pad + i * (cellW() + GAP * split.get());
+        return x + pad + i * (cellW() + gapNow());
     }
 
     @Override
@@ -188,7 +193,7 @@ public final class ArmorElement extends HudElement {
         } else {
             float pad = PAD * (1f - split.get());
             int n = Math.max(1, pieces.size());
-            tw = pad * 2f + n * cellW() + (n - 1) * GAP * split.get();
+            tw = pad * 2f + n * cellW() + (n - 1) * gapNow();
             th = pad * 2f + cellH();
         }
         if (panelW.get() < 0f) {
@@ -254,7 +259,10 @@ public final class ArmorElement extends HudElement {
         float pad = PAD * (1f - sp);
         if (sp < 0.5f) {
             c.pushAlpha(1f - sp * 2f);
-            frame.panel(c, Shape.rect(x, y, width, height, 9f));
+            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+            for (int i = 0; i < pieces.size(); i++) {
+                HudStyle.inner(c, Shape.rect(rowX(x, i), y + pad, cellW(), cellH(), Math.max(3f, HudStyle.R_CARD - pad)));
+            }
             c.popAlpha();
         }
         float ch = cellH();
@@ -262,11 +270,8 @@ public final class ArmorElement extends HudElement {
         for (int i = 0; i < pieces.size(); i++) {
             float cx = rowX(x, i);
             if (sp > 0.01f) {
-                Shape tile = Shape.rect(cx, y + pad, cellW(), ch, 7f);
                 c.pushAlpha(Easing.clamp01(sp * 1.6f));
-                c.shadow(tile, 12f, Colors.alpha(Theme.SHADOW, 0.55f), true);
-                frame.surface(c, tile);
-                c.stroke(tile, 1f, Theme.HAIRLINE);
+                HudStyle.card(c, Shape.rect(cx, y + pad, cellW(), ch, HudStyle.R_PIECE));
                 c.popAlpha();
             }
             Piece p = pieces.get(i);
@@ -281,8 +286,7 @@ public final class ArmorElement extends HudElement {
             } else if (durability.is("Полоской") && p.share >= 0f) {
                 float bw = cellW() - 8f;
                 float by = y + pad + CELL - 1f;
-                c.rect(cx + 4f, by, bw, 2f, 1f, Theme.HAIRLINE);
-                c.rect(cx + 4f, by, bw * p.share, 2f, 1f, wearColor.enabled() ? color(p) : Theme.accent);
+                HudStyle.meter(c, cx + 4f, by, bw, 2f, p.share, 0f, wearColor.enabled() ? color(p) : Theme.accent, false);
             }
         }
         c.popClip();

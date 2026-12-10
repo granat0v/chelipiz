@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
@@ -84,7 +85,7 @@ public final class HotbarElement extends HudElement {
     }
 
     private float gap() {
-        return GAP * split.get();
+        return HudStyle.GAP_SEMI + (GAP - HudStyle.GAP_SEMI) * split.get();
     }
 
     private float pad() {
@@ -151,16 +152,17 @@ public final class HotbarElement extends HudElement {
         float pd = pad();
         if (sp < 0.5f) {
             c.pushAlpha(1f - sp * 2f);
-            frame.panel(c, Shape.rect(x, y, width, height, 10f));
+            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+            // every slot is a lighter inner tile of the bar, like the pieces of the other blocks
+            for (int i = 0; i < 9; i++) {
+                HudStyle.inner(c, Shape.rect(slotX(x, i), y + pd, SLOT, SLOT, HudStyle.R_INNER));
+            }
             c.popAlpha();
         }
         if (sp > 0.01f) {
             c.pushAlpha(Easing.clamp01(sp * 1.6f));
             for (int i = 0; i < 9; i++) {
-                Shape tile = Shape.rect(slotX(x, i), y + pd, SLOT, SLOT, 7f);
-                c.shadow(tile, 12f, Colors.alpha(Theme.SHADOW, 0.55f), true);
-                frame.surface(c, tile);
-                c.stroke(tile, 1f, Theme.HAIRLINE);
+                HudStyle.card(c, Shape.rect(slotX(x, i), y + pd, SLOT, SLOT, HudStyle.R_PIECE));
             }
             c.popAlpha();
         }
@@ -182,9 +184,16 @@ public final class HotbarElement extends HudElement {
         if (o > 0.01f) {
             float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
             float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
-            Shape tile = Shape.rect(ox + slide, y + pd, SLOT, SLOT, 7f);
+            float rim = PAD * (1f - split.get());
+            Shape tile = Shape.rect(ox + slide - rim, y + pd - rim, SLOT + rim * 2f, SLOT + rim * 2f,
+                    HudStyle.R_PIECE + (HudStyle.R_CARD - HudStyle.R_PIECE) * (1f - split.get()));
             c.pushAlpha(o);
-            frame.panel(c, tile);
+            HudStyle.card(c, tile);
+            if (rim > 0.3f) {
+                c.pushAlpha(rim / PAD);
+                HudStyle.inner(c, Shape.rect(ox + slide, y + pd, SLOT, SLOT, HudStyle.R_INNER));
+                c.popAlpha();
+            }
             c.popAlpha();
         }
 
@@ -195,8 +204,7 @@ public final class HotbarElement extends HudElement {
             float bw = SLOT - 8f;
             float by = y + height + 3f;
             c.pushAlpha(a);
-            c.rect(sx, by, bw, 2f, 1f, Theme.HAIRLINE);
-            c.rect(sx, by, bw * Easing.clamp01(attackProgress), 2f, 1f, Theme.accent);
+            HudStyle.meter(c, sx, by, bw, 2f, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
             c.popAlpha();
         }
     }
@@ -260,17 +268,18 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
+        float R = HudStyle.R_INNER + (HudStyle.R_PIECE - HudStyle.R_INNER) * split.get();
         switch (selection.get()) {
             case "Рамка" -> {
-                Shape s = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, 7f);
-                c.rect(sx, sy, SLOT, SLOT, 7f, Colors.alpha(Theme.accent, 0.10f));
+                Shape s = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, R);
+                c.rect(sx, sy, SLOT, SLOT, R, Colors.alpha(Theme.accent, 0.10f));
                 c.stroke(s, 1.5f, Colors.alpha(Theme.accent, 0.9f));
             }
             case "Полоска" -> {
-                c.rect(sx, sy, SLOT, SLOT, 7f, Colors.alpha(Theme.TEXT, 0.06f));
+                c.rect(sx, sy, SLOT, SLOT, R, Colors.alpha(Theme.TEXT, 0.06f));
                 c.rect(sx + 6f, sy + SLOT - 3f, SLOT - 12f, 2f, 1f, Theme.accent);
             }
-            default -> c.rect(sx, sy, SLOT, SLOT, 7f, Colors.alpha(Theme.accent, 0.24f));
+            default -> c.rect(sx, sy, SLOT, SLOT, R, Colors.alpha(Theme.accent, 0.24f));
         }
     }
 

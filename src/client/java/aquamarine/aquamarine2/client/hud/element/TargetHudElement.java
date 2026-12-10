@@ -2,6 +2,7 @@ package aquamarine.aquamarine2.client.hud.element;
 
 import aquamarine.aquamarine2.client.hud.HudElement;
 import aquamarine.aquamarine2.client.hud.HudFrame;
+import aquamarine.aquamarine2.client.hud.HudStyle;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.ModeSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
@@ -53,7 +54,7 @@ public final class TargetHudElement extends HudElement {
     private static final float BAR_H = 4f;
     private static final float GEAR = 11f;
     /** Corner radius of the panels: rounded, but no longer a full pill. */
-    private static final float RADIUS = 13f;
+    private static final float RADIUS = 10f;
     private static final EquipmentSlot[] GEAR_SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
             EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
 
@@ -247,7 +248,7 @@ public final class TargetHudElement extends HudElement {
         }
         if (hasPortrait()) {
             float px = x + PAD * (1f - sp) + (card - ps) * 0.5f * sp;
-            c.rect(px, y + PAD, ps, ps, RADIUS - PAD, Theme.WELL);
+            HudStyle.inner(c, Shape.rect(px, y + PAD, ps, ps, RADIUS - PAD));
         }
 
         float ix = x + infoX();
@@ -263,9 +264,7 @@ public final class TargetHudElement extends HudElement {
 
         float by = top + 16f;
         float bw = right - ix;
-        c.rect(ix, by, bw, BAR_H, BAR_H * 0.5f, Theme.CONTROL);
-        c.rect(ix, by, Math.max(BAR_H, bw * trail.get()), BAR_H, BAR_H * 0.5f, Colors.alpha(Theme.TEXT, 0.3f));
-        c.rect(ix, by, Math.max(BAR_H, bw * ratio), BAR_H, BAR_H * 0.5f, color);
+        HudStyle.meter(c, ix, by, bw, BAR_H, ratio, trail.get(), color, false);
         float ab = absorb.get();
         if (ab > 0.005f) {
             c.rect(ix, by, Math.max(BAR_H, bw * Math.min(1f, ab)), BAR_H, BAR_H * 0.5f, Colors.alpha(Theme.ACCENT_2, 0.85f));
