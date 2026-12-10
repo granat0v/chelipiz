@@ -197,9 +197,14 @@ public final class HudManager {
         overPending = true;
     }
 
-    /** Whether {@link #update} ran this frame, so there is a HUD to draw. */
+    /**
+     * Whether there is a HUD to draw this frame. Not tied to {@link #update} having run in this very frame: a frame
+     * where the vanilla HUD pass is skipped (or runs after us) keeps the last layout instead of dropping every panel,
+     * which showed as the HUD blinking.
+     */
     public static boolean shouldDraw(MinecraftClient client) {
-        return updated;
+        return updated || lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client)
+                && !aquamarine.aquamarine2.client.ui.menu.MenuChrome.hidesHud(client);
     }
 
     /** Draws the panels of every block; called before the vanilla GUI pass. */
@@ -220,7 +225,8 @@ public final class HudManager {
 
     /** Whether blocks have pieces to draw over the vanilla items this frame (no screen but the chat covers them). */
     public static boolean hasOver(MinecraftClient client) {
-        return overPending && (client.currentScreen == null || client.currentScreen instanceof ChatScreen);
+        return (overPending || lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client))
+                && (client.currentScreen == null || client.currentScreen instanceof ChatScreen);
     }
 
     /** Draws what goes over the vanilla items; called after the GUI pass. */

@@ -51,7 +51,11 @@
     "fx.FxWeatherRenderingMixin",
     "fx.FxWorldRendererMixin",
     "fx.FxTextureTransformMixin",
-    "fx.FxRenderLayerMixin"
+    "fx.FxRenderLayerMixin",
+    "MenuChromeWidgetMixin",
+    "MenuChromeScrollMixin",
+    "MenuChromeSliderMixin",
+    "MenuChromeListMixin"
   ],
   "injectors": {
     "defaultRequire": 1

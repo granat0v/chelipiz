@@ -238,6 +238,10 @@ final class PhoneUi {
             scroll = Math.max(0f, scroll + dir * 26f);
             return true;
         }
+        if (app == App.MUSIC && lyricsPage && wrappedFor != null && !wrappedFor.synced()) {
+            lyricsScroll = Math.max(0, lyricsScroll + dir * 2);
+            return true;
+        }
         return false;
     }
 
@@ -334,7 +338,7 @@ final class PhoneUi {
             post();
         }
         switch (app) {
-            case MUSIC -> musicUpdate();
+            case MUSIC -> musicUpdate(dt);
             case FLAP -> flapUpdate(dt);
             case CHAT -> chatUpdate(dt);
             case BALL -> ballShake = Math.max(0f, ballShake - dt);
@@ -678,70 +682,282 @@ final class PhoneUi {
     // ------------------------------------------------------------------ Music
 
     private MediaState media = MediaState.NONE;
+    /** Cover page (0) or lyrics page (1), animated. */
+    private boolean lyricsPage;
+    private float pageT;
+    /** Horizontal swipe on the cover: finger offset, release fling, and the card coming in after a skip. */
+    private boolean swiping;
+    private boolean swipeMoved;
+    private float swipeX0;
+    private float swipeY0;
+    private float swipeDx;
+    private float fling;
+    private float flingV;
+    private int pendingSkip;
+    private float enter;
+    private String shownTrack = "";
+    /** Smoothed index of the sung line, so the lyrics glide instead of jumping. */
+    private float lyricPos = -1f;
 
-    private void musicUpdate() {
+    private static final float COVER = 118f;
+    private static final float COVER_Y = 50f;
+    private static final float CONTROLS_Y = 252f;
+
+    private void musicUpdate(float dt) {
         MediaSession.want();
+        aquamarine.aquamarine2.client.media.MediaArtwork.update();
         media = MediaSession.state();
         LyricsService.configure(true, false);
+        pageT += ((lyricsPage ? 1f : 0f) - pageT) * Math.min(1f, dt * 11f);
+
+        // fling: the released card flies off, the track changes, the next card slides in from the other side
+        if (!swiping) {
+            if (pendingSkip != 0) {
+                flingV += Math.signum(fling == 0f ? -pendingSkip : fling) * 2400f * dt;
+                fling += flingV * dt;
+                if (Math.abs(fling) > W) {
+                    if (pendingSkip > 0) {
+                        MediaSession.next();
+                    } else {
+                        MediaSession.previous();
+                    }
+                    enter = pendingSkip > 0 ? 1f : -1f;
+                    pendingSkip = 0;
+                    fling = 0f;
+                    flingV = 0f;
+                    swipeDx = 0f;
+                }
+            } else {
+                swipeDx += (0f - swipeDx) * Math.min(1f, dt * 14f);
+            }
+        }
+        enter += (0f - enter) * Math.min(1f, dt * 9f);
+        String key = media.present() ? media.trackKey() : "";
+        if (!key.equals(shownTrack)) {
+            if (!shownTrack.isEmpty() && Math.abs(enter) < 0.05f) {
+                enter = 0.6f; // the player changed track on its own: a short slide in
+            }
+            shownTrack = key;
+            lyricPos = -1f;
+        }
+    }
+
+    /** The card offset (px) of the cover right now. */
+    private float coverOffset() {
+        return swipeDx + fling + enter * W * 0.9f;
     }
 
     private void music(Canvas c) {
         header(c, "Music", 0xFF0F1012, PAPER);
         MediaState m = media;
         float cx = W * 0.5f;
-        float cy = 112f;
-        // a record: spins while playing
-        float spin = m.playing() ? clock * 1.6f : 0f;
-        c.shadow(Shape.circle(cx, cy, 52f), 18f, 0xAA000000, false);
-        c.circle(cx, cy, 52f, 0xFF050506);
-        for (int i = 0; i < 6; i++) {
-            c.ring(cx, cy, 20f + i * 5.2f, 0.5f, 0x1AFFFFFF);
-        }
-        c.arc(cx, cy, 44f, spin, spin + 0.7f, 2f, 0x26FFFFFF);
-        c.arc(cx, cy, 34f, spin + 3.1f, spin + 3.6f, 1.6f, 0x1AFFFFFF);
-        c.circle(cx, cy, 15f, Theme.accent);
-        c.circle(cx, cy, 2.4f, 0xFF050506);
         if (!m.present()) {
-            c.textCentered(Fonts.TEXT_BOLD, Lang.t("Nothing is playing"), cx, 190f, 10f, PAPER);
+            record(c, cx, 118f, 52f, false);
+            c.textCentered(Fonts.TEXT_BOLD, Lang.t("Nothing is playing"), cx, 196f, 10f, PAPER);
             String hint = MediaSession.supported() ? Lang.t("Play something in your music app") : MediaSession.problem();
             List<String> lines = wrap(hint == null ? "" : hint, 7.6f, W - 36f, 3);
-            float ly = 206f;
+            float ly = 212f;
             for (String l : lines) {
                 c.textCentered(Fonts.TEXT, l, cx, ly, 7.6f, GREY);
                 ly += 10f;
             }
             return;
         }
-        c.textCentered(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(m.title(), 10f, W - 28f), cx, 186f, 10f, PAPER);
-        c.textCentered(Fonts.TEXT, Fonts.TEXT.trim(m.artist(), 8f, W - 28f), cx, 199f, 8f, GREY);
         long pos = m.positionNow();
-        float f = m.durationMs() > 0 ? Easing.clamp01(pos / (float) m.durationMs()) : 0f;
-        c.rect(18f, 214f, W - 36f, 2.4f, 1.2f, 0x33FFFFFF);
-        c.rect(18f, 214f, (W - 36f) * f, 2.4f, 1.2f, PAPER);
-        c.circle(18f + (W - 36f) * f, 215.2f, 3.2f, PAPER);
-        c.text(Fonts.TEXT, time(pos), 18f, 225f, 6.6f, GREY);
-        c.textRight(Fonts.TEXT, time(m.durationMs()), W - 18f, 225f, 6.6f, GREY);
-        float by = 250f;
-        c.icon(Icons.PREV, cx - 46f, by, 15f, PAPER);
-        c.circle(cx, by, 18f, PAPER);
-        c.icon(m.playing() ? Icons.PAUSE : Icons.PLAY, cx, by, 15f, INK);
-        c.icon(Icons.NEXT, cx + 46f, by, 15f, PAPER);
-        // the line being sung
         LyricsService.Result r = LyricsService.current(m);
-        if (r.status() == LyricsService.Status.FOUND && r.lyrics() != null && r.lyrics().synced()) {
-            Lyrics l = r.lyrics();
-            int i = l.lineAt(pos);
-            String line = i >= 0 ? l.lines().get(i).text() : "";
-            if (!line.isBlank()) {
-                List<String> ls = wrap(line, 8f, W - 30f, 2);
-                float ly = 284f;
-                for (String s : ls) {
-                    c.textCentered(Fonts.TEXT_BOLD, s, cx, ly, 8f, Colors.lerp(PAPER, Theme.accent, 0.35f));
-                    ly += 10.5f;
+        Lyrics lyrics = r.status() == LyricsService.Status.FOUND ? r.lyrics() : null;
+        if (lyrics != null && lyrics.empty()) {
+            lyrics = null;
+        }
+        float page = Easing.inOutCubic(Easing.clamp01(pageT));
+        float off = coverOffset();
+        float slide = Easing.clamp01(Math.abs(off) / W);
+
+        // ---- cover page
+        if (page < 0.995f) {
+            c.pushAlpha(1f - page);
+            c.pushTranslate(0f, -18f * page);
+            float x = cx - COVER * 0.5f + off;
+            float tilt = 1f - 0.08f * slide;
+            c.pushAlpha(1f - slide * 0.85f);
+            coverCard(c, x + COVER * (1f - tilt) * 0.5f, COVER_Y + COVER * (1f - tilt) * 0.5f, COVER * tilt, m);
+            c.popAlpha();
+            // paging dots: previous / now / next, the swipe hint
+            float dy = COVER_Y + COVER + 10f;
+            for (int i = -1; i <= 1; i++) {
+                boolean now = i == 0;
+                c.rect(cx + i * 9f - (now ? 5f : 1.6f), dy - 1.6f, now ? 10f : 3.2f, 3.2f, 1.6f, now ? PAPER : 0x40FFFFFF);
+            }
+            c.textCentered(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(m.title(), 10.5f, W - 28f), cx, 192f, 10.5f, PAPER);
+            c.textCentered(Fonts.TEXT, Fonts.TEXT.trim(m.artist(), 8f, W - 28f), cx, 205f, 8f, GREY);
+            // one line of the lyrics under the title, the full text on the next page
+            if (lyrics != null && lyrics.synced()) {
+                int i = lyrics.lineAt(pos);
+                String line = i >= 0 ? lyrics.lines().get(i).text() : "";
+                if (!line.isBlank()) {
+                    c.textCentered(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(line, 7.6f, W - 26f), cx, 220f, 7.6f,
+                            Colors.lerp(PAPER, Theme.accent, 0.4f));
                 }
             }
+            c.popTransform();
+            c.popAlpha();
+        }
+
+        // ---- lyrics page
+        if (page > 0.005f) {
+            c.pushAlpha(page);
+            c.pushTranslate(0f, 18f * (1f - page));
+            lyricsPage(c, m, lyrics, r.status(), pos);
+            c.popTransform();
+            c.popAlpha();
+        }
+
+        // ---- progress and controls, shared by both pages
+        float f = m.durationMs() > 0 ? Easing.clamp01(pos / (float) m.durationMs()) : 0f;
+        float by = CONTROLS_Y - 22f;
+        c.rect(18f, by, W - 36f, 2.4f, 1.2f, 0x33FFFFFF);
+        c.rect(18f, by, (W - 36f) * f, 2.4f, 1.2f, PAPER);
+        c.circle(18f + (W - 36f) * f, by + 1.2f, 3.2f, PAPER);
+        c.text(Fonts.TEXT, time(pos), 18f, by + 10f, 6.6f, GREY);
+        c.textRight(Fonts.TEXT, time(m.durationMs()), W - 18f, by + 10f, 6.6f, GREY);
+        float y = CONTROLS_Y + 14f;
+        c.icon(Icons.PREV, cx - 46f, y, 15f, PAPER);
+        c.circle(cx, y, 18f, PAPER);
+        c.icon(m.playing() ? Icons.PAUSE : Icons.PLAY, cx, y, 15f, INK);
+        c.icon(Icons.NEXT, cx + 46f, y, 15f, PAPER);
+        // the page switch: cover / lyrics
+        float ty = H - 22f;
+        Shape seg = Shape.rect(cx - 34f, ty - 8f, 68f, 16f, 8f);
+        c.fill(seg, 0x16FFFFFF);
+        c.rect(cx - 34f + 2f + 32f * page, ty - 6f, 32f, 12f, 6f, 0x30FFFFFF);
+        c.icon(Icons.ALBUM, cx - 17f, ty, 8f, Colors.lerp(PAPER, GREY, page));
+        c.icon(Icons.MUSIC, cx + 17f, ty, 8f, Colors.lerp(GREY, PAPER, page));
+    }
+
+    /** The square cover, or a spinning record when the player gives none. */
+    private void coverCard(Canvas c, float x, float y, float size, MediaState m) {
+        Shape card = Shape.rect(x, y, size, size, 10f);
+        c.shadow(card, 16f, 0x99000000, false);
+        if (aquamarine.aquamarine2.client.media.MediaArtwork.has(m.trackKey())) {
+            c.artwork(card, 0xFFFFFFFF);
+            c.stroke(card, 1f, 0x1FFFFFFF);
+        } else {
+            c.fill(card, 0xFF17181B);
+            c.stroke(card, 1f, 0x14FFFFFF);
+            c.pushClip(x, y, size, size);
+            record(c, x + size * 0.5f, y + size * 0.5f, size * 0.42f, m.playing());
+            c.popClip();
         }
     }
+
+    private void record(Canvas c, float cx, float cy, float r, boolean playing) {
+        float spin = playing ? clock * 1.6f : 0f;
+        c.shadow(Shape.circle(cx, cy, r), 18f, 0xAA000000, false);
+        c.circle(cx, cy, r, 0xFF050506);
+        for (int i = 0; i < 6; i++) {
+            c.ring(cx, cy, r * (0.38f + i * 0.1f), 0.5f, 0x1AFFFFFF);
+        }
+        c.arc(cx, cy, r * 0.85f, spin, spin + 0.7f, 2f, 0x26FFFFFF);
+        c.arc(cx, cy, r * 0.65f, spin + 3.1f, spin + 3.6f, 1.6f, 0x1AFFFFFF);
+        c.circle(cx, cy, r * 0.29f, Theme.accent);
+        c.circle(cx, cy, 2.4f, 0xFF050506);
+    }
+
+    /** The lyrics, the sung line in the middle and lit, the others fading towards the edges. */
+    private void lyricsPage(Canvas c, MediaState m, Lyrics lyrics, LyricsService.Status status, long pos) {
+        float cx = W * 0.5f;
+        float top = 50f;
+        float bottom = CONTROLS_Y - 36f;
+        // small now-playing row
+        float art = 26f;
+        Shape mini = Shape.rect(14f, top, art, art, 5f);
+        if (aquamarine.aquamarine2.client.media.MediaArtwork.has(m.trackKey())) {
+            c.artwork(mini, 0xFFFFFFFF);
+        } else {
+            c.fill(mini, 0xFF1A1B1F);
+            c.icon(Icons.MUSIC, 14f + art * 0.5f, top + art * 0.5f, 10f, GREY);
+        }
+        c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(m.title(), 8.6f, W - 60f), 48f, top + 8f, 8.6f, PAPER);
+        c.text(Fonts.TEXT, Fonts.TEXT.trim(m.artist(), 7f, W - 60f), 48f, top + 19f, 7f, GREY);
+        float y0 = top + art + 10f;
+        if (lyrics == null) {
+            String text = status == LyricsService.Status.LOADING ? Lang.t("Looking for the lyrics…")
+                    : status == LyricsService.Status.INSTRUMENTAL ? Lang.t("Instrumental") : Lang.t("No lyrics for this track");
+            c.textCentered(Fonts.TEXT, text, cx, (y0 + bottom) * 0.5f, 8f, GREY);
+            return;
+        }
+        float size = 9f;
+        float lh = 12.5f;
+        List<List<String>> wrapped = wrapLyrics(lyrics, size, W - 28f);
+        List<Lyrics.Line> lines = lyrics.lines();
+        float mid = (y0 + bottom) * 0.5f;
+        int cur = lyrics.synced() ? lyrics.lineAt(pos) : -1;
+        float target;
+        if (lyrics.synced()) {
+            target = cur < 0 ? 0f : lyricRowStart[cur] + wrapped.get(cur).size() * 0.5f;
+        } else {
+            lyricsScroll = Math.max(0, Math.min(lyricsScroll, lyricRowStart[lines.size()] - 2));
+            target = lyricsScroll + (mid - y0) / lh;
+        }
+        if (lyricPos < -0.5f) {
+            lyricPos = target;
+        }
+        lyricPos += (target - lyricPos) * 0.14f;
+        float half = (bottom - y0) * 0.5f;
+        c.pushClip(0f, y0, W, bottom - y0);
+        for (int i = 0; i < lines.size(); i++) {
+            float y = mid + (lyricRowStart[i] - lyricPos) * lh;
+            List<String> rs = wrapped.get(i);
+            float h = rs.size() * lh;
+            if (y + h < y0 - lh || y > bottom + lh) {
+                continue;
+            }
+            float dist = Math.abs(y + h * 0.5f - mid) / half;
+            float fade = 1f - Easing.clamp01((dist - 0.45f) / 0.55f);
+            boolean now = i == cur;
+            int color = now ? PAPER : Colors.alpha(GREY, 0.75f);
+            float ry = y + lh * 0.5f;
+            c.pushAlpha(fade);
+            for (String row : rs) {
+                c.text(now ? Fonts.TEXT_BOLD : Fonts.TEXT, row, 14f, ry, size, color);
+                ry += lh;
+            }
+            c.popAlpha();
+        }
+        c.popClip();
+    }
+
+    private Lyrics wrappedFor;
+    private List<List<String>> wrappedLines = List.of();
+    private int[] lyricRowStart = new int[1];
+
+    /** Rows of every lyric line (up to two each), and where each line starts, cached per lyrics. */
+    private List<List<String>> wrapLyrics(Lyrics lyrics, float size, float width) {
+        if (lyrics != wrappedFor) {
+            wrappedFor = lyrics;
+            List<List<String>> out = new ArrayList<>();
+            int[] start = new int[lyrics.lines().size() + 1];
+            int row = 0;
+            for (int i = 0; i < lyrics.lines().size(); i++) {
+                Lyrics.Line line = lyrics.lines().get(i);
+                List<String> rs = line.gap() ? List.of("\u2022  \u2022  \u2022") : wrap(line.text(), size, width, 2);
+                if (rs.isEmpty()) {
+                    rs = List.of("");
+                }
+                out.add(rs);
+                start[i] = row;
+                row += rs.size();
+            }
+            start[lyrics.lines().size()] = row;
+            wrappedLines = out;
+            lyricRowStart = start;
+            lyricPos = -1f;
+        }
+        return wrappedLines;
+    }
+
+    /** Scroll of unsynced lyrics, in lines (mouse wheel). */
+    private int lyricsScroll;
 
     private static String time(long ms) {
         long s = Math.max(0L, ms / 1000L);
@@ -749,20 +965,89 @@ final class PhoneUi {
     }
 
     private boolean musicClick(float x, float y) {
-        if (!media.present() || Math.abs(y - 250f) > 22f) {
+        if (!media.present()) {
             return false;
         }
         float cx = W * 0.5f;
-        if (Math.abs(x - (cx - 46f)) < 20f) {
-            MediaSession.previous();
-        } else if (Math.abs(x - cx) < 22f) {
-            MediaSession.togglePlay();
-        } else if (Math.abs(x - (cx + 46f)) < 20f) {
-            MediaSession.next();
-        } else {
-            return false;
+        float cyBtn = CONTROLS_Y + 14f;
+        if (Math.abs(y - cyBtn) <= 20f) {
+            if (Math.abs(x - (cx - 46f)) < 20f) {
+                skip(-1);
+            } else if (Math.abs(x - cx) < 22f) {
+                MediaSession.togglePlay();
+            } else if (Math.abs(x - (cx + 46f)) < 20f) {
+                skip(1);
+            } else {
+                return false;
+            }
+            return true;
         }
-        return true;
+        if (Math.abs(y - (H - 22f)) <= 11f && Math.abs(x - cx) <= 36f) {
+            lyricsPage = x > cx;
+            return true;
+        }
+        // anything else on the page starts a swipe (a tap flips cover / lyrics on release)
+        if (y > 44f && y < CONTROLS_Y - 26f) {
+            swiping = true;
+            swipeMoved = false;
+            swipeX0 = x;
+            swipeY0 = y;
+            return true;
+        }
+        return false;
+    }
+
+    /** Skips with the card animation, as a swipe would. */
+    private void skip(int dir) {
+        if (lyricsPage) {
+            if (dir > 0) {
+                MediaSession.next();
+            } else {
+                MediaSession.previous();
+            }
+            return;
+        }
+        pendingSkip = dir;
+        flingV = -dir * 600f;
+    }
+
+    /** The pointer moved with the button held. */
+    void drag(float x, float y) {
+        if (app != App.MUSIC || !swiping) {
+            return;
+        }
+        float dx = x - swipeX0;
+        float dy = y - swipeY0;
+        if (!swipeMoved && Math.hypot(dx, dy) > 4f) {
+            swipeMoved = true;
+        }
+        if (!lyricsPage) {
+            swipeDx = dx;
+        } else if (Math.abs(dy) > Math.abs(dx)) {
+            // on the lyrics page a vertical drag reads back through unsynced text
+            lyricsScroll = Math.max(0, (int) (-dy / 13f));
+        }
+    }
+
+    /** The button was let go. */
+    void release(float x, float y) {
+        if (app != App.MUSIC || !swiping) {
+            return;
+        }
+        swiping = false;
+        float dx = x - swipeX0;
+        if (!swipeMoved) {
+            lyricsPage = !lyricsPage;
+            return;
+        }
+        if (Math.abs(dx) > 38f && Math.abs(dx) > Math.abs(y - swipeY0)) {
+            // left: next, right: previous, as every player does it
+            pendingSkip = dx < 0f ? 1 : -1;
+            fling = swipeDx;
+            swipeDx = 0f;
+            flingV = Math.signum(dx) * 500f;
+            Sounds.menu(Sfx.TICK);
+        }
     }
 
     // ------------------------------------------------------------------ Flap

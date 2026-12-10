@@ -28,9 +28,7 @@ import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerWarningScreen;
-import net.minecraft.client.gui.screen.option.AccessibilityOptionsScreen;
 import net.minecraft.client.gui.screen.option.CreditsAndAttributionScreen;
-import net.minecraft.client.gui.screen.option.LanguageOptionsScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.input.CharInput;
@@ -46,8 +44,8 @@ import java.util.Locale;
 /**
  * The Aquamarine title screen. A hand rises out of the dark holding a phone, switches it on, steps aside, and the menu
  * comes in on the left: everything the vanilla title screen offers (singleplayer, multiplayer, options,
- * language, accessibility, credits, quit), the mods list when Mod Menu is installed, the ClickGui and our account
- * manager. Buttons other mods add to the screen are still drawn and work.
+ * credits, quit; language and accessibility live in the options as in vanilla), the mods list when Mod Menu is
+ * installed and our account manager. The ClickGui opens with its key, as in game. Buttons other mods add to the screen are still drawn and work.
  */
 public final class MainMenuScreen extends Screen implements UiLayer {
     static final int INK = 0xFFF2F4F8;
@@ -127,16 +125,8 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     private float columnX;
 
     // top right and bottom
-    private final Anim guiHover = new Anim(0f, 14f);
-    private final Anim langHover = new Anim(0f, 14f);
-    private final Anim accessHover = new Anim(0f, 14f);
     private final Anim chipHover = new Anim(0f, 14f);
     private final Anim creditsHover = new Anim(0f, 14f);
-    private float guiX;
-    private float guiW;
-    private float langX;
-    private float accessX;
-    private float topY;
     private float chipX;
     private float chipY;
     private float chipW;
@@ -367,16 +357,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         f.lightY = -0.12f;
         f.driftX = lookX * 0.03f;
         f.driftY = -lookY * 0.02f;
-        if (!hand) {
-            float side = sideX(aspect);
-            f.logo = true;
-            f.logoX = side / 5f;
-            f.logoY = 0.02f;
-            f.logoSize = 0.2f;
-            f.logoGrow = Easing.outCubic(Easing.clamp01((t - 0.05f) / 1.1f));
-            f.logoAlpha = Easing.clamp01(t / 0.35f);
-            f.barAlpha = 0f;
-        }
+        // the logo is drawn once, above the items (renderUi), never again in the scene
+        f.logo = false;
+        f.barAlpha = hand ? f.barAlpha : 0f;
         MenuScene.render(f);
     }
 
@@ -406,6 +389,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             rig.x = Easing.lerp(0.4f, side, shift);
             rig.y = Easing.lerp(-13f, restY, rise);
             rig.roll = Easing.lerp(-0.22f, 0.03f, rise) - 0.02f * shift;
+            // it comes up face tilted back and turned away, and turns to the viewer, then a little to the menu
+            rig.pitch = Easing.lerp(-0.62f, 0.05f, rise);
+            rig.yaw = Easing.lerp(-0.45f, 0f, rise) + 0.2f * shift;
             // the thumb pushes the middle key: the whole hand gives a little
             float press = (float) Math.sin(Math.PI * seg(t, PRESS_A, PRESS_B));
             keyM = Math.max(keyM, press);
@@ -422,16 +408,22 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             rig.x = side;
             rig.y = Easing.lerp(-13f, restY, rise);
             rig.roll = Easing.lerp(-0.16f, 0.01f, rise);
+            rig.pitch = Easing.lerp(-0.5f, 0.05f, rise);
+            rig.yaw = Easing.lerp(-0.2f, 0.2f, rise);
             settle = SHORT_RISE * 0.6f;
         }
         float again = 1f - Easing.outCubic(Easing.clamp01(back / 0.8f));
         rig.y -= 10f * again;
         rig.roll -= 0.08f * again;
+        rig.pitch -= 0.4f * again;
         float idle = smooth(seg(t, settle - 0.6f, settle + 1.2f));
         rig.y += idle * 0.06f * (float) Math.sin(t * 1.05f);
         rig.roll += idle * 0.01f * (float) Math.sin(t * 0.77f + 1.3f);
         rig.roll -= idle * lookX * 0.015f;
         rig.x += idle * lookX * 0.08f;
+        // the phone follows the cursor a little, in 3D
+        rig.yaw += idle * (lookX * 0.16f + 0.025f * (float) Math.sin(t * 0.61f));
+        rig.pitch += idle * (lookY * 0.1f + 0.02f * (float) Math.sin(t * 0.83f + 0.4f));
         rig.y -= idle * lookY * 0.05f;
         float vib = phone.vibration();
         if (vib > 0f) {
@@ -451,6 +443,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
     /** Phone point -> display (logical units of {@link PhoneUi}), or null off the display. */
     private static float[] displayPoint(float[] p) {
+        if (Float.isNaN(p[0])) {
+            return null;
+        }
         float[] uv = MenuRig.toScreen(p[0], p[1]);
         if (uv[0] < 0f || uv[0] > 1f || uv[1] < 0f || uv[1] > 1f) {
             return null;
@@ -522,9 +517,32 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         return Easing.outCubic(Easing.clamp01((ui - 0.06f * index) / 0.55f));
     }
 
+    /** Height of the logo and the name above the items, gap included. */
+    private static final float HEADER_H = 64f;
+
+    /** The logo mark and "Aquamarine Client" above the items. */
+    private void header(Canvas c, float x, float y, float ui) {
+        float in = Easing.outCubic(Easing.clamp01(ui / 0.7f));
+        if (in <= 0f) {
+            return;
+        }
+        float cy = y + 16f;
+        float ox = (1f - in) * -14f;
+        c.pushAlpha(in);
+        // a soft accent halo behind the mark, wide enough that it never clips
+        c.shadow(Shape.rect(x - 4f + ox, cy - 15f, 30f, 30f, 15f), 18f, Colors.withAlpha(Theme.accent, 46), false);
+        c.icon(Icons.LOGO, x + 11f + ox, cy, 28f, Theme.accent);
+        float tx = x + 34f + ox;
+        String brand = "Aquamarine";
+        c.text(Fonts.BRAND, brand, tx, cy - 3.5f, 17f, INK);
+        c.text(Fonts.TEXT_BOLD, "CLIENT", tx + 0.5f, cy + 10.5f, 8.5f, Colors.withAlpha(Theme.accent, 210));
+        c.popAlpha();
+    }
+
     private void column(Canvas c, float x, float ui, float dt, boolean live) {
         float total = items.size() * ITEM_H;
-        float top = Math.max(24f, (sh - total) * 0.5f);
+        float top = Math.max(24f + HEADER_H, (sh - total + HEADER_H) * 0.5f);
+        header(c, x, top - HEADER_H, ui);
 
         // items, with one pill gliding to the one under the cursor
         float y0 = top;
@@ -587,7 +605,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
     }
 
-    /** The account chip, the top right buttons and the copyright line. */
+    /** The account chip and the copyright line. */
     private void corners(Canvas c, float ui, float dt) {
         float in = Easing.outCubic(Easing.clamp01((ui - 0.35f) / 0.6f));
         if (in <= 0f) {
@@ -596,27 +614,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         c.pushAlpha(in);
         boolean live = in > 0.6f;
 
-        // top right: ClickGui, language, accessibility
-        topY = 26f;
         float right = sw - Math.max(26f, sw * 0.035f);
-        String guiLabel = "ClickGui";
-        guiW = 30f + Fonts.TEXT_BOLD.width(guiLabel, 11f) + 12f;
-        guiX = right - guiW;
-        accessX = guiX - 10f - 26f;
-        langX = accessX - 6f - 26f;
-        boolean overGui = live && inside(guiX, topY - 13f, guiW, 26f);
-        boolean overAccess = live && inside(accessX, topY - 13f, 26f, 26f);
-        boolean overLang = live && inside(langX, topY - 13f, 26f, 26f);
-        float hg = guiHover.update(dt, overGui ? 1f : 0f);
-        float ha = accessHover.update(dt, overAccess ? 1f : 0f);
-        float hl = langHover.update(dt, overLang ? 1f : 0f);
-        Shape gui = Shape.rect(guiX, topY - 13f, guiW, 26f, 13f);
-        c.fill(gui, Colors.lerp(0x10FFFFFF, 0x1EFFFFFF, hg));
-        c.stroke(gui, 1f, Colors.lerp(0x16FFFFFF, Colors.withAlpha(Theme.accent, 110), hg));
-        c.icon(Icons.LOGO, guiX + 16f, topY, 13f, Colors.lerp(INK_DIM, Theme.accent, hg));
-        c.text(Fonts.TEXT_BOLD, guiLabel, guiX + 30f, topY + 0.5f, 11f, Colors.lerp(INK_DIM, INK, hg));
-        roundButton(c, langX, Icons.GLOBE, hl);
-        roundButton(c, accessX, Icons.EYE, ha);
 
         // bottom left: who we play as
         String name = AccountManager.INSTANCE.currentName();
@@ -649,17 +647,10 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         c.text(Fonts.TEXT, credits, creditsX, sh - 22f, 9f, Colors.lerp(INK_FAINT, INK_DIM, hr));
         c.rect(creditsX, sh - 15f, creditsW * hr, 1f, 0.5f, Colors.alpha(INK_DIM, hr));
 
-        if (overGui || overAccess || overLang || overChip || overCredits) {
+        if (overChip || overCredits) {
             cursor = StandardCursors.POINTING_HAND;
         }
         c.popAlpha();
-    }
-
-    private void roundButton(Canvas c, float x, int icon, float hover) {
-        Shape s = Shape.rect(x, topY - 13f, 26f, 26f, 13f);
-        c.fill(s, Colors.lerp(0x0CFFFFFF, 0x1EFFFFFF, hover));
-        c.stroke(s, 1f, Colors.lerp(0x12FFFFFF, 0x2AFFFFFF, hover));
-        c.icon(icon, x + 13f, topY, 13f, Colors.lerp(INK_DIM, INK, hover));
     }
 
     private static void face(Canvas c, String name, float x, float y, float size) {
@@ -901,6 +892,39 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
     }
 
+    /** The display point under the mouse, also past the edges of the display (a swipe may leave it). */
+    private float[] displayAt(double guiX, double guiY) {
+        if (!handOn()) {
+            return null;
+        }
+        float[] p = phonePoint(AquaRenderer.fromGuiScaled(guiX), AquaRenderer.fromGuiScaled(guiY));
+        if (Float.isNaN(p[0])) {
+            return null;
+        }
+        float[] uv = MenuRig.toScreen(p[0], p[1]);
+        return new float[]{uv[0] * PhoneUi.W, uv[1] * PhoneUi.H};
+    }
+
+    @Override
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        float[] d = displayAt(click.x(), click.y());
+        if (d != null && click.button() == 0) {
+            phone.drag(d[0], d[1]);
+        }
+        return super.mouseDragged(click, offsetX, offsetY);
+    }
+
+    @Override
+    public boolean mouseReleased(Click click) {
+        if (click.button() == 0) {
+            float[] d = displayAt(click.x(), click.y());
+            if (d != null) {
+                phone.release(d[0], d[1]);
+            }
+        }
+        return super.mouseReleased(click);
+    }
+
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         Sounds.userInput();
@@ -922,21 +946,6 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             return true;
         }
         if (button == 0) {
-            if (inside(guiX, topY - 13f, guiW, 26f)) {
-                Sounds.menu(Sfx.OPEN);
-                client.setScreen(new aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen(this));
-                return true;
-            }
-            if (inside(langX, topY - 13f, 26f, 26f)) {
-                Sounds.menu(Sfx.CLICK);
-                client.setScreen(new LanguageOptionsScreen(this, client.options, client.getLanguageManager()));
-                return true;
-            }
-            if (inside(accessX, topY - 13f, 26f, 26f)) {
-                Sounds.menu(Sfx.CLICK);
-                client.setScreen(new AccessibilityOptionsScreen(this, client.options));
-                return true;
-            }
             if (!accountsOpen && inside(chipX, chipY, chipW, 34f)) {
                 openAccounts(true);
                 return true;

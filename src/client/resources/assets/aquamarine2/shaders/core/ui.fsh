@@ -341,6 +341,22 @@ void main() {
         vec2 uv = clamp(p / (vShape.xy * 2.0) + 0.5, 0.0, 1.0);
         rgb = texture(ArtSampler, uv).rgb * vColor.rgb;
         alpha *= coverage(shapeDistance(p));
+    } else if (kind == 22) {
+        // a texture region (uv rect in vMerge) over the box, clipped to the rounded corners;
+        // vShape.w / vExtra.z texture size, vExtra.w > 0.5 keeps pixel art crisp
+        vec2 f = clamp(p / (vShape.xy * 2.0) + 0.5, 0.0, 1.0);
+        vec2 uv = mix(vMerge.xy, vMerge.zw, f);
+        if (vExtra.w > 0.5) {
+            vec2 size = vec2(vShape.w, vExtra.z);
+            vec2 texel = uv * size;
+            vec2 seam = floor(texel + 0.5);
+            vec2 dudv = max(fwidth(texel), vec2(1.0e-4));
+            texel = seam + clamp((texel - seam) / dudv, -0.5, 0.5);
+            uv = texel / size;
+        }
+        vec4 t = texture(ArtSampler, uv);
+        rgb = t.rgb * vColor.rgb;
+        alpha *= t.a * coverage(sdRoundBox(p, vShape.xy, vRadius));
     } else if (kind == 14) {
         // the vanilla vignette (misc/vignette.png, fitted within 4%): black with a radial falloff, so a
         // plain alpha blend gives the same darkening as the multiplicative original

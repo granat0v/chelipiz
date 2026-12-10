@@ -29,7 +29,8 @@ public final class AquaRenderer {
     private static final Canvas CANVAS = new Canvas();
     private static final BackdropBlur BLUR = new BackdropBlur();
     private static final Matrix4f PROJECTION = new Matrix4f();
-    private static GpuBuffer frameUniforms;
+    private static final aquamarine.aquamarine2.client.render.gl.BufferRing UNIFORMS =
+            new aquamarine.aquamarine2.client.render.gl.BufferRing("Aquamarine frame uniforms", GpuBuffer.USAGE_UNIFORM, 16);
     private static long lastFrame = -1L;
     private static float uiScale = 2f;
 
@@ -62,6 +63,22 @@ public final class AquaRenderer {
     public static void renderUnderGui() {
         MinecraftClient client = MinecraftClient.getInstance();
         aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderUnderGui();
+        renderWorldLayers(client);
+        // the menus we draw go over the HUD and under the text and icons of their screen
+        if (aquamarine.aquamarine2.client.ui.menu.MenuChrome.active()) {
+            Window window = client.getWindow();
+            int fbWidth = window.getFramebufferWidth();
+            int fbHeight = window.getFramebufferHeight();
+            if (fbWidth > 0 && fbHeight > 0) {
+                uiScale = computeScale(fbWidth, fbHeight);
+                CANVAS.begin(fbWidth, fbHeight);
+                aquamarine.aquamarine2.client.ui.menu.MenuChrome.paint(CANVAS, (float) window.getScaleFactor(), fbWidth, fbHeight);
+                flush(client, fbWidth, fbHeight);
+            }
+        }
+    }
+
+    private static void renderWorldLayers(MinecraftClient client) {
         boolean hud = HudManager.shouldDraw(client);
         Canvas fx = FxOverlay.take();
         float vig = vignette;
@@ -175,7 +192,6 @@ public final class AquaRenderer {
         canvas.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
     }
 
-    private static GpuBuffer offscreenUniforms;
 
     /**
      * Draws {@code canvas} into an offscreen texture of {@code width} x {@code height} (the phone display of the main
@@ -185,11 +201,8 @@ public final class AquaRenderer {
         if (canvas.isEmpty()) {
             return;
         }
-        if (offscreenUniforms == null || offscreenUniforms.isClosed()) {
-            offscreenUniforms = RenderSystem.getDevice().createBuffer(() -> "Aquamarine offscreen uniforms",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, FRAME_UNIFORM_SIZE);
-        }
         Matrix4f projection = new Matrix4f().setOrtho(0f, width, height, 0f, -1f, 1f);
+        GpuBufferSlice uniforms;
         ByteBuffer data = MemoryUtil.memCalloc(FRAME_UNIFORM_SIZE);
         try {
             projection.get(0, data);
@@ -201,11 +214,11 @@ public final class AquaRenderer {
             data.putFloat(84, (System.nanoTime() % 1_000_000_000_000L) / 1.0e9f);
             data.position(0);
             data.limit(FRAME_UNIFORM_SIZE);
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(offscreenUniforms.slice(), data);
+            uniforms = UNIFORMS.uploadSlice(data);
         } finally {
             MemoryUtil.memFree(data);
         }
-        canvas.flush(target, offscreenUniforms.slice(), Fonts.ATLAS.view(), BLUR.fallback());
+        canvas.flush(target, uniforms, Fonts.ATLAS.view(), BLUR.fallback());
     }
 
     /** Current logical-to-framebuffer scale computed from the window, for code that runs before the passes. */
@@ -221,10 +234,6 @@ public final class AquaRenderer {
     }
 
     private static GpuBufferSlice writeFrameUniforms(int width, int height) {
-        if (frameUniforms == null || frameUniforms.isClosed()) {
-            frameUniforms = RenderSystem.getDevice().createBuffer(() -> "Aquamarine frame uniforms",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, FRAME_UNIFORM_SIZE);
-        }
         PROJECTION.setOrtho(0f, width, height, 0f, -1f, 1f);
         ByteBuffer data = MemoryUtil.memCalloc(FRAME_UNIFORM_SIZE);
         try {
@@ -237,10 +246,10 @@ public final class AquaRenderer {
             data.putFloat(84, (System.nanoTime() % 1_000_000_000_000L) / 1.0e9f);
             data.position(0);
             data.limit(FRAME_UNIFORM_SIZE);
-            RenderSystem.getDevice().createCommandEncoder().writeToBuffer(frameUniforms.slice(), data);
+            // a buffer per flush: rewriting one shared buffer made the HUD blink on some drivers
+            return UNIFORMS.uploadSlice(data);
         } finally {
             MemoryUtil.memFree(data);
         }
-        return frameUniforms.slice();
     }
 }

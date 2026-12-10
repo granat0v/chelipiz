@@ -47,8 +47,12 @@ public final class Canvas {
     private float softText;
     public static final int KIND_ARC = 19;
     public static final int KIND_WALLPAPER = 20;
+    public static final int KIND_IMAGE = 22;
 
     private static final int STRIDE = 104;
+    /** Every flush writes a buffer of its own (see {@link aquamarine.aquamarine2.client.render.gl.BufferRing}). */
+    private static final aquamarine.aquamarine2.client.render.gl.BufferRing VERTICES =
+            new aquamarine.aquamarine2.client.render.gl.BufferRing("Aquamarine UI vertices", GpuBuffer.USAGE_VERTEX, 16);
     private static final int STACK = 64;
     private static final float NO_CLIP = 1.0e6f;
 
@@ -89,6 +93,14 @@ public final class Canvas {
     private float me0, me1, me2, me3;
     private float ex0, ex1, ex2, ex3;
 
+    // texture segments: the art sampler is bound per run of quads, so images of any texture can be drawn
+    private int[] segStart = new int[16];
+    private GpuTextureView[] segView = new GpuTextureView[16];
+    private int segCount;
+    private GpuTextureView artNow;
+    private boolean imageUv;
+    private float iu0, iv0, iu1, iv1;
+
     public void begin(int width, int height) {
         this.width = width;
         this.height = height;
@@ -106,6 +118,47 @@ public final class Canvas {
         alpha = 1f;
         alphaDepth = 0;
         gradient = false;
+        segCount = 0;
+        artNow = null;
+    }
+
+    /** The quads from here on sample {@code view} as their art texture (null: the current cover art). */
+    private void useArt(GpuTextureView view) {
+        if (view == artNow) {
+            return;
+        }
+        if (segCount == segStart.length) {
+            segStart = java.util.Arrays.copyOf(segStart, segCount * 2);
+            segView = java.util.Arrays.copyOf(segView, segCount * 2);
+        }
+        if (segCount > 0 && segStart[segCount - 1] == quads) {
+            segView[segCount - 1] = view;
+        } else {
+            segStart[segCount] = quads;
+            segView[segCount] = view;
+            segCount++;
+        }
+        artNow = view;
+    }
+
+    /**
+     * A region (u0, v0)-(u1, v1) of a texture filling the shape, clipped to its rounded corners and tinted by argb.
+     * {@code pixel} keeps pixel art crisp at any scale (nearest texels with an antialiased seam).
+     */
+    public void image(Shape shape, GpuTextureView view, float u0, float v0, float u1, float v1, int argb, boolean pixel) {
+        if (view == null || shape == null) {
+            return;
+        }
+        int tw = Math.max(1, view.texture().getWidth(0));
+        int th = Math.max(1, view.texture().getHeight(0));
+        useArt(view);
+        imageUv = true;
+        iu0 = u0;
+        iv0 = v0;
+        iu1 = u1;
+        iv1 = v1;
+        shape(shape, KIND_IMAGE, argb, tw, 0f, th, pixel ? 1f : 0f, true);
+        imageUv = false;
     }
 
     public boolean isEmpty() {
@@ -273,6 +326,7 @@ public final class Canvas {
 
     /** The current cover art ({@link aquamarine.aquamarine2.client.media.MediaArtwork}) filling the shape; argb tints it. */
     public void artwork(Shape shape, int argb) {
+        useArt(null);
         shape(shape, KIND_ARTWORK, argb, 0f, 0f, 0f, 0f, true);
     }
 
@@ -468,6 +522,12 @@ public final class Canvas {
             me3 = mhh;
             ex0 = Math.min(sh.mr * s, Math.min(mhw, mhh));
             ex1 = sh.smooth * s;
+        } else if (imageUv) {
+            me0 = iu0;
+            me1 = iv0;
+            me2 = iu1;
+            me3 = iv1;
+            ex0 = ex1 = 0f;
         } else {
             me0 = me1 = me2 = me3 = 0f;
             ex0 = ex1 = 0f;
@@ -740,7 +800,7 @@ public final class Canvas {
         }
         buffer.position(0);
         buffer.limit(quads * 4 * STRIDE);
-        GpuBuffer vertices = Pipelines.UI_FORMAT.uploadImmediateVertexBuffer(buffer);
+        GpuBuffer vertices = VERTICES.upload(buffer);
         buffer.clear();
 
         int indexCount = quads * 6;
@@ -756,12 +816,26 @@ public final class Canvas {
             pass.bindTexture("BlurSampler", blurTexture, linear);
             SpriteAtlasTexture sprites = spriteAtlas();
             pass.bindTexture("SpriteSampler", sprites != null ? sprites.getGlTextureView() : blurTexture, linear);
-            GpuTextureView art = aquamarine.aquamarine2.client.media.MediaArtwork.view();
-            pass.bindTexture("ArtSampler", art != null ? art : blurTexture, linear);
+            GpuTextureView cover = aquamarine.aquamarine2.client.media.MediaArtwork.view();
+            GpuTextureView fallbackArt = cover != null ? cover : blurTexture;
             pass.setVertexBuffer(0, vertices);
             pass.setIndexBuffer(indices, shapeIndices.getIndexType());
-            pass.drawIndexed(0, 0, indexCount, 1);
+            int from = 0;
+            GpuTextureView art = fallbackArt;
+            for (int i = 0; i <= segCount; i++) {
+                int to = i < segCount ? segStart[i] : quads;
+                if (to > from) {
+                    pass.bindTexture("ArtSampler", art, linear);
+                    pass.drawIndexed(0, from * 6, (to - from) * 6, 1);
+                }
+                if (i < segCount) {
+                    from = to;
+                    art = segView[i] != null ? segView[i] : fallbackArt;
+                }
+            }
         }
+        segCount = 0;
+        artNow = null;
         quads = 0;
     }
 

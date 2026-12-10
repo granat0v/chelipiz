@@ -27,7 +27,7 @@ import static org.lwjgl.opengl.GL33C.*;
 
 /**
  * The backdrop of the menus, drawn with plain OpenGL: an abstract play of light (at a reduced resolution), the
- * rendered hand holding the drawn phone with our display mapped into it, and the composite with the filmic grade.
+ * 3D hand holding the drawn phone (ray marched, our display on its glass), and the composite with the filmic grade.
  * The resolution never adapts: everything is cheap, and minimising the window cannot leave it degraded. Also draws
  * the loading splash (the backdrop with our logo and a progress line), which must work before the resource packs
  * are loaded: everything here comes straight from the mod jar.
@@ -48,10 +48,7 @@ public final class MenuScene {
     private static int framebuffer;
     private static int vertexArray;
     private static int sampler;
-    private static int mipSampler;
     private static int logoTexture;
-    private static int handTexture;
-    private static int maskTexture;
     private static boolean broken;
     private static final long START = System.nanoTime();
 
@@ -136,7 +133,7 @@ public final class MenuScene {
             common(room, f, width, height, time);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
-            // the hand and the phone, always at the full resolution: it is only a few texture reads
+            // the hand and the phone: ray marched, only inside the bounds of the model
             if (withScene) {
                 SCENE.ensureSize(width, height);
                 SCENE.clear();
@@ -144,11 +141,7 @@ public final class MenuScene {
                 common(scene, f, width, height, time);
                 sceneUniforms(f);
                 bind(0, ((GlTexture) screenTexture).getGlId(), sampler);
-                bind(1, handTexture, mipSampler);
-                bind(2, maskTexture, mipSampler);
                 scene.setInt("uScreen", 0);
-                scene.setInt("uHand", 1);
-                scene.setInt("uMask", 2);
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
 
@@ -213,59 +206,6 @@ public final class MenuScene {
         glBindSampler(unit, withSampler);
     }
 
-    /** Decodes an image of the mod jar into a new texture (rgba or one channel), with mipmaps if asked. */
-    private static int loadImage(String path, int channels, boolean mipmaps) {
-        byte[] bytes = Resources.readBytes(path);
-        ByteBuffer encoded = MemoryUtil.memAlloc(bytes.length);
-        int texture = glGenTextures();
-        int unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
-        int alignment = glGetInteger(GL_UNPACK_ALIGNMENT);
-        int rowLength = glGetInteger(GL_UNPACK_ROW_LENGTH);
-        int skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
-        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS);
-        ByteBuffer pixels = null;
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            encoded.put(bytes).flip();
-            java.nio.IntBuffer w = stack.mallocInt(1);
-            java.nio.IntBuffer h = stack.mallocInt(1);
-            java.nio.IntBuffer comp = stack.mallocInt(1);
-            pixels = org.lwjgl.stb.STBImage.stbi_load_from_memory(encoded, w, h, comp, channels);
-            if (pixels == null) {
-                throw new IllegalStateException("Cannot decode " + path + ": " + org.lwjgl.stb.STBImage.stbi_failure_reason());
-            }
-            glBindTexture(GL_TEXTURE_2D, texture);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipmaps ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, mipmaps ? 1000 : 0);
-            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-            glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-            glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-            glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
-            int format = channels == 1 ? GL_RED : GL_RGBA;
-            glTexImage2D(GL_TEXTURE_2D, 0, channels == 1 ? GL_R8 : GL_RGBA8, w.get(0), h.get(0), 0, format,
-                    GL_UNSIGNED_BYTE, pixels);
-            if (mipmaps) {
-                glGenerateMipmap(GL_TEXTURE_2D);
-            }
-        } finally {
-            if (pixels != null) {
-                org.lwjgl.stb.STBImage.stbi_image_free(pixels);
-            }
-            MemoryUtil.memFree(encoded);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
-            glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
-            glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
-            glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
-            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
-            glBindTexture(GL_TEXTURE_2D, 0);
-        }
-        return texture;
-    }
-
     private static void init() {
         String common = Resources.readString("assets/aquamarine2/fx/menu_common.glsl");
         room = ShaderProgram.fromResources("aquamarine:menu_room", VSH, "assets/aquamarine2/fx/menu_room.fsh", common);
@@ -278,13 +218,6 @@ public final class MenuScene {
         glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        mipSampler = glGenSamplers();
-        glSamplerParameteri(mipSampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glSamplerParameteri(mipSampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glSamplerParameteri(mipSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glSamplerParameteri(mipSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        handTexture = loadImage("assets/aquamarine2/menu/hand_phone.png", 4, true);
-        maskTexture = loadImage("assets/aquamarine2/menu/hand_screen.png", 1, true);
 
         byte[] sdf = Resources.readBytes("assets/aquamarine2/menu/logo_sdf.bin");
         logoTexture = glGenTextures();
@@ -345,12 +278,10 @@ public final class MenuScene {
         scene.setVec2("uRigPos", r.ndcX(), r.ndcY());
         scene.setFloat("uRigScale", r.ndcScale());
         scene.setFloat("uRigRot", r.roll);
+        scene.setVec2("uTilt", r.yaw, r.pitch);
+        scene.setFloat("uCamD", r.cameraDistance());
         scene.setFloat("uPower", f.power);
         scene.setVec3("uKeys", 0f, f.keyM, 0f);
-        float[] m = MenuRig.INV;
-        scene.setVec3("uHomo0", m[0], m[1], m[2]);
-        scene.setVec3("uHomo1", m[3], m[4], m[5]);
-        scene.setVec3("uHomo2", m[6], m[7], m[8]);
         int tint = f.phone != null ? f.phone.tint() : 0xFFFFFFFF;
         scene.setVec3("uScreenTint", lin((tint >> 16) & 0xFF), lin((tint >> 8) & 0xFF), lin(tint & 0xFF));
     }

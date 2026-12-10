@@ -23,6 +23,14 @@ public abstract class InGameHudMixin {
     }
 
     /** The screen-space effects are recorded first, so their item icons sit under the vanilla HUD. */
+    /** Under a menu we draw the world is blurred by us, without the HUD (see MenuChrome). */
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void aquamarine$underMenu(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        if (aquamarine.aquamarine2.client.ui.menu.MenuChrome.hidesHud(net.minecraft.client.MinecraftClient.getInstance())) {
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "render", at = @At("HEAD"))
     private void aquamarine$fxOverlay(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
         aquamarine.aquamarine2.client.dev.FxProfiler.begin(aquamarine.aquamarine2.client.dev.FxProfiler.OVERLAY);

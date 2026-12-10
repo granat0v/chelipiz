@@ -50,7 +50,7 @@ public final class MenuSkin {
     }
 
     public static Identifier sprite(Identifier id) {
-        if (id == null || !on()) {
+        if (id == null || !on() || aquamarine.aquamarine2.client.ui.menu.MenuChrome.dropsSprite(id)) {
             return id;
         }
         Identifier ours = SPRITES.get(id);
@@ -58,7 +58,7 @@ public final class MenuSkin {
     }
 
     public static Identifier texture(Identifier id) {
-        if (id == null || !on()) {
+        if (id == null || !on() || aquamarine.aquamarine2.client.ui.menu.MenuChrome.dropsTexture(id)) {
             return id;
         }
         Identifier ours = TEXTURES.get(id);
@@ -69,7 +69,7 @@ public final class MenuSkin {
     private static boolean lastMenu;
 
     /** In a world only the pause menu and the option screens are menus; signs, books and inventories are not. */
-    private static boolean menuInWorld(net.minecraft.client.gui.screen.Screen screen) {
+    public static boolean menuInWorld(net.minecraft.client.gui.screen.Screen screen) {
         if (screen != lastScreen) {
             lastScreen = screen;
             lastMenu = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen

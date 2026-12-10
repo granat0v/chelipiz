@@ -34,6 +34,8 @@ public final class BackdropBlur {
     private int width = -1;
     private int height = -1;
     private GpuBuffer uniforms;
+    private static final aquamarine.aquamarine2.client.render.gl.BufferRing UNIFORMS =
+            new aquamarine.aquamarine2.client.render.gl.BufferRing("Aquamarine blur uniforms", GpuBuffer.USAGE_UNIFORM, 8);
     private int stride;
     private int levels = LEVELS;
     private float offset = 2.4f;
@@ -101,11 +103,7 @@ public final class BackdropBlur {
 
     private void writeUniforms(CommandEncoder encoder) {
         int passes = LEVELS * 2;
-        if (uniforms == null || uniforms.isClosed()) {
-            stride = Math.max(16, RenderSystem.getDevice().getUniformOffsetAlignment());
-            uniforms = RenderSystem.getDevice().createBuffer(() -> "Aquamarine blur uniforms",
-                    GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, (long) stride * passes);
-        }
+        stride = Math.max(16, RenderSystem.getDevice().getUniformOffsetAlignment());
         ByteBuffer data = MemoryUtil.memCalloc(stride * passes);
         try {
             int slot = 0;
@@ -123,7 +121,8 @@ public final class BackdropBlur {
             }
             data.position(0);
             data.limit(stride * passes);
-            encoder.writeToBuffer(uniforms.slice(), data);
+            // a fresh buffer per blur: the HUD and the screens both blur in one frame
+            uniforms = UNIFORMS.upload(data);
         } finally {
             MemoryUtil.memFree(data);
         }
