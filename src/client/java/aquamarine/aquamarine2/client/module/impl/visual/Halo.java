@@ -57,11 +57,53 @@ public final class Halo extends VisualModule {
 
     public Halo() {
         super("Halo", "A glowing halo, nimbus, crown or China hat above the head");
+        instance = this;
     }
 
     @Override
     public String getSuffix() {
         return mode.get().size() == 1 ? mode.get().iterator().next() : mode.get().size() + "";
+    }
+
+    private static Halo instance;
+
+    /**
+     * Height (blocks) the shapes of this module take above the head of {@code e}, 0 when nothing is drawn on it.
+     * Name tags start above it.
+     */
+    public static float heightAbove(Entity e) {
+        Halo h = instance;
+        if (h == null || !h.isEnabled() || mc.world == null || !visibleBody(e)) {
+            return 0f;
+        }
+        boolean on = e == mc.player ? h.targets.isEnabled("Self")
+                : e instanceof PlayerEntity p && h.targets.isEnabled("Players") && !p.isInvisible() && !p.isSpectator()
+                && p.squaredDistanceTo(mc.player) < 64 * 64;
+        if (!on) {
+            return 0f;
+        }
+        float s = h.size.getFloat();
+        boolean hat = h.mode.isEnabled("China hat");
+        float above = 0.22f;
+        if (hat) {
+            above = 0.38f * s;
+        }
+        float base = hat ? 0.3f * s : 0.02f;
+        if (h.mode.isEnabled("Crown")) {
+            above = Math.max(above, base + 0.3f * s);
+        }
+        if (h.mode.isEnabled("Jesus")) {
+            above = Math.max(above, base + 0.34f * s);
+        }
+        float top = above;
+        if (h.mode.isEnabled("Halo")) {
+            top = above + 0.06f * s;
+            above += 0.12f * s;
+        }
+        if (h.mode.isEnabled("Nimbus")) {
+            top = above + 0.1f * s;
+        }
+        return Math.max(0f, top + h.lift.getFloat() + 0.03f);
     }
 
     @Override

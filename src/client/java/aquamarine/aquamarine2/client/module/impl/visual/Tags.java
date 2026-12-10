@@ -1,6 +1,8 @@
 package aquamarine.aquamarine2.client.module.impl.visual;
 
 import aquamarine.aquamarine2.client.combat.TotemPops;
+import aquamarine.aquamarine2.client.hud.HudManager;
+import aquamarine.aquamarine2.client.render.text.VanillaText;
 import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.module.impl.Friends;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
@@ -237,6 +239,10 @@ public final class Tags extends VisualModule {
             double x = ix(e, tickDelta);
             double z = iz(e, tickDelta);
             double y = iy(e, tickDelta) + (e instanceof ItemEntity ? 0.62 : e.getHeight() + (e.isSneaking() ? 0.05 : 0.18));
+            if (!(e instanceof ItemEntity)) {
+                // above a halo, crown or hat of the Halo module, not through it
+                y += Halo.heightAbove(e);
+            }
             double dx = x - cx;
             double dy = y - cy;
             double dz = z - cz;
@@ -352,6 +358,10 @@ public final class Tags extends VisualModule {
         }
         float x = at.x - w * 0.5f;
         float y = at.y - h;
+        // icons and glyphs the vanilla pass draws would lie on top of a HUD block covering the tag
+        boolean gear = hasGear(e);
+        float up = gear ? 24f * k : 0f;
+        VanillaText.mute(HudManager.covers(x, y - up, w, h + up));
 
         plate(c, x, y, w, h, k, accent, a);
         c.pushAlpha(a);
@@ -416,6 +426,7 @@ public final class Tags extends VisualModule {
         c.popAlpha();
 
         drawGear(c, e, at.x, y - 2.5f * k, k, aqua, a);
+        VanillaText.mute(false);
     }
 
     /** Armor and held items, bottom edge at {@code bottom}, centred on {@code cx}. */
@@ -471,6 +482,23 @@ public final class Tags extends VisualModule {
         c.popAlpha();
     }
 
+    private boolean hasGear(LivingEntity e) {
+        if (shows.isEnabled("Hands") && !e.getMainHandStack().isEmpty()) {
+            return true;
+        }
+        if (shows.isEnabled("Offhand") && !e.getOffHandStack().isEmpty()) {
+            return true;
+        }
+        if (shows.isEnabled("Armor")) {
+            for (EquipmentSlot slot : ARMOR) {
+                if (!e.getEquippedStack(slot).isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static void add(List<ItemStack> gear, ItemStack stack) {
         if (stack != null && !stack.isEmpty()) {
             gear.add(stack);
@@ -523,6 +551,7 @@ public final class Tags extends VisualModule {
         float w = pad * 2f + (aqua ? is + 4f * k : 0f) + nameW + countW;
         float x = at.x - w * 0.5f;
         float y = at.y - h;
+        VanillaText.mute(HudManager.covers(x, y, w, h));
         plate(c, x, y, w, h, k, 0, a);
         c.pushAlpha(a);
         float mid = y + h * 0.5f;
@@ -539,6 +568,7 @@ public final class Tags extends VisualModule {
             c.text(Fonts.TEXT_BOLD, count, pen + 4f * k, mid, 7f * k, dimColor());
         }
         c.popAlpha();
+        VanillaText.mute(false);
     }
 
     @Override

@@ -207,6 +207,26 @@ public final class HudManager {
                 && !aquamarine.aquamarine2.client.ui.menu.MenuChrome.hidesHud(client);
     }
 
+    /**
+     * Whether a shown block covers part of the rectangle (HUD canvas units). Pieces of the effects layer that the
+     * vanilla pass draws (item icons, glyphs) would land on top of the block there, so they are left out.
+     */
+    public static boolean covers(float x, float y, float w, float h) {
+        if (lastUpdate < 0L || !isActive()) {
+            return false;
+        }
+        for (HudElement element : ELEMENTS) {
+            if (element.presence.get() < 0.3f || !element.visible()) {
+                continue;
+            }
+            float[] b = element.bounds();
+            if (x < b[0] + b[2] && x + w > b[0] && y < b[1] + b[3] && y + h > b[1]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Draws the panels of every block; called before the vanilla GUI pass. */
     public static void render(Canvas c) {
         updated = false;
@@ -270,7 +290,9 @@ public final class HudManager {
         if (!areas.isEmpty()) {
             ty -= ChatArea.lift(areas, tx, ty, element.boxW(), element.boxH());
         }
-        ty = avoid(element, frame, tx, ty);
+        float[] spot = avoid(element, frame, tx, ty);
+        tx = spot[0];
+        ty = spot[1];
         if (!element.placed) {
             element.placed = true;
             element.drawX.snap(tx);
@@ -290,36 +312,64 @@ public final class HudManager {
     /**
      * Keeps blocks from piling on top of each other: a block that would overlap one placed before it (a growing
      * module list running into the key binds, say) moves just past it - down when it lives in the upper half of
-     * the screen, up in the lower half - and slides back once there is room. The editor shows the true positions.
+     * the screen, up in the lower half. When that side has no room, the other side is tried, and when neither
+     * vertical side fits it steps beside the block in its way, toward the middle of the screen. It slides back
+     * once there is room. The editor shows the true positions.
      */
-    private static float avoid(HudElement element, HudFrame frame, float tx, float ty) {
+    private static float[] avoid(HudElement element, HudFrame frame, float tx, float ty) {
         float w = element.boxW();
         float h = element.boxH();
         boolean solid = element.presence.get() > 0.5f && element != CHAT && element != HOTBAR && element != ISLAND
                 && w > 1f && h > 1f;
         if (!solid) {
-            return ty;
+            return new float[]{tx, ty};
         }
         if (!frame.editing) {
             boolean down = ty + h * 0.5f < frame.screenH * 0.5f;
-            for (int pass = 0; pass < 4; pass++) {
-                boolean moved = false;
-                for (float[] r : TAKEN) {
-                    boolean overlapX = tx < r[0] + r[2] && tx + w > r[0];
-                    boolean overlapY = ty < r[1] + r[3] + AVOID_GAP && ty + h + AVOID_GAP > r[1];
-                    if (overlapX && overlapY) {
-                        ty = down ? r[1] + r[3] + AVOID_GAP : r[1] - h - AVOID_GAP;
-                        moved = true;
-                    }
-                }
-                if (!moved) {
-                    break;
-                }
+            float y = slide(tx, ty, w, h, down, frame.screenH);
+            if (Float.isNaN(y)) {
+                y = slide(tx, ty, w, h, !down, frame.screenH);
             }
-            ty = Math.max(0f, Math.min(frame.screenH - h, ty));
+            if (Float.isNaN(y)) {
+                // no room above or below: beside the first block in the way, toward the middle
+                boolean right = tx + w * 0.5f > frame.screenW * 0.5f;
+                for (int pass = 0; pass < 4; pass++) {
+                    float[] hit = firstOverlap(tx, ty, w, h);
+                    if (hit == null) {
+                        break;
+                    }
+                    tx = right ? hit[0] - w - AVOID_GAP : hit[0] + hit[2] + AVOID_GAP;
+                }
+                tx = Math.max(0f, Math.min(frame.screenW - w, tx));
+                y = ty;
+            }
+            ty = Math.max(0f, Math.min(frame.screenH - h, y));
         }
         TAKEN.add(new float[]{tx, ty, w, h});
-        return ty;
+        return new float[]{tx, ty};
+    }
+
+    /** Moves the box past the blocks in its way in one direction; NaN when it would leave the screen. */
+    private static float slide(float tx, float ty, float w, float h, boolean down, float screenH) {
+        for (int pass = 0; pass < 6; pass++) {
+            float[] r = firstOverlap(tx, ty, w, h);
+            if (r == null) {
+                return ty < -0.5f || ty + h > screenH + 0.5f ? Float.NaN : ty;
+            }
+            ty = down ? r[1] + r[3] + AVOID_GAP : r[1] - h - AVOID_GAP;
+        }
+        return Float.NaN;
+    }
+
+    private static float[] firstOverlap(float tx, float ty, float w, float h) {
+        for (float[] r : TAKEN) {
+            boolean overlapX = tx < r[0] + r[2] && tx + w > r[0];
+            boolean overlapY = ty < r[1] + r[3] + AVOID_GAP && ty + h + AVOID_GAP > r[1];
+            if (overlapX && overlapY) {
+                return r;
+            }
+        }
+        return null;
     }
 
     public static void tick(MinecraftClient client) {

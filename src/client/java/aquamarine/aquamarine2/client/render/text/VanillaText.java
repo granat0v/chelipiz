@@ -31,7 +31,18 @@ public final class VanillaText {
     private static Field layerField;
     private static boolean layerFieldMissing;
 
+    private static boolean muted;
+
     private VanillaText() {
+    }
+
+    /** While muted, no vanilla pieces are added (the place is covered by a HUD block). */
+    public static void mute(boolean value) {
+        muted = value;
+    }
+
+    public static boolean muted() {
+        return muted;
     }
 
     /** While set, pieces go straight into this context (the overlay recording in the GUI pass). */
@@ -58,7 +69,7 @@ public final class VanillaText {
         float gx = c.pixelX(x) / gui;
         float gy = c.pixelY(cy - 3.5f * scale) / gui;
         int a = Math.round(((color >>> 24) & 0xFF) * c.alpha());
-        if (a <= 3) {
+        if (a <= 3 || muted) {
             return width;
         }
         int col = (a << 24) | (color & 0xFFFFFF);

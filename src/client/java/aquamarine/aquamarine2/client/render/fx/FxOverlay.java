@@ -92,6 +92,7 @@ public final class FxOverlay {
             }
         } finally {
             aquamarine.aquamarine2.client.render.text.VanillaText.direct(null);
+            aquamarine.aquamarine2.client.render.text.VanillaText.mute(false);
             Render2D.end();
             CANVAS.popTransform();
         }
@@ -112,7 +113,7 @@ public final class FxOverlay {
     }
 
     static void queueItem(ItemStack stack, float x, float y, float size) {
-        if (stack != null && !stack.isEmpty()) {
+        if (stack != null && !stack.isEmpty() && !aquamarine.aquamarine2.client.render.text.VanillaText.muted()) {
             ITEMS.add(new QueuedItem(stack, x, y, size));
         }
     }
