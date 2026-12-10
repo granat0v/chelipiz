@@ -46,5 +46,6 @@ public final class HudFrame {
     /** Card material without shadow and outline, for shapes that are drawn as several merged pieces. */
     public void surface(Canvas c, Shape shape) {
         HudStyle.material(c, shape);
+        HudStyle.lightSweep(c, shape);
     }
 }

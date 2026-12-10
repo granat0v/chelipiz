@@ -31,7 +31,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     private static Particles instance;
 
     private static final List<String> TYPES = List.of("Stars", "Hearts", "Sparks", "Orbs", "Snowflakes", "Embers",
-            "Petals", "Shards", "Bubbles", "Lightning", "Crosses");
+            "Petals", "Shards", "Bubbles", "Lightning", "Crosses", "Spikes");
 
     private final MultiSetting types = add(new MultiSetting("Types", TYPES, "Stars", "Sparks")
             .describe("Several on: every particle picks one at random. Lightning: a bolt strikes the target"));
@@ -90,6 +90,9 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     /** Always falls (splash droplets, totem glitter) whatever the gravity setting. */
     private final boolean[] heavy = new boolean[MAX];
     private final boolean[] hover = new boolean[MAX];
+    /** Collision cache per particle: the block last looked up and its box (min > max = empty). */
+    private final long[] cell = new long[MAX];
+    private final float[] box = new float[MAX * 6];
     private int count;
     private long lastFrame;
     private final Random random = new Random();
@@ -172,20 +175,27 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         if (!isEnabled() || !fromTotem.isEnabled() || entity == mc.player || mc.world == null || !canSpawn()) {
             return;
         }
-        // a fountain like the vanilla emitter: glitter shooting up and out in a loose spiral, slowly falling back
+        // a burst in every direction (a sphere, not a fountain): glowing crosses and four-pointed spikes in the
+        // vanilla totem colours, slowed by the air and sinking gently as they fade
         double cx = entity.getX();
-        double cy = entity.getY() + entity.getHeight() * 0.5;
+        double cy = entity.getY() + entity.getHeight() * 0.55;
         double cz = entity.getZ();
-        for (int i = 0; i < 70; i++) {
+        for (int i = 0; i < 64; i++) {
             int p = slot();
+            double u = random.nextDouble() * 2 - 1;
             double a = random.nextDouble() * Math.PI * 2;
-            double out = 0.04 + random.nextDouble() * 0.16;
-            double up = 0.1 + random.nextDouble() * 0.38;
-            set(p, cx + Math.cos(a) * 0.2, cy + (random.nextDouble() - 0.4) * entity.getHeight() * 0.6,
-                    cz + Math.sin(a) * 0.2, Math.cos(a) * out, up, Math.sin(a) * out, entity.getY() + 0.05);
-            age[p * 3 + 1] = 1.2f + random.nextFloat() * 1.4f;
-            age[p * 3 + 2] = 0.35f + random.nextFloat() * 0.45f;
-            kind[p] = random.nextInt(3) == 0 ? WorldFx.STAR : WorldFx.SPARKLE;
+            double ring = Math.sqrt(1 - u * u);
+            double dx = Math.cos(a) * ring;
+            double dy = u;
+            double dz = Math.sin(a) * ring;
+            double v = 0.14 + random.nextDouble() * 0.26;
+            set(p, cx + dx * 0.25, cy + dy * entity.getHeight() * 0.3, cz + dz * 0.25, dx * v, dy * v, dz * v,
+                    entity.getY() + 0.05);
+            age[p * 3 + 1] = 1.0f + random.nextFloat() * 1.2f;
+            age[p * 3 + 2] = 0.4f + random.nextFloat() * 0.5f;
+            kind[p] = random.nextInt(2) == 0 ? WorldFx.CROSS : WorldFx.SPIKE;
+            rot[p * 2] = random.nextFloat() * 6.28f;
+            rot[p * 2 + 1] = (random.nextFloat() - 0.5f) * 2.4f;
             colour[p] = totemColour();
             heavy[p] = true;
         }
@@ -351,7 +361,9 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     }
 
     private int slot() {
-        return count < MAX ? count++ : random.nextInt(MAX);
+        int p = count < MAX ? count++ : random.nextInt(MAX);
+        cell[p] = Long.MIN_VALUE;
+        return p;
     }
 
     private void set(int p, double x, double y, double z, double vx, double vy, double vz, double floorY) {
@@ -393,6 +405,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             case "Shards" -> WorldFx.DIAMOND;
             case "Bubbles" -> WorldFx.BUBBLE;
             case "Crosses" -> WorldFx.CROSS;
+            case "Spikes" -> WorldFx.SPIKE;
             default -> WorldFx.STAR;
         };
     }
@@ -598,6 +611,12 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
                     WorldFx.streak(true, WorldFx.SPARK, pos[j], pos[j + 1], pos[j + 2],
                             pos[j] - vx / l * len, pos[j + 1] - vy / l * len, pos[j + 2] - vz / l * len,
                             sz, alpha(c, 0.75f * fade), 0);
+                } else if (kd == WorldFx.BUBBLE) {
+                    WorldFx.refract(true);
+                    WorldFx.param(0f, age[i * 3 + 2] * 37f, 1f);
+                    WorldFx.billboard(false, kd, pos[j], pos[j + 1], pos[j + 2], sz, 0f, c);
+                    WorldFx.resetParam();
+                    WorldFx.refract(false);
                 } else {
                     WorldFx.param(1f, age[i * 3 + 2] * 97f, 1f);
                     WorldFx.billboard(true, WorldFx.GLOW, pos[j], pos[j + 1], pos[j + 2], sz * 2.4f, 0f,
@@ -639,7 +658,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             if (mc.world != null) {
                 double nx = pos[j] + vel[j] * k * 1.5;
                 double nz = pos[j + 2] + vel[j + 2] * k * 1.5;
-                if (blockSolid(nx, pos[j + 1], nz)) {
+                if (blockSolid(i, nx, pos[j + 1], nz)) {
                     if (Math.abs(vel[j]) > Math.abs(vel[j + 2])) {
                         vel[j] = -vel[j] * 0.4f;
                     } else {
@@ -670,10 +689,15 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
                 double ez = pos[j + 2] - vz / l * len;
                 WorldFx.streak(true, WorldFx.SPARK, ex, ey, ez, pos[j], pos[j + 1], pos[j + 2], s * 0.6f, c, c);
             } else if (kd == WorldFx.BUBBLE) {
+                // a round glass bubble: the sphere lens bends the real frame behind it (refraction pass)
+                WorldFx.refract(true);
+                WorldFx.param(0f, age[i * 3 + 2] * 37f, 1f);
                 WorldFx.billboard(false, kd, pos[j], pos[j + 1], pos[j + 2], s, 0f, c);
+                WorldFx.resetParam();
+                WorldFx.refract(false);
             } else {
                 boolean add = additive || kd == WorldFx.GLOW || kd == WorldFx.ORB || kd == WorldFx.EMBER
-                        || kd == WorldFx.SPARKLE;
+                        || kd == WorldFx.SPARKLE || kd == WorldFx.SPIKE || kd == WorldFx.CROSS;
                 WorldFx.billboard(add, kd, pos[j], pos[j + 1], pos[j + 2], s, rot[i * 2], c);
             }
         }
@@ -683,26 +707,43 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         }
     }
 
-    /** True if the point (x, y, z) is inside a solid block's collision shape. */
-    private boolean blockSolid(double x, double y, double z) {
-        if (mc.world == null) {
+    /**
+     * True if the point is inside a solid block's collision box. Looking a block up costs a chunk access and a shape
+     * build, and with a thousand particles that was most of the module's frame time; so each particle remembers the
+     * block it last asked about and its box, and only asks the world again when it crosses into another block.
+     */
+    private boolean blockSolid(int i, double x, double y, double z) {
+        int bx = (int) Math.floor(x);
+        int by = (int) Math.floor(y);
+        int bz = (int) Math.floor(z);
+        long key = BlockPos.asLong(bx, by, bz);
+        int b = i * 6;
+        if (cell[i] != key) {
+            cell[i] = key;
+            box[b] = 1f;
+            box[b + 3] = 0f;
+            BlockPos at = new BlockPos(bx, by, bz);
+            BlockState state = mc.world.getBlockState(at);
+            if (!state.isAir()) {
+                VoxelShape shape = state.getCollisionShape(mc.world, at);
+                if (!shape.isEmpty()) {
+                    box[b] = (float) shape.getMin(Direction.Axis.X);
+                    box[b + 1] = (float) shape.getMin(Direction.Axis.Y);
+                    box[b + 2] = (float) shape.getMin(Direction.Axis.Z);
+                    box[b + 3] = (float) shape.getMax(Direction.Axis.X);
+                    box[b + 4] = (float) shape.getMax(Direction.Axis.Y);
+                    box[b + 5] = (float) shape.getMax(Direction.Axis.Z);
+                }
+            }
+        }
+        if (box[b] > box[b + 3]) {
             return false;
         }
-        BlockPos pos = BlockPos.ofFloored(x, y, z);
-        BlockState state = mc.world.getBlockState(pos);
-        if (state.isAir()) {
-            return false;
-        }
-        VoxelShape shape = state.getCollisionShape(mc.world, pos);
-        if (shape.isEmpty()) {
-            return false;
-        }
-        double lx = x - pos.getX();
-        double ly = y - pos.getY();
-        double lz = z - pos.getZ();
-        return lx >= shape.getMin(Direction.Axis.X) && lx <= shape.getMax(Direction.Axis.X)
-                && ly >= shape.getMin(Direction.Axis.Y) && ly <= shape.getMax(Direction.Axis.Y)
-                && lz >= shape.getMin(Direction.Axis.Z) && lz <= shape.getMax(Direction.Axis.Z);
+        double lx = x - bx;
+        double ly = y - by;
+        double lz = z - bz;
+        return lx >= box[b] && lx <= box[b + 3] && ly >= box[b + 1] && ly <= box[b + 4]
+                && lz >= box[b + 2] && lz <= box[b + 5];
     }
 
     private void copy(int from, int to) {
@@ -717,6 +758,9 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         kind[to] = kind[from];
         colour[to] = colour[from];
         heavy[to] = heavy[from];
+        hover[to] = hover[from];
+        cell[to] = cell[from];
+        System.arraycopy(box, from * 6, box, to * 6, 6);
     }
 
     /** A splash droplet from the weather: a tiny bead jumping off the ground. */

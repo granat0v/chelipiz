@@ -308,6 +308,10 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         if (MenuBackdrop.splashCovers()) {
             return 0f;
         }
+        if (full && t < RISE_B && MenuBackdrop.consumeHandIntro()) {
+            // the startup splash already brought the hand up: continue from there
+            t = RISE_B;
+        }
         if (fast && t < uiStart()) {
             dt *= 3.5f;
         }
@@ -520,29 +524,46 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     /** Height of the logo and the name above the items, gap included. */
     private static final float HEADER_H = 64f;
 
-    /** The logo mark and "Aquamarine Client" above the items. */
-    private void header(Canvas c, float x, float y, float ui) {
+    private final LogoDecor decor = new LogoDecor();
+
+    /**
+     * The logo mark and "Aquamarine Client" on one line above the items. In winter dress (MainMenu setting) the
+     * letters carry snow the cursor can brush off, a garland of LEDs hangs under the name and the mark wears a hat.
+     */
+    private void header(Canvas c, float x, float y, float ui, float dt) {
         float in = Easing.outCubic(Easing.clamp01(ui / 0.7f));
         if (in <= 0f) {
             return;
         }
-        float cy = y + 16f;
+        float cy = y + 22f;
         float ox = (1f - in) * -14f;
+        boolean winter = MainMenu.get() == null || MainMenu.get().winter.isEnabled();
         c.pushAlpha(in);
         // a soft accent halo behind the mark, wide enough that it never clips
         c.shadow(Shape.rect(x - 4f + ox, cy - 15f, 30f, 30f, 15f), 18f, Colors.withAlpha(Theme.accent, 46), false);
         c.icon(Icons.LOGO, x + 11f + ox, cy, 28f, Theme.accent);
         float tx = x + 34f + ox;
+        float size = 17f;
         String brand = "Aquamarine";
-        c.text(Fonts.BRAND, brand, tx, cy - 3.5f, 17f, INK);
-        c.text(Fonts.TEXT_BOLD, "CLIENT", tx + 0.5f, cy + 10.5f, 8.5f, Colors.withAlpha(Theme.accent, 210));
+        float bw = c.text(Fonts.BRAND, brand, tx, cy, size, INK);
+        float gap = size * 0.28f;
+        // "Client" in the same line, lighter and in the accent, sharing the baseline of the name
+        float cw = c.text(Fonts.TEXT, "Client", tx + bw + gap, cy + 0.6f, size * 0.82f,
+                Colors.withAlpha(Theme.accent, 225));
         c.popAlpha();
+        if (winter) {
+            decor.garland(c, x - 3f + ox, tx + bw + gap + cw + 3f, cy + 13.5f, 3, in);
+            decor.snow(c, Fonts.BRAND, brand, tx, cy, size, mouseX, mouseY, dt, in);
+            c.pushAlpha(in);
+            decor.hat(c, x + 18f + ox, cy - 9f, 30f);
+            c.popAlpha();
+        }
     }
 
     private void column(Canvas c, float x, float ui, float dt, boolean live) {
         float total = items.size() * ITEM_H;
         float top = Math.max(24f + HEADER_H, (sh - total + HEADER_H) * 0.5f);
-        header(c, x, top - HEADER_H, ui);
+        header(c, x, top - HEADER_H, ui, dt);
 
         // items, with one pill gliding to the one under the cursor
         float y0 = top;

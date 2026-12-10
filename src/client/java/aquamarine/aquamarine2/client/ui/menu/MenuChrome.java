@@ -486,6 +486,10 @@ public final class MenuChrome {
             shownScreen = screen;
             entrance = fromMenu ? 0.35f : 0f;
         }
+        // BetterMinecraft: without smooth screens the menu appears at once, without the ease
+        if (!aquamarine.aquamarine2.client.module.impl.render.BetterMinecraft.easingScreens()) {
+            entrance = 1f;
+        }
         entrance = Math.min(1f, entrance + dt / 0.22f);
         float e = Easing.clamp01(1f - (1f - entrance) * (1f - entrance) * (1f - entrance));
         float sw = fbWidth / gui;
@@ -506,6 +510,9 @@ public final class MenuChrome {
         }
         c.pushAlpha(0.25f + 0.75f * e);
         c.pushTransform(0f, (1f - e) * 6f, 1f);
+        if (!inWorld) {
+            header(c, e);
+        }
         sheet(c, sh);
         float k = 1f - (float) Math.exp(-dt * 16f);
         for (Piece p : PIECES) {
@@ -523,6 +530,10 @@ public final class MenuChrome {
                 }
             }
             c.pushAlpha(p.alpha);
+            if (p.title) {
+                // drawn by our own header
+                continue;
+            }
             switch (p.kind) {
                 case BUTTON -> button(c, p, a);
                 case SWITCH -> switchButton(c, p, a);
@@ -646,8 +657,16 @@ public final class MenuChrome {
         float ty = p.label != null ? p.y + p.h - 5.5f : p.y + p.h * 0.5f;
         c.rect(tx, ty - 1f, tw, 2f, 1f, 0x1EFFFFFF);
         float fill = tw * v;
-        if (fill > 0.5f) {
-            c.rect(tx, ty - 1f, fill, 2f, 1f, Colors.withAlpha(Theme.accent, p.enabled ? 230 : 90));
+        int fillColor = Colors.withAlpha(Theme.accent, p.enabled ? 230 : 90);
+        float waveW = fill - 5f;
+        if (waveW > 10f && p.enabled) {
+            // the filled part flows as a gentle wave like the ClickGui sliders; it ends level before the knob
+            float amp = 1.5f + 0.5f * a[0];
+            float phase = (float) ((System.nanoTime() / 1.0e9 * (11.0 + 8.0 * a[0])) % 1000.0);
+            c.wave(tx, ty - amp - 1f, waveW, amp * 2f + 2f, 1.9f, 11f, phase, fillColor);
+            c.rect(tx + waveW - 1f, ty - 0.95f, fill - waveW + 1f, 1.9f, 0.95f, fillColor);
+        } else if (fill > 0.5f) {
+            c.rect(tx, ty - 1f, fill, 2f, 1f, fillColor);
         }
         float knob = 2.6f + 0.7f * a[0] + 0.5f * a[1];
         c.shadow(Shape.circle(tx + fill, ty, knob), 4f, 0x55000000, false);
@@ -748,5 +767,115 @@ public final class MenuChrome {
     /** Pure white of vanilla becomes the ink of the interface. */
     private static int ink(int color) {
         return (color & 0xFFFFFF) == 0xFFFFFF ? (color & 0xFF000000) | (INK & 0xFFFFFF) : color;
+    }
+
+    /**
+     * The shell of every menu we paint: a small tile with the page's icon, the screen title in our display face and a
+     * quiet rule under it, so each menu reads as its own page. Drawn for menus outside a world (in a world the
+     * content fills the screen and the vanilla title is dropped as well).
+     */
+    private static void header(Canvas c, float e) {
+        int icon = pageIcon(screen);
+        float h = 46f;
+        float x = 34f;
+        float y = 30f;
+        float bw = Math.min(420f, c.width() - x * 2f);
+        Shape bar = Shape.rect(x, y, bw, h, 14f);
+        c.shadow(bar, 18f, Colors.withAlpha(0x000000, (int) (46 * e)), true);
+        // a solid, slightly lifted surface (not glass: the icon tile and the rule sit on top and stay crisp)
+        c.fill(bar, Colors.withAlpha(Theme.SURFACE, (int) (220 * e)));
+        c.gradientV(Shape.rect(x + 1f, y + 1f, bw - 2f, h * 0.45f).radii(13f, 13f, 0f, 0f),
+                Colors.withAlpha(0xFFFFFF, (int) (24 * e)), 0x00FFFFFF);
+        c.stroke(bar, 1f, Colors.withAlpha(0x2EFFFFFF, (int) (180 * e)));
+        // the icon tile
+        float t = 30f;
+        float tcx = x + 15f;
+        float tcy = y + (h - t) * 0.5f;
+        Shape tile = Shape.rect(tcx, tcy, t, t, 9f);
+        c.shadow(tile, 8f, Colors.withAlpha(Theme.accent, (int) (60 * e)), true);
+        c.fill(tile, Colors.withAlpha(Theme.accent, (int) (150 * e)));
+        c.stroke(tile, 1.4f, Colors.withAlpha(Theme.accent, (int) (235 * e)));
+        c.icon(icon, tcx + t * 0.5f, tcy + t * 0.5f, t * 0.58f,
+                Colors.lerp(0xFFFFFFFF, Theme.accent, 0.1f));
+        // the title: the screen's own title, or a name derived from the page
+        c.text(Fonts.DISPLAY, headerTitle(screen), tcx + t + 13f, y + h * 0.5f + 3.5f, 10.5f, Theme.TEXT);
+        // a soft accent rule under the bar
+        float rw = Math.min(420f, c.width() - x * 2f);
+        c.gradientH(Shape.rect(x + 6f, y + h - 0.5f, rw * (0.35f + 0.15f * e), 1.4f, 0.7f),
+                Colors.withAlpha(Theme.accent, (int) (120 * e)), Colors.withAlpha(Theme.accent, 0));
+    }
+
+    /** The page title: the screen's own title when it has one, otherwise a name derived from the class. */
+    private static String headerTitle(Screen s) {
+        if (s != null && !titleText.isEmpty()) {
+            return titleText;
+        }
+        String n = s == null ? "" : s.getClass().getSimpleName();
+        if (n.contains("Options") || n.contains("VideoSettings") || n.contains("Controls") || n.contains("Mouse")
+                || n.contains("Keybindings") || n.contains("Language") || n.contains("Sound") || n.contains("ChatSettings")
+                || n.contains("Accessibility")) {
+            return "Options";
+        }
+        if (n.contains("ResourcePack") || n.contains("PackScreen") || n.contains("Mods")) {
+            return "Resource Packs";
+        }
+        if (n.contains("WorldList") || n.contains("SelectWorld") || n.contains("LevelSelect") || n.contains("CreateWorld")
+                || n.contains("EditWorld") || n.contains("WorldOptions") || n.contains("DeleteWorld")) {
+            return n.contains("Create") ? "Create World" : n.contains("Edit") ? "Edit World" : "Worlds";
+        }
+        if (n.contains("ServerList") || n.contains("Connect") || n.contains("AddServer")) {
+            return "Servers";
+        }
+        if (n.contains("Pause") || n.contains("GameMenu")) {
+            return "Pause";
+        }
+        if (n.contains("IntegratedServer") || n.contains("ShareToLan")) {
+            return "Server";
+        }
+        if (n.contains("Text") || n.contains("Credits") || n.contains("License") || n.contains("Warning")
+                || n.contains("Confirm")) {
+            return "Notice";
+        }
+        return "";
+    }
+
+    /** The page icon of a screen: a stable, recognisable glyph for what the menu is. */
+    private static int pageIcon(Screen s) {
+        if (s == null) {
+            return Icons.SETTINGS;
+        }
+        String n = s.getClass().getSimpleName();
+        if (n.contains("Title") || n.contains("MainMenu")) {
+            return Icons.LOGO;
+        }
+        if (n.contains("WorldList") || n.contains("SelectWorld") || n.contains("LevelSelect") || n.contains("CreateWorld")
+                || n.contains("EditWorld") || n.contains("WorldOptions") || n.contains("DeleteWorld")) {
+            return n.contains("Create") || n.contains("Edit") ? Icons.CUBE : Icons.GLOBE;
+        }
+        if (n.contains("ServerList") || n.contains("Connect") || n.contains("AddServer")) {
+            return Icons.SIGNAL;
+        }
+        if (n.contains("Pause") || n.contains("GameMenu")) {
+            return Icons.POWER;
+        }
+        if (n.contains("Options") || n.contains("VideoSettings") || n.contains("Controls") || n.contains("Mouse")
+                || n.contains("Keybindings") || n.contains("Language") || n.contains("Sound") || n.contains("ChatSettings")
+                || n.contains("Accessibility") || n.contains("Accessibility")) {
+            return Icons.SETTINGS;
+        }
+        if (n.contains("ResourcePack") || n.contains("Pack") || n.contains("Mods")) {
+            return Icons.LAYERS;
+        }
+        if (n.contains("IntegratedServer") || n.contains("ShareToLan")) {
+            return Icons.COMPASS;
+        }
+        if (n.contains("Text") || n.contains("Credits") || n.contains("License") || n.contains("Warning")
+                || n.contains("Confirm")) {
+            return Icons.SEARCH;
+        }
+        if (n.contains("Chat") || n.contains("Command")) {
+            return Icons.KEYBOARD;
+        }
+        return Icons.SETTINGS;
     }
 }

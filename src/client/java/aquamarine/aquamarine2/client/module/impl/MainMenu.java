@@ -27,6 +27,8 @@ public final class MainMenu extends Module {
             .describe("Now and then something arrives on the phone").visibleWhen(hand::isEnabled));
     public final BoolSetting notificationSound = add(new BoolSetting("Notification sound", false)
             .visibleWhen(() -> hand.isEnabled() && notifications.isEnabled()));
+    public final BoolSetting winter = add(new BoolSetting("Winter dress", true)
+            .describe("Snow on the logo you can brush off with the cursor, a garland of lights and a Santa hat"));
     public final BoolSetting fullIntro = add(new BoolSetting("Intro every time", false)
             .describe("Play the whole intro after leaving a world too, not only at startup"));
 

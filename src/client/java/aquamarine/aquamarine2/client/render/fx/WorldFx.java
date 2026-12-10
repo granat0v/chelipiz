@@ -83,7 +83,7 @@ public final class WorldFx {
     public static final int SNOWBALL = 29;
     /** Footprint; param x = 1 for the left foot. */
     public static final int FOOTPRINT = 30;
-    /** Liquid-glass ring: param = (radius 0..1, thickness, bend in pixels); refraction batch. */
+    /** Shock ripple that bends the frame: param = (radius 0..1, thickness 0..1, strength ~0..2); refraction batch. */
     public static final int LENS_RING = 31;
     /** Five staff lines along U. */
     public static final int STAFF = 32;
@@ -103,6 +103,8 @@ public final class WorldFx {
     public static final int LIGHT_POOL = 40;
     /** Glossy little sphere. */
     public static final int ORB = 50;
+    /** Four-pointed star with curved-in sides and sharp tips, glowing (Particles "Spikes", totem pops). */
+    public static final int SPIKE = 51;
     /** 3D rain streak body: a teardrop capsule along U, shaded by the baked vertex colour. */
     public static final int RAIN_BODY = 41;
     /** Water bead at the end of a rain streak: a small refractive sphere. */
@@ -283,7 +285,15 @@ public final class WorldFx {
     private static int boundDepth = -1;
     private static boolean depthOk;
     private static FloatBuffer upload;
+    /**
+     * Set after a failure of the GL side. Not permanent: a passing problem (a resize mid-frame, a driver hiccup, a
+     * resource reload) used to switch every world effect off until a restart. Now the effects retry after a pause,
+     * a few times, and the first failure is reported in the notifications with its reason.
+     */
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
+    private static boolean reported;
 
     // camera of the frame
     private static double camX;
@@ -341,6 +351,9 @@ public final class WorldFx {
         long frameNow = System.nanoTime();
         frameSeconds = lastWorldFrame == 0L ? 0f : Math.min(5f, (frameNow - lastWorldFrame) / 1.0e9f);
         lastWorldFrame = frameNow;
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || !WorldProjection.isReady() || aquamarine.aquamarine2.client.replay.ReplayRenderer.active()) {
             return;
         }
@@ -524,10 +537,69 @@ public final class WorldFx {
                 aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.bloom");
             }
         } catch (Throwable t) {
-            broken = true;
-            LOGGER.error("World effects are not available on this system", t);
+            fail("draw", t);
         } finally {
             STATE.restore();
+        }
+    }
+
+    private static void fail(String where, Throwable t) {
+        broken = true;
+        failures++;
+        retryAt = System.nanoTime() + 3_000_000_000L * failures;
+        LOGGER.error("World effects failed ({}), attempt {}", where, failures, t);
+        // GL state may be half set up: drop everything GL we own so the next attempt builds it all again
+        program = null;
+        VARIANTS.clear();
+        current = null;
+        boundColor = -1;
+        boundDepth = -1;
+        depthOk = false;
+        if (vertexArray != 0) {
+            glDeleteVertexArrays(vertexArray);
+            vertexArray = 0;
+        }
+        if (vertexBuffer != 0) {
+            glDeleteBuffers(vertexBuffer);
+            vertexBuffer = 0;
+        }
+        if (framebuffer != 0) {
+            glDeleteFramebuffers(framebuffer);
+            framebuffer = 0;
+        }
+        if (bloomFramebuffer != 0) {
+            glDeleteFramebuffers(bloomFramebuffer);
+            bloomFramebuffer = 0;
+        }
+        bloomTight = null;
+        bloomWide = null;
+        bloomVao = 0;
+        bloomWidth = 0;
+        bloomHeight = 0;
+        if (bloomTexture != 0) {
+            glDeleteTextures(bloomTexture);
+            bloomTexture = 0;
+        }
+        if (sceneTexture != 0) {
+            glDeleteTextures(sceneTexture);
+            sceneTexture = 0;
+        }
+        if (sceneFramebuffer != 0) {
+            glDeleteFramebuffers(sceneFramebuffer);
+            sceneFramebuffer = 0;
+        }
+        sceneWidth = 0;
+        sceneHeight = 0;
+        bloomBoundDepth = -1;
+        if (!reported) {
+            reported = true;
+            String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+            if (reason.length() > 90) {
+                reason = reason.substring(0, 90) + "…";
+            }
+            String text = reason;
+            MinecraftClient.getInstance().execute(() -> aquamarine.aquamarine2.client.hud.HudManager.NOTIFICATIONS.push(
+                    aquamarine.aquamarine2.client.render.font.Icons.WARNING, "World effects", text, 0xFFFF8A5B));
         }
     }
 

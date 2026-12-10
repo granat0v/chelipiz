@@ -64,6 +64,8 @@ public final class AquaRenderer {
         MinecraftClient client = MinecraftClient.getInstance();
         aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderUnderGui();
         renderWorldLayers(client);
+        // BetterMinecraft screen post (saturation, contrast, sharpen) over the world and the HUD, before the menus
+        aquamarine.aquamarine2.client.render.fx.ScreenPost.render();
         // the menus we draw go over the HUD and under the text and icons of their screen
         if (aquamarine.aquamarine2.client.ui.menu.MenuChrome.active()) {
             Window window = client.getWindow();

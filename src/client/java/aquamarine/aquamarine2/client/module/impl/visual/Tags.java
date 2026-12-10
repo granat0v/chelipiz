@@ -429,58 +429,93 @@ public final class Tags extends VisualModule {
         VanillaText.mute(false);
     }
 
-    /** Armor and held items, bottom edge at {@code bottom}, centred on {@code cx}. */
+    /**
+     * Gear above the tag, bottom edge at {@code bottom}, centred on {@code cx}: three separate groups on one line -
+     * the main hand on the left, the armor in the middle, the offhand on the right - each on its own little plate,
+     * so what someone holds is never lost among their armor pieces.
+     */
     private void drawGear(Canvas c, LivingEntity e, float cx, float bottom, float k, boolean aqua, float a) {
-        List<ItemStack> gear = new ArrayList<>(6);
+        GEAR_MAIN.clear();
+        GEAR_ARMOR.clear();
+        GEAR_OFF.clear();
         if (shows.isEnabled("Hands")) {
-            add(gear, e.getMainHandStack());
+            add(GEAR_MAIN, e.getMainHandStack());
         }
         if (shows.isEnabled("Armor")) {
             for (EquipmentSlot slot : ARMOR) {
-                add(gear, e.getEquippedStack(slot));
+                add(GEAR_ARMOR, e.getEquippedStack(slot));
             }
         }
         if (shows.isEnabled("Offhand")) {
-            add(gear, e.getOffHandStack());
-        }
-        if (gear.isEmpty()) {
-            return;
+            add(GEAR_OFF, e.getOffHandStack());
         }
         float is = 12f * k;
         float step = is + 2.5f * k;
         float pad = 4f * k;
-        float rowW = gear.size() * step - 2.5f * k;
+        float groupGap = aqua ? 3.5f * k : 7f * k;
         float h = is + pad * 1.4f;
-        float x0 = cx - rowW * 0.5f;
         float y = bottom - h;
-        if (aqua) {
-            plate(c, x0 - pad, y, rowW + pad * 2f, h, k * 0.9f, 0, a * 0.92f);
+        float total = 0f;
+        int groups = 0;
+        for (List<ItemStack> g : GEAR_GROUPS) {
+            if (!g.isEmpty()) {
+                total += g.size() * step - 2.5f * k + pad * 2f;
+                groups++;
+            }
         }
+        if (groups == 0) {
+            return;
+        }
+        total += (groups - 1) * groupGap;
+        float gx = cx - total * 0.5f;
         float iy = y + (h - is) * 0.5f - (shows.isEnabled("Durability") ? 0.6f * k : 0f);
-        c.pushAlpha(a);
-        for (int i = 0; i < gear.size(); i++) {
-            ItemStack stack = gear.get(i);
-            float ix = x0 + i * step;
-            if (a > 0.5f) {
-                Render2D.item(stack, ix, iy, is);
+        boolean first = true;
+        for (List<ItemStack> g : GEAR_GROUPS) {
+            if (g.isEmpty()) {
+                continue;
             }
-            if (stack.getCount() > 1) {
-                String n = String.valueOf(stack.getCount());
-                float tw = Fonts.TEXT_BOLD.width(n, 5.6f * k);
-                c.text(Fonts.TEXT_BOLD, n, ix + is - tw + 0.8f * k, iy + is - 1.5f * k, 5.6f * k, 0xFFFFFFFF);
+            float gw = g.size() * step - 2.5f * k + pad * 2f;
+            if (aqua) {
+                plate(c, gx, y, gw, h, k * 0.9f, 0, a * 0.92f);
+            } else if (!first) {
+                c.pushAlpha(a);
+                c.circle(gx - groupGap * 0.5f, y + h * 0.5f, 0.9f * k, 0x66FFFFFF);
+                c.popAlpha();
             }
-            if (shows.isEnabled("Durability") && stack.isDamageable() && stack.getMaxDamage() > 0) {
-                float f = 1f - (float) stack.getDamage() / stack.getMaxDamage();
-                float bw = is * 0.78f;
-                float bx = ix + (is - bw) * 0.5f;
-                float by = iy + is + 0.9f * k;
-                float bh = 1.1f * k;
-                c.rect(bx, by, bw, bh, bh * 0.5f, 0x80000000);
-                c.rect(bx, by, bw * f, bh, bh * 0.5f, healthColor(f));
+            first = false;
+            c.pushAlpha(a);
+            for (int i = 0; i < g.size(); i++) {
+                drawItem(c, g.get(i), gx + pad + i * step, iy, is, k, a);
             }
+            c.popAlpha();
+            gx += gw + groupGap;
         }
-        c.popAlpha();
     }
+
+    private void drawItem(Canvas c, ItemStack stack, float ix, float iy, float is, float k, float a) {
+        if (a > 0.5f) {
+            Render2D.item(stack, ix, iy, is);
+        }
+        if (stack.getCount() > 1) {
+            String n = String.valueOf(stack.getCount());
+            float tw = Fonts.TEXT_BOLD.width(n, 5.6f * k);
+            c.text(Fonts.TEXT_BOLD, n, ix + is - tw + 0.8f * k, iy + is - 1.5f * k, 5.6f * k, 0xFFFFFFFF);
+        }
+        if (shows.isEnabled("Durability") && stack.isDamageable() && stack.getMaxDamage() > 0) {
+            float f = 1f - (float) stack.getDamage() / stack.getMaxDamage();
+            float bw = is * 0.78f;
+            float bx = ix + (is - bw) * 0.5f;
+            float by = iy + is + 0.9f * k;
+            float bh = 1.1f * k;
+            c.rect(bx, by, bw, bh, bh * 0.5f, 0x80000000);
+            c.rect(bx, by, bw * f, bh, bh * 0.5f, healthColor(f));
+        }
+    }
+
+    private static final List<ItemStack> GEAR_MAIN = new ArrayList<>(1);
+    private static final List<ItemStack> GEAR_ARMOR = new ArrayList<>(4);
+    private static final List<ItemStack> GEAR_OFF = new ArrayList<>(1);
+    private static final List<List<ItemStack>> GEAR_GROUPS = List.of(GEAR_MAIN, GEAR_ARMOR, GEAR_OFF);
 
     private boolean hasGear(LivingEntity e) {
         if (shows.isEnabled("Hands") && !e.getMainHandStack().isEmpty()) {

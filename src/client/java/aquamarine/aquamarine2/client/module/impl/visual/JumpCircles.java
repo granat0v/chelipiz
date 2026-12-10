@@ -26,12 +26,11 @@ import java.util.WeakHashMap;
  */
 public final class JumpCircles extends VisualModule {
     private final MultiSetting style = add(new MultiSetting("Types", List.of("Wave", "Aquarium", "Glow", "Spikes", "Fire", "Light", "Glitch", "Notes", "Pulse"), "Wave")
-            .describe("Any mix at once. Wave: a glowing ring that bends the picture around it like liquid glass. Aquarium: a ring "
+            .describe("Any mix at once. Wave: a ripple that bends the ground like water after a drop. Aquarium: a ring "
                     + "with a wall of light whose wave rises up. Glow: a clean glowing ring. Spikes: crystals grow "
                     + "out of the ground. Fire: flames around the circle. Light: a pool of light without a ring. "
                     + "Glitch: a glitching hole into the ground. Notes: notes running along staff lines. "
                     + "Pulse: a wave runs over the blocks, they light up and hop"));
-    private final MultiSetting when = add(new MultiSetting("When", List.of("Jump", "Landing"), "Jump", "Landing"));
     private final MultiSetting targets = add(new MultiSetting("Targets", List.of("Self", "Players"), "Self"));
     private final NumberSetting size = add(new NumberSetting("Size", 1.4, 0.5, 3.0, 0.05).suffix(" bl"));
     private final NumberSetting duration = add(new NumberSetting("Duration", 1.2, 0.4, 3.0, 0.1).suffix(" s"));
@@ -88,7 +87,7 @@ public final class JumpCircles extends VisualModule {
     private final Random random = new Random();
 
     public JumpCircles() {
-        super("JumpCircles", "Effects on the ground when you jump or land");
+        super("JumpCircles", "Effects on the ground where you jump");
     }
 
     @Override
@@ -122,10 +121,7 @@ public final class JumpCircles extends VisualModule {
     private void track(Entity entity) {
         State state = states.computeIfAbsent(entity, e -> new State());
         boolean ground = entity.isOnGround();
-        if (state.ground && !ground && entity.getVelocity().y > 0.2 && when.isEnabled("Jump")) {
-            spawn(entity);
-        }
-        if (!state.ground && ground && state.air > 3 && when.isEnabled("Landing")) {
+        if (state.ground && !ground && entity.getVelocity().y > 0.2) {
             spawn(entity);
         }
         state.air = ground ? 0 : state.air + 1;
@@ -288,28 +284,41 @@ public final class JumpCircles extends VisualModule {
 
     // ------------------------------------------------------------------ styles
 
+    /**
+     * Wave: a ripple running out over the ground like a drop on still water. The picture behind it is pushed out on
+     * the crest and pulled back in the trough (the screen copy, chromatic split), a second weaker ripple follows,
+     * and only a hair-thin crest line glows so the distortion stays the star.
+     */
     private void wave(Circle c, float p, float max, float a, float dt) {
         if (p >= 1f) {
             return;
         }
-        float e = Easing.outCubic(p);
-        float r = Math.max(0.02f, max * e);
+        float e = Easing.outQuart(p);
+        float r = Math.max(0.05f, max * e);
         settle(c, r, dt);
-        float fade = a * fadeOut(p);
-        float w = 0.05f * ringWidth.getFloat() / 100f * (1f + e);
-        ring(c, r, w, fade, true, WorldFx.STRIP, 0.012f);
-        ring(c, r, w * 3.5f, fade * 0.25f, true, WorldFx.STRIP, 0.011f);
-        float bend = distortion.getFloat() / 100f * 26f;
-        if (bend > 0.5f) {
-            // the lens: a ring of bent light just outside the glowing one
-            float half = r + 0.6f;
-            WorldFx.refract(true);
-            WorldFx.param(Math.min(0.95f, (r + w * 2f) / half), 0.07f, bend * fade);
-            WorldFx.ground(false, WorldFx.LENS_RING, c.x, c.y + 0.014, c.z, half * 2f, 0f,
-                    alpha(colorB(), fade));
-            WorldFx.refract(false);
-            WorldFx.resetParam();
+        float fade = a * (1f - Easing.clamp01((p - 0.25f) / 0.75f));
+        float strength = distortion.getFloat() / 100f * 1.6f;
+        float th = 0.07f * ringWidth.getFloat() / 100f * (0.7f + e * 0.8f);
+        ripple(c, r, th, strength * fade, fade);
+        float p2 = (p - 0.16f) / 0.84f;
+        if (p2 > 0f) {
+            float r2 = Math.max(0.05f, max * 0.78f * Easing.outQuart(p2));
+            ripple(c, r2, th * 0.75f, strength * fade * 0.55f, fade * 0.5f);
         }
+        // the crest: a fine glowing line riding the front of the ripple, lying on the settled terrain
+        ring(c, r + th * 0.4f, 0.012f + th * 0.12f, fade * 0.75f, true, WorldFx.STRIP, 0.012f);
+    }
+
+    private void ripple(Circle c, float r, float th, float strength, float fade) {
+        if (strength < 0.02f && fade < 0.02f) {
+            return;
+        }
+        float half = r + th * 3.2f + 0.05f;
+        WorldFx.refract(true);
+        WorldFx.param(r / half, th / half, strength);
+        WorldFx.ground(false, WorldFx.LENS_RING, c.x, c.y + 0.014, c.z, half * 2f, 0f, alpha(colorB(), fade));
+        WorldFx.refract(false);
+        WorldFx.resetParam();
     }
 
     private void glow(Circle c, float p, float max, float a, float dt) {

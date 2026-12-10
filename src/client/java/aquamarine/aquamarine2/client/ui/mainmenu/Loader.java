@@ -23,8 +23,8 @@ import net.minecraft.client.util.Window;
 import net.minecraft.text.Text;
 
 /**
- * Our loading screen for joining worlds and servers and for saving: the dark room, our logo breathing in the middle,
- * what is going on under it and a hairline of progress. The vanilla screens keep working (they tick, close themselves,
+ * Our loading screen for joining worlds and servers and for saving: the dark room, a small breathing mark, one line
+ * saying what is going on and a short hairline of progress - nothing else. The vanilla screens keep working (they tick, close themselves,
  * keep their buttons); only their drawing is replaced. When the loading is over the layer fades out over whatever
  * comes next instead of cutting.
  */
@@ -135,49 +135,48 @@ public final class Loader {
         float h = c.height() / AquaRenderer.uiScale();
         float in = Easing.outCubic(Math.min(1f, age / 0.6f));
 
-        // the same mark as the startup splash, drawn by the backdrop
+        // the dark room only - no big splash logo: a small mark, one line of text and a hairline
         MenuScene.Frame f = new MenuScene.Frame();
         f.alpha = alpha;
-        f.glow = 0.32f;
+        f.glow = 0.2f;
         f.lightY = 0.04f;
         f.fade = 1f;
-        f.logo = true;
-        f.logoY = 0.06f;
-        f.logoSize = 0.13f;
-        f.logoGrow = Easing.outCubic(Math.min(1f, age / 0.9f));
-        f.logoAlpha = in;
+        f.logo = false;
         f.barAlpha = 0f;
         MenuScene.render(f);
 
         float cx = w * 0.5f;
-        float cy = h * 0.5f - 0.06f * h * 0.5f;
+        float cy = h * 0.5f;
         c.pushAlpha(alpha * in);
+        float breath = 0.5f + 0.5f * (float) Math.sin(age * 2.0f);
+        c.shadow(Shape.circle(cx, cy - 26f, 12f), 22f, Colors.withAlpha(Theme.accent, (int) (34 + 26 * breath)), false);
+        c.icon(Icons.LOGO, cx, cy - 26f, 24f, Colors.lerp(Colors.withAlpha(Theme.accent, 200), Theme.accent, breath));
 
-        // caption and detail
-        float ty = cy + 0.13f * h * 0.5f + 30f;
-        c.textCentered(Fonts.TEXT_BOLD, caption, cx, ty, 13f, MainMenuScreen.INK);
+        c.textCentered(Fonts.TEXT_BOLD, caption, cx, cy + 4f, 11.5f, MainMenuScreen.INK);
+        float ly = cy + 18f;
         if (!detail.isEmpty()) {
-            c.textCentered(Fonts.TEXT, Fonts.TEXT.trim(detail, 11f, 420f), cx, ty + 17f, 11f, MainMenuScreen.INK_DIM);
+            c.textCentered(Fonts.TEXT, Fonts.TEXT.trim(detail, 9.5f, 380f), cx, ly, 9.5f, MainMenuScreen.INK_FAINT);
+            ly += 13f;
         }
 
-        // progress hairline
-        float bw = 180f;
-        float by = ty + (detail.isEmpty() ? 20f : 36f);
+        // progress: a short hairline with a soft glowing head; unknown length: a light gliding along it
+        float bw = 120f;
+        float by = ly;
         float bx = cx - bw * 0.5f;
-        c.rect(bx, by, bw, 2f, 1f, 0x1FFFFFFF);
+        c.fadeLine(Shape.rect(bx - 10f, by, bw + 20f, 1.5f, 0.75f), 0x24FFFFFF);
         if (progress >= 0f) {
             float k = 1f - (float) Math.exp(-dt * 6f);
             shown += (Math.max(shown, progress) - shown) * k;
             float fw = Math.max(2f, bw * Math.min(1f, shown));
-            c.rect(bx, by, fw, 2f, 1f, Theme.accent);
-            c.shadow(Shape.circle(bx + fw, by + 1f, 2f), 8f, Colors.withAlpha(Theme.accent, 160), false);
-            c.textCentered(Fonts.TEXT, Math.round(Math.min(1f, shown) * 100f) + "%", cx, by + 14f, 10f, MainMenuScreen.INK_FAINT);
+            c.gradientH(Shape.rect(bx, by, fw, 1.5f, 0.75f), Colors.withAlpha(Theme.accent, 60), Theme.accent);
+            c.shadow(Shape.circle(bx + fw, by + 0.75f, 1.6f), 7f, Colors.withAlpha(Theme.accent, 150), false);
+            c.textCentered(Fonts.TEXT, Math.round(Math.min(1f, shown) * 100f) + "%", cx, by + 11f, 8.5f,
+                    MainMenuScreen.INK_FAINT);
         } else {
-            // unknown length: a segment gliding back and forth
-            float t = (float) ((Math.sin(age * 2.2f) + 1.0) * 0.5);
-            float sw = 54f;
-            float sx = bx + (bw - sw) * Easing.inOutCubic(t);
-            c.rect(sx, by, sw, 2f, 1f, Theme.accent);
+            float t = (float) ((Math.sin(age * 1.8f) + 1.0) * 0.5);
+            float sw2 = 36f;
+            float sx = bx + (bw - sw2) * Easing.inOutCubic(t);
+            c.fadeLine(Shape.rect(sx, by, sw2, 1.5f, 0.75f), Theme.accent);
         }
 
         // the vanilla cancel button keeps working under ours

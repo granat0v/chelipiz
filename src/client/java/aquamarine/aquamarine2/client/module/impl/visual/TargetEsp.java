@@ -29,10 +29,10 @@ import java.util.Random;
  * fight. All glow goes through the bloom pass, so nothing has seams.
  */
 public final class TargetEsp extends VisualModule {
-    private final ModeSetting mode = add(new ModeSetting("Mode", "Ring", "Ring", "Ghosts", "Spirits", "Scan",
+    private final ModeSetting mode = add(new ModeSetting("Mode", "Ring", "Ring", "Ghosts", "Souls", "Scan",
             "Lightning", "Swords", "Fireflies", "Crystals", "Chains")
-            .describe("Ring: a glowing glass ring glides up and down. Ghosts: little ghosts circle with trails. "
-                    + "Spirits: hollow glowing orbs with soft trails. Scan: a band of light sweeps up and down over the model itself. "
+            .describe("Ring: one glowing ring glides up and down, leaving a soft trail of light. Ghosts: little ghosts circle with trails. "
+                    + "Souls: glowing souls with comet tails. Scan: a band of light sweeps over the model with one smooth trail. "
                     + "Lightning: smooth glowing arcs. Swords: 3D swords circle the target. Fireflies: soft lights "
                     + "drift and blink around the body. Crystals: solid crystals around the target, all pointing at "
                     + "it. Chains: two glowing chains wrapped around the target"));
@@ -50,7 +50,7 @@ public final class TargetEsp extends VisualModule {
     private final NumberSetting glowAmount = add(new NumberSetting("Glow", 70, 0, 150, 5).suffix("%")
             .describe("The soft light around the mark (bloom)"));
     private final NumberSetting count = add(new NumberSetting("Count", 3, 1, 8, 1)
-            .visibleWhen(() -> mode.is("Ghosts") || mode.is("Spirits") || mode.is("Swords")));
+            .visibleWhen(() -> mode.is("Ghosts") || mode.is("Souls") || mode.is("Swords")));
     private final NumberSetting fireflies = add(new NumberSetting("Fireflies", 16, 4, 40, 1)
             .visibleWhen(() -> mode.is("Fireflies")));
     private final NumberSetting blink = add(new NumberSetting("Blink speed", 100, 20, 300, 10).suffix("%")
@@ -71,9 +71,9 @@ public final class TargetEsp extends VisualModule {
     private final ModeSetting pattern = add(new ModeSetting("Motion", "Orbit", "Orbit", "Figure eight", "Spiral", "Wander")
             .describe("Orbit: circles. Figure eight: loops crossing in front. Spiral: up and down while circling. "
                     + "Wander: each one on its own path")
-            .visibleWhen(() -> mode.is("Ghosts") || mode.is("Spirits")));
+            .visibleWhen(() -> mode.is("Ghosts") || mode.is("Souls")));
     private final NumberSetting trail = add(new NumberSetting("Trail length", 60, 0, 100, 1).suffix("%")
-            .visibleWhen(() -> mode.is("Ghosts") || mode.is("Spirits") || mode.is("Fireflies")));
+            .visibleWhen(() -> mode.is("Ghosts") || mode.is("Souls") || mode.is("Fireflies")));
     private final ModeSetting sword = add(new ModeSetting("Sword", "Diamond", "Diamond", "Netherite", "Golden",
             "Iron", "Stone", "Wooden").visibleWhen(() -> mode.is("Swords")));
     private final NumberSetting thickness = add(new NumberSetting("Ring thickness", 100, 30, 250, 5).suffix("%")
@@ -236,7 +236,7 @@ public final class TargetEsp extends VisualModule {
                           float hurt, float dt) {
         switch (mode.get()) {
             case "Ghosts" -> ghosts(x, cy, z, w, h, s, time, a, hurt, false);
-            case "Spirits" -> ghosts(x, cy, z, w, h, s, time, a, hurt, true);
+            case "Souls" -> ghosts(x, cy, z, w, h, s, time, a, hurt, true);
             case "Scan" -> scan(e, x, cy, z, w, h, s, time, a, hurt);
             case "Lightning" -> lightning(x, cy, z, w, h, s, time, a, hurt);
             case "Swords" -> swords(x, cy, z, w, h, s, time, a, hurt, dt);
@@ -266,43 +266,67 @@ public final class TargetEsp extends VisualModule {
     // ------------------------------------------------------------------ ring
 
     /**
-     * A glass ring with real volume (a lit tube, not a flat band) gliding up and down the body with an eased
-     * motion. It tips slightly into the direction it moves and leaves two fading echoes behind.
+     * One glowing ring gliding up and down the body. Behind it a curtain of light marks the way it came: bright at
+     * the ring, thinning to nothing about a third of a second back, so the motion reads as one smooth sweep instead
+     * of a stack of copies. The curtain is built from the ring's real past heights, so it folds softly at the turns.
      */
     private void ring(double x, double cy, double z, float w, float h, float s, float time, float a, float hurt) {
         float r = (w * 0.5f + 0.2f) * s;
         float half = h * 0.5f * s - 0.06f * s;
-        float tube = 0.022f * s * thickness.getFloat() / 100f;
+        float tube = 0.02f * s * thickness.getFloat() / 100f;
         float phase = time * 0.18f;
-        int n = 64;
-        // a longer, uniform footprint trail: more echoes spread wider apart so the sweep reads as one smooth band
-        for (int echo = 4; echo >= 0; echo--) {
-            float t = time - echo * 0.13f;
-            // eased up-down: lingers a little at the ends like a real slow sweep
-            float u = (float) Math.sin(t * 1.9);
-            float pos = u * Math.abs(u) * 0.35f + u * 0.65f;
-            float vel = (float) Math.cos(t * 1.9);
-            double ry = cy + pos * half;
-            float tipX = vel * 0.06f;
-            // uniform fade along the trail: no hard cut between echoes
-            float ea = a * (echo == 0 ? 1f : echo == 1 ? 0.5f : echo == 2 ? 0.32f : echo == 3 ? 0.18f : 0.09f);
-            for (int i = 0; i < n; i++) {
-                double ang = i * Math.PI * 2 / n;
-                double cx = Math.cos(ang);
-                double sz = Math.sin(ang);
-                loop[i * 3] = x + cx * r;
-                loop[i * 3 + 1] = ry + cx * tipX * r;
-                loop[i * 3 + 2] = z + sz * r;
-            }
-            float er = echo == 0 ? tube : tube * 0.6f;
-            Tubes.tube(loop, n, true, er, 8, q -> alpha(tint(gradient(q + phase), hurt), ea), false);
+        int n = 56;
+        int steps = 9;
+        float span = 0.34f;
+        // past heights of the ring, newest first
+        double[] ys = trailY;
+        for (int j = 0; j <= steps; j++) {
+            ys[j] = cy + ringPos(time - span * j / steps) * half;
         }
+        // the curtain: per segment around the ring, a strip of quads down the history, alpha falling off softly
+        for (int i = 0; i < n; i++) {
+            double a0 = i * Math.PI * 2 / n;
+            double a1 = (i + 1) * Math.PI * 2 / n;
+            double c0 = Math.cos(a0) * r;
+            double s0 = Math.sin(a0) * r;
+            double c1 = Math.cos(a1) * r;
+            double s1 = Math.sin(a1) * r;
+            int col0 = tint(gradient(i / (float) n + phase), hurt);
+            int col1 = tint(gradient((i + 1) / (float) n + phase), hurt);
+            for (int j = 0; j < steps; j++) {
+                float f0 = 1f - j / (float) steps;
+                float f1 = 1f - (j + 1) / (float) steps;
+                float k0 = a * 0.42f * f0 * f0 * f0;
+                float k1 = a * 0.42f * f1 * f1 * f1;
+                WorldFx.quad(true, WorldFx.SOLID,
+                        x + c0, ys[j], z + s0, alpha(col0, k0),
+                        x + c1, ys[j], z + s1, alpha(col1, k0),
+                        x + c1, ys[j + 1], z + s1, alpha(col1, k1),
+                        x + c0, ys[j + 1], z + s0, alpha(col0, k1));
+            }
+        }
+        // the ring itself: a single lit tube with its own bloom
+        for (int i = 0; i < n; i++) {
+            double ang = i * Math.PI * 2 / n;
+            loop[i * 3] = x + Math.cos(ang) * r;
+            loop[i * 3 + 1] = ys[0];
+            loop[i * 3 + 2] = z + Math.sin(ang) * r;
+        }
+        Tubes.tube(loop, n, true, tube, 8, q -> alpha(tint(gradient(q + phase), hurt), a), false);
         // a faint light on the ground under the target, brighter while the ring is low
-        float low = 1f - ((float) Math.sin(time * 1.9) * 0.5f + 0.5f);
+        float low = 1f - (ringPos(time) * 0.5f + 0.5f);
         WorldFx.glowOnly(true);
         WorldFx.ground(true, WorldFx.GLOW, x, cy - h * 0.5 + 0.03, z, r * 3.2f, 0f,
-                alpha(tint(gradient(phase), hurt), a * 0.35f * low));
+                alpha(tint(gradient(phase), hurt), a * 0.3f * low));
         WorldFx.glowOnly(false);
+    }
+
+    private final double[] trailY = new double[16];
+
+    /** Eased up-down position in [-1, 1]: lingers a little at the ends like a slow real sweep. */
+    private static float ringPos(float t) {
+        float u = (float) Math.sin(t * 1.9);
+        return u * Math.abs(u) * 0.35f + u * 0.65f;
     }
 
     // ------------------------------------------------------------------ fireflies
@@ -614,18 +638,27 @@ public final class TargetEsp extends VisualModule {
                     pts[k * 3 + 1] = cy + o[1] * s;
                     pts[k * 3 + 2] = z + o[2] * s;
                 }
-                float tw = (spirits ? 0.16f : 0.2f) * s;
-                WorldFx.ribbon(true, WorldFx.STRIP, pts, samples, tw, k -> alpha(col, a * 0.5f * k * k));
-                WorldFx.ribbon(true, WorldFx.BEAM, pts, samples, tw * 0.25f, k -> alpha(ColorUtil.lerp(col,
-                        0xFFFFFFFF, 0.4f), a * 0.4f * k * k * k));
+                float tw = (spirits ? 0.15f : 0.2f) * s;
+                if (spirits) {
+                    WorldFx.ribbon(true, WorldFx.TRAIL, pts, samples, tw, k -> alpha(col, a * 0.85f * k));
+                } else {
+                    WorldFx.ribbon(true, WorldFx.STRIP, pts, samples, tw, k -> alpha(col, a * 0.5f * k * k));
+                    WorldFx.ribbon(true, WorldFx.BEAM, pts, samples, tw * 0.25f, k -> alpha(ColorUtil.lerp(col,
+                            0xFFFFFFFF, 0.4f), a * 0.4f * k * k * k));
+                }
             }
             orbit(i, n, time, w, h, o);
             double gx = x + o[0] * s;
             double gy = cy + o[1] * s;
             double gz = z + o[2] * s;
             if (spirits) {
-                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.7f * s, 0f, alpha(col, a * 0.35f));
-                WorldFx.billboard(false, WorldFx.SPIRIT, gx, gy, gz, 0.26f * s, 0f, alpha(col, a));
+                // a soul: a white-hot core in a coloured flame of light, breathing softly; the tail tapers
+                // like a comet so it reads as something alive rather than a ball
+                float breath = 0.85f + 0.15f * (float) Math.sin(time * 5.3f + i * 2.1f);
+                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.62f * s * breath, 0f, alpha(col, a * 0.32f));
+                WorldFx.billboard(true, WorldFx.LENS, gx, gy, gz, 0.2f * s * breath, 0f, alpha(col, a));
+                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.07f * s, 0f,
+                        alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.8f), a));
             } else {
                 // not a literal ghost: a small player-like silhouette (a rounded body with a head) so it reads
                 // as an ESP marker of a real client, with a soft glow behind it
@@ -679,7 +712,7 @@ public final class TargetEsp extends VisualModule {
         r.entity = e;
         r.nanos = System.nanoTime();
         boolean firstPerson = e == mc.getCameraEntity() && mc.options.getPerspective().isFirstPerson();
-        if (!aquamarine.aquamarine2.client.render.chams.TargetScanRenderer.isBroken() && !firstPerson) {
+        if (!firstPerson && aquamarine.aquamarine2.client.render.chams.TargetScanRenderer.drewRecently()) {
             return;
         }
         // no model to draw on (first person, hidden): a thin ring at the band's height instead

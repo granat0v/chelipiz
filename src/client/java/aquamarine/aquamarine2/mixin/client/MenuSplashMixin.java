@@ -54,7 +54,7 @@ public abstract class MenuSplashMixin {
         float start = reloadStartTime > -1L ? (now - reloadStartTime) / 500.0f : -1.0f;
         progress = MathHelper.clamp(progress * 0.95f + reload.getProgress() * 0.050000012f, 0.0f, 1.0f);
         float fadeIn = reloading ? MathHelper.clamp(start, 0f, 1f) : 1f;
-        MenuBackdrop.requestSplash(progress, fadeIn, done);
+        MenuBackdrop.requestSplash(progress, fadeIn, done, !reloading);
         // the screen underneath shows while the splash is not opaque
         boolean under = done >= 0.35f || reloading && start < 1f;
         if (under && client.currentScreen != null) {

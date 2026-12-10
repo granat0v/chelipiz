@@ -381,6 +381,14 @@ public final class Canvas {
         gradientFill(shape, argb, end, 1f);
     }
 
+    /**
+     * A soft diagonal band of light across the shape, from its top-left corner (pos 0) to the bottom-right (pos 1);
+     * pos outside [0, 1] puts it off the shape. {@code argb} is the light at the band's middle.
+     */
+    public void sweep(Shape shape, int argb, float pos) {
+        shape(shape, KIND_GRADIENT, argb, 5f, 0f, pos, 0f, true);
+    }
+
     /** Shape in {@code argb} at its horizontal center, fading out toward both ends: soft dividers. */
     public void fadeLine(Shape shape, int argb) {
         gradientFill(shape, argb, argb, 2f);

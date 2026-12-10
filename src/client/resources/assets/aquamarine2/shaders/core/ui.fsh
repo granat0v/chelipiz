@@ -400,7 +400,13 @@ void main() {
         vec3 second = vec3(floor(c2 / 65536.0), mod(floor(c2 / 256.0), 256.0), mod(c2, 256.0)) / 255.0;
         vec2 uv = p / max(vShape.xy, vec2(1.0));
         float mode = vShape.w;
-        if (mode > 1.5 && mode < 2.5) {
+        if (mode > 4.5) {
+            // 5: a soft diagonal band of light at vExtra.z (0 top-left corner .. 1 bottom-right), slightly
+            // brighter in its middle and with long, gentle shoulders so it never reads as a stripe
+            float t = (uv.x + uv.y) * 0.25 + 0.5;
+            float x = (t - vExtra.z) / 0.16;
+            alpha *= exp(-x * x) * 0.8 + exp(-x * x * 0.16) * 0.2;
+        } else if (mode > 1.5 && mode < 2.5) {
             float t = abs(uv.x);
             rgb = mix(vColor.rgb, second, t);
             alpha *= 1.0 - smoothstep(0.15, 1.0, t);

@@ -2,8 +2,8 @@
 
 // TargetESP "Scan": a band of light sweeping over the target's real model (drawn alone into our mask: colour + depth).
 //   uPass 0: the band on the visible model at half resolution (r), blurred afterwards into the glow;
-//   uPass 1: the light added onto the frame (blend ONE, ONE): a bright core line, a wash trailing behind it that
-//            lights up the skin's pixel rows and follows the model's own shading, a rim on the silhouette that
+//   uPass 1: the light added onto the frame (blend ONE, ONE): a bright core line, one smooth wash trailing behind it
+//            that follows the model's own shading, a rim on the silhouette that
 //            flares where the band passes, and the blurred glow around it all (one blur, so no seams).
 // Heights are in blocks above the feet; uScan / uScan2 are band centres as parts of the height.
 in vec2 vUv;
@@ -59,7 +59,9 @@ vec2 band(float y, float c, float dir) {
     float core = exp(-d * d / (uThick * uThick));
     float behind = -d * dir;
     float len = 0.30 * max(uHeight, 0.6);
-    float wash = behind > 0.0 ? exp(-behind / len) * smoothstep(0.0, uThick * 1.2, behind) : 0.0;
+    float wash = behind > 0.0 ? exp(-behind / len) * smoothstep(0.0, uThick * 1.6, behind) : 0.0;
+    // ease the far end of the trail out completely instead of cutting it
+    wash *= 1.0 - smoothstep(len * 2.2, len * 3.2, behind);
     return vec2(core, wash * uMotion);
 }
 
@@ -97,19 +99,10 @@ void main() {
         vec3 col = mix(uColor, uColor2, clamp(y / max(uHeight, 0.1), 0.0, 1.0));
         vec3 model = texture(uMask, vUv).rgb;
         float lum = dot(model, vec3(0.299, 0.587, 0.114));
-        // the skin's pixel rows (16 per block): thin lines where one row meets the next
-        float row = abs(fract(y * 16.0) - 0.5);
-        float rowWidth = fwidth(y * 16.0);
-        float lines = smoothstep(0.5 - rowWidth * 1.5, 0.5, row);
-        // silhouette rim: an empty neighbour two pixels away
-        float edge = 0.0;
-        for (int i = 0; i < 4; i++) {
-            vec2 o = vec2(i == 0 ? 2.0 : i == 1 ? -2.0 : 0.0, i == 2 ? 2.0 : i == 3 ? -2.0 : 0.0) * uTexel;
-            edge += texture(uMaskDepth, vUv + o).r >= NONE ? 0.25 : 0.0;
-        }
         float near = b.x + b.y * 0.7;
+        // one smooth trail: the wash follows the model's own shading only, no row lines or banding
         light += col * b.x * (1.25 + 0.75 * lum);
-        light += col * b.y * (0.10 + 0.32 * lum + 0.55 * lines);
+        light += col * b.y * (0.22 + 0.45 * lum);
         light += col * edge * (0.10 + 1.1 * near);
     }
     if (uHasGlow == 1) {

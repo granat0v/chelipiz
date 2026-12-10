@@ -114,7 +114,7 @@ public final class TargetScanRenderer {
         EntityRenderState best = null;
         double bestD = 0.6 * 0.6;
         for (EntityRenderState s : state.entityRenderStates) {
-            if (s.entityType != type || s.invisible) {
+            if (s.entityType != type) {
                 continue;
             }
             double dx = s.x - pos.x;
@@ -136,6 +136,8 @@ public final class TargetScanRenderer {
         Text name = null;
         Text displayName = p.displayName;
         boolean fire = p.onFire;
+        // an invisible target still gets its band: the model is drawn into our mask only, never onto the frame
+        boolean invisible = p.invisible;
         int outline = p.outlineColor;
         List<EntityRenderState.ShadowPiece> shadows = new ArrayList<>(p.shadowPieces);
         List<EntityRenderState.LeashData> leashes = p.leashDatas;
@@ -148,6 +150,7 @@ public final class TargetScanRenderer {
             }
             p.displayName = null;
             p.onFire = false;
+            p.invisible = false;
             p.outlineColor = 0;
             p.shadowPieces.clear();
             p.leashDatas = null;
@@ -163,6 +166,7 @@ public final class TargetScanRenderer {
             }
             p.displayName = displayName;
             p.onFire = fire;
+            p.invisible = invisible;
             p.outlineColor = outline;
             p.shadowPieces.addAll(shadows);
             p.leashDatas = leashes;

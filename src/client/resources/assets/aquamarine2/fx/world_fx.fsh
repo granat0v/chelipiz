@@ -504,6 +504,9 @@ void main() {
         float spot = exp(-dot2((p - vec2(-0.36, 0.42)) * vec2(3.2, 4.6)) * 2.0);
         float spot2 = exp(-dot2((p - vec2(0.42, -0.5)) * 6.0) * 2.0) * 0.35;
         col += vec3(1.0) * (spot * 0.9 + spot2);
+        // a thin dark-then-bright outline where the skin is edge-on, the way real glass catches the room
+        float outline = exp(-pow((r - 0.93) * 26.0, 2.0));
+        col = mix(col, col * 0.55, outline * 0.5) + vec3(1.0) * exp(-pow((r - 0.955) * 40.0, 2.0)) * 0.35;
         a = edge * (uRefract == 1 ? 1.0 : rim * 0.8 + spot);
         if (pop > 0.0) {
             // the skin tears apart from one point and shrinks into droplets
@@ -666,28 +669,35 @@ void main() {
         rgb = r.rgb;
         a = r.a;
     } else if (shape == 31) {
-        // liquid glass wave: a thick lens ring that bends the picture behind it through a real lens - chromatic
-        // split, a bright rim and a soft inner lens, so the wave reads as glass rather than a painted ring.
+        // shock ripple: a travelling wavelet (crest, then trough) that pushes the picture behind it outwards and
+        // pulls it back, like a drop hitting still water. The push is done in screen space along the on-screen
+        // direction of the radius, and measured in this ring's own pixel thickness, so it reads the same near
+        // and far and never tears. A crest highlight and a faint chromatic split sell it as liquid glass.
         float r = length(p);
         float ringR = vParam.x;
-        float th = max(vParam.y, 0.02);
+        float th = max(vParam.y, 0.015);
         float x = (r - ringR) / th;
-        float band = exp(-x * x * 2.0);
-        vec2 dir = r > 1e-3 ? p / r : vec2(0.0);
-        // the lens offset: strongest in the band, fading inside and outside
-        float bend = -x * band * vParam.z;
-        // a soft inner lens: everything inside the ring is bent towards the centre a little
-        float inner = smoothstep(ringR, ringR - th * 2.5, r) * (1.0 - band) * vParam.z * 0.5;
-        vec2 off = dir * (bend + inner);
+        float env = exp(-x * x * 0.9);
+        float wavelet = sin(x * 2.4) * env;
+        vec2 gr = vec2(dFdx(r), dFdy(r));
+        float gLen = max(length(gr), 1e-6);
+        vec2 sdir = gr / gLen;
+        float pxPerUnit = 1.0 / gLen;
+        float push = clamp(wavelet * vParam.z * th * pxPerUnit * 0.55, -48.0, 48.0);
+        float outer = 1.0 - smoothstep(0.9, 1.0, r);
+        float crest = exp(-pow((x + 0.55) * 2.2, 2.0));
         if (uRefract == 1) {
+            vec2 off = -sdir * push;
             vec3 sc;
-            sc.r = sceneAt(off * 1.15).r;
+            sc.r = sceneAt(off * 1.18).r;
             sc.g = sceneAt(off).g;
-            sc.b = sceneAt(off * 0.85).b;
-            rgb = sc + rgb * band * 0.18;
-            a = band * 0.95 * (1.0 - smoothstep(0.92, 1.0, r)) + inner * 0.5;
+            sc.b = sceneAt(off * 0.84).b;
+            // light gathers on the crest and thins in the trough
+            sc *= 1.0 + wavelet * 0.10 * vParam.z;
+            rgb = sc + mix(vec3(1.0), rgb, 0.55) * crest * 0.22 * vParam.z;
+            a = smoothstep(0.02, 0.18, env) * outer;
         } else {
-            a = band * 0.25 * (1.0 - smoothstep(0.92, 1.0, r));
+            a = crest * 0.32 * outer;
         }
     } else if (shape == 32) {
         // five lines of a music staff, fading at the ends
@@ -840,6 +850,18 @@ void main() {
         vec3 col = rgb * (0.35 + 0.75 * diff) + vec3(1.0) * spec * 0.8;
         rgb = mix(rgb, col, body);
         a = max(body, halo(r - 0.62, 6.0, p) * 0.6);
+    } else if (shape == 51) {
+        // spike: a four-pointed star whose sides curve in smoothly to sharp tips (a p-norm below 1), a white-hot
+        // centre and a soft glow that hugs the shape and dies out well inside the quad (never clipped)
+        vec2 q = abs(p) / 0.86 + 1e-4;
+        float m = pow(pow(q.x, 0.58) + pow(q.y, 0.58), 1.0 / 0.58);
+        float w = max(fwidth(m), 1e-4);
+        float body = 1.0 - smoothstep(1.0 - w, 1.0 + w, m);
+        float glowK = exp(-max(m - 1.0, 0.0) * 2.6) * win(length(p));
+        float core = exp(-dot2(p) * 26.0);
+        float inner = 1.0 - smoothstep(0.0, 0.85, m);
+        rgb = mix(rgb, vec3(1.0), clamp(core * 1.4 + inner * 0.35, 0.0, 1.0));
+        a = max(body * (0.75 + 0.25 * inner), glowK * 0.42) + core * 0.6;
     }
     a = clamp(a, 0.0, 1.0) * vColor.a;
     if (a < 0.002) {

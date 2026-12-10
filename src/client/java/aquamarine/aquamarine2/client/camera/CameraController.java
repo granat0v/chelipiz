@@ -1,19 +1,31 @@
 package aquamarine.aquamarine2.client.camera;
 
+import aquamarine.aquamarine2.client.module.impl.render.BetterMinecraft;
 import aquamarine.aquamarine2.client.module.impl.render.FreeLook;
 import aquamarine.aquamarine2.client.module.impl.render.Zoom;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.math.MathHelper;
 
 /**
- * Camera state shared by the camera mixins: the zoom and the free-look hand-off. {@link #frame()} runs once per
- * frame at the start of {@code GameRenderer.render}, before the camera is updated; the mixins only read the result.
+ * Camera state shared by the camera mixins: the zoom, the free-look hand-off and the smoothing of BetterMinecraft.
+ * {@link #frame()} runs once per frame at the start of {@code GameRenderer.render}, before the camera is updated;
+ * the mixins only read the result.
  */
 public final class CameraController {
     private static final MinecraftClient mc = MinecraftClient.getInstance();
 
     private static long lastNanos;
     private static float dt = 1f / 60f;
+
+    // BetterMinecraft: the eased camera (smooth F5) and its trailing position (smooth player motion)
+    private static float aimYaw;
+    private static float aimPitch;
+    private static boolean smoothing;
+    private static double trailX;
+    private static double trailY;
+    private static double trailZ;
+    private static boolean trailing;
 
     private CameraController() {
     }
@@ -39,14 +51,67 @@ public final class CameraController {
         return 0;
     }
 
-    /** Camera yaw: the free-look camera or vanilla. */
+    /** Camera yaw: the free-look camera, the smoothed third-person angle, or vanilla. */
     public static float yaw(Entity entity, float vanilla) {
-        return FreeLook.overrides() && entity == mc.player ? FreeLook.yaw(vanilla) : vanilla;
+        if (FreeLook.overrides() && entity == mc.player) {
+            return FreeLook.yaw(vanilla);
+        }
+        return smoothing ? aimYaw : vanilla;
     }
 
     /** Camera pitch, see {@link #yaw}. */
     public static float pitch(Entity entity, float vanilla) {
-        return FreeLook.overrides() && entity == mc.player ? FreeLook.pitch(vanilla) : vanilla;
+        if (FreeLook.overrides() && entity == mc.player) {
+            return FreeLook.pitch(vanilla);
+        }
+        return smoothing ? aimPitch : vanilla;
+    }
+
+    /**
+     * Runs once per frame after the camera angles are known: eases the smoothed third-person view toward the
+     * vanilla one (smooth F5) and trails the camera position behind the player (smooth player motion).
+     */
+    public static void smooth(float targetYaw, float targetPitch, double x, double y, double z) {
+        BetterMinecraft bm = BetterMinecraft.active();
+        boolean smooth = bm != null && bm.smoothCamera();
+        if (smoothing != smooth) {
+            if (!smoothing) {
+                aimYaw = targetYaw;
+                aimPitch = targetPitch;
+            }
+            smoothing = smooth;
+        }
+        if (smoothing) {
+            float k = (float) (1f - Math.exp(-dt * bm.f5Ease()));
+            aimYaw = MathHelper.lerp(aimYaw, targetYaw, k);
+            // wrap the shortest way so the ease never spins the long way round
+            float dy = MathHelper.wrapDegrees(targetYaw - aimYaw);
+            aimYaw += dy * k;
+            aimPitch = MathHelper.clamp(aimPitch + (targetPitch - aimPitch) * k, -90f, 90f);
+        }
+        boolean trail = bm != null && bm.smoothPosition();
+        if (trailing != trail) {
+            if (!trailing) {
+                trailX = x;
+                trailY = y;
+                trailZ = z;
+            }
+            trailing = trail;
+        }
+        if (trailing) {
+            float k = (float) (1f - Math.exp(-dt * bm.motionEase()));
+            trailX += (x - trailX) * k;
+            trailY += (y - trailY) * k;
+            trailZ += (z - trailZ) * k;
+        }
+    }
+
+    /** The eased camera position, or the real one when not trailing. */
+    public static double[] position(double x, double y, double z) {
+        if (trailing) {
+            return new double[]{trailX, trailY, trailZ};
+        }
+        return new double[]{x, y, z};
     }
 
     /** Field of view after the zoom. */
