@@ -39,7 +39,7 @@ jobs:
             echo "=== package policy ==="
             for p in xvfb xauth xdotool wmctrl x11-utils imagemagick mesa-utils openbox \
                      libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 \
-                     libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2; do
+                     libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2t64; do
               echo "--- $p"
               apt-cache policy "$p" | head -n 4
             done
@@ -48,7 +48,7 @@ jobs:
           DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
             xvfb xauth xdotool wmctrl x11-utils imagemagick mesa-utils openbox \
             libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 \
-            libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2 \
+            libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2t64 \
             > captures/apt-install.log 2>&1
           code=$?
           echo "apt-get install exit=$code"
