@@ -263,6 +263,8 @@ chatOpacity:1.0
 mainHand:right
 attackIndicator:1
 narrator:0
+tutorialStep:none
+joinedFirstServer:true
 EOF
 
 cat > "$RUN/config/aquamarine2/modules.json" <<'EOF'
