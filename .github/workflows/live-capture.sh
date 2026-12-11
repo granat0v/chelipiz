@@ -52,8 +52,12 @@ shot() {
     local name="$1"
     xdotool mousemove 1279 719 2>/dev/null || true
     sleep 2
+    echo "shot $name WID=${WID:-none}"
     import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
-    ls -l "$CAP/$name.png" 2>&1 || true
+    if [ -n "$WID" ]; then
+        import -display "$DISPLAY" -window "$WID" -silent "$CAP/${name}_win.png" || true
+    fi
+    ls -l "$CAP/$name.png" "$CAP/${name}_win.png" 2>&1 || true
 }
 
 focus_window() {
@@ -210,6 +214,10 @@ EOF
 GAME_PID=$!
 
 for i in $(seq 1 120); do
+    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
+        echo "Gradle build failed; aborting capture"
+        exit 1
+    fi
     wmctrl -l > "$CAP/wmctrl.txt" 2>&1 || true
     WID="$(awk '/Minecraft/ {print $1; exit}' "$CAP/wmctrl.txt" 2>/dev/null || true)"
     if [ -z "$WID" ]; then
@@ -235,6 +243,9 @@ fi
     echo "=== display ==="
     echo "DISPLAY=$DISPLAY"
     xdotool getdisplaygeometry 2>&1
+    echo "=== openbox ==="
+    pgrep -a openbox 2>&1
+    cat "$CAP/openbox.log" 2>&1
     echo "=== wmctrl ==="
     wmctrl -l 2>&1
     echo "=== xdotool search ==="
