@@ -1,0 +1,124 @@
+++ date -u
++ echo '=== diagnostics Fri Dec 11 18:50:49 UTC 2026 ==='
+=== diagnostics Fri Dec 11 18:50:49 UTC 2026 ===
++ echo 'DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11'
+DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11
++ echo 'JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11'
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
++ echo '=== env ==='
+=== env ===
++ env
++ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
+XDG_CONFIG_HOME=/home/runner/.config
+XDG_SESSION_TYPE=x11
+XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority
+GLFW_PLATFORM=x11
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
+DISPLAY=:99
+XDG_RUNTIME_DIR=/tmp/aqua-xdg
+CI=true
+ENABLE_RUNNER_TRACING=true
++ echo '=== X sockets ==='
+=== X sockets ===
++ ls -la /tmp/.X11-unix
+total 8
+drwxrwxrwt  2 root   root   4096 Dec 11 18:43 .
+drwxrwxrwt 17 root   root   4096 Dec 11 18:44 ..
+srwxrwxrwx  1 runner runner    0 Dec 11 18:43 X100
+srwxrwxrwx  1 runner runner    0 Dec 11 18:41 X99
++ echo '=== X servers ==='
+=== X servers ===
++ ps -ef
++ grep -E '[X]vfb|[X]org|[X]wayland'
+runner      3114    3104  0 18:41 ?        00:00:00 Xvfb :99 -screen 0 1280x720x24 -ac +extension GLX +render -noreset -nolisten tcp -auth /tmp/xvfb-run.VVQs1s/Xauthority
+runner      3825    3815  0 18:43 ?        00:00:01 Xvfb :100 -screen 0 1280x1024x24 -nolisten tcp -auth /tmp/xvfb-run.t1aLIR/Xauthority
++ echo '=== java processes ==='
+=== java processes ===
++ ps -ef
++ grep -E '[d]evlaunchinjector|[n]et.minecraft.client.main.Main|[G]radleDaemon'
+runner      3315    3265 27 18:42 ?        00:02:23 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED -XX:+UseG1GC -Xmx4G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/gradle-daemon-main-9.8.0.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/agents/gradle-instrumentation-agent-9.8.0.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.0
+runner      3815    3315  0 18:43 ?        00:00:00 /bin/sh /usr/bin/xvfb-run --auto-servernum /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720
+runner      3828    3815 99 18:43 ?        00:12:39 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720
++ echo '=== java process env ==='
+=== java process env ===
+++ pgrep -f devlaunchinjector.Main
++ for p in $(pgrep -f 'devlaunchinjector.Main' || true)
++ echo '--- pid 3815'
+--- pid 3815
++ tr '\0' '\n'
++ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
+CI=true
+XDG_CONFIG_HOME=/home/runner/.config
+XDG_RUNTIME_DIR=/tmp/aqua-xdg
+XDG_SESSION_TYPE=x11
+GLFW_PLATFORM=x11
+ENABLE_RUNNER_TRACING=true
+XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority
+DISPLAY=:99
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
++ tr '\0' ' '
++ cut -c1-2000
+/bin/sh /usr/bin/xvfb-run --auto-servernum /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720 
++ echo
+
++ for p in $(pgrep -f 'devlaunchinjector.Main' || true)
++ echo '--- pid 3828'
+--- pid 3828
++ tr '\0' '\n'
++ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
+CI=true
+GLFW_PLATFORM=x11
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
+XDG_SESSION_TYPE=x11
+ENABLE_RUNNER_TRACING=true
+XDG_RUNTIME_DIR=/tmp/aqua-xdg
+DISPLAY=:100
+XDG_CONFIG_HOME=/home/runner/.config
+XAUTHORITY=/tmp/xvfb-run.t1aLIR/Xauthority
++ tr '\0' ' '
++ cut -c1-2000
+/usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720 
++ echo
+
++ echo '=== all visible windows ==='
+=== all visible windows ===
+++ xdotool search --onlyvisible --name .
+++ true
++ echo '=== wmctrl ==='
+=== wmctrl ===
++ wmctrl -l
++ echo '=== root tree ==='
+=== root tree ===
++ xwininfo -root -tree
++ head -n 120
+
+xwininfo: Window id: 0x21f (the root window) (has no name)
+
+  Root window id: 0x21f (the root window) (has no name)
+  Parent window id: 0x0 (none)
+     11 children:
+     0x20011f "Openbox": ("" (none))  1x1+-100+-100  +-100+-100
+     0x200173 (has no name): ()  1x1+0+0  +0+0
+        1 child:
+        0x200174 (has no name): ()  1x1+0+0  +1+1
+     0x200171 (has no name): ()  1x1+0+0  +0+0
+        1 child:
+        0x200172 (has no name): ()  1x1+0+0  +1+1
+     0x20016e (has no name): ()  1x1+0+0  +0+0
+        1 child:
+        0x20016f (has no name): ()  1x1+0+0  +1+1
+     0x20016a (has no name): ("OPENBOX_FOCUS_CYCLE_POPUP" "OPENBOX_FOCUS_CYCLE_POPUP")  1x1+0+0  +0+0
+        3 children:
+        0x20016d (has no name): ()  1x1+0+0  +1+1
+        0x20016c (has no name): ()  1x1+0+0  +1+1
+        0x20016b (has no name): ()  1x1+0+0  +1+1
+     0x200167 (has no name): ()  1x1+0+0  +0+0
+        2 children:
+        0x200169 (has no name): ()  1x1+0+0  +1+1
+        0x200168 (has no name): ()  1x1+0+0  +1+1
+     0x200166 (has no name): ()  1x1+0+0  +0+0
+     0x200165 (has no name): ()  1x1+0+0  +0+0
+     0x200164 (has no name): ()  1x1+0+0  +0+0
+     0x200163 (has no name): ()  1x1+0+0  +0+0
+     0x200170 (has no name): ()  1x1+0+0  +0+0
+

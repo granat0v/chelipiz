@@ -1,5 +1,5 @@
 === run ===
-ref=refs/heads/arena/6dc2b0c8-aquamarine2 sha=aee169c8971235ff0a9ee56da340c13c5284718b actor=granat0v
+ref=refs/heads/arena/6dc2b0c8-aquamarine2 sha=e93c6866979ecee40435bfc1a931b6f5bfca688b actor=granat0v
 === git status ===
 ## arena/6dc2b0c8-aquamarine2...origin/arena/6dc2b0c8-aquamarine2
  M .gradle/buildOutputCleanup/buildOutputCleanup.lock
@@ -18,8 +18,8 @@ ref=refs/heads/arena/6dc2b0c8-aquamarine2 sha=aee169c8971235ff0a9ee56da340c13c52
 ?? build/loom-cache/
 ?? build/resources/
 ?? build/tmp/
+?? captures/diagnostics.txt
 ?? captures/gradle.log
-?? captures/openbox.log
 ?? captures/script.log
 ?? captures/server.log
 ?? run/
@@ -30,22 +30,23 @@ apt-update.log 2348 bytes
 clickgui_1.png 250 bytes
 clickgui_2.png 250 bytes
 clickgui_hover.png 250 bytes
+diagnostics.txt 7764 bytes
 display.txt 9 bytes
-glxinfo.txt 1732 bytes
-gradle.log 81849 bytes
+glxinfo.txt 1738 bytes
+gradle.log 80075 bytes
 hud_1.png 250 bytes
 hud_2.png 250 bytes
 hud_3.png 250 bytes
 hud_editor_1.png 250 bytes
 openbox.log 85 bytes
-report.txt 764 bytes
-script.log 68945 bytes
-server.log 11346 bytes
+report.txt 768 bytes
+script.log 68486 bytes
+server.log 11429 bytes
 startup_1.png 250 bytes
 startup_2.png 250 bytes
 window-info.txt 2253 bytes
 wmctrl.txt 0 bytes
-world-info.txt 2332 bytes
+world-info.txt 2417 bytes
 === png identify ===
 captures/clickgui_1.png PNG 1280x720 1280x720+0+0 8-bit Grayscale Gray 2c 250B 0.000u 0:00.000
 captures/clickgui_2.png PNG 1280x720 1280x720+0+0 8-bit Grayscale Gray 2c 250B 0.000u 0:00.000
@@ -83,16 +84,16 @@ Extended renderer info (GLX_MESA_query_renderer):
     Max GLES1 profile version: 1.1
     Max GLES[23] profile version: 3.2
 Memory info (GL_ATI_meminfo):
-    VBO free memory - total: 30 MB, largest block: 30 MB
-    VBO free aux. memory - total: 7025 MB, largest block: 7025 MB
-    Texture free memory - total: 30 MB, largest block: 30 MB
-    Texture free aux. memory - total: 7025 MB, largest block: 7025 MB
-    Renderbuffer free memory - total: 30 MB, largest block: 30 MB
-    Renderbuffer free aux. memory - total: 7025 MB, largest block: 7025 MB
+    VBO free memory - total: 31 MB, largest block: 31 MB
+    VBO free aux. memory - total: 7061 MB, largest block: 7061 MB
+    Texture free memory - total: 31 MB, largest block: 31 MB
+    Texture free aux. memory - total: 7061 MB, largest block: 7061 MB
+    Renderbuffer free memory - total: 31 MB, largest block: 31 MB
+    Renderbuffer free aux. memory - total: 7061 MB, largest block: 7061 MB
 Memory info (GL_NVX_gpu_memory_info):
-    Dedicated video memory: 1956118 MB
-    Total available memory: 1964050 MB
-    Currently available dedicated video memory: 30 MB
+    Dedicated video memory: 4293859543 MB
+    Total available memory: 4293867475 MB
+    Currently available dedicated video memory: 31 MB
 OpenGL vendor string: Mesa
 OpenGL renderer string: llvmpipe (LLVM 22.1.2, 256 bits)
 OpenGL core profile version string: 4.5 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1
@@ -118,7 +119,7 @@ DISPLAY=:99
 + echo '=== openbox ==='
 === openbox ===
 + pgrep -a openbox
-3301 openbox --sm-disable
+3138 openbox --sm-disable
 + cat /home/runner/work/aquamarine2/aquamarine2/captures/openbox.log
 Openbox-Message: Unable to find a valid menu file "/var/lib/openbox/debian-menu.xml"
 + echo '=== wmctrl ==='
@@ -179,6 +180,7 @@ WID= WID_DEC=
 + echo '=== java ==='
 === java ===
 + java -version
+Picked up JAVA_TOOL_OPTIONS: -Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
 openjdk version "25.0.5.1" 2026-11-17 LTS
 OpenJDK Runtime Environment Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS)
 OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, sharing)
@@ -200,8 +202,8 @@ OpenJDK 64-Bit Server VM Temurin-25.0.5.1+2 (build 25.0.5.1+2-LTS, mixed mode, s
 /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/data/stopwatches.dat 64 bytes
 /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/data/world_border.dat 168 bytes
 /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/entities/r.0.-1.mca 0 bytes
-/home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/level.dat 1518 bytes
-/home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/level.dat_old 1422 bytes
+/home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/level.dat 1515 bytes
+/home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/level.dat_old 1418 bytes
 /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/poi/r.-1.-1.mca 0 bytes
 /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/poi/r.-1.0.mca 0 bytes
 /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/poi/r.0.-1.mca 0 bytes
@@ -218,8 +220,8 @@ Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
 Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
 Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
 Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
-Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main armhf Packages [1186 B]
-Get:8 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [197 kB]
+Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [197 kB]
+Get:8 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main armhf Packages [1186 B]
 Get:9 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [213 kB]
 Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [992 kB]
 Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [220 kB]
@@ -237,7 +239,7 @@ Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted amd64
 Get:23 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [142 kB]
 Get:24 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [28.7 kB]
 Get:25 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [4024 B]
-Fetched 5819 kB in 1s (8475 kB/s)
+Fetched 5819 kB in 1s (10.1 MB/s)
 Reading package lists...
 === apt policy ===
 === package policy ===
@@ -445,7 +447,7 @@ Get:48 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 libxdo3 
 Get:49 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 mesa-utils amd64 9.0.0-2build1 [1050 kB]
 Get:50 http://azure.archive.ubuntu.com/ubuntu resolute/universe amd64v3 xdotool amd64 1:3.20160805.1-5.1build1 [43.1 kB]
 Preconfiguring packages ...
-Fetched 35.4 MB in 1s (57.1 MB/s)
+Fetched 35.4 MB in 2s (21.5 MB/s)
 Selecting previously unselected package poppler-data.
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214387 files and directories currently installed.)
 Preparing to unpack .../00-poppler-data_0.4.12-1build1_all.deb ...
@@ -683,7 +685,26 @@ No user sessions are running outdated binaries.
 
 No VM guests are running outdated hypervisor (qemu) binaries on this host.
 === gradle tail ===
-[18:13:40] [Render thread/ERROR] (Minecraft) Error while loading the narrator
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by com.sun.jna.Native in an unnamed module (file:/home/runner/.gradle/caches/modules-2/files-2.1/net.java.dev.jna/jna/5.17.0/33d12735bef894440780fce64f9758d420c7bae2/jna-5.17.0.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+[18:43:55] [Datafixer Bootstrap/INFO] (Minecraft) 287 Datafixer optimizations took 1227 milliseconds
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:/home/runner/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.8/fc0a71dad90a2cf41d82a76156a0e700af8e4f8d/joml-1.10.8.jar)
+WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[18:44:02] [Render thread/INFO] (Minecraft) Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[18:44:02] [Render thread/INFO] (Minecraft) Setting user: Player393
+[18:44:03] [Render thread/INFO] (Indigo) [Indigo] Registering Indigo renderer!
+[18:44:03] [Render thread/ERROR] (Minecraft) Illegal option value 2870 for FOV
+[18:44:03] [Render thread/ERROR] (Minecraft) Error parsing option value 4 for option Simulation Distance: Value 4 outside of range [5:33]
+[18:44:03] [Render thread/INFO] (Minecraft) Backend library: LWJGL version 3.3.3-snapshot
+[18:44:03] [Render thread/INFO] (Minecraft) [STDERR]: [LWJGL] [ThreadLocalUtil] Unsupported JNI version detected, this may result in a crash. Please inform LWJGL developers.
+[18:44:04] [Render thread/INFO] (Minecraft) Using optional rendering extensions: GL_ARB_buffer_storage, GL_KHR_debug, GL_ARB_vertex_attrib_binding, GL_ARB_direct_state_access, GL_EXT_texture_filter_anisotropic
+[18:44:04] [Download-2/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
+[18:44:04] [Render thread/ERROR] (Minecraft) Error while loading the narrator
 
 com.mojang.text2speech.Narrator$InitializeException: Failed to load library flite
 	at knot//com.mojang.text2speech.NarratorLinux$FliteLibrary.loadNative(NarratorLinux.java:81)
@@ -717,28 +738,12 @@ Native library (linux-x86-64/libflite.so) not found in resource path (/home/runn
 		at knot//com.sun.jna.Native.extractFromResourcePath(Native.java:1141)
 		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297)
 		... 12 more
-[18:13:40] [Download-2/INFO] (Minecraft) Could not authorize you against Realms server: java.lang.RuntimeException: Failed to parse into SignedJWT: FabricMC
-[18:13:40] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, aquamarine2, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-view-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v1, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-item-group-api-v1, fabric-key-binding-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v2, fabric-loot-api-v3, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-screen-handler-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader
-[18:13:42] [Worker-Main-1/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
-[18:13:43] [Worker-Main-1/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
-[18:13:43] [Worker-Main-1/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
+[18:44:05] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, aquamarine2, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-view-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v1, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-item-group-api-v1, fabric-key-binding-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v2, fabric-loot-api-v3, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-screen-handler-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader
+[18:44:06] [Worker-Main-1/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
+[18:44:07] [Worker-Main-1/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
+[18:44:07] [Worker-Main-1/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
 ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
-ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
-ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
-ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
-ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
-ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
-ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
-ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
-ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
-ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
-[18:13:48] [Render thread/ERROR] (Minecraft) Error starting SoundSystem. Turning off sounds & music
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] [18:44:10] [Render thread/ERROR] (Minecraft) Error starting SoundSystem. Turning off sounds & music
 
 java.lang.IllegalStateException: Failed to open OpenAL device
 	at knot//net.minecraft.client.sound.SoundEngine.openDeviceOrFallback(SoundEngine.java:292)
@@ -762,128 +767,126 @@ java.lang.IllegalStateException: Failed to open OpenAL device
 	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
 	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
 	at net.fabricmc.devlaunchinjector.Main.main(Main.java:86)
-[18:13:48] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
-[18:13:48] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
-[18:13:48] [Render thread/INFO] (Minecraft) Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
-[18:13:48] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
-[18:13:48] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
-[18:13:48] [Render thread/INFO] (Minecraft) Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/beds.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/signs.png-atlas
-[18:13:49] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
-[18:13:50] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
-[18:13:50] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
-[18:13:53] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
-[18:13:53] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
-[18:13:53] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 3.639 ms
-[18:13:53] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
-[18:13:53] [Server thread/INFO] (Minecraft) Generating keypair
-[18:13:54] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
-[18:13:54] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:15] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
-[18:14:15] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:15] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:17] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:18] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:18] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:18] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:18] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:18] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:18] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:19] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:19] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:20] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:20] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:21] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:21] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:22] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:22] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:23] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:23] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:24] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[18:14:24] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 20%
-[18:14:25] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 20%
-[18:14:25] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:26] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:26] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:27] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:27] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:28] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:28] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:29] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:29] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:30] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:30] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 23%
-[18:14:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 34%
-[18:14:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 96%
-[18:14:35] [Server thread/INFO] (Minecraft) Time elapsed: 40205 ms
-[18:14:35] [Server thread/INFO] (Minecraft) Player561[local:E:dd8a01fc] logged in with entity id 11 at (60.5, 68.0, -37.5)
-[18:14:35] [Server thread/INFO] (Minecraft) Player561 присоединился к игре
-[18:14:36] [Render thread/INFO] (Minecraft) Loaded 2 advancements
-[18:14:36] [Server thread/INFO] (Minecraft) Changing view distance to 4, from 10
-[18:14:36] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
-[18:14:36] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
-[18:14:41] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
-[18:14:41] [Render thread/INFO] (aquamarine2/media) Starting media backend MPRIS (playerctl)
-[18:14:42] [Aquamarine media (MPRIS)/INFO] (aquamarine2/media) playerctl not available: Cannot run program "playerctl": Exec failed, error: 2 (No such file or directory) 
-[18:14:45] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
-[18:14:45] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
-[18:14:48] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
-[18:14:51] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
-[18:15:00] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 32 reached during a single frame. New capacity will be 64.
-[18:15:05] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 64 reached during a single frame. New capacity will be 128.
+function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[18:44:10] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/beds.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/signs.png-atlas
+[18:44:11] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[18:44:12] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
+[18:44:12] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
+[18:44:14] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[18:44:14] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[18:44:15] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 3.535 ms
+[18:44:15] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[18:44:15] [Server thread/INFO] (Minecraft) Generating keypair
+[18:44:16] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[18:44:16] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[18:44:34] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:37] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:37] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:38] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:38] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:39] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:39] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:40] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:40] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:41] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:41] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:42] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:42] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:43] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:43] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:44] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:44] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:45] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:45] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:46] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:46] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:47] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[18:44:47] [Server thread/INFO] (Minecraft) Time elapsed: 31276 ms
+[18:44:47] [Server thread/INFO] (Minecraft) Player393[local:E:d8605366] logged in with entity id 11 at (67.5, 68.0, -49.5)
+[18:44:47] [Server thread/INFO] (Minecraft) Player393 присоединился к игре
+[18:44:48] [Server thread/INFO] (Minecraft) Changing view distance to 4, from 10
+[18:44:48] [Server thread/INFO] (Minecraft) Changing simulation distance to 12, from 0
+[18:44:48] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[18:44:48] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[18:44:50] [Render thread/INFO] (aquamarine2/media) Starting media backend MPRIS (playerctl)
+[18:44:52] [Aquamarine media (MPRIS)/INFO] (aquamarine2/media) playerctl not available: Cannot run program "playerctl": Exec failed, error: 2 (No such file or directory) 
+[18:44:52] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[18:44:52] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[18:44:53] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[18:44:55] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[18:44:58] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[18:45:05] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 32 reached during a single frame. New capacity will be 64.
+[18:45:11] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 64 reached during a single frame. New capacity will be 128.
 === server tail ===
+Picked up JAVA_TOOL_OPTIONS: -Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
 Unpacking 1.21.11/server-1.21.11.jar (versions:1.21.11) to versions/1.21.11/server-1.21.11.jar
 Unpacking at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar (libraries:at.yawk.lz4:lz4-java:1.8.1) to libraries/at/yawk/lz4/lz4-java/1.8.1/lz4-java-1.8.1.jar
 Unpacking com/azure/azure-json/1.4.0/azure-json-1.4.0.jar (libraries:com.azure:azure-json:1.4.0) to libraries/com/azure/azure-json/1.4.0/azure-json-1.4.0.jar
@@ -934,68 +937,192 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:/tmp/aqua-worldgen/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar)
 WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-[18:10:44] [ServerMain/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
-[18:10:46] [ServerMain/INFO]: No existing world data, creating new world
-[18:10:47] [ServerMain/INFO]: Loaded 1470 recipes
-[18:10:47] [ServerMain/INFO]: Loaded 1584 advancements
-[18:10:47] [Server thread/INFO]: Starting minecraft server version 1.21.11
-[18:10:47] [Server thread/INFO]: Loading properties
-[18:10:47] [Server thread/INFO]: Default game type: CREATIVE
-[18:10:47] [Server thread/INFO]: Generating keypair
-[18:10:48] [Server thread/INFO]: Starting Minecraft server on *:25565
-[18:10:48] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
-[18:10:48] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
-[18:10:48] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
-[18:10:48] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
-[18:10:49] [Server thread/INFO]: Preparing level "AquaWorld"
-[18:10:49] [Server thread/INFO]: Selecting global world spawn...
-[18:11:02] [Server thread/INFO]: Loading 0 persistent chunks...
-[18:11:02] [Server thread/INFO]: Preparing spawn area: 100%
-[18:11:02] [Server thread/INFO]: Time elapsed: 12673 ms
-[18:11:02] [Server thread/INFO]: Done (13.101s)! For help, type "help"
-[18:11:11] [Server thread/INFO]: Stopping the server
-[18:11:11] [Server thread/INFO]: Stopping server
-[18:11:11] [Server thread/INFO]: Saving players
-[18:11:11] [Server thread/INFO]: Saving worlds
-[18:11:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
-[18:11:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
-[18:11:11] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
-[18:11:11] [Server thread/INFO]: ThreadedAnvilChunkStorage (AquaWorld): All chunks are saved
-[18:11:11] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
-[18:11:11] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
-[18:11:11] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[18:41:54] [ServerMain/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[18:41:56] [ServerMain/INFO]: No existing world data, creating new world
+[18:41:56] [ServerMain/INFO]: Loaded 1470 recipes
+[18:41:56] [ServerMain/INFO]: Loaded 1584 advancements
+[18:41:57] [Server thread/INFO]: Starting minecraft server version 1.21.11
+[18:41:57] [Server thread/INFO]: Loading properties
+[18:41:57] [Server thread/INFO]: Default game type: CREATIVE
+[18:41:57] [Server thread/INFO]: Generating keypair
+[18:41:57] [Server thread/INFO]: Starting Minecraft server on *:25565
+[18:41:57] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[18:41:57] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
+[18:41:57] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[18:41:57] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[18:41:57] [Server thread/INFO]: Preparing level "AquaWorld"
+[18:41:57] [Server thread/INFO]: Selecting global world spawn...
+[18:42:06] [Server thread/INFO]: Loading 0 persistent chunks...
+[18:42:06] [Server thread/INFO]: Preparing spawn area: 100%
+[18:42:06] [Server thread/INFO]: Time elapsed: 8207 ms
+[18:42:06] [Server thread/INFO]: Done (8.515s)! For help, type "help"
+[18:42:14] [Server thread/INFO]: Stopping the server
+[18:42:14] [Server thread/INFO]: Stopping server
+[18:42:14] [Server thread/INFO]: Saving players
+[18:42:14] [Server thread/INFO]: Saving worlds
+[18:42:14] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
+[18:42:14] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
+[18:42:14] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
+[18:42:14] [Server thread/INFO]: ThreadedAnvilChunkStorage (AquaWorld): All chunks are saved
+[18:42:14] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[18:42:14] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[18:42:14] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
 === openbox log ===
 Openbox-Message: Unable to find a valid menu file "/var/lib/openbox/debian-menu.xml"
-=== script tail ===
-+ raw=
-+ '[' -z '' ']'
-++ tail -n 1
-++ xdotool search --onlyvisible --class GLFW
+=== diagnostics ===
+++ date -u
++ echo '=== diagnostics Fri Dec 11 18:50:49 UTC 2026 ==='
+=== diagnostics Fri Dec 11 18:50:49 UTC 2026 ===
++ echo 'DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11'
+DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11
++ echo 'JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11'
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
++ echo '=== env ==='
+=== env ===
++ env
++ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
+XDG_CONFIG_HOME=/home/runner/.config
+XDG_SESSION_TYPE=x11
+XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority
+GLFW_PLATFORM=x11
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
+DISPLAY=:99
+XDG_RUNTIME_DIR=/tmp/aqua-xdg
+CI=true
+ENABLE_RUNNER_TRACING=true
++ echo '=== X sockets ==='
+=== X sockets ===
++ ls -la /tmp/.X11-unix
+total 8
+drwxrwxrwt  2 root   root   4096 Dec 11 18:43 .
+drwxrwxrwt 17 root   root   4096 Dec 11 18:44 ..
+srwxrwxrwx  1 runner runner    0 Dec 11 18:43 X100
+srwxrwxrwx  1 runner runner    0 Dec 11 18:41 X99
++ echo '=== X servers ==='
+=== X servers ===
++ ps -ef
++ grep -E '[X]vfb|[X]org|[X]wayland'
+runner      3114    3104  0 18:41 ?        00:00:00 Xvfb :99 -screen 0 1280x720x24 -ac +extension GLX +render -noreset -nolisten tcp -auth /tmp/xvfb-run.VVQs1s/Xauthority
+runner      3825    3815  0 18:43 ?        00:00:01 Xvfb :100 -screen 0 1280x1024x24 -nolisten tcp -auth /tmp/xvfb-run.t1aLIR/Xauthority
++ echo '=== java processes ==='
+=== java processes ===
++ ps -ef
++ grep -E '[d]evlaunchinjector|[n]et.minecraft.client.main.Main|[G]radleDaemon'
+runner      3315    3265 27 18:42 ?        00:02:23 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED -XX:+UseG1GC -Xmx4G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/gradle-daemon-main-9.8.0.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/agents/gradle-instrumentation-agent-9.8.0.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.0
+runner      3815    3315  0 18:43 ?        00:00:00 /bin/sh /usr/bin/xvfb-run --auto-servernum /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720
+runner      3828    3815 99 18:43 ?        00:12:39 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720
++ echo '=== java process env ==='
+=== java process env ===
+++ pgrep -f devlaunchinjector.Main
++ for p in $(pgrep -f 'devlaunchinjector.Main' || true)
++ echo '--- pid 3815'
+--- pid 3815
++ tr '\0' '\n'
++ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
+CI=true
+XDG_CONFIG_HOME=/home/runner/.config
+XDG_RUNTIME_DIR=/tmp/aqua-xdg
+XDG_SESSION_TYPE=x11
+GLFW_PLATFORM=x11
+ENABLE_RUNNER_TRACING=true
+XAUTHORITY=/tmp/xvfb-run.VVQs1s/Xauthority
+DISPLAY=:99
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
++ tr '\0' ' '
++ cut -c1-2000
+/bin/sh /usr/bin/xvfb-run --auto-servernum /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720 
++ echo
+
++ for p in $(pgrep -f 'devlaunchinjector.Main' || true)
++ echo '--- pid 3828'
+--- pid 3828
++ tr '\0' '\n'
++ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
+CI=true
+GLFW_PLATFORM=x11
+JAVA_TOOL_OPTIONS=-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11
+XDG_SESSION_TYPE=x11
+ENABLE_RUNNER_TRACING=true
+XDG_RUNTIME_DIR=/tmp/aqua-xdg
+DISPLAY=:100
+XDG_CONFIG_HOME=/home/runner/.config
+XAUTHORITY=/tmp/xvfb-run.t1aLIR/Xauthority
++ tr '\0' ' '
++ cut -c1-2000
+/usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Drenderpearl.vulkan.allowcpudevice=true -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720 
++ echo
+
++ echo '=== all visible windows ==='
+=== all visible windows ===
+++ xdotool search --onlyvisible --name .
 ++ true
-+ raw=
-+ '[' -n '' ']'
-+ '[' -n '' ']'
-+ kill -0 3437
-+ sleep 5
-+ for i in $(seq 1 120)
-+ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ echo '=== wmctrl ==='
+=== wmctrl ===
 + wmctrl -l
-++ awk '/Minecraft/ {print $1; exit}' /home/runner/work/aquamarine2/aquamarine2/captures/wmctrl.txt
++ echo '=== root tree ==='
+=== root tree ===
++ xwininfo -root -tree
++ head -n 120
+
+xwininfo: Window id: 0x21f (the root window) (has no name)
+
+  Root window id: 0x21f (the root window) (has no name)
+  Parent window id: 0x0 (none)
+     11 children:
+     0x20011f "Openbox": ("" (none))  1x1+-100+-100  +-100+-100
+     0x200173 (has no name): ()  1x1+0+0  +0+0
+        1 child:
+        0x200174 (has no name): ()  1x1+0+0  +1+1
+     0x200171 (has no name): ()  1x1+0+0  +0+0
+        1 child:
+        0x200172 (has no name): ()  1x1+0+0  +1+1
+     0x20016e (has no name): ()  1x1+0+0  +0+0
+        1 child:
+        0x20016f (has no name): ()  1x1+0+0  +1+1
+     0x20016a (has no name): ("OPENBOX_FOCUS_CYCLE_POPUP" "OPENBOX_FOCUS_CYCLE_POPUP")  1x1+0+0  +0+0
+        3 children:
+        0x20016d (has no name): ()  1x1+0+0  +1+1
+        0x20016c (has no name): ()  1x1+0+0  +1+1
+        0x20016b (has no name): ()  1x1+0+0  +1+1
+     0x200167 (has no name): ()  1x1+0+0  +0+0
+        2 children:
+        0x200169 (has no name): ()  1x1+0+0  +1+1
+        0x200168 (has no name): ()  1x1+0+0  +1+1
+     0x200166 (has no name): ()  1x1+0+0  +0+0
+     0x200165 (has no name): ()  1x1+0+0  +0+0
+     0x200164 (has no name): ()  1x1+0+0  +0+0
+     0x200163 (has no name): ()  1x1+0+0  +0+0
+     0x200170 (has no name): ()  1x1+0+0  +0+0
+
+=== script tail ===
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Aquamarine|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Aquamarine|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Aquamarine|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xwininfo -root -tree
++++ awk $'\n            /^ +0x[0-9a-f]+ / {\n                for (i = 1; i <= NF; i++) {\n                    if ($i ~ /^[0-9]+x[0-9]+[+-]/) {\n                        split($i, a, /[x+-]/)\n                        if (a[1] >= 800 && a[2] >= 600) print $1\n                    }\n                }\n            }'
++++ tail -n 1
+++ id=
+++ echo ''
 + WID=
-+ '[' -z '' ']'
-++ tail -n 1
-++ xdotool search --onlyvisible --name Minecraft
-++ true
-+ raw=
-+ '[' -z '' ']'
-++ xdotool search --onlyvisible --class GLFW
-++ tail -n 1
-++ true
-+ raw=
 + '[' -n '' ']'
-+ '[' -n '' ']'
-+ kill -0 3437
++ kill -0 3265
 + sleep 5
++ diagnostics
 + '[' -n '' ']'
 + sleep 90
 + focus_window
@@ -1006,11 +1133,11 @@ Openbox-Message: Unable to find a valid menu file "/var/lib/openbox/debian-menu.
 + sleep 2
 + echo 'shot startup_1 WID=none'
 shot startup_1 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png /home/runner/work/aquamarine2/aquamarine2/captures/startup_1_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/startup_1_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:22 /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png /home/runner/work/aquamarine2/aquamarine2/captures/startup_1_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/startup_1_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:48 /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png
 + true
 + sleep 90
 + focus_window
@@ -1021,17 +1148,18 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/startup_1_
 + sleep 2
 + echo 'shot startup_2 WID=none'
 shot startup_2 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png /home/runner/work/aquamarine2/aquamarine2/captures/startup_2_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/startup_2_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:24 /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png /home/runner/work/aquamarine2/aquamarine2/captures/startup_2_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/startup_2_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:50 /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png
 + true
 ++ seq 1 60
 + for i in $(seq 1 60)
 + grep -qE 'Loaded [0-9]+ advancements|Starting integrated minecraft server' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
 + break
 + sleep 25
++ diagnostics
 + focus_window
 + '[' -n '' ']'
 + shot hud_1
@@ -1040,11 +1168,11 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/startup_2_
 + sleep 2
 + echo 'shot hud_1 WID=none'
 shot hud_1 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_1_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_1_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:24 /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_1_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_1_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:50 /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png
 + true
 + sleep 6
 + focus_window
@@ -1055,11 +1183,11 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_1_win.
 + sleep 2
 + echo 'shot hud_2 WID=none'
 shot hud_2 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_2_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_2_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_2_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_2_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:50 /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png
 + true
 + sleep 6
 + focus_window
@@ -1070,11 +1198,11 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_2_win.
 + sleep 2
 + echo 'shot hud_3 WID=none'
 shot hud_3 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_3_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_3_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_3_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_3_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png
 + true
 + focus_window
 + '[' -n '' ']'
@@ -1086,11 +1214,11 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_3_win.
 + sleep 2
 + echo 'shot hud_editor_1 WID=none'
 shot hud_editor_1 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png
 + true
 + xdotool key --clearmodifiers Return
 + sleep 2
@@ -1104,11 +1232,11 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/hud_editor
 + sleep 2
 + echo 'shot clickgui_1 WID=none'
 shot clickgui_1 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png
 + true
 + sleep 6
 + shot clickgui_2
@@ -1117,11 +1245,11 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1
 + sleep 2
 + echo 'shot clickgui_2 WID=none'
 shot clickgui_2 WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png
 + true
 + sleep 6
 + xdotool mousemove 520 320
@@ -1132,38 +1260,38 @@ ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2
 + sleep 2
 + echo 'shot clickgui_hover WID=none'
 shot clickgui_hover WID=none
-+ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png
 + '[' -n '' ']'
-+ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover_win.png
-ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover_win.png': No such file or directory
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png
++ import -display :99 -window root -silent /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover_root.png
+ls: cannot access '/home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover_root.png': No such file or directory
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png
 + true
 + echo '=== captured files ==='
 === captured files ===
 + ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:24 /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:25 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:22 /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png
--rw-r--r-- 1 runner runner 250 Dec 11 18:24 /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_1.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_2.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui_hover.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:50 /home/runner/work/aquamarine2/aquamarine2/captures/hud_1.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:50 /home/runner/work/aquamarine2/aquamarine2/captures/hud_2.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/hud_3.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:51 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor_1.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:48 /home/runner/work/aquamarine2/aquamarine2/captures/startup_1.png
+-rw-r--r-- 1 runner runner 250 Dec 11 18:50 /home/runner/work/aquamarine2/aquamarine2/captures/startup_2.png
 + cleanup
 ++ date -u
-+ echo '=== cleanup Fri Dec 11 18:25:43 UTC 2026 ==='
-=== cleanup Fri Dec 11 18:25:43 UTC 2026 ===
++ echo '=== cleanup Fri Dec 11 18:51:42 UTC 2026 ==='
+=== cleanup Fri Dec 11 18:51:42 UTC 2026 ===
 + pkill -f net.fabricmc.devlaunchinjector.Main
 + pkill -f net.minecraft.client.main.Main
 + true
-+ '[' -n 3437 ']'
-+ kill 3437
-+ wait 3437
++ '[' -n 3265 ']'
++ kill 3265
++ wait 3265
 + true
-+ '[' -n 3301 ']'
-+ kill 3301
++ '[' -n 3138 ']'
++ kill 3138
 + ./gradlew --stop
 ++ date -u
-+ echo '=== capture end Fri Dec 11 18:25:46 UTC 2026 ==='
-=== capture end Fri Dec 11 18:25:46 UTC 2026 ===
++ echo '=== capture end Fri Dec 11 18:51:44 UTC 2026 ==='
+=== capture end Fri Dec 11 18:51:44 UTC 2026 ===
