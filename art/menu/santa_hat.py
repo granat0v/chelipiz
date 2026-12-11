@@ -100,14 +100,14 @@ ay = np.cos(ang_px)
 nxp = s * ax
 nyp = s * ay
 diff = np.clip(nxp * light[0] + nyp * light[1] + nz * light[2], 0, 1)
-# velvet: a soft sheen at grazing angles and a fine fabric grain
-sheen = (1 - nz) ** 2.2 * 0.35
-grain = (fbm(1.6, 3, 2) - 0.5) * 0.10
+# velvet: a soft, broad sheen at grazing angles; almost no grain so it stays clean at menu size
+sheen = (1 - nz) ** 2.2 * 0.30
+grain = (fbm(4.0, 3, 2) - 0.5) * 0.04
 # folds where the hat bends over: soft dark creases across the tube
-fold = np.exp(-((best_t - 0.58) / 0.09) ** 2) * (0.5 + 0.5 * np.sin(best_s * 3.0 + best_t * 40.0)) * 0.35
+fold = np.exp(-((best_t - 0.58) / 0.12) ** 2) * (0.5 + 0.5 * np.sin(best_s * 2.0 + best_t * 20.0)) * 0.22
 red_dark = np.array([0.36, 0.03, 0.07])
-red_mid = np.array([0.78, 0.07, 0.13])
-red_hi = np.array([0.98, 0.33, 0.33])
+red_mid = np.array([0.80, 0.08, 0.14])
+red_hi = np.array([0.99, 0.40, 0.36])
 k = np.clip(diff * 1.05 + grain - fold, 0, 1)[..., None]
 col_body = np.where(k < 0.6, red_dark + (red_mid - red_dark) * (k / 0.6), red_mid + (red_hi - red_mid) * ((k - 0.6) / 0.4))
 col_body = col_body + sheen[..., None] * np.array([1.0, 0.55, 0.55])
@@ -116,14 +116,14 @@ col_body = col_body + sheen[..., None] * np.array([1.0, 0.55, 0.55])
 band_cx, band_cy = 62.0, 122.0
 bx = xx - band_cx
 by = yy - band_cy - 0.0042 * bx * bx      # curves down at the ends like a band around a head
-fluff_edge = (fbm(4.0, 21, 3) - 0.5) * 4.2 + (fbm(1.2, 27, 2) - 0.5) * 1.6
+fluff_edge = (fbm(4.0, 21, 3) - 0.5) * 3.0
 # a capsule: half length 38, half height 12, with tufts along the outline
 band_d = np.hypot(np.maximum(np.abs(bx) - 38.0, 0), by) - 12.0 + fluff_edge
 band = np.clip(0.5 - band_d * S * 0.35, 0, 1)
 by = by / 12.0
 band_n = np.clip(-by, -1, 1)
 band_shade = 0.55 + 0.45 * np.clip(band_n * 0.75 + 0.35, 0, 1) * np.clip(1.0 - np.maximum(np.abs(bx) - 30.0, 0) / 14.0, 0.55, 1)
-fur = value_noise(0.9, 31) * 0.5 + fbm(2.6, 33, 3) * 0.5
+fur = value_noise(2.2, 31) * 0.5 + fbm(4.0, 33, 2) * 0.5
 band_col = np.array([0.97, 0.97, 1.0])[None, None, :] * (band_shade * (0.80 + 0.32 * fur))[..., None]
 band_col = band_col * np.array([1.0, 1.0, 1.0]) + (1 - band_shade)[..., None] * np.array([-0.10, -0.06, 0.02])
 
@@ -134,14 +134,14 @@ col_body *= (1 - shadow)[..., None]
 # ---------------------------------------------------------------- the pompom
 pcx, pcy, pr = 138.0, 62.0, 15.0
 pd = np.hypot(xx - pcx, yy - pcy)
-pfl = (fbm(3.0, 41, 3) - 0.5) * 0.32
+pfl = (fbm(4.0, 41, 2) - 0.5) * 0.18
 pom = np.clip(0.5 - (pd / pr - 1.0 + pfl) * pr * S * 0.35, 0, 1)
 pnx = (xx - pcx) / pr
 pny = (yy - pcy) / pr
 pnz = np.sqrt(np.clip(1 - pnx ** 2 - pny ** 2, 0, 1))
 pdiff = np.clip(pnx * light[0] + pny * light[1] + pnz * light[2], 0, 1)
-pfur = fbm(1.6, 47, 3)
-pom_col = np.array([0.98, 0.98, 1.0])[None, None, :] * (0.55 + 0.45 * pdiff + 0.12 * (pfur - 0.5))[..., None]
+pfur = fbm(3.0, 47, 2)
+pom_col = np.array([0.98, 0.98, 1.0])[None, None, :] * (0.6 + 0.4 * pdiff + 0.06 * (pfur - 0.5))[..., None]
 pom_col += (1 - pdiff)[..., None] * np.array([-0.08, -0.05, 0.03])
 
 # ---------------------------------------------------------------- composite, back to front

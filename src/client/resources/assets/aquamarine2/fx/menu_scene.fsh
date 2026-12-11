@@ -144,18 +144,18 @@ float fingers(vec3 p) {
 }
 
 float handSdf(vec3 p) {
-    // palm: a thick soft slab behind the lower right of the phone
-    vec3 pc = p - vec3(0.42, -0.22, BACK - 0.21);
-    float d = sdRoundBox3(pc, vec3(0.3, 0.6, 0.07), 0.11);
-    // ball of the thumb, out on the right, and the heel of the hand under it
-    d = smin(d, sdEllipsoid(p - vec3(0.64, -0.6, BACK - 0.1), vec3(0.24, 0.36, 0.19)), 0.12);
-    d = smin(d, sdEllipsoid(p - vec3(0.72, -0.9, BACK - 0.24), vec3(0.3, 0.26, 0.2)), 0.12);
-    // wrist and forearm: slimmer at the wrist, wider towards the elbow, off to the bottom right
-    // the forearm comes from the viewer, low on the right: you are the one holding the phone
-    d = smin(d, sdRoundCone(p, vec3(0.86, -1.02, BACK - 0.26), vec3(1.2, -1.72, BACK + 0.18), 0.27, 0.275), 0.18);
-    d = smin(d, sdRoundCone(p, vec3(1.2, -1.72, BACK + 0.18), vec3(2.5, -4.9, 3.4), 0.275, 0.46), 0.16);
+    // palm: a slim, hand-shaped slab behind the lower right of the phone, tapering into the knuckles
+    vec3 pc = p - vec3(0.40, -0.18, BACK - 0.14);
+    float d = sdRoundBox3(pc, vec3(0.21, 0.38, 0.052), 0.08);
+    // thenar eminence (the muscle at the base of the thumb) and the heel of the palm under it
+    d = smin(d, sdEllipsoid(p - vec3(0.58, -0.5, BACK - 0.09), vec3(0.18, 0.24, 0.13)), 0.085);
+    d = smin(d, sdEllipsoid(p - vec3(0.66, -0.74, BACK - 0.18), vec3(0.19, 0.16, 0.14)), 0.085);
+    // wrist and forearm: a slim column going down and back, so the perspective shrinks it and the bottom
+    // of the frame cuts it off; it never bulges toward the viewer as a fat sausage
+    d = smin(d, sdRoundCone(p, vec3(0.74, -0.88, BACK - 0.18), vec3(0.84, -1.25, BACK - 0.22), 0.085, 0.07), 0.07);
+    d = smin(d, sdRoundCone(p, vec3(0.84, -1.25, BACK - 0.22), vec3(0.98, -1.75, BACK - 0.42), 0.07, 0.085), 0.07);
     // a hint of the wrist bone on the outer side
-    d = smin(d, sdEllipsoid(p - vec3(1.08, -1.38, BACK - 0.02), vec3(0.09, 0.1, 0.08)), 0.1);
+    d = smin(d, sdEllipsoid(p - vec3(0.82, -1.08, BACK - 0.02), vec3(0.045, 0.05, 0.04)), 0.07);
     // thumb: from the ball, bending at its two joints, the tip leaning over the edge of the glass
     vec3 t0 = vec3(0.68, -0.6, BACK - 0.06);
     vec3 t1 = vec3(0.67, -0.2, PHONE.z * 0.1);
@@ -323,16 +323,17 @@ vec3 shadePhone(vec3 p, vec3 n, vec3 rd, float px, vec3 L, float ao, out float g
 vec3 shadeSkin(vec3 p, vec3 n, vec3 rd, vec3 L, float ao, float nail, float crease) {
     vec3 V = -rd;
     float ndl = dot(n, L);
-    // warm, soft: wrapped diffuse (light seeps through skin), a red tint in the terminator, a gentle sheen
-    vec3 skin = vec3(0.74, 0.37, 0.24);
-    vec3 deep = vec3(0.42, 0.13, 0.08);
-    float wrap = clamp((ndl + 0.45) / 1.45, 0.0, 1.0);
-    // a soft two band ramp keeps it slightly drawn
-    float band = mix(wrap, smoothstep(0.25, 0.65, wrap), 0.45);
-    vec3 col = mix(deep * 0.45, skin, band);
-    col += vec3(0.25, 0.06, 0.03) * smoothstep(0.0, 0.3, wrap) * smoothstep(0.65, 0.3, wrap) * 0.6;
+    // warm skin with a sculpted terminator, so the hand reads as a form, not a flat beige sausage
+    vec3 skin = vec3(0.82, 0.43, 0.28);
+    vec3 deep = vec3(0.34, 0.11, 0.07);
+    float wrap = clamp((ndl + 0.3) / 1.3, 0.0, 1.0);
+    // a clear two band ramp: a bright lit face, a defined shade side, a soft red glow in the terminator
+    float band = smoothstep(0.18, 0.6, wrap);
+    vec3 col = mix(deep, skin, band);
+    // a warm core light across the lit face, a red glow where the light falls off
+    col += vec3(0.30, 0.10, 0.05) * smoothstep(0.2, 0.6, wrap) * smoothstep(0.75, 0.35, wrap) * 0.8;
     vec3 H = normalize(L + V);
-    col += vec3(1.0, 0.9, 0.85) * pow(max(dot(n, H), 0.0), 24.0) * 0.06;
+    col += vec3(1.0, 0.9, 0.85) * pow(max(dot(n, H), 0.0), 18.0) * 0.1;
     // rim light from behind, in the accent of the theme
     float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);
     col += lin(uAccent) * rim * 0.22;
@@ -349,9 +350,9 @@ vec3 shadeSkin(vec3 p, vec3 n, vec3 rd, vec3 L, float ao, float nail, float crea
     vec2 dc = clamp(p.xy, DISPLAY.xy, DISPLAY.zw);
     float near = exp(-length(p.xy - dc) * 6.0) * smoothstep(-0.05, 0.12, p.z) * max(n.z, 0.0);
     col += uScreenTint * near * min(uPower, 1.15) * 0.14;
-    // the forearm towards the viewer falls softly out of the light
-    float far = clamp((-p.y - 1.5) / 3.0, 0.0, 1.0);
-    col *= 1.0 - 0.45 * far;
+    // the receding forearm falls softly out of the light (a gentle dim, never a flat beige sausage)
+    float far = clamp((-p.y - 1.1) / 1.6, 0.0, 1.0);
+    col *= 1.0 - 0.3 * far;
     return col;
 }
 

@@ -32,7 +32,8 @@ final class LogoDecor {
     private static final class Cap {
         float x0;
         float x1;
-        float top;
+        float top;       // the common, level snow line across the whole word
+        float inkTop;    // this glyph's own ink top (the snow sits on it)
         float[] depth;
     }
 
@@ -81,6 +82,12 @@ final class LogoDecor {
         SdfFont.Glyph prev = null;
         maxDepth = size * 0.2f;
         int index = 0;
+        // first pass: the ink top of every glyph; the snow sits on one level line across the whole word
+        // (the top of the tallest glyph) so it reads as a smooth drift, not a staircase
+        List<SdfFont.Glyph> glyphs = new ArrayList<>();
+        List<Float> gx0 = new ArrayList<>();
+        List<Float> gx1 = new ArrayList<>();
+        float snowTop = Float.MAX_VALUE;
         for (int i = 0; i < text.length(); ) {
             int cp = text.codePointAt(i);
             i += Character.charCount(cp);
@@ -89,30 +96,43 @@ final class LogoDecor {
                 pen += font.kerning(prev, g) * k;
             }
             if (!g.empty() && g.width() > 0f) {
-                Cap cap = new Cap();
-                // the SDF glyph box includes the spread; the ink sits inside it
                 float spread = font.spread();
-                cap.x0 = pen + (g.xoff() + spread) * k + 0.3f;
-                cap.x1 = pen + (g.xoff() + g.width() - spread) * k - 0.3f;
-                cap.top = baseline + (g.yoff() + spread) * k;
-                int cells = Math.max(2, Math.round((cap.x1 - cap.x0) / CELL));
-                cap.depth = new float[cells];
-                float[] keep = index < old.size() ? old.get(index) : null;
-                for (int c = 0; c < cells; c++) {
-                    if (!first && keep != null && keep.length == cells) {
-                        cap.depth[c] = keep[c];
-                    } else {
-                        // a drift: deeper in the middle of the letter, lower at its ends, a little uneven
-                        float u = (c + 0.5f) / cells;
-                        float hump = (float) Math.sin(Math.PI * u);
-                        cap.depth[c] = 0.35f + 0.5f * (float) Math.pow(hump, 0.7) + random.nextFloat() * 0.2f;
-                    }
+                float x0 = pen + (g.xoff() + spread) * k + 0.3f;
+                float x1 = pen + (g.xoff() + g.width() - spread) * k - 0.3f;
+                glyphs.add(g);
+                gx0.add(x0);
+                gx1.add(x1);
+                float inkTop = baseline + (g.yoff() + spread) * k;
+                if (inkTop < snowTop) {
+                    snowTop = inkTop;
                 }
-                caps.add(cap);
-                index++;
             }
             pen += g.advance() * k;
             prev = g;
+        }
+        snowTop -= size * 0.04f; // a touch above the tallest ink so no glyph pokes through
+        for (int gi = 0; gi < glyphs.size(); gi++) {
+            SdfFont.Glyph g = glyphs.get(gi);
+            Cap cap = new Cap();
+            cap.x0 = gx0.get(gi);
+            cap.x1 = gx1.get(gi);
+            cap.inkTop = baseline + (g.yoff() + font.spread()) * k;
+            cap.top = snowTop;
+            int cells = Math.max(2, Math.round((cap.x1 - cap.x0) / CELL));
+            cap.depth = new float[cells];
+            float[] keep = index < old.size() ? old.get(index) : null;
+            for (int c = 0; c < cells; c++) {
+                if (!first && keep != null && keep.length == cells) {
+                    cap.depth[c] = keep[c];
+                } else {
+                    // a drift: deeper in the middle of the letter, lower at its ends, a little uneven
+                    float u = (c + 0.5f) / cells;
+                    float hump = (float) Math.sin(Math.PI * u);
+                    cap.depth[c] = 0.35f + 0.5f * (float) Math.pow(hump, 0.7) + random.nextFloat() * 0.2f;
+                }
+            }
+            caps.add(cap);
+            index++;
         }
     }
 
@@ -163,19 +183,20 @@ final class LogoDecor {
         }
 
         c.pushAlpha(alpha);
-        // the snow's shadow on the letter right under it, so the white cap separates from the white glyph
+        // the snow's shadow right on each glyph's ink top, so the white cap separates from the white letter
         for (Cap cap : caps) {
             int n = cap.depth.length;
             float w = (cap.x1 - cap.x0) / n;
             for (int i = 0; i < n; i++) {
                 float d = cap.depth[i];
                 if (d > 0.08f) {
-                    c.rect(cap.x0 + i * w - 0.2f, cap.top - 0.1f, w + 0.4f, 1.5f, 0.7f,
+                    c.rect(cap.x0 + i * w - 0.2f, cap.inkTop - 0.1f, w + 0.4f, 1.5f, 0.7f,
                             Canvas.multiplyAlpha(0x60101826, Math.min(1f, d * 2f)));
                 }
             }
         }
-        // the caps: a cool shadowed body and a brighter top, cells overlapping so the outline is soft and lumpy
+        // the caps: a single level drift across the word. The top is lumpy (cap.top - h), the bottom
+        // follows each letter's ink top (cap.inkTop) so the snow sits on every glyph without a staircase.
         for (Cap cap : caps) {
             int n = cap.depth.length;
             float w = (cap.x1 - cap.x0) / n;
@@ -185,7 +206,9 @@ final class LogoDecor {
                     continue;
                 }
                 float px = cap.x0 + i * w;
-                c.rect(px - 0.35f, cap.top - h + 0.2f, w + 0.7f, h + 0.55f, Math.min(h, w) * 0.6f,
+                float top = cap.top - h;
+                float bodyH = Math.max(0.4f, cap.inkTop - top + 0.55f);
+                c.rect(px - 0.35f, top, w + 0.7f, bodyH, Math.min(h, w) * 0.6f,
                         Canvas.multiplyAlpha(shade, 0.95f));
             }
             for (int i = 0; i < n; i++) {
@@ -194,7 +217,8 @@ final class LogoDecor {
                     continue;
                 }
                 float px = cap.x0 + i * w;
-                c.rect(px - 0.2f, cap.top - h - 0.15f, w + 0.4f, h * 0.72f, Math.min(h * 0.72f, w) * 0.6f,
+                float top = cap.top - h;
+                c.rect(px - 0.2f, top - 0.15f, w + 0.4f, h * 0.72f, Math.min(h * 0.72f, w) * 0.6f,
                         0xFFF7FAFF);
             }
             // glints: a few cells catch the light and sparkle now and then
