@@ -26,16 +26,14 @@ export LP_NUM_THREADS=4
 export XDG_RUNTIME_DIR=/tmp/aqua-xdg
 mkdir -p "$XDG_RUNTIME_DIR"
 
-# Force the X11 GLFW backend. A CI runner may advertise a Wayland session; with no
-# compositor GLFW can silently fall back to its null platform and render offscreen,
-# leaving no X11 window for the framebuffer capture.
+# Keep GLFW on the X11 display we are capturing. Fabric Loom 1.19 also wraps
+# client runs in its own `xvfb-run --auto-servernum` whenever CI=true; that second
+# X server is invisible to `import`, so the Gradle launch below explicitly unsets CI.
 unset WAYLAND_DISPLAY
 export XDG_SESSION_TYPE=x11
 export GDK_BACKEND=x11
 export SDL_VIDEODRIVER=x11
 export QT_QPA_PLATFORM=xcb
-export GLFW_PLATFORM=x11
-export JAVA_TOOL_OPTIONS="-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11"
 
 GAME_PID=""
 OB_PID=""
@@ -110,6 +108,8 @@ diagnostics() {
         ls -la /tmp/.X11-unix 2>&1
         echo "=== X servers ==="
         ps -ef | grep -E '[X]vfb|[X]org|[X]wayland' || true
+        echo "=== gradle xvfb policy ==="
+        grep -E 'Using XVFB|BUILD FAILED|BUILD SUCCESSFUL|quickPlaySingleplayer' "$CAP/gradle.log" 2>/dev/null | tail -n 20 || true
         echo "=== java processes ==="
         ps -ef | grep -E '[d]evlaunchinjector|[n]et.minecraft.client.main.Main|[G]radleDaemon' || true
         echo "=== java process env ==="
@@ -131,11 +131,14 @@ diagnostics() {
 }
 
 focus_window() {
+    if [ -z "$WID" ]; then
+        WID="$(find_window)"
+        if [ -n "$WID" ]; then WID_DEC=$((16#${WID#0x})); fi
+    fi
     if [ -n "$WID" ]; then
         wmctrl -i -a "$WID" 2>/dev/null || true
         xdotool windowactivate --sync "$WID_DEC" 2>/dev/null || true
         xdotool windowfocus --sync "$WID_DEC" 2>/dev/null || true
-        xdotool mousemove 640 360 click 1 2>/dev/null || true
         xdotool mousemove 1279 719 2>/dev/null || true
     fi
 }
@@ -278,7 +281,9 @@ cat > "$RUN/config/aquamarine2/modules.json" <<'EOF'
 EOF
 
 # ------------------------------------------------------------------ launch
-./gradlew runClient --no-daemon --console=plain \
+# `env -u CI` is essential: with CI set, Loom starts a second Xvfb and the game
+# window never appears on the display that ImageMagick captures.
+env -u CI ./gradlew runClient --no-daemon --console=plain \
     --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
     > "$CAP/gradle.log" 2>&1 &
 GAME_PID=$!
@@ -328,21 +333,21 @@ fi
     fi
 } > "$CAP/window-info.txt" 2>&1
 
-sleep 90
 focus_window
 shot startup_1
-sleep 90
-focus_window
-shot startup_2
 
-for i in $(seq 1 60); do
-    if grep -qE 'Loaded [0-9]+ advancements|Starting integrated minecraft server' "$CAP/gradle.log" 2>/dev/null; then break; fi
+for i in $(seq 1 90); do
+    if grep -qE 'присоединился к игре|joined the game|Time elapsed:' "$CAP/gradle.log" 2>/dev/null; then break; fi
+    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then break; fi
     if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
     sleep 5
 done
 sleep 25
 diagnostics
 
+focus_window
+shot startup_2
+sleep 6
 focus_window
 shot hud_1
 sleep 6
