@@ -29,13 +29,32 @@ jobs:
           java-version: '21'
           cache: gradle
 
+      - name: Prepare captures
+        run: mkdir -p captures
+
       - name: Install X11 and Mesa software GL
         run: |
-          sudo apt-get update -qq
-          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y -qq \
+          sudo apt-get update > captures/apt-update.log 2>&1 || true
+          {
+            echo "=== package policy ==="
+            for p in xvfb xauth xdotool wmctrl x11-utils imagemagick mesa-utils openbox \
+                     libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 \
+                     libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2; do
+              echo "--- $p"
+              apt-cache policy "$p" | head -n 4
+            done
+          } > captures/apt-policy.txt 2>&1
+          set +e
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
             xvfb xauth xdotool wmctrl x11-utils imagemagick mesa-utils openbox \
             libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 \
-            libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2
+            libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2 \
+            > captures/apt-install.log 2>&1
+          code=$?
+          echo "apt-get install exit=$code"
+          cat captures/apt-update.log
+          cat captures/apt-install.log
+          exit $code
 
       - name: Capture live frames
         continue-on-error: true
@@ -66,6 +85,12 @@ jobs:
             cat captures/wmctrl.txt 2>&1
             echo "=== world ==="
             cat captures/world-info.txt 2>&1
+            echo "=== apt update ==="
+            cat captures/apt-update.log 2>&1
+            echo "=== apt policy ==="
+            cat captures/apt-policy.txt 2>&1
+            echo "=== apt install ==="
+            cat captures/apt-install.log 2>&1
             echo "=== gradle tail ==="
             tail -n 200 captures/gradle.log 2>&1
             echo "=== server tail ==="
