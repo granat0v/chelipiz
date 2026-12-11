@@ -1,0 +1,24 @@
+=== run ===
+ref=refs/heads/arena/6dc2b0c8-aquamarine2 sha=206093c2a68125c2581bcfeb4648ebd61716cf40 actor=granat0v
+=== git status ===
+## arena/6dc2b0c8-aquamarine2...origin/arena/6dc2b0c8-aquamarine2
+?? captures/
+=== captures ===
+report.txt 229 bytes
+=== png identify ===
+/home/runner/work/_temp/ee5ab430-c1e7-418c-b2a7-43178f626860.sh: line 11: identify: command not found
+=== png checksums ===
+md5sum: 'captures/*.png': No such file or directory
+=== glxinfo ===
+cat: captures/glxinfo.txt: No such file or directory
+=== windows ===
+cat: captures/window-info.txt: No such file or directory
+cat: captures/wmctrl.txt: No such file or directory
+=== world ===
+cat: captures/world-info.txt: No such file or directory
+=== gradle tail ===
+tail: cannot open 'captures/gradle.log' for reading: No such file or directory
+=== server tail ===
+tail: cannot open 'captures/server.log' for reading: No such file or directory
+=== script tail ===
+tail: cannot open 'captures/script.log' for reading: No such file or directory
