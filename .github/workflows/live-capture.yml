@@ -1,0 +1,83 @@
+name: Live Minecraft capture
+
+on:
+  push:
+    branches:
+      - arena/6dc2b0c8-aquamarine2
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-minecraft-capture
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[capture]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install X11 and Mesa software GL
+        run: |
+          sudo apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive sudo apt-get install -y -qq \
+            xvfb xauth xdotool wmctrl x11-utils imagemagick mesa-utils openbox \
+            libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 \
+            libxi6 libxcursor1 libxinerama1 libxrandr2 libxrender1 libxtst6 libxxf86vm1 libasound2
+
+      - name: Capture live frames
+        continue-on-error: true
+        run: |
+          xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +render -noreset" \
+            bash .github/workflows/live-capture.sh
+
+      - name: Commit captures
+        if: always()
+        run: |
+          set +e
+          mkdir -p captures
+          {
+            echo "=== run ==="
+            echo "ref=$GITHUB_REF sha=$GITHUB_SHA actor=$GITHUB_ACTOR"
+            echo "=== git status ==="
+            git status --short --branch
+            echo "=== captures ==="
+            find captures -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+            echo "=== png identify ==="
+            identify captures/*.png 2>&1
+            echo "=== png checksums ==="
+            md5sum captures/*.png 2>&1
+            echo "=== glxinfo ==="
+            cat captures/glxinfo.txt 2>&1
+            echo "=== windows ==="
+            cat captures/window-info.txt 2>&1
+            cat captures/wmctrl.txt 2>&1
+            echo "=== world ==="
+            cat captures/world-info.txt 2>&1
+            echo "=== gradle tail ==="
+            tail -n 200 captures/gradle.log 2>&1
+            echo "=== server tail ==="
+            tail -n 100 captures/server.log 2>&1
+            echo "=== script tail ==="
+            tail -n 200 captures/script.log 2>&1
+          } > captures/report.txt 2>&1
+          rm -f captures/gradle.log captures/server.log captures/script.log captures/openbox.log
+          git config user.name "Arena capture bot"
+          git config user.email "arena-capture@users.noreply.github.com"
+          git add -f captures
+          if ! git diff --cached --quiet; then
+            git commit -m "Add live Minecraft captures [skip capture]"
+            git push origin "HEAD:${GITHUB_REF#refs/heads/}"
+          fi
