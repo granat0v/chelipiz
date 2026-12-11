@@ -7,7 +7,7 @@ DISPLAY=:99
 + echo '=== openbox ==='
 === openbox ===
 + pgrep -a openbox
-3152 openbox --sm-disable
+3226 openbox --sm-disable
 + cat /home/runner/work/aquamarine2/aquamarine2/captures/openbox.log
 Openbox-Message: Unable to find a valid menu file "/var/lib/openbox/debian-menu.xml"
 + echo '=== wmctrl ==='
@@ -21,8 +21,8 @@ Openbox-Message: Unable to find a valid menu file "/var/lib/openbox/debian-menu.
 + xdotool search --onlyvisible --class GLFW
 + echo '=== xwininfo root tree ==='
 === xwininfo root tree ===
-+ head -n 80
 + xwininfo -root -tree
++ head -n 80
 
 xwininfo: Window id: 0x21f (the root window) (has no name)
 

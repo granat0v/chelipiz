@@ -1,17 +1,17 @@
 ++ date -u
-+ echo '=== diagnostics Fri Dec 11 19:03:01 UTC 2026 ==='
-=== diagnostics Fri Dec 11 19:03:01 UTC 2026 ===
-+ echo 'DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.WQ1H3O/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11'
-DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.WQ1H3O/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11
++ echo '=== diagnostics Fri Dec 11 19:13:51 UTC 2026 ==='
+=== diagnostics Fri Dec 11 19:13:51 UTC 2026 ===
++ echo 'DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.LY0Ezp/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11'
+DISPLAY=:99 XAUTHORITY=/tmp/xvfb-run.LY0Ezp/Xauthority WAYLAND_DISPLAY=unset XDG_SESSION_TYPE=x11
 + echo JAVA_TOOL_OPTIONS=unset
 JAVA_TOOL_OPTIONS=unset
 + echo '=== env ==='
 === env ===
-+ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
 + env
++ grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
 XDG_CONFIG_HOME=/home/runner/.config
 XDG_SESSION_TYPE=x11
-XAUTHORITY=/tmp/xvfb-run.WQ1H3O/Xauthority
+XAUTHORITY=/tmp/xvfb-run.LY0Ezp/Xauthority
 DISPLAY=:99
 XDG_RUNTIME_DIR=/tmp/aqua-xdg
 CI=true
@@ -20,14 +20,14 @@ ENABLE_RUNNER_TRACING=true
 === X sockets ===
 + ls -la /tmp/.X11-unix
 total 8
-drwxrwxrwt  2 root   root   4096 Dec 11 18:58 .
-drwxrwxrwt 16 root   root   4096 Dec 11 19:01 ..
-srwxrwxrwx  1 runner runner    0 Dec 11 18:58 X99
+drwxrwxrwt  2 root   root   4096 Dec 11 19:08 .
+drwxrwxrwt 16 root   root   4096 Dec 11 19:12 ..
+srwxrwxrwx  1 runner runner    0 Dec 11 19:08 X99
 + echo '=== X servers ==='
 === X servers ===
 + ps -ef
 + grep -E '[X]vfb|[X]org|[X]wayland'
-runner      3128    3118  0 18:58 ?        00:00:00 Xvfb :99 -screen 0 1280x720x24 -ac +extension GLX +render -noreset -nolisten tcp -auth /tmp/xvfb-run.WQ1H3O/Xauthority
+runner      3203    3193  0 19:08 ?        00:00:00 Xvfb :99 -screen 0 1280x720x24 -ac +extension GLX +render -noreset -nolisten tcp -auth /tmp/xvfb-run.LY0Ezp/Xauthority
 + echo '=== gradle xvfb policy ==='
 === gradle xvfb policy ===
 + grep -E 'Using XVFB|BUILD FAILED|BUILD SUCCESSFUL|quickPlaySingleplayer' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
@@ -37,21 +37,21 @@ runner      3128    3118  0 18:58 ?        00:00:00 Xvfb :99 -screen 0 1280x720x
 === java processes ===
 + ps -ef
 + grep -E '[d]evlaunchinjector|[n]et.minecraft.client.main.Main|[G]radleDaemon'
-runner      3341    3291 91 18:59 ?        00:03:07 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED -XX:+UseG1GC -Xmx4G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/gradle-daemon-main-9.8.0.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/agents/gradle-instrumentation-agent-9.8.0.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.0
-runner      3960    3341 99 19:01 ?        00:02:29 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720
+runner      3482    3432 99 19:09 ?        00:04:31 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java --add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.prefs/java.util.prefs=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED --add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED --add-opens=java.base/java.nio.charset=ALL-UNNAMED --add-opens=java.base/java.net=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED --add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED --add-opens=java.base/java.time=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow --enable-native-access=ALL-UNNAMED -XX:+UseG1GC -Xmx4G -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant -cp /home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/gradle-daemon-main-9.8.0.jar -javaagent:/home/runner/.gradle/wrapper/dists/gradle-9.8.0-bin/3m7h6ceboy5k31n8kzwzuxssm/gradle-9.8.0/lib/agents/gradle-instrumentation-agent-9.8.0.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 9.8.0
+runner      4211    3482 99 19:12 ?        00:03:27 /usr/lib/jvm/temurin-25-jdk-amd64/bin/java -Dfabric.dli.config=/home/runner/work/aquamarine2/aquamarine2/.gradle/loom-cache/launch.cfg -Dfabric.dli.env=client -Dfabric.dli.main=net.fabricmc.loader.impl.launch.knot.KnotClient @/home/runner/work/aquamarine2/aquamarine2/build/loom-cache/argFiles/runClient -XX:StackShadowPages=32 -Dfile.encoding=UTF-8 -Duser.country -Duser.language=en -Duser.variant net.fabricmc.devlaunchinjector.Main --quickPlaySingleplayer AquaWorld --width 1280 --height 720
 + echo '=== java process env ==='
 === java process env ===
 ++ pgrep -f devlaunchinjector.Main
 + for p in $(pgrep -f 'devlaunchinjector.Main' || true)
-+ echo '--- pid 3960'
---- pid 3960
++ echo '--- pid 4211'
+--- pid 4211
 + tr '\0' '\n'
 + grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI'
 XDG_CONFIG_HOME=/home/runner/.config
 XDG_RUNTIME_DIR=/tmp/aqua-xdg
 XDG_SESSION_TYPE=x11
 ENABLE_RUNNER_TRACING=true
-XAUTHORITY=/tmp/xvfb-run.WQ1H3O/Xauthority
+XAUTHORITY=/tmp/xvfb-run.LY0Ezp/Xauthority
 DISPLAY=:99
 + cut -c1-2000
 + tr '\0' ' '
