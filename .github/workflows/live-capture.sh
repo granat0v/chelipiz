@@ -26,6 +26,17 @@ export LP_NUM_THREADS=4
 export XDG_RUNTIME_DIR=/tmp/aqua-xdg
 mkdir -p "$XDG_RUNTIME_DIR"
 
+# Force the X11 GLFW backend. A CI runner may advertise a Wayland session; with no
+# compositor GLFW can silently fall back to its null platform and render offscreen,
+# leaving no X11 window for the framebuffer capture.
+unset WAYLAND_DISPLAY
+export XDG_SESSION_TYPE=x11
+export GDK_BACKEND=x11
+export SDL_VIDEODRIVER=x11
+export QT_QPA_PLATFORM=xcb
+export GLFW_PLATFORM=x11
+export JAVA_TOOL_OPTIONS="-Djava.awt.headless=false -Dorg.lwjgl.glfw.platform=x11"
+
 GAME_PID=""
 OB_PID=""
 SERVER_PID=""
@@ -48,16 +59,75 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+find_window() {
+    local id=""
+    id="$(wmctrl -l 2>/dev/null | awk '/Minecraft|Aquamarine|GLFW/ {print $1; exit}')"
+    if [ -z "$id" ]; then
+        id="$(xdotool search --onlyvisible --name '(Minecraft|Aquamarine|GLFW)' 2>/dev/null | tail -n 1 || true)"
+        if [ -n "$id" ]; then id="$(printf '0x%08x' "$id")"; fi
+    fi
+    if [ -z "$id" ]; then
+        id="$(xdotool search --onlyvisible --class '(Minecraft|Aquamarine|GLFW)' 2>/dev/null | tail -n 1 || true)"
+        if [ -n "$id" ]; then id="$(printf '0x%08x' "$id")"; fi
+    fi
+    if [ -z "$id" ]; then
+        id="$(xwininfo -root -tree 2>/dev/null | awk '
+            /^ +0x[0-9a-f]+ / {
+                for (i = 1; i <= NF; i++) {
+                    if ($i ~ /^[0-9]+x[0-9]+[+-]/) {
+                        split($i, a, /[x+-]/)
+                        if (a[1] >= 800 && a[2] >= 600) print $1
+                    }
+                }
+            }' | tail -n 1 || true)"
+    fi
+    echo "$id"
+}
+
 shot() {
     local name="$1"
     xdotool mousemove 1279 719 2>/dev/null || true
     sleep 2
     echo "shot $name WID=${WID:-none}"
-    import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
     if [ -n "$WID" ]; then
-        import -display "$DISPLAY" -window "$WID" -silent "$CAP/${name}_win.png" || true
+        import -display "$DISPLAY" -window "$WID" -silent "$CAP/$name.png" || \
+            import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
+        import -display "$DISPLAY" -window root -silent "$CAP/${name}_root.png" || true
+    else
+        import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
     fi
-    ls -l "$CAP/$name.png" "$CAP/${name}_win.png" 2>&1 || true
+    ls -l "$CAP/$name.png" "$CAP/${name}_root.png" 2>&1 || true
+}
+
+diagnostics() {
+    {
+        echo "=== diagnostics $(date -u) ==="
+        echo "DISPLAY=$DISPLAY XAUTHORITY=${XAUTHORITY:-unset} WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset} XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-unset}"
+        echo "JAVA_TOOL_OPTIONS=${JAVA_TOOL_OPTIONS:-unset}"
+        echo "=== env ==="
+        env | grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI' || true
+        echo "=== X sockets ==="
+        ls -la /tmp/.X11-unix 2>&1
+        echo "=== X servers ==="
+        ps -ef | grep -E '[X]vfb|[X]org|[X]wayland' || true
+        echo "=== java processes ==="
+        ps -ef | grep -E '[d]evlaunchinjector|[n]et.minecraft.client.main.Main|[G]radleDaemon' || true
+        echo "=== java process env ==="
+        for p in $(pgrep -f 'devlaunchinjector.Main' || true); do
+            echo "--- pid $p"
+            tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -E 'DISPLAY|XAUTH|WAYLAND|XDG|GLFW|LWJGL|JAVA_TOOL|CI' || true
+            tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | cut -c1-2000
+            echo
+        done
+        echo "=== all visible windows ==="
+        for id in $(xdotool search --onlyvisible --name '.' 2>/dev/null || true); do
+            echo "id=$id name=$(xdotool getwindowname "$id" 2>/dev/null || true) geom=$(xdotool getwindowgeometry --shell "$id" 2>/dev/null | tr '\n' ' ')"
+        done
+        echo "=== wmctrl ==="
+        wmctrl -l 2>&1
+        echo "=== root tree ==="
+        xwininfo -root -tree 2>&1 | head -n 120
+    } > "$CAP/diagnostics.txt" 2>&1
 }
 
 focus_window() {
@@ -213,24 +283,18 @@ EOF
     > "$CAP/gradle.log" 2>&1 &
 GAME_PID=$!
 
-for i in $(seq 1 120); do
+for i in $(seq 1 60); do
     if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
         echo "Gradle build failed; aborting capture"
         exit 1
     fi
     wmctrl -l > "$CAP/wmctrl.txt" 2>&1 || true
-    WID="$(awk '/Minecraft/ {print $1; exit}' "$CAP/wmctrl.txt" 2>/dev/null || true)"
-    if [ -z "$WID" ]; then
-        raw="$(xdotool search --onlyvisible --name 'Minecraft' 2>/dev/null | tail -n 1 || true)"
-        if [ -z "$raw" ]; then
-            raw="$(xdotool search --onlyvisible --class 'GLFW' 2>/dev/null | tail -n 1 || true)"
-        fi
-        if [ -n "$raw" ]; then WID="$(printf '0x%08x' "$raw")"; fi
-    fi
+    WID="$(find_window)"
     if [ -n "$WID" ]; then break; fi
     if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
     sleep 5
 done
+diagnostics
 
 if [ -n "$WID" ]; then
     WID_DEC=$((16#${WID#0x}))
@@ -277,6 +341,7 @@ for i in $(seq 1 60); do
     sleep 5
 done
 sleep 25
+diagnostics
 
 focus_window
 shot hud_1
