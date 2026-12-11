@@ -99,15 +99,20 @@ spawn-protection=0
 motd=Aqua capture world
 EOF
 
-manifest="$(curl -fsSL https://piston-meta.mojang.com/mc/game/version_manifest_v2.json)"
-server_url="$(python3 - "$manifest" <<'PY'
+curl -fsSL -o "$WG/version-manifest.json" https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
+server_url="$(python3 - "$WG/version-manifest.json" <<'PY'
 import json, sys, urllib.request
-data = json.loads(sys.argv[1])
+with open(sys.argv[1], encoding="utf-8") as f:
+    data = json.load(f)
 version = next(v for v in data["versions"] if v["id"] == "1.21.11")
 meta = json.load(urllib.request.urlopen(version["url"]))
 print(meta["downloads"]["server"]["url"])
 PY
 )"
+if [ -z "$server_url" ]; then
+    echo "Could not resolve the 1.21.11 server jar URL"
+    exit 1
+fi
 curl -fsSL -o server.jar "$server_url"
 file server.jar
 
