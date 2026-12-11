@@ -4,6 +4,12 @@
 DISPLAY=:99
 + xdotool getdisplaygeometry
 1280 720
++ echo '=== openbox ==='
+=== openbox ===
++ pgrep -a openbox
+3301 openbox --sm-disable
++ cat /home/runner/work/aquamarine2/aquamarine2/captures/openbox.log
+Openbox-Message: Unable to find a valid menu file "/var/lib/openbox/debian-menu.xml"
 + echo '=== wmctrl ==='
 === wmctrl ===
 + wmctrl -l
