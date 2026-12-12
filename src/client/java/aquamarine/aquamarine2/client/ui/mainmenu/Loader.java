@@ -239,7 +239,7 @@ public final class Loader {
         }
     }
 
-    private void drawCancel(Canvas c, float mx, float my) {
+    private static void drawCancel(Canvas c, float mx, float my) {
         Window window = MinecraftClient.getInstance().getWindow();
         float k = (float) window.getScaleFactor() / AquaRenderer.uiScale();
         float x = cancelRect[0] * k;

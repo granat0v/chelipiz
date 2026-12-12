@@ -449,7 +449,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             if (selected > 0.02f) {
                 c.shadow(row, 12f, Colors.withAlpha(Theme.accent, (int) (25f * selected)), false);
                 c.rect(item.x + 6f, item.y + 8f, 2.5f, item.h - 16f, 1.25f,
-                        Colors.withAlpha(Theme.accent, selected));
+                        Colors.alpha(Theme.accent, selected));
             }
             boolean disabled = item.disabled != null;
             c.icon(item.icon, item.x + 21f, item.y + item.h * 0.5f, 14f,
