@@ -9,7 +9,7 @@ import java.nio.ByteBuffer;
 
 /**
  * A ring of GPU buffers that are filled one after the other. Our renderer flushes several times a frame (the HUD
- * under the vanilla GUI, the screens over it, the blur chain, the phone display) and used to rewrite one shared
+ * under the vanilla GUI, the screens over it, the blur chain, offscreen UI targets) and used to rewrite one shared
  * buffer for each of them. On some drivers an update of a buffer that an earlier draw of the same frame still
  * reads is not ordered behind that draw: the HUD then came out with the vertices or uniforms of a later pass and
  * blinked out for a frame now and then. Here a buffer is only written again after the whole ring went round, many

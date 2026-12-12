@@ -25,6 +25,9 @@ public final class CameraController {
     private static double trailX;
     private static double trailY;
     private static double trailZ;
+    private static double targetX;
+    private static double targetY;
+    private static double targetZ;
     private static boolean trailing;
 
     private CameraController() {
@@ -71,9 +74,10 @@ public final class CameraController {
      * Runs once per frame after the camera angles are known: eases the smoothed third-person view toward the
      * vanilla one (smooth F5) and trails the camera position behind the player (smooth player motion).
      */
-    public static void smooth(float targetYaw, float targetPitch, double x, double y, double z) {
+    public static void smooth(Entity focused, float targetYaw, float targetPitch, double x, double y, double z) {
         BetterMinecraft bm = BetterMinecraft.active();
-        boolean smooth = bm != null && bm.smoothCamera();
+        boolean localPlayer = focused != null && focused == mc.player;
+        boolean smooth = localPlayer && bm != null && bm.smoothCamera();
         if (smoothing != smooth) {
             if (!smoothing) {
                 aimYaw = targetYaw;
@@ -83,13 +87,12 @@ public final class CameraController {
         }
         if (smoothing) {
             float k = (float) (1f - Math.exp(-dt * bm.f5Ease()));
-            aimYaw = MathHelper.lerp(aimYaw, targetYaw, k);
-            // wrap the shortest way so the ease never spins the long way round
+            // Interpolate once along the shortest arc; a raw lerp first can spin through the long way at +/-180°.
             float dy = MathHelper.wrapDegrees(targetYaw - aimYaw);
             aimYaw += dy * k;
             aimPitch = MathHelper.clamp(aimPitch + (targetPitch - aimPitch) * k, -90f, 90f);
         }
-        boolean trail = bm != null && bm.smoothPosition();
+        boolean trail = localPlayer && bm != null && bm.smoothPosition();
         if (trailing != trail) {
             if (!trailing) {
                 trailX = x;
@@ -98,6 +101,9 @@ public final class CameraController {
             }
             trailing = trail;
         }
+        targetX = x;
+        targetY = y;
+        targetZ = z;
         if (trailing) {
             float k = (float) (1f - Math.exp(-dt * bm.motionEase()));
             trailX += (x - trailX) * k;
@@ -106,10 +112,20 @@ public final class CameraController {
         }
     }
 
-    /** The eased camera position, or the real one when not trailing. */
+    /** Clears camera easing when Minecraft has no focused entity (for example while returning to the title screen). */
+    public static void reset() {
+        smoothing = false;
+        trailing = false;
+    }
+
+    public static boolean positionTrailing() {
+        return trailing;
+    }
+
+    /** Applies the smoothed player's lag as a delta, preserving the vanilla eye height and third-person offset. */
     public static double[] position(double x, double y, double z) {
         if (trailing) {
-            return new double[]{trailX, trailY, trailZ};
+            return new double[]{x + trailX - targetX, y + trailY - targetY, z + trailZ - targetZ};
         }
         return new double[]{x, y, z};
     }

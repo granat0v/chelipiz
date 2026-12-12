@@ -386,28 +386,31 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     }
 
     private int pickShape() {
-        List<String> on = new ArrayList<>(4);
+        // Reservoir sampling keeps the enabled-type choice uniform without allocating a small list for every spawn.
+        int selected = WorldFx.SPARK;
+        int enabled = 0;
         for (String type : TYPES) {
-            if (!type.equals("Lightning") && types.isEnabled(type)) {
-                on.add(type);
+            if (type.equals("Lightning") || !types.isEnabled(type)) {
+                continue;
+            }
+            int shape = switch (type) {
+                case "Hearts" -> WorldFx.HEART;
+                case "Sparks" -> WorldFx.SPARK;
+                case "Orbs" -> WorldFx.ORB;
+                case "Snowflakes" -> WorldFx.FLAKE;
+                case "Embers" -> WorldFx.EMBER;
+                case "Petals" -> random.nextInt(3) == 0 ? WorldFx.BLOSSOM : WorldFx.PETAL;
+                case "Shards" -> WorldFx.DIAMOND;
+                case "Bubbles" -> WorldFx.BUBBLE;
+                case "Crosses" -> WorldFx.CROSS;
+                case "Spikes" -> WorldFx.SPIKE;
+                default -> WorldFx.STAR;
+            };
+            if (random.nextInt(++enabled) == 0) {
+                selected = shape;
             }
         }
-        if (on.isEmpty()) {
-            return WorldFx.SPARK;
-        }
-        return switch (on.get(random.nextInt(on.size()))) {
-            case "Hearts" -> WorldFx.HEART;
-            case "Sparks" -> WorldFx.SPARK;
-            case "Orbs" -> WorldFx.ORB;
-            case "Snowflakes" -> WorldFx.FLAKE;
-            case "Embers" -> WorldFx.EMBER;
-            case "Petals" -> random.nextInt(3) == 0 ? WorldFx.BLOSSOM : WorldFx.PETAL;
-            case "Shards" -> WorldFx.DIAMOND;
-            case "Bubbles" -> WorldFx.BUBBLE;
-            case "Crosses" -> WorldFx.CROSS;
-            case "Spikes" -> WorldFx.SPIKE;
-            default -> WorldFx.STAR;
-        };
+        return enabled == 0 ? WorldFx.SPARK : selected;
     }
 
     // ================================================================== lightning

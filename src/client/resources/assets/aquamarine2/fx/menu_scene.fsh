@@ -1,441 +1,247 @@
 #version 330 core
 
-// The hand holding the phone, as real geometry: a signed distance model ray marched per pixel. The phone is an
-// iPhone 6 / SE kind of slab inked like a drawing (paper white body, black lines, the display mapped onto its glass);
-// the hand is soft, warm, a little cartoonish and smooth (no hair, no pores), lit with a wrapped diffuse that fakes
-// light passing through skin. Both can turn in 3D: the rig gives a 2D placement on the screen (centre, size, roll)
-// and a tilt (yaw, pitch) of the phone around its middle, seen through a perspective camera.
-//
-// Phone space: units of half the phone's height, x right, y up, z towards the viewer, origin in the middle of the
-// phone. The front glass is the plane z = T. Output premultiplied. MenuShaders prepends menu_common.glsl.
-//
-// Cost: the march only runs inside the bounds of the model (a box test per pixel) and every finger is skipped
-// cheaply while the point is far from it.
+// A perspective night trail with hand-built light flowers. The same program carries the one-time white / ink / pixel
+// flower intro, so the title scene remains part of the existing OpenGL menu renderer. menu_common.glsl is prepended.
 
 in vec2 vUv;
 out vec4 fragColor;
 
-uniform sampler2D uScreen;    // what the display shows, sRGB, bottom row first
-uniform vec2 uRigPos;         // phone centre, ndc (x scaled by the aspect)
-uniform float uRigScale;      // ndc per phone unit, in the plane of the phone
-uniform float uRigRot;        // roll, radians, counter-clockwise
-uniform vec2 uTilt;           // yaw (around y), pitch (around x), radians
-uniform float uCamD;          // distance of the camera from the phone plane, phone units
-uniform float uPower;         // backlight 0..1.15
-uniform vec3 uKeys;           // y: pressed amount of the home button
-uniform vec3 uScreenTint;     // linear, rough colour of the display
+uniform float uIntroActive;
+uniform float uIntroTime;
+uniform float uHoverFlower;
+uniform float uPulseFlower;
+uniform float uPulseAge;
 
-// the phone (MenuRig keeps the same numbers)
-const vec3 PHONE = vec3(0.48, 1.0, 0.052);  // half extents
-const float CORNER = 0.105;                  // corner radius seen from the front
-const float EDGE = 0.045;                    // rounding of the sides
-const vec4 DISPLAY = vec4(-0.405, -0.70, 0.405, 0.74);  // x0 y0 x1 y1 on the glass
-const vec2 HOME = vec2(0.0, -0.852);
-const float HOME_R = 0.074;
+const float TAU = 6.28318530718;
 
-const int MAT_PHONE = 0;
-const int MAT_SKIN = 1;
-
-// ------------------------------------------------------------------ distance functions
-
-float sdRoundBox3(vec3 p, vec3 b, float r) {
-    vec3 q = abs(p) - b + r;
-    return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
+float segmentDistance(vec2 p, vec2 a, vec2 b) {
+    vec2 ab = b - a;
+    float h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1.0e-5), 0.0, 1.0);
+    return length(p - a - ab * h);
 }
 
-// a slab rounded like a phone: big corners in xy, smaller rounding on the sides
-float sdPhone(vec3 p) {
-    vec2 q2 = abs(p.xy) - PHONE.xy + CORNER;
-    float d2 = length(max(q2, 0.0)) + min(max(q2.x, q2.y), 0.0) - CORNER;
-    vec2 w = vec2(d2 + EDGE, abs(p.z) - PHONE.z + EDGE);
-    return length(max(w, 0.0)) + min(max(w.x, w.y), 0.0) - EDGE;
-}
+vec3 nightGarden(vec2 uv, float aspect, float time) {
+    uv += uDrift * vec2(0.22, 0.12);
+    float horizon = 0.565 + 0.012 * sin(uv.x * 5.0 + time * 0.035);
+    float skyAmount = smoothstep(horizon - 0.014, horizon + 0.014, uv.y);
 
-// cone between two spheres (iq)
-float sdRoundCone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
-    vec3 ba = b - a;
-    float l2 = dot(ba, ba);
-    float rr = r1 - r2;
-    float a2 = l2 - rr * rr;
-    float il2 = 1.0 / l2;
-    vec3 pa = p - a;
-    float y = dot(pa, ba);
-    float z = y - l2;
-    vec3 xv = pa * l2 - ba * y;
-    float x2 = dot(xv, xv);
-    float y2 = y * y * l2;
-    float z2 = z * z * l2;
-    float k = sign(rr) * rr * rr * x2;
-    if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
-    if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
-    return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
-}
+    vec3 sky = mix(vec3(0.007, 0.017, 0.048), vec3(0.018, 0.052, 0.12),
+                   smoothstep(horizon, 1.02, uv.y));
+    float horizonMist = exp(-abs(uv.y - horizon) * 24.0);
+    sky += vec3(0.025, 0.073, 0.14) * horizonMist * 0.46;
 
-float sdEllipsoid(vec3 p, vec3 r) {
-    float k0 = length(p / r);
-    float k1 = length(p / (r * r));
-    return k0 * (k0 - 1.0) / k1;
-}
+    // Fine stars in the upper sky; their brightness changes slowly, never flashing.
+    vec2 starCell = floor(uv * vec2(172.0, 108.0));
+    float starSeed = hash12(starCell + vec2(13.0, 7.0));
+    float star = step(0.9968, starSeed);
+    float twinkle = 0.48 + 0.52 * sin(time * (0.55 + starSeed) + starSeed * TAU);
+    sky += vec3(0.34, 0.54, 0.78) * star * twinkle * 0.34;
 
-float smin(float a, float b, float k) {
-    float h = max(k - abs(a - b), 0.0) / k;
-    return min(a, b) - h * h * k * 0.25;
-}
+    vec2 moonPos = vec2(0.79, 0.82);
+    float moonD = length((uv - moonPos) * vec2(aspect, 1.0));
+    float moon = 1.0 - smoothstep(0.018, 0.024, moonD);
+    float moonGlow = exp(-moonD * 38.0) * 0.22 + exp(-moonD * 9.0) * 0.075;
+    sky += vec3(0.43, 0.67, 0.88) * moonGlow;
+    sky = mix(sky, vec3(0.76, 0.87, 0.96), moon * 0.88);
 
-// one finger: three phalanges through four joints, tapering; nail side bookkeeping via t
-float finger(vec3 p, vec3 j0, vec3 j1, vec3 j2, vec3 j3, float r) {
-    float d = sdRoundCone(p, j0, j1, r * 1.08, r);
-    d = smin(d, sdRoundCone(p, j1, j2, r, r * 0.93), 0.03);
-    d = smin(d, sdRoundCone(p, j2, j3, r * 0.93, r * 0.84), 0.025);
-    return d;
-}
+    // A distant ridge holds the horizon and lets the path disappear into blue mist.
+    float ridgeNoise = fbm4(vec2(uv.x * 3.2, 8.4));
+    float ridgeY = horizon + 0.018 + ridgeNoise * 0.045;
+    float ridge = 1.0 - smoothstep(ridgeY - 0.006, ridgeY + 0.006, uv.y);
+    sky = mix(sky, vec3(0.009, 0.027, 0.064), ridge * 0.68);
 
-// The fingers wrap the left edge from behind, their tips coming round onto the front; the thumb runs up the right
-// edge in front; the palm is behind the phone, its heel and the wrist below it on the right, the forearm going off
-// down and to the right.
-const float BACK = -PHONE.z;
+    vec3 ground = vec3(0.006, 0.018, 0.031);
+    vec2 screen = vec2((uv.x * 2.0 - 1.0) * aspect, uv.y * 2.0 - 1.0);
+    vec3 ro = vec3(0.0, 1.34, -0.82);
+    vec3 rd = normalize(vec3(screen.x * 0.64, (uv.y - horizon) * 1.78, 1.0));
+    if (rd.y < -0.002) {
+        float travel = ro.y / -rd.y;
+        vec3 world = ro + rd * travel;
+        float z = max(0.0, world.z);
+        float centre = 0.24 * sin(z * 0.105) + 0.075 * sin(z * 0.31 + 0.7);
+        float edge = abs(world.x - centre) - (0.72 + 0.025 * sin(z * 0.17));
 
-// nail of the nearest digit: .x how much of the nail plate the point is on, yzw the outward direction
-vec4 gNail;
-// skin crease of the nearest digit at its last joint (0..1)
-float gCrease;
+        float grassNoise = fbm4(world.xz * 2.35 + vec2(1.7, 0.0));
+        float bladeNoise = vnoise2(world.xz * 16.0 + vec2(time * 0.012, 0.0));
+        vec3 grass = mix(vec3(0.006, 0.021, 0.031), vec3(0.018, 0.055, 0.071), grassNoise * 0.72);
+        grass += vec3(0.006, 0.019, 0.025) * bladeNoise;
 
-// a nail plate lying on the back of a fingertip: centre c, along the finger dir, outward n
-float nailPlate(vec3 p, vec3 c, vec3 dir, vec3 n, float r) {
-    vec3 side = normalize(cross(dir, n));
-    vec3 q = vec3(dot(p - c, side), dot(p - c, dir), dot(p - c, n));
-    // a little curved across, like a real nail
-    q.z += q.x * q.x * 2.2;
-    return sdEllipsoid(q, vec3(r * 0.6, r * 0.78, r * 0.16));
-}
+        float gravelNoise = fbm4(world.xz * 5.8 + vec2(0.0, 3.1));
+        float grit = vnoise2(world.xz * 35.0);
+        vec3 path = mix(vec3(0.012, 0.027, 0.055), vec3(0.042, 0.084, 0.13), gravelNoise * 0.8);
+        path += vec3(0.011, 0.025, 0.042) * grit;
+        float damp = exp(-abs(world.x - centre) * 1.9) * (0.023 + 0.075 * vnoise2(vec2(world.x * 3.0, z * 1.5)));
+        path += vec3(0.035, 0.105, 0.18) * damp;
 
-float fingers(vec3 p) {
-    float d = 1.0e3;
-    for (int i = 0; i < 4; i++) {
+        float pathMask = 1.0 - smoothstep(-0.045, 0.055, edge);
+        ground = mix(grass, path, pathMask);
+        float edgeLight = exp(-abs(abs(world.x - centre) - 0.72) * 12.0) * 0.08;
+        ground += vec3(0.025, 0.11, 0.16) * edgeLight;
+
+        // Camera-height perspective: far gravel and grass soften into the blue horizon haze.
+        float fog = smoothstep(5.0, 28.0, z);
+        ground = mix(ground, vec3(0.012, 0.034, 0.076), fog * 0.9);
+    }
+
+    vec3 col = mix(ground, sky, skyAmount);
+    col += vec3(0.012, 0.047, 0.083) * exp(-abs(uv.y - horizon) * 14.0) * 0.45;
+
+    // The focus moves almost imperceptibly with the cursor, like a slow camera settling over the path.
+    vec2 focus = (vec2(uv.x - 0.5, uv.y - 0.42) + uDrift * 0.12) * vec2(aspect, 1.0);
+    col += mix(lin(uAccent), lin(uAccent2), 0.3) * exp(-dot(focus, focus) * 1.8) * uGlow * 0.034;
+
+    // Foreground and midground daisies are laid in the same perspective as the trail. Their stems and leaves sway;
+    // hovering raises their cool bloom, and a click sends one quiet ring through the petals.
+    vec2 p = vec2((uv.x * 2.0 - 1.0) * aspect, uv.y * 2.0 - 1.0);
+    for (int i = 0; i < 5; i++) {
         float fi = float(i);
-        // index, middle, ring, little: y of the knuckle, thickness, length, a slight fan
-        float y = 0.47 - fi * 0.335;
-        float r = i == 3 ? 0.084 : (i == 0 ? 0.097 : (i == 1 ? 0.102 : 0.098));
-        float len = i == 3 ? 0.84 : (i == 1 ? 1.04 : (i == 2 ? 0.98 : 1.0));
-        float fan = (fi - 1.5) * -0.035;
-        vec3 j0 = vec3(0.27, y - 0.06 * fi, BACK - r - 0.05);
-        vec3 j1 = vec3(-PHONE.x + 0.1 - 0.06 * len, y + fan * 0.5, BACK - r * 0.95);
-        vec3 j2 = vec3(-PHONE.x - r * 0.82, y + fan * 0.9, -0.01);
-        // the little finger is too short to come round: it stays on the side
-        vec3 j3 = i == 3 ? vec3(-PHONE.x - r * 0.05, y + fan - 0.02, PHONE.z + r * 0.45)
-                         : vec3(-PHONE.x + 0.035, y + fan - 0.012, PHONE.z + r * 0.62);
-        vec3 c = (j0 + j3) * 0.5;
-        if (length(p.xy - c.xy) > 0.9) continue;
-        float f = finger(p, j0, j1, j2, j3, r);
-        vec3 dir = normalize(j3 - j2);
-        vec3 out_ = normalize(vec3(-dir.z, 0.0, dir.x));
-        vec3 nc = j3 - dir * (r * 0.3) + out_ * (r * 0.78);
-        float nl = nailPlate(p, nc, dir, out_, r);
-        float fn = smin(f, nl, 0.012);
-        if (fn < d) {
-            d = fn;
-            gNail = vec4(smoothstep(0.004, -0.002, nl - f), out_);
-            // the crease where the last phalanx bends, on the back of the finger
-            float along = dot(p - j2, normalize(j2 - j1));
-            gCrease = exp(-pow(along / (r * 0.16), 2.0)) * smoothstep(0.0, 0.6, dot(normalize(p - j2), out_));
+        vec2 anchor;
+        float size;
+        if (i == 0) { anchor = vec2(0.43, 0.75); size = 0.135; }
+        else if (i == 1) { anchor = vec2(0.88, 0.76); size = 0.19; }
+        else if (i == 2) { anchor = vec2(0.77, 0.46); size = 0.105; }
+        else if (i == 3) { anchor = vec2(0.95, 0.43); size = 0.086; }
+        else { anchor = vec2(0.42, 0.48); size = 0.083; }
+
+        float sway = sin(time * 0.74 + fi * 1.7) * 0.012;
+        vec2 centrePos = vec2((anchor.x * 2.0 - 1.0) * aspect + sway, 1.0 - anchor.y * 2.0);
+        float isHover = 1.0 - step(0.25, abs(uHoverFlower - fi));
+        float isPulse = 1.0 - step(0.25, abs(uPulseFlower - fi));
+        float pulseStrength = isPulse * (1.0 - smoothstep(0.0, 1.12, uPulseAge));
+        float bloomScale = 1.0 + 0.045 * isHover + 0.035 * pulseStrength;
+        vec2 q = (p - centrePos) / (size * bloomScale);
+        q.x += sway * 1.6;
+
+        float angle = atan(q.y, q.x);
+        float radius = length(q);
+        float contour = 0.39 + 0.13 * cos(7.0 * angle + 0.08 * sin(time + fi));
+        float bloomD = radius - contour;
+        float aa = max(0.012, fwidth(bloomD) * 1.2);
+        float petals = 1.0 - smoothstep(-aa, aa, bloomD);
+        float core = 1.0 - smoothstep(0.105, 0.145, radius);
+
+        float stemD = segmentDistance(q, vec2(sway * 0.5, -0.12), vec2(-sway, -1.72));
+        float stem = 1.0 - smoothstep(0.035, 0.075, stemD);
+        float leafA = length((q - vec2(-0.13, -0.78)) * vec2(1.65, 3.6));
+        float leafB = length((q - vec2(0.13, -1.14)) * vec2(1.65, 3.6));
+        float leaves = max(1.0 - smoothstep(0.23, 0.31, leafA),
+                           1.0 - smoothstep(0.23, 0.31, leafB));
+
+        vec3 green = mix(vec3(0.018, 0.11, 0.09), vec3(0.06, 0.3, 0.22), 0.5 + 0.5 * sin(fi * 1.7));
+        col = mix(col, green, max(stem * 0.9, leaves * 0.82));
+        float facet = 0.9 + 0.1 * sin(angle * 14.0 + radius * 9.0 + fi);
+        vec3 whitePetal = mix(vec3(0.52, 0.74, 0.87), vec3(0.94, 0.98, 1.0),
+                              clamp(0.68 + 0.2 * sin(angle * 3.0 + time * 0.22), 0.0, 1.0));
+        whitePetal *= facet * (1.0 + 0.11 * isHover);
+        col = mix(col, whitePetal, petals);
+        col = mix(col, vec3(0.98, 0.79, 0.42), core);
+
+        float glow = exp(-max(bloomD, 0.0) * 14.0) * (0.045 + 0.085 * isHover + 0.10 * pulseStrength);
+        col += vec3(0.28, 0.58, 0.82) * glow;
+        if (pulseStrength > 0.001) {
+            float ringRadius = 0.28 + uPulseAge * 0.76;
+            float ring = exp(-pow((radius - ringRadius) / 0.045, 2.0)) * pulseStrength;
+            col += vec3(0.34, 0.67, 0.91) * ring * 0.16;
         }
     }
-    return d;
-}
 
-float handSdf(vec3 p) {
-    // palm: a slim, hand-shaped slab behind the lower right of the phone, tapering into the knuckles
-    vec3 pc = p - vec3(0.40, -0.18, BACK - 0.14);
-    float d = sdRoundBox3(pc, vec3(0.21, 0.38, 0.052), 0.08);
-    // thenar eminence (the muscle at the base of the thumb) and the heel of the palm under it
-    d = smin(d, sdEllipsoid(p - vec3(0.58, -0.5, BACK - 0.09), vec3(0.18, 0.24, 0.13)), 0.085);
-    d = smin(d, sdEllipsoid(p - vec3(0.66, -0.74, BACK - 0.18), vec3(0.19, 0.16, 0.14)), 0.085);
-    // wrist and forearm: a slim column going down and back, so the perspective shrinks it and the bottom
-    // of the frame cuts it off; it never bulges toward the viewer as a fat sausage
-    d = smin(d, sdRoundCone(p, vec3(0.74, -0.88, BACK - 0.18), vec3(0.84, -1.25, BACK - 0.22), 0.085, 0.07), 0.07);
-    d = smin(d, sdRoundCone(p, vec3(0.84, -1.25, BACK - 0.22), vec3(0.98, -1.75, BACK - 0.42), 0.07, 0.085), 0.07);
-    // a hint of the wrist bone on the outer side
-    d = smin(d, sdEllipsoid(p - vec3(0.82, -1.08, BACK - 0.02), vec3(0.045, 0.05, 0.04)), 0.07);
-    // thumb: from the ball, bending at its two joints, the tip leaning over the edge of the glass
-    vec3 t0 = vec3(0.68, -0.6, BACK - 0.06);
-    vec3 t1 = vec3(0.67, -0.2, PHONE.z * 0.1);
-    vec3 t2 = vec3(0.61, 0.13, PHONE.z + 0.035);
-    vec3 t3 = vec3(0.535, 0.43, PHONE.z + 0.07);
-    float th = sdRoundCone(p, t0, t1, 0.14, 0.115);
-    th = smin(th, sdRoundCone(p, t1, t2, 0.115, 0.108), 0.03);
-    th = smin(th, sdRoundCone(p, t2, t3, 0.108, 0.094), 0.02);
-    d = smin(d, th, 0.1);
-    vec3 tdir = normalize(t3 - t2);
-    vec3 tout = normalize(vec3(0.35, 0.0, 0.94) - tdir * dot(vec3(0.35, 0.0, 0.94), tdir));
-    float tn = nailPlate(p, t3 - tdir * 0.03 + tout * 0.074, tdir, tout, 0.094);
-    float thn = smin(th, tn, 0.012);
-    d = smin(d, thn, 0.012);
-    vec4 thumbNail = vec4(smoothstep(0.004, -0.002, tn - th), tout);
-    float thumbCrease = exp(-pow(dot(p - t2, normalize(t2 - t1)) / 0.018, 2.0)) * smoothstep(0.0, 0.6, dot(normalize(p - t2), tout));
-    float f = fingers(p);
-    if (f >= thn) {
-        gNail = thumbNail;
-        gCrease = thumbCrease;
-    }
-    // fingers melt into the palm at the knuckles only
-    float all_ = smin(d, f, 0.05);
-    // nails and creases only where that digit is the surface
-    float w = smoothstep(0.012, 0.0, min(f, thn) - all_);
-    gNail.x *= w;
-    gCrease *= w;
-    return all_;
-}
-
-// whole scene: distance and material
-float sceneSdf(vec3 p, out int mat) {
-    float h = handSdf(p);
-    float ph = sdPhone(p);
-    // the power button on the top edge
-    ph = min(ph, sdRoundBox3(p - vec3(0.24, PHONE.y + 0.004, 0.0), vec3(0.075, 0.012, 0.018), 0.01));
-    if (ph < h) {
-        mat = MAT_PHONE;
-        return ph;
-    }
-    mat = MAT_SKIN;
-    return h;
-}
-
-float mapD(vec3 p) {
-    int m;
-    return sceneSdf(p, m);
-}
-
-vec3 calcNormal(vec3 p) {
-    const vec2 k = vec2(1.0, -1.0);
-    const float e = 0.0012;
-    return normalize(k.xyy * mapD(p + k.xyy * e) + k.yyx * mapD(p + k.yyx * e)
-            + k.yxy * mapD(p + k.yxy * e) + k.xxx * mapD(p + k.xxx * e));
-}
-
-// a few taps of occlusion along the normal
-float occlusion(vec3 p, vec3 n) {
-    float o = 0.0;
-    float w = 1.0;
-    for (int i = 1; i <= 4; i++) {
-        float h = 0.03 * float(i);
-        o += (h - mapD(p + n * h)) * w;
-        w *= 0.7;
-    }
-    return clamp(1.0 - o * 3.2, 0.0, 1.0);
-}
-
-float rayBox(vec3 ro, vec3 rd, vec3 lo, vec3 hi, out float tFar) {
-    vec3 inv = 1.0 / rd;
-    vec3 t0 = (lo - ro) * inv;
-    vec3 t1 = (hi - ro) * inv;
-    vec3 tmin = min(t0, t1);
-    vec3 tmax = max(t0, t1);
-    float tn = max(max(tmin.x, tmin.y), tmin.z);
-    tFar = min(min(tmax.x, tmax.y), tmax.z);
-    return tFar >= max(tn, 0.0) ? max(tn, 0.0) : -1.0;
-}
-
-mat3 rotY(float a) {
-    float c = cos(a), s = sin(a);
-    return mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
-}
-
-mat3 rotX(float a) {
-    float c = cos(a), s = sin(a);
-    return mat3(1.0, 0.0, 0.0, 0.0, c, s, 0.0, -s, c);
-}
-
-// ------------------------------------------------------------------ shading
-
-// the ink of the drawing: lines on the glass around the display, the home button, the earpiece and the camera
-float glassInk(vec2 p, float px) {
-    float ink = 0.0;
-    vec2 dc = (DISPLAY.xy + DISPLAY.zw) * 0.5;
-    vec2 dh = (DISPLAY.zw - DISPLAY.xy) * 0.5;
-    vec2 q = abs(p - dc) - dh + 0.008;
-    float rect = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.008;
-    ink = max(ink, smoothstep(px * 1.6, px * 0.4, abs(rect)));
-    float home = abs(length(p - HOME) - HOME_R);
-    ink = max(ink, smoothstep(px * 1.8, px * 0.5, home));
-    float homeIn = abs(length(p - HOME) - HOME_R * 0.72);
-    ink = max(ink, 0.35 * smoothstep(px * 1.4, px * 0.3, homeIn));
-    vec2 ear = p - vec2(0.0, 0.862);
-    vec2 eq = abs(ear) - vec2(0.07, 0.0);
-    float slot = length(max(eq, 0.0)) - 0.012;
-    ink = max(ink, smoothstep(px * 1.2, -px * 0.2, slot));
-    float cam = length(p - vec2(0.0, 0.93)) - 0.016;
-    ink = max(ink, smoothstep(px * 1.2, -px * 0.2, cam));
-    float sensor = length(p - vec2(-0.13, 0.862)) - 0.018;
-    ink = max(ink, smoothstep(px * 1.2, -px * 0.2, sensor) * 0.9);
-    return ink;
-}
-
-vec3 shadePhone(vec3 p, vec3 n, vec3 rd, float px, vec3 L, float ao, out float glow) {
-    glow = 0.0;
-    vec3 V = -rd;
-    float ndl = dot(n, L);
-    // toon: paper white in the light, a flat cool grey in the shade, a soft step between
-    float lit = smoothstep(-0.1, 0.25, ndl);
-    vec3 paper = vec3(0.86, 0.865, 0.88);
-    vec3 shade = vec3(0.6, 0.62, 0.68);
-    vec3 col = mix(shade, paper, lit) * mix(0.75, 1.0, ao);
-    // the side band (aluminium in the drawing) a touch darker, with a drawn line where it meets the faces
-    float side = 1.0 - smoothstep(0.55, 0.8, abs(n.z));
-    col *= 1.0 - 0.12 * side;
-    float seam = smoothstep(0.25, 0.0, abs(abs(n.z) - 0.72));
-    col = mix(col, vec3(0.1), 0.6 * seam * step(0.0, n.z + 0.9));
-    // brushed metal of the band: a soft gradient along it and a polished chamfer catching the light
-    col *= 1.0 + side * (0.06 * sin(p.y * 3.0 + 1.0));
-    float chamfer = smoothstep(0.2, 0.0, abs(abs(n.z) - 0.86)) * step(0.0, n.z);
-    col += vec3(0.25) * chamfer * smoothstep(-0.2, 0.6, dot(reflect(rd, n), L));
-
-    bool front = n.z > 0.92 && p.z > PHONE.z - 0.01;
-    if (front) {
-        float ink = glassInk(p.xy, px);
-        if (p.x > DISPLAY.x && p.x < DISPLAY.z && p.y > DISPLAY.y && p.y < DISPLAY.w) {
-            vec2 suv = vec2((p.x - DISPLAY.x) / (DISPLAY.z - DISPLAY.x), (DISPLAY.w - p.y) / (DISPLAY.w - DISPLAY.y));
-            vec3 img = lin(texture(uScreen, vec2(suv.x, 1.0 - suv.y)).rgb);
-            vec3 shown = img * (0.95 * min(uPower, 1.15)) + vec3(0.003, 0.0032, 0.004);
-            // glass: a broad sheen following the view, two drawn diagonal glints
-            float diag = suv.x * 0.8 + suv.y * 0.55;
-            float glint = smoothstep(0.035, 0.0, abs(diag - 0.32)) * 0.7 + smoothstep(0.012, 0.0, abs(diag - 0.4)) * 0.5;
-            glint *= smoothstep(0.75, 0.2, suv.y) * smoothstep(0.0, 0.15, suv.x);
-            vec3 R = reflect(rd, n);
-            float sheen = pow(clamp(R.y * 0.6 + R.x * 0.4 + 0.5, 0.0, 1.0), 6.0) * 0.05;
-            shown += vec3(0.05, 0.052, 0.058) * glint + vec3(sheen);
-            vec2 e = min(suv, 1.0 - suv);
-            shown *= 0.82 + 0.18 * smoothstep(0.0, 0.03, min(e.x, e.y * 0.56));
-            col = shown;
-            glow = 1.0;
-        } else {
-            // the home button sinks when pressed
-            float hb = smoothstep(HOME_R, HOME_R * 0.8, length(p.xy - HOME));
-            col *= 1.0 - (0.06 + 0.3 * uKeys.y) * hb;
-        }
-        col = mix(col, vec3(0.06, 0.065, 0.075), ink);
-    }
-    // the outline of the drawing where the surface turns away
-    float rim = 1.0 - abs(dot(n, V));
-    col = mix(col, vec3(0.07), smoothstep(0.72, 0.92, rim));
+    float vignette = 1.0 - 0.22 * smoothstep(0.48, 1.55, length(screen * vec2(0.72, 0.82)));
+    col *= vignette;
     return col;
 }
 
-vec3 shadeSkin(vec3 p, vec3 n, vec3 rd, vec3 L, float ao, float nail, float crease) {
-    vec3 V = -rd;
-    float ndl = dot(n, L);
-    // warm skin with a sculpted terminator, so the hand reads as a form, not a flat beige sausage
-    vec3 skin = vec3(0.82, 0.43, 0.28);
-    vec3 deep = vec3(0.34, 0.11, 0.07);
-    float wrap = clamp((ndl + 0.3) / 1.3, 0.0, 1.0);
-    // a clear two band ramp: a bright lit face, a defined shade side, a soft red glow in the terminator
-    float band = smoothstep(0.18, 0.6, wrap);
-    vec3 col = mix(deep, skin, band);
-    // a warm core light across the lit face, a red glow where the light falls off
-    col += vec3(0.30, 0.10, 0.05) * smoothstep(0.2, 0.6, wrap) * smoothstep(0.75, 0.35, wrap) * 0.8;
-    vec3 H = normalize(L + V);
-    col += vec3(1.0, 0.9, 0.85) * pow(max(dot(n, H), 0.0), 18.0) * 0.1;
-    // rim light from behind, in the accent of the theme
-    float rim = pow(1.0 - max(dot(n, V), 0.0), 3.0);
-    col += lin(uAccent) * rim * 0.22;
-    // a cool bounce from below
-    col += vec3(0.02, 0.025, 0.04) * clamp(-n.y, 0.0, 1.0);
-    // creases at the joints, soft and thin
-    col *= 1.0 - 0.32 * crease;
-    // nails: glossy plates, pinker at the bed, a pale free edge and a sharp highlight
-    vec3 nailCol = vec3(0.7, 0.4, 0.34) * (0.5 + 0.5 * band) + 0.01;
-    nailCol += vec3(1.0) * pow(max(dot(n, H), 0.0), 60.0) * 0.18;
-    col = mix(col, nailCol, nail * 0.9);
-    col *= mix(0.55, 1.0, ao);
-    // the display lights the skin in front of it
-    vec2 dc = clamp(p.xy, DISPLAY.xy, DISPLAY.zw);
-    float near = exp(-length(p.xy - dc) * 6.0) * smoothstep(-0.05, 0.12, p.z) * max(n.z, 0.0);
-    col += uScreenTint * near * min(uPower, 1.15) * 0.14;
-    // the receding forearm falls softly out of the light (a gentle dim, never a flat beige sausage)
-    float far = clamp((-p.y - 1.1) / 1.6, 0.0, 1.0);
-    col *= 1.0 - 0.3 * far;
-    return col;
+float paintWipe(vec2 uv, float progress) {
+    float wobble = (fbm4(uv * 15.0 + vec2(2.0, 0.0)) - 0.5) * 0.095;
+    float front = mix(1.045, -0.045, progress) + wobble;
+    float mask = smoothstep(front - 0.012, front + 0.012, uv.y);
+    for (int i = 0; i < 9; i++) {
+        float fi = float(i);
+        float x = (fi + 0.5) / 9.0 + (hash12(vec2(fi, 9.0)) - 0.5) * 0.07;
+        float length_ = progress * (0.10 + 0.37 * hash12(vec2(fi, 4.0)));
+        vec2 q = (uv - vec2(x, front - length_ * 0.47)) / vec2(0.012 + 0.014 * hash12(vec2(fi, 6.0)), max(0.015, length_ * 0.62));
+        float drip = 1.0 - smoothstep(0.83, 1.04, length(q));
+        mask = max(mask, drip);
+    }
+    return mask;
+}
+
+float pixelFlowerMask(vec2 uv, float time, out float angle, out float stem) {
+    vec2 grid = vec2(112.0, 64.0);
+    float row = floor(uv.y * grid.y);
+    float glitch = step(0.80, hash12(vec2(row, floor(time * 6.0) + 23.0)));
+    float offset = glitch * (hash12(vec2(row, 31.0)) - 0.5) * 0.22;
+    vec2 pixel = floor((uv + vec2(offset, 0.0)) * grid) / grid + 0.5 / grid;
+    vec2 q = pixel - vec2(0.5, 0.56);
+    angle = atan(q.y, q.x);
+    float r = length(q);
+    float petals = 0.235 + 0.086 * cos(6.0 * angle + 0.12 * sin(time * 2.0));
+    float bloom = 1.0 - smoothstep(petals - 0.012, petals + 0.012, r);
+    float core = 1.0 - smoothstep(0.055, 0.082, length(q));
+    float bloomMask = max(bloom, core);
+    stem = 1.0 - smoothstep(0.012, 0.029, segmentDistance(uv, vec2(0.5, 0.33), vec2(0.5, 0.105)));
+    float leafA = 1.0 - smoothstep(0.035, 0.055, length((uv - vec2(0.455, 0.23)) * vec2(1.0, 2.8)));
+    float leafB = 1.0 - smoothstep(0.035, 0.055, length((uv - vec2(0.545, 0.18)) * vec2(1.0, 2.8)));
+    stem = max(stem, max(leafA, leafB));
+    return bloomMask;
+}
+
+vec3 pixelGlitchFlower(vec2 uv, float time) {
+    vec3 ink = vec3(0.003, 0.008, 0.022);
+    float angle;
+    float stem;
+    float bloom = pixelFlowerMask(uv, time, angle, stem);
+    float row = floor(uv.y * 74.0);
+    float slice = step(0.87, hash12(vec2(row, floor(time * 8.0) + 101.0)));
+    float shift = slice * (hash12(vec2(row, 6.0)) - 0.5) * 0.11;
+    float otherAngle;
+    float otherStem;
+    float cyan = pixelFlowerMask(uv + vec2(shift - 0.012, 0.0), time, otherAngle, otherStem);
+    float magenta = pixelFlowerMask(uv + vec2(shift + 0.012, 0.0), time, otherAngle, otherStem);
+    vec3 col = ink;
+    col += vec3(0.05, 0.33, 0.57) * cyan * 0.36;
+    col += vec3(0.52, 0.12, 0.46) * magenta * 0.28;
+    col = mix(col, vec3(0.025, 0.19, 0.16), stem);
+    vec3 petal = mix(lin(uAccent), lin(uAccent2), 0.5 + 0.5 * sin(angle * 1.6 + time * 0.3));
+    petal = mix(petal, vec3(0.88, 0.94, 1.0), 0.35);
+    col = mix(col, petal * (0.72 + 0.28 * sin(angle * 5.0 + 1.4)), bloom);
+    float core = 1.0 - smoothstep(0.05, 0.08, length(uv - vec2(0.5, 0.56)));
+    col = mix(col, vec3(1.0, 0.76, 0.32), core);
+
+    // Individual RGB fragments peel away from the pixel silhouette during the glitch beat.
+    float blockRow = floor(uv.y * 64.0);
+    float blocks = step(0.91, hash12(vec2(blockRow, floor(time * 4.0) + 19.0)));
+    float block = step(0.42, fract(uv.x * 19.0 + hash12(vec2(blockRow, 3.0))));
+    col += vec3(0.04, 0.42, 0.63) * blocks * block * (0.06 + 0.12 * bloom);
+    float scan = 0.96 + 0.04 * sin(floor(uv.y * 240.0) * 0.17);
+    return col * scan;
 }
 
 void main() {
-    float aspect = uRes.x / uRes.y;
-    vec2 ndc = vec2((vUv.x * 2.0 - 1.0) * aspect, vUv.y * 2.0 - 1.0);
-    float cs = cos(uRigRot);
-    float sn = sin(uRigRot);
-    mat2 unroll = mat2(cs, -sn, sn, cs);
-    vec2 plane = unroll * ((ndc - uRigPos) / uRigScale);
-    vec3 cam = vec3(unroll * (-uRigPos / uRigScale), uCamD);
-    vec3 ro = cam;
-    vec3 rd = normalize(vec3(plane, 0.0) - cam);
-    // into the frame of the tilted phone
-    mat3 tilt = rotY(uTilt.x) * rotX(uTilt.y);
-    mat3 toLocal = transpose(tilt);
-    ro = toLocal * ro;
-    rd = toLocal * rd;
-    // size of a pixel at the phone, for antialiasing and line widths
-    float px = 2.0 / (uRes.y * uRigScale);
-
-    float tFar;
-    float t = rayBox(ro, rd, vec3(-0.75, -6.2, -1.0), vec3(3.4, 1.08, 4.2), tFar);
-    if (t < 0.0) {
-        fragColor = vec4(0.0);
-        return;
-    }
-    float minD = 1.0e3;
-    float minT = t;
-    bool hit = false;
-    for (int i = 0; i < 96; i++) {
-        vec3 p = ro + rd * t;
-        float d = mapD(p);
-        float pxAt = px * (t / uCamD);
-        if (d < minD) {
-            minD = d;
-            minT = t;
-        }
-        if (d < pxAt * 0.25) {
-            hit = true;
-            break;
-        }
-        t += d * 0.9;
-        if (t > tFar) {
-            break;
-        }
-    }
-    float pxAt = px * (minT / uCamD);
-    vec3 p = ro + rd * (hit ? t : minT);
-    // coverage: a miss that passed within a pixel of the surface still covers part of it (antialiased silhouette)
-    float cover = hit ? 1.0 : smoothstep(pxAt, 0.0, minD);
-    if (cover <= 0.0) {
-        fragColor = vec4(0.0);
-        return;
-    }
-    int mat;
-    gNail = vec4(0.0);
-    gCrease = 0.0;
-    sceneSdf(p, mat);
-    vec4 nailInfo = gNail;
-    float crease = gCrease;
-    vec3 n = calcNormal(p);
-    float nail = nailInfo.x;
-    vec3 L = normalize(toLocal * vec3(-0.55, 0.7, 0.62));
-    float ao = occlusion(p, n);
+    float aspect = uRes.x / max(1.0, uRes.y);
+    vec2 uv = vUv;
     vec3 col;
-    float glow = 0.0;
-    if (mat == MAT_PHONE) {
-        col = shadePhone(p, n, rd, pxAt, L, ao, glow);
-        // the drawing's outer contour: misses near the phone draw ink
-        if (!hit) {
-            col = vec3(0.05);
+
+    if (uIntroActive > 0.5) {
+        float t = uIntroTime;
+        if (t < 1.02) {
+            col = vec3(0.985, 0.99, 1.0);
+        } else if (t < 2.04) {
+            float p = clamp((t - 1.02) / 1.02, 0.0, 1.0);
+            float ink = paintWipe(uv, p);
+            col = mix(vec3(0.985, 0.99, 1.0), vec3(0.002, 0.005, 0.014), ink);
+        } else {
+            vec3 pixel = pixelGlitchFlower(uv, t);
+            if (t < 3.48) {
+                col = pixel;
+            } else {
+                float p = smoothstep(3.48, 4.35, t);
+                col = mix(pixel, nightGarden(uv, aspect, uTime), p);
+            }
         }
     } else {
-        col = shadeSkin(p, n, rd, L, ao, nail, crease);
-        // the hand has a soft dark edge, never an ink line
-        if (!hit) {
-            col *= 0.6;
-        }
+        // The expensive perspective ground and five flower SDFs are skipped during the white, ink and pixel beats.
+        col = nightGarden(uv, aspect, uTime);
     }
-    // the backdrop's dusk: everything a little dimmer and cooler than daylight
-    if (glow < 0.5) {
-        col *= vec3(0.86, 0.87, 0.92);
-    }
-    fragColor = vec4(col * uFade * cover, cover);
+
+    fragColor = vec4(col, 1.0);
 }

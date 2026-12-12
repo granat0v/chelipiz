@@ -6,7 +6,6 @@ import net.minecraft.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** FreeLook and BetterMinecraft: the camera follows the free-look angles, the smoothed third-person view and the
@@ -37,11 +36,13 @@ public abstract class FxCameraMixin {
     @Inject(method = "update", at = @At("HEAD"))
     private void aquamarine$smoothTarget(net.minecraft.world.World area, Entity focusedEntity, boolean thirdPerson,
                                          boolean inverseView, float tickProgress, CallbackInfo ci) {
-        if (focusedEntity == null) {
+        if (focusedEntity == null || aquamarine.aquamarine2.client.replay.ReplayRenderer.active()) {
+            CameraController.reset();
             return;
         }
-        CameraController.smooth(focusedEntity.getYaw(tickProgress), focusedEntity.getPitch(tickProgress),
-                focusedEntity.getX(), focusedEntity.getY(), focusedEntity.getZ());
+        net.minecraft.util.math.Vec3d playerPos = focusedEntity.getLerpedPos(tickProgress);
+        CameraController.smooth(focusedEntity, focusedEntity.getYaw(tickProgress), focusedEntity.getPitch(tickProgress),
+                playerPos.x, playerPos.y, playerPos.z);
     }
 
     @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;getYaw(F)F"))
@@ -54,10 +55,16 @@ public abstract class FxCameraMixin {
         return CameraController.pitch(entity, entity.getPitch(tickProgress));
     }
 
-    @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Camera;setPos(DDD)V"))
-    private void aquamarine$pos(Camera camera, double x, double y, double z) {
-        double[] p = CameraController.position(x, y, z);
-        // the shadow is bound to the camera we are mixing into
-        setPos(p[0], p[1], p[2]);
+    /** Apply the small player-motion lag after vanilla has calculated the eye height and F5 collision offset. */
+    @Inject(method = "update", at = @At("TAIL"))
+    private void aquamarine$smoothPosition(net.minecraft.world.World area, Entity focusedEntity, boolean thirdPerson,
+                                           boolean inverseView, float tickProgress, CallbackInfo ci) {
+        if (focusedEntity == null || !CameraController.positionTrailing()
+                || aquamarine.aquamarine2.client.replay.ReplayRenderer.active()) {
+            return;
+        }
+        net.minecraft.util.math.Vec3d pos = ((Camera) (Object) this).getCameraPos();
+        double[] eased = CameraController.position(pos.x, pos.y, pos.z);
+        setPos(eased[0], eased[1], eased[2]);
     }
 }

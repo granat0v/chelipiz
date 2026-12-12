@@ -88,6 +88,17 @@ public final class Sounds extends Module {
         }
     }
 
+    /** A quiet, differently pitched bell note when one of the title-screen flowers is touched. */
+    public static void flowerNote(int step) {
+        Sounds s = instance;
+        if (s == null || !s.isEnabled()) {
+            return;
+        }
+        float[] scale = {0.78f, 0.88f, 0.99f, 1.11f, 1.25f, 1.4f};
+        float pitch = scale[Math.floorMod(step, scale.length)];
+        UiSounds.play(Sfx.NOTIFY, s.volume.getFloat() / 100f * 0.28f, pitch);
+    }
+
     /** An island notification or warning. */
     public static void notification() {
         Sounds s = instance;

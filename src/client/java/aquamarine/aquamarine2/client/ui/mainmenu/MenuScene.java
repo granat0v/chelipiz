@@ -1,36 +1,21 @@
 package aquamarine.aquamarine2.client.ui.mainmenu;
 
 import aquamarine.aquamarine2.client.fxutil.Resources;
-import aquamarine.aquamarine2.client.module.impl.MainMenu;
-import aquamarine.aquamarine2.client.render.AquaRenderer;
-import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.gl.GlStateBackup;
 import aquamarine.aquamarine2.client.render.gl.RenderTarget;
 import aquamarine.aquamarine2.client.render.gl.ShaderProgram;
 import aquamarine.aquamarine2.client.ui.Theme;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
-import com.mojang.blaze3d.textures.TextureFormat;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.texture.GlTexture;
-import org.lwjgl.system.MemoryStack;
-import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import java.nio.ByteBuffer;
-import java.nio.FloatBuffer;
 
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * The backdrop of the menus, drawn with plain OpenGL: an abstract play of light (at a reduced resolution), the
- * 3D hand holding the drawn phone (ray marched, our display on its glass), and the composite with the filmic grade.
- * The resolution never adapts: everything is cheap, and minimising the window cannot leave it degraded. Also draws
- * the loading splash (the backdrop with our logo and a progress line), which must work before the resource packs
- * are loaded: everything here comes straight from the mod jar.
+ * Existing OpenGL menu compositor. The soft room remains behind vanilla screens and loaders; only the title screen
+ * asks for the full-resolution flower path and its first-entry intro.
  */
 public final class MenuScene {
     private static final Logger LOGGER = LoggerFactory.getLogger("Aquamarine/Menu");
@@ -38,9 +23,6 @@ public final class MenuScene {
     private static final RenderTarget ROOM = new RenderTarget(false, false, GL_RGBA16F);
     private static final RenderTarget SCENE = new RenderTarget(false, false, GL_RGBA16F);
     private static final String VSH = "assets/aquamarine2/fx/fullscreen.vsh";
-    static final int SCREEN_W = 360;
-    static final int SCREEN_H = 640;
-    private static final int LOGO_N = 160;
 
     private static ShaderProgram room;
     private static ShaderProgram scene;
@@ -48,13 +30,8 @@ public final class MenuScene {
     private static int framebuffer;
     private static int vertexArray;
     private static int sampler;
-    private static int logoTexture;
     private static boolean broken;
     private static final long START = System.nanoTime();
-
-    private static GpuTexture screenTexture;
-    private static GpuTextureView screenView;
-    private static final Canvas SCREEN_CANVAS = new Canvas();
 
     private MenuScene() {
     }
@@ -63,32 +40,24 @@ public final class MenuScene {
         return broken;
     }
 
-    /** What to draw. */
+    /** Values shared by the garden, loading screen and room backdrop. */
     public static final class Frame {
         boolean scene;
-        MenuRig rig;
-        PhoneUi phone;
-        float power;
-        /** Pressed amount of the home button. */
-        float keyM;
-        float fade = 1f;
         float alpha = 1f;
-        float glow = 0.15f;
+        float glow = 0.22f;
+        float fade = 1f;
         float lightX;
-        float lightY = -0.2f;
+        float lightY = -0.12f;
         float driftX;
         float driftY;
-        boolean logo;
-        float logoX;
-        float logoY = 0.04f;
-        float logoSize = 0.16f;
-        float logoGrow = 1f;
-        float logoAlpha = 1f;
-        float progress;
-        float barAlpha;
+        float introActive;
+        float introTime;
+        float hoverFlower = -1f;
+        float pulseFlower = -1f;
+        float pulseAge = 10f;
     }
 
-    /** Draws the backdrop into the main framebuffer. */
+    /** Draws the room or the title-screen landscape into the main framebuffer. */
     public static void render(Frame f) {
         if (broken) {
             return;
@@ -103,15 +72,7 @@ public final class MenuScene {
         if (width <= 0 || height <= 0) {
             return;
         }
-        boolean withScene = f.scene && f.rig != null;
-        if (withScene) {
-            try {
-                paintScreen(f.phone);
-            } catch (Throwable t) {
-                LOGGER.error("Phone display failed", t);
-                withScene = false;
-            }
-        }
+
         STATE.save();
         try {
             GlStateBackup.neutral();
@@ -124,28 +85,23 @@ public final class MenuScene {
             glDepthMask(false);
             glColorMask(true, true, true, true);
 
-            // the room (soft by nature: a reduced resolution is enough)
             int rw = Math.max(64, (width * 2) / 3);
             int rh = Math.max(36, (height * 2) / 3);
             ROOM.ensureSize(rw, rh);
             ROOM.bindAsOutput();
             room.bind();
-            common(room, f, width, height, time);
+            common(room, f, rw, rh, time);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
-            // the hand and the phone: ray marched, only inside the bounds of the model
-            if (withScene) {
+            if (f.scene) {
                 SCENE.ensureSize(width, height);
                 SCENE.clear();
                 scene.bind();
                 common(scene, f, width, height, time);
                 sceneUniforms(f);
-                bind(0, ((GlTexture) screenTexture).getGlId(), sampler);
-                scene.setInt("uScreen", 0);
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
 
-            // composite
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color.getGlId(), 0);
             glViewport(0, 0, width, height);
@@ -157,33 +113,13 @@ public final class MenuScene {
             composite.bind();
             common(composite, f, width, height, time);
             bind(0, ROOM.texture());
-            bind(1, withScene ? SCENE.texture() : ROOM.texture());
-            bind(2, logoTexture);
+            bind(1, f.scene ? SCENE.texture() : ROOM.texture());
             composite.setInt("uRoom", 0);
             composite.setInt("uScene", 1);
-            composite.setInt("uLogo", 2);
-            composite.setFloat("uSceneOn", withScene ? 1f : 0f);
+            composite.setFloat("uSceneOn", f.scene ? 1f : 0f);
             composite.setFloat("uAlpha", f.alpha);
-            if (withScene) {
-                float[] h = f.rig.halo;
-                composite.setVec2("uHaloC", h[0], h[1]);
-                composite.setVec2("uHaloX", h[2], h[3]);
-                composite.setVec2("uHaloY", h[4], h[5]);
-                composite.setFloat("uHalo", f.power * f.fade);
-            } else {
-                composite.setFloat("uHalo", 0f);
-                composite.setVec2("uHaloX", 1f, 0f);
-                composite.setVec2("uHaloY", 0f, 1f);
-            }
-            composite.setFloat("uLogoOn", f.logo ? 1f : 0f);
-            composite.setVec2("uLogoPos", f.logoX, f.logoY);
-            composite.setFloat("uLogoSize", f.logoSize);
-            composite.setFloat("uLogoGrow", f.logoGrow);
-            composite.setFloat("uLogoAlpha", f.logoAlpha);
-            composite.setFloat("uProgress", f.progress);
-            composite.setFloat("uBarAlpha", f.barAlpha);
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            for (int i = 2; i >= 0; i--) {
+            for (int i = 1; i >= 0; i--) {
                 glActiveTexture(GL_TEXTURE0 + i);
                 glBindSampler(i, 0);
                 glBindTexture(GL_TEXTURE_2D, 0);
@@ -197,20 +133,20 @@ public final class MenuScene {
     }
 
     private static void bind(int unit, int texture) {
-        bind(unit, texture, sampler);
-    }
-
-    private static void bind(int unit, int texture, int withSampler) {
         glActiveTexture(GL_TEXTURE0 + unit);
         glBindTexture(GL_TEXTURE_2D, texture);
-        glBindSampler(unit, withSampler);
+        glBindSampler(unit, sampler);
     }
 
     private static void init() {
         String common = Resources.readString("assets/aquamarine2/fx/menu_common.glsl");
-        room = ShaderProgram.fromResources("aquamarine:menu_room", VSH, "assets/aquamarine2/fx/menu_room.fsh", common);
-        scene = ShaderProgram.fromResources("aquamarine:menu_scene", VSH, "assets/aquamarine2/fx/menu_scene.fsh", common);
-        composite = ShaderProgram.fromResources("aquamarine:menu_composite", VSH, "assets/aquamarine2/fx/menu_composite.fsh", common);
+        room = ShaderProgram.fromResources("aquamarine:menu_room", VSH,
+                "assets/aquamarine2/fx/menu_room.fsh", common);
+        scene = ShaderProgram.fromResources("aquamarine:menu_garden", VSH,
+                "assets/aquamarine2/fx/menu_scene.fsh", common);
+        composite = ShaderProgram.fromResources("aquamarine:menu_composite", VSH,
+                "assets/aquamarine2/fx/menu_composite.fsh", common);
+
         framebuffer = glGenFramebuffers();
         vertexArray = glGenVertexArrays();
         sampler = glGenSamplers();
@@ -218,96 +154,31 @@ public final class MenuScene {
         glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-        byte[] sdf = Resources.readBytes("assets/aquamarine2/menu/logo_sdf.bin");
-        logoTexture = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, logoTexture);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
-        int unpackBuffer = glGetInteger(GL_PIXEL_UNPACK_BUFFER_BINDING);
-        int alignment = glGetInteger(GL_UNPACK_ALIGNMENT);
-        int rowLength = glGetInteger(GL_UNPACK_ROW_LENGTH);
-        int skipRows = glGetInteger(GL_UNPACK_SKIP_ROWS);
-        int skipPixels = glGetInteger(GL_UNPACK_SKIP_PIXELS);
-        glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-        glPixelStorei(GL_UNPACK_SKIP_ROWS, 0);
-        glPixelStorei(GL_UNPACK_SKIP_PIXELS, 0);
-        ByteBuffer data = MemoryUtil.memAlloc(LOGO_N * LOGO_N);
-        try {
-            data.put(sdf, 0, Math.min(sdf.length, LOGO_N * LOGO_N));
-            while (data.hasRemaining()) {
-                data.put((byte) 255);
-            }
-            data.flip();
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, LOGO_N, LOGO_N, 0, GL_RED, GL_UNSIGNED_BYTE, data);
-        } finally {
-            MemoryUtil.memFree(data);
-            glPixelStorei(GL_UNPACK_ALIGNMENT, alignment);
-            glPixelStorei(GL_UNPACK_ROW_LENGTH, rowLength);
-            glPixelStorei(GL_UNPACK_SKIP_ROWS, skipRows);
-            glPixelStorei(GL_UNPACK_SKIP_PIXELS, skipPixels);
-            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, unpackBuffer);
-            glBindTexture(GL_TEXTURE_2D, 0);
-        }
     }
 
-    private static void common(ShaderProgram p, Frame f, int width, int height, float time) {
-        p.setVec2("uRes", width, height);
-        p.setFloat("uTime", time);
+    private static void common(ShaderProgram program, Frame f, int width, int height, float time) {
+        program.setVec2("uRes", width, height);
+        program.setFloat("uTime", time);
         int a = Theme.accent;
         int b = Theme.ACCENT_2;
-        p.setVec3("uAccent", ((a >> 16) & 0xFF) / 255f, ((a >> 8) & 0xFF) / 255f, (a & 0xFF) / 255f);
-        p.setVec3("uAccent2", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f, (b & 0xFF) / 255f);
-        p.setVec2("uLight", f.lightX, f.lightY);
-        p.setFloat("uGlow", f.glow);
-        p.setFloat("uFade", f.fade);
-        p.setVec2("uDrift", f.driftX, f.driftY);
-        MainMenu module = MainMenu.get();
-        p.setFloat("uSmoke", module == null ? 1f : module.smoke.getFloat() / 100f);
-        p.setFloat("uShafts", module == null ? 1f : module.shafts.getFloat() / 100f);
+        program.setVec3("uAccent", ((a >> 16) & 0xFF) / 255f, ((a >> 8) & 0xFF) / 255f,
+                (a & 0xFF) / 255f);
+        program.setVec3("uAccent2", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f,
+                (b & 0xFF) / 255f);
+        program.setVec2("uLight", f.lightX, f.lightY);
+        program.setFloat("uGlow", f.glow);
+        program.setFloat("uFade", f.fade);
+        program.setVec2("uDrift", f.driftX, f.driftY);
+        // Retain the room shader's original character without the old, now-removed haze sliders.
+        program.setFloat("uSmoke", 1f);
+        program.setFloat("uShafts", 1f);
     }
 
     private static void sceneUniforms(Frame f) {
-        MenuRig r = f.rig;
-        scene.setVec2("uRigPos", r.ndcX(), r.ndcY());
-        scene.setFloat("uRigScale", r.ndcScale());
-        scene.setFloat("uRigRot", r.roll);
-        scene.setVec2("uTilt", r.yaw, r.pitch);
-        scene.setFloat("uCamD", r.cameraDistance());
-        scene.setFloat("uPower", f.power);
-        scene.setVec3("uKeys", 0f, f.keyM, 0f);
-        int tint = f.phone != null ? f.phone.tint() : 0xFFFFFFFF;
-        scene.setVec3("uScreenTint", lin((tint >> 16) & 0xFF), lin((tint >> 8) & 0xFF), lin(tint & 0xFF));
-    }
-
-    private static float lin(int c) {
-        return (float) Math.pow(c / 255.0, 2.2);
-    }
-
-    // ------------------------------------------------------------------ the phone display
-
-    private static void paintScreen(PhoneUi phone) {
-        if (screenTexture == null || screenTexture.isClosed()) {
-            screenTexture = RenderSystem.getDevice().createTexture(() -> "Aquamarine phone display",
-                    GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_COPY_DST,
-                    TextureFormat.RGBA8, SCREEN_W, SCREEN_H, 1, 1);
-            screenView = RenderSystem.getDevice().createTextureView(screenTexture);
-        }
-        RenderSystem.getDevice().createCommandEncoder().clearColorTexture(screenTexture, 0xFF000000);
-        if (phone == null) {
-            return;
-        }
-        float k = SCREEN_W / PhoneUi.W;
-        SCREEN_CANVAS.begin(SCREEN_W, SCREEN_H);
-        SCREEN_CANVAS.pushTransform(0f, 0f, k);
-        phone.paint(SCREEN_CANVAS);
-        SCREEN_CANVAS.popTransform();
-        AquaRenderer.flushOffscreen(SCREEN_CANVAS, screenView, SCREEN_W, SCREEN_H, k);
+        scene.setFloat("uIntroActive", f.introActive);
+        scene.setFloat("uIntroTime", f.introTime);
+        scene.setFloat("uHoverFlower", f.hoverFlower);
+        scene.setFloat("uPulseFlower", f.pulseFlower);
+        scene.setFloat("uPulseAge", f.pulseAge);
     }
 }

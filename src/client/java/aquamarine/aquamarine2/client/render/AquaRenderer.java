@@ -132,7 +132,7 @@ public final class AquaRenderer {
         boolean over = HudManager.hasOver(client);
         boolean loader = aquamarine.aquamarine2.client.ui.mainmenu.Loader.pending();
         if (layer == null && !overlay && !over && !loader) {
-            aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplash();
+            renderSplashFrame(client);
             return;
         }
 
@@ -175,7 +175,26 @@ public final class AquaRenderer {
         }
         CANVAS.popTransform();
         flush(client, fbWidth, fbHeight);
+        renderSplashFrame(client);
+    }
+
+    private static void renderSplashFrame(MinecraftClient client) {
         aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplash();
+        if (!aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.splashUiVisible()) {
+            return;
+        }
+        Window window = client.getWindow();
+        int fbWidth = window.getFramebufferWidth();
+        int fbHeight = window.getFramebufferHeight();
+        if (fbWidth <= 0 || fbHeight <= 0) {
+            return;
+        }
+        uiScale = computeScale(fbWidth, fbHeight);
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplashUi(CANVAS);
+        CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
     }
 
     private static void flush(MinecraftClient client, int fbWidth, int fbHeight) {
@@ -197,8 +216,8 @@ public final class AquaRenderer {
 
 
     /**
-     * Draws {@code canvas} into an offscreen texture of {@code width} x {@code height} (the phone display of the main
-     * menu). No backdrop blur there: the canvas must not use glass or backdrop surfaces.
+     * Draws {@code canvas} into an offscreen texture of {@code width} x {@code height}. No backdrop blur there: the
+     * canvas must not use glass or backdrop surfaces.
      */
     public static void flushOffscreen(Canvas canvas, GpuTextureView target, int width, int height, float scale) {
         if (canvas.isEmpty()) {

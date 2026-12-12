@@ -38,26 +38,23 @@ public final class BetterMinecraft extends Module {
             .visibleWhen(() -> smoothMotion.get())
             .describe("How far behind the player the camera lags while it catches up"));
     private final BoolSetting xrayF5 = add(new BoolSetting("See through in F5", false)
-            .describe("Blocks between the camera and the player turn faint in third-person view"));
-    private final NumberSetting xrayDistance = add(new NumberSetting("X-ray range", 12, 2, 40, 1).suffix("блоков")
-            .visibleWhen(() -> xrayF5.get())
-            .describe("How far away blocks are still drawn faintly"));
+            .describe("World layers become faint in third-person view so they obstruct the camera less"));
     private final BoolSetting smoothScreens = add(new BoolSetting("Smooth screens", true)
             .describe("Menus and screens glide in and out on a short ease instead of popping"));
 
     private final BoolSetting saturation = add(new BoolSetting("Saturation", false)
             .describe("Push the colour of the whole frame a little, without washing the bright parts out"));
-    private final NumberSetting saturationAmount = add(new NumberSetting("Saturation", 120, 100, 200, 5).suffix("%")
+    private final NumberSetting saturationAmount = add(new NumberSetting("Saturation strength", 120, 100, 200, 5).suffix("%")
             .visibleWhen(() -> saturation.get())
             .describe("100% is unchanged, more is punchier, less is muted"));
     private final BoolSetting contrast = add(new BoolSetting("Contrast", false)
             .describe("Pull the darks and the brights further apart around the mid-grey"));
-    private final NumberSetting contrastAmount = add(new NumberSetting("Contrast", 115, 100, 180, 5).suffix("%")
+    private final NumberSetting contrastAmount = add(new NumberSetting("Contrast strength", 115, 100, 180, 5).suffix("%")
             .visibleWhen(() -> contrast.get())
             .describe("100% is unchanged"));
     private final BoolSetting sharpen = add(new BoolSetting("Sharpen", false)
             .describe("A light unsharp mask over the frame to make edges read clearly"));
-    private final NumberSetting sharpenAmount = add(new NumberSetting("Sharpen", 35, 0, 100, 5).suffix("%")
+    private final NumberSetting sharpenAmount = add(new NumberSetting("Sharpen strength", 35, 0, 100, 5).suffix("%")
             .visibleWhen(() -> sharpen.get())
             .describe("How strong the edge boost is"));
 
@@ -127,10 +124,6 @@ public final class BetterMinecraft extends Module {
 
     public boolean xrayInF5() {
         return xrayF5.get() && mc.world != null && !mc.options.getPerspective().isFirstPerson();
-    }
-
-    public float xrayRange() {
-        return xrayDistance.getFloat();
     }
 
     public boolean smoothScreens() {

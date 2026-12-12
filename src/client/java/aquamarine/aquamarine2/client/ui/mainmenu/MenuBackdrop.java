@@ -1,52 +1,41 @@
 package aquamarine.aquamarine2.client.ui.mainmenu;
 
 import aquamarine.aquamarine2.client.module.impl.MainMenu;
+import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 import aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 
 /**
- * Decides what the menu backdrop draws each frame: the full scene under our main menu (and under the ClickGui opened
- * from it), the room under every other menu that would draw the panorama, and the loading splash over everything
- * while resources load.
+ * Routes the existing menu renderer: the flower garden beneath the title screen, the dark room beneath other
+ * vanilla menus and the flower loading mark above resource-loading screens.
  */
 public final class MenuBackdrop {
     private static boolean roomRequested;
 
-    // splash of this frame
     private static boolean splashRequested;
+    private static boolean splashVisible;
     private static float splashProgress;
     private static float splashExit = -1f;
     private static float splashAlpha = 1f;
     private static float splashAge;
     private static long splashNanos;
     private static float splashShown;
-    private static boolean splashStartup;
-    /** The startup splash showed the hand rising; the main menu's intro picks it up from there. */
-    private static boolean handIntro;
-    private static final MenuRig SPLASH_RIG = new MenuRig();
-
-    /** True once after the startup splash showed the hand: the main menu then skips its own rise. */
-    static boolean consumeHandIntro() {
-        boolean was = handIntro;
-        handIntro = false;
-        return was;
-    }
 
     private MenuBackdrop() {
     }
 
-    /** The panorama of a vanilla menu is about to be drawn; true when we draw the room instead. */
+    /** The panorama of a vanilla menu is about to be drawn; true when our existing room replaces it. */
     public static boolean replacePanorama() {
-        if (!MainMenu.backgroundsOn() || MenuScene.broken()) {
+        if (!MainMenu.skinOn() || MenuScene.broken()) {
             return false;
         }
         roomRequested = true;
         return true;
     }
 
-    /** A vanilla menu asked for the room this frame. */
+    /** A vanilla screen requested the room for this frame, so its blur must not cover our backdrop. */
     public static boolean roomThisFrame() {
         return roomRequested;
     }
@@ -64,49 +53,51 @@ public final class MenuBackdrop {
             menu.renderScene(true);
             return;
         }
-        if (screen instanceof ClickGuiScreen gui) {
-            if (gui.parent() instanceof MainMenuScreen menu) {
-                menu.renderScene(false);
-                return;
-            }
-            room = MainMenu.backgroundsOn();
+        if (screen instanceof ClickGuiScreen gui && gui.parent() instanceof MainMenuScreen menu) {
+            menu.renderScene(false);
+            return;
+        }
+        if (screen instanceof ClickGuiScreen && MainMenu.skinOn()) {
+            room = true;
         }
         if (room) {
-            MenuScene.Frame f = new MenuScene.Frame();
-            f.glow = 0.28f;
-            f.lightY = 0.0f;
-            MenuScene.render(f);
+            MenuScene.Frame frame = new MenuScene.Frame();
+            frame.glow = 0.28f;
+            frame.lightY = 0f;
+            MenuScene.render(frame);
         }
     }
 
-    // ------------------------------------------------------------------ splash
+    // ------------------------------------------------------------------ resource loading splash
 
     /**
-     * The resource loading overlay asks for its frame.
+     * Called by the resource-loading overlay.
      *
      * @param progress 0..1
-     * @param fadeIn   0..1 the overlay appearing over the game (reloads), 1 at startup
-     * @param exit     -1 while loading, then 0..1 of the way out
+     * @param fadeIn   0..1 for reload overlays, 1 at startup
+     * @param exit     -1 while loading, then 0..1 during fade-out
+     * @param startup  retained for the existing mixin call; the flower loader is shared in both cases
      */
     public static void requestSplash(float progress, float fadeIn, float exit, boolean startup) {
         splashRequested = true;
-        splashStartup = startup;
         splashProgress = progress;
         splashExit = exit;
         float out = exit < 0f ? 0f : Easing.inOutCubic(Easing.clamp01((exit - 0.35f) / 0.65f));
         splashAlpha = Easing.clamp01(fadeIn) * (1f - out);
     }
 
-    /** The splash hides everything under it this frame. */
+    /** True while the full-opacity splash hides the screen beneath it. */
     public static boolean splashCovers() {
         return splashRequested && splashAlpha >= 0.999f;
     }
 
-    /** At the very end of the frame: the splash, if the overlay asked for it. */
+    /** Draws the existing dark room, then the UI overlay is painted through the same Canvas as the rest of the client. */
     public static void renderSplash() {
+        splashVisible = false;
         if (!splashRequested) {
             splashAge = 0f;
             splashNanos = 0L;
+            splashShown = 0f;
             return;
         }
         splashRequested = false;
@@ -119,68 +110,27 @@ public final class MenuBackdrop {
         if (splashAge <= dt) {
             splashShown = splashProgress;
         }
-        float e = splashExit < 0f ? 0f : Easing.clamp01(splashExit);
-        aquamarine.aquamarine2.client.module.impl.MainMenu menu = aquamarine.aquamarine2.client.module.impl.MainMenu.get();
-        if (splashStartup && (menu == null || menu.hand.isEnabled() && menu.menu.isEnabled())) {
-            handSplash(e);
-            return;
+
+        float exit = splashExit < 0f ? 0f : Easing.clamp01(splashExit);
+        MenuScene.Frame frame = new MenuScene.Frame();
+        frame.alpha = splashAlpha;
+        frame.glow = 0.3f;
+        frame.lightY = 0.04f;
+        frame.fade = Easing.clamp01(splashAge / 0.5f) * 0.6f + 0.4f;
+        MenuScene.render(frame);
+        splashVisible = splashAlpha > 0.001f;
+        if (splashExit >= 0f && exit >= 1f) {
+            splashVisible = false;
         }
-        MenuScene.Frame f = new MenuScene.Frame();
-        f.alpha = splashAlpha;
-        f.glow = 0.3f + 0.25f * Easing.clamp01(splashAge / 1.2f);
-        f.lightY = 0.04f;
-        f.fade = Easing.clamp01(splashAge / 0.5f) * 0.6f + 0.4f;
-        f.logo = true;
-        f.logoGrow = Easing.outCubic(Easing.clamp01((splashAge - 0.1f) / 0.9f));
-        f.logoAlpha = (1f - Easing.inOutCubic(Easing.clamp01(e * 1.6f))) * Easing.clamp01(splashAge / 0.3f);
-        f.logoSize = 0.15f * (1f + 0.06f * Easing.outCubic(e));
-        f.progress = splashExit >= 0f ? 1f : splashShown;
-        f.barAlpha = (1f - Easing.clamp01(e * 2.5f)) * Easing.clamp01((splashAge - 0.3f) / 0.4f);
-        MenuScene.render(f);
     }
 
-    /**
-     * The game is starting: nothing but the hand. It rises out of the dark holding the phone (switched off) the
-     * same way the main menu's intro does, then rests and breathes while the game loads. As loading ends the
-     * breathing settles into the exact pose the main menu continues from, so the hand never jumps.
-     */
-    private static void handSplash(float exit) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        float sw = mc.getWindow().getFramebufferWidth();
-        float sh = Math.max(1f, mc.getWindow().getFramebufferHeight());
-        float aspect = sw / sh;
-        float t = splashAge;
-        float rise = Easing.outCubic(Easing.clamp01((t - 0.15f) / 1.9f));
-        MenuRig rig = SPLASH_RIG;
-        rig.scale = 2.55f;
-        rig.x = 0.4f;
-        rig.y = -13f + (13f - 0.25f) * rise;
-        rig.roll = -0.22f + 0.25f * rise;
-        rig.pitch = -0.62f + 0.67f * rise;
-        rig.yaw = -0.45f + 0.45f * rise;
-        // resting while the game loads, calming down to the hand-over pose once loading is done
-        float calm = 1f - Easing.inOutCubic(Easing.clamp01(exit / 0.3f));
-        float idle = Easing.clamp01((t - 1.6f) / 1.4f) * calm;
-        rig.y += idle * 0.07f * (float) Math.sin(t * 1.05f);
-        rig.roll += idle * 0.012f * (float) Math.sin(t * 0.77f + 1.3f);
-        rig.yaw += idle * 0.05f * (float) Math.sin(t * 0.61f);
-        rig.pitch += idle * 0.03f * (float) Math.sin(t * 0.83f + 0.4f);
-        rig.update();
-        if (rise > 0.99f) {
-            handIntro = true;
+    public static boolean splashUiVisible() {
+        return splashVisible;
+    }
+
+    public static void renderSplashUi(Canvas canvas) {
+        if (splashVisible) {
+            Loader.renderSplash(canvas, splashShown, splashAlpha, splashAge);
         }
-        MenuScene.Frame f = new MenuScene.Frame();
-        f.alpha = splashAlpha;
-        f.scene = true;
-        f.rig = rig;
-        f.phone = null;
-        f.power = 0f;
-        f.glow = 0.16f;
-        f.lightX = rig.x / (5f * aspect) * 0.45f;
-        f.lightY = -0.12f;
-        f.fade = Easing.clamp01(t / 0.6f);
-        f.logo = false;
-        f.barAlpha = 0f;
-        MenuScene.render(f);
     }
 }
