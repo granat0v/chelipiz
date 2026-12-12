@@ -7,7 +7,7 @@ import aquamarine.aquamarine2.client.render.Canvas;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 
-/** Routes the title, vanilla-menu and loading backdrops to the night-garden artwork. */
+/** Routes the title, vanilla-menu and loading backdrops to the generated aurora and crystal meshes. */
 public final class MenuBackdrop {
     private static boolean rendererReady;
     private static boolean roomRequested;

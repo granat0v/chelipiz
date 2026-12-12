@@ -357,6 +357,8 @@ void main() {
         vec4 t = texture(ArtSampler, uv);
         rgb = t.rgb * vColor.rgb;
         alpha *= t.a * coverage(sdRoundBox(p, vShape.xy, vRadius));
+    } else if (kind == 23) {
+        // Flat-colored triangle from a projected 3D mesh; hardware triangle coverage defines the silhouette.
     } else if (kind == 14) {
         // the vanilla vignette (misc/vignette.png, fitted within 4%): black with a radial falloff, so a
         // plain alpha blend gives the same darkening as the multiplicative original

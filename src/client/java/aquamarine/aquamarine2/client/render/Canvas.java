@@ -48,6 +48,8 @@ public final class Canvas {
     public static final int KIND_ARC = 19;
     public static final int KIND_WALLPAPER = 20;
     public static final int KIND_IMAGE = 22;
+    /** Constant-color screen-space triangle emitted by the menu's projected 3D mesh renderer. */
+    public static final int KIND_MESH = 23;
 
     private static final int STRIDE = 104;
     /** Every flush writes a buffer of its own (see {@link aquamarine.aquamarine2.client.render.gl.BufferRing}). */
@@ -492,6 +494,41 @@ public final class Canvas {
     /** Right triangle filling the bottom-right half of the box, with rounded corners. */
     public void triangle(float x, float y, float w, float h, float radius, int argb) {
         shape(Shape.rect(x, y, w, h, radius), KIND_TRIANGLE, argb, 0f, 0f, 0f, 0f, true);
+    }
+
+    /**
+     * Appends one flat-shaded screen-space mesh triangle. The renderer uses this for projected 3D menu meshes;
+     * clipping is still applied by the UI shader, and the color inherits the current Canvas alpha.
+     */
+    public void meshTriangle(float x0, float y0, float x1, float y1, float x2, float y2, int argb) {
+        float ax = tx + s * x0;
+        float ay = ty + s * y0;
+        float bx = tx + s * x1;
+        float by = ty + s * y1;
+        float cx = tx + s * x2;
+        float cy = ty + s * y2;
+        float left = Math.min(ax, Math.min(bx, cx));
+        float top = Math.min(ay, Math.min(by, cy));
+        float right = Math.max(ax, Math.max(bx, cx));
+        float bottom = Math.max(ay, Math.max(by, cy));
+        if (right < clipX0 || left > clipX1 || bottom < clipY0 || top > clipY1) {
+            return;
+        }
+
+        color = multiplyAlpha(argb, alpha);
+        sh0 = sh1 = sh3 = 0f;
+        sh2 = KIND_MESH;
+        ra0 = ra1 = ra2 = ra3 = 0f;
+        me0 = me1 = me2 = me3 = 0f;
+        ex0 = ex1 = ex2 = ex3 = 0f;
+        ensureCapacity();
+        long p = base + (long) quads * 4 * STRIDE;
+        vertex(p, ax, ay, 0f, 0f);
+        vertex(p + STRIDE, bx, by, 0f, 0f);
+        vertex(p + STRIDE * 2L, cx, cy, 0f, 0f);
+        // QUADS indices two triangles; duplicate the third vertex to make the second triangle degenerate.
+        vertex(p + STRIDE * 3L, cx, cy, 0f, 0f);
+        quads++;
     }
 
     private void shape(Shape sh, int kind, int argb, float param, float margin, float e2, float e3, boolean applyAlpha) {

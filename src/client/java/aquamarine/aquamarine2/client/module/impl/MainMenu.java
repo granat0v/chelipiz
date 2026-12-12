@@ -6,16 +6,16 @@ import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 
 /**
- * The Aquamarine main menu, the loading screens and the backdrop of the vanilla menus. Settings only: lives on the
- * Settings page of the ClickGui.
+ * The procedural 3D Aquamarine title menu, loading screens and generated backgrounds of vanilla menus. Settings only:
+ * lives on the Settings page of the ClickGui.
  */
 public final class MainMenu extends Module {
     public final BoolSetting menu = add(new BoolSetting("Custom main menu", true)
-            .describe("Aquamarine night garden instead of the vanilla title screen"));
+            .describe("Procedural 3D crystal-garden title screen with centered beveled controls"));
     public final BoolSetting loaders = add(new BoolSetting("Loading screens", true)
-            .describe("The handwritten flower loading screen for resource reloads, worlds and servers"));
+            .describe("Procedural 3D crystal loading screen for resources, worlds and servers"));
     public final BoolSetting backgrounds = add(new BoolSetting("Menu backgrounds", true)
-            .describe("Use the night-garden artwork behind vanilla title menus"));
+            .describe("Generated aurora and 3D crystal flora behind vanilla title menus"));
     public final BoolSetting skin = add(new BoolSetting("Custom menus", true)
             .describe("Aquamarine buttons, sliders, fields, lists and type in vanilla menus and their subpages"));
     public final BoolSetting fullIntro = add(new BoolSetting("Intro every time", false)

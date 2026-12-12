@@ -38,7 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** The Aquamarine title screen: a small, quiet navigation over the night garden and the account manager. */
+/** The Aquamarine title screen: centered 3D crystal controls over a generated aurora, with account management. */
 public final class MainMenuScreen extends Screen implements UiLayer {
     static final int INK = 0xFFF2F4F8;
     static final int INK_DIM = 0xB8DCE5F4;
@@ -47,17 +47,15 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
     private static final float INTRO_END = 6.55f;
     private static final float MENU_REVEAL_AT = 5.55f;
-    private static final float ITEM_H = 34f;
-    private static final float LABEL_SIZE = 13f;
+    private static final float LABEL_SIZE = 13.5f;
     private static final float ROW_H = 38f;
     private static final int ACCOUNT_ROWS = 5;
     private static final float ACCOUNT_W = 300f;
 
     private static final float[][] FLOWERS = {
-            {0.055f, 0.75f, 0.76f}, {0.125f, 0.9f, 1.08f}, {0.205f, 0.67f, 0.61f},
-            {0.285f, 0.85f, 0.79f}, {0.36f, 0.72f, 0.55f}, {0.64f, 0.82f, 0.58f},
-            {0.73f, 0.67f, 0.67f}, {0.815f, 0.91f, 0.96f}, {0.895f, 0.73f, 0.72f},
-            {0.955f, 0.88f, 0.88f}, {0.91f, 0.56f, 0.44f}
+            {0.045f, 0.72f, 0.62f}, {0.12f, 0.91f, 0.86f}, {0.22f, 0.66f, 0.56f},
+            {0.285f, 0.88f, 0.72f}, {0.715f, 0.88f, 0.72f}, {0.78f, 0.66f, 0.56f},
+            {0.88f, 0.91f, 0.82f}, {0.955f, 0.73f, 0.62f}
     };
 
     private final boolean fullIntro;
@@ -83,11 +81,16 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     private float navY;
     private float navW;
     private float navH;
+    private float navItemH;
+    private float navGap;
     private float chipX;
     private float chipY;
     private float chipW;
+    private float chipH;
     private float creditsX;
+    private float creditsY;
     private float creditsW;
+    private float creditsH;
     private final Anim[] itemHover = new Anim[8];
     private final Anim accountOpen = new Anim(0f, 8f);
     private final Anim accountCloseHover = new Anim(0f, 14f);
@@ -238,26 +241,44 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         screenH = h;
 
         boolean intro = fullIntro && age < INTRO_END;
-        float garden;
         if (intro) {
-            garden = MenuArt.drawIntro(c, w, h, age);
+            MenuArt.drawIntro(c, w, h, age);
         } else {
             MenuArt.drawGarden(c, w, h, age, 1f);
-            garden = 1f;
         }
 
-        float growth = intro ? Easing.clamp01((age - 4.35f) / 1.15f) : 1f;
-        drawFlowers(c, w, h, mx, my, dt, growth, interactive && !intro);
+        float growth = intro ? Easing.outCubic(Easing.clamp01((age - 4.25f) / 1.25f)) : 1f;
+        Menu3D.Scene models = Menu3D.begin(w, h, age);
+        drawFlowers(models, w, h, mx, my, dt, growth, interactive && !intro);
+        float unit = Math.min(w / 960f, h / 540f);
+        if (intro) {
+            float travel = Easing.clamp01((age - 0.35f) / 4.25f);
+            float heroX = w * (1.08f - 1.16f * travel);
+            float heroY = h * (0.8f - 0.36f * travel) - (float) Math.sin(Math.PI * travel) * h * 0.16f;
+            float heroSize = (18f + 20f * Easing.outCubic(travel)) * unit;
+            float introAlpha = Easing.clamp01((age - 0.2f) / 0.35f) * (1f - Easing.clamp01((age - 5.15f) / 0.9f));
+            models.addFlower(heroX, heroY, 24f, heroSize, age * 0.45f, 0f, introAlpha, false);
+            if (introAlpha > 0.01f) {
+                models.addOrbit(heroX, heroY, 20f, heroSize * 1.28f, 1.1f, age * 0.35f,
+                        0.35f, 0.2f, Colors.alpha(0xFF83EDE0, introAlpha * 0.75f));
+            }
+        } else {
+            float bob = (float) Math.sin(age * 1.05f) * 3f * unit;
+            float heroSize = 36f * unit;
+            models.addOrbit(w * 0.5f, h * 0.333f + bob, -4f, heroSize * 1.55f, 1.1f,
+                    age * 0.18f, 0.34f, 0.11f, 0xA95CDACC);
+            models.addFlower(w * 0.5f, h * 0.333f + bob, 15f, heroSize,
+                    age * 0.32f, hoveredFlower >= 0 ? 0.08f : 0f, 1f, false);
+        }
+        models.draw(c);
         updateAndDrawNotes(c, dt);
 
-        float title = intro ? Easing.outCubic(Easing.clamp01((age - 5.05f) / 1.1f)) : 1f;
-        if (!intro && fullIntro && age < INTRO_END) {
-            title = Easing.outCubic(Easing.clamp01((age - 5.05f) / 1.1f));
-        }
+        float title = intro ? Easing.outCubic(Easing.clamp01((age - 5.0f) / 1.2f)) : 1f;
         MenuArt.drawTitle(c, w, h, age, title);
     }
 
-    private void drawFlowers(Canvas c, float w, float h, float mx, float my, float dt, float growth, boolean interactive) {
+    private void drawFlowers(Menu3D.Scene models, float w, float h, float mx, float my,
+                             float dt, float growth, boolean interactive) {
         hoveredFlower = -1;
         float unit = Math.min(w / 960f, h / 540f);
         int hit = -1;
@@ -284,15 +305,15 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             if (growth <= 0.001f) {
                 continue;
             }
-            c.pushAlpha(growth * (0.7f + 0.3f * f[2]));
-            c.pushScale(x, y, growth);
-            MenuArt.drawFlower(c, x, y, size, age + i * 0.73f, hover, flowerPulse[i], 1f);
-            c.popTransform();
-            c.popAlpha();
+            float bloom = size * growth;
+            float opacity = growth * (0.6f + 0.34f * f[2]);
+            models.addFlower(x, y, -20f + i * 2.1f, bloom, age + i * 0.73f,
+                    hover + flowerPulse[i] * 0.14f, opacity, true);
         }
     }
 
     private void updateAndDrawNotes(Canvas c, float dt) {
+        Menu3D.Scene sparks = Menu3D.begin(screenW, screenH, age);
         for (Note note : notes) {
             if (note == null) {
                 continue;
@@ -307,42 +328,14 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             note.phase += dt * 2.8f;
             float t = note.age / note.life;
             float fade = Math.min(1f, note.age * 7f) * (1f - Easing.clamp01((t - 0.62f) / 0.38f));
-            c.pushAlpha(fade);
-            drawMusicNote(c, note);
-            c.popAlpha();
+            float sway = (float) Math.sin(note.phase) * note.size * 0.08f;
+            float lean = (note.kind - 1.5f) * 0.18f;
+            sparks.addGem(note.x + sway, note.y, 5f + note.kind * 1.5f,
+                    note.size * 0.58f, note.size * (1.05f + note.kind * 0.12f), note.size * 0.48f,
+                    note.phase * 0.16f, 0.12f + lean, note.phase * 0.1f,
+                    Colors.alpha(note.color, fade));
         }
-    }
-
-    private static void drawMusicNote(Canvas c, Note note) {
-        float s = note.size;
-        float x = note.x + (float) Math.sin(note.phase) * s * 0.08f;
-        float y = note.y;
-        int col = note.color;
-        if (note.kind == 3) {
-            float x1 = x - s * 0.34f;
-            float x2 = x + s * 0.34f;
-            float y1 = y + s * 0.11f;
-            float y2 = y;
-            c.circle(x1, y1, s * 0.23f, col);
-            c.circle(x2, y2, s * 0.23f, col);
-            c.line(x1 + s * 0.18f, y1, x1 + s * 0.18f, y - s * 1.15f, s * 0.105f, col);
-            c.line(x2 + s * 0.18f, y2, x2 + s * 0.18f, y - s * 1.15f, s * 0.105f, col);
-            c.line(x1 + s * 0.18f, y - s * 1.15f, x2 + s * 0.18f, y - s * 0.94f, s * 0.15f, col);
-            return;
-        }
-        c.circle(x, y, s * 0.27f, col);
-        float stemX = x + s * 0.2f;
-        float top = y - s * 1.25f;
-        c.line(stemX, y - s * 0.04f, stemX, top, s * 0.11f, col);
-        if (note.kind >= 1) {
-            float flag = note.kind == 2 ? 1.1f : 0.78f;
-            c.line(stemX, top, stemX + s * 0.48f, top + s * flag * 0.28f, s * 0.12f, col);
-            c.line(stemX + s * 0.48f, top + s * flag * 0.28f,
-                    stemX + s * 0.12f, top + s * flag * 0.63f, s * 0.1f, col);
-            if (note.kind == 2) {
-                c.line(stemX, top + s * 0.23f, stemX + s * 0.42f, top + s * 0.46f, s * 0.1f, col);
-            }
-        }
+        sparks.draw(c);
     }
 
     private void emitNotes(int flower, float x, float y) {
@@ -413,58 +406,66 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
     private void drawNavigation(Canvas c, float dt, boolean live) {
         float reveal = uiReveal();
-        navX = Math.max(34f, screenW * 0.072f);
-        navW = 218f;
-        float total = items.size() * ITEM_H;
-        navY = Math.max(104f, Math.min(screenH - total - 102f, screenH * 0.47f));
-        navH = total + 27f;
-        Shape panel = Shape.rect(navX - 14f, navY - 20f, navW, navH, 18f);
-        c.fill(panel, 0x2A050B17);
-        c.stroke(panel, 1f, 0x16E1ECFA);
-        c.gradientV(Shape.rect(navX - 12f, navY - 19f, navW - 4f, navH * 0.46f, 18f), 0x120E1A2C, 0x000E1A2C);
+        float unit = Math.max(0.55f, Math.min(1.2f, Math.min(screenW / 960f, screenH / 540f)));
+        float labelSize = LABEL_SIZE * unit;
+        navItemH = Math.max(30f, 44f * unit);
+        navGap = Math.max(4f, 7f * unit);
+        float labelWidth = 0f;
+        for (Item item : items) {
+            labelWidth = Math.max(labelWidth, Fonts.TEXT_BOLD.width(item.label, labelSize));
+        }
+        navW = Math.min(screenW - 24f * unit, Math.max(270f * unit, labelWidth + 82f * unit));
+        navH = items.isEmpty() ? 0f : items.size() * navItemH + (items.size() - 1) * navGap;
+        navX = (screenW - navW) * 0.5f;
+        float navTargetY = screenH * 0.64f - navH * 0.5f;
+        float navMaxY = Math.max(8f, screenH - navH - 70f * Math.max(0.74f, unit));
+        navY = Math.max(8f, Math.min(navMaxY, Math.max(150f * unit, navTargetY)));
 
         int over = -1;
         for (int i = 0; i < items.size(); i++) {
             Item item = items.get(i);
-            item.y = navY + i * ITEM_H + ITEM_H * 0.5f;
-            item.width = Math.max(160f, 28f + Fonts.TEXT_BOLD.width(item.label, LABEL_SIZE) + 38f);
-            boolean inside = mouseX >= navX - 9f && mouseX <= navX + navW - 20f
-                    && Math.abs(mouseY - item.y) <= ITEM_H * 0.5f;
-            if (live && inside) {
+            item.y = navY + i * (navItemH + navGap) + navItemH * 0.5f;
+            item.width = navW;
+            boolean insideButton = mouseX >= navX - 3f && mouseX <= navX + navW + 3f
+                    && Math.abs(mouseY - item.y) <= navItemH * 0.5f + 3f;
+            if (live && insideButton) {
                 over = i;
             }
         }
         hoveredItem = over;
         int lit = over >= 0 ? over : focused;
+        Menu3D.Scene models = Menu3D.begin(screenW, screenH, age);
+        float cx = screenW * 0.5f;
         for (int i = 0; i < items.size(); i++) {
             Item item = items.get(i);
-            float in = Easing.outCubic(Easing.clamp01((reveal - 0.12f * i) / 0.72f));
+            float in = Easing.outCubic(Easing.clamp01((reveal - 0.1f * i) / 0.72f));
+            float hv = itemHover[i].update(dt, i == lit ? 1f : 0f);
+            boolean disabled = item.disabled != null;
+            if (in > 0.001f) {
+                float tiltX = over == i ? Math.max(-1f, Math.min(1f, (mouseX - cx) / Math.max(1f, navW * 0.5f))) : 0f;
+                float tiltY = over == i ? Math.max(-1f, Math.min(1f, (mouseY - item.y) / Math.max(1f, navItemH * 0.5f))) : 0f;
+                models.addButton(cx, item.y + (1f - in) * 11f, 5f, navW, navItemH,
+                        hv, item.icon, disabled, tiltX, tiltY, in);
+            }
+        }
+        models.draw(c);
+
+        for (int i = 0; i < items.size(); i++) {
+            Item item = items.get(i);
+            float in = Easing.outCubic(Easing.clamp01((reveal - 0.1f * i) / 0.72f));
             if (in <= 0.001f) {
                 continue;
             }
-            float hv = itemHover[i].update(dt, i == lit ? 1f : 0f);
-            boolean disabled = item.disabled != null;
-            float y = item.y;
-            if (hv > 0.001f) {
-                Shape row = Shape.rect(navX - 7f, y - 14f, navW - 14f, 28f, 14f);
-                c.fill(row, Colors.alpha(0xD9F0FAFF, hv * 0.075f));
-                c.stroke(row, 1f, Colors.alpha(0xB8D8E9FA, hv * 0.1f));
-            }
+            float hv = itemHover[i].get();
+            int textColor = item.disabled != null ? 0xFF8D9CAA : Colors.lerp(INK_DIM, 0xFFF4FFFF, hv * 0.78f);
+            float y = item.y + (1f - in) * 11f;
             c.pushAlpha(in);
-            float slide = (1f - in) * -12f;
-            c.icon(item.icon, navX + 11f + slide, y, 15f,
-                    disabled ? INK_FAINT : Colors.lerp(INK_FAINT, Theme.accent, hv));
-            c.text(Fonts.TEXT_BOLD, item.label, navX + 31f + slide, y + 0.4f, LABEL_SIZE,
-                    disabled ? INK_FAINT : Colors.lerp(INK_DIM, INK, hv));
-            if (i == lit && !disabled) {
-                c.circle(navX + navW - 30f, y, 2.1f, Colors.alpha(Theme.accent, 0.45f + hv * 0.55f));
+            for (int layer = 3; layer >= 1; layer--) {
+                c.textCentered(Fonts.TEXT_BOLD, item.label, cx + layer * 0.42f, y + layer * 0.48f,
+                        labelSize, Colors.lerp(0xFF07131F, 0xFF15394A, (3 - layer) * 0.1f));
             }
+            c.textCentered(Fonts.TEXT_BOLD, item.label, cx, y, labelSize, textColor);
             c.popAlpha();
-            if (disabled && i == over) {
-                String reason = item.disabled.getString();
-                c.text(Fonts.TEXT, Fonts.TEXT.trim(reason, 9.2f, Math.max(135f, screenW * 0.35f)),
-                        navX + navW - 6f, y, 9.2f, Colors.alpha(ERROR, hv));
-            }
         }
         if (hoveredItem >= 0 && items.get(hoveredItem).disabled == null) {
             cursor = StandardCursors.POINTING_HAND;
@@ -472,30 +473,43 @@ public final class MainMenuScreen extends Screen implements UiLayer {
     }
 
     private void drawCorners(Canvas c, float dt, boolean live) {
-        float right = screenW - Math.max(24f, screenW * 0.035f);
+        float cx = screenW * 0.5f;
         String name = AccountManager.INSTANCE.currentName();
         String sub = AccountManager.INSTANCE.originalActive() ? Lang.t("Launcher account") : Lang.t("Offline account");
-        chipX = Math.max(24f, screenW * 0.072f) - 14f;
-        chipY = screenH - 46f;
-        chipW = Math.max(198f, 24f + Fonts.TEXT_BOLD.width(name, 11.5f) + Fonts.TEXT.width(sub, 9f) + 54f);
-        boolean onChip = live && inside(chipX, chipY, chipW, 34f);
+        float unit = Math.max(0.74f, Math.min(1.2f, Math.min(screenW / 960f, screenH / 540f)));
+        float accountTextW = Fonts.TEXT_BOLD.width(name, 11.5f * unit);
+        chipW = Math.max(224f * unit, Math.min(318f * unit,
+                accountTextW + Fonts.TEXT.width(sub, 9f * unit) + 88f * unit));
+        chipX = cx - chipW * 0.5f;
+        chipY = screenH - 62f * unit;
+        chipH = 34f * unit;
+        boolean onChip = live && inside(chipX, chipY, chipW, chipH);
         float hc = chipHover.update(dt, onChip ? 1f : 0f);
-        Shape chip = Shape.rect(chipX, chipY, chipW, 34f, 17f);
-        c.fill(chip, Colors.lerp(0x24111A2B, 0x3BDFEBFA, hc));
-        c.stroke(chip, 1f, Colors.lerp(0x1DFFFFFF, 0x38FFFFFF, hc));
-        c.icon(Icons.USER, chipX + 18f, chipY + 17f, 14f, Colors.lerp(INK_FAINT, INK, hc));
-        c.text(Fonts.TEXT_BOLD, name, chipX + 34f, chipY + 12f, 11.5f, INK);
-        c.text(Fonts.TEXT, sub, chipX + 34f, chipY + 25f, 9f,
+        Menu3D.Scene accountModel = Menu3D.begin(screenW, screenH, age);
+        accountModel.addButton(cx, chipY + 17f * unit, 7f, chipW, 34f * unit,
+                hc, Icons.USER, false, 0f, 0f, 1f);
+        accountModel.addButtonIcon(Icons.EDIT, cx + chipW * 0.5f - 22f * unit, chipY + 17f * unit,
+                17f, 11f * unit, hc, false, 0f, 0.08f, 0f);
+        accountModel.draw(c);
+        c.textCentered(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(name, 11.5f * unit, chipW - 70f * unit),
+                cx + 7f * unit, chipY + 12f * unit, 11.5f * unit, INK);
+        c.textCentered(Fonts.TEXT, sub, cx + 7f * unit, chipY + 25f * unit, 8.8f * unit,
                 AccountManager.INSTANCE.originalActive() ? INK_FAINT : Colors.withAlpha(Theme.accent, 220));
-        c.icon(Icons.EDIT, chipX + chipW - 17f, chipY + 17f, 11f, Colors.lerp(INK_FAINT, INK, hc));
 
         String credits = Text.translatable("title.credits").getString();
-        creditsW = Fonts.TEXT.width(credits, 9f);
-        creditsX = right - creditsW;
-        boolean onCredits = live && inside(creditsX, screenH - 30f, creditsW, 16f);
+        float creditsTextW = Fonts.TEXT.width(credits, 9f * unit);
+        creditsW = Math.max(112f * unit, creditsTextW + 32f * unit);
+        creditsX = cx - creditsW * 0.5f;
+        creditsY = screenH - 15f * unit;
+        creditsH = 22f * unit;
+        boolean onCredits = live && inside(creditsX, creditsY - creditsH * 0.5f, creditsW, creditsH);
         float ch = creditsHover.update(dt, onCredits ? 1f : 0f);
-        c.text(Fonts.TEXT, credits, creditsX, screenH - 22f, 9f, Colors.lerp(INK_FAINT, INK_DIM, ch));
-        c.rect(creditsX, screenH - 15f, creditsW * ch, 1f, 0.5f, Colors.alpha(INK_DIM, ch));
+        Menu3D.Scene creditsModel = Menu3D.begin(screenW, screenH, age);
+        creditsModel.addButton(cx, creditsY, 3f, creditsW, 21f * unit,
+                ch * 0.75f, Icons.DIAMOND, false, 0f, 0f, 1f);
+        creditsModel.draw(c);
+        c.textCentered(Fonts.TEXT, credits, cx, creditsY, 8.8f * unit,
+                Colors.lerp(INK_DIM, 0xFFFFFFFF, ch * 0.75f));
         if (onChip || onCredits) {
             cursor = StandardCursors.POINTING_HAND;
         }
@@ -509,34 +523,42 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         float headH = 54f;
         accountListH = shown * ROW_H;
         panelH = headH + accountListH + 14f + 36f + 38f;
-        panelX = Math.max(24f, Math.min(screenW - ACCOUNT_W - 26f, screenW * 0.56f));
-        panelY = Math.max(22f, (screenH - panelH) * 0.5f);
-        Shape card = Shape.rect(panelX, panelY, ACCOUNT_W, panelH, 18f);
-        c.glass(card, 0xA10A1220, 13f, 4.5f, 0x18EAF2FF);
-        c.fill(card, 0x2410192A);
-
-        c.text(Fonts.DISPLAY, Lang.t("Accounts"), panelX + 16f, panelY + 17f, 18f, INK);
-        c.text(Fonts.TEXT, Lang.t("Nickname for servers without a license"), panelX + 16f, panelY + 38f,
-                9.5f, INK_FAINT);
-        closeX = panelX + ACCOUNT_W - 36f;
-        closeY = panelY + 8f;
-        boolean overClose = live && inside(closeX, closeY, 26f, 26f);
-        float hc = accountCloseHover.update(dt, overClose ? 1f : 0f);
-        Shape close = Shape.rect(closeX, closeY, 26f, 26f, 13f);
-        c.fill(close, Colors.lerp(0x12FFFFFF, 0x30FFFFFF, hc));
-        c.icon(Icons.CLOSE, closeX + 13f, closeY + 13f, 11f, Colors.lerp(INK_DIM, INK, hc));
-        if (overClose) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-
+        panelX = (screenW - ACCOUNT_W) * 0.5f;
+        panelY = Math.max(16f, (screenH - panelH) * 0.5f);
         listTop = panelY + headH;
         accountScrollRows = Math.max(0, rows - ACCOUNT_ROWS);
         accountScroll.target(Math.min(accountScroll.target(), accountScrollRows));
         float offset = accountScroll.update(dt);
-        c.pushClip(panelX + 8f, listTop, ACCOUNT_W - 16f, accountListH);
+        fieldY = listTop + accountListH + 13f;
+        float fieldW = ACCOUNT_W - 100f;
+        float sx = (float) Math.sin(shake * 34f) * shake * 5f;
+        float addX = panelX + 8f + fieldW + 7f;
+        float addW = ACCOUNT_W - 16f - fieldW - 7f;
+        boolean overAdd = live && inside(addX, fieldY, addW, 34f);
+        float ha = accountAddHover.update(dt, overAdd ? 1f : 0f);
+
+        closeX = panelX + ACCOUNT_W - 36f;
+        closeY = panelY + 8f;
+        boolean overClose = live && inside(closeX, closeY, 26f, 26f);
+        float hc = accountCloseHover.update(dt, overClose ? 1f : 0f);
+        if (overClose) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+
+        Menu3D.Scene models = Menu3D.begin(screenW, screenH, age);
+        models.addRoundedSlab(panelX + ACCOUNT_W * 0.5f, panelY + panelH * 0.5f, -1f,
+                ACCOUNT_W, panelH, 18f, 18f, 0xF2182A3D, 0xFF41697B, 0xFF091724,
+                0.018f, 0.075f, 0f);
+        models.addRoundedSlab(closeX + 13f, closeY + 13f, 13f, 26f, 26f, 7f, 13f,
+                Colors.lerp(0xFF1A2B3B, 0xFF34788A, hc), 0xFF609EAB, 0xFF0D1B27,
+                0f, 0.08f, 0f);
+        models.addButtonIcon(Icons.CLOSE, closeX + 13f, closeY + 13f, 18f, 10f,
+                hc, false, 0f, 0.08f, 0f);
+
+        int visibleSlot = 0;
         for (int i = 0; i < rows; i++) {
             float y = listTop + i * ROW_H - offset * ROW_H;
-            if (y + ROW_H < listTop || y > listTop + accountListH) {
+            if (y + ROW_H < listTop || y > listTop + accountListH || visibleSlot >= ACCOUNT_ROWS) {
                 continue;
             }
             boolean original = i == 0;
@@ -545,40 +567,67 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             boolean over = live && inside(panelX + 8f, y, ACCOUNT_W - 16f, ROW_H - 2f)
                     && mouseY >= listTop && mouseY <= listTop + accountListH;
             float rowHover = accountRowHover(i, dt, over);
-            Shape row = Shape.rect(panelX + 8f, y + 1f, ACCOUNT_W - 16f, ROW_H - 4f, 11f);
-            c.fill(row, Colors.lerp(active ? 0x1BFFFFFF : 0x08FFFFFF, 0x24FFFFFF, rowHover));
+            models.addRoundedSlab(panelX + ACCOUNT_W * 0.5f, y + (ROW_H - 4f) * 0.5f,
+                    8f, ACCOUNT_W - 18f, ROW_H - 5f, 5f, 10f,
+                    Colors.lerp(active ? 0xFF1E5964 : 0xFF1B3042, 0xFF285D6C, rowHover * 0.6f),
+                    Colors.lerp(0xFF385568, 0xFF66BDB7, rowHover * 0.5f), 0xFF0D1B29,
+                    0f, 0.08f, 0f);
+            models.addButtonIcon(Icons.USER, panelX + 27f, y + 17f, 12f, 13f,
+                    rowHover, false, 0f, 0.06f, 0f);
             if (active) {
-                c.stroke(row, 1f, Colors.withAlpha(Theme.accent, 100));
-            }
-            c.icon(Icons.USER, panelX + 27f, y + 17f, 13f, Colors.lerp(INK_FAINT, INK, rowHover));
-            c.text(Fonts.TEXT_BOLD, name, panelX + 42f, y + 12f, 11f, INK);
-            String label = original ? Lang.t("Launcher account") : lastUsed(saved.get(i - 1).lastUsed());
-            c.text(Fonts.TEXT, label, panelX + 42f, y + 25f, 8.8f, INK_FAINT);
-            if (active) {
-                c.icon(Icons.CHECK_CIRCLE, panelX + ACCOUNT_W - 28f, y + 17f, 12f, Theme.accent);
+                models.addButtonIcon(Icons.CHECK_CIRCLE, panelX + ACCOUNT_W - 28f, y + 17f,
+                        13f, 12f, rowHover, false, 0f, 0.06f, 0f);
             } else if (over && !original) {
-                c.icon(Icons.DELETE, panelX + ACCOUNT_W - 28f, y + 17f, 11f,
-                        Colors.alpha(ERROR, rowHover));
+                models.addButtonIcon(Icons.DELETE, panelX + ACCOUNT_W - 28f, y + 17f,
+                        13f, 11f, rowHover, false, 0f, 0.06f, 0f);
             }
-            if (over) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
+            visibleSlot++;
         }
-        c.popClip();
         if (accountScrollRows > 0) {
             float trackH = accountListH - 7f;
             float knobH = Math.max(16f, trackH * ACCOUNT_ROWS / rows);
             float ky = listTop + 3.5f + (trackH - knobH) * (offset / accountScrollRows);
-            c.rect(panelX + ACCOUNT_W - 5f, ky, 2f, knobH, 1f, 0x55FFFFFF);
+            models.addRoundedSlab(panelX + ACCOUNT_W - 5f, ky + knobH * 0.5f, 10f,
+                    3f, knobH, 4f, 1.5f, 0xFF6DBFC0, 0xFF9AE8DB, 0xFF143541,
+                    0f, 0.05f, 0f);
         }
+        models.addRoundedSlab(panelX + 8f + fieldW * 0.5f + sx, fieldY + 17f, 8f,
+                fieldW, 34f, 6f, 11f, fieldFocused ? 0xFF1D3949 : 0xFF182C3A,
+                error != null ? 0xFFDA7D87 : fieldFocused ? 0xFF51BCAE : 0xFF365163,
+                0xFF0D1A27, 0f, 0.04f, 0f);
+        models.addRoundedSlab(addX + addW * 0.5f, fieldY + 17f, 10f, addW, 34f, 12f, 11f,
+                Colors.lerp(0xFF1B5D64, Theme.accent, ha * 0.58f), 0xFF86E9D8, 0xFF103744,
+                0f, 0.08f, 0f);
+        models.addButtonIcon(Icons.PLAY, addX + 18f, fieldY + 17f, 18f, 12f, ha,
+                false, 0f, 0.08f, 0f);
+        models.draw(c);
 
-        fieldY = listTop + accountListH + 13f;
-        float fieldW = ACCOUNT_W - 100f;
-        float sx = (float) Math.sin(shake * 34f) * shake * 5f;
-        Shape box = Shape.rect(panelX + 8f + sx, fieldY, fieldW, 34f, 11f);
-        c.fill(box, fieldFocused ? 0x251A293B : 0x171A293B);
-        c.stroke(box, 1f, error != null ? Colors.withAlpha(ERROR, 170)
-                : fieldFocused ? Colors.withAlpha(Theme.accent, 170) : 0x24FFFFFF);
+        Shape card = Shape.rect(panelX, panelY, ACCOUNT_W, panelH, 18f);
+        c.fill(card, 0x1C07111D);
+        c.stroke(card, 1f, 0x5A83D9D0);
+        c.textCentered(Fonts.DISPLAY, Lang.t("Accounts"), screenW * 0.5f, panelY + 17f, 18f, INK);
+        c.textCentered(Fonts.TEXT, Lang.t("Nickname for servers without a license"), screenW * 0.5f,
+                panelY + 38f, 9.5f, INK_FAINT);
+
+        c.pushClip(panelX + 8f, listTop, ACCOUNT_W - 16f, accountListH);
+        for (int i = 0; i < rows; i++) {
+            float y = listTop + i * ROW_H - offset * ROW_H;
+            if (y + ROW_H < listTop || y > listTop + accountListH) {
+                continue;
+            }
+            boolean original = i == 0;
+            String name = original ? am.originalName() : saved.get(i - 1).name();
+            String label = original ? Lang.t("Launcher account") : lastUsed(saved.get(i - 1).lastUsed());
+            float textX = panelX + 43f;
+            c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(name, 11f, ACCOUNT_W - 84f), textX, y + 12f, 11f, INK);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(label, 8.8f, ACCOUNT_W - 84f), textX, y + 25f, 8.8f, INK_FAINT);
+            if (live && inside(panelX + 8f, y, ACCOUNT_W - 16f, ROW_H - 2f)
+                    && mouseY >= listTop && mouseY <= listTop + accountListH) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+        }
+        c.popClip();
+
         float textX = panelX + 20f + sx;
         if (field.isEmpty()) {
             c.text(Fonts.TEXT, Lang.t("New nickname"), textX, fieldY + 17f, 10.5f, INK_FAINT);
@@ -588,14 +637,8 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             float x = textX + Fonts.TEXT_BOLD.width(field.toString(), 10.5f) + 1f;
             c.rect(x, fieldY + 10f, 1.3f, 14f, 0.6f, Theme.accent);
         }
-        float addX = panelX + 8f + fieldW + 7f;
-        float addW = ACCOUNT_W - 16f - fieldW - 7f;
-        boolean overAdd = live && inside(addX, fieldY, addW, 34f);
-        float ha = accountAddHover.update(dt, overAdd ? 1f : 0f);
-        Shape add = Shape.rect(addX, fieldY, addW, 34f, 11f);
-        c.fill(add, Colors.lerp(Colors.withAlpha(Theme.accent, 205), Theme.accent, ha));
-        c.textCentered(Fonts.TEXT_BOLD, Lang.t("Play"), addX + addW * 0.5f, fieldY + 17f, 10.5f,
-                0xFF07101A);
+        c.textCentered(Fonts.TEXT_BOLD, Lang.t("Play"), addX + addW * 0.5f + 3f, fieldY + 17f,
+                10.5f, 0xFFF2FFFF);
         if (overAdd) {
             cursor = StandardCursors.POINTING_HAND;
         } else if (live && inside(panelX + 8f, fieldY, fieldW, 34f)) {
@@ -603,7 +646,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
         float noteY = fieldY + 34f + 14f;
         String note = error != null ? error : Lang.t("Takes effect on the next world or server");
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(note, 9f, ACCOUNT_W - 28f), panelX + 11f, noteY, 9f,
+        c.textCentered(Fonts.TEXT, Fonts.TEXT.trim(note, 9f, ACCOUNT_W - 28f), screenW * 0.5f, noteY, 9f,
                 error == null ? INK_FAINT : ERROR);
     }
 
@@ -754,11 +797,11 @@ public final class MainMenuScreen extends Screen implements UiLayer {
             emitNotes(hoveredFlower, screenW * f[0], screenH * f[1]);
             return true;
         }
-        if (button == 0 && inside(chipX, chipY, chipW, 34f)) {
+        if (button == 0 && inside(chipX, chipY, chipW, chipH)) {
             openAccounts(true);
             return true;
         }
-        if (button == 0 && inside(creditsX, screenH - 30f, creditsW, 16f)) {
+        if (button == 0 && inside(creditsX, creditsY - creditsH * 0.5f, creditsW, creditsH)) {
             Sounds.menu(Sfx.CLICK);
             client.setScreen(new CreditsAndAttributionScreen(this));
             return true;
