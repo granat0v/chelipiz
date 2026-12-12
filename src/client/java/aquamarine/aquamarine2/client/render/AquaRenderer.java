@@ -62,6 +62,9 @@ public final class AquaRenderer {
 
     public static void renderUnderGui() {
         MinecraftClient client = MinecraftClient.getInstance();
+        if (!aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.rendererReady()) {
+            return;
+        }
         renderMenuBackdrop(client);
         renderWorldLayers(client);
         // BetterMinecraft screen post (saturation, contrast, sharpen) over the world and the HUD, before the menus
@@ -141,6 +144,9 @@ public final class AquaRenderer {
     /** Second pass, after the vanilla GUI: the editor overlay of the open chat and Aquamarine screens. */
     public static void renderFrame() {
         MinecraftClient client = MinecraftClient.getInstance();
+        if (!aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.rendererReady()) {
+            return;
+        }
         long now = System.nanoTime();
         float dt = lastFrame < 0L ? 0f : Math.min((now - lastFrame) / 1.0e9f, 0.1f);
         lastFrame = now;

@@ -845,7 +845,18 @@ public final class Canvas {
             pass.bindTexture("FontSampler", fontAtlas, linear);
             pass.bindTexture("BlurSampler", blurTexture, linear);
             SpriteAtlasTexture sprites = spriteAtlas();
-            pass.bindTexture("SpriteSampler", sprites != null ? sprites.getGlTextureView() : blurTexture, linear);
+            GpuTextureView spriteView = blurTexture;
+            if (sprites != null) {
+                try {
+                    GpuTextureView atlasView = sprites.getGlTextureView();
+                    if (atlasView != null) {
+                        spriteView = atlasView;
+                    }
+                } catch (IllegalStateException ignored) {
+                    // During a resource reload the GUI atlas can exist before its GPU view is uploaded.
+                }
+            }
+            pass.bindTexture("SpriteSampler", spriteView, linear);
             GpuTextureView cover = aquamarine.aquamarine2.client.media.MediaArtwork.view();
             GpuTextureView fallbackArt = cover != null ? cover : blurTexture;
             pass.setVertexBuffer(0, vertices);

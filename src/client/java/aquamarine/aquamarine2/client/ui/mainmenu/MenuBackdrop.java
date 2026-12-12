@@ -9,6 +9,7 @@ import net.minecraft.client.gui.screen.Screen;
 
 /** Routes the title, vanilla-menu and loading backdrops to the night-garden artwork. */
 public final class MenuBackdrop {
+    private static boolean rendererReady;
     private static boolean roomRequested;
     private static boolean roomDrawn;
 
@@ -22,6 +23,16 @@ public final class MenuBackdrop {
     private static boolean splashStartup;
 
     private MenuBackdrop() {
+    }
+
+    /** The custom UI pipeline is usable only after the first resource reload has produced its shaders and atlases. */
+    public static boolean rendererReady() {
+        return rendererReady;
+    }
+
+    /** Updated by the splash mixin while a resource reload is in flight. */
+    public static void setRendererReady(boolean ready) {
+        rendererReady = ready;
     }
 
     /** A vanilla panorama is about to be drawn; the custom field replaces it. */

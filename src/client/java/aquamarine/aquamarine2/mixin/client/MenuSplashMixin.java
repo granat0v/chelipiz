@@ -41,15 +41,22 @@ public abstract class MenuSplashMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void aquamarine$splash(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
-        if (!MainMenu.loadersOn()) {
-            return;
-        }
-        ci.cancel();
         long now = Util.getMeasuringTimeMs();
         if (reloading && reloadStartTime == -1L) {
             reloadStartTime = now;
         }
-        float done = reloadCompleteTime > -1L ? (now - reloadCompleteTime) / 1400.0f : -1.0f;
+        if (reloadCompleteTime < 0L) {
+            // The first Canvas flush must not race the initial shader/atlas reload. Let vanilla draw its safe
+            // loading overlay until the ResourceManager has finished and our mod shaders are available.
+            MenuBackdrop.setRendererReady(false);
+            return;
+        }
+        MenuBackdrop.setRendererReady(true);
+        if (!MainMenu.loadersOn()) {
+            return;
+        }
+        ci.cancel();
+        float done = (now - reloadCompleteTime) / 1400.0f;
         float start = reloadStartTime > -1L ? (now - reloadStartTime) / 500.0f : -1.0f;
         progress = MathHelper.clamp(progress * 0.95f + reload.getProgress() * 0.050000012f, 0.0f, 1.0f);
         float fadeIn = reloading ? MathHelper.clamp(start, 0f, 1f) : 1f;
