@@ -72,11 +72,15 @@ public final class MenuSkin {
     public static boolean menuInWorld(net.minecraft.client.gui.screen.Screen screen) {
         if (screen != lastScreen) {
             lastScreen = screen;
+            String name = screen.getClass().getName();
             lastMenu = screen instanceof net.minecraft.client.gui.screen.GameMenuScreen
                     || screen instanceof net.minecraft.client.gui.screen.option.GameOptionsScreen
                     || screen instanceof net.minecraft.client.gui.screen.option.OptionsScreen
                     || screen instanceof net.minecraft.client.gui.screen.StatsScreen
-                    || screen instanceof net.minecraft.client.gui.screen.OpenToLanScreen;
+                    || screen instanceof net.minecraft.client.gui.screen.OpenToLanScreen
+                    // These option subpages are independent Screen subclasses in some Minecraft versions.
+                    || name.startsWith("net.minecraft.client.gui.screen.option.")
+                    || name.startsWith("net.minecraft.client.gui.screen.pack.");
         }
         return lastMenu;
     }

@@ -4,7 +4,6 @@ import aquamarine.aquamarine2.client.module.Category;
 import aquamarine.aquamarine2.client.module.Module;
 import aquamarine.aquamarine2.client.module.ModuleManager;
 import aquamarine.aquamarine2.client.module.setting.BoolSetting;
-import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 
 /**
  * The Aquamarine main menu, the loading screens and the backdrop of the vanilla menus. Settings only: lives on the
@@ -12,25 +11,15 @@ import aquamarine.aquamarine2.client.module.setting.NumberSetting;
  */
 public final class MainMenu extends Module {
     public final BoolSetting menu = add(new BoolSetting("Custom main menu", true)
-            .describe("Our main menu instead of the vanilla title screen"));
+            .describe("Aquamarine night garden instead of the vanilla title screen"));
     public final BoolSetting loaders = add(new BoolSetting("Loading screens", true)
-            .describe("Resource loading, joining worlds and servers, saving"));
+            .describe("The handwritten flower loading screen for resource reloads, worlds and servers"));
     public final BoolSetting backgrounds = add(new BoolSetting("Menu backgrounds", true)
-            .describe("The dusty attic with the light of the window behind the vanilla menus"));
+            .describe("Use the night-garden artwork behind vanilla title menus"));
     public final BoolSetting skin = add(new BoolSetting("Custom menus", true)
-            .describe("Our buttons, sliders, fields, lists and font in every other menu: options, worlds, servers"));
-    public final BoolSetting hand = add(new BoolSetting("Hand with phone", true)
-            .describe("The hand holding the phone in the main menu"));
-    public final NumberSetting smoke = add(new NumberSetting("Haze", 100, 0, 150, 5, "%"));
-    public final NumberSetting shafts = add(new NumberSetting("Light shafts", 100, 0, 150, 5, "%"));
-    public final BoolSetting notifications = add(new BoolSetting("Phone notifications", true)
-            .describe("Now and then something arrives on the phone").visibleWhen(hand::isEnabled));
-    public final BoolSetting notificationSound = add(new BoolSetting("Notification sound", false)
-            .visibleWhen(() -> hand.isEnabled() && notifications.isEnabled()));
-    public final BoolSetting winter = add(new BoolSetting("Winter dress", true)
-            .describe("Snow on the logo you can brush off with the cursor, a garland of lights and a Santa hat"));
+            .describe("Aquamarine buttons, sliders, fields, lists and type in vanilla menus and their subpages"));
     public final BoolSetting fullIntro = add(new BoolSetting("Intro every time", false)
-            .describe("Play the whole intro after leaving a world too, not only at startup"));
+            .describe("Replay the first-entry flower sequence whenever the title screen opens"));
 
     private static MainMenu instance;
 

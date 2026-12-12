@@ -62,7 +62,7 @@ public final class AquaRenderer {
 
     public static void renderUnderGui() {
         MinecraftClient client = MinecraftClient.getInstance();
-        aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderUnderGui();
+        renderMenuBackdrop(client);
         renderWorldLayers(client);
         // BetterMinecraft screen post (saturation, contrast, sharpen) over the world and the HUD, before the menus
         aquamarine.aquamarine2.client.render.fx.ScreenPost.render();
@@ -78,6 +78,25 @@ public final class AquaRenderer {
                 flush(client, fbWidth, fbHeight);
             }
         }
+    }
+
+    /** Draws the menu artwork before the deferred vanilla GUI pass, so buttons and other mods stay above it. */
+    private static void renderMenuBackdrop(MinecraftClient client) {
+        Window window = client.getWindow();
+        int fbWidth = window.getFramebufferWidth();
+        int fbHeight = window.getFramebufferHeight();
+        if (fbWidth <= 0 || fbHeight <= 0) {
+            return;
+        }
+        uiScale = computeScale(fbWidth, fbHeight);
+        double mx = client.mouse.getX() * fbWidth / Math.max(1, window.getWidth());
+        double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderUnderGui(CANVAS,
+                fbWidth / uiScale, fbHeight / uiScale, (float) (mx / uiScale), (float) (my / uiScale));
+        CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
     }
 
     private static void renderWorldLayers(MinecraftClient client) {
@@ -131,8 +150,8 @@ public final class AquaRenderer {
         boolean overlay = HudManager.hasOverlay(client);
         boolean over = HudManager.hasOver(client);
         boolean loader = aquamarine.aquamarine2.client.ui.mainmenu.Loader.pending();
-        if (layer == null && !overlay && !over && !loader) {
-            aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplash();
+        boolean splash = aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.splashPending();
+        if (layer == null && !overlay && !over && !loader && !splash) {
             return;
         }
 
@@ -173,9 +192,10 @@ public final class AquaRenderer {
         if (layer != null) {
             layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
         }
+        aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplash(CANVAS,
+                fbWidth / uiScale, fbHeight / uiScale);
         CANVAS.popTransform();
         flush(client, fbWidth, fbHeight);
-        aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderSplash();
     }
 
     private static void flush(MinecraftClient client, int fbWidth, int fbHeight) {

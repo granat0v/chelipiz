@@ -52,6 +52,10 @@ public final class MotionBlurPass {
     private static int nearest;
     private static boolean broken;
     private static boolean havePrev;
+    private static boolean activeLastFrame;
+    private static int warmupFrames;
+    private static int lastWidth;
+    private static int lastHeight;
     private static double prevX;
     private static double prevY;
     private static double prevZ;
@@ -63,9 +67,25 @@ public final class MotionBlurPass {
     public static void render() {
         MotionBlur module = MotionBlur.active();
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (broken || module == null || mc.world == null || !WorldProjection.isReady()) {
+        if (broken || module == null || mc.world == null) {
             havePrev = false;
+            activeLastFrame = false;
+            warmupFrames = 2;
+            lastWidth = 0;
+            lastHeight = 0;
+            lastNanos = 0L;
             return;
+        }
+        if (!WorldProjection.isReady()) {
+            havePrev = false;
+            warmupFrames = 2;
+            return;
+        }
+        if (!activeLastFrame) {
+            activeLastFrame = true;
+            havePrev = false;
+            warmupFrames = 2;
+            lastNanos = 0L;
         }
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)
@@ -74,6 +94,12 @@ public final class MotionBlurPass {
         }
         int width = target.textureWidth;
         int height = target.textureHeight;
+        if (width != lastWidth || height != lastHeight) {
+            lastWidth = width;
+            lastHeight = height;
+            havePrev = false;
+            warmupFrames = 2;
+        }
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, Math.max(1.0e-4f, (now - lastNanos) / 1.0e9f));
         lastNanos = now;
@@ -83,12 +109,14 @@ public final class MotionBlurPass {
         double cy = WorldProjection.cameraY();
         double cz = WorldProjection.cameraZ();
         if (!havePrev || Math.abs(cx - prevX) + Math.abs(cy - prevY) + Math.abs(cz - prevZ) > 8.0) {
-            PREV_VIEW.set(view);
-            PREV_PROJ.set(proj);
-            prevX = cx;
-            prevY = cy;
-            prevZ = cz;
-            havePrev = true;
+            remember(view, proj, cx, cy, cz);
+            warmupFrames = 2;
+            return;
+        }
+        if (warmupFrames > 0) {
+            // The first enable, a resize or a camera cut must never sample an uninitialised/stale history frame.
+            remember(view, proj, cx, cy, cz);
+            warmupFrames--;
             return;
         }
         STATE.save();
@@ -153,6 +181,15 @@ public final class MotionBlurPass {
         prevX += (cx - prevX) * k;
         prevY += (cy - prevY) * k;
         prevZ += (cz - prevZ) * k;
+    }
+
+    private static void remember(Matrix4f view, Matrix4f proj, double x, double y, double z) {
+        PREV_VIEW.set(view);
+        PREV_PROJ.set(proj);
+        prevX = x;
+        prevY = y;
+        prevZ = z;
+        havePrev = true;
     }
 
     /** Component-wise blend; fine for small rotations between frames (the view is re-orthonormalised). */

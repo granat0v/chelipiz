@@ -130,7 +130,6 @@ public final class HudManager {
         return client.player != null && client.world != null && !client.options.hudHidden && isActive();
     }
 
-    private static boolean updated;
     private static long lastUpdate = -1L;
 
     /** The current frame state; valid after {@link #update}. */
@@ -193,17 +192,15 @@ public final class HudManager {
                 element.vanilla(context, FRAME, g);
             }
         }
-        updated = true;
         overPending = true;
     }
 
     /**
-     * Whether there is a HUD to draw this frame. Not tied to {@link #update} having run in this very frame: a frame
-     * where the vanilla HUD pass is skipped (or runs after us) keeps the last layout instead of dropping every panel,
-     * which showed as the HUD blinking.
+     * The HUD is drawn from the most recent completed layout, not from a one-frame "updated" flag. The GUI pass runs
+     * after our under-GUI pass, so consuming that flag made every other frame look as if the HUD had disappeared.
      */
     public static boolean shouldDraw(MinecraftClient client) {
-        return updated || lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client)
+        return lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client)
                 && !aquamarine.aquamarine2.client.ui.menu.MenuChrome.hidesHud(client);
     }
 
@@ -229,7 +226,6 @@ public final class HudManager {
 
     /** Draws the panels of every block; called before the vanilla GUI pass. */
     public static void render(Canvas c) {
-        updated = false;
         for (HudElement element : ELEMENTS) {
             float p = element.presence.get();
             if (p > 0.004f) {

@@ -138,6 +138,13 @@ public final class ModuleManager {
                 }
                 if (o.has("settings")) {
                     JsonObject settings = o.getAsJsonObject("settings");
+                    if (module.name().equals("BetterMinecraft")) {
+                        // Earlier releases reused each toggle's label for its numeric amount, so JSON overwrote the
+                        // boolean with the slider. Preserve the saved amount under its now-unique key.
+                        migrateNumericSetting(settings, "Saturation", "Saturation amount");
+                        migrateNumericSetting(settings, "Contrast", "Contrast amount");
+                        migrateNumericSetting(settings, "Sharpen", "Sharpen amount");
+                    }
                     for (Setting<?> setting : module.settings()) {
                         if (settings.has(setting.name())) {
                             read(setting, settings.get(setting.name()));
@@ -148,6 +155,18 @@ public final class ModuleManager {
                     module.setEnabled(o.get("enabled").getAsBoolean());
                 }
             }
+        }
+    }
+
+    private static void migrateNumericSetting(JsonObject settings, String oldName, String newName) {
+        JsonElement old = settings.get(oldName);
+        if (old != null && old.isJsonPrimitive() && old.getAsJsonPrimitive().isNumber()) {
+            if (!settings.has(newName)) {
+                settings.add(newName, old);
+            }
+            // The collided old key is numeric, so it cannot be a valid toggle value. Removing it avoids a
+            // spurious invalid-value warning when the BoolSetting is read below.
+            settings.remove(oldName);
         }
     }
 

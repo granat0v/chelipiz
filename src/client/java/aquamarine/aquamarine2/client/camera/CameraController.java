@@ -25,6 +25,9 @@ public final class CameraController {
     private static double trailX;
     private static double trailY;
     private static double trailZ;
+    private static double targetX;
+    private static double targetY;
+    private static double targetZ;
     private static boolean trailing;
 
     private CameraController() {
@@ -83,12 +86,14 @@ public final class CameraController {
         }
         if (smoothing) {
             float k = (float) (1f - Math.exp(-dt * bm.f5Ease()));
-            aimYaw = MathHelper.lerp(aimYaw, targetYaw, k);
-            // wrap the shortest way so the ease never spins the long way round
+            // Interpolate the shortest angular distance directly; a linear lerp first would cross zero at +/-180°.
             float dy = MathHelper.wrapDegrees(targetYaw - aimYaw);
             aimYaw += dy * k;
             aimPitch = MathHelper.clamp(aimPitch + (targetPitch - aimPitch) * k, -90f, 90f);
         }
+        targetX = x;
+        targetY = y;
+        targetZ = z;
         boolean trail = bm != null && bm.smoothPosition();
         if (trailing != trail) {
             if (!trailing) {
@@ -99,17 +104,28 @@ public final class CameraController {
             trailing = trail;
         }
         if (trailing) {
-            float k = (float) (1f - Math.exp(-dt * bm.motionEase()));
-            trailX += (x - trailX) * k;
-            trailY += (y - trailY) * k;
-            trailZ += (z - trailZ) * k;
+            float distance = (float) (Math.abs(x - trailX) + Math.abs(y - trailY) + Math.abs(z - trailZ));
+            if (distance > 8f) {
+                // A teleport or respawn is a camera cut, not a long cinematic pan.
+                trailX = x;
+                trailY = y;
+                trailZ = z;
+            } else {
+                float k = (float) (1f - Math.exp(-dt * bm.motionEase()));
+                trailX += (x - trailX) * k;
+                trailY += (y - trailY) * k;
+                trailZ += (z - trailZ) * k;
+            }
         }
     }
 
-    /** The eased camera position, or the real one when not trailing. */
+    /**
+     * Applies the smooth-motion offset to a vanilla camera position. Keeping the input offset is essential in F5:
+     * Camera.update also calls setPos for the third-person collision distance, not only for the player's position.
+     */
     public static double[] position(double x, double y, double z) {
         if (trailing) {
-            return new double[]{trailX, trailY, trailZ};
+            return new double[]{x + trailX - targetX, y + trailY - targetY, z + trailZ - targetZ};
         }
         return new double[]{x, y, z};
     }

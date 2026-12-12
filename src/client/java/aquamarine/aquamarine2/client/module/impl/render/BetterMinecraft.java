@@ -47,17 +47,17 @@ public final class BetterMinecraft extends Module {
 
     private final BoolSetting saturation = add(new BoolSetting("Saturation", false)
             .describe("Push the colour of the whole frame a little, without washing the bright parts out"));
-    private final NumberSetting saturationAmount = add(new NumberSetting("Saturation", 120, 100, 200, 5).suffix("%")
+    private final NumberSetting saturationAmount = add(new NumberSetting("Saturation amount", 120, 100, 200, 5).suffix("%")
             .visibleWhen(() -> saturation.get())
             .describe("100% is unchanged, more is punchier, less is muted"));
     private final BoolSetting contrast = add(new BoolSetting("Contrast", false)
             .describe("Pull the darks and the brights further apart around the mid-grey"));
-    private final NumberSetting contrastAmount = add(new NumberSetting("Contrast", 115, 100, 180, 5).suffix("%")
+    private final NumberSetting contrastAmount = add(new NumberSetting("Contrast amount", 115, 100, 180, 5).suffix("%")
             .visibleWhen(() -> contrast.get())
             .describe("100% is unchanged"));
     private final BoolSetting sharpen = add(new BoolSetting("Sharpen", false)
             .describe("A light unsharp mask over the frame to make edges read clearly"));
-    private final NumberSetting sharpenAmount = add(new NumberSetting("Sharpen", 35, 0, 100, 5).suffix("%")
+    private final NumberSetting sharpenAmount = add(new NumberSetting("Sharpen amount", 35, 0, 100, 5).suffix("%")
             .visibleWhen(() -> sharpen.get())
             .describe("How strong the edge boost is"));
 

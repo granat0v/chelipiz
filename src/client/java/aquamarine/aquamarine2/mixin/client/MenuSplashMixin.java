@@ -2,7 +2,6 @@ package aquamarine.aquamarine2.mixin.client;
 
 import aquamarine.aquamarine2.client.module.impl.MainMenu;
 import aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop;
-import aquamarine.aquamarine2.client.ui.mainmenu.MenuScene;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Overlay;
@@ -42,7 +41,7 @@ public abstract class MenuSplashMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void aquamarine$splash(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
-        if (!MainMenu.loadersOn() || MenuScene.broken()) {
+        if (!MainMenu.loadersOn()) {
             return;
         }
         ci.cancel();

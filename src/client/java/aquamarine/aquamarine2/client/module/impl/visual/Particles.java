@@ -53,6 +53,8 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     private final NumberSetting worldAmount = add(new NumberSetting("World amount", 30, 5, 100, 1).suffix("%")
             .describe("How many ambient particles drift around you in the world")
             .visibleWhen(() -> triggers.isEnabled("In world")));
+    private final NumberSetting particleBudget = add(new NumberSetting("Particle budget", 512, 64, 1024, 64)
+            .describe("Maximum live particles; during combat fewer are drawn to keep frame time predictable"));
     private final NumberSetting size = add(new NumberSetting("Size", 0.22, 0.08, 0.6, 0.01).suffix(" bl"));
     private final NumberSetting randomness = add(new NumberSetting("Randomness", 60, 0, 100, 1).suffix("%")
             .describe("How much size, speed, spin and life differ between particles"));
@@ -79,7 +81,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     private final BoolSetting splashes = add(new BoolSetting("Splashes", true)
             .visibleWhen(rain::isEnabled));
 
-    private static final int MAX = 2048;
+    private static final int MAX = 1024;
     private final double[] pos = new double[MAX * 3];
     private final double[] vel = new double[MAX * 3];
     private final double[] floor = new double[MAX];
@@ -361,7 +363,8 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     }
 
     private int slot() {
-        int p = count < MAX ? count++ : random.nextInt(MAX);
+        int limit = Math.max(64, Math.min(MAX, particleBudget.getInt()));
+        int p = count < limit ? count++ : random.nextInt(limit);
         cell[p] = Long.MIN_VALUE;
         return p;
     }
@@ -510,7 +513,10 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         return p;
     }
 
-    private void renderBolts(float dt) {
+    private void renderBolts(float dt, boolean combat) {
+        while (bolts.size() > (combat ? 2 : 5)) {
+            bolts.remove(0);
+        }
         float thick = boltSize.getFloat();
         for (int b = bolts.size() - 1; b >= 0; b--) {
             Bolt bolt = bolts.get(b);
@@ -565,7 +571,27 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         float real = lastFrame == 0L ? 0f : Math.min(5f, Math.max(WorldFx.frameSeconds(), 0f));
         float dt = Math.min(0.1f, real);
         lastFrame = now;
-        renderBolts(real);
+        int cap = Math.max(64, Math.min(MAX, particleBudget.getInt()));
+        if (count > cap) {
+            int keepFrom = count - cap;
+            for (int i = 0; i < cap; i++) {
+                copy(keepFrom + i, i);
+            }
+            count = cap;
+        }
+        boolean combat = FxEvents.target(700L) != null;
+        int renderBudget = cap;
+        float frameSeconds = WorldFx.frameSeconds();
+        if (frameSeconds > 0.045f) {
+            renderBudget = Math.max(64, renderBudget / 3);
+        } else if (frameSeconds > 0.03f) {
+            renderBudget = Math.max(64, renderBudget / 2);
+        }
+        if (combat) {
+            renderBudget = Math.min(renderBudget, 192);
+        }
+        int renderFrom = Math.max(0, count - renderBudget);
+        renderBolts(real, combat);
         // physics in 20 Hz units so the speeds read like Minecraft's
         float k = dt * 20f;
         double drag = Math.pow(0.94, k);
@@ -602,6 +628,9 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
                 float fade = t < 0.08f ? t / 0.08f : 1f - Math.max(0f, (t - 0.55f) / 0.45f);
                 float sz = base * age[i * 3 + 2] * (1f - 0.35f * t);
                 int c = alpha(colour[i], fade);
+                if (i < renderFrom) {
+                    continue;
+                }
                 if (kd == WorldFx.SPARK) {
                     double len = 2.5 * sz;
                     double vx = vel[j];
@@ -674,6 +703,9 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             float fade = t < 0.08f ? t / 0.08f : 1f - Math.max(0f, (t - 0.55f) / 0.45f);
             float s = base * age[i * 3 + 2] * (1f - 0.35f * t);
             int c = alpha(colour[i], fade);
+            if (i < renderFrom) {
+                continue;
+            }
             if (kd == WorldFx.SPARK) {
                 double len = 2.5 * s;
                 double vx = vel[j];
