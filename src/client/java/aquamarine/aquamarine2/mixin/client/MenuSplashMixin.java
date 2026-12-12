@@ -45,6 +45,11 @@ public abstract class MenuSplashMixin {
         if (!MainMenu.loadersOn() || MenuScene.broken()) {
             return;
         }
+        // Keep vanilla's loading renderer active until the initial resource reload has finished. The Canvas pipeline
+        // and GUI sprite atlas are not ready before then, so flushing our splash here can crash during startup.
+        if (reloadCompleteTime < 0L) {
+            return;
+        }
         ci.cancel();
         long now = Util.getMeasuringTimeMs();
         if (reloading && reloadStartTime == -1L) {
