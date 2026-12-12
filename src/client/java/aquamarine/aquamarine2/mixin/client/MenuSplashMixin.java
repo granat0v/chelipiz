@@ -2,7 +2,6 @@ package aquamarine.aquamarine2.mixin.client;
 
 import aquamarine.aquamarine2.client.module.impl.MainMenu;
 import aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop;
-import aquamarine.aquamarine2.client.ui.mainmenu.MenuScene;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Overlay;
@@ -18,9 +17,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The resource loading screen (game start, resource pack changes) drawn as our dark room with the logo growing out of
- * its outline and a hairline of progress; when loading ends the menu fades in under it. Ticking and error handling
- * stay vanilla.
+ * The resource loading screen (game start, resource pack changes) drawn as our loading art: the night garden with a
+ * flower lying on the grass, the petals warming to white as loading goes on, and the pen-written wordmark below; the
+ * game start paints the white opening of the intro instead. Ticking and error handling stay vanilla.
  */
 @Mixin(SplashOverlay.class)
 public abstract class MenuSplashMixin {
@@ -42,7 +41,7 @@ public abstract class MenuSplashMixin {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void aquamarine$splash(DrawContext context, int mouseX, int mouseY, float deltaTicks, CallbackInfo ci) {
-        if (!MainMenu.loadersOn() || MenuScene.broken()) {
+        if (!MainMenu.loadersOn()) {
             return;
         }
         ci.cancel();

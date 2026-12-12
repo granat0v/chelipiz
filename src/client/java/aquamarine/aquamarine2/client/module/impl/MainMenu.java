@@ -7,8 +7,8 @@ import aquamarine.aquamarine2.client.module.setting.BoolSetting;
 import aquamarine.aquamarine2.client.module.setting.NumberSetting;
 
 /**
- * The Aquamarine main menu, the loading screens and the backdrop of the vanilla menus. Settings only: lives on the
- * Settings page of the ClickGui.
+ * The Aquamarine main menu: the night garden with its intro, the loading screens and the backdrop of the
+ * vanilla menus. Settings only: lives on the Settings page of the ClickGui.
  */
 public final class MainMenu extends Module {
     public final BoolSetting menu = add(new BoolSetting("Custom main menu", true)
@@ -16,21 +16,15 @@ public final class MainMenu extends Module {
     public final BoolSetting loaders = add(new BoolSetting("Loading screens", true)
             .describe("Resource loading, joining worlds and servers, saving"));
     public final BoolSetting backgrounds = add(new BoolSetting("Menu backgrounds", true)
-            .describe("The dusty attic with the light of the window behind the vanilla menus"));
+            .describe("The night garden behind the vanilla menus: options, worlds, servers"));
     public final BoolSetting skin = add(new BoolSetting("Custom menus", true)
             .describe("Our buttons, sliders, fields, lists and font in every other menu: options, worlds, servers"));
-    public final BoolSetting hand = add(new BoolSetting("Hand with phone", true)
-            .describe("The hand holding the phone in the main menu"));
-    public final NumberSetting smoke = add(new NumberSetting("Haze", 100, 0, 150, 5, "%"));
-    public final NumberSetting shafts = add(new NumberSetting("Light shafts", 100, 0, 150, 5, "%"));
-    public final BoolSetting notifications = add(new BoolSetting("Phone notifications", true)
-            .describe("Now and then something arrives on the phone").visibleWhen(hand::isEnabled));
-    public final BoolSetting notificationSound = add(new BoolSetting("Notification sound", false)
-            .visibleWhen(() -> hand.isEnabled() && notifications.isEnabled()));
-    public final BoolSetting winter = add(new BoolSetting("Winter dress", true)
-            .describe("Snow on the logo you can brush off with the cursor, a garland of lights and a Santa hat"));
     public final BoolSetting fullIntro = add(new BoolSetting("Intro every time", false)
             .describe("Play the whole intro after leaving a world too, not only at startup"));
+    public final NumberSetting wind = add(new NumberSetting("Wind", 100, 0, 150, 5, "%")
+            .describe("How hard the wind blows over the meadow"));
+    public final BoolSetting notes = add(new BoolSetting("Notes", true)
+            .describe("Musical notes fly out of the flowers you click"));
 
     private static MainMenu instance;
 
@@ -69,5 +63,15 @@ public final class MainMenu extends Module {
     public static boolean backgroundsOn() {
         MainMenu m = get();
         return m != null && m.backgrounds.isEnabled();
+    }
+
+    public static float windScale() {
+        MainMenu m = get();
+        return m == null ? 1f : m.wind.getFloat() / 100f;
+    }
+
+    public static boolean notesOn() {
+        MainMenu m = get();
+        return m == null || m.notes.isEnabled();
     }
 }
