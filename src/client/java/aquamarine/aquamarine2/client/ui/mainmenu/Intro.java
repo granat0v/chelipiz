@@ -163,26 +163,84 @@ final class Intro {
 
     /** Every glyph of the flower is painted in its own rainbow colour. */
     private static final String[] ASCII = {
-            "      .%%%.      .%%%.      ",
-            "    .%%%%%%%.  .%%%%%%%.    ",
-            "   .%%%%% %%%%%. %%%%%.   ",
-            "   %%%% %%%%%%%% %%%%.   ",
-            "   %%%% %%%**%%% %%%%.   ",
-            "   .%%%% %**@**% %%%%.   ",
-            "    .%%%%% ** %%%%%.    ",
-            "  .%%%. .%%%%%%%. .%%%.  ",
-            " .%%%%%%%. %%% .%%%%%%%. ",
-            " .%%%%%% %%%%%%% %%%%%%. ",
-            "  .%%%%% %%%%%%% %%%%%.  ",
-            "   .%%%%%. %%% .%%%%%.   ",
-            "    .%%%%%%%. .%%%%%%%.    ",
-            "      .%%%.      .%%%.      ",
-            "           |  |           ",
-            "          |    |          ",
-            "    .%%%. |    | .%%%.    ",
-            "  .%%%%%%%.    .%%%%%%%.  ",
-            "   .%%%%%       %%%%%.   ",
-            "    .%%%.       .%%%.    ",
+            "                                           :+***;",
+            "                                           i****r",
+            "                                           tfff*+,",
+            "                                          ,*fffff:",
+            "                          ..              ,fLLLLf;               .",
+            "                         ,:;;:            :LLLLLLr            ,:::,",
+            "                         ,it+ti,          i000000t          ,;rtri,",
+            "                         ,i****+i         i000000+         :t++++i,",
+            "                          i***ffft,       r888888*        i***+++i.",
+            "                          :+*fffLL*:      t888888*      .tff***++:",
+            "                           rfffLL00L:     t###888f     ,*LLff**+r.",
+            "                           :*fLL0008L:    r######*    ,*00LLff*+:",
+            "                            ifL0008880:   r######*   .f8000LLffr",
+            "                             t000888##0,  i######+   *888000LL+,",
+            "                             ,f0888####L, ;######t  +8888800Lf:",
+            "                              :L88######* :8##888r r88888800L;",
+            "                               :08#######t;0####8ii888888880i",
+            "                                ;0######88t08###8tL88888880i",
+            "                                 :0####888LL888#8088888880i",
+            "                                  :L##8800LLL008###880880;",
+            "                                   ,f880LfffffL0###8800L:",
+            "                                    ,+LLff***ffL8###80*:",
+            "                      .:;rt+*fffff+trr+ffffffffL0###0*rir+******+ti;,.",
+            "                   .:it*fLL00888###880fffLL0Lfff0###0LL08888000LLf**+r;:.",
+            "                  ,;t***fLL00888###880LLL08##0fL8###8LL00888000LLf**+ttr;,",
+            "                 ,;r+***fLL00888##880LLL08####L8###80LL00888000LLf**+ttti:,",
+            "                 ,:r+***fLL008888#880LL08###0f8###80LLL00888000LLf*++ttti:.",
+            "                  ,;r+**ffL0088888880000###8LfL8880LffL00880000Lff*++tti:,",
+            "                    ,:rt*fL0088888880Lf0###8LffLLLLf**fL080000LLff*+ri:,",
+            "                       .,:;irttttri;:;*0###8Lf*ffffff*i::;irrrrri;:,",
+            "                                    :f088##80Lff**ffLLf;",
+            "                                   ;08008###80LffffLL000r",
+            "                                  i0888088#8#800LLL000000t",
+            "                                 r88888888L0#8880*00000000t",
+            "                                r08888888Lr088880rf00000000t",
+            "                               i088888880i:088888i:L0000000Lt",
+            "                              ;L00088888r :088000i ;000000LLfi",
+            "                             :fL0000888+  ;880000t  i0000LLLf*;",
+            "                            .+fLL00000*   ;880000t   r00LLLff*+,",
+            "                            i*ffLLL00*.   i000000+    tLLLff**+r",
+            "                           :+**ffLLL*.    r000000+     rfff**++t;",
+            "                          .r++**fff+.     r000000+      i***++ttr,",
+            "                          :t+++***r       r000LLL+       ;+++tttr:",
+            "                          ;tt++++;        iLLLLLL+        :rtttrr;.",
+            "                         ,;ttttr,         ;fffffft         .;rrrr;,",
+            "                         ,:iii:           :ffffffr           ,;;;:,",
+            "                          ,,,.            :******;             ,,,",
+            "                                          ,++++++:",
+            "                                           r++++t,",
+            "                                           ittttr",
+            "                                           :tttt;",
+            "                                           ,irtr:",
+            "                                            :rr;.",
+            "                                            ,;r,",
+            "                                             :t,",
+            "                                             ,t:",
+            "                                             .t;",
+            "                                              ti",
+            "                                              rr",
+            "                                              it",
+            "                                              ;+.",
+            "                                              :+,",
+            "                                              ,+:",
+            "                                              .+;",
+            "                                               ti",
+            "                                               rr",
+            "                                               ir",
+            "                                               ;t",
+            "                                               :t.",
+            "                                               ,r,",
+            "                                               .r,",
+            "                                                i:",
+            "                                                i:",
+            "                                                ;;iiiiii;:",
+            "                                                iiiiirrrrrr;",
+            "                                               ;rrrrrrrrttttr,",
+            "                                               ;ttttttttttt+++:",
+            "                                                t++++++++++++++:",
     };
 
     private static void asciiFlower(Canvas c, float w, float h, float dt) {
@@ -191,7 +249,7 @@ final class Intro {
         float x = Easing.lerp(w * 1.16f, w * 0.30f, fly);
         float y = Easing.lerp(h * 0.30f, h * 0.42f, fly) + (float) Math.sin(t * 1.7f) * h * 0.012f;
         float scale = Easing.lerp(1f, 1.24f, fly) * (h / 540f);
-        float cell = 11.5f * scale;
+        float cell = 7.2f * scale;
         float fade = 1f - Easing.clamp01((t - WHITE_END + 0.25f) / 0.5f);
         if (fade <= 0f) {
             return;
@@ -213,7 +271,7 @@ final class Intro {
                 float hue = (col / (float) line.length() + row / (float) rows * 0.55f + t * 0.03f) % 1f;
                 int colr = Colors.hsv(hue, 0.62f, 0.96f);
                 String s = String.valueOf(ch);
-                c.text(Fonts.TEXT_BOLD, s, gx, gy, cell * 1.05f, colr);
+                c.text(Fonts.TEXT_BOLD, s, gx, gy, cell * 1.12f, colr);
             }
         }
         c.popAlpha();
