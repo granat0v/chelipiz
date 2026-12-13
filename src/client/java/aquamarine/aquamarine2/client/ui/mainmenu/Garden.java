@@ -51,6 +51,7 @@ final class Garden {
     private static final List<Stone> STONES = new ArrayList<>();
     private static final List<float[]> TUFTS = new ArrayList<>();   // {x, y, len, lean} of grass at the path edges
     private static final List<float[]> STEPS = new ArrayList<>();   // {x, y, r} darker trampled patches
+    private static final List<float[]> GRASS = new ArrayList<>();   // {u, v, size, variant} of the baked tufts
 
     private Garden() {
     }
@@ -110,6 +111,7 @@ final class Garden {
         hill(c, w, h);
         path(c, w, h);
         blades(c, w, h);
+        grassTufts(c, w, h);
         flowers(c, w, h);
         fireflies(c, w, h, dt);
         notes(c, w, h, dt);
@@ -142,8 +144,8 @@ final class Garden {
                 c.shadow(Shape.circle(x, y, r + 1f), 6f, Colors.withAlpha(0x8FB4FF, (int) (26 * tw)), false);
             }
         }
-        // a wide, cold moon glow hanging over the crest
-        float mx = w * 0.52f;
+        // a wide, cold moon glow hanging over the crest, left of the emblem
+        float mx = w * 0.38f;
         float my = horizon * 0.42f;
         c.shadow(Shape.circle(mx, my, h * 0.055f), h * 0.24f, 0x1E4E7FD9, false);
         c.shadow(Shape.circle(mx, my, h * 0.02f), h * 0.08f, 0x3D6E9BE8, false);
@@ -327,12 +329,40 @@ final class Garden {
     private static void blades(Canvas c, float w, float h) {
         if (BLADES.isEmpty()) {
             Random r = new GridRandom(31L);
-            for (int i = 0; i < 220; i++) {
+            for (int i = 0; i < 140; i++) {
                 BLADES.add(new Blade(r));
             }
         }
         for (Blade b : BLADES) {
             b.paint(c, w, h);
+        }
+    }
+
+    /** The baked grass tufts scattered over the meadow. */
+    private static void grassTufts(Canvas c, float w, float h) {
+        if (GRASS.isEmpty()) {
+            Random r = new GridRandom(517L);
+            for (int i = 0; i < 64; i++) {
+                float side = r.nextFloat() < 0.5f ? -1f : 1f;
+                float u = side * (0.06f + 0.52f * (float) Math.pow(r.nextFloat(), 0.8f));
+                float v = 0.10f + 0.88f * r.nextFloat();
+                GRASS.add(new float[]{u, v, 0.7f + 0.5f * r.nextFloat(), r.nextInt(3)});
+            }
+            GRASS.sort((a, b) -> Float.compare(a[1], b[1]));
+        }
+        for (float[] g : GRASS) {
+            float depth = g[1];
+            float scale = (0.30f + 0.95f * depth * depth) * g[2] * (h / 540f);
+            float y = h * (0.33f + 0.72f * depth);
+            float x = w * 0.5f + g[0] * w * (0.28f + 0.62f * depth);
+            float sw = 46f * scale * growT;
+            if (sw < 1f) {
+                continue;
+            }
+            var view = MenuArt.grass((int) g[3]);
+            if (view != null) {
+                c.image(Shape.rect(x - sw * 0.5f, y - sw * 0.92f, sw, sw), view, 0f, 0f, 1f, 1f, 0xE6FFFFFF, false);
+            }
         }
     }
 
@@ -408,7 +438,8 @@ final class Garden {
         float sx;
         float sy;
         float scale;
-        // the florets: {dx, dy, r, lit} in head radii; painted back to front
+        int art;
+        // the florets: {dx, dy, r, lit} in head radii; painted back to front (fallback path)
         final float[][] florets;
 
         Flower(Random r, int index) {
@@ -423,6 +454,7 @@ final class Garden {
             size = 0.62f + 0.38f * r.nextFloat();
             phase = r.nextFloat() * 6.2831853f;
             grow = r.nextFloat() * 0.55f;
+            art = r.nextInt(4);
 
             // the dome of florets: three rings, front-to-back
             List<float[]> fl = new ArrayList<>();
@@ -474,7 +506,7 @@ final class Garden {
             leanV += (0f - lean) * 0.42f - leanV * 0.072f;
             lean += leanV * 0.06f;
             float leanNow = (wind * 0.34f + lean + cursor) * g;
-            float headR = 9.6f * scale * g;
+            float headR = 10.6f * scale * g;
             float stem = 46f * scale * g;
             float swayX = leanNow * stem * 0.55f;
 
@@ -502,27 +534,35 @@ final class Garden {
                     x + swayX * 0.42f + (float) Math.cos(lb) * ll * 0.9f, y0 - stem * 0.58f + (float) Math.sin(lb) * ll * 0.9f,
                     2.1f * scale * g, (170 << 24) | (STEM & 0xFFFFFF));
 
-            // head: the umbel of florets, each with its own light
+            // head: the baked umbel sprite; drawn florets when the texture is missing
             float glow = 0.16f + pulse * 0.85f;
             c.shadow(Shape.circle(x2, y2 - headR * 0.3f, headR * 1.02f), headR * (2.2f + pulse * 2.6f),
                     Colors.withAlpha(FLOWER_GLOW, (int) (30 + 110 * glow)), false);
-            float lod = headR > 8.5f ? 1f : (headR > 4.6f ? 0.7f : 0.42f);
-            for (float[] f : florets) {
-                if (f[2] < 0.12f && lod < 0.7f) {
-                    continue;
+            var head = MenuArt.head(art);
+            if (head != null) {
+                float s = headR * 2.6f * (1f + 0.07f * pulse);
+                float hx = x2 - swayX * 0.10f;
+                float hy = y2 - headR * 0.52f;
+                c.image(Shape.rect(hx - s * 0.5f, hy - s * 0.5f, s, s), head, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
+            } else {
+                float lod = headR > 8.5f ? 1f : (headR > 4.6f ? 0.7f : 0.42f);
+                for (float[] f : florets) {
+                    if (f[2] < 0.12f && lod < 0.7f) {
+                        continue;
+                    }
+                    // higher florets of the dome sway a touch more
+                    float fr = f[2] * headR * (1f + 0.10f * pulse);
+                    float fx = x2 + f[0] * headR + swayX * (0.35f - f[1]) * 0.45f;
+                    float fy = y2 + f[1] * headR;
+                    int body = Colors.lerp(0x9DB2D6, FLOWER, f[3] * (0.78f + 0.22f * pulse));
+                    c.circle(fx, fy, fr, (232 << 24) | (body & 0xFFFFFF));
+                    if (lod >= 1f && fr > 1.7f) {
+                        c.circle(fx - fr * 0.30f, fy - fr * 0.38f, fr * 0.42f, (130 << 24) | 0xFFFFFF);
+                    }
                 }
-                // higher florets of the dome sway a touch more
-                float fr = f[2] * headR * (1f + 0.10f * pulse);
-                float fx = x2 + f[0] * headR + swayX * (0.35f - f[1]) * 0.45f;
-                float fy = y2 + f[1] * headR;
-                int body = Colors.lerp(0x9DB2D6, FLOWER, f[3] * (0.78f + 0.22f * pulse));
-                c.circle(fx, fy, fr, (232 << 24) | (body & 0xFFFFFF));
-                if (lod >= 1f && fr > 1.7f) {
-                    c.circle(fx - fr * 0.30f, fy - fr * 0.38f, fr * 0.42f, (130 << 24) | 0xFFFFFF);
-                }
+                // the warm heart under the umbel
+                c.circle(x2, y2 + headR * 0.06f, headR * 0.30f, 0xFFD9C9A8);
             }
-            // the warm heart under the umbel
-            c.circle(x2, y2 + headR * 0.06f, headR * 0.30f, 0xFFD9C9A8);
             c.shadow(Shape.circle(x2, y2, headR * 0.5f), headR * 0.9f,
                     Colors.withAlpha(WARM, (int) (22 + 80 * pulse)), false);
         }
