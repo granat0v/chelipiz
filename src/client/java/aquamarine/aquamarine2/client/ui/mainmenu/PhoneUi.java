@@ -328,13 +328,11 @@ final class PhoneUi {
                 note = null;
             }
         }
-        MainMenu module = MainMenu.get();
-        boolean allowed = module != null && module.notifications.isEnabled();
         boolean calm = app == App.LOCK || app == App.HOME || app == App.CLOCK || app == App.BALL;
         if (!calm) {
             nextNote = Math.max(nextNote, boot + 5f);
         }
-        if (allowed && calm && note == null && nextNote >= 0f && boot >= nextNote) {
+        if (calm && note == null && nextNote >= 0f && boot >= nextNote) {
             post();
         }
         switch (app) {
@@ -381,10 +379,6 @@ final class PhoneUi {
         }
         float gap = shown == 1 ? 7.5f : 12f + ThreadLocalRandom.current().nextFloat() * 14f;
         nextNote = boot + 4.6f + gap;
-        MainMenu module = MainMenu.get();
-        if (module != null && module.notificationSound.isEnabled()) {
-            Sounds.notification();
-        }
     }
 
     // ------------------------------------------------------------------ drawing
@@ -1541,8 +1535,6 @@ final class PhoneUi {
             return List.of();
         }
         return List.of(
-                new Toggle("Phone notifications", Icons.BELL, m.notifications),
-                new Toggle("Notification sound", Icons.MUSIC, m.notificationSound),
                 new Toggle("Intro every time", Icons.PLAY, m.fullIntro),
                 new Toggle("Loading screens", Icons.REFRESH, m.loaders),
                 new Toggle("Custom menus", Icons.LAYOUT, m.skin));

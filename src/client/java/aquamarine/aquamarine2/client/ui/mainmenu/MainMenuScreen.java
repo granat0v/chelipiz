@@ -19,6 +19,7 @@ import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Anim;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
 import aquamarine.aquamarine2.client.ui.anim.Spring;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
@@ -33,7 +34,6 @@ import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
-import net.minecraft.client.util.Window;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -42,29 +42,18 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Aquamarine title screen. A hand rises out of the dark holding a phone, switches it on, steps aside, and the menu
- * comes in on the left: everything the vanilla title screen offers (singleplayer, multiplayer, options,
- * credits, quit; language and accessibility live in the options as in vanilla), the mods list when Mod Menu is
- * installed and our account manager. The ClickGui opens with its key, as in game. Buttons other mods add to the screen are still drawn and work.
+ * The Aquamarine title screen. It opens with the intro (a rainbow ASCII flower, ink splats, a glitch
+ * flower and the night meadow growing out of the dark) and settles on the meadow: the trampled path,
+ * the white flowers swaying in the wind, the mark levitating over the welcome line. The menu itself
+ * stands on the left: everything the vanilla title screen offers (singleplayer, multiplayer, options,
+ * credits, quit) and our account manager. The ClickGui opens with its key, as in game. Buttons other
+ * mods add to the screen are still drawn and work.
  */
 public final class MainMenuScreen extends Screen implements UiLayer {
     static final int INK = 0xFFF2F4F8;
     static final int INK_DIM = 0xB0DCE1EA;
     static final int INK_FAINT = 0x5EDCE1EA;
     static final int ERROR = 0xFFF2777A;
-
-    // timeline of the full intro, seconds
-    private static final float RISE_A = 0.15f;
-    private static final float RISE_B = 2.05f;
-    private static final float PRESS_A = 2.3f;
-    private static final float PRESS_B = 2.75f;
-    private static final float SWITCH = 2.52f;
-    private static final float SHIFT_A = 3.45f;
-    private static final float SHIFT_B = 4.65f;
-    private static final float UI_FULL = 4.05f;
-    // the short entrance (back from a world)
-    private static final float SHORT_RISE = 1.15f;
-    private static final float UI_SHORT = 0.3f;
 
     private static final float ITEM_H = 30f;
     private static final float LABEL = 13.5f;
@@ -74,22 +63,14 @@ public final class MainMenuScreen extends Screen implements UiLayer {
 
     private static boolean introPlayed;
 
-    private final MenuRig rig = new MenuRig();
-    private final PhoneUi phone = new PhoneUi();
+    private final IntroScene intro;
     private final boolean full;
     private float t;
-    private boolean fast;
-    private boolean switched;
+    /** The menu clock when the intro ended, or -1 while it still plays. */
+    private float uiStartMark;
     private long lastNanos;
-    private float lookX;
-    private float lookY;
-    private float shift;
-    /** Seconds since we came back from another menu (the hand rises again, quicker). */
+    /** Seconds since we came back from another menu (the items return quicker). */
     private float back = 100f;
-
-    // the keys of the phone: pressed amounts (left, middle, right)
-    private float keyM;
-    private boolean overPhone;
 
     private float sw = 960f;
     private float sh = 540f;
@@ -159,42 +140,14 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         this(!introPlayed || fullIntroSetting());
     }
 
-    public MainMenuScreen(boolean fullIntro) {
+    public MainMenuScreen(boolean withIntro) {
         super(Text.translatable("narrator.screen.title"));
-        this.full = fullIntro && handOn();
+        this.full = withIntro;
+        this.intro = withIntro ? new IntroScene() : null;
         introPlayed = true;
+        uiStartMark = withIntro ? -1f : 0.25f;
         for (int i = 0; i < rowHover.length; i++) {
             rowHover[i] = new Anim(0f, 14f);
-        }
-        phone.host(new PhoneUi.Host() {
-            @Override
-            public void openClickGui() {
-                Sounds.menu(Sfx.OPEN);
-                client.setScreen(new aquamarine.aquamarine2.client.ui.clickgui.ClickGuiScreen(MainMenuScreen.this));
-            }
-
-            @Override
-            public List<PhoneUi.Entry> contacts() {
-                AccountManager am = AccountManager.INSTANCE;
-                List<PhoneUi.Entry> out = new ArrayList<>();
-                out.add(new PhoneUi.Entry(am.originalName(), Icons.USER, am.originalActive(), () -> {
-                    am.restoreOriginal();
-                    Sounds.menu(Sfx.CLICK);
-                }));
-                for (AccountManager.Account a : am.accounts()) {
-                    out.add(new PhoneUi.Entry(a.name(), Icons.USER, am.isActive(a.name()), () -> {
-                        am.login(a.name());
-                        Sounds.menu(Sfx.CLICK);
-                    }));
-                }
-                out.add(new PhoneUi.Entry(Lang.t("Manage accounts"), Icons.EDIT, false, () -> openAccounts(true)));
-                return out;
-            }
-        });
-        if (!this.full) {
-            phone.switchOn();
-            phone.skipBoot();
-            switched = true;
         }
     }
 
@@ -203,23 +156,15 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         return m != null && m.fullIntro.isEnabled();
     }
 
-    private static boolean handOn() {
-        MainMenu m = MainMenu.get();
-        return m == null || m.hand.isEnabled();
-    }
-
     private float uiStart() {
-        if (!handOn()) {
-            return 0.25f;
-        }
-        return full ? UI_FULL : UI_SHORT;
+        return uiStartMark;
     }
 
     // ------------------------------------------------------------------ vanilla screen plumbing
 
     @Override
     protected void init() {
-        // coming back from a vanilla menu (not from the ClickGui, which keeps the scene running underneath)
+        // coming back from a vanilla menu (not from the ClickGui, which keeps the meadow running underneath)
         if (lastNanos != 0L && System.nanoTime() - lastNanos > 250_000_000L && t > uiStart()) {
             back = 0f;
         }
@@ -298,7 +243,7 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         context.setCursor(cursor);
     }
 
-    // ------------------------------------------------------------------ the scene
+    // ------------------------------------------------------------------ the meadow
 
     /** Advances the clock; called from both passes of a frame, the second call gets a tiny step. */
     private float advance() {
@@ -308,172 +253,211 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         if (MenuBackdrop.splashCovers()) {
             return 0f;
         }
-        if (full && t < RISE_B && MenuBackdrop.consumeHandIntro()) {
-            // the startup splash already brought the hand up: continue from there
-            t = RISE_B;
-        }
-        if (fast && t < uiStart()) {
-            dt *= 3.5f;
-        }
         t += dt;
         back += dt;
         return dt;
     }
 
     /** Drawn under the vanilla GUI by {@link MenuBackdrop}; {@code interactive} is false under the ClickGui. */
-    void renderScene(boolean interactive) {
+    void renderScene(Canvas c, boolean interactive) {
         float dt = advance();
+        sw = c.width() / AquaRenderer.uiScale();
+        sh = c.height() / AquaRenderer.uiScale();
         MinecraftClient mc = MinecraftClient.getInstance();
-        Window window = mc.getWindow();
-        float scale = AquaRenderer.scaleNow();
-        sw = window.getFramebufferWidth() / scale;
-        sh = window.getFramebufferHeight() / scale;
-        float mx = (float) (mc.mouse.getX() * window.getFramebufferWidth() / Math.max(1, window.getWidth())) / scale;
-        float my = (float) (mc.mouse.getY() * window.getFramebufferHeight() / Math.max(1, window.getHeight())) / scale;
+        // mouse in logical units straight from the window
+        mouseX = (float) (mc.mouse.getX() * mc.getWindow().getFramebufferWidth() / Math.max(1, mc.getWindow().getWidth())) / AquaRenderer.uiScale();
+        mouseY = (float) (mc.mouse.getY() * mc.getWindow().getFramebufferHeight() / Math.max(1, mc.getWindow().getHeight())) / AquaRenderer.uiScale();
 
-        float tx = interactive ? Easing.clamp01(mx / sw) * 2f - 1f : 0f;
-        float ty = interactive ? Easing.clamp01(my / sh) * 2f - 1f : 0f;
-        float k = 1f - (float) Math.exp(-dt * 2.6f);
-        lookX += (tx - lookX) * k;
-        lookY += (ty - lookY) * k;
-
-        boolean hand = handOn();
-        if (hand) {
-            keyM = Math.max(0f, keyM - dt * 5f);
-            pose();
-            float[] p = phonePoint(mx, my);
-            float[] d = displayPoint(p);
-            overPhone = interactive && MenuRig.onPhone(p);
-            phone.pointer(interactive && d != null ? d[0] : -1f, d != null ? d[1] : -1f);
-            phone.update(dt, interactive ? Math.max(-1f, Math.min(1f, (mx / sw - 0.5f) * 2f)) : 0f,
-                    interactive ? Math.max(-1f, Math.min(1f, (my / sh - 0.5f) * 2f)) : 0f);
+        if (intro != null && !intro.done()) {
+            intro.paint(c, sw, sh, dt, mouseX, mouseY);
+            return;
         }
-
-        MenuScene.Frame f = new MenuScene.Frame();
-        float aspect = sw / Math.max(1f, sh);
-        f.scene = hand;
-        f.rig = hand ? rig : null;
-        f.phone = phone;
-        f.power = hand ? Math.min(1.15f, phone.backlight()) : 0f;
-        f.keyM = keyM;
-        f.glow = 0.16f + 0.26f * Math.min(1f, f.power);
-        f.lightX = (hand ? rig.x / (5f * aspect) : 0.4f) * 0.45f;
-        f.lightY = -0.12f;
-        f.driftX = lookX * 0.03f;
-        f.driftY = -lookY * 0.02f;
-        // the logo is drawn once, above the items (renderUi), never again in the scene
-        f.logo = false;
-        f.barAlpha = hand ? f.barAlpha : 0f;
-        MenuScene.render(f);
-    }
-
-    /** Stage x of the phone once it stepped aside. */
-    private float sideX(float aspect) {
-        float half = 5f * aspect;
-        return Math.max(1.6f, Math.min(half * 0.42f, half - 2.4f));
-    }
-
-    private static float seg(float t, float a, float b) {
-        return Easing.clamp01((t - a) / (b - a));
-    }
-
-    private static float smooth(float x) {
-        return x * x * (3f - 2f * x);
-    }
-
-    private void pose() {
-        float aspect = sw / Math.max(1f, sh);
-        float side = sideX(aspect);
-        float restY = -0.25f;
-        float settle;
-        rig.scale = 2.55f;
-        if (full) {
-            float rise = Easing.outCubic(seg(t, RISE_A, RISE_B));
-            shift = Easing.inOutCubic(seg(t, SHIFT_A, SHIFT_B));
-            rig.x = Easing.lerp(0.4f, side, shift);
-            rig.y = Easing.lerp(-13f, restY, rise);
-            rig.roll = Easing.lerp(-0.22f, 0.03f, rise) - 0.02f * shift;
-            // it comes up face tilted back and turned away, and turns to face the viewer
-            rig.pitch = Easing.lerp(-0.62f, 0.05f, rise);
-            rig.yaw = Easing.lerp(-0.45f, 0f, rise) - 0.06f * shift;
-            // the thumb pushes the middle key: the whole hand gives a little
-            float press = (float) Math.sin(Math.PI * seg(t, PRESS_A, PRESS_B));
-            keyM = Math.max(keyM, press);
-            rig.y -= 0.05f * press;
-            if (!switched && t >= SWITCH) {
-                switched = true;
-                phone.switchOn();
-                Sounds.menu(Sfx.SWITCH_ON);
-            }
-            settle = SHIFT_B;
-        } else {
-            float rise = Easing.outCubic(seg(t, 0f, SHORT_RISE));
-            shift = 1f;
-            rig.x = side;
-            rig.y = Easing.lerp(-13f, restY, rise);
-            rig.roll = Easing.lerp(-0.16f, 0.01f, rise);
-            rig.pitch = Easing.lerp(-0.5f, 0.05f, rise);
-            rig.yaw = Easing.lerp(-0.3f, -0.06f, rise);
-            settle = SHORT_RISE * 0.6f;
+        if (intro != null && uiStartMark < 0f) {
+            uiStartMark = t;
         }
-        float again = 1f - Easing.outCubic(Easing.clamp01(back / 0.8f));
-        rig.y -= 10f * again;
-        rig.roll -= 0.08f * again;
-        rig.pitch -= 0.4f * again;
-        float idle = smooth(seg(t, settle - 0.6f, settle + 1.2f));
-        rig.y += idle * 0.06f * (float) Math.sin(t * 1.05f);
-        rig.roll += idle * 0.01f * (float) Math.sin(t * 0.77f + 1.3f);
-        rig.roll -= idle * lookX * 0.015f;
-        rig.x += idle * lookX * 0.08f;
-        // the phone follows the cursor a little, in 3D
-        rig.yaw += idle * (lookX * 0.16f + 0.025f * (float) Math.sin(t * 0.61f));
-        rig.pitch += idle * (lookY * 0.1f + 0.02f * (float) Math.sin(t * 0.83f + 0.4f));
-        rig.y -= idle * lookY * 0.05f;
-        float vib = phone.vibration();
-        if (vib > 0f) {
-            rig.x += 0.016f * vib * (float) Math.sin(t * 97f);
-            rig.roll += 0.006f * vib * (float) Math.sin(t * 83f);
-        }
-        rig.update();
+        MenuWorld.MAIN.paint(c, sw, sh, dt, mouseX, mouseY, 1f, 0f, interactive);
+        float appear = intro == null ? Easing.clamp01(t / 1.3f) : 1f;
+        MenuWorld.MAIN.paintWelcome(c, sw, sh, appear);
     }
 
-    /** Logical screen point -> phone space. */
-    private float[] phonePoint(float mx, float my) {
-        float aspect = sw / Math.max(1f, sh);
-        float nx = (mx / Math.max(1f, sw) * 2f - 1f) * aspect;
-        float ny = 1f - my / Math.max(1f, sh) * 2f;
-        return rig.toPhone(nx, ny);
+    // ------------------------------------------------------------------ input
+
+    private boolean introRunning() {
+        return intro != null && !intro.done();
     }
 
-    /** Phone point -> display (logical units of {@link PhoneUi}), or null off the display. */
-    private static float[] displayPoint(float[] p) {
-        if (Float.isNaN(p[0])) {
-            return null;
-        }
-        float[] uv = MenuRig.toScreen(p[0], p[1]);
-        if (uv[0] < 0f || uv[0] > 1f || uv[1] < 0f || uv[1] > 1f) {
-            return null;
-        }
-        return new float[]{uv[0] * PhoneUi.W, uv[1] * PhoneUi.H};
+    /** The display point under the mouse, also past the edges of the display. */
+    @Override
+    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
+        return super.mouseDragged(click, offsetX, offsetY);
     }
 
-    /** A click on the phone; true when it hit it. */
-    private boolean phoneClick(float mx, float my) {
-        float[] p = phonePoint(mx, my);
-        if (!MenuRig.onPhone(p)) {
-            return false;
-        }
-        if (MenuRig.onHome(p)) {
-            keyM = 1f;
-            phone.home();
-            Sounds.menu(Sfx.TICK);
+    @Override
+    public boolean mouseReleased(Click click) {
+        return super.mouseReleased(click);
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        Sounds.userInput();
+        float mx = AquaRenderer.fromGuiScaled(click.x());
+        float my = AquaRenderer.fromGuiScaled(click.y());
+        mouseX = mx;
+        mouseY = my;
+        int button = click.button();
+        if (introRunning()) {
+            intro.hurry();
             return true;
         }
-        float[] d = displayPoint(p);
-        if (d != null && phone.click(d[0], d[1])) {
-            Sounds.menu(Sfx.TICK);
+        if (accountsOpen) {
+            if (accountsClick(mx, my, button)) {
+                return true;
+            }
+        } else if (button == 0 && hovered >= 0 && hovered < items.size()) {
+            activate(items.get(hovered));
+            return true;
+        }
+        if (button == 0) {
+            if (!accountsOpen && inside(chipX, chipY, chipW, 34f)) {
+                openAccounts(true);
+                return true;
+            }
+            if (inside(creditsX, sh - 30f, creditsW, 16f)) {
+                Sounds.menu(Sfx.CLICK);
+                client.setScreen(new CreditsAndAttributionScreen(this));
+                return true;
+            }
+            // a flower under the cursor sings
+            if (MenuWorld.MAIN.click(sw, sh, mx, my)) {
+                return true;
+            }
+        }
+        return super.mouseClicked(click, doubled);
+    }
+
+    private void activate(Item item) {
+        if (item.disabled != null) {
+            return;
+        }
+        Sounds.menu(Sfx.CLICK);
+        item.action.run();
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (accountsOpen && scrollRows > 0) {
+            float target = scroll.target() - (float) Math.signum(verticalAmount);
+            scroll.target(Math.max(0f, Math.min(scrollRows, target)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        Sounds.userInput();
+        int key = input.key();
+        if (introRunning()) {
+            intro.hurry();
+            return true;
+        }
+        if (accountsOpen) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+                if (fieldFocused && field.length() > 0) {
+                    field.setLength(0);
+                    error = null;
+                } else {
+                    openAccounts(false);
+                }
+                return true;
+            }
+            if (fieldFocused) {
+                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                    submit();
+                } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                    if (field.length() > 0) {
+                        if (input.hasCtrl()) {
+                            field.setLength(0);
+                        } else {
+                            field.setLength(field.length() - 1);
+                        }
+                    }
+                    error = null;
+                    caret = 0f;
+                } else if (input.hasCtrl() && key == GLFW.GLFW_KEY_V) {
+                    String clip = client.keyboard.getClipboard();
+                    for (char ch : clip.toCharArray()) {
+                        type(ch);
+                    }
+                } else if (input.hasCtrl() && key == GLFW.GLFW_KEY_A) {
+                    field.setLength(0);
+                }
+                return true;
+            }
+        }
+        ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
+        if (gui != null && key == gui.bind().key() && key > 0) {
+            Sounds.menu(Sfx.OPEN);
+            gui.open();
+            return true;
+        }
+        if (!accountsOpen && !items.isEmpty()) {
+            if (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_TAB && !input.hasShift()) {
+                focused = focused < 0 ? 0 : (focused + 1) % items.size();
+                Sounds.menu(Sfx.TICK);
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_TAB) {
+                focused = focused <= 0 ? items.size() - 1 : focused - 1;
+                Sounds.menu(Sfx.TICK);
+                return true;
+            }
+            if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE) && focused >= 0) {
+                activate(items.get(focused));
+                return true;
+            }
+        }
+        return super.keyPressed(input);
+    }
+
+    @Override
+    public boolean charTyped(CharInput input) {
+        if (!accountsOpen || !fieldFocused || !input.isValidChar()) {
+            return super.charTyped(input);
+        }
+        for (char ch : input.asString().toCharArray()) {
+            type(ch);
         }
         return true;
+    }
+
+    private void type(char ch) {
+        if (field.length() >= 16) {
+            shake = 0.5f;
+            return;
+        }
+        if (ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '_') {
+            field.append(ch);
+            error = null;
+            caret = 0f;
+        } else if (ch == ' ') {
+            field.append('_');
+            caret = 0f;
+        } else {
+            shake = 0.5f;
+            error = Lang.t("3 to 16 characters: latin letters, digits and _");
+        }
+    }
+
+    @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        focused = -1;
+        super.mouseMoved(mouseX, mouseY);
+    }
+
+    @Override
+    public String toString() {
+        return "MainMenuScreen[" + String.format(Locale.ROOT, "%.2f", t) + "]";
     }
 
     // ------------------------------------------------------------------ the interface
@@ -521,15 +505,10 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         return Easing.outCubic(Easing.clamp01((ui - 0.06f * index) / 0.55f));
     }
 
-    /** Height of the logo and the name above the items, gap included. */
+    /** Height of the mark and the name above the items, gap included. */
     private static final float HEADER_H = 64f;
 
-    private final LogoDecor decor = new LogoDecor();
-
-    /**
-     * The logo mark and "Aquamarine Client" on one line above the items. In winter dress (MainMenu setting) the
-     * letters carry snow the cursor can brush off, a garland of LEDs hangs under the name and the mark wears a hat.
-     */
+    /** The mark and "Aquamarine Client" on one line above the items. */
     private void header(Canvas c, float x, float y, float ui, float dt) {
         float in = Easing.outCubic(Easing.clamp01(ui / 0.7f));
         if (in <= 0f) {
@@ -537,27 +516,24 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
         float cy = y + 22f;
         float ox = (1f - in) * -14f;
-        boolean winter = MainMenu.get() == null || MainMenu.get().winter.isEnabled();
         c.pushAlpha(in);
-        // a soft accent halo behind the mark, wide enough that it never clips
+        // a soft accent halo behind the mark
         c.shadow(Shape.rect(x - 4f + ox, cy - 15f, 30f, 30f, 15f), 18f, Colors.withAlpha(Theme.accent, 46), false);
-        c.icon(Icons.LOGO, x + 11f + ox, cy, 28f, Theme.accent);
+        GpuTextureView logo = MenuArt.logo();
+        if (logo != null) {
+            c.image(Shape.rect(x - 3f + ox, cy - 14f, 28f, 28f, 0f), logo, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
+        } else {
+            c.icon(Icons.LOGO, x + 11f + ox, cy, 28f, Theme.accent);
+        }
         float tx = x + 34f + ox;
         float size = 17f;
         String brand = "Aquamarine";
         float bw = c.text(Fonts.BRAND, brand, tx, cy, size, INK);
         float gap = size * 0.28f;
         // "Client" in the same line, lighter and in the accent, sharing the baseline of the name
-        float cw = c.text(Fonts.TEXT, "Client", tx + bw + gap, cy + 0.6f, size * 0.82f,
+        c.text(Fonts.TEXT, "Client", tx + bw + gap, cy + 0.6f, size * 0.82f,
                 Colors.withAlpha(Theme.accent, 225));
         c.popAlpha();
-        if (winter) {
-            decor.garland(c, x - 3f + ox, tx + bw + gap + cw + 3f, cy + 13.5f, 3, in);
-            decor.snow(c, Fonts.BRAND, brand, tx, cy, size, mouseX, mouseY, dt, in);
-            c.pushAlpha(in);
-            decor.hat(c, x + 18f + ox, cy - 9f, 30f);
-            c.popAlpha();
-        }
     }
 
     private void column(Canvas c, float x, float ui, float dt, boolean live) {
@@ -779,51 +755,31 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
         // dice: a random nickname
         float diceX = panelX + fieldW - 30f;
-        boolean overDice = live && inside(diceX, fieldY + 4f, 26f, 26f);
-        float hd = diceHover.update(dt, overDice ? 1f : 0f);
-        c.icon(Icons.REFRESH, diceX + 13f, fieldY + 17f, 12f, Colors.lerp(INK_FAINT, INK, hd));
+        float hDice = diceHover.update(dt, live && inside(diceX, fieldY + 4f, 26f, 26f) ? 1f : 0f);
+        c.icon(Icons.REFRESH, diceX + 13f, fieldY + 17f, 12f, Colors.lerp(INK_FAINT, Theme.accent, hDice));
         // add
         float addX = panelX + fieldW + 8f;
-        float addW = w + 12f - fieldW - 8f;
-        boolean overAdd = live && inside(addX, fieldY, addW, 34f);
-        float hAdd = addHover.update(dt, overAdd ? 1f : 0f);
-        Shape add = Shape.rect(addX, fieldY, addW, 34f, 12f);
-        c.fill(add, Colors.lerp(Colors.withAlpha(Theme.accent, 200), Theme.accent, hAdd));
-        c.textCentered(Fonts.TEXT_BOLD, Lang.t("Play"), addX + addW * 0.5f, fieldY + 17.5f, 11.5f, 0xFF0B0D12);
-        if (overDice || overAdd) {
+        float hAdd = addHover.update(dt, live && inside(addX, fieldY, w + 12f - fieldW - 8f, 34f) ? 1f : 0f);
+        Shape add = Shape.rect(addX, fieldY, w + 12f - fieldW - 8f, 34f, 12f);
+        c.fill(add, Colors.lerp(Colors.withAlpha(Theme.accent, 42), Colors.withAlpha(Theme.accent, 78), hAdd));
+        c.stroke(add, 1f, Colors.withAlpha(Theme.accent, 130));
+        c.icon(Icons.CHECK, addX + (w + 12f - fieldW - 8f) * 0.5f, fieldY + 17f, 13f, 0xFFF2F4F8);
+        if (hAdd > 0.5f || hDice > 0.5f) {
             cursor = StandardCursors.POINTING_HAND;
-        } else if (live && inside(panelX, fieldY, fieldW, 34f)) {
-            cursor = StandardCursors.IBEAM;
-        }
-        float noteY = fieldY + 34f + 14f;
-        if (error != null) {
-            c.text(Fonts.TEXT, error, panelX + 2f, noteY, 9.5f, ERROR);
-        } else {
-            c.text(Fonts.TEXT, Lang.t("Takes effect on the next world or server"), panelX + 2f, noteY, 9.5f, INK_FAINT);
         }
     }
 
-    private static String lastUsed(long when) {
-        if (when <= 0L) {
-            return Lang.t("Never used");
-        }
-        long minutes = Math.max(0L, (System.currentTimeMillis() - when) / 60_000L);
-        if (minutes < 1L) {
-            return Lang.t("Just now");
-        }
-        if (minutes < 60L) {
-            return Lang.f("%s min ago", minutes);
-        }
-        long hours = minutes / 60L;
-        if (hours < 24L) {
-            return Lang.f("%s h ago", hours);
-        }
-        return Lang.f("%s d ago", hours / 24L);
+    private String lastUsed(long epoch) {
+        return Lang.t("Last used") + " " + (epoch <= 0L ? Lang.t("never")
+                : java.time.Instant.ofEpochMilli(epoch).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")));
     }
+
+    // ------------------------------------------------------------------ account actions
 
     private void submit() {
         String name = field.toString().trim();
-        if (!AccountManager.validName(name)) {
+        if (name.length() < 3 || name.length() > 16 || !name.matches("[A-Za-z0-9_]+")) {
             error = Lang.t("3 to 16 characters: latin letters, digits and _");
             shake = 1f;
             Sounds.menu(Sfx.SWITCH_OFF);
@@ -899,223 +855,5 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         }
         fieldFocused = false;
         return false;
-    }
-
-    // ------------------------------------------------------------------ input
-
-    private boolean introRunning() {
-        return t < uiStart() + 0.2f;
-    }
-
-    private void skipIntro() {
-        if (!fast && t < uiStart()) {
-            fast = true;
-        }
-    }
-
-    /** The display point under the mouse, also past the edges of the display (a swipe may leave it). */
-    private float[] displayAt(double guiX, double guiY) {
-        if (!handOn()) {
-            return null;
-        }
-        float[] p = phonePoint(AquaRenderer.fromGuiScaled(guiX), AquaRenderer.fromGuiScaled(guiY));
-        if (Float.isNaN(p[0])) {
-            return null;
-        }
-        float[] uv = MenuRig.toScreen(p[0], p[1]);
-        return new float[]{uv[0] * PhoneUi.W, uv[1] * PhoneUi.H};
-    }
-
-    @Override
-    public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-        float[] d = displayAt(click.x(), click.y());
-        if (d != null && click.button() == 0) {
-            phone.drag(d[0], d[1]);
-        }
-        return super.mouseDragged(click, offsetX, offsetY);
-    }
-
-    @Override
-    public boolean mouseReleased(Click click) {
-        if (click.button() == 0) {
-            float[] d = displayAt(click.x(), click.y());
-            if (d != null) {
-                phone.release(d[0], d[1]);
-            }
-        }
-        return super.mouseReleased(click);
-    }
-
-    @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
-        Sounds.userInput();
-        float mx = AquaRenderer.fromGuiScaled(click.x());
-        float my = AquaRenderer.fromGuiScaled(click.y());
-        mouseX = mx;
-        mouseY = my;
-        int button = click.button();
-        if (introRunning() && t < uiStart()) {
-            skipIntro();
-            return true;
-        }
-        if (accountsOpen) {
-            if (accountsClick(mx, my, button)) {
-                return true;
-            }
-        } else if (button == 0 && hovered >= 0 && hovered < items.size()) {
-            activate(items.get(hovered));
-            return true;
-        }
-        if (button == 0) {
-            if (!accountsOpen && inside(chipX, chipY, chipW, 34f)) {
-                openAccounts(true);
-                return true;
-            }
-            if (inside(creditsX, sh - 30f, creditsW, 16f)) {
-                Sounds.menu(Sfx.CLICK);
-                client.setScreen(new CreditsAndAttributionScreen(this));
-                return true;
-            }
-            if (handOn() && phoneClick(mx, my)) {
-                return true;
-            }
-        }
-        return super.mouseClicked(click, doubled);
-    }
-
-    private void activate(Item item) {
-        if (item.disabled != null) {
-            return;
-        }
-        Sounds.menu(Sfx.CLICK);
-        item.action.run();
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        if (handOn() && overPhone && verticalAmount != 0 && phone.scroll(verticalAmount > 0 ? -1 : 1)) {
-            return true;
-        }
-        if (accountsOpen && scrollRows > 0) {
-            float target = scroll.target() - (float) Math.signum(verticalAmount);
-            scroll.target(Math.max(0f, Math.min(scrollRows, target)));
-            return true;
-        }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
-    }
-
-    @Override
-    public boolean keyPressed(KeyInput input) {
-        Sounds.userInput();
-        int key = input.key();
-        if (introRunning() && t < uiStart()) {
-            skipIntro();
-            return true;
-        }
-        if (accountsOpen) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                if (fieldFocused && field.length() > 0) {
-                    field.setLength(0);
-                    error = null;
-                } else {
-                    openAccounts(false);
-                }
-                return true;
-            }
-            if (fieldFocused) {
-                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                    submit();
-                } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
-                    if (field.length() > 0) {
-                        if (input.hasCtrl()) {
-                            field.setLength(0);
-                        } else {
-                            field.setLength(field.length() - 1);
-                        }
-                    }
-                    error = null;
-                    caret = 0f;
-                } else if (input.hasCtrl() && key == GLFW.GLFW_KEY_V) {
-                    String clip = client.keyboard.getClipboard();
-                    for (char ch : clip.toCharArray()) {
-                        type(ch);
-                    }
-                } else if (input.hasCtrl() && key == GLFW.GLFW_KEY_A) {
-                    field.setLength(0);
-                }
-                return true;
-            }
-        }
-        if ((key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE) && handOn() && phone.back()) {
-            keyM = 1f;
-            Sounds.menu(Sfx.CLOSE);
-            return true;
-        }
-        if (handOn() && overPhone && phone.key(key)) {
-            return true;
-        }
-        ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-        if (gui != null && key == gui.bind().key() && key > 0) {
-            Sounds.menu(Sfx.OPEN);
-            gui.open();
-            return true;
-        }
-        if (!accountsOpen && !items.isEmpty()) {
-            if (key == GLFW.GLFW_KEY_DOWN || key == GLFW.GLFW_KEY_TAB && !input.hasShift()) {
-                focused = focused < 0 ? 0 : (focused + 1) % items.size();
-                Sounds.menu(Sfx.TICK);
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_TAB) {
-                focused = focused <= 0 ? items.size() - 1 : focused - 1;
-                Sounds.menu(Sfx.TICK);
-                return true;
-            }
-            if ((key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER || key == GLFW.GLFW_KEY_SPACE) && focused >= 0) {
-                activate(items.get(focused));
-                return true;
-            }
-        }
-        return super.keyPressed(input);
-    }
-
-    @Override
-    public boolean charTyped(CharInput input) {
-        if (!accountsOpen || !fieldFocused || !input.isValidChar()) {
-            return super.charTyped(input);
-        }
-        for (char ch : input.asString().toCharArray()) {
-            type(ch);
-        }
-        return true;
-    }
-
-    private void type(char ch) {
-        if (field.length() >= 16) {
-            shake = 0.5f;
-            return;
-        }
-        if (ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '_') {
-            field.append(ch);
-            error = null;
-            caret = 0f;
-        } else if (ch == ' ') {
-            field.append('_');
-            caret = 0f;
-        } else {
-            shake = 0.5f;
-            error = Lang.t("3 to 16 characters: latin letters, digits and _");
-        }
-    }
-
-    @Override
-    public void mouseMoved(double mouseX, double mouseY) {
-        focused = -1;
-        super.mouseMoved(mouseX, mouseY);
-    }
-
-    @Override
-    public String toString() {
-        return "MainMenuScreen[" + String.format(Locale.ROOT, "%.2f", t) + "]";
     }
 }

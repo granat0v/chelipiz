@@ -60,6 +60,23 @@ public final class AquaRenderer {
         vignette = darkness;
     }
 
+    /** Paints a full layer into the main framebuffer right away (the menu world, the loading splash). */
+    public static void paintLayer(java.util.function.Consumer<Canvas> painter) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        Window window = client.getWindow();
+        int fbWidth = window.getFramebufferWidth();
+        int fbHeight = window.getFramebufferHeight();
+        if (fbWidth <= 0 || fbHeight <= 0) {
+            return;
+        }
+        uiScale = computeScale(fbWidth, fbHeight);
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        painter.accept(CANVAS);
+        CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
+    }
+
     public static void renderUnderGui() {
         MinecraftClient client = MinecraftClient.getInstance();
         aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.renderUnderGui();
