@@ -825,6 +825,7 @@ public final class Canvas {
         if (quads == 0) {
             return;
         }
+        Pipelines.ensurePrecompiled();
         if (STRIDE != Pipelines.UI_FORMAT.getVertexSize()) {
             throw new IllegalStateException("Vertex stride mismatch: " + Pipelines.UI_FORMAT.getVertexSize());
         }
@@ -845,8 +846,22 @@ public final class Canvas {
             pass.bindTexture("FontSampler", fontAtlas, linear);
             pass.bindTexture("BlurSampler", blurTexture, linear);
             SpriteAtlasTexture sprites = spriteAtlas();
-            pass.bindTexture("SpriteSampler", sprites != null ? sprites.getGlTextureView() : blurTexture, linear);
-            GpuTextureView cover = aquamarine.aquamarine2.client.media.MediaArtwork.view();
+            GpuTextureView spritesView = null;
+            if (sprites != null) {
+                try {
+                    spritesView = sprites.getGlTextureView();
+                } catch (IllegalStateException notReady) {
+                    // the vanilla atlas is stitched during a resource reload: on the very first frames
+                    // its GL view does not exist yet, fall back to the placeholder like for a missing atlas
+                }
+            }
+            pass.bindTexture("SpriteSampler", spritesView != null ? spritesView : blurTexture, linear);
+            GpuTextureView cover = null;
+            try {
+                cover = aquamarine.aquamarine2.client.media.MediaArtwork.view();
+            } catch (Throwable notReady) {
+                // artwork textures are only created once the media session submits them
+            }
             GpuTextureView fallbackArt = cover != null ? cover : blurTexture;
             pass.setVertexBuffer(0, vertices);
             pass.setIndexBuffer(indices, shapeIndices.getIndexType());

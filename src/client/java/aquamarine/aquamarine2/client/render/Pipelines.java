@@ -3,11 +3,18 @@ package aquamarine.aquamarine2.client.render;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.ShaderType;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormatElement;
+import net.minecraft.client.gl.ShaderSourceGetter;
 import net.minecraft.client.gl.UniformType;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.Identifier;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 /**
  * Vertex format and render pipelines of the Aquamarine renderer.
@@ -67,6 +74,42 @@ public final class Pipelines {
                 .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
                 .withCull(false)
                 .build();
+    }
+
+    private static boolean precompiled;
+
+    /**
+     * Compiles our pipelines eagerly from the mod's own shader files. Until the first resource reload finishes the
+     * vanilla shader cache is empty: a pipeline compiled against it fails and is remembered as broken for the whole
+     * session, so the startup loading screen has to bring its own sources. After every reload the vanilla shader
+     * loader clears the device caches and the pipelines compile again from the pack resources as usual.
+     */
+    public static void ensurePrecompiled() {
+        if (precompiled || RenderSystem.getDevice() == null) {
+            return;
+        }
+        precompiled = true;
+        try {
+            ShaderSourceGetter own = Pipelines::readOwnShader;
+            RenderSystem.getDevice().precompilePipeline(UI, own);
+            RenderSystem.getDevice().precompilePipeline(BLUR_DOWN, own);
+            RenderSystem.getDevice().precompilePipeline(BLUR_UP, own);
+        } catch (Throwable ignored) {
+            // the vanilla loader compiles everything again after the first resource reload
+        }
+    }
+
+    /** Our shader sources, read straight from the mod jar: the resource manager can't serve them yet at startup. */
+    private static String readOwnShader(Identifier id, ShaderType type) {
+        if (!"aquamarine2".equals(id.getNamespace())) {
+            return null;
+        }
+        String file = "/assets/aquamarine2/shaders/" + id.getPath() + (type == ShaderType.VERTEX ? ".vsh" : ".fsh");
+        try (InputStream in = Pipelines.class.getResourceAsStream(file)) {
+            return in == null ? null : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static VertexFormatElement registerFloat4() {
