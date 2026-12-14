@@ -275,8 +275,9 @@ public final class MainMenuScreen extends Screen implements UiLayer {
         if (intro != null && uiStartMark < 0f) {
             uiStartMark = t;
         }
-        MenuWorld.MAIN.paint(c, sw, sh, dt, mouseX, mouseY, 1f, 0f, interactive);
+        MenuSceneRenderer.setParallax(mouseX / sw * 2f - 1f, mouseY / sh * 2f - 1f);
         float appear = intro == null ? Easing.clamp01(t / 1.3f) : 1f;
+        MenuSceneRenderer.render(0.10f, appear > 0.01f, 0f, 0.275f, 0.62f);
         MenuWorld.MAIN.paintWelcome(c, sw, sh, appear);
     }
 

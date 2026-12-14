@@ -549,16 +549,12 @@ public final class MenuWorld {
         float ly = h * 0.225f + (float) Math.sin(time * 0.9f) * h * 0.011f
                 + (float) Math.sin(time * 1.7f + 1.1f) * h * 0.004f;
 
-        // the halo under the mark breathes with it
+        // the mark itself is the 3D steel extrusion drawn by MenuSceneRenderer; here only its
+        // halo breathes underneath so the meadow lights up with it
         float breathe = 0.72f + 0.28f * (float) Math.sin(time * 1.6f);
         c.pushAlpha(a);
         c.shadow(Shape.rect(lx - logoSize * 0.42f, ly - logoSize * 0.42f, logoSize * 0.84f, logoSize * 0.84f,
                 logoSize * 0.2f), logoSize * 0.55f, Colors.withAlpha(Theme.accent, (int) (64 * breathe)), false);
-        GpuTextureView logo = MenuArt.logo();
-        if (logo != null) {
-            c.image(Shape.rect(lx - logoSize * 0.5f, ly - logoSize * 0.5f, logoSize, logoSize, 0f),
-                    logo, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
-        }
 
         // the welcome lights up word by word, just above the middle
         String welcome = "Добро пожаловать в Aquamarine! :3";

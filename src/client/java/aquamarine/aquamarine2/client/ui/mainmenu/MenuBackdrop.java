@@ -70,8 +70,8 @@ public final class MenuBackdrop {
     static void paintRoom(Canvas c) {
         float w = c.width() / AquaRenderer.uiScale();
         float h = c.height() / AquaRenderer.uiScale();
-        MenuWorld.MAIN.paint(c, w, h, 0.016f, -1000f, -1000f, 1f, 0.72f, false);
-        c.fill(aquamarine.aquamarine2.client.render.Shape.rect(0f, 0f, w, h, 0f), 0x5404060F);
+        MenuSceneRenderer.setParallax(0f, 0f);
+        MenuSceneRenderer.render(0.22f, false, 0f, 0f, 1f);
     }
 
     // ------------------------------------------------------------------ splash
@@ -114,8 +114,7 @@ public final class MenuBackdrop {
         AquaRenderer.paintLayer(c -> {
             float w = c.width() / AquaRenderer.uiScale();
             float h = c.height() / AquaRenderer.uiScale();
-            MenuWorld.MAIN.paint(c, w, h, dt, -1000f, -1000f, 1f, 0.55f, false);
-            c.fill(aquamarine.aquamarine2.client.render.Shape.rect(0f, 0f, w, h, 0f), 0x3804060F);
+            MenuSceneRenderer.render(0.24f, false, 0f, 0f, 1f);
             LoadScreen.paint(c, w, h, progress, alpha, age, null, null);
         });
     }

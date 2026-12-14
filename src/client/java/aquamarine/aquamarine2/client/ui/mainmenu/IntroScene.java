@@ -176,7 +176,7 @@ public final class IntroScene {
         // the dark under everything once the ink has fallen
         if (t < INK_END + 0.2f) {
             c.fill(Shape.rect(0f, 0f, w, h, 0f), 0xFFFFFFFF);
-        } else if (t < GROW_A + 1.2f) {
+        } else if (t < GROW_A) {
             c.fill(Shape.rect(0f, 0f, w, h, 0f), 0xFF05060B);
         }
 
@@ -196,7 +196,8 @@ public final class IntroScene {
             float grow = Easing.clamp01((t - GROW_A) / (GROW_B - GROW_A));
             float in = Easing.clamp01((t - GROW_A) / 0.85f);
             c.pushAlpha(in);
-            world.paint(c, w, h, dt, mx, my, grow, 0f, true);
+            MenuSceneRenderer.setGrowTarget(grow);
+            MenuSceneRenderer.render(0.10f, false, 0f, 0f, 1f);
             c.popAlpha();
             world.paintWelcome(c, w, h, Easing.clamp01((t - WELCOME_A) / (WELCOME_B - WELCOME_A)));
         }
