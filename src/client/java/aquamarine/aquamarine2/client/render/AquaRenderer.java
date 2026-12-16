@@ -66,15 +66,24 @@ public final class AquaRenderer {
         renderWorldLayers(client);
         // BetterMinecraft screen post (saturation, contrast, sharpen) over the world and the HUD, before the menus
         aquamarine.aquamarine2.client.render.fx.ScreenPost.render();
-        // the menus we draw go over the HUD and under the text and icons of their screen
-        if (aquamarine.aquamarine2.client.ui.menu.MenuChrome.active()) {
+        // the night garden under the vanilla menus, then the menus we draw over the HUD and under the text and
+        // icons of their screen
+        if (aquamarine.aquamarine2.client.ui.menu.MenuChrome.active()
+                || aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.sceneThisFrame()) {
             Window window = client.getWindow();
             int fbWidth = window.getFramebufferWidth();
             int fbHeight = window.getFramebufferHeight();
             if (fbWidth > 0 && fbHeight > 0) {
                 uiScale = computeScale(fbWidth, fbHeight);
                 CANVAS.begin(fbWidth, fbHeight);
-                aquamarine.aquamarine2.client.ui.menu.MenuChrome.paint(CANVAS, (float) window.getScaleFactor(), fbWidth, fbHeight);
+                CANVAS.pushTransform(0f, 0f, uiScale);
+                if (aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.sceneThisFrame()) {
+                    aquamarine.aquamarine2.client.ui.mainmenu.MenuBackdrop.paintScene(CANVAS);
+                }
+                CANVAS.popTransform();
+                if (aquamarine.aquamarine2.client.ui.menu.MenuChrome.active()) {
+                    aquamarine.aquamarine2.client.ui.menu.MenuChrome.paint(CANVAS, (float) window.getScaleFactor(), fbWidth, fbHeight);
+                }
                 flush(client, fbWidth, fbHeight);
             }
         }
@@ -196,32 +205,21 @@ public final class AquaRenderer {
     }
 
 
-    /**
-     * Draws {@code canvas} into an offscreen texture of {@code width} x {@code height} (the phone display of the main
-     * menu). No backdrop blur there: the canvas must not use glass or backdrop surfaces.
-     */
-    public static void flushOffscreen(Canvas canvas, GpuTextureView target, int width, int height, float scale) {
-        if (canvas.isEmpty()) {
+    /** Paints a full-screen overlay with its own canvas and flush (the loading splash at the end of the frame). */
+    public static void paintOverlay(java.util.function.Consumer<Canvas> painter) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        Window window = client.getWindow();
+        int fbWidth = window.getFramebufferWidth();
+        int fbHeight = window.getFramebufferHeight();
+        if (fbWidth <= 0 || fbHeight <= 0) {
             return;
         }
-        Matrix4f projection = new Matrix4f().setOrtho(0f, width, height, 0f, -1f, 1f);
-        GpuBufferSlice uniforms;
-        ByteBuffer data = MemoryUtil.memCalloc(FRAME_UNIFORM_SIZE);
-        try {
-            projection.get(0, data);
-            data.putFloat(64, width);
-            data.putFloat(68, height);
-            data.putFloat(72, 1f / width);
-            data.putFloat(76, 1f / height);
-            data.putFloat(80, scale);
-            data.putFloat(84, (System.nanoTime() % 1_000_000_000_000L) / 1.0e9f);
-            data.position(0);
-            data.limit(FRAME_UNIFORM_SIZE);
-            uniforms = UNIFORMS.uploadSlice(data);
-        } finally {
-            MemoryUtil.memFree(data);
-        }
-        canvas.flush(target, uniforms, Fonts.ATLAS.view(), BLUR.fallback());
+        uiScale = computeScale(fbWidth, fbHeight);
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        painter.accept(CANVAS);
+        CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
     }
 
     /** Current logical-to-framebuffer scale computed from the window, for code that runs before the passes. */

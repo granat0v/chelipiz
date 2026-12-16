@@ -6,7 +6,6 @@ import aquamarine.aquamarine2.client.render.AquaRenderer;
 import aquamarine.aquamarine2.client.render.Canvas;
 import aquamarine.aquamarine2.client.render.Shape;
 import aquamarine.aquamarine2.client.render.font.Fonts;
-import aquamarine.aquamarine2.client.render.font.Icons;
 import aquamarine.aquamarine2.client.ui.Colors;
 import aquamarine.aquamarine2.client.ui.Theme;
 import aquamarine.aquamarine2.client.ui.anim.Easing;
@@ -23,10 +22,11 @@ import net.minecraft.client.util.Window;
 import net.minecraft.text.Text;
 
 /**
- * Our loading screen for joining worlds and servers and for saving: the dark room, a small breathing mark, one line
- * saying what is going on and a short hairline of progress - nothing else. The vanilla screens keep working (they tick, close themselves,
- * keep their buttons); only their drawing is replaced. When the loading is over the layer fades out over whatever
- * comes next instead of cutting.
+ * Our loading screen for joining worlds and servers and for saving: the night garden behind, a lying flower in
+ * the middle that warms from grey glass to white as the work progresses, and the name "Aquamarine" written
+ * under it with a pen, stroke by stroke. One line says what is going on. The vanilla screens keep working (they
+ * tick, close themselves, keep their buttons); only their drawing is replaced. When the loading is over the
+ * layer fades out over whatever comes next instead of cutting.
  */
 public final class Loader {
     private static final float LINGER = 0.45f;
@@ -49,7 +49,7 @@ public final class Loader {
 
     /** Called instead of drawing a vanilla loading screen; false when the screen is not one of ours to replace. */
     public static boolean intercept(Screen screen) {
-        if (!MainMenu.loadersOn() || MenuScene.broken()) {
+        if (!MainMenu.loadersOn()) {
             return false;
         }
         if (screen instanceof LevelLoadingScreen s) {
@@ -98,7 +98,7 @@ public final class Loader {
         return requested || linger >= 0f;
     }
 
-    /** Draws the layer (room by OpenGL, the rest on {@code c}, flushed by the caller). */
+    /** Draws the layer on {@code c}, flushed by the caller. */
     public static void render(Canvas c, float mx, float my) {
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 0f : Math.min(0.1f, (now - lastNanos) / 1.0e9f);
@@ -131,71 +131,105 @@ public final class Loader {
         boolean live = requested;
         requested = false;
 
+        float k = 1f - (float) Math.exp(-dt * 6f);
+        shown += (Math.max(shown, progress < 0f ? shown : progress) - shown) * k;
+
         float w = c.width() / AquaRenderer.uiScale();
         float h = c.height() / AquaRenderer.uiScale();
+        art(c, shown, caption, alpha, -1f);
         float in = Easing.outCubic(Math.min(1f, age / 0.6f));
-
-        // the dark room only - no big splash logo: a small mark, one line of text and a hairline
-        MenuScene.Frame f = new MenuScene.Frame();
-        f.alpha = alpha;
-        f.glow = 0.2f;
-        f.lightY = 0.04f;
-        f.fade = 1f;
-        f.logo = false;
-        f.barAlpha = 0f;
-        MenuScene.render(f);
-
-        float cx = w * 0.5f;
-        float cy = h * 0.5f;
         c.pushAlpha(alpha * in);
-        float breath = 0.5f + 0.5f * (float) Math.sin(age * 2.0f);
-        c.shadow(Shape.circle(cx, cy - 26f, 12f), 22f, Colors.withAlpha(Theme.accent, (int) (34 + 26 * breath)), false);
-        c.icon(Icons.LOGO, cx, cy - 26f, 24f, Colors.lerp(Colors.withAlpha(Theme.accent, 200), Theme.accent, breath));
-
-        c.textCentered(Fonts.TEXT_BOLD, caption, cx, cy + 4f, 11.5f, MainMenuScreen.INK);
-        float ly = cy + 18f;
+        float cx = w * 0.5f;
+        float detailY = h * 0.5f + h * 0.185f;
         if (!detail.isEmpty()) {
-            c.textCentered(Fonts.TEXT, Fonts.TEXT.trim(detail, 9.5f, 380f), cx, ly, 9.5f, MainMenuScreen.INK_FAINT);
-            ly += 13f;
-        }
-
-        // progress: a short hairline with a soft glowing head; unknown length: a light gliding along it
-        float bw = 120f;
-        float by = ly;
-        float bx = cx - bw * 0.5f;
-        c.fadeLine(Shape.rect(bx - 10f, by, bw + 20f, 1.5f, 0.75f), 0x24FFFFFF);
-        if (progress >= 0f) {
-            float k = 1f - (float) Math.exp(-dt * 6f);
-            shown += (Math.max(shown, progress) - shown) * k;
-            float fw = Math.max(2f, bw * Math.min(1f, shown));
-            c.gradientH(Shape.rect(bx, by, fw, 1.5f, 0.75f), Colors.withAlpha(Theme.accent, 60), Theme.accent);
-            c.shadow(Shape.circle(bx + fw, by + 0.75f, 1.6f), 7f, Colors.withAlpha(Theme.accent, 150), false);
-            c.textCentered(Fonts.TEXT, Math.round(Math.min(1f, shown) * 100f) + "%", cx, by + 11f, 8.5f,
-                    MainMenuScreen.INK_FAINT);
-        } else {
-            float t = (float) ((Math.sin(age * 1.8f) + 1.0) * 0.5);
-            float sw2 = 36f;
-            float sx = bx + (bw - sw2) * Easing.inOutCubic(t);
-            c.fadeLine(Shape.rect(sx, by, sw2, 1.5f, 0.75f), Theme.accent);
+            c.textCentered(Fonts.TEXT, Fonts.TEXT.trim(detail, 9.5f, 380f), cx, detailY, 9.5f,
+                    Colors.withAlpha(0xC6D2E6, 190));
         }
 
         // the vanilla cancel button keeps working under ours
         if (live && cancelRect != null) {
             Window window = MinecraftClient.getInstance().getWindow();
-            float k = (float) window.getScaleFactor() / AquaRenderer.uiScale();
-            float x = cancelRect[0] * k;
-            float y = cancelRect[1] * k;
-            float bw2 = cancelRect[2] * k;
-            float bh = cancelRect[3] * k;
+            float scale = (float) window.getScaleFactor() / AquaRenderer.uiScale();
+            float x = cancelRect[0] * scale;
+            float y = cancelRect[1] * scale;
+            float bw = cancelRect[2] * scale;
+            float bh = cancelRect[3] * scale;
             String label = Lang.t("Cancel");
             float lw = Fonts.TEXT_BOLD.width(label, 12f) + 36f;
-            float px = x + (bw2 - lw) * 0.5f;
-            boolean hover = mx >= x && mx <= x + bw2 && my >= y && my <= y + bh;
+            float px = x + (bw - lw) * 0.5f;
+            boolean hover = mx >= x && mx <= x + bw && my >= y && my <= y + bh;
             Shape pill = Shape.rect(px, y + (bh - 26f) * 0.5f, lw, 26f, 13f);
             c.fill(pill, hover ? 0x26FFFFFF : 0x14FFFFFF);
             c.stroke(pill, 1f, hover ? 0x40FFFFFF : 0x22FFFFFF);
-            c.textCentered(Fonts.TEXT_BOLD, label, x + bw2 * 0.5f, y + bh * 0.5f, 12f, hover ? MainMenuScreen.INK : MainMenuScreen.INK_DIM);
+            c.textCentered(Fonts.TEXT_BOLD, label, x + bw * 0.5f, y + bh * 0.5f, 12f, hover ? 0xFFF2F4F8 : 0xB0DCE1EA);
         }
         c.popAlpha();
+    }
+
+    /**
+     * The loading screen art: the garden, the lying flower that warms to white with {@code progress} and the
+     * pen-written name below it. {@code exit} 0..1 fades the whole thing out; -1 keeps it fully there.
+     */
+    public static void art(Canvas c, float progress, String caption, float alpha, float exit) {
+        float w = c.width() / AquaRenderer.uiScale();
+        float h = c.height() / AquaRenderer.uiScale();
+        float out = exit < 0f ? 0f : Easing.inOutCubic(Easing.clamp01(exit));
+        float a = alpha * (1f - out);
+        c.pushAlpha(a);
+        // our background: the night garden at rest
+        Garden.paint(c, w, h, 0f, 1f, false);
+        // a soft dark veil so the flower and the writing read clearly
+        c.fill(Shape.rect(0f, 0f, w, h), 0x540A1024);
+
+        float cx = w * 0.5f;
+        float cy = h * 0.42f;
+        float p = progress < 0f
+                ? 0.35f + 0.25f * (float) Math.sin(System.nanoTime() / 1.0e9 * 1.6f)
+                : Easing.clamp01(progress);
+        lyingFlower(c, cx, cy, h * 0.14f, p);
+
+        // the name is written under the flower, quickly, like a pen stroke
+        float size = h * 0.052f;
+        float write = Math.max(0.12f, p) * 1.15f;
+        int ink = Colors.lerp(0xB6C2D8, 0xF6F9FF, p);
+        Handwriting.paint(c, cx, cy + h * 0.145f, size, -0.30f, write, Colors.withAlpha(ink, 235));
+        if (caption != null && !caption.isEmpty()) {
+            c.textCentered(Fonts.TEXT_BOLD, caption, cx, cy + h * 0.235f, 11.5f, Colors.withAlpha(0xDCE4F2, 220));
+        }
+        // a hairline of progress under everything
+        float bw = w * 0.16f;
+        float by = cy + h * 0.265f;
+        c.fadeLine(Shape.rect(cx - bw * 0.5f - 10f, by, bw + 20f, 1.5f, 0.75f), 0x24FFFFFF);
+        float fw = Math.max(2f, bw * p);
+        c.gradientH(Shape.rect(cx - bw * 0.5f, by, fw, 1.5f, 0.75f), Colors.withAlpha(Theme.accent, 60), Theme.accent);
+        c.shadow(Shape.circle(cx - bw * 0.5f + fw, by + 0.75f, 1.6f), 7f, Colors.withAlpha(Theme.accent, 150), false);
+        c.popAlpha();
+    }
+
+    /** A flower lying on its side: five petals, a heart and a short stem, warming from grey glass to white. */
+    private static void lyingFlower(Canvas c, float cx, float cy, float r, float p) {
+        // grey, a little transparent at the start; white and bright at the end
+        int body = Colors.lerp(0x6E8098, 0xF4F8FF, Easing.inOutCubic(p));
+        int alpha = (int) (150 + 105 * Easing.inOutCubic(p));
+        int argb = (alpha << 24) | (body & 0xFFFFFF);
+        float glow = 6f + 22f * p;
+        c.shadow(Shape.circle(cx, cy, r * 0.7f), glow * 2.4f, Colors.withAlpha(0x9FC0FF, (int) (30 + 60 * p)), false);
+        // the petals lean to the right as if the flower lay down
+        float tilt = -0.55f;
+        for (int i = 0; i < 5; i++) {
+            float a = tilt + i * (float) (Math.PI * 2 / 5);
+            float dx = (float) Math.cos(a);
+            float dy = (float) Math.sin(a) * 0.62f;   // squashed: it is lying
+            c.line(cx - dx * r * 0.1f, cy - dy * r * 0.1f, cx + dx * r, cy + dy * r, r * 0.42f, argb);
+            c.circle(cx + dx * r, cy + dy * r, r * 0.21f, argb);
+        }
+        c.circle(cx, cy, r * 0.34f, (alpha << 24) | Colors.lerp(0x8A7A62, 0xFFE9C8, p));
+        c.circle(cx - r * 0.08f, cy - r * 0.1f, r * 0.15f, (alpha << 24) | 0xFFFFF4E2);
+        // a stem off to the left with a leaf
+        float sx = cx - r * 1.02f;
+        float sy = cy + r * 0.28f;
+        c.line(cx - r * 0.2f, cy + r * 0.1f, sx, sy, r * 0.09f, argb);
+        c.line(sx + r * 0.28f, sy - r * 0.06f, sx + r * 0.62f, sy - r * 0.5f, r * 0.16f,
+                (alpha << 24) | (Colors.lerp(0x5E7462, 0xD6E8CE, p) & 0xFFFFFF));
     }
 }
