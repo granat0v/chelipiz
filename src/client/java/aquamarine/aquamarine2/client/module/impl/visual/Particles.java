@@ -257,7 +257,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             worldY = player.getY();
             worldZ = player.getZ();
             double rate = worldAmount.getFloat() / 100f * 6f; // particles per second
-            worldTimer += dtSeconds(player);
+            worldTimer += tickSeconds();
             if (worldTimer > 1f / Math.max(0.5f, rate)) {
                 worldTimer = 0f;
                 spawnWorld(player);
@@ -275,11 +275,17 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         count = 0;
         bolts.clear();
         lastFrame = 0L;
+        lastTick = 0L;
     }
 
-    /** Seconds since the last tick (the tick runs at ~20 Hz, so one tick is ~0.05 s). */
-    private static double dtSeconds(Entity e) {
-        return 0.05;
+    private long lastTick;
+
+    /** Seconds since the last tick, measured (the tick runs at ~20 Hz, so one tick is ~0.05 s). */
+    private double tickSeconds() {
+        long now = System.nanoTime();
+        double dt = lastTick == 0L ? 0.05 : (now - lastTick) / 1_000_000_000.0;
+        lastTick = now;
+        return Math.min(0.25, Math.max(0.01, dt));
     }
 
     /** One ambient particle drifting near the player, drawn like a burst particle but with no target. */
@@ -414,8 +420,11 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
 
     /** A bolt: a jagged main channel from the sky to the target and a few branches, struck at once. */
     private static final class Bolt {
-        final List<double[]> channels = new ArrayList<>();
-        final List<Integer> counts = new ArrayList<>();
+        /** Cores and wide glows, built once when the strike starts. */
+        final List<Tubes.Cached> cores = new ArrayList<>();
+        final List<Tubes.Cached> glows = new ArrayList<>();
+        /** True for the main channel, false for the branches (they are thinner and dimmer). */
+        final List<Boolean> main = new ArrayList<>();
         final double x;
         final double y;
         final double z;
@@ -429,9 +438,19 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             this.z = z;
             this.seed = seed;
         }
+
+        /** Build the tube meshes for one channel now, so drawing it later is only lighting plus quads. */
+        void add(double[] pts, boolean isMain, float thick) {
+            int n = pts.length / 3;
+            float w = (isMain ? 0.045f : 0.025f) * thick;
+            cores.add(Tubes.cache(pts, n, false, w, 6, false));
+            glows.add(Tubes.cache(pts, n, false, w * 3.2f, 8, false));
+            main.add(isMain);
+        }
     }
 
     private void strike(Entity target) {
+        float thick = boltSize.getFloat();
         double tx = target.getX();
         double ty = target.getY() + target.getHeight() * 0.55;
         double tz = target.getZ();
@@ -441,8 +460,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
         double sz = tz + (random.nextDouble() - 0.5) * 7;
         double rough = 1.2 + random.nextDouble() * 0.9;
         double[] main = channel(sx, sy, sz, tx, ty, tz, 6, rough);
-        bolt.channels.add(main);
-        bolt.counts.add(main.length / 3);
+        bolt.add(main, true, thick);
         int branches = 2 + random.nextInt(4);
         int n = main.length / 3;
         for (int b = 0; b < branches; b++) {
@@ -456,8 +474,7 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             int levels = random.nextInt(2) == 0 ? 5 : 4;
             double[] branch = channel(bx, by, bz, bx + Math.cos(a) * len * 0.7, by - len, bz + Math.sin(a) * len * 0.7,
                     levels, 0.7 + random.nextDouble() * 0.6);
-            bolt.channels.add(branch);
-            bolt.counts.add(branch.length / 3);
+            bolt.add(branch, false, thick);
         }
         bolts.add(bolt);
         if (bolts.size() > 8) {
@@ -511,7 +528,6 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     }
 
     private void renderBolts(float dt) {
-        float thick = boltSize.getFloat();
         for (int b = bolts.size() - 1; b >= 0; b--) {
             Bolt bolt = bolts.get(b);
             bolt.age += dt;
@@ -533,19 +549,15 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
                 bright = (1f - k) * (1f - k) * (0.8f + 0.2f * (float) Math.sin(t * 90f + bolt.seed * 20f));
             }
             final float a = bright;
-            for (int ch = 0; ch < bolt.channels.size(); ch++) {
-                final int c = ch;
-                double[] pts = bolt.channels.get(c);
-                int n = bolt.counts.get(c);
-                float w = (c == 0 ? 0.045f : 0.025f) * thick;
+            for (int ch = 0; ch < bolt.cores.size(); ch++) {
+                final boolean isMain = bolt.main.get(ch);
                 // a white-hot core in a wide violet-blue glow; the bloom pass spreads it with no seams
                 WorldFx.glow(2.2f);
-                Tubes.tube(pts, n, false, w, 6, k -> alpha(0xFFF4F8FF, a * (c == 0 ? 1f : 0.85f - 0.4f * k)), false);
+                bolt.cores.get(ch).draw(f -> alpha(0xFFF4F8FF, a * (isMain ? 1f : 0.85f - 0.4f * f)));
                 WorldFx.glow(1.4f);
-                Tubes.tube(pts, n, false, w * 3.2f, 8, k -> alpha(0xFF8FA6FF, a * 0.32f * (c == 0 ? 1f : 0.7f - 0.4f * k)),
-                        false);
-                WorldFx.glow(0f);
+                bolt.glows.get(ch).draw(f -> alpha(0xFF8FA6FF, a * 0.32f * (isMain ? 1f : 0.7f - 0.4f * f)));
             }
+            WorldFx.glow(0f);
             WorldFx.ground(true, WorldFx.LIGHT_POOL, bolt.x, bolt.y + 0.03, bolt.z, 4.5f, 0f, alpha(0xFFB9C8FF, 0.6f * a));
         }
     }

@@ -83,10 +83,14 @@ public final class CameraController {
         }
         if (smoothing) {
             float k = (float) (1f - Math.exp(-dt * bm.f5Ease()));
-            aimYaw = MathHelper.lerp(aimYaw, targetYaw, k);
-            // wrap the shortest way so the ease never spins the long way round
+            // wrap the shortest way so the ease never spins the long way round (one lerp, not two)
             float dy = MathHelper.wrapDegrees(targetYaw - aimYaw);
             aimYaw += dy * k;
+            if (aimYaw > 180f) {
+                aimYaw -= 360f;
+            } else if (aimYaw < -180f) {
+                aimYaw += 360f;
+            }
             aimPitch = MathHelper.clamp(aimPitch + (targetPitch - aimPitch) * k, -90f, 90f);
         }
         boolean trail = bm != null && bm.smoothPosition();

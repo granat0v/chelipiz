@@ -31,7 +31,6 @@ public final class MotionBlurPass {
     private static final Matrix4f INV_VIEW = new Matrix4f();
     private static final Matrix4f TMP = new Matrix4f();
 
-    private static ShaderProgram program;
     /** One program per sample count (fixed loop), see {@link ShaderProgram#inject}. */
     private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<ShaderProgram> VARIANTS =
             new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
@@ -51,11 +50,16 @@ public final class MotionBlurPass {
     private static int linear;
     private static int nearest;
     private static boolean broken;
+    private static boolean initialized;
     private static boolean havePrev;
     private static double prevX;
     private static double prevY;
     private static double prevZ;
     private static long lastNanos;
+    /** The world and the frame size the remembered camera belongs to: another world or a resize starts over. */
+    private static Object lastWorld;
+    private static int lastWidth = -1;
+    private static int lastHeight = -1;
 
     private MotionBlurPass() {
     }
@@ -65,6 +69,8 @@ public final class MotionBlurPass {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (broken || module == null || mc.world == null || !WorldProjection.isReady()) {
             havePrev = false;
+            lastNanos = 0L;
+            lastWorld = null;
             return;
         }
         Framebuffer target = mc.getFramebuffer();
@@ -74,6 +80,14 @@ public final class MotionBlurPass {
         }
         int width = target.textureWidth;
         int height = target.textureHeight;
+        if (mc.world != lastWorld || width != lastWidth || height != lastHeight) {
+            // another world (or a new frame size): the remembered camera and the frame clock are stale
+            lastWorld = mc.world;
+            lastWidth = width;
+            lastHeight = height;
+            havePrev = false;
+            lastNanos = 0L;
+        }
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, Math.max(1.0e-4f, (now - lastNanos) / 1.0e9f));
         lastNanos = now;
@@ -115,7 +129,7 @@ public final class MotionBlurPass {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, SCENE.texture());
             glBindSampler(0, linear);
-            program = variant(module.samples());
+            ShaderProgram program = variant(module.samples());
             program.bind();
             program.setInt("uScene", 0);
             program.setInt("uDepth", 1);
@@ -166,15 +180,14 @@ public final class MotionBlurPass {
     }
 
     private static void init() {
-        if (program != null) {
+        if (initialized) {
             return;
         }
-        program = ShaderProgram.fromResources("aquamarine:motion_blur", "assets/aquamarine2/fx/fullscreen.vsh",
-                "assets/aquamarine2/fx/motion_blur.fsh");
         framebuffer = glGenFramebuffers();
         vertexArray = glGenVertexArrays();
         linear = sampler(GL_LINEAR);
         nearest = sampler(GL_NEAREST);
+        initialized = true;
     }
 
     private static int sampler(int filter) {
