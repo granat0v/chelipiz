@@ -47,13 +47,6 @@ public final class PvzTheme {
     public static final int DANGER_DARK = 0xFF7B201E;
     public static final int INFO = 0xFF58C7E8;
 
-    private static final float[] FIREFLY_X = {0.06f, 0.14f, 0.23f, 0.34f, 0.45f, 0.56f, 0.67f, 0.74f, 0.83f, 0.91f,
-            0.12f, 0.29f, 0.48f, 0.61f, 0.79f, 0.95f, 0.39f, 0.52f};
-    private static final float[] FIREFLY_Y = {0.22f, 0.62f, 0.41f, 0.74f, 0.29f, 0.66f, 0.38f, 0.78f, 0.49f, 0.25f,
-            0.84f, 0.55f, 0.82f, 0.46f, 0.71f, 0.64f, 0.18f, 0.34f};
-    private static final float[] FIREFLY_SPEED = {0.65f, 0.9f, 0.55f, 0.8f, 1.0f, 0.7f, 0.6f, 0.95f, 0.75f, 0.5f,
-            0.85f, 0.68f, 0.72f, 0.88f, 0.62f, 0.92f, 0.58f, 0.79f};
-
     private PvzTheme() {
     }
 
@@ -92,21 +85,10 @@ public final class PvzTheme {
             c.gradientV(Shape.rect(0f, h * 0.58f, w, h * 0.42f, 0f), GRASS_DARK, 0xFF183D12);
         }
 
-        // subtle sunny floating dust motes / pollen drifting above the daytime lawn
-        for (int i = 0; i < FIREFLY_X.length; i++) {
-            float sp = FIREFLY_SPEED[i];
-            float fx = (FIREFLY_X[i] * w + (float) Math.sin(time * sp * 0.65f + i * 1.9f) * 20f);
-            float fy = (FIREFLY_Y[i] * h + (float) Math.cos(time * sp * 0.50f + i * 2.7f) * 14f);
-            float tw = 0.25f + 0.75f * (float) Math.pow(0.5 + 0.5 * Math.sin(time * (1.4f + sp) + i * 3.1f), 2.0);
-            int col = (i & 1) == 0 ? 0xFFFFF8C2 : 0xFFE9FFBA;
-            c.circle(fx, fy, 4.5f + 2.5f * tw, Colors.alpha(col, 0.14f * tw));
-            c.circle(fx, fy, 1.5f + 0.8f * tw, Colors.alpha(0xFFFFFFFF, 0.55f * tw));
-        }
-
         if (dim > 0.001f) {
-            c.rect(0f, 0f, w, h, 0f, Colors.alpha(0xFF0A160D, dim * 0.8f));
+            c.rect(0f, 0f, w, h, 0f, Colors.alpha(0xFF0A160D, dim * 0.7f));
         }
-        c.vignette(0f, 0f, w, h, Colors.alpha(0xFF0B1C10, 0.28f));
+        c.vignette(0f, 0f, w, h, Colors.alpha(0xFF0B1C10, 0.22f));
     }
 
     // ------------------------------------------------------------------ header signboard
@@ -149,9 +131,6 @@ public final class PvzTheme {
         drawBolt(c, tx + tw - 8f, ty + 8f, 2.4f);
         drawBolt(c, tx + 8f, ty + th - 8f, 2.4f);
         drawBolt(c, tx + tw - 8f, ty + th - 8f, 2.4f);
-        // moss tuft on top edge
-        drawGrassTuft(c, tx + 22f, ty + 1f, 1.0f);
-        drawGrassTuft(c, tx + tw - 30f, ty + 1f, 0.85f);
 
         // crisp embossed title
         float titleY = ty + 20f;
@@ -161,8 +140,8 @@ public final class PvzTheme {
         c.text(Fonts.BRAND, "CLIENT", tx + 15f + zW, titleY + 1.8f, 14f, OUTLINE);
         c.text(Fonts.BRAND, "CLIENT", tx + 14f + zW, titleY, 14f, BONE_TEXT);
 
-        c.text(Fonts.TEXT_BOLD, "Plants vs. Zombies Edition  |  1.21.11", tx + 15f, ty + 38f, 8.8f,
-                Colors.alpha(GOLD, 0.92f));
+        c.text(Fonts.TEXT_BOLD, "1.21.11", tx + 15f, ty + 38f, 8.8f,
+                Colors.alpha(GOLD, 0.90f));
     }
 
     // ------------------------------------------------------------------ tombstone buttons
@@ -200,23 +179,16 @@ public final class PvzTheme {
                 : ColorUtil.lerp(STONE_DARK, 0xFF344B34, hover * 0.45f);
         c.gradientV(body, topCol, botCol);
 
-        // inner carved recess & subtle bevel highlight
+        // inner bevel highlight
         Shape inner = Shape.rect(bx + 3f, by + 3f, w - 6f, h - 6f, topR - 2f)
                 .radii(topR - 2f, topR - 2f, Math.max(2f, botR - 2f), Math.max(2f, botR - 2f));
-        c.stroke(inner, 1.4f, Colors.alpha(enabled ? (primary ? 0xFFC5FF87 : 0xFFE3EAD8) : 0xFF6B7370,
-                0.28f + 0.30f * hover));
+        c.stroke(inner, 1.3f, Colors.alpha(enabled ? (primary ? 0xFFC5FF87 : 0xFFE3EAD8) : 0xFF6B7370,
+                0.24f + 0.28f * hover));
         c.stroke(body, 2.0f, OUTLINE);
 
-        // decorative cracks (tombstone character)
-        c.line(bx + w - 22f, by + 2f, bx + w - 18f, by + 10f, 1.2f, Colors.alpha(OUTLINE, 0.32f));
-        c.line(bx + w - 18f, by + 10f, bx + w - 21f, by + 16f, 1.0f, Colors.alpha(OUTLINE, 0.25f));
-        c.line(bx + 18f, by + h - 3f, bx + 22f, by + h - 10f, 1.1f, Colors.alpha(OUTLINE, 0.28f));
-
-        // bottom grass strip so each button feels planted in the lawn
-        c.rect(bx + 6f, by + h - 3.5f, w - 12f, 3.5f, 1.8f,
+        // bottom grass strip so each button feels anchored on the lawn
+        c.rect(bx + 6f, by + h - 3.5f, w - 12f, 3.2f, 1.6f,
                 Colors.alpha(primary ? 0xFF1D4F12 : GRASS_MID, enabled ? 0.85f : 0.35f));
-        drawGrassTuft(c, bx + 14f, by + h - 1f, 0.72f);
-        drawGrassTuft(c, bx + w - 18f, by + h - 1f, 0.65f);
 
         // icon medallion
         float cy = by + h * 0.5f - 1f;
@@ -313,14 +285,8 @@ public final class PvzTheme {
         c.stroke(outer, 2.2f, OUTLINE);
         c.stroke(Shape.rect(x + 2.5f, y + 2.5f, w - 5f, h - 5f, 12f), 1.3f, Colors.alpha(WOOD_TRIM, 0.55f));
 
-        // top grass ribbon trim
-        float crownW = Math.min(w - 40f, 260f);
-        drawGrassTuft(c, x + 28f, y + 1f, 1.0f);
-        drawGrassTuft(c, x + w * 0.5f, y + 1f, 0.88f);
-        drawGrassTuft(c, x + w - 34f, y + 1f, 1.05f);
-        if (crownW > 0f) {
-            c.rect(x + 14f, y + 2f, w - 28f, 3.5f, 1.8f, Colors.alpha(GRASS_MID, 0.65f));
-        }
+        // clean top grass trim (no spiky placeholder tufts)
+        c.rect(x + 14f, y + 2f, w - 28f, 3.2f, 1.6f, Colors.alpha(GRASS_MID, 0.72f));
 
         // bolts in all four corners
         drawBolt(c, x + 10f, y + 10f, 3.0f);
@@ -402,12 +368,6 @@ public final class PvzTheme {
         c.circle(cx, cy + 0.6f, r + 0.8f, OUTLINE);
         c.circle(cx, cy, r, GOLD_DARK);
         c.circle(cx - r * 0.25f, cy - r * 0.25f, r * 0.45f, GOLD);
-    }
-
-    public static void drawGrassTuft(Canvas c, float x, float baseY, float s) {
-        c.line(x, baseY, x - 4.5f * s, baseY - 6.5f * s, 2.0f * s, GRASS_DARK);
-        c.line(x, baseY, x + 0.6f * s, baseY - 8.0f * s, 2.1f * s, GRASS_MID);
-        c.line(x, baseY, x + 5.0f * s, baseY - 6.0f * s, 2.0f * s, GRASS_BRIGHT);
     }
 
     /** Truncates text with ellipsis to fit {@code maxWidth}. */

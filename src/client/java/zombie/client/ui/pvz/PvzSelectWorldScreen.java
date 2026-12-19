@@ -157,7 +157,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         float enter = Easing.outCubic(Math.min(1f, age / 0.32f));
         panelX = Math.max(22f, screenW * 0.04f);
         panelY = 26f;
-        panelW = Math.min(560f, screenW * 0.62f);
+        panelW = Math.min(500f, screenW * 0.54f);
         panelH = screenH - 52f;
 
         c.pushAlpha(enter);
@@ -170,7 +170,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
 
         // search bar + refresh
         float sw = iw - 36f;
-        PvzTheme.drawTextField(c, ix, y, sw, 28f, search.toString(), "Поиск мира по названию…",
+        PvzTheme.drawTextField(c, ix, y, sw, 28f, search.toString(), "Поиск…",
                 searchFocused, PvzTheme.inside(mx, my, ix, y, sw, 28f) ? 1f : 0f, caretTime, false);
         PvzTheme.drawWoodButton(c, ix + sw + 6f, y, 30f, 28f, "", Icons.REFRESH,
                 PvzTheme.inside(mx, my, ix + sw + 6f, y, 30f, 28f) ? 1f : 0f, 0f, true, 3);
@@ -190,14 +190,14 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (loading) {
-            c.textCentered(Fonts.TEXT_BOLD, "Сканируем газоны…", listX + listW * 0.5f, listY + listH * 0.45f, 10.5f,
+            c.textCentered(Fonts.TEXT_BOLD, "Загрузка…", listX + listW * 0.5f, listY + listH * 0.45f, 10.5f,
                     PvzTheme.LIME_GLOW);
         } else if (!errorMsg.isEmpty()) {
             c.textCentered(Fonts.TEXT_BOLD, errorMsg, listX + listW * 0.5f, listY + listH * 0.45f, 10f,
                     PvzTheme.DANGER);
         } else if (filtered.isEmpty()) {
             c.textCentered(Fonts.TEXT_BOLD,
-                    allWorlds.isEmpty() ? "Миров пока нет — создайте свой первый!" : "Миры не найдены",
+                    allWorlds.isEmpty() ? "Нет миров" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + listH * 0.45f, 10f, PvzTheme.MUTED_TEXT);
         } else {
             float ry = listY - sc;
@@ -218,9 +218,9 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         float row1Y = panelY + panelH - 76f;
         float row2Y = panelY + panelH - 42f;
         float bw2 = (iw - 8f) * 0.5f;
-        PvzTheme.drawWoodButton(c, ix, row1Y, bw2, 30f, "Играть в мир", Icons.PLAY,
+        PvzTheme.drawWoodButton(c, ix, row1Y, bw2, 30f, "Играть", Icons.PLAY,
                 PvzTheme.inside(mx, my, ix, row1Y, bw2, 30f) ? 1f : 0f, 0f, hasSel && sel.isSelectable(), 1);
-        PvzTheme.drawWoodButton(c, ix + bw2 + 8f, row1Y, bw2, 30f, "Создать новый мир", Icons.ADD,
+        PvzTheme.drawWoodButton(c, ix + bw2 + 8f, row1Y, bw2, 30f, "Создать", Icons.ADD,
                 PvzTheme.inside(mx, my, ix + bw2 + 8f, row1Y, bw2, 30f) ? 1f : 0f, 0f, true, 0);
 
         float bw3 = (iw - 16f) / 3f;
@@ -234,11 +234,11 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         c.popTransform();
         c.popAlpha();
 
-        // right mascot zombie
+        // right mascot zombie anchored cleanly on the grass beside the panel
         float rightSpace = screenW - (panelX + panelW);
         if (rightSpace > 180f) {
-            float zX = panelX + panelW + rightSpace * 0.52f;
-            float zY = screenH * 0.82f;
+            float zX = panelX + panelW + rightSpace * 0.46f;
+            float zY = screenH * 0.84f;
             float zScale = Math.max(0.75f, Math.min(1.22f, screenH / 470f));
             mascot.render(c, zX, zY, zScale, mx, my, dt);
         }
@@ -279,10 +279,6 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         String ver = s.getVersion().getString();
         c.text(Fonts.TEXT_BOLD, modeLabel + (s.hasCheats() ? "  |  Читы" : "") + "  |  " + ver,
                 tx, y + 42f, 8.0f, s.isHardcore() ? PvzTheme.DANGER : PvzTheme.GOLD);
-
-        if (sel) {
-            PvzTheme.drawBadge(c, x + w - 10f, icy, "ВЫБРАН", PvzTheme.LIME_GLOW, true);
-        }
     }
 
     private void drawDeleteModal(Canvas c, LevelSummary sel, float mx, float my) {
@@ -293,7 +289,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         PvzTheme.drawPanel(c, mx0, my0, mw, mh, "УДАЛЕНИЕ МИРА", Icons.WARNING);
         c.textCentered(Fonts.TEXT_BOLD, "Удалить «" + sel.getDisplayName() + "»?",
                 screenW * 0.5f, my0 + 64f, 10.6f, PvzTheme.BONE_TEXT);
-        c.textCentered(Fonts.TEXT, "Мир исчезнет с газона навсегда.",
+        c.textCentered(Fonts.TEXT, "Восстановить мир будет нельзя.",
                 screenW * 0.5f, my0 + 82f, 8.8f, PvzTheme.MUTED_TEXT);
         float bw = 132f;
         float by = my0 + mh - 42f;

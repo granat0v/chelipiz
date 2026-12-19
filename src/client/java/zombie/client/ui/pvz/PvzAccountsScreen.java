@@ -98,7 +98,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         float enter = Easing.outCubic(Math.min(1f, age / 0.32f));
         panelX = Math.max(22f, screenW * 0.04f);
         panelY = 26f;
-        panelW = Math.min(540f, screenW * 0.59f);
+        panelW = Math.min(500f, screenW * 0.54f);
         panelH = screenH - 52f;
 
         c.pushAlpha(enter);
@@ -112,7 +112,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         // 1) add / quick-login bar
         float fieldW = iw - 216f;
         boolean invalid = nameInput.length() > 0 && !AccountManager.validName(nameInput.toString());
-        PvzTheme.drawTextField(c, ix, y, fieldW, 30f, nameInput.toString(), "Ник (3–16 символов A-Z, 0-9, _)",
+        PvzTheme.drawTextField(c, ix, y, fieldW, 30f, nameInput.toString(), "Ник",
                 focusField == 1, PvzTheme.inside(mx, my, ix, y, fieldW, 30f) ? 1f : 0f, caretTime, invalid);
         float bx = ix + fieldW + 6f;
         PvzTheme.drawWoodButton(c, bx, y, 76f, 30f, "Добавить", Icons.ADD,
@@ -127,21 +127,18 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
 
         // 2) search + status line
         float sw = iw * 0.56f;
-        PvzTheme.drawTextField(c, ix, y, sw, 26f, searchInput.toString(), "Поиск по сохранённым…",
+        PvzTheme.drawTextField(c, ix, y, sw, 26f, searchInput.toString(), "Поиск…",
                 focusField == 2, PvzTheme.inside(mx, my, ix, y, sw, 26f) ? 1f : 0f, caretTime, false);
         if (statusTimer > 0f) {
             float a = Math.min(1f, statusTimer);
             c.textRight(Fonts.TEXT_BOLD, statusText, ix + iw, y + 13f, 8.8f, Colors.alpha(statusColor, a));
-        } else {
-            c.textRight(Fonts.TEXT, "Всего: " + AccountManager.INSTANCE.accounts().size(), ix + iw, y + 13f, 8.8f,
-                    PvzTheme.MUTED_TEXT);
         }
         y += 34f;
 
         // 3) launcher original account pinned row
         String origName = AccountManager.INSTANCE.originalName();
         boolean origActive = AccountManager.INSTANCE.originalActive();
-        drawAccountRow(c, ix, y, iw, 44f, origName, "Аккаунт лаунчера", origActive, false, mx, my);
+        drawAccountRow(c, ix, y, iw, 44f, origName, "Лаунчер", origActive, false, mx, my);
         y += 52f;
 
         // 4) scrollable offline accounts list
@@ -159,9 +156,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (shown.isEmpty()) {
             c.textCentered(Fonts.TEXT_BOLD,
-                    AccountManager.INSTANCE.accounts().isEmpty()
-                            ? "Пока нет оффлайн-аккаунтов. Введите ник или нажмите обновить!"
-                            : "Ничего не найдено",
+                    AccountManager.INSTANCE.accounts().isEmpty() ? "Нет аккаунтов" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + Math.min(60f, listH * 0.45f), 9.6f, PvzTheme.MUTED_TEXT);
         } else {
             float ry = listY - sc;
@@ -181,15 +176,13 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         float by = panelY + panelH - 42f;
         PvzTheme.drawWoodButton(c, ix, by, 120f, 30f, "Назад", Icons.PREV,
                 PvzTheme.inside(mx, my, ix, by, 120f, 30f) ? 1f : 0f, 0f, true, 3);
-        c.textRight(Fonts.TEXT, "Смена ника применится к следующему миру или серверу", ix + iw, by + 15f, 8.2f,
-                Colors.alpha(PvzTheme.MUTED_TEXT, 0.85f));
 
         c.popTransform();
         c.popAlpha();
 
-        // right side: live dancing PvZ zombie synced with the active account!
-        float zX = panelX + panelW + (screenW - (panelX + panelW)) * 0.52f;
-        float zY = screenH * 0.82f;
+        // right side: original PvZ 1 zombie synced with the active account
+        float zX = panelX + panelW + (screenW - (panelX + panelW)) * 0.46f;
+        float zY = screenH * 0.84f;
         float zScale = Math.max(0.76f, Math.min(1.26f, screenH / 465f));
         if (screenW - (panelX + panelW) > 180f) {
             mascot.render(c, zX, zY, zScale, mx, my, dt);

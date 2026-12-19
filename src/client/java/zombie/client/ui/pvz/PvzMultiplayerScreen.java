@@ -124,7 +124,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
 
     private void pingOne(ServerInfo info) {
         info.ping = -1L;
-        info.label = Text.literal("Пингуем…");
+        info.label = Text.literal("Пинг…");
         new Thread(() -> {
             try {
                 pinger.add(info, () -> {
@@ -165,7 +165,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
         float enter = Easing.outCubic(Math.min(1f, age / 0.32f));
         panelX = Math.max(22f, screenW * 0.04f);
         panelY = 26f;
-        panelW = Math.min(570f, screenW * 0.63f);
+        panelW = Math.min(500f, screenW * 0.54f);
         panelH = screenH - 52f;
 
         c.pushAlpha(enter);
@@ -177,7 +177,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
         float y = panelY + 48f;
 
         float sw = iw - 140f;
-        PvzTheme.drawTextField(c, ix, y, sw, 28f, search.toString(), "Поиск сервера…",
+        PvzTheme.drawTextField(c, ix, y, sw, 28f, search.toString(), "Поиск…",
                 searchFocused && modal == Modal.NONE, PvzTheme.inside(mx, my, ix, y, sw, 28f) ? 1f : 0f,
                 caretTime, false);
         PvzTheme.drawWoodButton(c, ix + sw + 6f, y, 96f, 28f, "По адресу", Icons.BOLT,
@@ -200,9 +200,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (filtered.isEmpty()) {
             c.textCentered(Fonts.TEXT_BOLD,
-                    (serverList == null || serverList.size() == 0)
-                            ? "Список серверов пуст — добавьте первый или подключитесь по адресу!"
-                            : "Серверы не найдены",
+                    (serverList == null || serverList.size() == 0) ? "Нет серверов" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + listH * 0.45f, 9.6f, PvzTheme.MUTED_TEXT);
         } else {
             float ry = listY - sc;
@@ -225,7 +223,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
         float bw2 = (iw - 8f) * 0.5f;
         PvzTheme.drawWoodButton(c, ix, row1Y, bw2, 30f, "Подключиться", Icons.PLAY,
                 PvzTheme.inside(mx, my, ix, row1Y, bw2, 30f) ? 1f : 0f, 0f, hasSel, 1);
-        PvzTheme.drawWoodButton(c, ix + bw2 + 8f, row1Y, bw2, 30f, "Добавить сервер", Icons.ADD,
+        PvzTheme.drawWoodButton(c, ix + bw2 + 8f, row1Y, bw2, 30f, "Добавить", Icons.ADD,
                 PvzTheme.inside(mx, my, ix + bw2 + 8f, row1Y, bw2, 30f) ? 1f : 0f, 0f, true, 0);
 
         float bw3 = (iw - 16f) / 3f;
@@ -239,11 +237,11 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
         c.popTransform();
         c.popAlpha();
 
-        // right mascot zombie
+        // right mascot zombie anchored cleanly on the grass beside the panel
         float rightSpace = screenW - (panelX + panelW);
         if (rightSpace > 180f) {
-            float zX = panelX + panelW + rightSpace * 0.52f;
-            float zY = screenH * 0.82f;
+            float zX = panelX + panelW + rightSpace * 0.46f;
+            float zY = screenH * 0.84f;
             float zScale = Math.max(0.75f, Math.min(1.22f, screenH / 470f));
             mascot.render(c, zX, zY, zScale, mx, my, dt);
         }
@@ -361,7 +359,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
             fieldAddr.append(target.address);
             modalFocus = 1;
         } else if (m == Modal.ADD) {
-            fieldName.append("Сервер PvZ");
+            fieldName.append("Сервер");
             modalFocus = 2;
         } else if (m == Modal.DIRECT) {
             modalFocus = 2;

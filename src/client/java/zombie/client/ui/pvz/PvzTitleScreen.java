@@ -11,11 +11,9 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
-import zombie.client.account.AccountManager;
 import zombie.client.render.AquaRenderer;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
-import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.render.UiLayer;
 import zombie.client.ui.Colors;
@@ -23,9 +21,8 @@ import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
 
 /**
- * Full Plants vs. Zombies style main menu: twilight lawn backdrop, floating Zombie Client emblem + wooden signboard,
- * carved tombstone buttons on the left, and the dynamic dancing PvZ zombie with the active player nickname on the
- * right.
+ * Clean Plants vs. Zombies style main menu: daytime lawn backdrop, Zombie Client signboard, crisp carved buttons on
+ * the left, and the animated original PvZ 1 Browncoat Zombie standing on the right.
  */
 public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final int BTN_SINGLE = 0;
@@ -34,11 +31,10 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final int BTN_OPTIONS = 3;
     private static final int BTN_LANG = 4;
     private static final int BTN_QUIT = 5;
-    private static final int BTN_DANCE = 6;
 
     private final PvzZombieRenderer mascot = new PvzZombieRenderer();
-    private final Anim[] hover = new Anim[7];
-    private final Anim[] press = new Anim[7];
+    private final Anim[] hover = new Anim[6];
+    private final Anim[] press = new Anim[6];
     private float age;
     private float screenW = 960f;
     private float screenH = 540f;
@@ -98,60 +94,43 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         c.popTransform();
         c.popAlpha();
 
-        // tombstone action column
-        float btnY = logoY + 84f;
-        float bigH = 54f;
+        // tombstone action column — clean titles only, no filler subtitles or duplicate badges
+        float btnY = logoY + 90f;
+        float bigH = 48f;
         float medH = 44f;
         float gap = 11f;
-        String activeName = AccountManager.INSTANCE.currentName();
 
-        drawAnimatedTombstone(c, BTN_SINGLE, leftX, btnY, menuW, bigH, "Одиночная игра", "Выживание и свои миры",
+        drawAnimatedTombstone(c, BTN_SINGLE, leftX, btnY, menuW, bigH, "Одиночная игра", null,
                 Icons.PLAY, mx, my, dt, true, null, 0.06f);
         btnY += bigH + gap;
 
-        drawAnimatedTombstone(c, BTN_MULTI, leftX, btnY, menuW, medH, "Сетевая игра", "Серверы и онлайн",
+        drawAnimatedTombstone(c, BTN_MULTI, leftX, btnY, menuW, medH, "Сетевая игра", null,
                 Icons.SERVER, mx, my, dt, false, null, 0.12f);
         btnY += medH + gap;
 
-        drawAnimatedTombstone(c, BTN_ACCOUNTS, leftX, btnY, menuW, medH, "Аккаунты",
-                "Активен: " + (activeName.isEmpty() ? "—" : activeName),
-                Icons.USER, mx, my, dt, false, "PvZ", 0.18f);
+        drawAnimatedTombstone(c, BTN_ACCOUNTS, leftX, btnY, menuW, medH, "Аккаунты", null,
+                Icons.USER, mx, my, dt, false, null, 0.18f);
         btnY += medH + gap;
 
-        drawAnimatedTombstone(c, BTN_OPTIONS, leftX, btnY, menuW, medH, "Настройки", "Графика, звук и управление",
+        drawAnimatedTombstone(c, BTN_OPTIONS, leftX, btnY, menuW, medH, "Настройки", null,
                 Icons.SETTINGS, mx, my, dt, false, null, 0.24f);
-        btnY += medH + gap + 4f;
+        btnY += medH + gap + 6f;
 
         // compact bottom wooden row: Language + Quit
         float halfW = (menuW - 10f) * 0.5f;
-        drawAnimatedWood(c, BTN_LANG, leftX, btnY, halfW, 34f, "Язык", Icons.GLOBE, mx, my, dt, 0, 0.30f);
-        drawAnimatedWood(c, BTN_QUIT, leftX + halfW + 10f, btnY, halfW, 34f, "Выход", Icons.POWER, mx, my, dt, 2, 0.34f);
+        drawAnimatedWood(c, BTN_LANG, leftX, btnY, halfW, 36f, "Язык", Icons.GLOBE, mx, my, dt, 0, 0.30f);
+        drawAnimatedWood(c, BTN_QUIT, leftX + halfW + 10f, btnY, halfW, 36f, "Выход", Icons.POWER, mx, my, dt, 2, 0.34f);
 
-        // animated original PvZ 1 Browncoat Zombie standing directly on the daytime lawn
-        float zScale = Math.max(0.84f, Math.min(1.48f, h / 430f));
+        // animated original PvZ 1 Browncoat Zombie standing cleanly on the daytime lawn (click or Space to switch dance)
+        float zScale = Math.max(0.86f, Math.min(1.52f, h / 425f));
         float zX = Math.max(leftX + menuW + 140f, w * 0.72f);
-        float zY = h * 0.835f;
+        float zY = h * 0.855f;
         float zIn = Easing.outBack(Math.min(1f, Math.max(0f, (age - 0.12f) / 0.65f)));
         c.pushAlpha(Math.min(1f, age / 0.35f));
         c.pushTranslate((1f - zIn) * 65f, 0f);
         mascot.render(c, zX, zY, zScale, mx, my, dt);
-
-        // dance toggle button neatly planted below the zombie (stays above bottom status bar)
-        float dW = 148f;
-        float dH = 26f;
-        float dX = zX - dW * 0.5f;
-        float dY = Math.min(h - 56f, zY + 12f);
-        drawAnimatedWood(c, BTN_DANCE, dX, dY, dW, dH, "Сменить танец", Icons.MUSIC, mx, my, dt, 3, 0.38f);
         c.popTransform();
         c.popAlpha();
-
-        // bottom status bar
-        float barH = 24f;
-        c.rect(0f, h - barH, w, barH, 0f, Colors.alpha(0xFF0A140D, 0.72f));
-        c.rect(0f, h - barH, w, 1.2f, 0f, Colors.alpha(PvzTheme.GRASS_BRIGHT, 0.28f));
-        c.text(Fonts.TEXT_BOLD, "Zombie Client 1.21.11  |  Fabric", 16f, h - barH * 0.5f, 8.8f, PvzTheme.MUTED_TEXT);
-        c.textRight(Fonts.TEXT_BOLD, "Нажми на зомби, чтобы он сменил танец!", w - 16f, h - barH * 0.5f, 8.8f,
-                Colors.alpha(PvzTheme.GOLD, 0.86f));
     }
 
     private void drawAnimatedTombstone(Canvas c, int id, float x, float y, float w, float h, String label,
@@ -193,8 +172,8 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
 
         float leftX = Math.max(28f, screenW * 0.065f);
         float menuW = Math.min(340f, Math.max(255f, screenW * 0.35f));
-        float btnY = Math.max(28f, screenH * 0.095f) + 84f;
-        float bigH = 54f, medH = 44f, gap = 11f;
+        float btnY = Math.max(28f, screenH * 0.095f) + 90f;
+        float bigH = 48f, medH = 44f, gap = 11f;
 
         if (PvzTheme.inside(mx, my, leftX, btnY, menuW, bigH)) {
             press[BTN_SINGLE].snap(1f);
@@ -219,29 +198,19 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
             this.client.setScreen(new OptionsScreen(this, this.client.options));
             return true;
         }
-        btnY += medH + gap + 4f;
+        btnY += medH + gap + 6f;
         float halfW = (menuW - 10f) * 0.5f;
-        if (PvzTheme.inside(mx, my, leftX, btnY, halfW, 34f)) {
+        if (PvzTheme.inside(mx, my, leftX, btnY, halfW, 36f)) {
             press[BTN_LANG].snap(1f);
             this.client.setScreen(new LanguageOptionsScreen(this, this.client.options, this.client.getLanguageManager()));
             return true;
         }
-        if (PvzTheme.inside(mx, my, leftX + halfW + 10f, btnY, halfW, 34f)) {
+        if (PvzTheme.inside(mx, my, leftX + halfW + 10f, btnY, halfW, 36f)) {
             press[BTN_QUIT].snap(1f);
             this.client.scheduleStop();
             return true;
         }
 
-        float zX = Math.max(leftX + menuW + 140f, screenW * 0.72f);
-        float zY = screenH * 0.835f;
-        float dW = 148f, dH = 26f;
-        float dX = zX - dW * 0.5f;
-        float dY = Math.min(screenH - 56f, zY + 12f);
-        if (PvzTheme.inside(mx, my, dX, dY, dW, dH)) {
-            press[BTN_DANCE].snap(1f);
-            mascot.nextDance();
-            return true;
-        }
         if (mascot.onClick(mx, my)) {
             return true;
         }

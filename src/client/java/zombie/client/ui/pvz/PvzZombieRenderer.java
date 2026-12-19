@@ -6,7 +6,6 @@ import zombie.client.account.SkinFaces;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
-import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
 
 /**
@@ -239,54 +238,23 @@ public final class PvzZombieRenderer {
         // sprite canvas has shoes grounded tightly near the bottom (south-gravity extent)
         float drawY = footY + 6f * scale - totalJump * scale - drawH;
 
-        // 1. Soft feathered aura behind the zombie (gentle on sunny daytime lawn, brighter on dance/hover)
-        if (dance != Dance.CLASSIC || hover > 0.08f) {
-            float auraR = (dance == Dance.PARTY ? 68f : 56f) * scale * (0.94f + 0.06f * (float) Math.sin(time * 5.0f));
-            float auraAlpha = (dance == Dance.PARTY ? 0.20f : 0.14f) + hover * 0.12f;
-            c.shadow(Shape.circle(footX + swayX * 0.5f * scale, footY - 94f * scale, auraR * 0.65f),
-                    auraR * 0.9f, Colors.alpha(PvzTheme.LIME_GLOW, auraAlpha), false);
-        }
-
-        // 2. Grounded soft contact shadow right on the green grass under both shoes
+        // 1. Grounded soft contact shadow right on the green grass under both shoes (no neon glow halo)
         float shScale = 1f - Math.min(0.45f, totalJump / 75f);
         float shW = 104f * scale * shScale;
         float shH = 18f * scale * shScale;
         c.shadow(Shape.rect(footX - shW * 0.5f + swayX * 0.45f * scale, footY - shH * 0.42f, shW, shH, shH * 0.5f),
-                11f * scale, Colors.alpha(0xFF0A1D08, 0.56f * shScale + 0.14f), false);
+                11f * scale, Colors.alpha(0xFF0A1D08, 0.58f * shScale + 0.14f), false);
 
-        // 3. Crisp hand-painted original PvZ 1 zombie sprite
+        // 2. Crisp hand-painted original PvZ 1 zombie sprite
         if (sprite != null) {
             float u0 = flip ? 1f : 0f;
             float u1 = flip ? 0f : 1f;
             c.image(Shape.rect(drawX, drawY, drawW, drawH, 0f), sprite, u0, 0f, u1, 1f, 0xFFFFFFFF, false);
         }
 
-        // 4. Musical notes and golden/lime sparks while dancing or jumping
-        if (dance != Dance.CLASSIC || jumpTimer >= 0f || hover > 0.15f) {
-            drawDanceParticles(c, footX + swayX * 0.4f * scale, footY - 118f * scale, scale,
-                    dance == Dance.PARTY || jumpTimer >= 0f);
-        }
-
-        // 5. Overhead wooden nameplate with player's active nickname & skin face (clearly above wispy hairs)
-        float plateAnchorY = footY - (238f + totalJump * 0.55f) * scale;
+        // 3. Subtle overhead wooden nameplate with player's active nickname & skin face (no badge clutter at rest)
+        float plateAnchorY = footY - (236f + totalJump * 0.55f) * scale;
         drawNameplate(c, footX + swayX * 0.35f * scale, plateAnchorY, scale, activeName, namePop, hover);
-    }
-
-    private void drawDanceParticles(Canvas c, float cx, float cy, float scale, boolean burst) {
-        int count = burst ? 8 : 4;
-        for (int i = 0; i < count; i++) {
-            float phase = (time * (burst ? 2.2f : 1.15f) + i * (1f / count)) % 1f;
-            float side = (i % 2 == 0) ? -1f : 1f;
-            float px = cx + side * (50f + phase * (burst ? 62f : 36f) + (float) Math.sin(time * 3f + i) * 8f) * scale;
-            float py = cy - phase * (burst ? 74f : 56f) * scale;
-            float alpha = (float) Math.sin(phase * Math.PI);
-            int col = (i % 3 == 0) ? PvzTheme.GOLD : PvzTheme.LIME_GLOW;
-            c.circle(px, py, 7f * scale * alpha, Colors.alpha(col, 0.25f * alpha));
-            c.icon(i % 2 == 0 ? Icons.MUSIC : Icons.SPARKLES, px, py, (11.5f + 3f * alpha) * scale,
-                    Colors.alpha(OUTLINE, 0.55f * alpha));
-            c.icon(i % 2 == 0 ? Icons.MUSIC : Icons.SPARKLES, px, py, (10.5f + 3f * alpha) * scale,
-                    Colors.alpha(col, 0.96f * alpha));
-        }
     }
 
     private void drawNameplate(Canvas c, float cx, float cy, float scale, String name, float pop, float hover) {
@@ -298,9 +266,9 @@ public final class PvzZombieRenderer {
         float popScale = 1f + (float) Math.sin(pop * Math.PI) * 0.16f + hover * 0.04f;
 
         c.pushScale(cx, cy, popScale);
-        // subtle wood support shadow so the badge reads cleanly over bright blue sky
+        // wood support shadow so the badge reads cleanly over bright blue sky
         Shape board = Shape.rect(cx - pw * 0.5f, cy - ph * 0.5f, pw, ph, 7f * scale);
-        c.shadow(board, 12f, Colors.alpha(0xFF000000, 0.55f), true);
+        c.shadow(board, 12f, Colors.alpha(0xFF000000, 0.50f), true);
         c.fill(board.expand(1.6f), OUTLINE);
         c.gradientV(board, PvzTheme.WOOD_LIGHT, PvzTheme.WOOD_DARK);
         c.stroke(board.expand(-1.6f), 1.1f, Colors.alpha(pop > 0.05f ? PvzTheme.LIME_GLOW : PvzTheme.GOLD, 0.72f));
@@ -320,10 +288,11 @@ public final class PvzZombieRenderer {
         c.text(Fonts.DISPLAY, name, tx, cy, fontS,
                 AccountManager.INSTANCE.originalActive() ? PvzTheme.GOLD : PvzTheme.LIME_GLOW);
 
-        // tiny dance mode pill cleanly above the nameplate
-        String tag = hover > 0.3f ? "Нажми: " + dance.next().label : dance.label;
-        float pillY = cy - ph * 0.5f - 10f * scale;
-        PvzTheme.drawBadge(c, cx, pillY, tag, hover > 0.3f ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT, false);
+        // show current dance mode ONLY on hover so resting screen stays uncluttered
+        if (hover > 0.25f) {
+            float pillY = cy - ph * 0.5f - 10f * scale;
+            PvzTheme.drawBadge(c, cx, pillY, dance.label, PvzTheme.BONE_TEXT, false);
+        }
         c.popTransform();
     }
 }

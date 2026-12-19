@@ -69,45 +69,29 @@ public final class PvzSplashRenderer {
         float titleY = cy + embSize * 0.5f + 26f;
         c.textCentered(Fonts.BRAND, "ZOMBIE CLIENT", cx + 1.5f, titleY + 1.8f, 20f, PvzTheme.OUTLINE);
         c.textCentered(Fonts.BRAND, "ZOMBIE CLIENT", cx, titleY, 20f, PvzTheme.LIME_GLOW);
-        c.textCentered(Fonts.TEXT_BOLD, "Plants vs. Zombies Edition  |  1.21.11", cx, titleY + 18f, 9.8f,
-                Colors.alpha(PvzTheme.GOLD, 0.92f));
+        c.textCentered(Fonts.TEXT_BOLD, "1.21.11", cx, titleY + 18f, 9.8f,
+                Colors.alpha(PvzTheme.GOLD, 0.90f));
 
-        // PvZ dirt-and-grass progress bar
+        // clean PvZ dirt-and-grass progress bar (no duplicate emblem orb)
         float barW = Math.min(360f, w * 0.56f);
-        float barH = 22f;
+        float barH = 18f;
         float bx = cx - barW * 0.5f;
         float by = titleY + 42f;
         Shape track = Shape.rect(bx, by, barW, barH, barH * 0.5f);
-        c.shadow(track, 12f, Colors.alpha(0xFF000000, 0.55f), true);
+        c.shadow(track, 12f, Colors.alpha(0xFF000000, 0.50f), true);
         c.fill(track.expand(2.2f), PvzTheme.OUTLINE);
         c.gradientV(track, 0xFF3E2614, 0xFF23150B);
 
-        float fillW = Math.max(barH, barW * p);
         if (p > 0.01f) {
-            Shape fill = Shape.rect(bx + 2f, by + 2f, fillW - 4f, barH - 4f, (barH - 4f) * 0.5f);
+            float fillW = Math.max(barH - 4f, (barW - 4f) * p);
+            Shape fill = Shape.rect(bx + 2f, by + 2f, fillW, barH - 4f, (barH - 4f) * 0.5f);
             c.gradientV(fill, PvzTheme.GRASS_BRIGHT, PvzTheme.GRASS_MID);
             c.stroke(fill, 1.0f, Colors.alpha(0xFFD6FF9F, 0.5f));
         }
 
-        // rolling zombie head orb riding the progress front
-        float headX = bx + Math.max(12f, Math.min(barW - 12f, barW * p));
-        float headY = by + barH * 0.5f;
-        float roll = p * (float) Math.PI * 10f;
-        c.circle(headX, headY, 16f, Colors.alpha(PvzTheme.LIME_GLOW, 0.30f));
-        c.circle(headX, headY, 12f, PvzTheme.OUTLINE);
-        c.circle(headX, headY, 10f, PvzTheme.GRASS_BRIGHT);
-        if (emb != null) {
-            c.image(Shape.circle(headX, headY, 9.6f), emb, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
-        } else {
-            float ex = (float) Math.cos(roll) * 3f;
-            float ey = (float) Math.sin(roll) * 3f;
-            c.circle(headX - 3f + ex * 0.3f, headY - 1f + ey * 0.3f, 2.2f, 0xFFFFFFFF);
-            c.circle(headX + 3f + ex * 0.3f, headY - 1f + ey * 0.3f, 2.8f, 0xFFFFFFFF);
-        }
-
         int pct = Math.round(p * 100f);
-        String msg = p < 0.35f ? "Выкапываем газон…" : p < 0.72f ? "Будим зомби…" : p < 0.99f ? "Ставим надгробия…" : "Готово!";
-        c.textCentered(Fonts.TEXT_BOLD, msg + "  " + pct + "%", cx, by + barH + 17f, 10.2f, PvzTheme.BONE_TEXT);
+        String msg = p < 0.99f ? "Загрузка…  " + pct + "%" : "Готово";
+        c.textCentered(Fonts.TEXT_BOLD, msg, cx, by + barH + 17f, 10.2f, PvzTheme.BONE_TEXT);
 
         c.popAlpha();
     }
