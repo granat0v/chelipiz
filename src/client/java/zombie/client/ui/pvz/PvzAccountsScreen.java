@@ -194,8 +194,8 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         boolean hov = PvzTheme.inside(mx, my, x, y, w, h);
         Shape card = Shape.rect(x, y, w, h, 9f);
         c.gradientV(card,
-                active ? 0xFF2D4B28 : (hov ? 0xFF334239 : 0xFF27312B),
-                active ? 0xFF1B3318 : 0xFF1A221D);
+                active ? 0xFF3C4D3B : (hov ? 0xFF414957 : 0xFF343B46),
+                active ? 0xFF2A3829 : 0xFF272C35);
         c.stroke(card, active ? 1.8f : 1.3f,
                 Colors.alpha(active ? PvzTheme.LIME_GLOW : (hov ? PvzTheme.GRASS_BRIGHT : PvzTheme.OUTLINE),
                         active ? 0.9f : (hov ? 0.55f : 0.8f)));

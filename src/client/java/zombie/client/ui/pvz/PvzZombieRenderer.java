@@ -261,32 +261,31 @@ public final class PvzZombieRenderer {
         float fontS = Math.max(9.0f, 10.2f * scale);
         float faceS = 15f * scale;
         float tw = Fonts.DISPLAY.width(name, fontS);
-        float pw = Math.max(92f * scale, faceS + tw + 28f * scale);
-        float ph = 24f * scale;
+        float pw = Math.max(108f * scale, faceS + tw + 42f * scale);
+        float ph = 26f * scale;
         float popScale = 1f + (float) Math.sin(pop * Math.PI) * 0.16f + hover * 0.04f;
 
         c.pushScale(cx, cy, popScale);
-        // wood support shadow so the badge reads cleanly over bright blue sky
-        Shape board = Shape.rect(cx - pw * 0.5f, cy - ph * 0.5f, pw, ph, 7f * scale);
-        c.shadow(board, 12f, Colors.alpha(0xFF000000, 0.50f), true);
-        c.fill(board.expand(1.6f), OUTLINE);
-        c.gradientV(board, PvzTheme.WOOD_LIGHT, PvzTheme.WOOD_DARK);
-        c.stroke(board.expand(-1.6f), 1.1f, Colors.alpha(pop > 0.05f ? PvzTheme.LIME_GLOW : PvzTheme.GOLD, 0.72f));
+        // authentic hand-painted PvZ 1 wood signboard plank anchored above the zombie
+        float bx = cx - pw * 0.5f;
+        float by = cy - ph * 0.5f;
+        c.shadow(Shape.rect(bx + 2f, by + 3f, pw - 4f, ph - 2f, 3f), 10f, Colors.alpha(0xFF000000, 0.45f), true);
+        PvzTheme.drawWoodPlaque(c, bx, by, pw, ph, pop > 0.05f ? 0xFFFFFFFF : 0xFFF5EFE3);
 
-        // 8x8 skin face of active nickname
-        float fx = cx - pw * 0.5f + 6f * scale;
+        // 8x8 skin face of active nickname (inset neatly past the left iron nail)
+        float fx = bx + 13f * scale;
         float fy = cy - faceS * 0.5f;
-        Shape faceFrame = Shape.rect(fx - 1f, fy - 1f, faceS + 2f, faceS + 2f, 3.5f);
+        Shape faceFrame = Shape.rect(fx - 1f, fy - 1f, faceS + 2f, faceS + 2f, 2f);
         c.fill(faceFrame, OUTLINE);
         if (!SkinFaces.draw(c, name, fx, fy, faceS)) {
-            c.rect(fx, fy, faceS, faceS, 2.5f, PvzTheme.GRASS_MID);
+            c.rect(fx, fy, faceS, faceS, 1.5f, PvzTheme.GRASS_MID);
         }
 
         // player active nickname
-        float tx = fx + faceS + 7f * scale;
-        c.text(Fonts.DISPLAY, name, tx + 0.9f, cy + 0.9f, fontS, OUTLINE);
+        float tx = fx + faceS + 6f * scale;
+        c.text(Fonts.DISPLAY, name, tx + 1.0f, cy + 1.0f, fontS, OUTLINE);
         c.text(Fonts.DISPLAY, name, tx, cy, fontS,
-                AccountManager.INSTANCE.originalActive() ? PvzTheme.GOLD : PvzTheme.LIME_GLOW);
+                AccountManager.INSTANCE.originalActive() ? PvzTheme.PVZ_YELLOW : PvzTheme.PVZ_GREEN);
 
         // show current dance mode ONLY on hover so resting screen stays uncluttered
         if (hover > 0.25f) {

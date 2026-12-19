@@ -251,8 +251,8 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
     private void drawWorldRow(Canvas c, LevelSummary s, float x, float y, float w, float h, boolean sel, boolean hov) {
         Shape card = Shape.rect(x, y, w, h, 9f);
         c.gradientV(card,
-                sel ? 0xFF314D2C : (hov ? 0xFF324038 : 0xFF26302B),
-                sel ? 0xFF1E3219 : 0xFF1A221D);
+                sel ? 0xFF425061 : (hov ? 0xFF3F4654 : 0xFF333944),
+                sel ? 0xFF303A47 : 0xFF262B34);
         c.stroke(card, sel ? 1.8f : 1.3f,
                 Colors.alpha(sel ? PvzTheme.LIME_GLOW : (hov ? PvzTheme.GRASS_BRIGHT : PvzTheme.OUTLINE),
                         sel ? 0.9f : (hov ? 0.55f : 0.8f)));

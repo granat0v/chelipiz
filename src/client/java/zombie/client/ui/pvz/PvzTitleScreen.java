@@ -1,6 +1,6 @@
 package zombie.client.ui.pvz;
 
-import net.minecraft.client.MinecraftClient;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -11,18 +11,20 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
+import zombie.client.fxutil.ColorUtil;
 import zombie.client.render.AquaRenderer;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
-import zombie.client.render.font.Icons;
 import zombie.client.render.UiLayer;
+import zombie.client.render.font.Fonts;
 import zombie.client.ui.Colors;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
 
 /**
- * Clean Plants vs. Zombies style main menu: daytime lawn backdrop, Zombie Client signboard, crisp carved buttons on
- * the left, and the animated original PvZ 1 Browncoat Zombie standing on the right.
+ * Authentic Plants vs. Zombies 1 style main menu: daytime front yard, hand-painted 2D {@code ZOMBIE CLIENT}
+ * logo (no 3D icon box), carved bluish-gray stone tombstone with 4 chiseled clickable mode slabs, weathered wood
+ * planks for Language &amp; Quit, and the original Browncoat Zombie standing on the right lawn.
  */
 public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final int BTN_SINGLE = 0;
@@ -31,6 +33,14 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final int BTN_OPTIONS = 3;
     private static final int BTN_LANG = 4;
     private static final int BTN_QUIT = 5;
+
+    // Exact tablet row fractions measured from pvz_tombstone.png horizontal crevices
+    private static final float[] SLOT_Y0 = {0.072f, 0.331f, 0.486f, 0.638f};
+    private static final float[] SLOT_Y1 = {0.312f, 0.467f, 0.621f, 0.767f};
+    private static final float[] SLOT_CY = {0.205f, 0.399f, 0.554f, 0.703f};
+    private static final String[] SLOT_LABEL = {
+            "ОДИНОЧНАЯ", "СЕТЕВАЯ ИГРА", "АККАУНТЫ", "НАСТРОЙКИ"
+    };
 
     private final PvzZombieRenderer mascot = new PvzZombieRenderer();
     private final Anim[] hover = new Anim[6];
@@ -67,6 +77,34 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
     }
 
+    private Layout computeLayout(float w, float h) {
+        float colW = Math.min(308f, Math.max(244f, w * 0.30f));
+        float leftX = Math.max(24f, w * 0.045f);
+        float colCx = leftX + colW * 0.5f;
+
+        float logoW = Math.min(colW, h * 0.51f);
+        float logoH = logoW / Math.max(0.1f, PvzTextures.logoAspect());
+        float logoY = Math.max(10f, h * 0.024f);
+
+        float woodH = 34f;
+        float bottomPad = 14f;
+        float gapToWood = 4f;
+        float maxTombH = h - (logoY + logoH - 10f) - woodH - gapToWood - bottomPad;
+        float tombH = Math.max(240f, Math.min(410f, maxTombH));
+        // slightly stockier than the tall portrait source so Cyrillic fits comfortably like original PvZ 1
+        float tombW = Math.min(colW, tombH * 0.72f);
+        float tombX = colCx - tombW * 0.5f;
+        float tombY = logoY + logoH - 10f;
+
+        float woodGap = 10f;
+        float woodTotalW = Math.max(220f, tombW);
+        float woodW = (woodTotalW - woodGap) * 0.5f;
+        float woodX = colCx - woodTotalW * 0.5f;
+        float woodY = tombY + tombH + gapToWood;
+
+        return new Layout(colCx, logoW, logoH, logoY, tombX, tombY, tombW, tombH, woodX, woodY, woodW, woodH, woodGap);
+    }
+
     @Override
     public void renderUi(Canvas c, float mx, float my, float dt) {
         age += dt;
@@ -75,55 +113,84 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         screenW = w;
         screenH = h;
 
-        PvzTheme.drawBackdrop(c, w, h, age, mx, my, 0.14f);
+        PvzTheme.drawBackdrop(c, w, h, age, mx, my, 0.08f);
+        Layout L = computeLayout(w, h);
 
-        // layout proportions tailored for 960x540 logical screen (scales smoothly up to 4K)
-        float leftX = Math.max(28f, w * 0.065f);
-        float menuW = Math.min(340f, Math.max(255f, w * 0.35f));
-        float logoY = Math.max(28f, h * 0.095f);
-
-        // soft warm daylight wash behind the left menu so text pops over the sunny house without cutting the sky
-        c.gradientH(Shape.rect(0f, 0f, leftX + menuW + 170f, h, 0f),
-                Colors.alpha(0xFF0B180E, 0.28f), Colors.alpha(0xFF0B180E, 0.0f));
-
-        // header entrance animation
-        float logoIn = Easing.outCubic(Math.min(1f, age / 0.45f));
+        // 2D hand-painted ZOMBIE CLIENT logo floating cleanly over the upper-left sky/house
+        float logoIn = Easing.outCubic(Math.min(1f, age / 0.42f));
         c.pushAlpha(logoIn);
-        c.pushTranslate(0f, (1f - logoIn) * -18f);
-        PvzTheme.drawMainLogo(c, leftX, logoY, menuW, age);
+        c.pushTranslate(0f, (1f - logoIn) * -16f);
+        PvzTheme.drawPvzLogo(c, L.colCx, L.logoY, L.logoW, age);
         c.popTransform();
         c.popAlpha();
 
-        // tombstone action column — clean titles only, no filler subtitles or duplicate badges
-        float btnY = logoY + 90f;
-        float bigH = 48f;
-        float medH = 44f;
-        float gap = 11f;
+        // classic PvZ 1 carved stone tombstone with 4 clickable tablet slabs
+        float tombIn = Easing.outBack(Math.min(1f, Math.max(0f, (age - 0.05f) / 0.48f)));
+        c.pushAlpha(Math.min(1f, age / 0.25f));
+        c.pushTranslate(0f, (1f - tombIn) * 24f);
 
-        drawAnimatedTombstone(c, BTN_SINGLE, leftX, btnY, menuW, bigH, "Одиночная игра", null,
-                Icons.PLAY, mx, my, dt, true, null, 0.06f);
-        btnY += bigH + gap;
+        // soft shadow anchoring the stone monument on the porch/lawn
+        c.shadow(Shape.rect(L.tombX + L.tombW * 0.08f, L.tombY + L.tombH * 0.86f, L.tombW * 0.84f, 18f, 9f),
+                16f, Colors.alpha(0xFF0A140B, 0.48f), true);
 
-        drawAnimatedTombstone(c, BTN_MULTI, leftX, btnY, menuW, medH, "Сетевая игра", null,
-                Icons.SERVER, mx, my, dt, false, null, 0.12f);
-        btnY += medH + gap;
+        GpuTextureView tomb = PvzTextures.tombstone();
+        if (tomb != null) {
+            c.image(Shape.rect(L.tombX, L.tombY, L.tombW, L.tombH, 0f), tomb, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
+        } else {
+            Shape fb = Shape.rect(L.tombX, L.tombY, L.tombW, L.tombH, 24f);
+            c.gradientV(fb, PvzTheme.STONE_LIGHT, PvzTheme.STONE_DARK);
+            c.stroke(fb, 2.5f, PvzTheme.OUTLINE);
+        }
 
-        drawAnimatedTombstone(c, BTN_ACCOUNTS, leftX, btnY, menuW, medH, "Аккаунты", null,
-                Icons.USER, mx, my, dt, false, null, 0.18f);
-        btnY += medH + gap;
+        // chiseled clickable labels on the 4 stone tablets (carved dark ink at rest, glowing PvZ cream-yellow on hover)
+        float faceX0 = L.tombX + L.tombW * 0.16f;
+        float faceW = L.tombW * 0.68f;
+        for (int i = 0; i < 4; i++) {
+            float sy0 = L.tombY + L.tombH * SLOT_Y0[i];
+            float sy1 = L.tombY + L.tombH * SLOT_Y1[i];
+            float cy = L.tombY + L.tombH * SLOT_CY[i];
+            boolean isHov = PvzTheme.inside(mx, my, faceX0, sy0, faceW, sy1 - sy0);
+            hover[i].target(isHov ? 1f : 0f);
+            press[i].target(0f);
+            float hv = hover[i].update(dt);
+            float pr = press[i].update(dt);
 
-        drawAnimatedTombstone(c, BTN_OPTIONS, leftX, btnY, menuW, medH, "Настройки", null,
-                Icons.SETTINGS, mx, my, dt, false, null, 0.24f);
-        btnY += medH + gap + 6f;
+            if (hv > 0.02f) {
+                c.rect(faceX0 + 4f, sy0 + 4f, faceW - 8f, (sy1 - sy0) - 8f, 4f,
+                        Colors.alpha(PvzTheme.PVZ_YELLOW, 0.10f * hv));
+            }
 
-        // compact bottom wooden row: Language + Quit
-        float halfW = (menuW - 10f) * 0.5f;
-        drawAnimatedWood(c, BTN_LANG, leftX, btnY, halfW, 36f, "Язык", Icons.GLOBE, mx, my, dt, 0, 0.30f);
-        drawAnimatedWood(c, BTN_QUIT, leftX + halfW + 10f, btnY, halfW, 36f, "Выход", Icons.POWER, mx, my, dt, 2, 0.34f);
+            float scale = 1f - pr * 0.04f + hv * 0.045f;
+            c.pushScale(L.colCx, cy, scale);
+            int txtCol = ColorUtil.lerp(PvzTheme.CARVED_TEXT, PvzTheme.PVZ_YELLOW, hv);
+            int shCol = hv > 0.35f ? Colors.alpha(PvzTheme.OUTLINE, 0.92f) : Colors.alpha(0xFFFFFFFF, 0.24f);
+            float shOff = hv > 0.35f ? 1.5f : 0.8f;
+
+            if (i == BTN_SINGLE) {
+                // stacked like "START / ADVENTURE" in original Plants vs. Zombies 1
+                float fs = Math.min(14.5f, faceW * 0.088f);
+                c.textCentered(Fonts.BRAND, "ОДИНОЧНАЯ", L.colCx + shOff * 0.7f, cy - fs * 0.62f + shOff, fs, shCol);
+                c.textCentered(Fonts.BRAND, "ОДИНОЧНАЯ", L.colCx, cy - fs * 0.62f, fs, txtCol);
+                float fs2 = fs * 1.18f;
+                c.textCentered(Fonts.BRAND, "ИГРА", L.colCx + shOff * 0.7f, cy + fs * 0.66f + shOff, fs2, shCol);
+                c.textCentered(Fonts.BRAND, "ИГРА", L.colCx, cy + fs * 0.66f, fs2, txtCol);
+            } else {
+                float fs = i == BTN_MULTI ? Math.min(12.2f, faceW * 0.072f) : Math.min(13.8f, faceW * 0.082f);
+                c.textCentered(Fonts.BRAND, SLOT_LABEL[i], L.colCx + shOff * 0.7f, cy + shOff, fs, shCol);
+                c.textCentered(Fonts.BRAND, SLOT_LABEL[i], L.colCx, cy, fs, txtCol);
+            }
+            c.popTransform();
+        }
+        c.popTransform();
+        c.popAlpha();
+
+        // two weathered wooden plank buttons right below the tombstone base
+        drawAnimatedWood(c, BTN_LANG, L.woodX, L.woodY, L.woodW, L.woodH, "Язык", mx, my, dt, 0, 0.22f);
+        drawAnimatedWood(c, BTN_QUIT, L.woodX + L.woodW + L.woodGap, L.woodY, L.woodW, L.woodH, "Выход", mx, my, dt, 2, 0.26f);
 
         // animated original PvZ 1 Browncoat Zombie standing cleanly on the daytime lawn (click or Space to switch dance)
         float zScale = Math.max(0.86f, Math.min(1.52f, h / 425f));
-        float zX = Math.max(leftX + menuW + 140f, w * 0.72f);
+        float zX = Math.max(L.tombX + L.tombW + 170f, w * 0.72f);
         float zY = h * 0.855f;
         float zIn = Easing.outBack(Math.min(1f, Math.max(0f, (age - 0.12f) / 0.65f)));
         c.pushAlpha(Math.min(1f, age / 0.35f));
@@ -133,30 +200,15 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         c.popAlpha();
     }
 
-    private void drawAnimatedTombstone(Canvas c, int id, float x, float y, float w, float h, String label,
-                                       String sub, int icon, float mx, float my, float dt, boolean primary,
-                                       String badge, float delay) {
-        float enter = Easing.outBack(Math.min(1f, Math.max(0f, (age - delay) / 0.45f)));
-        boolean isHov = PvzTheme.inside(mx, my, x, y, w, h);
-        hover[id].target(isHov ? 1f : 0f);
-        press[id].target(0f);
-        c.pushAlpha(Math.min(1f, Math.max(0f, (age - delay) / 0.25f)));
-        c.pushTranslate((1f - enter) * -36f, 0f);
-        PvzTheme.drawTombstoneButton(c, x, y, w, h, label, sub, icon, hover[id].update(dt), press[id].update(dt),
-                true, primary, badge);
-        c.popTransform();
-        c.popAlpha();
-    }
-
-    private void drawAnimatedWood(Canvas c, int id, float x, float y, float w, float h, String label, int icon,
+    private void drawAnimatedWood(Canvas c, int id, float x, float y, float w, float h, String label,
                                   float mx, float my, float dt, int style, float delay) {
-        float enter = Easing.outCubic(Math.min(1f, Math.max(0f, (age - delay) / 0.4f)));
+        float enter = Easing.outCubic(Math.min(1f, Math.max(0f, (age - delay) / 0.38f)));
         boolean isHov = PvzTheme.inside(mx, my, x, y, w, h);
         hover[id].target(isHov ? 1f : 0f);
         press[id].target(0f);
         c.pushAlpha(enter);
-        c.pushTranslate(0f, (1f - enter) * 14f);
-        PvzTheme.drawWoodButton(c, x, y, w, h, label, icon, hover[id].update(dt), press[id].update(dt), true, style);
+        c.pushTranslate(0f, (1f - enter) * 12f);
+        PvzTheme.drawWoodButton(c, x, y, w, h, label, 0, hover[id].update(dt), press[id].update(dt), true, style);
         c.popTransform();
         c.popAlpha();
     }
@@ -170,42 +222,34 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float my = AquaRenderer.fromGuiScaled(click.y());
         zombie.client.module.impl.Sounds.userInput();
 
-        float leftX = Math.max(28f, screenW * 0.065f);
-        float menuW = Math.min(340f, Math.max(255f, screenW * 0.35f));
-        float btnY = Math.max(28f, screenH * 0.095f) + 90f;
-        float bigH = 48f, medH = 44f, gap = 11f;
+        Layout L = computeLayout(screenW, screenH);
+        float faceX0 = L.tombX + L.tombW * 0.16f;
+        float faceW = L.tombW * 0.68f;
 
-        if (PvzTheme.inside(mx, my, leftX, btnY, menuW, bigH)) {
-            press[BTN_SINGLE].snap(1f);
-            this.client.setScreen(new PvzSelectWorldScreen(this));
-            return true;
+        for (int i = 0; i < 4; i++) {
+            float sy0 = L.tombY + L.tombH * SLOT_Y0[i];
+            float sy1 = L.tombY + L.tombH * SLOT_Y1[i];
+            if (PvzTheme.inside(mx, my, faceX0, sy0, faceW, sy1 - sy0)) {
+                press[i].snap(1f);
+                if (i == BTN_SINGLE) {
+                    this.client.setScreen(new PvzSelectWorldScreen(this));
+                } else if (i == BTN_MULTI) {
+                    this.client.setScreen(new PvzMultiplayerScreen(this));
+                } else if (i == BTN_ACCOUNTS) {
+                    this.client.setScreen(new PvzAccountsScreen(this));
+                } else {
+                    this.client.setScreen(new OptionsScreen(this, this.client.options));
+                }
+                return true;
+            }
         }
-        btnY += bigH + gap;
-        if (PvzTheme.inside(mx, my, leftX, btnY, menuW, medH)) {
-            press[BTN_MULTI].snap(1f);
-            this.client.setScreen(new PvzMultiplayerScreen(this));
-            return true;
-        }
-        btnY += medH + gap;
-        if (PvzTheme.inside(mx, my, leftX, btnY, menuW, medH)) {
-            press[BTN_ACCOUNTS].snap(1f);
-            this.client.setScreen(new PvzAccountsScreen(this));
-            return true;
-        }
-        btnY += medH + gap;
-        if (PvzTheme.inside(mx, my, leftX, btnY, menuW, medH)) {
-            press[BTN_OPTIONS].snap(1f);
-            this.client.setScreen(new OptionsScreen(this, this.client.options));
-            return true;
-        }
-        btnY += medH + gap + 6f;
-        float halfW = (menuW - 10f) * 0.5f;
-        if (PvzTheme.inside(mx, my, leftX, btnY, halfW, 36f)) {
+
+        if (PvzTheme.inside(mx, my, L.woodX, L.woodY, L.woodW, L.woodH)) {
             press[BTN_LANG].snap(1f);
             this.client.setScreen(new LanguageOptionsScreen(this, this.client.options, this.client.getLanguageManager()));
             return true;
         }
-        if (PvzTheme.inside(mx, my, leftX + halfW + 10f, btnY, halfW, 36f)) {
+        if (PvzTheme.inside(mx, my, L.woodX + L.woodW + L.woodGap, L.woodY, L.woodW, L.woodH)) {
             press[BTN_QUIT].snap(1f);
             this.client.scheduleStop();
             return true;
@@ -229,5 +273,10 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     /** Convenience helper so redirects know which vanilla screen class belongs to singleplayer/multiplayer. */
     public static boolean isVanillaMainScreen(Screen s) {
         return s != null && (s.getClass() == SelectWorldScreen.class || s.getClass() == MultiplayerScreen.class);
+    }
+
+    private record Layout(float colCx, float logoW, float logoH, float logoY,
+                          float tombX, float tombY, float tombW, float tombH,
+                          float woodX, float woodY, float woodW, float woodH, float woodGap) {
     }
 }

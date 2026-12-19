@@ -290,39 +290,39 @@ wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pvz_title
 
 # Click the dancing zombie on the right to switch dance -> Party
-xdotool mousemove --sync 920 420 click 1 2>/dev/null || true
+xdotool mousemove --sync 922 420 click 1 2>/dev/null || true
 sleep 0.65
 shot pvz_title_party
 
 # Click again -> Classic PvZ 1 stance (move cursor off so idle sprite shows cleanly)
-xdotool mousemove --sync 920 420 click 1 2>/dev/null || true
+xdotool mousemove --sync 922 420 click 1 2>/dev/null || true
 xdotool mousemove --sync 640 360 2>/dev/null || true
 sleep 0.75
 shot pvz_title_classic
 
-# Open Singleplayer
-xdotool mousemove --sync 296 207 click 1 2>/dev/null || true
+# Open Singleplayer (tombstone tablet 1)
+xdotool mousemove --sync 250 294 click 1 2>/dev/null || true
 sleep 3
 shot pvz_worlds
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Multiplayer
-xdotool mousemove --sync 296 282 click 1 2>/dev/null || true
+# Open Multiplayer (tombstone tablet 2)
+xdotool mousemove --sync 250 382 click 1 2>/dev/null || true
 sleep 3
 shot pvz_servers
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Accounts
-xdotool mousemove --sync 296 351 click 1 2>/dev/null || true
+# Open Accounts (tombstone tablet 3)
+xdotool mousemove --sync 250 452 click 1 2>/dev/null || true
 sleep 3
 shot pvz_accounts
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Options (vanilla subscreen styled in PvZ theme)
-xdotool mousemove --sync 296 420 click 1 2>/dev/null || true
+# Open Options (tombstone tablet 4 — vanilla subscreen styled as PvZ 1 stone slabs)
+xdotool mousemove --sync 250 520 click 1 2>/dev/null || true
 sleep 3
 shot pvz_options
 
