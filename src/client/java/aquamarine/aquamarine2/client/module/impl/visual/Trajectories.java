@@ -73,6 +73,19 @@ public final class Trajectories extends VisualModule {
     private static final int STEPS = 160;
     private static final int RING = 44;
     private static final int MAX_FLYING = 24;
+    private static final float[] SPREAD_1 = {0f};
+    private static final float[] SPREAD_3 = {0f, -10f, 10f};
+    private static final double[] RING_COS = new double[RING];
+    private static final double[] RING_SIN = new double[RING];
+    static {
+        for (int k = 0; k < RING; k++) {
+            double a = k * Math.PI * 2 / RING;
+            RING_COS[k] = Math.cos(a);
+            RING_SIN[k] = Math.sin(a);
+        }
+    }
+    private final java.util.Set<Integer> aliveIds = new java.util.HashSet<>();
+    private net.minecraft.client.world.ClientWorld lastWorld;
 
     /** One simulated flight. Kept between frames so the ring heights on the ground are only re-sampled on change. */
     private static final class Sim {
@@ -153,6 +166,9 @@ public final class Trajectories extends VisualModule {
     }
 
     private Kind current() {
+        if (mc.player == null) {
+            return null;
+        }
         ItemStack active = mc.player.isUsingItem() ? mc.player.getActiveItem() : ItemStack.EMPTY;
         if (!active.isEmpty()) {
             Kind k = kind(active, true);
@@ -244,6 +260,18 @@ public final class Trajectories extends VisualModule {
 
     @Override
     public void renderFx(float tickDelta) {
+        if (mc.player == null || mc.world == null) {
+            drawn.clear();
+            flyingSims.clear();
+            pearlAlerts.clear();
+            lastWorld = null;
+            return;
+        }
+        if (mc.world != lastWorld) {
+            flyingSims.clear();
+            pearlAlerts.clear();
+            lastWorld = mc.world;
+        }
         drawn.clear();
         ownCount = 0;
         Kind kind = current();
@@ -272,7 +300,7 @@ public final class Trajectories extends VisualModule {
         double sideX = -Math.cos(yawR) * 0.16;
         double sideZ = -Math.sin(yawR) * 0.16;
         // multishot: the side arrows leave 10 degrees to either side
-        float[] spread = kind.count() >= 3 ? new float[]{0f, -10f, 10f} : new float[]{0f};
+        float[] spread = kind.count() >= 3 ? SPREAD_3 : SPREAD_1;
         for (int i = 0; i < spread.length; i++) {
             double yr = yawR + Math.toRadians(spread[i]);
             double dx = -Math.sin(yr) * Math.cos(pitchR);
@@ -299,7 +327,7 @@ public final class Trajectories extends VisualModule {
         double range = flyingRange.getFloat();
         Box area = mc.player.getBoundingBox().expand(range);
         List<ProjectileEntity> list = mc.world.getEntitiesByClass(ProjectileEntity.class, area, e -> true);
-        java.util.Set<Integer> alive = new java.util.HashSet<>();
+        aliveIds.clear();
         int count = 0;
         for (ProjectileEntity p : list) {
             if (count >= MAX_FLYING) {
@@ -323,7 +351,7 @@ public final class Trajectories extends VisualModule {
             if (v.lengthSquared() < 0.004 || still || p.age < 1) {
                 continue;
             }
-            alive.add(p.getId());
+            aliveIds.add(p.getId());
             Sim s = flyingSims.computeIfAbsent(p.getId(), id -> new Sim());
             simulate(s, ix(p, tickDelta), iy(p, tickDelta), iz(p, tickDelta), v.x, v.y, v.z, gravity, 0.99, p, 0, 0);
             Entity owner = p.getOwner();
@@ -348,8 +376,8 @@ public final class Trajectories extends VisualModule {
                 count++;
             }
         }
-        flyingSims.keySet().retainAll(alive);
-        pearlAlerts.retainAll(alive);
+        flyingSims.keySet().retainAll(aliveIds);
+        pearlAlerts.retainAll(aliveIds);
     }
 
     /** Catmull-Rom subdivision of the tick points, so fast arrows draw a smooth arc instead of a polyline. */
@@ -467,9 +495,8 @@ public final class Trajectories extends VisualModule {
         if (Double.isNaN(s.ringX) || Math.abs(s.ringX - s.hx) + Math.abs(s.ringY - s.hy) + Math.abs(s.ringZ - s.hz)
                 > 0.04 || s.ringR != r) {
             for (int k = 0; k < RING; k++) {
-                double a = k * Math.PI * 2 / RING;
-                double cx = Math.cos(a);
-                double cz = Math.sin(a);
+                double cx = RING_COS[k];
+                double cz = RING_SIN[k];
                 s.inner[k] = surfaceY(s.hx + cx * rIn, s.hz + cz * rIn, s.hy);
                 s.outer[k] = surfaceY(s.hx + cx * r, s.hz + cz * r, s.hy);
             }
@@ -484,29 +511,25 @@ public final class Trajectories extends VisualModule {
         int dishMid = alpha(mine ? colorA() : base, 0.05f);
         for (int k = 0; k < RING; k++) {
             int k1 = (k + 1) % RING;
-            double a0 = k * Math.PI * 2 / RING;
-            double a1 = k1 * Math.PI * 2 / RING;
             WorldFx.triangle(true, WorldFx.SOLID,
                     s.hx, s.hy + lift, s.hz, dishMid, 0.5f, 0.5f,
-                    s.hx + Math.cos(a0) * rIn, s.inner[k] + lift, s.hz + Math.sin(a0) * rIn, dishEdge, 0f, 0f,
-                    s.hx + Math.cos(a1) * rIn, s.inner[k1] + lift, s.hz + Math.sin(a1) * rIn, dishEdge, 1f, 0f);
+                    s.hx + RING_COS[k] * rIn, s.inner[k] + lift, s.hz + RING_SIN[k] * rIn, dishEdge, 0f, 0f,
+                    s.hx + RING_COS[k1] * rIn, s.inner[k1] + lift, s.hz + RING_SIN[k1] * rIn, dishEdge, 1f, 0f);
         }
         // the ring itself: a soft strip from the inner to the outer radius
         float rWide = r * 1.12f;
         for (int k = 0; k < RING; k++) {
             int k1 = (k + 1) % RING;
-            double a0 = k * Math.PI * 2 / RING;
-            double a1 = k1 * Math.PI * 2 / RING;
             int c0 = alpha(mine ? gradient(k / (float) RING + phase) : base, 0.95f);
             int c1 = alpha(mine ? gradient(k1 / (float) RING + phase) : base, 0.95f);
-            double i0x = s.hx + Math.cos(a0) * (rIn - 0.02);
-            double i0z = s.hz + Math.sin(a0) * (rIn - 0.02);
-            double i1x = s.hx + Math.cos(a1) * (rIn - 0.02);
-            double i1z = s.hz + Math.sin(a1) * (rIn - 0.02);
-            double o0x = s.hx + Math.cos(a0) * rWide;
-            double o0z = s.hz + Math.sin(a0) * rWide;
-            double o1x = s.hx + Math.cos(a1) * rWide;
-            double o1z = s.hz + Math.sin(a1) * rWide;
+            double i0x = s.hx + RING_COS[k] * (rIn - 0.02);
+            double i0z = s.hz + RING_SIN[k] * (rIn - 0.02);
+            double i1x = s.hx + RING_COS[k1] * (rIn - 0.02);
+            double i1z = s.hz + RING_SIN[k1] * (rIn - 0.02);
+            double o0x = s.hx + RING_COS[k] * rWide;
+            double o0z = s.hz + RING_SIN[k] * rWide;
+            double o1x = s.hx + RING_COS[k1] * rWide;
+            double o1z = s.hz + RING_SIN[k1] * rWide;
             WorldFx.quadUv(true, WorldFx.STRIP,
                     i0x, s.inner[k] + lift, i0z, c0, 0f, 0f,
                     i1x, s.inner[k1] + lift, i1z, c1, 1f, 0f,

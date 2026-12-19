@@ -130,16 +130,18 @@ void main() {
 
     if (uNebula > 0.0) {
         // a band along a tilted great circle, broken up by noise, in the accent pair
-        vec3 n = normalize(vec3(0.35, 0.25, 0.9));
+        const vec3 n = vec3(0.3511234, 0.2508024, 0.9028888);
         float band = exp(-pow(dot(sky, n) * 3.2, 2.0));
-        float cloud = fbm3(sky * 3.5 + vec3(0.0, 0.0, uTime * 0.003));
-        float detail = fbm3(sky * 9.0 + 4.0);
-        float neb = band * smoothstep(0.3, 0.8, cloud) * (0.6 + 0.4 * detail);
-        vec3 tint = mix(uColA, uColB, smoothstep(0.3, 0.7, detail));
-        col += tint * neb * uNebula * 0.5;
-        // dust lanes darken the stars inside the band a little
-        col *= 1.0 - 0.35 * band * smoothstep(0.55, 0.75, detail);
-        col += vec3(0.9, 0.95, 1.0) * starLayer(sky, 420.0, 1.0 - 0.5 * band * density, 0.12) * 0.5 * uStars;
+        if (band > 0.005) {
+            float cloud = fbm3(sky * 3.5 + vec3(0.0, 0.0, uTime * 0.003));
+            float detail = fbm3(sky * 9.0 + 4.0);
+            float neb = band * smoothstep(0.3, 0.8, cloud) * (0.6 + 0.4 * detail);
+            vec3 tint = mix(uColA, uColB, smoothstep(0.3, 0.7, detail));
+            col += tint * neb * uNebula * 0.5;
+            // dust lanes darken the stars inside the band a little
+            col *= 1.0 - 0.35 * band * smoothstep(0.55, 0.75, detail);
+            col += vec3(0.9, 0.95, 1.0) * starLayer(sky, 420.0, 1.0 - 0.5 * band * density, 0.12) * 0.5 * uStars;
+        }
     }
 
     if (uMeteors > 0.0) {

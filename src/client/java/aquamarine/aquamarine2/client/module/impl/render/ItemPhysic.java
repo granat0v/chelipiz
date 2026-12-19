@@ -42,6 +42,7 @@ public final class ItemPhysic extends Module {
     }
 
     private final Map<ItemEntity, Phys> phys = new WeakHashMap<>();
+    private net.minecraft.world.World lastWorld;
 
     public ItemPhysic() {
         super("ItemPhysic", "Dropped items tumble in the air and lie flat on the ground", Category.VISUALS);
@@ -51,6 +52,7 @@ public final class ItemPhysic extends Module {
     @Override
     protected void onDisable() {
         phys.clear();
+        lastWorld = null;
     }
 
     public static void update(ItemEntity entity, ItemPhysicState state, float tickDelta) {
@@ -58,6 +60,11 @@ public final class ItemPhysic extends Module {
         if (self == null || !self.isEnabled()) {
             state.aquamarine$setPhysic(false, 0f, 0f, 1f);
             return;
+        }
+        net.minecraft.world.World w = entity.getEntityWorld();
+        if (w != self.lastWorld) {
+            self.phys.clear();
+            self.lastWorld = w;
         }
         Phys p = self.phys.computeIfAbsent(entity, e -> new Phys());
         long now = System.nanoTime();

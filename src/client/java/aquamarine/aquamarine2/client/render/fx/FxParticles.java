@@ -76,14 +76,17 @@ public final class FxParticles {
         age[i] = 0f;
         life[i] = Math.max(0.05f, lifeS);
         size[i] = sizeB;
-        spin[i] = (float) (Math.random() * Math.PI * 2.0);
-        seed[i] = (float) Math.random();
+        spin[i] = (float) (java.util.concurrent.ThreadLocalRandom.current().nextDouble() * Math.PI * 2.0);
+        seed[i] = java.util.concurrent.ThreadLocalRandom.current().nextFloat();
         colour[i] = argb;
         shape[i] = (byte) shapeId;
     }
 
     /** Moves every particle by {@code dt} seconds and draws it; dead ones are removed. */
     public void tickAndDraw(float dt, float glow) {
+        if (count == 0) {
+            return;
+        }
         float damp = (float) Math.exp(-drag * dt);
         float prevGlow = WorldFx.glowStrength();
         WorldFx.glow(glow);

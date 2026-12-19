@@ -88,6 +88,7 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
         long seed;
         String mode;
         int entityId;
+        boolean expired;
     }
 
     /** One piece of the body: a cube for Cubes, a leaf for Sakura. */
@@ -134,6 +135,8 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
     private long lastFrame;
     private final Map<Integer, Long> hidden = new HashMap<>();
     private final Random random = new Random();
+    private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private net.minecraft.client.world.ClientWorld lastWorld;
     private final double[] bolt = new double[24 * 3];
     private final double[] branch = new double[10 * 3];
     private final double[] trail = new double[16 * 3];
@@ -226,24 +229,28 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
     }
 
     private void drawBlood(float dt, long now) {
-        float gravity = 0.03f;
-        float drag = 0.99f;
-        // the ground height under each drop
+        if (dt <= 0f) {
+            return;
+        }
+        // scale per-tick units (0.04..0.25 bl/tick) to real elapsed frame time (framerate-independent)
+        float step = dt * 20f;
+        float drag = (float) Math.pow(0.86, step);
+        float gravity = 0.045f * step;
         bloodDrops.removeIf(d -> d.age >= d.life);
         for (BloodDrop d : bloodDrops) {
             d.age += dt;
             if (!d.settled) {
-                d.vy -= gravity * dt;
+                d.vy -= gravity;
                 d.vx *= drag;
                 d.vz *= drag;
-                d.x += d.vx;
-                d.y += d.vy;
-                d.z += d.vz;
+                d.x += d.vx * step;
+                d.y += d.vy * step;
+                d.z += d.vz * step;
                 // land on the ground and settle into the puddle
-                float ground = k_ground(d.x, d.z);
+                float ground = k_ground(d.x, d.y, d.z);
                 if (d.y <= ground) {
                     d.y = ground;
-                    if (Math.abs(d.vy) > 0.01) {
+                    if (Math.abs(d.vy) > 0.02) {
                         d.vy = -d.vy * 0.35f;
                         d.vx *= 0.6f;
                         d.vz *= 0.6f;
@@ -272,20 +279,27 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
         }
     }
 
-    /** The ground height at a block position, for blood settling. */
-    private float k_ground(double x, double z) {
+    /** The ground top surface height under (x, y, z), scanning at most 16 blocks down with a mutable pos. */
+    private float k_ground(double x, double y, double z) {
         if (mc.world == null) {
             return 0f;
         }
         int bx = (int) Math.floor(x);
         int bz = (int) Math.floor(z);
-        float g = mc.world.getBottomY();
-        for (int y = (int) Math.floor(mc.player.getY()) + 4; y > (int) g; y--) {
-            if (!mc.world.getBlockState(new net.minecraft.util.math.BlockPos(bx, y, bz)).isAir()) {
-                return y;
+        int startY = (int) Math.floor(y + 0.5);
+        int minY = Math.max(mc.world.getBottomY(), startY - 16);
+        for (int by = startY; by >= minY; by--) {
+            cursor.set(bx, by, bz);
+            BlockState state = mc.world.getBlockState(cursor);
+            if (state.isAir()) {
+                continue;
+            }
+            VoxelShape shape = state.getCollisionShape(mc.world, cursor);
+            if (!shape.isEmpty()) {
+                return by + (float) shape.getMax(Direction.Axis.Y);
             }
         }
-        return (float) mc.player.getY();
+        return (float) minY;
     }
 
     @Override
@@ -565,8 +579,25 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
     @Override
     public void onTick() {
         if (mc.world == null) {
+            kills.clear();
             cubes.clear();
+            petals.clear();
+            bloodDrops.clear();
+            bodies.clear();
+            KillPoses.releaseAll();
+            hidden.clear();
+            lastWorld = null;
             return;
+        }
+        if (mc.world != lastWorld) {
+            kills.clear();
+            cubes.clear();
+            petals.clear();
+            bloodDrops.clear();
+            bodies.clear();
+            KillPoses.releaseAll();
+            hidden.clear();
+            lastWorld = mc.world;
         }
         long now = System.currentTimeMillis();
         if (!holdBodies) {
@@ -657,31 +688,32 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
     }
 
     private boolean solidAt(double x, double y, double z) {
-        BlockPos pos = BlockPos.ofFloored(x, y, z);
-        BlockState state = mc.world.getBlockState(pos);
+        int by = (int) Math.floor(y);
+        cursor.set((int) Math.floor(x), by, (int) Math.floor(z));
+        BlockState state = mc.world.getBlockState(cursor);
         if (state.isAir()) {
             return false;
         }
-        VoxelShape shape = state.getCollisionShape(mc.world, pos);
+        VoxelShape shape = state.getCollisionShape(mc.world, cursor);
         if (shape.isEmpty()) {
             return false;
         }
-        double ly = y - pos.getY();
+        double ly = y - by;
         return ly >= shape.getMin(Direction.Axis.Y) && ly <= shape.getMax(Direction.Axis.Y);
     }
 
     /** Top of the collision under (x, y, z), searching 3 blocks down. */
     private double floorUnder(double x, double y, double z) {
-        BlockPos.Mutable pos = new BlockPos.Mutable();
         int bx = (int) Math.floor(x);
         int bz = (int) Math.floor(z);
-        for (int by = (int) Math.floor(y); by > (int) Math.floor(y) - 4; by--) {
-            pos.set(bx, by, bz);
-            BlockState state = mc.world.getBlockState(pos);
+        int startY = (int) Math.floor(y);
+        for (int by = startY; by > startY - 4; by--) {
+            cursor.set(bx, by, bz);
+            BlockState state = mc.world.getBlockState(cursor);
             if (state.isAir()) {
                 continue;
             }
-            VoxelShape shape = state.getCollisionShape(mc.world, pos);
+            VoxelShape shape = state.getCollisionShape(mc.world, cursor);
             if (shape.isEmpty()) {
                 continue;
             }
@@ -698,13 +730,19 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
     @Override
     public boolean fxActive() {
         return super.fxActive() && (!kills.isEmpty() || !cubes.isEmpty() || !petals.isEmpty()
-                || !bodies.isEmpty());
+                || !bloodDrops.isEmpty() || !bodies.isEmpty());
     }
 
     @Override
     public void renderFx(float tickDelta) {
         long now = System.currentTimeMillis();
-        kills.removeIf(k -> now - k.start > 4200);
+        kills.removeIf(k -> {
+            if (now - k.start > 4200) {
+                k.expired = true;
+                return true;
+            }
+            return false;
+        });
         for (Kill k : kills) {
             float t = (now - k.start) / 1000f;
             switch (k.mode) {
@@ -773,7 +811,7 @@ public final class KillEffect extends VisualModule implements FxEvents.Listener 
         petals.removeIf(p -> p.life > 0 && now > p.life);
         for (Piece p : petals) {
             Kill k = p.kill;
-            if (k == null || !kills.contains(k)) {
+            if (k == null || k.expired) {
                 p.life = 1;
                 continue;
             }

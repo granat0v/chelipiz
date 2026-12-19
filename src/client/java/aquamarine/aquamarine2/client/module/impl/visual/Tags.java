@@ -96,6 +96,7 @@ public final class Tags extends VisualModule {
     private final float[] screen = new float[3];
     private final List<Entry> entries = new ArrayList<>();
     private final Map<Integer, State> states = new HashMap<>();
+    private net.minecraft.client.world.ClientWorld lastWorld;
     private long lastFrame;
 
     private static final class State {
@@ -211,6 +212,16 @@ public final class Tags extends VisualModule {
 
     @Override
     public void renderOverlay(float width, float height, float tickDelta) {
+        if (mc.world == null || mc.player == null) {
+            states.clear();
+            entries.clear();
+            lastWorld = null;
+            return;
+        }
+        if (mc.world != lastWorld) {
+            states.clear();
+            lastWorld = mc.world;
+        }
         long now = System.currentTimeMillis();
         float dt = lastFrame == 0L ? 0f : Math.min(0.1f, (now - lastFrame) / 1000f);
         lastFrame = now;

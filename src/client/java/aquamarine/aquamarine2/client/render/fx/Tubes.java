@@ -10,6 +10,36 @@ package aquamarine.aquamarine2.client.render.fx;
  */
 public final class Tubes {
     private static float[] frames = new float[64 * 9];
+    private static final float[][] RING_COS = new float[33][];
+    private static final float[][] RING_SIN = new float[33][];
+
+    private static float[] ringCos(int sides) {
+        if (sides < RING_COS.length && RING_COS[sides] != null) {
+            return RING_COS[sides];
+        }
+        float[] t = new float[sides + 1];
+        for (int i = 0; i <= sides; i++) {
+            t[i] = (float) Math.cos(i * Math.PI * 2.0 / sides);
+        }
+        if (sides < RING_COS.length) {
+            RING_COS[sides] = t;
+        }
+        return t;
+    }
+
+    private static float[] ringSin(int sides) {
+        if (sides < RING_SIN.length && RING_SIN[sides] != null) {
+            return RING_SIN[sides];
+        }
+        float[] t = new float[sides + 1];
+        for (int i = 0; i <= sides; i++) {
+            t[i] = (float) Math.sin(i * Math.PI * 2.0 / sides);
+        }
+        if (sides < RING_SIN.length) {
+            RING_SIN[sides] = t;
+        }
+        return t;
+    }
 
     private Tubes() {
     }
@@ -84,6 +114,8 @@ public final class Tubes {
         double camY = WorldFx.cameraY();
         double camZ = WorldFx.cameraZ();
         int segs = closed ? count : count - 1;
+        float[] cosT = ringCos(sides);
+        float[] sinT = ringSin(sides);
         for (int i = 0; i < segs; i++) {
             int j = (i + 1) % count;
             float k0 = i / (float) (closed ? count : count - 1);
@@ -91,12 +123,10 @@ public final class Tubes {
             int c0 = colour.at(k0);
             int c1 = colour.at(k1);
             for (int v = 0; v < sides; v++) {
-                double f0 = v * Math.PI * 2 / sides;
-                double f1 = (v + 1) * Math.PI * 2 / sides;
-                float cf0 = (float) Math.cos(f0);
-                float sf0 = (float) Math.sin(f0);
-                float cf1 = (float) Math.cos(f1);
-                float sf1 = (float) Math.sin(f1);
+                float cf0 = cosT[v];
+                float sf0 = sinT[v];
+                float cf1 = cosT[v + 1];
+                float sf1 = sinT[v + 1];
                 // normals at the four corners
                 float ax = frames[i * 9 + 3] * cf0 + frames[i * 9 + 6] * sf0;
                 float ay = frames[i * 9 + 4] * cf0 + frames[i * 9 + 7] * sf0;

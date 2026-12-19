@@ -54,7 +54,7 @@ public final class ArrowTrails extends VisualModule {
         boolean mine;
         boolean alive;
         boolean flying;
-        float seed = (float) Math.random();
+        float seed = java.util.concurrent.ThreadLocalRandom.current().nextFloat();
         /** Fractional particles carried over between frames. */
         float emit;
         double hx;
@@ -93,6 +93,7 @@ public final class ArrowTrails extends VisualModule {
     private final double[] line = new double[MAX_POINTS * 3];
     private final double[] strand = new double[MAX_POINTS * 3];
     private final FxParticles sparks = new FxParticles(700).physics(2.6f, 0.9f);
+    private net.minecraft.client.world.ClientWorld lastWorld;
 
     public ArrowTrails() {
         super("Arrow Trails", "Light trails behind arrows and tridents, yours highlighted");
@@ -124,6 +125,17 @@ public final class ArrowTrails extends VisualModule {
 
     @Override
     public void renderFx(float tickDelta) {
+        if (mc.player == null || mc.world == null) {
+            trails.clear();
+            sparks.clear();
+            lastWorld = null;
+            return;
+        }
+        if (mc.world != lastWorld) {
+            trails.clear();
+            sparks.clear();
+            lastWorld = mc.world;
+        }
         long now = System.currentTimeMillis();
         long life = (long) (length.getFloat() * 1000f);
         float dt = Math.min(0.25f, WorldFx.frameSeconds());

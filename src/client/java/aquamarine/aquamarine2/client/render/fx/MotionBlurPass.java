@@ -30,6 +30,8 @@ public final class MotionBlurPass {
     private static final Matrix4f INV_PROJ = new Matrix4f();
     private static final Matrix4f INV_VIEW = new Matrix4f();
     private static final Matrix4f TMP = new Matrix4f();
+    private static final org.joml.Quaternionf Q_PREV = new org.joml.Quaternionf();
+    private static final org.joml.Quaternionf Q_CURR = new org.joml.Quaternionf();
 
     private static ShaderProgram program;
     /** One program per sample count (fixed loop), see {@link ShaderProgram#inject}. */
@@ -91,6 +93,16 @@ public final class MotionBlurPass {
             havePrev = true;
             return;
         }
+        // stationary camera: skip the full-screen blit, matrix inversions and shader pass
+        if (Math.abs(cx - prevX) + Math.abs(cy - prevY) + Math.abs(cz - prevZ) < 1.0e-4
+                && PREV_VIEW.equals(view, 1.0e-5f) && PREV_PROJ.equals(proj, 1.0e-5f)) {
+            PREV_VIEW.set(view);
+            PREV_PROJ.set(proj);
+            prevX = cx;
+            prevY = cy;
+            prevZ = cz;
+            return;
+        }
         STATE.save();
         try {
             GlStateBackup.neutral();
@@ -146,16 +158,27 @@ public final class MotionBlurPass {
         } finally {
             STATE.restore();
         }
-        // ease the remembered camera toward the current one: smooth changes of the blur
+        // ease the remembered camera toward the current one: quaternion slerp keeps fast turns orthonormal
         float k = 1f - (float) Math.exp(-dt * module.response());
-        lerpMatrix(PREV_VIEW, view, k);
+        lerpView(PREV_VIEW, view, k);
         lerpMatrix(PREV_PROJ, proj, k);
         prevX += (cx - prevX) * k;
         prevY += (cy - prevY) * k;
         prevZ += (cz - prevZ) * k;
     }
 
-    /** Component-wise blend; fine for small rotations between frames (the view is re-orthonormalised). */
+    /** Rigid view blend via quaternion slerp so rapid/180-degree turns never distort or invert. */
+    private static void lerpView(Matrix4f a, Matrix4f b, float k) {
+        a.getUnnormalizedRotation(Q_PREV).normalize();
+        b.getUnnormalizedRotation(Q_CURR).normalize();
+        Q_PREV.slerp(Q_CURR, k);
+        float tx = a.m30() + (b.m30() - a.m30()) * k;
+        float ty = a.m31() + (b.m31() - a.m31()) * k;
+        float tz = a.m32() + (b.m32() - a.m32()) * k;
+        a.translationRotate(tx, ty, tz, Q_PREV);
+    }
+
+    /** Component-wise blend for perspective projection matrices. */
     private static void lerpMatrix(Matrix4f a, Matrix4f b, float k) {
         for (int c = 0; c < 4; c++) {
             for (int r = 0; r < 4; r++) {
@@ -166,11 +189,9 @@ public final class MotionBlurPass {
     }
 
     private static void init() {
-        if (program != null) {
+        if (vertexArray != 0) {
             return;
         }
-        program = ShaderProgram.fromResources("aquamarine:motion_blur", "assets/aquamarine2/fx/fullscreen.vsh",
-                "assets/aquamarine2/fx/motion_blur.fsh");
         framebuffer = glGenFramebuffers();
         vertexArray = glGenVertexArrays();
         linear = sampler(GL_LINEAR);

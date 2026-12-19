@@ -152,49 +152,67 @@ public final class BlockOutline extends VisualModule {
         double y1 = box[4];
         double z1 = box[5];
         double o = 0.002;
+        double q0x, q0y, q0z, q1x, q1y, q1z, q2x, q2y, q2z, q3x, q3y, q3z;
         float w;
         float h;
-        double[] q;
         switch (side) {
             case DOWN -> {
                 w = (float) (x1 - x0);
                 h = (float) (z1 - z0);
-                q = new double[]{x0, y0 - o, z0, x1, y0 - o, z0, x1, y0 - o, z1, x0, y0 - o, z1};
+                q0x = x0; q0y = y0 - o; q0z = z0;
+                q1x = x1; q1y = y0 - o; q1z = z0;
+                q2x = x1; q2y = y0 - o; q2z = z1;
+                q3x = x0; q3y = y0 - o; q3z = z1;
             }
             case NORTH -> {
                 w = (float) (x1 - x0);
                 h = (float) (y1 - y0);
-                q = new double[]{x0, y0, z0 - o, x1, y0, z0 - o, x1, y1, z0 - o, x0, y1, z0 - o};
+                q0x = x0; q0y = y0; q0z = z0 - o;
+                q1x = x1; q1y = y0; q1z = z0 - o;
+                q2x = x1; q2y = y1; q2z = z0 - o;
+                q3x = x0; q3y = y1; q3z = z0 - o;
             }
             case SOUTH -> {
                 w = (float) (x1 - x0);
                 h = (float) (y1 - y0);
-                q = new double[]{x0, y0, z1 + o, x1, y0, z1 + o, x1, y1, z1 + o, x0, y1, z1 + o};
+                q0x = x0; q0y = y0; q0z = z1 + o;
+                q1x = x1; q1y = y0; q1z = z1 + o;
+                q2x = x1; q2y = y1; q2z = z1 + o;
+                q3x = x0; q3y = y1; q3z = z1 + o;
             }
             case WEST -> {
                 w = (float) (z1 - z0);
                 h = (float) (y1 - y0);
-                q = new double[]{x0 - o, y0, z0, x0 - o, y0, z1, x0 - o, y1, z1, x0 - o, y1, z0};
+                q0x = x0 - o; q0y = y0; q0z = z0;
+                q1x = x0 - o; q1y = y0; q1z = z1;
+                q2x = x0 - o; q2y = y1; q2z = z1;
+                q3x = x0 - o; q3y = y1; q3z = z0;
             }
             case EAST -> {
                 w = (float) (z1 - z0);
                 h = (float) (y1 - y0);
-                q = new double[]{x1 + o, y0, z0, x1 + o, y0, z1, x1 + o, y1, z1, x1 + o, y1, z0};
+                q0x = x1 + o; q0y = y0; q0z = z0;
+                q1x = x1 + o; q1y = y0; q1z = z1;
+                q2x = x1 + o; q2y = y1; q2z = z1;
+                q3x = x1 + o; q3y = y1; q3z = z0;
             }
             default -> {
                 w = (float) (x1 - x0);
                 h = (float) (z1 - z0);
-                q = new double[]{x0, y1 + o, z0, x1, y1 + o, z0, x1, y1 + o, z1, x0, y1 + o, z1};
+                q0x = x0; q0y = y1 + o; q0z = z0;
+                q1x = x1; q1y = y1 + o; q1z = z0;
+                q2x = x1; q2y = y1 + o; q2z = z1;
+                q3x = x0; q3y = y1 + o; q3z = z1;
             }
         }
         if (fill != 0) {
-            WorldFx.quad(false, WorldFx.FILL, q[0], q[1], q[2], fill, q[3], q[4], q[5], fill, q[6], q[7], q[8], fill,
-                    q[9], q[10], q[11], fill);
+            WorldFx.quad(false, WorldFx.FILL, q0x, q0y, q0z, fill, q1x, q1y, q1z, fill, q2x, q2y, q2z, fill,
+                    q3x, q3y, q3z, fill);
         }
         int c = style == WorldFx.EDGE ? edge : alpha(gradient(phase), a * opacity.getFloat() / 100f);
         if (c != 0) {
-            WorldFx.edgeFace(false, style, c, line, w, h, q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8],
-                    q[9], q[10], q[11]);
+            WorldFx.edgeFace(false, style, c, line, w, h, q0x, q0y, q0z, q1x, q1y, q1z, q2x, q2y, q2z,
+                    q3x, q3y, q3z);
         }
     }
 }

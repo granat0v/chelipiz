@@ -38,6 +38,12 @@ uniform float uP[8];
 
 const float NONE = 0.99999;
 
+const vec2 RING12[12] = vec2[12](
+    vec2(1.0, 0.0), vec2(0.8660254, 0.5), vec2(0.5, 0.8660254), vec2(0.0, 1.0),
+    vec2(-0.5, 0.8660254), vec2(-0.8660254, 0.5), vec2(-1.0, 0.0), vec2(-0.8660254, -0.5),
+    vec2(-0.5, -0.8660254), vec2(0.0, -1.0), vec2(0.5, -0.8660254), vec2(0.8660254, -0.5)
+);
+
 // ---------------------------------------------------------------- noise
 
 float hash1(vec3 p) {
@@ -96,8 +102,8 @@ vec3 viewPos(vec2 uv, float d) {
 }
 
 float viewDistance(float d) {
-    vec4 v = uInvProj * vec4(0.0, 0.0, d * 2.0 - 1.0, 1.0);
-    return -v.z / v.w;
+    float z = d * 2.0 - 1.0;
+    return -(uInvProj[2].z * z + uInvProj[3].z) / (uInvProj[2].w * z + uInvProj[3].w);
 }
 
 float maskDepth(vec2 uv) {
@@ -122,15 +128,19 @@ vec3 normalAt(vec2 uv, vec3 p, float m) {
     float mu = maskDepth(uv + dy);
     float md = maskDepth(uv - dy);
     // the neighbour on the same surface: the one closer in depth (and on the player at all)
-    vec3 px = abs(mr - m) < abs(ml - m) && mr < NONE ? viewPos(uv + dx, mr) - p : p - viewPos(uv - dx, ml);
-    vec3 py = abs(mu - m) < abs(md - m) && mu < NONE ? viewPos(uv + dy, mu) - p : p - viewPos(uv - dy, md);
+    vec3 px = mr < NONE && (ml >= NONE || abs(mr - m) < abs(ml - m))
+            ? viewPos(uv + dx, mr) - p : p - viewPos(uv - dx, ml);
+    vec3 py = mu < NONE && (md >= NONE || abs(mu - m) < abs(md - m))
+            ? viewPos(uv + dy, mu) - p : p - viewPos(uv - dy, md);
     if (ml >= NONE && mr >= NONE) {
         px = vec3(1.0, 0.0, 0.0);
     }
     if (mu >= NONE && md >= NONE) {
         py = vec3(0.0, 1.0, 0.0);
     }
-    vec3 n = normalize(cross(px, py));
+    vec3 c = cross(px, py);
+    float cl = dot(c, c);
+    vec3 n = cl > 1.0e-12 ? c * inversesqrt(cl) : vec3(0.0, 0.0, 1.0);
     return dot(n, -p) < 0.0 ? -n : n;
 }
 
@@ -401,10 +411,9 @@ void main() {
         float o = 0.0;
         if (a <= 0.0 && (uGate < 0.5 || glowTex.r > 0.0)) {
             for (int i = 0; i < 12; i++) {
-                float ang = float(i) * 0.5235988;
-                vec2 d = vec2(cos(ang), sin(ang)) * uTexel * uOutline;
+                vec2 d = RING12[i] * uTexel * uOutline;
                 o = max(o, shown(uv + d));
-                o = max(o, shown(uv + d * 0.5) );
+                o = max(o, shown(uv + d * 0.5));
             }
         }
         if (o > 0.0) {

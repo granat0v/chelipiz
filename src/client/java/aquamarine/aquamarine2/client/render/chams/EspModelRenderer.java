@@ -42,6 +42,7 @@ public final class EspModelRenderer {
     private static final RenderTarget SCENE = new RenderTarget();
     private static final RenderTarget PREP = new RenderTarget(false, false, GL_RGBA16F);
     private static final float[] MATRIX = new float[16];
+    private static final Matrix4f INV_PROJ = new Matrix4f();
 
     private static boolean broken;
     private static SimpleFramebuffer mask;
@@ -286,12 +287,14 @@ public final class EspModelRenderer {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 
-            Matrix4f inverse = new Matrix4f(WorldProjection.projection()).invert();
+            WorldProjection.projection().invert(INV_PROJ);
             // coverage at half resolution (r all, g visible) — the hidden part is blurred into the halo
             int lw = Math.max(1, width / 2);
             int lh = Math.max(1, height / 2);
             PREP.ensureSize(lw, lh);
             PREP.bindAsOutput();
+            glClearColor(0f, 0f, 0f, 0f);
+            glClear(GL_COLOR_BUFFER_BIT);
             glBindVertexArray(vertexArray);
             bind(0, depth, nearest);
             bind(1, maskDepth, nearest);
@@ -299,11 +302,15 @@ public final class EspModelRenderer {
             prepProgram.setInt("uDepth", 0);
             prepProgram.setInt("uMaskDepth", 1);
             prepProgram.setFloat("uWalls", 1f);
-            glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, inverse.get(MATRIX));
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
+            boolean prepHit = RECT.apply(lw, lh, 4);
+            if (prepHit) {
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glDisable(GL_SCISSOR_TEST);
             float glow = module.glow();
             int glowTex = 0;
-            if (glow > 0.001f) {
+            if (prepHit && glow > 0.001f) {
                 blur.render(PREP.texture(), lw, lh, 5, 1f);
                 glowTex = blur.resultTexture();
             }
@@ -334,7 +341,7 @@ public final class EspModelRenderer {
             composite.setFloat("uTime", (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000f);
             int c = colourOverride != 0 ? colourOverride : module.colour();
             composite.setVec3("uColor", ((c >> 16) & 0xFF) / 255f, ((c >> 8) & 0xFF) / 255f, (c & 0xFF) / 255f);
-            glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
+            glUniformMatrix4fv(composite.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
             // only around the entities: outline, rim and halo never reach further
             int pad = (int) Math.ceil(module.outline() * Math.max(1f, height / 1080f)) + 8
                     + (glowTex != 0 ? KawaseBlur.reach(5) * 2 : 0);

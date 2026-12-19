@@ -42,6 +42,10 @@ public final class TargetScanRenderer {
     private static final GlStateBackup STATE = new GlStateBackup();
     private static final RenderTarget PREP = new RenderTarget(false, false, GL_RGBA16F);
     private static final float[] MATRIX = new float[16];
+    private static final Matrix4f INV_PROJ = new Matrix4f();
+    private static final Matrix4f INV_VIEW = new Matrix4f();
+    private static final aquamarine.aquamarine2.client.render.gl.ScreenRect RECT =
+            new aquamarine.aquamarine2.client.render.gl.ScreenRect();
 
     private static boolean broken;
     private static long lastDrawn;
@@ -107,9 +111,18 @@ public final class TargetScanRenderer {
         }
     }
 
-    /** The render state of the target: same type, closest to where it is drawn this frame. */
+    /** The render state of the target: exact player id when available, else same type closest to its position. */
     private static EntityRenderState find(WorldRenderState state, Entity target) {
+        int id = target.getId();
         EntityType<?> type = target.getType();
+        if (type == EntityType.PLAYER) {
+            for (EntityRenderState s : state.entityRenderStates) {
+                if (s instanceof PlayerEntityRenderState ps && ps.id == id) {
+                    return s;
+                }
+            }
+            return null;
+        }
         Vec3d pos = target.getLerpedPos(WorldProjection.tickDelta());
         EntityRenderState best = null;
         double bestD = 0.6 * 0.6;
@@ -181,27 +194,36 @@ public final class TargetScanRenderer {
             init();
             glDisable(GL_BLEND);
             glDepthMask(false);
-            Matrix4f inverse = new Matrix4f(WorldProjection.projection()).invert();
-            Matrix4f invView = new Matrix4f(WorldProjection.view()).invert();
+            WorldProjection.projection().invert(INV_PROJ);
+            WorldProjection.view().invert(INV_VIEW);
             float bodyHeight = Math.max(0.4f, body.height);
+            RECT.reset();
+            double hw = body.width * 0.5 + 0.6;
+            RECT.add(body.x - hw, body.y - 0.4, body.z - hw, body.x + hw, body.y + bodyHeight + 0.6, body.z + hw);
 
             // the band at half resolution, blurred into the glow
             int lw = Math.max(1, width / 2);
             int lh = Math.max(1, height / 2);
             PREP.ensureSize(lw, lh);
             PREP.bindAsOutput();
+            glClearColor(0f, 0f, 0f, 0f);
+            glClear(GL_COLOR_BUFFER_BIT);
             glBindVertexArray(vertexArray);
             bind(0, depth, nearest);
             bind(1, maskColour, nearest);
             bind(2, maskDepth, nearest);
             bind(3, 0, linear);
             program.bind();
-            uniforms(req, body, cam, width, height, bodyHeight, inverse, invView);
+            uniforms(req, body, cam, width, height, bodyHeight, INV_PROJ, INV_VIEW);
             program.setInt("uPass", 0);
             program.setInt("uHasGlow", 0);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            boolean prepHit = RECT.apply(lw, lh, 4);
+            if (prepHit) {
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glDisable(GL_SCISSOR_TEST);
             int glowTex = 0;
-            if (req.glow > 0.001f) {
+            if (prepHit && req.glow > 0.001f) {
                 blur.render(PREP.texture(), lw, lh, 4, 1f);
                 glowTex = blur.resultTexture();
             }
@@ -219,10 +241,14 @@ public final class TargetScanRenderer {
             bind(3, glowTex, linear);
             glActiveTexture(GL_TEXTURE0);
             program.bind();
-            uniforms(req, body, cam, width, height, bodyHeight, inverse, invView);
+            uniforms(req, body, cam, width, height, bodyHeight, INV_PROJ, INV_VIEW);
             program.setInt("uPass", 1);
             program.setInt("uHasGlow", glowTex != 0 ? 1 : 0);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            int pad = 8 + (glowTex != 0 ? KawaseBlur.reach(4) * 2 : 0);
+            if (RECT.apply(width, height, pad)) {
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            glDisable(GL_SCISSOR_TEST);
             glDisable(GL_BLEND);
             for (int unit = 3; unit >= 0; unit--) {
                 bind(unit, 0, 0);

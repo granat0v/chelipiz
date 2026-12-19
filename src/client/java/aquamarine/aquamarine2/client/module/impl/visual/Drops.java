@@ -57,10 +57,9 @@ public final class Drops extends VisualModule {
             Items.EXPERIENCE_BOTTLE, Items.FIREWORK_ROCKET, Items.GOLDEN_CARROT, Items.CHORUS_FRUIT, Items.OBSIDIAN,
             Items.TIPPED_ARROW, Items.SPECTRAL_ARROW, Items.COBWEB, Items.LAPIS_BLOCK, Items.ENDER_EYE);
 
-    private record Drop(ItemEntity entity, int tier) {
-    }
-
-    private final List<Drop> drops = new ArrayList<>();
+    private static final java.util.Map<Item, Integer> BASE_TIER = new java.util.IdentityHashMap<>();
+    private final List<ItemEntity> drops = new ArrayList<>();
+    private final it.unimi.dsi.fastutil.ints.IntArrayList tiers = new it.unimi.dsi.fastutil.ints.IntArrayList();
 
     public Drops() {
         super("Drops", "Valuable items on the ground glow by rarity", false);
@@ -72,18 +71,35 @@ public final class Drops extends VisualModule {
             return 0;
         }
         Item item = stack.getItem();
-        String id = Registries.ITEM.getId(item).getPath();
-        if (LEGENDARY_ITEMS.contains(item) || id.startsWith("netherite_")) {
-            return LEGENDARY;
+        Integer cached = BASE_TIER.get(item);
+        int base;
+        if (cached != null) {
+            base = cached;
+        } else {
+            String id = Registries.ITEM.getId(item).getPath();
+            if (LEGENDARY_ITEMS.contains(item) || id.startsWith("netherite_")) {
+                base = LEGENDARY;
+            } else if (EPIC_ITEMS.contains(item) || id.startsWith("diamond_") || id.endsWith("shulker_box")) {
+                base = EPIC;
+            } else if (RARE_ITEMS.contains(item)) {
+                base = RARE;
+            } else if (id.startsWith("golden_")) {
+                base = -1; // depends on isDamageable
+            } else {
+                base = 0;
+            }
+            BASE_TIER.put(item, base);
         }
-        if (EPIC_ITEMS.contains(item) || id.startsWith("diamond_") || id.endsWith("shulker_box")
-                || stack.hasGlint() && stack.isDamageable()) {
-            return EPIC;
+        if (base == LEGENDARY || base == EPIC) {
+            return base;
         }
-        if (RARE_ITEMS.contains(item) || stack.hasGlint() || id.startsWith("golden_") && stack.isDamageable()) {
-            return RARE;
+        if (stack.hasGlint()) {
+            return stack.isDamageable() ? EPIC : RARE;
         }
-        return 0;
+        if (base == -1) {
+            return stack.isDamageable() ? RARE : 0;
+        }
+        return base;
     }
 
     @Override
@@ -93,14 +109,19 @@ public final class Drops extends VisualModule {
 
     @Override
     public void renderFx(float tickDelta) {
+        if (mc.player == null || mc.world == null) {
+            return;
+        }
         drops.clear();
+        tiers.clear();
         int min = minimum.index() + 1;
         double r = range.getFloat();
         Box area = mc.player.getBoundingBox().expand(r);
         for (ItemEntity e : mc.world.getEntitiesByClass(ItemEntity.class, area, e -> true)) {
             int tier = tier(e.getStack());
             if (tier >= min) {
-                drops.add(new Drop(e, tier));
+                drops.add(e);
+                tiers.add(tier);
             }
         }
         if (drops.isEmpty()) {
@@ -110,12 +131,12 @@ public final class Drops extends VisualModule {
         float t = WorldFx.time();
         boolean motes = extras.has("Particles");
         float amount = density.getFloat() / 100f;
-        for (Drop d : drops) {
-            ItemEntity e = d.entity;
+        for (int idx = 0, sz = drops.size(); idx < sz; idx++) {
+            ItemEntity e = drops.get(idx);
             double x = ix(e, tickDelta);
             double y = iy(e, tickDelta);
             double z = iz(e, tickDelta);
-            int c = COLOURS[d.tier];
+            int c = COLOURS[tiers.getInt(idx)];
             int light = ColorUtil.lerp(c, 0xFFFFFFFF, 0.45f);
             float seed = (e.getId() * 0.618034f) % 1f;
             double dist = WorldFx.distance(x, y, z);

@@ -118,9 +118,22 @@ public final class TargetEsp extends VisualModule {
     private static final float[] NEUTRAL_LIGHT = {0.6f, 0.6f, 0.72f};
     private double[] pts = new double[64 * 3];
     private final double[] loop = new double[96 * 3];
+    private final double[] linkP = new double[3];
+    private final double[] linkTg = new double[3];
+    private final double[] linkUp = new double[3];
+    private final double[] ghostOut = new double[3];
+    private net.minecraft.client.world.ClientWorld lastWorld;
 
     public TargetEsp() {
         super("TargetESP", "A glowing mark on the entity you are fighting", Category.VISUALS);
+    }
+
+    @Override
+    protected void onDisable() {
+        shown = null;
+        SCAN.entity = null;
+        followInit = false;
+        appear = 0f;
     }
 
     @Override
@@ -158,6 +171,13 @@ public final class TargetEsp extends VisualModule {
     public boolean fxActive() {
         if (!super.fxActive()) {
             return false;
+        }
+        if (mc.world != lastWorld) {
+            shown = null;
+            SCAN.entity = null;
+            followInit = false;
+            appear = 0f;
+            lastWorld = mc.world;
         }
         Entity target = wanted();
         if (shown == null && target != null) {
@@ -536,9 +556,9 @@ public final class TargetEsp extends VisualModule {
         double cz = Math.sin(t) * r;
         double tx = -Math.sin(t);
         double tz = Math.cos(t);
-        double[] p = rotate(cx, 0, cz, tiltA, yaw);
-        double[] tg = rotate(tx, 0, tz, tiltA, yaw);
-        double[] up = rotate(0, 1, 0, tiltA, yaw);
+        double[] p = rotate(cx, 0, cz, tiltA, yaw, linkP);
+        double[] tg = rotate(tx, 0, tz, tiltA, yaw, linkTg);
+        double[] up = rotate(0, 1, 0, tiltA, yaw, linkUp);
         // link plane: tangent + (up or outward)
         double ox;
         double oy;
@@ -568,13 +588,16 @@ public final class TargetEsp extends VisualModule {
         Tubes.tube(loop, seg, true, wire, 6, q -> lit, true);
     }
 
-    private static double[] rotate(double x, double y, double z, double tiltA, double yaw) {
+    private static double[] rotate(double x, double y, double z, double tiltA, double yaw, double[] out) {
         // tilt about X, then turn about Y
-        double y1 = y * Math.cos(tiltA) - z * Math.sin(tiltA);
-        double z1 = y * Math.sin(tiltA) + z * Math.cos(tiltA);
-        double x2 = x * Math.cos(yaw) + z1 * Math.sin(yaw);
-        double z2 = -x * Math.sin(yaw) + z1 * Math.cos(yaw);
-        return new double[]{x2, y1, z2};
+        double ct = Math.cos(tiltA), st = Math.sin(tiltA);
+        double cy = Math.cos(yaw), sy = Math.sin(yaw);
+        double y1 = y * ct - z * st;
+        double z1 = y * st + z * ct;
+        out[0] = x * cy + z1 * sy;
+        out[1] = y1;
+        out[2] = -x * sy + z1 * cy;
+        return out;
     }
 
     // ------------------------------------------------------------------ ghosts and spirits
@@ -621,7 +644,7 @@ public final class TargetEsp extends VisualModule {
     private void ghosts(double x, double cy, double z, float w, float h, float s, float time, float a, float hurt,
                         boolean spirits) {
         int n = count.getInt();
-        double[] o = new double[3];
+        double[] o = ghostOut;
         int samples = 2 + Math.round(trail.getFloat() / 100f * 22f);
         float trailTime = 0.04f;
         if (pts.length < samples * 3) {
@@ -744,27 +767,39 @@ public final class TargetEsp extends VisualModule {
                 alpha(tint(colorA(), hurt), a * 0.12f));
     }
 
+    private static long mix64(long x) {
+        x += 0x9E3779B97F4A7C15L;
+        x = (x ^ (x >>> 30)) * 0xBF58476D1CE4E5B9L;
+        x = (x ^ (x >>> 27)) * 0x94D049BB133111EBL;
+        return x ^ (x >>> 31);
+    }
+
+    private static double nextDouble(long[] state) {
+        state[0] = mix64(state[0]);
+        return ((state[0] >>> 11) * 0x1.0p-53);
+    }
+
     private void bolt(double x, double cy, double z, float r, float half, long seed, float a, float hurt, int b,
                       float s) {
         if (a < 0.01f) {
             return;
         }
-        Random rnd = new Random(seed);
+        long[] rnd = {seed};
         int n = 12;
         if (pts.length < n * 3) {
             pts = new double[n * 3];
         }
-        double a0 = rnd.nextDouble() * Math.PI * 2;
-        double sweep = (0.8 + rnd.nextDouble() * 1.4) * (rnd.nextBoolean() ? 1 : -1);
-        double y0 = (rnd.nextDouble() * 2 - 1) * half;
-        double y1 = (rnd.nextDouble() * 2 - 1) * half;
+        double a0 = nextDouble(rnd) * Math.PI * 2;
+        double sweep = (0.8 + nextDouble(rnd) * 1.4) * (nextDouble(rnd) < 0.5 ? 1 : -1);
+        double y0 = (nextDouble(rnd) * 2 - 1) * half;
+        double y1 = (nextDouble(rnd) * 2 - 1) * half;
         for (int i = 0; i < n; i++) {
             double t = i / (double) (n - 1);
             double ang = a0 + sweep * t;
-            double jitter = (i == 0 || i == n - 1) ? 0 : (rnd.nextDouble() - 0.5) * 0.18 * s;
+            double jitter = (i == 0 || i == n - 1) ? 0 : (nextDouble(rnd) - 0.5) * 0.18 * s;
             double rr = r + jitter;
             pts[i * 3] = x + Math.cos(ang) * rr;
-            pts[i * 3 + 1] = cy + y0 + (y1 - y0) * t + (i == 0 || i == n - 1 ? 0 : (rnd.nextDouble() - 0.5) * 0.2 * s);
+            pts[i * 3 + 1] = cy + y0 + (y1 - y0) * t + (i == 0 || i == n - 1 ? 0 : (nextDouble(rnd) - 0.5) * 0.2 * s);
             pts[i * 3 + 2] = z + Math.sin(ang) * rr;
         }
         int col = tint(gradient(b / 3f), hurt);

@@ -38,6 +38,7 @@ public final class FxEvents {
 
     private static Entity lastTarget;
     private static long lastAttack;
+    private static net.minecraft.client.world.ClientWorld lastWorld;
 
     private FxEvents() {
     }
@@ -89,7 +90,14 @@ public final class FxEvents {
             HEALTH.clear();
             DEAD.clear();
             lastTarget = null;
+            lastWorld = null;
             return;
+        }
+        if (mc.world != lastWorld) {
+            HEALTH.clear();
+            DEAD.clear();
+            lastTarget = null;
+            lastWorld = mc.world;
         }
         if (!any()) {
             HEALTH.clear();

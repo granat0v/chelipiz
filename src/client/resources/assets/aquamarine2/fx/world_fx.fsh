@@ -410,7 +410,7 @@ vec4 edgeFace(vec3 rgb, int style) {
     } else {
         // hologram: a fine grid, a scan line sweeping up, a little flicker
         vec2 g = abs(fract(uv * 8.0) - 0.5);
-        float grid = 1.0 - smoothstep(0.0, 0.06, min(g.x, g.y) - 0.44);
+        float grid = smoothstep(0.44, 0.5, max(g.x, g.y));
         float scan = exp(-pow((fract(uv.y / size.y - t * 0.35) - 0.5) * 14.0, 2.0));
         float flicker = 0.92 + 0.08 * sin(t * 37.0 + uv.y * 40.0);
         fill = rgb * (0.15 + grid * 0.5 + scan * 0.9) * flicker;
@@ -779,7 +779,8 @@ void main() {
     } else if (shape == 40) {
         // a pool of light with slow soft rays
         float r = length(p);
-        float rays = 0.8 + 0.2 * sin(atan(p.y, p.x) * 7.0 + t * 0.7 + seed * 6.0) * sin(atan(p.y, p.x) * 3.0 - t * 0.4);
+        float ang = atan(p.y, p.x);
+        float rays = 0.8 + 0.2 * sin(ang * 7.0 + t * 0.7 + seed * 6.0) * sin(ang * 3.0 - t * 0.4);
         a = (exp(-r * r * 3.2) * rays + exp(-r * r * 22.0) * 0.4) * win(r);
     } else if (shape == 44) {
         // a glowing plus/cross: two soft bars crossing, a hot core at the intersection, a soft halo

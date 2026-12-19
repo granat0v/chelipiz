@@ -53,6 +53,7 @@ public final class DamageNumbers extends VisualModule implements FxEvents.Listen
     private final List<Pop> pops = new ArrayList<>();
     private final Random random = new Random();
     private final float[] screen = new float[3];
+    private net.minecraft.client.world.ClientWorld lastWorld;
 
     public DamageNumbers() {
         super("DamageNumbers", "Floating damage numbers over whatever gets hurt", Category.VISUALS);
@@ -111,6 +112,16 @@ public final class DamageNumbers extends VisualModule implements FxEvents.Listen
 
     @Override
     public void renderOverlay(float width, float height, float tickDelta) {
+        if (mc.player == null || mc.world == null) {
+            pops.clear();
+            lastWorld = null;
+            return;
+        }
+        if (mc.world != lastWorld) {
+            pops.clear();
+            lastWorld = mc.world;
+            return;
+        }
         long now = System.currentTimeMillis();
         float life = duration.getFloat() * 1000f;
         pops.removeIf(p -> now - p.start > life);

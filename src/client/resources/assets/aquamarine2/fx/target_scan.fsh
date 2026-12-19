@@ -33,9 +33,19 @@ uniform mat4 uInvView;
 
 const float NONE = 0.99999;
 
+const vec2 RING8[8] = vec2[8](
+    vec2(1.0, 0.0), vec2(0.70710678, 0.70710678), vec2(0.0, 1.0), vec2(-0.70710678, 0.70710678),
+    vec2(-1.0, 0.0), vec2(-0.70710678, -0.70710678), vec2(0.0, -1.0), vec2(0.70710678, -0.70710678)
+);
+
 vec3 viewPos(vec2 uv, float d) {
     vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
     return v.xyz / v.w;
+}
+
+float viewDistance(float d) {
+    float z = d * 2.0 - 1.0;
+    return -(uInvProj[2].z * z + uInvProj[3].z) / (uInvProj[2].w * z + uInvProj[3].w);
 }
 
 /** The model at this pixel, in front of the world. */
@@ -45,7 +55,7 @@ bool covered(vec2 uv, out float depth) {
         return false;
     }
     float d = texture(uDepth, uv).r;
-    return -viewPos(uv, depth).z <= -viewPos(uv, d).z * 1.003 + 0.03;
+    return viewDistance(depth) <= viewDistance(d) * 1.003 + 0.03;
 }
 
 float heightAt(vec2 uv, float depth) {
@@ -103,9 +113,8 @@ void main() {
         // rim: pixels near the silhouette edge glow, flaring where the band passes
         float edge = 0.0;
         for (int i = 0; i < 8; i++) {
-            float a = float(i) * 0.785398;
             float dd;
-            edge += covered(vUv + vec2(cos(a), sin(a)) * uTexel * 2.0, dd) ? 0.0 : 1.0;
+            edge += covered(vUv + RING8[i] * uTexel * 2.0, dd) ? 0.0 : 1.0;
         }
         edge = clamp(edge / 3.0, 0.0, 1.0);
         // one smooth trail: the wash follows the model's own shading only, no row lines or banding

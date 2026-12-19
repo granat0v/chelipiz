@@ -111,7 +111,12 @@ vec3 viewNormal(vec2 uv, vec3 center) {
     // pick the neighbour on the same face (smaller depth jump) on each axis
     vec3 dx = abs(r.z - center.z) < abs(center.z - l.z) ? r - center : center - l;
     vec3 dy = abs(u.z - center.z) < abs(center.z - d.z) ? u - center : center - d;
-    vec3 n = normalize(cross(dx, dy));
+    vec3 c = cross(dx, dy);
+    float cl = dot(c, c);
+    if (cl < 1.0e-12) {
+        return vec3(0.0, 1.0, 0.0);
+    }
+    vec3 n = c * inversesqrt(cl);
     if (dot(n, -center) < 0.0) {
         n = -n;
     }
@@ -140,15 +145,15 @@ vec2 rainRipples(ivec2 bi, vec2 bf) {
             vec2 center = vec2(i, j) + vec2(rnd(c, 11u), rnd(c, 12u));
             float t = fract(uTime * (0.55 + 0.35 * rnd(c, 14u)) + rnd(c, 13u));
             vec2 v = center - lq;
-            float len = length(v);
-            float dd = len - 2.0 * t;
-            float h = 0.01;
-            float d1 = dd - h;
-            float d2 = dd + h;
-            float p1 = sin(31.0 * d1) * smoothstep(-0.6, -0.3, d1) * fadeOut(-0.3, 0.0, d1);
-            float p2 = sin(31.0 * d2) * smoothstep(-0.6, -0.3, d2) * fadeOut(-0.3, 0.0, d2);
-            if (len > 1e-4) {
-                acc += 0.5 * (v / len) * ((p2 - p1) / (2.0 * h) * (1.0 - t) * (1.0 - t));
+            float len2 = dot(v, v);
+            if (len2 > 1.0e-8) {
+                float invLen = inversesqrt(len2);
+                float dd = len2 * invLen - 2.0 * t;
+                if (dd > -0.6 && dd < 0.0) {
+                    float env = smoothstep(-0.6, -0.3, dd) * fadeOut(-0.3, 0.0, dd);
+                    float deriv = 15.5 * cos(31.0 * dd) * env * (1.0 - t) * (1.0 - t);
+                    acc += (v * invLen) * deriv;
+                }
             }
         }
     }
@@ -164,10 +169,11 @@ vec2 entityRipples(vec2 xz) {
         }
         vec4 r = uRipples[i];
         vec2 v = xz - r.xy;
-        float len = length(v);
-        if (len > 4.0 || len < 1e-4) {
+        float len2 = dot(v, v);
+        if (len2 > 16.0 || len2 < 1.0e-8) {
             continue;
         }
+        float len = sqrt(len2);
         float radius = 0.08 + r.z * (1.1 + 0.6 * r.w);
         float x = len - radius;
         float envelope = exp(-x * x * 10.0) * fadeOut(0.0, 1.9, r.z) * smoothstep(0.0, 0.08, r.z);
@@ -214,7 +220,11 @@ vec4 trace(vec3 origin, vec3 dir) {
             for (int k = 0; k < 5; k++) {
                 vec3 m = (a + b) * 0.5;
                 vec4 cm = uProj * vec4(m, 1.0);
-                vec2 um = cm.xy / cm.w * 0.5 + 0.5;
+                if (cm.w <= 0.0) {
+                    b = m;
+                    continue;
+                }
+                vec2 um = clamp(cm.xy / cm.w * 0.5 + 0.5, vec2(0.0), vec2(1.0));
                 if (viewPos(um, texture(uDepth, um).r).z - m.z > 0.0) {
                     b = m;
                 } else {
@@ -222,6 +232,9 @@ vec4 trace(vec3 origin, vec3 dir) {
                 }
             }
             vec4 cb = uProj * vec4(b, 1.0);
+            if (cb.w <= 0.0) {
+                return vec4(0.0);
+            }
             vec2 ub = cb.xy / cb.w * 0.5 + 0.5;
             vec2 edge = smoothstep(vec2(0.0), vec2(0.07), ub) * (vec2(1.0) - smoothstep(vec2(0.93), vec2(1.0), ub));
             float confidence = edge.x * edge.y * (1.0 - float(i) / float(max(uSteps, 1)));
@@ -234,7 +247,9 @@ vec4 trace(vec3 origin, vec3 dir) {
 // ------------------------------------------------------------------ main
 
 void main() {
+#ifndef SSR_PASS
     vec4 scene = texture(uScene, vUv);
+#endif
     float depth = texture(uDepth, vUv).r;
     if (depth >= 0.99999 || uWetness <= 0.001) {
         fragColor = SCENE_OUT;
@@ -282,11 +297,11 @@ void main() {
     ivec2 bi = uCamBlock.xz + ivec2(floor(p.xz));
     vec2 bf = p.xz - floor(p.xz);
     float wet = uWetness * exposure * fade;
-    float field = puddleField(bi, bf);
-    float threshold = mix(0.80, 0.36, uPuddles);
     float puddle = 0.0;
     float damp = wet;
     if (up) {
+        float field = puddleField(bi, bf);
+        float threshold = mix(0.80, 0.36, uPuddles);
         bool leaves = flag > 1.5;
         if (!leaves && uPuddles > 0.0) {
             puddle = smoothstep(threshold, threshold + 0.045, field) * wet;
@@ -299,12 +314,19 @@ void main() {
         damp = wet * run;
     }
 
+#ifdef SSR_PASS
+    if (!(puddle > 0.02 || uGlossySsr == 1)) {
+        fragColor = vec4(0.0);
+        return;
+    }
+#endif
+
     // ripples bend the puddle surface
     vec3 nb = n;
     if (up && puddle + damp > 0.01 && dist < 48.0) {
         vec2 g = vec2(0.0);
-        if (uRain > 0.0 && puddle > 0.01) {
-            g += rainRipples(bi, bf) * uRain;
+        if (uRain > 0.0 && puddle > 0.01 && dist < 24.0) {
+            g += rainRipples(bi, bf) * uRain * fadeOut(16.0, 24.0, dist);
         }
         if (uRippleCount > 0) {
             g += entityRipples(p.xz);
@@ -313,12 +335,14 @@ void main() {
         nb = normalize(vec3(-g.x, 1.0, -g.y));
     }
 
+#ifndef SSR_PASS
     // wet albedo: darker and a little more saturated; puddles darker still
     vec3 col = scene.rgb;
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(vec3(luma), col, 1.0 + 0.3 * damp);
     col *= 1.0 - (damp * 0.36 + puddle * 0.2);
     col = max(col, vec3(0.0));
+#endif
 
     if (uReflections > 0) {
         vec3 vdir = normalize(wrel);
@@ -328,26 +352,32 @@ void main() {
         float amount = up ? puddle * mix(0.14, 1.0, fresnel) + damp * fresnel * 0.4
                           : damp * fresnel * 0.25;
         if (amount > 0.004) {
-            vec3 reflected = skyColor(r);
             bool traceIt = uReflections == 2 && (puddle > 0.02 || uGlossySsr == 1);
-            if (traceIt) {
 #if defined(SSR_PASS)
+            if (traceIt) {
                 // half-resolution pass: only the reflection, premultiplied so bilinear upsampling stays clean
                 vec4 traced = trace(vpos, normalize(mat3(uView) * r));
                 fragColor = vec4(traced.rgb * traced.a, traced.a);
                 return;
-                vec4 hit = traced;   // (unreachable; keeps the shared code below compiling)
-#elif defined(SSR_TEXTURE)
+            }
+#else
+            vec3 reflected = skyColor(r);
+            if (traceIt) {
+#if defined(SSR_TEXTURE)
                 vec4 stored = texture(uSsr, vUv);
                 vec4 hit = vec4(stored.rgb / max(stored.a, 1.0e-4), stored.a);
-#else
-                vec4 hit = trace(vpos, normalize(mat3(uView) * r));
-#endif
                 // damp surfaces are rough: their scene reflection stays faint
                 float sharp = puddle > 0.02 ? 1.0 : 0.45;
                 reflected = mix(reflected, hit.rgb, hit.a * sharp);
+#else
+                vec4 hit = trace(vpos, normalize(mat3(uView) * r));
+                // damp surfaces are rough: their scene reflection stays faint
+                float sharp = puddle > 0.02 ? 1.0 : 0.45;
+                reflected = mix(reflected, hit.rgb, hit.a * sharp);
+#endif
             }
             col = mix(col, reflected, clamp(amount, 0.0, 0.92));
+#endif
         }
     }
 #ifdef SSR_PASS

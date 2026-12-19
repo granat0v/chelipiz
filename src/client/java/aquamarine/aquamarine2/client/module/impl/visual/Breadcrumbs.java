@@ -91,8 +91,21 @@ public final class Breadcrumbs extends VisualModule {
     }
 
     /** Every frame (from the world pass): snapshot the targets, drop old ones, draw the ground path. */
+    private final java.util.Set<Integer> aliveIds = new java.util.HashSet<>();
+    private final double[] pathPts = new double[64 * 3];
+    private net.minecraft.client.world.ClientWorld lastWorld;
+
     @Override
     public void renderFx(float tickDelta) {
+        if (mc.world == null || mc.player == null) {
+            history.clear();
+            lastWorld = null;
+            return;
+        }
+        if (mc.world != lastWorld) {
+            history.clear();
+            lastWorld = mc.world;
+        }
         long now = System.currentTimeMillis();
         // at most ~90 snapshots per second per target: enough for a smooth ghost, cheap on memory
         boolean take = now - lastFrame >= 11L;
@@ -100,9 +113,9 @@ public final class Breadcrumbs extends VisualModule {
             lastFrame = now;
         }
         List<LivingEntity> list = targets();
-        java.util.Set<Integer> alive = new java.util.HashSet<>();
+        aliveIds.clear();
         for (LivingEntity e : list) {
-            alive.add(e.getId());
+            aliveIds.add(e.getId());
             ArrayDeque<Snap> q = history.computeIfAbsent(e.getId(), k -> new ArrayDeque<>());
             if (take) {
                 try {
@@ -119,7 +132,7 @@ public final class Breadcrumbs extends VisualModule {
         }
         for (Iterator<Map.Entry<Integer, ArrayDeque<Snap>>> it = history.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<Integer, ArrayDeque<Snap>> e = it.next();
-            if (!alive.contains(e.getKey())) {
+            if (!aliveIds.contains(e.getKey())) {
                 // a lost target: its ghosts run out instead of vanishing
                 ArrayDeque<Snap> q = e.getValue();
                 while (!q.isEmpty() && now - q.peekFirst().at > MAX_KEEP_MS) {
@@ -149,25 +162,26 @@ public final class Breadcrumbs extends VisualModule {
         if (n < 2) {
             return;
         }
-        double[] pts = new double[Math.min(n, 64) * 3];
-        int step = Math.max(1, n / 64);
+        int step = (n + 63) / 64;
         int count = 0;
         int i = 0;
         for (Snap s : q) {
             if (now - s.at > back) {
                 continue;
             }
-            if (i++ % step != 0 || count * 3 >= pts.length) {
+            if (i++ % step != 0 || count * 3 >= pathPts.length) {
                 continue;
             }
-            pts[count * 3] = s.x;
-            pts[count * 3 + 1] = s.y + 0.04;
-            pts[count * 3 + 2] = s.z;
+            pathPts[count * 3] = s.x;
+            pathPts[count * 3 + 1] = s.y + 0.04;
+            pathPts[count * 3 + 2] = s.z;
             count++;
         }
-        final int total = count;
+        if (count < 2) {
+            return;
+        }
         WorldFx.glow(0.3f);
-        WorldFx.ribbon(true, WorldFx.GLOW, pts, total, 0.06f, t -> alpha(gradient(t * 0.5f), a * (0.15f + 0.6f * t)));
+        WorldFx.ribbon(true, WorldFx.GLOW, pathPts, count, 0.06f, t -> alpha(gradient(t * 0.5f), a * (0.15f + 0.6f * t)));
     }
 
     /** No name, no shadow, no fire, no red flash: just the body. */

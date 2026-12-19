@@ -44,6 +44,9 @@ public final class PosedBodyRenderer {
     private static final GlStateBackup STATE = new GlStateBackup();
     private static final RenderTarget PREP = new RenderTarget(false, false, GL_RGBA16F);
     private static final float[] MATRIX = new float[16];
+    private static final Matrix4f INV_PROJ = new Matrix4f();
+    private static final Matrix4f INV_VIEW = new Matrix4f();
+    private static final BlockPos.Mutable CURSOR = new BlockPos.Mutable();
 
     private static boolean broken;
     private static SimpleFramebuffer mask;
@@ -137,8 +140,9 @@ public final class PosedBodyRenderer {
         s.outlineColor = 0;
         s.displayName = null;
         s.shadowPieces.clear();
-        BlockPos at = BlockPos.ofFloored(body.x, body.y + Math.max(0.0, body.height * 0.5), body.z);
-        s.light = body.type == KillPoses.HOLOGRAM ? 0xF000F0 : WorldRenderer.getLightmapCoordinates(mc.world, at);
+        s.light = body.type == KillPoses.HOLOGRAM ? 0xF000F0
+                : WorldRenderer.getLightmapCoordinates(mc.world,
+                        CURSOR.set(body.x, body.y + Math.max(0.0, body.height * 0.5), body.z));
     }
 
     private static void masked(KillPoses.Body body, WorldRenderState state, EntityRenderManager manager,
@@ -157,9 +161,13 @@ public final class PosedBodyRenderer {
         }
         RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(mask.getColorAttachment(), 0,
                 mask.getDepthAttachment(), 1.0);
+        boolean fire = body.state.onFire;
+        List<net.minecraft.client.render.entity.state.EntityRenderState.LeashData> leashes = body.state.leashDatas;
         RenderSystem.outputColorTextureOverride = mask.getColorAttachmentView();
         RenderSystem.outputDepthTextureOverride = mask.getDepthAttachmentView();
         try {
+            body.state.onFire = false;
+            body.state.leashDatas = null;
             manager.render(body.state, state.cameraRenderState, body.state.x - camera.x, body.state.y - camera.y,
                     body.state.z - camera.z, new MatrixStack(), queue);
             dispatcher.render();
@@ -167,6 +175,8 @@ public final class PosedBodyRenderer {
         } finally {
             RenderSystem.outputColorTextureOverride = null;
             RenderSystem.outputDepthTextureOverride = null;
+            body.state.onFire = fire;
+            body.state.leashDatas = leashes;
         }
         if (mask.getColorAttachment() instanceof GlTexture maskColour
                 && mask.getDepthAttachment() instanceof GlTexture maskDepth
@@ -185,8 +195,14 @@ public final class PosedBodyRenderer {
             init();
             glDisable(GL_BLEND);
             glDepthMask(false);
-            Matrix4f inverse = new Matrix4f(WorldProjection.projection()).invert();
+            WorldProjection.projection().invert(INV_PROJ);
             boolean hologram = body.type == KillPoses.HOLOGRAM;
+            double baseY = body.y + (hologram ? bodyLift(body) : 0.0);
+            // only around the body (posed bodies may lie or kneel: a box as wide as the body is tall)
+            RECT.reset();
+            double hw = Math.max(1.0, body.height * 0.75) + 0.4;
+            RECT.add(body.x - hw, body.y - 0.6, body.z - hw, body.x + hw,
+                    baseY + Math.max(0.5f, body.height) + 0.8, body.z + hw);
             int glowTex = 0;
             if (hologram) {
                 // visible coverage at half resolution, blurred: the soft light around the hologram
@@ -194,6 +210,8 @@ public final class PosedBodyRenderer {
                 int lh = Math.max(1, height / 2);
                 PREP.ensureSize(lw, lh);
                 PREP.bindAsOutput();
+                glClearColor(0f, 0f, 0f, 0f);
+                glClear(GL_COLOR_BUFFER_BIT);
                 glBindVertexArray(vertexArray);
                 bind(0, depth, nearest);
                 bind(1, maskDepth, nearest);
@@ -201,10 +219,16 @@ public final class PosedBodyRenderer {
                 prepProgram.setInt("uDepth", 0);
                 prepProgram.setInt("uMaskDepth", 1);
                 prepProgram.setFloat("uWalls", 0f);
-                glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, inverse.get(MATRIX));
-                glDrawArrays(GL_TRIANGLES, 0, 3);
-                blur.render(PREP.texture(), lw, lh, 4, 1f);
-                glowTex = blur.resultTexture();
+                glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
+                boolean prepHit = RECT.apply(lw, lh, 4);
+                if (prepHit) {
+                    glDrawArrays(GL_TRIANGLES, 0, 3);
+                }
+                glDisable(GL_SCISSOR_TEST);
+                if (prepHit) {
+                    blur.render(PREP.texture(), lw, lh, 4, 1f);
+                    glowTex = blur.resultTexture();
+                }
             }
 
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -237,18 +261,12 @@ public final class PosedBodyRenderer {
             composite.setVec3("uColor", ((c0 >> 16) & 0xFF) / 255f, ((c0 >> 8) & 0xFF) / 255f, (c0 & 0xFF) / 255f);
             composite.setVec3("uColor2", ((c1 >> 16) & 0xFF) / 255f, ((c1 >> 8) & 0xFF) / 255f, (c1 & 0xFF) / 255f);
             // the body's feet (hologram: risen) relative to the camera, for the burn and the scan lines
-            double baseY = body.y + (hologram ? bodyLift(body) : 0.0);
             composite.setVec3("uBase", (float) (body.x - camera.x), (float) (baseY - camera.y),
                     (float) (body.z - camera.z));
             composite.setVec2("uForward", -(float) Math.sin(body.yaw), (float) Math.cos(body.yaw));
-            glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
-            Matrix4f invView = new Matrix4f(WorldProjection.view()).invert();
-            glUniformMatrix4fv(composite.uniform("uInvView"), false, invView.get(MATRIX));
-            // only around the body (posed bodies may lie or kneel: a box as wide as the body is tall)
-            RECT.reset();
-            double hw = Math.max(1.0, body.height * 0.75) + 0.4;
-            RECT.add(body.x - hw, body.y - 0.6, body.z - hw, body.x + hw,
-                    baseY + Math.max(0.5f, body.height) + 0.8, body.z + hw);
+            glUniformMatrix4fv(composite.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
+            WorldProjection.view().invert(INV_VIEW);
+            glUniformMatrix4fv(composite.uniform("uInvView"), false, INV_VIEW.get(MATRIX));
             int pad = 10 + (glowTex != 0 ? KawaseBlur.reach(4) * 2 : 0);
             if (RECT.apply(width, height, pad)) {
                 glDrawArrays(GL_TRIANGLES, 0, 3);

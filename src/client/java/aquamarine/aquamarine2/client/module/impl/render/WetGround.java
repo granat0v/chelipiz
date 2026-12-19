@@ -82,6 +82,7 @@ public final class WetGround extends Module {
     private final Map<Entity, Stride> strides = new WeakHashMap<>();
     private final Random random = new Random();
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private final List<Entity> walkers = new ArrayList<>();
     /** Wetness from the weather 0..1 (After rain). */
     private float weatherLevel;
     /** Fade-in after switching on 0..1. */
@@ -194,6 +195,9 @@ public final class WetGround extends Module {
         } else {
             weatherLevel = Math.max(0f, weatherLevel - 1f / (20f * 150f));
         }
+        if (weather.is("After rain") && weatherLevel <= 0.001f && world.getRainGradient(1f) <= 0.2f) {
+            return;
+        }
         heightmap.update(world, mc.player.getX(), mc.player.getZ(), radius.getInt(), rowsPerTick());
         if (wetness() < 0.05f) {
             return;
@@ -243,7 +247,7 @@ public final class WetGround extends Module {
             if (heightmap.flag(bx, bz) != WetHeightmap.FLAG_LEAVES || random.nextFloat() > 0.45f) {
                 continue;
             }
-            int y = (int) heightmap.height(bx, bz) - 1;
+            int y = MathHelper.floor(heightmap.height(bx, bz)) - 1;
             int bottom = y;
             for (int k = 0; k < 8; k++) {
                 BlockState below = world.getBlockState(cursor.set(bx, bottom - 1, bz));
@@ -263,7 +267,7 @@ public final class WetGround extends Module {
     // ================================================================== physics
 
     private void tickPhysics(ClientWorld world) {
-        List<Entity> walkers = new ArrayList<>();
+        walkers.clear();
         walkers.add(mc.player);
         if (others.isEnabled()) {
             Box area = mc.player.getBoundingBox().expand(24, 8, 24);

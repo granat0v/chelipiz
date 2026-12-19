@@ -33,6 +33,11 @@ uniform mat4 uInvView;
 
 const float NONE = 0.99999;
 
+const vec2 RING8[8] = vec2[8](
+    vec2(1.0, 0.0), vec2(0.70710678, 0.70710678), vec2(0.0, 1.0), vec2(-0.70710678, 0.70710678),
+    vec2(-1.0, 0.0), vec2(-0.70710678, -0.70710678), vec2(0.0, -1.0), vec2(0.70710678, -0.70710678)
+);
+
 float hash31(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
     p *= 17.0;
@@ -58,6 +63,11 @@ vec3 viewPos(vec2 uv, float d) {
     return v.xyz / v.w;
 }
 
+float viewDistance(float d) {
+    float z = d * 2.0 - 1.0;
+    return -(uInvProj[2].z * z + uInvProj[3].z) / (uInvProj[2].w * z + uInvProj[3].w);
+}
+
 /** The model at this pixel, in front of the world. */
 bool covered(vec2 uv, out float depth) {
     depth = texture(uMaskDepth, uv).r;
@@ -65,7 +75,7 @@ bool covered(vec2 uv, out float depth) {
         return false;
     }
     float d = texture(uDepth, uv).r;
-    return -viewPos(uv, depth).z <= -viewPos(uv, d).z * 1.003 + 0.03;
+    return viewDistance(depth) <= viewDistance(d) * 1.003 + 0.03;
 }
 
 /** World position relative to the body's feet. */
@@ -130,9 +140,8 @@ vec4 hologram(vec2 uv) {
             // rim: pixels near the silhouette edge glow
             float edge = 0.0;
             for (int i = 0; i < 8; i++) {
-                float a = float(i) * 0.785398;
                 float dd;
-                edge += covered(suv + vec2(cos(a), sin(a)) * uTexel * 2.0, dd) ? 0.0 : 1.0;
+                edge += covered(suv + RING8[i] * uTexel * 2.0, dd) ? 0.0 : 1.0;
             }
             edge = clamp(edge / 3.0, 0.0, 1.0);
             col += mix(tint, vec3(1.0), 0.4) * edge * 0.9;

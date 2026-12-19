@@ -23,9 +23,20 @@ uniform int uMode;            // 0 ESP: the hidden parts; 1 ghost: the visible p
 
 const float NONE = 0.99999;
 
+const vec2 RING8[8] = vec2[8](
+    vec2(1.0, 0.0), vec2(0.70710678, 0.70710678), vec2(0.0, 1.0), vec2(-0.70710678, 0.70710678),
+    vec2(-1.0, 0.0), vec2(-0.70710678, -0.70710678), vec2(0.0, -1.0), vec2(0.70710678, -0.70710678)
+);
+
+const vec2 RING12[12] = vec2[12](
+    vec2(1.0, 0.0), vec2(0.8660254, 0.5), vec2(0.5, 0.8660254), vec2(0.0, 1.0),
+    vec2(-0.5, 0.8660254), vec2(-0.8660254, 0.5), vec2(-1.0, 0.0), vec2(-0.8660254, -0.5),
+    vec2(-0.5, -0.8660254), vec2(0.0, -1.0), vec2(0.5, -0.8660254), vec2(0.8660254, -0.5)
+);
+
 float viewDistance(float d) {
-    vec4 v = uInvProj * vec4(0.0, 0.0, d * 2.0 - 1.0, 1.0);
-    return -v.z / v.w;
+    float z = d * 2.0 - 1.0;
+    return -(uInvProj[2].z * z + uInvProj[3].z) / (uInvProj[2].w * z + uInvProj[3].w);
 }
 
 /** ESP: 1 where a masked entity is hidden behind the world. Ghost: 1 where it is in front of the world. */
@@ -50,8 +61,7 @@ void main() {
         // inner rim: pixels near the hidden silhouette edge get a touch of light
         float edge = 0.0;
         for (int i = 0; i < 8; i++) {
-            float a = float(i) * 0.785398;
-            edge += 1.0 - hidden(vUv + vec2(cos(a), sin(a)) * uTexel * 2.0);
+            edge += 1.0 - hidden(vUv + RING8[i] * uTexel * 2.0);
         }
         edge = clamp(edge / 3.0, 0.0, 1.0);
         tinted += uColor * edge * 0.45;
@@ -63,17 +73,13 @@ void main() {
             tinted += uColor * 0.12;
         }
         col = mix(col, tinted, k);
-    } else if (uOutline > 0.0) {
+    } else if (uOutline > 0.0 && texture(uMaskDepth, vUv).r >= NONE) {
+        // no outline drawn over the visible part of the same entity (checked before the 24-tap loop)
         float o = 0.0;
         for (int i = 0; i < 12; i++) {
-            float a = float(i) * 0.5235988;
-            vec2 d = vec2(cos(a), sin(a)) * uTexel * uOutline;
+            vec2 d = RING12[i] * uTexel * uOutline;
             o = max(o, hidden(vUv + d));
             o = max(o, hidden(vUv + d * 0.5));
-        }
-        // no outline drawn over the visible part of the same entity
-        if (texture(uMaskDepth, vUv).r < NONE) {
-            o = 0.0;
         }
         col = mix(col, mix(uColor, vec3(1.0), 0.3), o * 0.95);
     }

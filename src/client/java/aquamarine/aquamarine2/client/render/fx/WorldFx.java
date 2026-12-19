@@ -144,7 +144,6 @@ public final class WorldFx {
     private static int bloomTexture;
     private static int bloomWidth;
     private static int bloomHeight;
-    private static int bloomBoundDepth = -1;
     private static aquamarine.aquamarine2.client.render.gl.KawaseBlur bloomTight;
     private static aquamarine.aquamarine2.client.render.gl.KawaseBlur bloomWide;
     private static ShaderProgram bloomComposite;
@@ -549,8 +548,18 @@ public final class WorldFx {
         retryAt = System.nanoTime() + 3_000_000_000L * failures;
         LOGGER.error("World effects failed ({}), attempt {}", where, failures, t);
         // GL state may be half set up: drop everything GL we own so the next attempt builds it all again
-        program = null;
+        if (program != null) {
+            program.delete();
+            program = null;
+        }
+        for (ShaderProgram v : VARIANTS.values()) {
+            v.delete();
+        }
         VARIANTS.clear();
+        if (bloomComposite != null) {
+            bloomComposite.delete();
+            bloomComposite = null;
+        }
         current = null;
         boundColor = -1;
         boundDepth = -1;
@@ -571,9 +580,18 @@ public final class WorldFx {
             glDeleteFramebuffers(bloomFramebuffer);
             bloomFramebuffer = 0;
         }
-        bloomTight = null;
-        bloomWide = null;
-        bloomVao = 0;
+        if (bloomTight != null) {
+            bloomTight.delete();
+            bloomTight = null;
+        }
+        if (bloomWide != null) {
+            bloomWide.delete();
+            bloomWide = null;
+        }
+        if (bloomVao != 0) {
+            glDeleteVertexArrays(bloomVao);
+            bloomVao = 0;
+        }
         bloomWidth = 0;
         bloomHeight = 0;
         if (bloomTexture != 0) {
@@ -590,7 +608,22 @@ public final class WorldFx {
         }
         sceneWidth = 0;
         sceneHeight = 0;
-        bloomBoundDepth = -1;
+        if (halfDepthBuffer != 0) {
+            glDeleteRenderbuffers(halfDepthBuffer);
+            halfDepthBuffer = 0;
+        }
+        if (depthReadFramebuffer != 0) {
+            glDeleteFramebuffers(depthReadFramebuffer);
+            depthReadFramebuffer = 0;
+        }
+        halfDepthFormat = 0;
+        halfDepthWidth = 0;
+        halfDepthHeight = 0;
+        halfDepthBroken = false;
+        lastHalfDepthId = -1;
+        lastHalfDepthSrcW = 0;
+        lastHalfDepthSrcH = 0;
+        halfDepthVerified = false;
         if (!reported) {
             reported = true;
             String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
@@ -638,7 +671,6 @@ public final class WorldFx {
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTexture, 0);
             bloomWidth = bw;
             bloomHeight = bh;
-            bloomBoundDepth = -1;
         }
         glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
         // the glow target is half size, so it needs a half-size copy of the world depth: attaching the full-size
@@ -671,7 +703,8 @@ public final class WorldFx {
         }
         aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.b.src");
         bloomTight.render(bloomTexture, bw, bh, 3, 1.15f);
-        bloomWide.render(bloomTexture, bw, bh, 8, 1.1f);
+        // wide halo continues from tight's half-res result: identical reach, skips the two largest Kawase passes
+        bloomWide.render(bloomTight.resultTexture(), bloomTight.resultWidth(), bloomTight.resultHeight(), 6, 1.1f);
         aquamarine.aquamarine2.client.dev.FxProfiler.lap("w.b.blur");
 
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -702,6 +735,10 @@ public final class WorldFx {
     private static int halfDepthHeight;
     private static int depthReadFramebuffer;
     private static boolean halfDepthBroken;
+    private static int lastHalfDepthId = -1;
+    private static int lastHalfDepthSrcW;
+    private static int lastHalfDepthSrcH;
+    private static boolean halfDepthVerified;
 
     /**
      * Copies the world depth, halved (nearest), into a renderbuffer attached to the bloom framebuffer (bound on
@@ -711,9 +748,17 @@ public final class WorldFx {
         if (halfDepthBroken) {
             return false;
         }
-        glBindTexture(GL_TEXTURE_2D, depthId);
-        int format = glGetTexLevelParameteri(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT);
-        glBindTexture(GL_TEXTURE_2D, 0);
+        boolean sourceChanged = depthId != lastHalfDepthId || width != lastHalfDepthSrcW || height != lastHalfDepthSrcH;
+        int format = halfDepthFormat;
+        if (sourceChanged || halfDepthBuffer == 0 || bw != halfDepthWidth || bh != halfDepthHeight) {
+            glBindTexture(GL_TEXTURE_2D, depthId);
+            format = glGetTexLevelParameteri(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            lastHalfDepthId = depthId;
+            lastHalfDepthSrcW = width;
+            lastHalfDepthSrcH = height;
+            halfDepthVerified = false;
+        }
         if (halfDepthBuffer == 0 || format != halfDepthFormat || bw != halfDepthWidth || bh != halfDepthHeight) {
             if (halfDepthBuffer == 0) {
                 halfDepthBuffer = glGenRenderbuffers();
@@ -731,19 +776,25 @@ public final class WorldFx {
             halfDepthFormat = format;
             halfDepthWidth = bw;
             halfDepthHeight = bh;
+            halfDepthVerified = false;
         }
-        for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) {
-            // drop errors left by others: only the blit's own result matters below
+        if (!halfDepthVerified) {
+            for (int i = 0; i < 16 && glGetError() != GL_NO_ERROR; i++) {
+                // drop errors left by others: only the blit's own result matters below
+            }
         }
         glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFramebuffer);
         glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthId, 0);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, bloomFramebuffer);
         glBlitFramebuffer(0, 0, width, height, 0, 0, bw, bh, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
-        if (glGetError() != GL_NO_ERROR) {
-            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
-            halfDepthBroken = true;
-            return false;
+        if (!halfDepthVerified) {
+            if (glGetError() != GL_NO_ERROR) {
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+                halfDepthBroken = true;
+                return false;
+            }
+            halfDepthVerified = true;
         }
         return true;
     }
@@ -802,9 +853,8 @@ public final class WorldFx {
         upload.clear();
         upload.put(batch.data, 0, floats);
         upload.flip();
-        // orphan the store every draw (only as much as is used): the driver never waits for the previous frame
-        glBufferData(GL_ARRAY_BUFFER, (long) floats * 4L, GL_STREAM_DRAW);
-        glBufferSubData(GL_ARRAY_BUFFER, 0L, upload);
+        // orphan and upload in one call: the driver never waits for the previous frame
+        glBufferData(GL_ARRAY_BUFFER, upload, GL_STREAM_DRAW);
         use(batch.shapes, refractPass);
         glDrawArrays(GL_TRIANGLES, 0, batch.count);
     }
@@ -1048,6 +1098,8 @@ public final class WorldFx {
         xray = on;
     }
 
+    private static final float[] SUN_DIR = new float[3];
+
     /**
      * Direction to the sun (or the moon at night) from the time of day, in world space. Used to bake real 3D
      * shading into capsule/sphere geometry (raindrops, bubbles) so they read as lit 3D objects, not flat sprites.
@@ -1063,7 +1115,10 @@ public final class WorldFx {
             x = -x;
             y = -y;
         }
-        return new float[]{x, y, 0f};
+        SUN_DIR[0] = x;
+        SUN_DIR[1] = y;
+        SUN_DIR[2] = 0f;
+        return SUN_DIR;
     }
 
     /** Distance from the camera to a world point. */
@@ -1364,40 +1419,33 @@ public final class WorldFx {
      */
     public static void sphere3D(boolean additive, int shape, double x, double y, double z, float radius,
                                int sides, int rings, float[] light, int base) {
-        // any orthonormal frame works for a sphere; use world axes directly (the sphere is isotropic)
-        for (int i = 0; i < sides; i++) {
-            double u0 = i / (double) sides;
-            double u1 = (i + 1) / (double) sides;
-            for (int j = 0; j < rings; j++) {
-                double v0 = j / (double) rings;
-                double v1 = (j + 1) / (double) rings;
-                double th0 = v0 * Math.PI;
-                double th1 = v1 * Math.PI;
-                double a0 = u0 * Math.PI * 2.0;
-                double a1 = u1 * Math.PI * 2.0;
-                double[] p00 = spherePt(x, y, z, radius, th0, a0);
-                double[] p10 = spherePt(x, y, z, radius, th0, a1);
-                double[] p11 = spherePt(x, y, z, radius, th1, a1);
-                double[] p01 = spherePt(x, y, z, radius, th1, a0);
-                int n00 = shade(Math.sin(th0) * Math.cos(a0), Math.cos(th0), Math.sin(th0) * Math.sin(a0), light, base);
-                int n10 = shade(Math.sin(th0) * Math.cos(a1), Math.cos(th0), Math.sin(th0) * Math.sin(a1), light, base);
-                int n11 = shade(Math.sin(th1) * Math.cos(a1), Math.cos(th1), Math.sin(th1) * Math.sin(a1), light, base);
-                int n01 = shade(Math.sin(th1) * Math.cos(a0), Math.cos(th1), Math.sin(th1) * Math.sin(a0), light, base);
+        double[] ca = cosTable(sides);
+        double[] sa = sinTable(sides);
+        double[] ct = cosTable(rings * 2);
+        double[] st = sinTable(rings * 2);
+        for (int j = 0; j < rings; j++) {
+            float v0 = j / (float) rings;
+            float v1 = (j + 1) / (float) rings;
+            double cth0 = ct[j], sth0 = st[j];
+            double cth1 = ct[j + 1], sth1 = st[j + 1];
+            double y0 = y + radius * cth0;
+            double y1 = y + radius * cth1;
+            for (int i = 0; i < sides; i++) {
+                float u0 = i / (float) sides;
+                float u1 = (i + 1) / (float) sides;
+                double ca0 = ca[i], sa0 = sa[i];
+                double ca1 = ca[i + 1], sa1 = sa[i + 1];
+                double n00x = sth0 * ca0, n00z = sth0 * sa0;
+                double n10x = sth0 * ca1, n10z = sth0 * sa1;
+                double n11x = sth1 * ca1, n11z = sth1 * sa1;
+                double n01x = sth1 * ca0, n01z = sth1 * sa0;
                 quadUv(additive, shape,
-                        p00[0], p00[1], p00[2], n00, (float) u0, (float) v0,
-                        p10[0], p10[1], p10[2], n10, (float) u1, (float) v0,
-                        p11[0], p11[1], p11[2], n11, (float) u1, (float) v1,
-                        p01[0], p01[1], p01[2], n01, (float) u0, (float) v1);
+                        x + radius * n00x, y0, z + radius * n00z, shade(n00x, cth0, n00z, light, base), u0, v0,
+                        x + radius * n10x, y0, z + radius * n10z, shade(n10x, cth0, n10z, light, base), u1, v0,
+                        x + radius * n11x, y1, z + radius * n11z, shade(n11x, cth1, n11z, light, base), u1, v1,
+                        x + radius * n01x, y1, z + radius * n01z, shade(n01x, cth1, n01z, light, base), u0, v1);
             }
         }
-    }
-
-    /** A point on a sphere of {@code radius} centred at the origin, given the local normal in spherical coords. */
-    private static double[] spherePt(double cx, double cy, double cz, float radius, double th, double a) {
-        double nx = Math.sin(th) * Math.cos(a);
-        double ny = Math.cos(th);
-        double nz = Math.sin(th) * Math.sin(a);
-        return new double[]{cx + radius * nx, cy + radius * ny, cz + radius * nz};
     }
 
     /** A flat square lying in the XZ plane (ground decals: jump circles). */

@@ -96,6 +96,12 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     private int count;
     private long lastFrame;
     private final Random random = new Random();
+    private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private net.minecraft.client.world.ClientWorld lastWorld;
+    private int[] activeShapes = new int[0];
+    private int activeShapeCount;
+    private int activeShapeMask = -1;
+    private boolean petalsEnabled;
 
     private final List<Bolt> bolts = new ArrayList<>();
 
@@ -223,7 +229,13 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     public void onTick() {
         ClientPlayerEntity player = mc.player;
         if (player == null || mc.world == null) {
+            clearAll();
+            lastWorld = null;
             return;
+        }
+        if (mc.world != lastWorld) {
+            clearAll();
+            lastWorld = mc.world;
         }
         if (!canSpawn()) {
             // the window is minimised (or the frame froze): the game still ticks, but nobody sees the particles -
@@ -386,28 +398,51 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
     }
 
     private int pickShape() {
-        List<String> on = new ArrayList<>(4);
-        for (String type : TYPES) {
+        int mask = 0;
+        for (int i = 0; i < TYPES.size(); i++) {
+            String type = TYPES.get(i);
             if (!type.equals("Lightning") && types.isEnabled(type)) {
-                on.add(type);
+                mask |= 1 << i;
             }
         }
-        if (on.isEmpty()) {
+        if (mask != activeShapeMask) {
+            activeShapeMask = mask;
+            if (activeShapes.length < TYPES.size()) {
+                activeShapes = new int[TYPES.size()];
+            }
+            activeShapeCount = 0;
+            petalsEnabled = false;
+            for (int i = 0; i < TYPES.size(); i++) {
+                if ((mask & (1 << i)) == 0) {
+                    continue;
+                }
+                int shape = switch (TYPES.get(i)) {
+                    case "Hearts" -> WorldFx.HEART;
+                    case "Sparks" -> WorldFx.SPARK;
+                    case "Orbs" -> WorldFx.ORB;
+                    case "Snowflakes" -> WorldFx.FLAKE;
+                    case "Embers" -> WorldFx.EMBER;
+                    case "Petals" -> {
+                        petalsEnabled = true;
+                        yield WorldFx.PETAL;
+                    }
+                    case "Shards" -> WorldFx.DIAMOND;
+                    case "Bubbles" -> WorldFx.BUBBLE;
+                    case "Crosses" -> WorldFx.CROSS;
+                    case "Spikes" -> WorldFx.SPIKE;
+                    default -> WorldFx.STAR;
+                };
+                activeShapes[activeShapeCount++] = shape;
+            }
+        }
+        if (activeShapeCount == 0) {
             return WorldFx.SPARK;
         }
-        return switch (on.get(random.nextInt(on.size()))) {
-            case "Hearts" -> WorldFx.HEART;
-            case "Sparks" -> WorldFx.SPARK;
-            case "Orbs" -> WorldFx.ORB;
-            case "Snowflakes" -> WorldFx.FLAKE;
-            case "Embers" -> WorldFx.EMBER;
-            case "Petals" -> random.nextInt(3) == 0 ? WorldFx.BLOSSOM : WorldFx.PETAL;
-            case "Shards" -> WorldFx.DIAMOND;
-            case "Bubbles" -> WorldFx.BUBBLE;
-            case "Crosses" -> WorldFx.CROSS;
-            case "Spikes" -> WorldFx.SPIKE;
-            default -> WorldFx.STAR;
-        };
+        int s = activeShapes[random.nextInt(activeShapeCount)];
+        if (petalsEnabled && s == WorldFx.PETAL && random.nextInt(3) == 0) {
+            return WorldFx.BLOSSOM;
+        }
+        return s;
     }
 
     // ================================================================== lightning
@@ -722,10 +757,10 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
             cell[i] = key;
             box[b] = 1f;
             box[b + 3] = 0f;
-            BlockPos at = new BlockPos(bx, by, bz);
-            BlockState state = mc.world.getBlockState(at);
+            cursor.set(bx, by, bz);
+            BlockState state = mc.world.getBlockState(cursor);
             if (!state.isAir()) {
-                VoxelShape shape = state.getCollisionShape(mc.world, at);
+                VoxelShape shape = state.getCollisionShape(mc.world, cursor);
                 if (!shape.isEmpty()) {
                     box[b] = (float) shape.getMin(Direction.Axis.X);
                     box[b + 1] = (float) shape.getMin(Direction.Axis.Y);

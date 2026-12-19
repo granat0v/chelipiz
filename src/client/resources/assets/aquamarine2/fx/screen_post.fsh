@@ -33,14 +33,18 @@ void main() {
     }
 
     if (uSharpen > 0.001) {
-        // 3x3 box blur for the unsharp mask
-        vec3 blur = vec3(0.0);
-        for (int y = -1; y <= 1; y++) {
-            for (int x = -1; x <= 1; x++) {
-                blur += texture(uScene, vUv + vec2(float(x), float(y)) * uTexel).rgb;
-            }
+        // 5-tap cross sharpen (4 neighbor fetches + center already sampled);
+        // sat/contrast are linear/affine so cross-sharpening after matches sharpening before
+        vec3 n = texture(uScene, vUv + vec2(0.0, uTexel.y)).rgb;
+        vec3 s = texture(uScene, vUv - vec2(0.0, uTexel.y)).rgb;
+        vec3 e = texture(uScene, vUv + vec2(uTexel.x, 0.0)).rgb;
+        vec3 w = texture(uScene, vUv - vec2(uTexel.x, 0.0)).rgb;
+        vec3 blur = sat((n + s + e + w) * 0.25, uSaturation);
+        if (uContrast > 0.001) {
+            float k = 1.0 + uContrast * 0.9;
+            blur = (blur - 0.5) * k + 0.5;
         }
-        c += (c - blur / 9.0) * uSharpen * 0.5;
+        c += (c - blur) * uSharpen * 0.5;
     }
 
     outColor = vec4(clamp(c, 0.0, 1.0), 1.0);

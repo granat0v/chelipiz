@@ -219,19 +219,22 @@ public final class HandChamsRenderer {
             }
             float aspect = width / (float) height;
             float tanHalf = (float) Math.tan(Math.toRadians(70.0) / 2.0);
+            int mode = module.mode();
+            boolean needsNormal = mode != HandChams.GRADIENT && mode != HandChams.SMOKE;
 
-            // smooth normals (least-squares plane fit on 1/z)
-            NORMAL.ensureSize(lw, lh);
-            NORMAL.bindAsOutput();
-            bind(0, depth.getGlId(), nearest);
-            normalProgram.bind();
-            normalProgram.setInt("uDepth", 0);
-            normalProgram.setVec2("uLowTexel", 1f / lw, 1f / lh);
-            normalProgram.setVec2("uTanHalf", tanHalf * aspect, tanHalf);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            // smooth normals (least-squares plane fit on 1/z) — skipped for gradient & smoke which don't read them
+            if (needsNormal) {
+                NORMAL.ensureSize(lw, lh);
+                NORMAL.bindAsOutput();
+                bind(0, depth.getGlId(), nearest);
+                normalProgram.bind();
+                normalProgram.setInt("uDepth", 0);
+                normalProgram.setVec2("uLowTexel", 1f / lw, 1f / lh);
+                normalProgram.setVec2("uTanHalf", tanHalf * aspect, tanHalf);
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
 
             aquamarine.aquamarine2.client.dev.FxProfiler.lap("h.normal");
-            int mode = module.mode();
             int blurTexture = PREP.texture();
             int strength = module.blurStrength();
             if (strength > 0) {
@@ -264,7 +267,7 @@ public final class HandChamsRenderer {
             bind(3, PREP.texture(), linear);
             bind(4, blurTexture, linear);
             bind(5, fluidTexture, linear);
-            bind(6, NORMAL.texture(), linear);
+            bind(6, needsNormal ? NORMAL.texture() : 0, linear);
             bind(7, centre, linear);
             bind(8, itemTexture, linear);
             bind(9, bounds, nearest);

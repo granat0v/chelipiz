@@ -85,6 +85,21 @@ public final class JumpCircles extends VisualModule {
     private final Map<Entity, State> states = new WeakHashMap<>();
     private final BlockPos.Mutable pos = new BlockPos.Mutable();
     private final Random random = new Random();
+    private net.minecraft.client.world.ClientWorld lastWorld;
+    private boolean settledThisFrame;
+
+    /** Deterministic zero-allocation PRNG (SplitMix64) for procedural glitch / spike variation. */
+    private static long mix64(long x) {
+        x += 0x9E3779B97F4A7C15L;
+        x = (x ^ (x >>> 30)) * 0xBF58476D1CE4E5B9L;
+        x = (x ^ (x >>> 27)) * 0x94D049BB133111EBL;
+        return x ^ (x >>> 31);
+    }
+
+    private static float nextFloat(long[] state) {
+        state[0] = mix64(state[0]);
+        return ((state[0] >>> 40) & 0xFFFFFF) / 16777216f;
+    }
 
     public JumpCircles() {
         super("JumpCircles", "Effects on the ground where you jump");
@@ -104,7 +119,15 @@ public final class JumpCircles extends VisualModule {
     @Override
     public void onTick() {
         if (mc.world == null || mc.player == null) {
+            circles.clear();
+            states.clear();
+            lastWorld = null;
             return;
+        }
+        if (mc.world != lastWorld) {
+            circles.clear();
+            states.clear();
+            lastWorld = mc.world;
         }
         if (targets.isEnabled("Self")) {
             track(mc.player);
@@ -168,6 +191,7 @@ public final class JumpCircles extends VisualModule {
             float p = (now - c.start) / life;
             float dt = c.lastFrame == 0L ? 0f : Math.min(0.1f, (now - c.lastFrame) / 1000f);
             c.lastFrame = now;
+            settledThisFrame = false;
             // any mix of types on the same circle; each keeps its own timing inside the shared life
             float pl = Math.min(1.0001f, p);
             if (style.isEnabled("Wave") && pl <= 1f) {
@@ -229,6 +253,10 @@ public final class JumpCircles extends VisualModule {
      * edge (it accelerates, so it reads as a real fall).
      */
     private void settle(Circle c, float r, float dt) {
+        if (settledThisFrame) {
+            return;
+        }
+        settledThisFrame = true;
         for (int i = 0; i <= SEG; i++) {
             double ang = c.rotation + i * Math.PI * 2 / SEG;
             double x = c.x + Math.cos(ang) * r;
@@ -383,7 +411,7 @@ public final class JumpCircles extends VisualModule {
         if (p >= 1f) {
             return;
         }
-        Random rnd = new Random(c.seed);
+        long[] rnd = {c.seed};
         int n = spikes.getInt();
         float grow = Easing.outBack(Math.min(1f, p * 3.5f));
         float sink = Easing.inCubic(Easing.clamp01((p - 0.65f) / 0.35f));
@@ -391,17 +419,17 @@ public final class JumpCircles extends VisualModule {
         float fade = a * (1f - sink * 0.6f);
         WorldFx.opaque(true);
         for (int i = 0; i < n; i++) {
-            double ang = c.rotation + (i + rnd.nextFloat() * 0.6f) * Math.PI * 2 / n;
-            float r = max * (0.35f + rnd.nextFloat() * 0.55f);
+            double ang = c.rotation + (i + nextFloat(rnd) * 0.6f) * Math.PI * 2 / n;
+            float r = max * (0.35f + nextFloat(rnd) * 0.55f);
             double x = c.x + Math.cos(ang) * r;
             double z = c.z + Math.sin(ang) * r;
             float g = groundAt(x, z, c.y);
-            float h = height * (0.5f + rnd.nextFloat() * 0.7f) * grow * (1f - sink);
-            float base = 0.05f + rnd.nextFloat() * 0.06f;
-            float tiltX = (rnd.nextFloat() - 0.5f) * 0.5f + (float) Math.cos(ang) * 0.25f;
-            float tiltZ = (rnd.nextFloat() - 0.5f) * 0.5f + (float) Math.sin(ang) * 0.25f;
+            float h = height * (0.5f + nextFloat(rnd) * 0.7f) * grow * (1f - sink);
+            float base = 0.05f + nextFloat(rnd) * 0.06f;
+            float tiltX = (nextFloat(rnd) - 0.5f) * 0.5f + (float) Math.cos(ang) * 0.25f;
+            float tiltZ = (nextFloat(rnd) - 0.5f) * 0.5f + (float) Math.sin(ang) * 0.25f;
             int col = gradient(i / (float) n + c.rotation);
-            crystal(x, g - 0.02, z, base, h, tiltX, tiltZ, rnd.nextFloat() * 6.28f, col, fade);
+            crystal(x, g - 0.02, z, base, h, tiltX, tiltZ, nextFloat(rnd) * 6.28f, col, fade);
         }
         WorldFx.opaque(false);
         for (int i = 0; i < n; i++) {
@@ -521,17 +549,17 @@ public final class JumpCircles extends VisualModule {
         float k = glitch.getFloat() / 100f;
         // the hole jumps and tears more now and then, with a random shape each time
         long tick = (long) (WorldFx.time() * 12f);
-        Random rnd = new Random(c.seed ^ tick);
-        double jx = rnd.nextFloat() < 0.4f * k ? (rnd.nextFloat() - 0.5f) * 0.2f * k : 0;
-        double jz = rnd.nextFloat() < 0.4f * k ? (rnd.nextFloat() - 0.5f) * 0.2f * k : 0;
-        float shapeSeed = rnd.nextFloat();
+        long[] rnd = {c.seed ^ tick};
+        double jx = nextFloat(rnd) < 0.4f * k ? (nextFloat(rnd) - 0.5f) * 0.2f * k : 0;
+        double jz = nextFloat(rnd) < 0.4f * k ? (nextFloat(rnd) - 0.5f) * 0.2f * k : 0;
+        float shapeSeed = nextFloat(rnd);
         WorldFx.param(a * (1f - close * 0.5f), (c.seed & 255) / 255f, shapeSeed);
         WorldFx.ground(false, WorldFx.GLITCH, c.x + jx, c.y + 0.013, c.z + jz, s, c.rotation + shapeSeed * 0.5f,
                 alpha(colorA(), 1f));
         WorldFx.resetParam();
         // split colour copies that jitter independently
-        float j1 = (rnd.nextFloat() - 0.5f) * 0.15f * k;
-        float j2 = (rnd.nextFloat() - 0.5f) * 0.15f * k;
+        float j1 = (nextFloat(rnd) - 0.5f) * 0.15f * k;
+        float j2 = (nextFloat(rnd) - 0.5f) * 0.15f * k;
         WorldFx.ground(true, WorldFx.RING, c.x + 0.04f * k + j1, c.y + 0.014, c.z, s * 0.95f, c.rotation,
                 alpha(0xFFFF2A6D, a * 0.4f * k));
         WorldFx.ground(true, WorldFx.RING, c.x - 0.04f * k + j2, c.y + 0.014, c.z, s * 0.92f, c.rotation + 0.1f,
@@ -582,14 +610,21 @@ public final class JumpCircles extends VisualModule {
         int rr = (int) Math.ceil(range) + 1;
         float hopH = hop.getFloat();
         float glowMul = WorldFx.glowStrength();
+        double minR = Math.max(0.0, front - width);
+        double maxR = Math.min(range + 0.5, front + width);
+        double minRSq = minR * minR;
+        double maxRSq = maxR * maxR;
         for (int dz = -rr; dz <= rr; dz++) {
             for (int dx = -rr; dx <= rr; dx++) {
                 double bx = cx + dx + 0.5;
                 double bz = cz + dz + 0.5;
-                double d = Math.sqrt((bx - c.x) * (bx - c.x) + (bz - c.z) * (bz - c.z));
-                if (d > range + 0.5) {
+                double ddx = bx - c.x;
+                double ddz = bz - c.z;
+                double d2 = ddx * ddx + ddz * ddz;
+                if (d2 < minRSq || d2 > maxRSq) {
                     continue;
                 }
+                double d = Math.sqrt(d2);
                 float k = 1f - (float) Math.abs(d - front) / width;
                 if (k <= 0f) {
                     continue;

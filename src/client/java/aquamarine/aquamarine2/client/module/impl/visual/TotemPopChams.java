@@ -35,6 +35,10 @@ public final class TotemPopChams extends VisualModule {
                        float amp, boolean sneak, long start) {
     }
 
+    private static final int[][] FACES = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
+    private final double[] boxVerts = new double[24];
+    private net.minecraft.client.world.ClientWorld lastWorld;
+
     private final List<Pop> pops = new ArrayList<>();
 
     public TotemPopChams() {
@@ -43,7 +47,8 @@ public final class TotemPopChams extends VisualModule {
     }
 
     private void onPop(Entity e) {
-        if (!isEnabled() || !(e instanceof PlayerEntity p) || (p == mc.player && !self.isEnabled())) {
+        if (!isEnabled() || mc.world == null || mc.player == null || !(e instanceof PlayerEntity p)
+                || (p == mc.player && !self.isEnabled())) {
             return;
         }
         float td = mc.getRenderTickCounter().getTickProgress(true);
@@ -59,6 +64,14 @@ public final class TotemPopChams extends VisualModule {
     @Override
     protected void onDisable() {
         pops.clear();
+    }
+
+    @Override
+    public void onTick() {
+        if (mc.world != lastWorld) {
+            pops.clear();
+            lastWorld = mc.world;
+        }
     }
 
     @Override
@@ -124,7 +137,7 @@ public final class TotemPopChams extends VisualModule {
     private void part(double ox, double oy, double oz, double yaw, float grow,
                       float pvx, float pvy, float pvz, float rx, float ry, float rz,
                       float cx, float cy, float cz, float hx, float hy, float hz, int colour, float a) {
-        double[] v = new double[24];
+        double[] v = boxVerts;
         double sy = Math.sin(yaw);
         double cyw = Math.cos(yaw);
         double sx = Math.sin(rx);
@@ -154,11 +167,10 @@ public final class TotemPopChams extends VisualModule {
         }
         boolean fill = !style.is("Outline");
         boolean edges = !style.is("Fill");
-        int[][] faces = {{0, 1, 3, 2}, {4, 6, 7, 5}, {0, 4, 5, 1}, {2, 3, 7, 6}, {0, 2, 6, 4}, {1, 5, 7, 3}};
         double dist = Math.max(1.0, WorldFx.distance(v[0], v[1], v[2]));
         float line = (float) Math.min(0.08, 0.0035 * dist);
         for (int f = 0; f < 6; f++) {
-            int[] q = faces[f];
+            int[] q = FACES[f];
             if (fill) {
                 int c = alpha(colour, a * 0.55f);
                 WorldFx.quad(true, WorldFx.FILL, v[q[0] * 3], v[q[0] * 3 + 1], v[q[0] * 3 + 2], c,

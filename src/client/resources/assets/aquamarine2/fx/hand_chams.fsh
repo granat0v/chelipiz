@@ -106,11 +106,12 @@ vec4 voronoi(vec2 p) {
             }
         }
     }
+    vec2 base = nearest - n;
     float border = 8.0;
     vec2 dir = vec2(0.0);
-    for (int j = -2; j <= 2; j++) {
-        for (int i = -2; i <= 2; i++) {
-            vec2 g = vec2(float(i), float(j));
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            vec2 g = base + vec2(float(i), float(j));
             vec2 r = g + hash22(n + g) - f;
             vec2 diff = r - toNearest;
             if (dot(diff, diff) > 0.00001) {
@@ -246,16 +247,6 @@ void main() {
     vec3 scene = texture(uScene, uv).rgb;
     vec3 handCol = texture(uHand, shapeUv).rgb;
     float handLuma = dot(handCol, LUMA);
-    float rimIn = 0.0;
-    if (mask > 0.5) {
-        float soft = 0.0;
-        for (int i = 0; i < 8; i++) {
-            float a = float(i) * 0.78539816;
-            vec2 o = vec2(cos(a), sin(a)) * uTexel * uRim;
-            soft += coverAt(shapeUv + o) + coverAt(shapeUv + o * 0.5);
-        }
-        rimIn = 1.0 - smoothstep(0.55, 1.0, soft / 16.0);
-    }
 
     vec3 handFx = handCol;
     float keep = 1.0;
@@ -263,16 +254,32 @@ void main() {
     float overA = 0.0;
     vec3 add = vec3(0.0);
 
+#if !defined(MODE) || (MODE != 0 && MODE != 6)
+    const vec2 RING8[8] = vec2[8](
+        vec2(1.0, 0.0), vec2(0.70710678, 0.70710678), vec2(0.0, 1.0), vec2(-0.70710678, 0.70710678),
+        vec2(-1.0, 0.0), vec2(-0.70710678, -0.70710678), vec2(0.0, -1.0), vec2(0.70710678, -0.70710678)
+    );
+    float rimIn = 0.0;
+    if (mask > 0.5) {
+        float soft = 0.0;
+        for (int i = 0; i < 8; i++) {
+            vec2 o = RING8[i] * uTexel * uRim;
+            soft += coverAt(shapeUv + o) + coverAt(shapeUv + o * 0.5);
+        }
+        rimIn = 1.0 - smoothstep(0.55, 1.0, soft / 16.0);
+    }
+
     float d = depthAt(shapeUv);
     vec3 P = viewPos(shapeUv, d);
     vec4 packedN = texture(uNormal, shapeUv);
     vec3 N = mask > 0.5 && dot(packedN.xyz, packedN.xyz) > 0.0001 ? normalize(packedN.xyz) : vec3(0.0, 0.0, 1.0);
     vec3 V = normalize(-P);
     float NdotV = max(dot(N, V), 0.0);
+#endif
 
     if (uMode == 0) {
         // ---------------------------------------------------------- gradient with borders
-        vec2 dir = normalize(vec2(1.0, 0.62));
+        const vec2 dir = vec2(0.8499027, 0.5269397);
         float g = dot(ap, dir) * uP[4] * 2.2 - t * 0.35;
         float w = 0.5 + 0.5 * sin(g * 6.2831853 + 0.7 * sin(g * 2.7 + t * 0.4));
         vec3 grad = mix(colA, colB, smoothstep(0.0, 1.0, w));
@@ -283,10 +290,15 @@ void main() {
             handFx = mix(fill, grad * 1.3 + 0.08, crease * 0.75);
         }
         if (uP[1] > 0.0 && mask < 0.5) {
+            const vec2 RING16[16] = vec2[16](
+                vec2(1.0, 0.0), vec2(0.92387953, 0.38268343), vec2(0.70710678, 0.70710678), vec2(0.38268343, 0.92387953),
+                vec2(0.0, 1.0), vec2(-0.38268343, 0.92387953), vec2(-0.70710678, 0.70710678), vec2(-0.92387953, 0.38268343),
+                vec2(-1.0, 0.0), vec2(-0.92387953, -0.38268343), vec2(-0.70710678, -0.70710678), vec2(-0.38268343, -0.92387953),
+                vec2(0.0, -1.0), vec2(0.38268343, -0.92387953), vec2(0.70710678, -0.70710678), vec2(0.92387953, -0.38268343)
+            );
             float ring = 0.0;
             for (int i = 0; i < 16; i++) {
-                float a = float(i) * 0.39269908;
-                vec2 o = vec2(cos(a), sin(a)) * uTexel;
+                vec2 o = RING16[i] * uTexel;
                 ring = max(ring, coverAt(uv + o * uP[1]));
                 ring = max(ring, coverAt(uv + o * uP[1] * 0.5));
             }
@@ -307,7 +319,7 @@ void main() {
         add += mix(gcol, vec3(1.0), 0.65) * pow(tight, 3.0) * outside * uP[5] * 0.45 * pulse;
         if (mask > 0.5) {
             // a smooth, untextured body: a dark core lit up to the glow colour, shaded by its faces
-            vec3 L = normalize(vec3(-0.35, 0.7, 0.6));
+            const vec3 L = vec3(-0.3547874, 0.7095749, 0.6082070);
             float shade = 0.72 + 0.28 * max(dot(N, L), 0.0);
             vec3 body = mix(gcol * 0.08 + 0.015, gcol * 0.95, uP[4]) * shade;
             float rim = rimIn + pow(1.0 - NdotV, 2.0) * 0.7;

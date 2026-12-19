@@ -12,8 +12,8 @@ uniform float uWalls;          // 1 = show players behind walls
 uniform mat4 uInvProj;
 
 float viewDistance(float d) {
-    vec4 v = uInvProj * vec4(0.0, 0.0, d * 2.0 - 1.0, 1.0);
-    return -v.z / v.w;
+    float z = d * 2.0 - 1.0;
+    return -(uInvProj[2].z * z + uInvProj[3].z) / (uInvProj[2].w * z + uInvProj[3].w);
 }
 
 void main() {

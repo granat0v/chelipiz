@@ -26,6 +26,8 @@ public final class WetGroundRenderer {
     private static final Matrix4f INV_PROJ = new Matrix4f();
     private static final Matrix4f INV_VIEW = new Matrix4f();
     private static final long START = System.nanoTime();
+    private static final float[] RIPPLES_DATA = new float[16 * 4];
+    private static final java.nio.FloatBuffer RIPPLES_BUF = java.nio.FloatBuffer.wrap(RIPPLES_DATA);
 
     private static ShaderProgram program;
     /** One program per reflection mode / step count / glossy tracing, see {@link ShaderProgram#inject}. */
@@ -112,17 +114,35 @@ public final class WetGroundRenderer {
             glBindTexture(GL_TEXTURE_2D, heights);
             glBindSampler(2, nearestSampler);
             glActiveTexture(GL_TEXTURE0);
+            Matrix4f proj = WorldProjection.projection();
+            Matrix4f view = WorldProjection.view();
+            proj.invert(INV_PROJ);
+            view.invert(INV_VIEW);
+            double cx = WorldProjection.cameraX();
+            double cy = WorldProjection.cameraY();
+            double cz = WorldProjection.cameraZ();
+            int bx = (int) Math.floor(cx);
+            int by = (int) Math.floor(cy);
+            int bz = (int) Math.floor(cz);
+            RIPPLES_BUF.clear();
+            int rippleCount = WetRipples.fill(RIPPLES_BUF, bx, bz, 16);
+            RIPPLES_BUF.flip();
+            float nowSec = ((System.nanoTime() - START) / 1.0e9f) % 3600f;
+            float[] fog = WorldProjection.fog();
+            int reflMode = module.reflectionMode();
+            int steps = module.traceSteps();
+            boolean glossy = module.glossyTrace();
             if (halfSsr) {
                 SSR.ensureSize(Math.max(1, width / 2), Math.max(1, height / 2));
                 SSR.bindAsOutput();
                 glClearColor(0f, 0f, 0f, 0f);
                 glClear(GL_COLOR_BUFFER_BIT);
-                program = variant(module.reflectionMode(), module.traceSteps(), module.glossyTrace(), 1);
+                program = variant(reflMode, steps, glossy, 1);
                 program.bind();
                 program.setInt("uScene", 0);
                 program.setInt("uDepth", 1);
                 program.setInt("uHeights", 2);
-                setUniforms(module, width, height);
+                setUniforms(module, width, height, proj, view, cx, cy, cz, bx, by, bz, nowSec, fog, rippleCount);
                 glDrawArrays(GL_TRIANGLES, 0, 3);
                 glActiveTexture(GL_TEXTURE3);
                 glBindTexture(GL_TEXTURE_2D, SSR.texture());
@@ -130,33 +150,17 @@ public final class WetGroundRenderer {
                 glActiveTexture(GL_TEXTURE0);
             }
 
-            // 3) redraw it wet into the main colour buffer
+            // 3) redraw it wet into the main colour buffer (units 0..2 are still bound from step 2)
             glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
             glViewport(0, 0, width, height);
-            glDisable(GL_BLEND);
-            glDisable(GL_CULL_FACE);
-            glDepthMask(false);
-            glColorMask(true, true, true, true);
-            glBindVertexArray(vertexArray);
 
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, copyTexture);
-            glBindSampler(0, linearSampler);
-            glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, depth.getGlId());
-            glBindSampler(1, nearestSampler);
-            glActiveTexture(GL_TEXTURE2);
-            glBindTexture(GL_TEXTURE_2D, heights);
-            glBindSampler(2, nearestSampler);
-            glActiveTexture(GL_TEXTURE0);
-
-            program = variant(module.reflectionMode(), module.traceSteps(), module.glossyTrace(), halfSsr ? 2 : 0);
+            program = variant(reflMode, steps, glossy, halfSsr ? 2 : 0);
             program.bind();
             program.setInt("uScene", 0);
             program.setInt("uDepth", 1);
             program.setInt("uHeights", 2);
             program.setInt("uSsr", 3);
-            setUniforms(module, width, height);
+            setUniforms(module, width, height, proj, view, cx, cy, cz, bx, by, bz, nowSec, fog, rippleCount);
             glDrawArrays(GL_TRIANGLES, 0, 3);
         } catch (Throwable t) {
             broken = true;
@@ -166,17 +170,9 @@ public final class WetGroundRenderer {
         }
     }
 
-    private static void setUniforms(WetGround module, int width, int height) {
-        Matrix4f proj = WorldProjection.projection();
-        Matrix4f view = WorldProjection.view();
-        proj.invert(INV_PROJ);
-        view.invert(INV_VIEW);
-        double cx = WorldProjection.cameraX();
-        double cy = WorldProjection.cameraY();
-        double cz = WorldProjection.cameraZ();
-        int bx = (int) Math.floor(cx);
-        int by = (int) Math.floor(cy);
-        int bz = (int) Math.floor(cz);
+    private static void setUniforms(WetGround module, int width, int height, Matrix4f proj, Matrix4f view,
+                                    double cx, double cy, double cz, int bx, int by, int bz,
+                                    float nowSec, float[] fog, int rippleCount) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             FloatBuffer m = stack.mallocFloat(16);
             glUniformMatrix4fv(program.uniform("uProj"), false, proj.get(m));
@@ -191,7 +187,7 @@ public final class WetGroundRenderer {
             program.setInt("uHeightSize", map.size());
             program.setVec2("uTexel", 1f / width, 1f / height);
 
-            program.setFloat("uTime", ((System.nanoTime() - START) / 1.0e9f) % 3600f);
+            program.setFloat("uTime", nowSec);
             program.setFloat("uWetness", module.wetness());
             program.setFloat("uPuddles", module.puddleCoverage());
             program.setInt("uPuddleShift", module.puddleShift());
@@ -201,25 +197,21 @@ public final class WetGroundRenderer {
             program.setInt("uGlossySsr", module.glossyTrace() ? 1 : 0);
             program.setFloat("uRain", module.rainRipples());
             program.setFloat("uWalls", module.walls());
-            float[] fog = WorldProjection.fog();
             program.setVec3("uSky", fog[0], fog[1], fog[2]);
 
-            FloatBuffer ripples = stack.mallocFloat(16 * 4);
-            int count = WetRipples.fill(ripples, bx, bz, 16);
-            ripples.flip();
-            program.setInt("uRippleCount", count);
-            if (count > 0) {
+            program.setInt("uRippleCount", rippleCount);
+            if (rippleCount > 0) {
+                FloatBuffer ripples = stack.mallocFloat(rippleCount * 4);
+                ripples.put(RIPPLES_DATA, 0, rippleCount * 4).flip();
                 glUniform4fv(program.uniform("uRipples"), ripples);
             }
         }
     }
 
     private static void init() {
-        if (program != null) {
+        if (vertexArray != 0) {
             return;
         }
-        program = ShaderProgram.fromResources("aquamarine:wet_ground",
-                "assets/aquamarine2/fx/fullscreen.vsh", "assets/aquamarine2/fx/wet_ground.fsh");
         vertexArray = glGenVertexArrays();
         linearSampler = glGenSamplers();
         glSamplerParameteri(linearSampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);

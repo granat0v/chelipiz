@@ -32,8 +32,9 @@ public final class Halo extends VisualModule {
     private final NumberSetting size = add(new NumberSetting("Size", 1.0, 0.5, 2.0, 0.05).suffix("x"));
     private final NumberSetting lift = add(new NumberSetting("Height", 0.0, -0.3, 0.6, 0.02).suffix(" bl")
             .describe("Extra height above the head"));
+    private static final java.util.Set<String> ONLY_HAT = java.util.Set.of("China hat");
     private final NumberSetting thickness = add(new NumberSetting("Thickness", 100, 40, 250, 5).suffix("%")
-            .visibleWhen(() -> !mode.get().equals(java.util.Set.of("China hat"))));
+            .visibleWhen(() -> !mode.get().equals(ONLY_HAT)));
     private final NumberSetting opacity = add(new NumberSetting("Opacity", 85, 10, 100, 1).suffix("%"));
     private final NumberSetting glow = add(new NumberSetting("Glow", 60, 0, 100, 5).suffix("%")
             .describe("The soft light around the shape"));
@@ -53,6 +54,15 @@ public final class Halo extends VisualModule {
 
     private static final int SEG = 72;
     private static final int TUBE = 10;
+    private static final double[] COS_TUBE = new double[TUBE + 1];
+    private static final double[] SIN_TUBE = new double[TUBE + 1];
+    static {
+        for (int v = 0; v <= TUBE; v++) {
+            double f = v * Math.PI * 2 / TUBE;
+            COS_TUBE[v] = Math.cos(f);
+            SIN_TUBE[v] = Math.sin(f);
+        }
+    }
     private final double[] path = new double[(SEG + 1) * 3];
 
     public Halo() {
@@ -431,12 +441,10 @@ public final class Halo extends VisualModule {
             int c0 = gradient(i / (float) seg + phase);
             int c1 = gradient(j / (float) seg + phase);
             for (int v = 0; v < TUBE; v++) {
-                double f0 = v * Math.PI * 2 / TUBE;
-                double f1 = (v + 1) * Math.PI * 2 / TUBE;
-                double cf0 = Math.cos(f0);
-                double sf0 = Math.sin(f0);
-                double cf1 = Math.cos(f1);
-                double sf1 = Math.sin(f1);
+                double cf0 = COS_TUBE[v];
+                double sf0 = SIN_TUBE[v];
+                double cf1 = COS_TUBE[v + 1];
+                double sf1 = SIN_TUBE[v + 1];
                 // corners: (segment i/j) x (ring angle f0/f1)
                 double ax = p[i * 3] + n0x * cf0 * r;
                 double ay = p[i * 3 + 1] + sf0 * r;

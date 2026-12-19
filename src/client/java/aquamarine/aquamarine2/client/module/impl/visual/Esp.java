@@ -166,6 +166,9 @@ public final class Esp extends VisualModule {
 
     @Override
     public void renderFx(float tickDelta) {
+        if (mc.world == null || mc.player == null) {
+            return;
+        }
         double max = range.getFloat() * range.getFloat();
         float f = fill.getFloat() / 100f;
         float g = glowAmount.getFloat() / 100f;

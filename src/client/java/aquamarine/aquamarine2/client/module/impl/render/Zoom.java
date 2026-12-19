@@ -180,7 +180,7 @@ public final class Zoom extends Module {
     /** In Hold mode the module only lives while its key is physically down. */
     private static boolean keyDown(BindSetting bind) {
         int key = bind.getKey();
-        if (!bind.isBound() || key <= 0 || mc.getWindow() == null) {
+        if (!bind.isBound() || key <= 0 || key > GLFW.GLFW_KEY_LAST || mc.getWindow() == null) {
             return true;
         }
         return GLFW.glfwGetKey(mc.getWindow().getHandle(), key) == GLFW.GLFW_PRESS;

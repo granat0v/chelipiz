@@ -28,6 +28,7 @@ public final class WetHeightmap {
 
     private final BlockPos.Mutable cursor = new BlockPos.Mutable();
     private float[] data = new float[0];
+    private float[] scratch = new float[0];
     private int size;
     private int originX;
     private int originZ;
@@ -78,11 +79,16 @@ public final class WetHeightmap {
     }
 
     private void shift(int newOriginX, int newOriginZ) {
-        float[] next = new float[size * size * 2];
+        int needed = size * size * 2;
+        if (scratch.length != needed) {
+            scratch = new float[needed];
+        }
+        float[] next = scratch;
         int dx = newOriginX - originX;
         int dz = newOriginZ - originZ;
         float[] old = data;
         data = next;
+        scratch = old;
         int oldOriginX = originX;
         int oldOriginZ = originZ;
         originX = newOriginX;

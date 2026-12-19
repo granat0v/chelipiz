@@ -62,9 +62,13 @@ public final class FullBright extends Module {
     /** Night-vision strength handed to the light map. */
     public static float nightVision(float vanilla) {
         FullBright self = instance;
-        if (self == null || self.fade <= 0f || !self.mode.is("Night vision")) {
+        if (self == null) {
             return vanilla;
         }
-        return Math.max(vanilla, self.fade * self.strength.getFloat() / 100f);
+        float f = self.mode.is("Night vision") ? fade() : self.fade;
+        if (f <= 0f || !self.mode.is("Night vision")) {
+            return vanilla;
+        }
+        return Math.max(vanilla, f * self.strength.getFloat() / 100f);
     }
 }

@@ -27,25 +27,41 @@ public final class ScreenRect {
         empty = true;
     }
 
-    /** Adds a world-space box; a corner behind the camera makes the rect cover the whole screen. */
+    /** Adds a world-space box; only a box straddling the camera plane falls back to the whole screen. */
     public void add(double x0, double y0, double z0, double x1, double y1, double z1) {
         if (full) {
             return;
         }
+        int behind = 0;
+        float bMinX = Float.MAX_VALUE;
+        float bMinY = Float.MAX_VALUE;
+        float bMaxX = -Float.MAX_VALUE;
+        float bMaxY = -Float.MAX_VALUE;
         for (int i = 0; i < 8; i++) {
             double x = (i & 1) == 0 ? x0 : x1;
             double y = (i & 2) == 0 ? y0 : y1;
             double z = (i & 4) == 0 ? z0 : z1;
             if (!WorldProjection.project(x, y, z, ndc)) {
-                full = true;
-                return;
+                behind++;
+                continue;
             }
-            minX = Math.min(minX, ndc[0]);
-            minY = Math.min(minY, ndc[1]);
-            maxX = Math.max(maxX, ndc[0]);
-            maxY = Math.max(maxY, ndc[1]);
-            empty = false;
+            bMinX = Math.min(bMinX, ndc[0]);
+            bMinY = Math.min(bMinY, ndc[1]);
+            bMaxX = Math.max(bMaxX, ndc[0]);
+            bMaxY = Math.max(bMaxY, ndc[1]);
         }
+        if (behind == 8) {
+            return;
+        }
+        if (behind > 0) {
+            full = true;
+            return;
+        }
+        minX = Math.min(minX, bMinX);
+        minY = Math.min(minY, bMinY);
+        maxX = Math.max(maxX, bMaxX);
+        maxY = Math.max(maxY, bMaxY);
+        empty = false;
     }
 
     /** Marks the whole screen (unknown bounds). */

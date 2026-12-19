@@ -93,6 +93,10 @@ public final class Trails extends VisualModule {
     private final Map<Long, Long> lit = new HashMap<>();
     private final Map<Long, Integer> litY = new HashMap<>();
     private final Random random = new Random();
+    private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private final List<Entity> trackedList = new ArrayList<>();
+    private net.minecraft.client.world.ClientWorld lastWorld;
+    private Sample[] sampleBuf = new Sample[64];
     private double[] points = new double[256 * 3];
 
     public Trails() {
@@ -119,21 +123,29 @@ public final class Trails extends VisualModule {
     }
 
     private List<Entity> tracked() {
-        List<Entity> list = new ArrayList<>();
+        trackedList.clear();
         if (mc.world == null || mc.player == null) {
-            return list;
+            return trackedList;
+        }
+        if (mc.world != lastWorld) {
+            trails.clear();
+            steps.clear();
+            bubbleList.clear();
+            lit.clear();
+            litY.clear();
+            lastWorld = mc.world;
         }
         if (targets.isEnabled("Self")) {
-            list.add(mc.player);
+            trackedList.add(mc.player);
         }
         if (targets.isEnabled("Players")) {
             for (PlayerEntity p : mc.world.getPlayers()) {
                 if (p != mc.player && p.squaredDistanceTo(mc.player) < 64 * 64) {
-                    list.add(p);
+                    trackedList.add(p);
                 }
             }
         }
-        return list;
+        return trackedList;
     }
 
     @Override
@@ -214,7 +226,14 @@ public final class Trails extends VisualModule {
         if (n < 2) {
             return 0;
         }
-        Sample[] s = t.samples.toArray(new Sample[0]);
+        if (sampleBuf.length < n) {
+            sampleBuf = new Sample[n * 2];
+        }
+        int idx = 0;
+        for (Sample sample : t.samples) {
+            sampleBuf[idx++] = sample;
+        }
+        Sample[] s = sampleBuf;
         int total = (n - 1) * sub + 1;
         if (points.length < total * 3) {
             points = new double[total * 3 * 2];
@@ -448,7 +467,7 @@ public final class Trails extends VisualModule {
         int x1 = (int) Math.floor(e.getX() + hw);
         int z0 = (int) Math.floor(e.getZ() - hw);
         int z1 = (int) Math.floor(e.getZ() + hw);
-        BlockPos.Mutable m = new BlockPos.Mutable();
+        BlockPos.Mutable m = cursor;
         for (int bx = x0; bx <= x1; bx++) {
             for (int bz = z0; bz <= z1; bz++) {
                 m.set(bx, y, bz);
@@ -483,8 +502,13 @@ public final class Trails extends VisualModule {
 
     private void drawPath(long now, long life, float a) {
         long limit = life * 2;
-        lit.entrySet().removeIf(en -> now - en.getValue() > limit);
-        litY.keySet().retainAll(lit.keySet());
+        for (Iterator<Map.Entry<Long, Long>> it = lit.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<Long, Long> en = it.next();
+            if (now - en.getValue() > limit) {
+                litY.remove(en.getKey());
+                it.remove();
+            }
+        }
         long pathLife = limit;
         float glowH = pathGlow.getFloat();
         for (Map.Entry<Long, Long> en : lit.entrySet()) {
@@ -517,22 +541,13 @@ public final class Trails extends VisualModule {
     }
 
     private float corner(int cx, int cz, int y, long now, long life) {
-        float s = litAlpha(cx - 1, cz - 1, y, now, life) + litAlpha(cx, cz - 1, y, now, life)
-                + litAlpha(cx - 1, cz, y, now, life) + litAlpha(cx, cz, y, now, life);
-        int n = 0;
-        if (litAlpha(cx - 1, cz - 1, y, now, life) > 0f) {
-            n++;
-        }
-        if (litAlpha(cx, cz - 1, y, now, life) > 0f) {
-            n++;
-        }
-        if (litAlpha(cx - 1, cz, y, now, life) > 0f) {
-            n++;
-        }
-        if (litAlpha(cx, cz, y, now, life) > 0f) {
-            n++;
-        }
-        return n == 0 ? 0f : s / 4f + (s / Math.max(1, n) - s / 4f) * 0.5f;
+        float a00 = litAlpha(cx - 1, cz - 1, y, now, life);
+        float a10 = litAlpha(cx, cz - 1, y, now, life);
+        float a01 = litAlpha(cx - 1, cz, y, now, life);
+        float a11 = litAlpha(cx, cz, y, now, life);
+        float s = a00 + a10 + a01 + a11;
+        int n = (a00 > 0f ? 1 : 0) + (a10 > 0f ? 1 : 0) + (a01 > 0f ? 1 : 0) + (a11 > 0f ? 1 : 0);
+        return n == 0 ? 0f : s / 4f + (s / n - s / 4f) * 0.5f;
     }
 
     private void border(int bx, int bz, int by, int dx, int dz, float self, int col, float a, float h, long now,

@@ -71,8 +71,17 @@ public final class PlayerChamsRenderer {
     private static final RenderTarget PREP = new RenderTarget(false, false, GL_RGBA16F);
     private static final float[] PARAMS = new float[8];
     private static final float[] MATRIX = new float[16];
+    private static final Matrix4f INV_PROJ = new Matrix4f();
+    private static final Matrix4f INV_VIEW = new Matrix4f();
+    private static final List<EntityRenderState> PLAYERS = new ArrayList<>();
+    private static final List<EntityRenderState> FRIENDS = new ArrayList<>();
     private static long lastNanos;
     private static float time;
+
+    /** Only glass (0), crystals (2) and chrome (4) sample the frame behind the player (uBack / uBlur). */
+    private static boolean needsBack(int mode) {
+        return mode == 0 || mode == 2 || mode == 4;
+    }
 
     private PlayerChamsRenderer() {
     }
@@ -90,7 +99,8 @@ public final class PlayerChamsRenderer {
         haveBefore = false;
         Chams module = Chams.active();
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (broken || module == null || rendering || mc.world == null || !hasPlayers(state, module)) {
+        if (broken || module == null || rendering || mc.world == null || !needsBack(module.mode())
+                || !hasPlayers(state, module)) {
             return;
         }
         Framebuffer main = mc.getFramebuffer();
@@ -146,37 +156,40 @@ public final class PlayerChamsRenderer {
             haveBefore = false;
             return;
         }
-        List<EntityRenderState> players = new ArrayList<>();
+        PLAYERS.clear();
+        FRIENDS.clear();
         for (EntityRenderState s : state.entityRenderStates) {
             if (wanted(s, module)) {
-                players.add(s);
+                PLAYERS.add(s);
             }
         }
-        if (players.isEmpty()) {
+        if (PLAYERS.isEmpty()) {
+            haveBefore = false;
             return;
         }
         // friends: a second pass in the friend colour, only when one is on screen
-        List<EntityRenderState> friends = null;
-        for (int i = players.size() - 1; i >= 0; i--) {
-            if (players.get(i) instanceof PlayerEntityRenderState ps
+        for (int i = PLAYERS.size() - 1; i >= 0; i--) {
+            if (PLAYERS.get(i) instanceof PlayerEntityRenderState ps
                     && aquamarine.aquamarine2.client.module.impl.Friends.colours(ps.id, "Chams")) {
-                if (friends == null) {
-                    friends = new ArrayList<>();
-                }
-                friends.add(players.remove(i));
+                FRIENDS.add(PLAYERS.remove(i));
             }
         }
-        if (!players.isEmpty()) {
-            friendColour = 0;
-            pass(state, players, manager, queue, dispatcher, immediate, module, mc);
-        }
-        if (friends != null && !broken) {
-            friendColour = aquamarine.aquamarine2.client.module.impl.Friends.colour();
-            try {
-                pass(state, friends, manager, queue, dispatcher, immediate, module, mc);
-            } finally {
+        try {
+            if (!PLAYERS.isEmpty()) {
                 friendColour = 0;
+                pass(state, PLAYERS, manager, queue, dispatcher, immediate, module, mc);
             }
+            if (!FRIENDS.isEmpty() && !broken) {
+                friendColour = aquamarine.aquamarine2.client.module.impl.Friends.colour();
+                try {
+                    pass(state, FRIENDS, manager, queue, dispatcher, immediate, module, mc);
+                } finally {
+                    friendColour = 0;
+                }
+            }
+        } finally {
+            // clear only after both enemies and friends passes finish so friends still refract BEFORE
+            haveBefore = false;
         }
     }
 
@@ -328,8 +341,8 @@ public final class PlayerChamsRenderer {
             prepProgram.setInt("uDepth", 0);
             prepProgram.setInt("uMaskDepth", 1);
             prepProgram.setFloat("uWalls", module.throughWalls() ? 1f : 0f);
-            Matrix4f inverse = new Matrix4f(WorldProjection.projection()).invert();
-            glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, inverse.get(MATRIX));
+            WorldProjection.projection().invert(INV_PROJ);
+            glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
             // only around the players: the rest is plain "no coverage"
             glClearColor(0f, 0f, 0f, 1f);
             glClear(GL_COLOR_BUFFER_BIT);
@@ -337,9 +350,11 @@ public final class PlayerChamsRenderer {
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
             glDisable(GL_SCISSOR_TEST);
-            // the frame without the visible players
+            // the frame without the visible players (only glass, crystals and chrome read uBack / uBlur)
+            int mode = module.mode();
+            boolean useBack = needsBack(mode);
             int backTexture = SCENE.texture();
-            if (haveBefore && BEFORE.width() == width && BEFORE.height() == height) {
+            if (useBack && haveBefore && BEFORE.width() == width && BEFORE.height() == height) {
                 // outside the players it is just the frame: a blit, and the shader only where they are
                 copy(SCENE.texture(), BACK, width, height);
                 BACK.bindAsOutput();
@@ -356,12 +371,11 @@ public final class PlayerChamsRenderer {
                 glDisable(GL_SCISSOR_TEST);
                 backTexture = BACK.texture();
             }
-            haveBefore = false;
             aquamarine.aquamarine2.client.dev.FxProfiler.lap("c.prepBack");
             maskBlur.render(PREP.texture(), lw, lh, module.maskBlur(), 1f);
             int glow = maskBlur.resultTexture();
             int blurred = backTexture;
-            int sceneStrength = module.sceneBlur();
+            int sceneStrength = useBack ? module.sceneBlur() : 0;
             if (sceneStrength > 0) {
                 sceneBlur.render(backTexture, width, height, sceneStrength, 1f);
                 blurred = sceneBlur.resultTexture();
@@ -406,9 +420,9 @@ public final class PlayerChamsRenderer {
                     : module.colourB();
             composite.setVec3("uColA", ((a >> 16) & 0xFF) / 255f, ((a >> 8) & 0xFF) / 255f, (a & 0xFF) / 255f);
             composite.setVec3("uColB", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f, (b & 0xFF) / 255f);
-            glUniformMatrix4fv(composite.uniform("uInvProj"), false, inverse.get(MATRIX));
-            Matrix4f view = new Matrix4f(WorldProjection.view()).invert();
-            glUniformMatrix4fv(composite.uniform("uInvView"), false, view.get(MATRIX));
+            glUniformMatrix4fv(composite.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
+            WorldProjection.view().invert(INV_VIEW);
+            glUniformMatrix4fv(composite.uniform("uInvView"), false, INV_VIEW.get(MATRIX));
             composite.setVec3("uCamera", (float) (WorldProjection.cameraX() % 512.0),
                     (float) (WorldProjection.cameraY() % 512.0), (float) (WorldProjection.cameraZ() % 512.0));
             module.params(PARAMS);
