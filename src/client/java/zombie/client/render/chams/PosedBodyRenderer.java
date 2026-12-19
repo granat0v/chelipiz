@@ -269,8 +269,7 @@ public final class PosedBodyRenderer {
             glUniformMatrix4fv(composite.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
             WorldProjection.view().invert(INV_VIEW);
             glUniformMatrix4fv(composite.uniform("uInvView"), false, INV_VIEW.get(MATRIX));
-            int pad = 10 + (glowTex != 0 ? KawaseBlur.reach(4) * 2 : 0);
-            if (RECT.apply(width, height, pad)) {
+            if (RECT.apply(width, height, glowTex != 0 ? pad : 10)) {
                 glDrawArrays(GL_TRIANGLES, 0, 3);
             }
             glDisable(GL_SCISSOR_TEST);
