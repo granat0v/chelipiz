@@ -272,12 +272,12 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
                 tx, y + 15.5f, 11.4f, sel ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
 
         String date = s.getLastPlayed() > 0L ? DATE_FMT.format(new Date(s.getLastPlayed())) : "—";
-        c.text(Fonts.TEXT, PvzTheme.ellipsize(Fonts.TEXT, s.getName() + "  •  " + date, 8.2f, avail),
+        c.text(Fonts.TEXT, PvzTheme.ellipsize(Fonts.TEXT, s.getName() + "  |  " + date, 8.2f, avail),
                 tx, y + 29.5f, 8.2f, PvzTheme.MUTED_TEXT);
 
         String modeLabel = modeRu(s.getGameMode(), s.isHardcore());
         String ver = s.getVersion().getString();
-        c.text(Fonts.TEXT_BOLD, modeLabel + (s.hasCheats() ? " • Читы" : "") + " • " + ver,
+        c.text(Fonts.TEXT_BOLD, modeLabel + (s.hasCheats() ? "  |  Читы" : "") + "  |  " + ver,
                 tx, y + 42f, 8.0f, s.isHardcore() ? PvzTheme.DANGER : PvzTheme.GOLD);
 
         if (sel) {

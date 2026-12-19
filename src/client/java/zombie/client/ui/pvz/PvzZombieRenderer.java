@@ -253,16 +253,18 @@ public final class PvzZombieRenderer {
         float targetTie = -torsoTilt * 1.4f - (swayX * 0.025f);
         tieLag += (targetTie - tieLag) * Math.min(1f, dt * 7f);
 
-        // ground shadow (shrinks when jumping)
+        // soft feathered ground shadow (shrinks when jumping)
         float shScale = 1f - Math.min(0.45f, jumpH / 80f);
-        c.circle(footX + swayX * 0.35f * scale, footY + 2f * scale, 44f * scale * shScale, Colors.alpha(0xFF060E07, 0.48f));
-        c.rect(footX - 46f * scale * shScale + swayX * 0.35f * scale, footY - 8f * scale,
-                92f * scale * shScale, 15f * scale, 7.5f * scale, Colors.alpha(0xFF091409, 0.45f));
+        float shW = 86f * scale * shScale;
+        float shH = 16f * scale * shScale;
+        c.shadow(Shape.rect(footX - shW * 0.5f + swayX * 0.35f * scale, footY - shH * 0.45f, shW, shH, shH * 0.5f),
+                12f * scale, Colors.alpha(0xFF030905, 0.58f), false);
 
-        // soft emerald dance floor aura behind the zombie
-        float auraR = (dance == Dance.DISCO ? 82f : 68f) * scale * (0.94f + 0.06f * (float) Math.sin(time * 5.2f));
-        c.circle(footX + swayX * 0.5f * scale, footY - 94f * scale, auraR,
-                Colors.alpha(PvzTheme.LIME_GLOW, (dance == Dance.DISCO ? 0.14f : 0.09f) + hover * 0.08f));
+        // soft feathered emerald glow behind the zombie (no harsh circular edge)
+        float auraR = (dance == Dance.DISCO ? 64f : 52f) * scale * (0.94f + 0.06f * (float) Math.sin(time * 5.2f));
+        float auraAlpha = (dance == Dance.DISCO ? 0.22f : 0.14f) + hover * 0.10f;
+        c.shadow(Shape.circle(footX + swayX * 0.5f * scale, footY - 96f * scale, auraR * 0.7f),
+                auraR * 0.95f, Colors.alpha(PvzTheme.LIME_GLOW, auraAlpha), false);
 
         // floating dance notes / lime sparkles during dance modes or hover
         if (dance != Dance.SHAMBLE || hover > 0.1f || jumpTimer >= 0f) {
@@ -311,8 +313,8 @@ public final class PvzZombieRenderer {
         PvzTheme.drawGrassTuft(c, footX - 28f * scale, footY + 4f * scale, 1.0f * scale);
         PvzTheme.drawGrassTuft(c, footX + 26f * scale, footY + 5f * scale, 0.9f * scale);
 
-        // ---- 7. Overhead wooden nameplate with the player's active nickname & skin face
-        float plateAnchorY = footY - (206f + jumpH - hipY * 0.4f) * scale;
+        // ---- 7. Overhead wooden nameplate clearly above the zombie's head and wispy hairs
+        float plateAnchorY = footY - (244f + jumpH - hipY * 0.35f) * scale;
         drawNameplate(c, footX + swayX * 0.45f * scale, plateAnchorY, scale, activeName, namePop, hover);
     }
 

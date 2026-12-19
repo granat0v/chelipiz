@@ -85,8 +85,9 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float menuW = Math.min(340f, Math.max(255f, w * 0.35f));
         float logoY = Math.max(28f, h * 0.095f);
 
-        // subtle left dark atmospheric wash so tombstones always pop over bright sky
-        c.rect(0f, 0f, leftX + menuW + 60f, h, 0f, Colors.alpha(0xFF07110C, 0.22f));
+        // smooth horizontal left wash fading to completely transparent so the moon never gets cut by a seam
+        c.gradientH(Shape.rect(0f, 0f, leftX + menuW + 170f, h, 0f),
+                Colors.alpha(0xFF07110C, 0.34f), Colors.alpha(0xFF07110C, 0.0f));
 
         // header entrance animation
         float logoIn = Easing.outCubic(Math.min(1f, age / 0.45f));
@@ -147,7 +148,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float barH = 24f;
         c.rect(0f, h - barH, w, barH, 0f, Colors.alpha(0xFF0A140D, 0.72f));
         c.rect(0f, h - barH, w, 1.2f, 0f, Colors.alpha(PvzTheme.GRASS_BRIGHT, 0.28f));
-        c.text(Fonts.TEXT_BOLD, "Zombie Client 1.21.11 • Fabric", 16f, h - barH * 0.5f, 8.8f, PvzTheme.MUTED_TEXT);
+        c.text(Fonts.TEXT_BOLD, "Zombie Client 1.21.11  |  Fabric", 16f, h - barH * 0.5f, 8.8f, PvzTheme.MUTED_TEXT);
         c.textRight(Fonts.TEXT_BOLD, "Нажми на зомби, чтобы он сменил танец!", w - 16f, h - barH * 0.5f, 8.8f,
                 Colors.alpha(PvzTheme.GOLD, 0.86f));
     }

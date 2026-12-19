@@ -52,11 +52,10 @@ public final class PvzSplashRenderer {
         float bob = (float) Math.sin(elapsed * 2.6f) * 4f;
         float pulse = 0.85f + 0.15f * (float) Math.sin(elapsed * 3.4f);
 
-        // big glowing Zombie emblem centerpiece
+        // big glowing Zombie emblem centerpiece (soft feathered bloom, no hard circle edge)
         float embSize = 112f;
-        c.circle(cx, cy + bob, embSize * 0.78f * pulse, Colors.alpha(PvzTheme.LIME_GLOW, 0.14f));
-        c.circle(cx, cy + bob, embSize * 0.56f, Colors.alpha(PvzTheme.GRASS_BRIGHT, 0.26f));
         Shape embShape = Shape.rect(cx - embSize * 0.5f, cy - embSize * 0.5f + bob, embSize, embSize, 22f);
+        c.shadow(embShape.expand(4f), 36f * pulse, Colors.alpha(PvzTheme.LIME_GLOW, 0.36f), true);
         c.shadow(embShape, 20f, Colors.alpha(0xFF000000, 0.65f), true);
         GpuTextureView emb = PvzTextures.emblem();
         if (emb != null) {
@@ -70,7 +69,7 @@ public final class PvzSplashRenderer {
         float titleY = cy + embSize * 0.5f + 26f;
         c.textCentered(Fonts.BRAND, "ZOMBIE CLIENT", cx + 1.5f, titleY + 1.8f, 20f, PvzTheme.OUTLINE);
         c.textCentered(Fonts.BRAND, "ZOMBIE CLIENT", cx, titleY, 20f, PvzTheme.LIME_GLOW);
-        c.textCentered(Fonts.TEXT_BOLD, "Plants vs. Zombies Edition • 1.21.11", cx, titleY + 18f, 9.8f,
+        c.textCentered(Fonts.TEXT_BOLD, "Plants vs. Zombies Edition  |  1.21.11", cx, titleY + 18f, 9.8f,
                 Colors.alpha(PvzTheme.GOLD, 0.92f));
 
         // PvZ dirt-and-grass progress bar

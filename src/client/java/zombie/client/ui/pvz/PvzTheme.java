@@ -130,13 +130,11 @@ public final class PvzTheme {
         float embX = x + 4f;
         float embY = y + bob;
 
-        // lime aura behind the 3D zombie emblem
-        float pulse = 0.82f + 0.18f * (float) Math.sin(time * 3.0f);
-        c.circle(embX + embSize * 0.5f, embY + embSize * 0.5f, embSize * 0.68f * pulse, Colors.alpha(LIME_GLOW, 0.20f));
-        c.circle(embX + embSize * 0.5f, embY + embSize * 0.5f, embSize * 0.54f, Colors.alpha(GRASS_BRIGHT, 0.28f));
-
+        // lime aura behind the 3D zombie emblem (soft blurred glow, no hard circle edge)
+        float pulse = 0.85f + 0.15f * (float) Math.sin(time * 3.0f);
         GpuTextureView emb = PvzTextures.emblem();
         Shape embShape = Shape.rect(embX, embY, embSize, embSize, 13f);
+        c.shadow(embShape.expand(2f), 22f * pulse, Colors.alpha(LIME_GLOW, 0.36f), true);
         c.shadow(embShape, 12f, Colors.alpha(0xFF000000, 0.6f), true);
         if (emb != null) {
             c.image(embShape, emb, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
@@ -175,7 +173,7 @@ public final class PvzTheme {
         c.text(Fonts.BRAND, "CLIENT", tx + 15f + zW, titleY + 1.8f, 14f, OUTLINE);
         c.text(Fonts.BRAND, "CLIENT", tx + 14f + zW, titleY, 14f, BONE_TEXT);
 
-        c.text(Fonts.TEXT_BOLD, "Plants vs. Zombies Edition • 1.21.11", tx + 15f, ty + 38f, 8.8f,
+        c.text(Fonts.TEXT_BOLD, "Plants vs. Zombies Edition  |  1.21.11", tx + 15f, ty + 38f, 8.8f,
                 Colors.alpha(GOLD, 0.92f));
     }
 
