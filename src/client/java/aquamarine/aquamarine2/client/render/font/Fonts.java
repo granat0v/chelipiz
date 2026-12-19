@@ -7,7 +7,6 @@ package aquamarine.aquamarine2.client.render.font;
  *   <li>Unbounded Medium (OFL): wide, soft geometric face for the wordmark and the HUD block headers;
  *       its round terminals follow the blob of the logo.</li>
  *   <li>MingCute Fill (Apache-2.0): solid icons, compiled into a small font, see {@link Icons}.</li>
- *   <li>Great Vibes (OFL): the flowing hand used for the name written by hand on the loading screen.</li>
  * </ul>
  */
 public final class Fonts {
@@ -20,7 +19,6 @@ public final class Fonts {
     public static final SdfFont DISPLAY = new SdfFont("NT Somic Bold", ROOT + "nt_somic_bold.ttf", ATLAS);
     public static final SdfFont BRAND = new SdfFont("Unbounded Medium", ROOT + "unbounded_medium.ttf", ATLAS);
     public static final SdfFont ICONS = new SdfFont("MingCute", ROOT + "mingcute_ui.ttf", ATLAS);
-    public static final SdfFont SCRIPT = new SdfFont("Great Vibes", ROOT + "great_vibes.ttf", ATLAS, 72f, 10, 0f);
 
     private Fonts() {
     }

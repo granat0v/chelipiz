@@ -203,8 +203,7 @@ public final class HudManager {
      * which showed as the HUD blinking.
      */
     public static boolean shouldDraw(MinecraftClient client) {
-        return updated || lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client)
-                && !aquamarine.aquamarine2.client.ui.menu.MenuChrome.hidesHud(client);
+        return updated || lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client);
     }
 
     /**

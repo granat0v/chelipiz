@@ -52,7 +52,7 @@ public final class Modules {
                 new BetterMinecraft(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
                 new AutoTool(), new FastPlace(), new NoFall(),
-                new Timer(), new Weather(), new Friends(), new Replay(), new Sounds(), new MainMenu(), new Commands(),
+                new Timer(), new Weather(), new Friends(), new Replay(), new Sounds(), new Commands(),
                 new ClickGuiModule(), new HudModule(), new InterfaceModule());
     }
 }

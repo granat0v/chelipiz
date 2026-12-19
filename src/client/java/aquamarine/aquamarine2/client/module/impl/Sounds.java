@@ -46,8 +46,7 @@ public final class Sounds extends Module {
     }
 
     private static boolean inMenu() {
-        return mc.currentScreen instanceof ClickGuiScreen || mc.currentScreen instanceof ChatScreen
-                || mc.currentScreen instanceof aquamarine.aquamarine2.client.ui.mainmenu.MainMenuScreen;
+        return mc.currentScreen instanceof ClickGuiScreen || mc.currentScreen instanceof ChatScreen;
     }
 
     private void onSetting(Setting<?> setting, Object before, Object after) {
@@ -92,9 +91,7 @@ public final class Sounds extends Module {
     public static void notification() {
         Sounds s = instance;
         long now = System.currentTimeMillis();
-        if (s != null && s.isEnabled()
-                && (mc.player != null || mc.currentScreen instanceof aquamarine.aquamarine2.client.ui.mainmenu.MainMenuScreen)
-                && now - lastNotify > 1200L) {
+        if (s != null && s.isEnabled() && mc.player != null && now - lastNotify > 1200L) {
             lastNotify = now;
             s.play(Sfx.NOTIFY, 0.75f);
         }
