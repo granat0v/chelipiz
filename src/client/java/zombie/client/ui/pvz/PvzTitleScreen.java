@@ -14,6 +14,7 @@ import org.lwjgl.glfw.GLFW;
 import zombie.client.account.AccountManager;
 import zombie.client.render.AquaRenderer;
 import zombie.client.render.Canvas;
+import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.render.UiLayer;
