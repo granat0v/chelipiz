@@ -100,6 +100,14 @@ void main() {
         vec3 model = texture(uMask, vUv).rgb;
         float lum = dot(model, vec3(0.299, 0.587, 0.114));
         float near = b.x + b.y * 0.7;
+        // rim: pixels near the silhouette edge glow, flaring where the band passes
+        float edge = 0.0;
+        for (int i = 0; i < 8; i++) {
+            float a = float(i) * 0.785398;
+            float dd;
+            edge += covered(vUv + vec2(cos(a), sin(a)) * uTexel * 2.0, dd) ? 0.0 : 1.0;
+        }
+        edge = clamp(edge / 3.0, 0.0, 1.0);
         // one smooth trail: the wash follows the model's own shading only, no row lines or banding
         light += col * b.x * (1.25 + 0.75 * lum);
         light += col * b.y * (0.22 + 0.45 * lum);
