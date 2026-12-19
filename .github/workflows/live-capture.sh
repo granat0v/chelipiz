@@ -182,7 +182,10 @@ tutorialStep:none
 joinedFirstServer:true
 EOF
 
-cat > "$RUN/config/aquamarine2/modules.json" <<'EOF'
+if [ -n "${AQUA_MODULES_JSON:-}" ]; then
+    printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/aquamarine2/modules.json"
+else
+    cat > "$RUN/config/aquamarine2/modules.json" <<'EOF'
 {
   "Hud": {"enabled": true},
   "Crosshair": {"enabled": true},
@@ -196,6 +199,7 @@ cat > "$RUN/config/aquamarine2/modules.json" <<'EOF'
   "Interface": {"enabled": true}
 }
 EOF
+fi
 
 # ------------------------------------------------------------------ launch client
 env -u CI gradle runClient --no-daemon --console=plain \

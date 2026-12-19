@@ -5,6 +5,11 @@ on:
     branches:
       - arena/10f419a8-aquamarine2
   workflow_dispatch:
+    inputs:
+      modules_json:
+        description: Optional JSON content for config/aquamarine2/modules.json
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -44,6 +49,8 @@ jobs:
 
       - name: Capture live frames
         continue-on-error: true
+        env:
+          AQUA_MODULES_JSON: ${{ inputs.modules_json }}
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +render -noreset" \
             bash .github/workflows/live-capture.sh
