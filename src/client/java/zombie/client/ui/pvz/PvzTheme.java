@@ -92,33 +92,21 @@ public final class PvzTheme {
             c.gradientV(Shape.rect(0f, h * 0.58f, w, h * 0.42f, 0f), GRASS_DARK, 0xFF183D12);
         }
 
-        // drifting emerald fog ribbons above the lawn
-        float mistY = h * 0.62f;
-        for (int i = 0; i < 3; i++) {
-            float mx = (float) Math.sin(time * (0.22f + i * 0.08f) + i * 2.1f) * 70f;
-            float mw = w * (0.65f + i * 0.14f);
-            float mh = 54f + i * 18f;
-            float my = mistY + i * 22f;
-            c.rect(w * 0.5f - mw * 0.5f + mx, my, mw, mh, mh * 0.5f,
-                    Colors.alpha(i == 1 ? 0xFF6EF57B : 0xFF9DF0B8, 0.045f + 0.015f * i));
-        }
-
-        // floating golden-lime fireflies
+        // subtle sunny floating dust motes / pollen drifting above the daytime lawn
         for (int i = 0; i < FIREFLY_X.length; i++) {
             float sp = FIREFLY_SPEED[i];
-            float fx = (FIREFLY_X[i] * w + (float) Math.sin(time * sp * 0.7f + i * 1.9f) * 18f);
-            float fy = (FIREFLY_Y[i] * h + (float) Math.cos(time * sp * 0.55f + i * 2.7f) * 12f);
-            float tw = 0.25f + 0.75f * (float) Math.pow(0.5 + 0.5 * Math.sin(time * (1.8f + sp) + i * 3.1f), 2.0);
-            int col = (i & 1) == 0 ? 0xFFE9FF70 : LIME_GLOW;
-            c.circle(fx, fy, 7f + 4f * tw, Colors.alpha(col, 0.10f * tw));
-            c.circle(fx, fy, 2.2f + 1.0f * tw, Colors.alpha(col, 0.55f * tw));
-            c.circle(fx, fy, 1.1f, Colors.alpha(0xFFFFFFFF, 0.85f * tw));
+            float fx = (FIREFLY_X[i] * w + (float) Math.sin(time * sp * 0.65f + i * 1.9f) * 20f);
+            float fy = (FIREFLY_Y[i] * h + (float) Math.cos(time * sp * 0.50f + i * 2.7f) * 14f);
+            float tw = 0.25f + 0.75f * (float) Math.pow(0.5 + 0.5 * Math.sin(time * (1.4f + sp) + i * 3.1f), 2.0);
+            int col = (i & 1) == 0 ? 0xFFFFF8C2 : 0xFFE9FFBA;
+            c.circle(fx, fy, 4.5f + 2.5f * tw, Colors.alpha(col, 0.14f * tw));
+            c.circle(fx, fy, 1.5f + 0.8f * tw, Colors.alpha(0xFFFFFFFF, 0.55f * tw));
         }
 
         if (dim > 0.001f) {
-            c.rect(0f, 0f, w, h, 0f, Colors.alpha(0xFF07100B, dim));
+            c.rect(0f, 0f, w, h, 0f, Colors.alpha(0xFF0A160D, dim * 0.8f));
         }
-        c.vignette(0f, 0f, w, h, Colors.alpha(0xFF040906, 0.52f));
+        c.vignette(0f, 0f, w, h, Colors.alpha(0xFF0B1C10, 0.28f));
     }
 
     // ------------------------------------------------------------------ header signboard

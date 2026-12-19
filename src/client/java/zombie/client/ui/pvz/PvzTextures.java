@@ -24,6 +24,13 @@ public final class PvzTextures {
     private static NativeImageBackedTexture emblemTex;
     private static boolean emblemFailed;
 
+    private static NativeImageBackedTexture zombieIdleTex;
+    private static boolean zombieIdleFailed;
+    private static NativeImageBackedTexture zombieDisco1Tex;
+    private static boolean zombieDisco1Failed;
+    private static NativeImageBackedTexture zombieDisco2Tex;
+    private static boolean zombieDisco2Failed;
+
     private PvzTextures() {
     }
 
@@ -66,6 +73,54 @@ public final class PvzTextures {
             return null;
         }
         return emblemTex.getGlTextureView();
+    }
+
+    public static GpuTextureView zombieIdle() {
+        RenderSystem.assertOnRenderThread();
+        if (zombieIdleTex != null) {
+            return zombieIdleTex.getGlTextureView();
+        }
+        if (zombieIdleFailed) {
+            return null;
+        }
+        zombieIdleTex = load("/assets/zombie/textures/gui/pvz_zombie_idle.png", "zombie pvz idle");
+        if (zombieIdleTex == null) {
+            zombieIdleFailed = true;
+            return null;
+        }
+        return zombieIdleTex.getGlTextureView();
+    }
+
+    public static GpuTextureView zombieDisco1() {
+        RenderSystem.assertOnRenderThread();
+        if (zombieDisco1Tex != null) {
+            return zombieDisco1Tex.getGlTextureView();
+        }
+        if (zombieDisco1Failed) {
+            return null;
+        }
+        zombieDisco1Tex = load("/assets/zombie/textures/gui/pvz_zombie_disco1.png", "zombie pvz disco1");
+        if (zombieDisco1Tex == null) {
+            zombieDisco1Failed = true;
+            return null;
+        }
+        return zombieDisco1Tex.getGlTextureView();
+    }
+
+    public static GpuTextureView zombieDisco2() {
+        RenderSystem.assertOnRenderThread();
+        if (zombieDisco2Tex != null) {
+            return zombieDisco2Tex.getGlTextureView();
+        }
+        if (zombieDisco2Failed) {
+            return null;
+        }
+        zombieDisco2Tex = load("/assets/zombie/textures/gui/pvz_zombie_disco2.png", "zombie pvz disco2");
+        if (zombieDisco2Tex == null) {
+            zombieDisco2Failed = true;
+            return null;
+        }
+        return zombieDisco2Tex.getGlTextureView();
     }
 
     private static NativeImageBackedTexture load(String path, String debugName) {

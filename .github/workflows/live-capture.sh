@@ -289,10 +289,16 @@ echo "=== Window title on main menu ===" >> "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pvz_title
 
-# Click the dancing zombie on the right to switch dance
+# Click the dancing zombie on the right to switch dance -> Party
 xdotool mousemove --sync 920 420 click 1 2>/dev/null || true
-sleep 0.6
-shot pvz_title_dance
+sleep 0.65
+shot pvz_title_party
+
+# Click again -> Classic PvZ 1 stance (move cursor off so idle sprite shows cleanly)
+xdotool mousemove --sync 920 420 click 1 2>/dev/null || true
+xdotool mousemove --sync 640 360 2>/dev/null || true
+sleep 0.75
+shot pvz_title_classic
 
 # Open Singleplayer
 xdotool mousemove --sync 296 207 click 1 2>/dev/null || true

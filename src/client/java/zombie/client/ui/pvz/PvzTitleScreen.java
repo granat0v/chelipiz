@@ -86,9 +86,9 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float menuW = Math.min(340f, Math.max(255f, w * 0.35f));
         float logoY = Math.max(28f, h * 0.095f);
 
-        // smooth horizontal left wash fading to completely transparent so the moon never gets cut by a seam
+        // soft warm daylight wash behind the left menu so text pops over the sunny house without cutting the sky
         c.gradientH(Shape.rect(0f, 0f, leftX + menuW + 170f, h, 0f),
-                Colors.alpha(0xFF07110C, 0.34f), Colors.alpha(0xFF07110C, 0.0f));
+                Colors.alpha(0xFF0B180E, 0.28f), Colors.alpha(0xFF0B180E, 0.0f));
 
         // header entrance animation
         float logoIn = Easing.outCubic(Math.min(1f, age / 0.45f));
@@ -127,20 +127,20 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         drawAnimatedWood(c, BTN_LANG, leftX, btnY, halfW, 34f, "Язык", Icons.GLOBE, mx, my, dt, 0, 0.30f);
         drawAnimatedWood(c, BTN_QUIT, leftX + halfW + 10f, btnY, halfW, 34f, "Выход", Icons.POWER, mx, my, dt, 2, 0.34f);
 
-        // animated dancing PvZ Zombie standing on the right half of the lawn
-        float zScale = Math.max(0.82f, Math.min(1.42f, h / 435f));
+        // animated original PvZ 1 Browncoat Zombie standing directly on the daytime lawn
+        float zScale = Math.max(0.84f, Math.min(1.48f, h / 430f));
         float zX = Math.max(leftX + menuW + 140f, w * 0.72f);
-        float zY = h * 0.81f;
+        float zY = h * 0.835f;
         float zIn = Easing.outBack(Math.min(1f, Math.max(0f, (age - 0.12f) / 0.65f)));
         c.pushAlpha(Math.min(1f, age / 0.35f));
         c.pushTranslate((1f - zIn) * 65f, 0f);
         mascot.render(c, zX, zY, zScale, mx, my, dt);
 
-        // dance toggle button neatly planted below the zombie
+        // dance toggle button neatly planted below the zombie (stays above bottom status bar)
         float dW = 148f;
         float dH = 26f;
         float dX = zX - dW * 0.5f;
-        float dY = Math.min(h - 46f, zY + 18f);
+        float dY = Math.min(h - 56f, zY + 12f);
         drawAnimatedWood(c, BTN_DANCE, dX, dY, dW, dH, "Сменить танец", Icons.MUSIC, mx, my, dt, 3, 0.38f);
         c.popTransform();
         c.popAlpha();
@@ -233,10 +233,10 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         }
 
         float zX = Math.max(leftX + menuW + 140f, screenW * 0.72f);
-        float zY = screenH * 0.81f;
+        float zY = screenH * 0.835f;
         float dW = 148f, dH = 26f;
         float dX = zX - dW * 0.5f;
-        float dY = Math.min(screenH - 46f, zY + 18f);
+        float dY = Math.min(screenH - 56f, zY + 12f);
         if (PvzTheme.inside(mx, my, dX, dY, dW, dH)) {
             press[BTN_DANCE].snap(1f);
             mascot.nextDance();
