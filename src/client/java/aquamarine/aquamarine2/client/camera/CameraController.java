@@ -18,7 +18,11 @@ public final class CameraController {
     private static long lastNanos;
     private static float dt = 1f / 60f;
 
-    // BetterMinecraft: the eased camera (smooth F5) and its trailing position (smooth player motion)
+    // BetterMinecraft: the eased camera (smooth F5) and its trailing eye position (smooth player motion)
+    private static final double SNAP_DIST_SQ = 64.0;
+    private static final double MAX_TRAIL = 2.5;
+    private static final double[] POS = new double[3];
+    private static Entity lastEntity;
     private static float aimYaw;
     private static float aimPitch;
     private static boolean smoothing;
@@ -26,8 +30,18 @@ public final class CameraController {
     private static double trailY;
     private static double trailZ;
     private static boolean trailing;
+    private static boolean allowTrailing;
+    private static float trailEase = 5f;
 
     private CameraController() {
+    }
+
+    public static void reset() {
+        lastEntity = null;
+        lastNanos = 0L;
+        smoothing = false;
+        trailing = false;
+        allowTrailing = false;
     }
 
     public static void frame() {
@@ -56,7 +70,7 @@ public final class CameraController {
         if (FreeLook.overrides() && entity == mc.player) {
             return FreeLook.yaw(vanilla);
         }
-        return smoothing ? aimYaw : vanilla;
+        return smoothing && entity == lastEntity ? aimYaw : vanilla;
     }
 
     /** Camera pitch, see {@link #yaw}. */
@@ -64,53 +78,106 @@ public final class CameraController {
         if (FreeLook.overrides() && entity == mc.player) {
             return FreeLook.pitch(vanilla);
         }
-        return smoothing ? aimPitch : vanilla;
+        return smoothing && entity == lastEntity ? aimPitch : vanilla;
     }
 
     /**
-     * Runs once per frame after the camera angles are known: eases the smoothed third-person view toward the
-     * vanilla one (smooth F5) and trails the camera position behind the player (smooth player motion).
+     * Runs once per frame before {@code Camera.update} reads the angles: eases the smoothed third-person view toward
+     * the vanilla one (smooth F5) and configures eye-position trailing (applied in {@link #position}).
      */
-    public static void smooth(float targetYaw, float targetPitch, double x, double y, double z) {
+    public static void smooth(Entity focusedEntity, boolean thirdPerson, float targetYaw, float targetPitch) {
+        if (mc.world == null || focusedEntity == null) {
+            reset();
+            return;
+        }
+        if (focusedEntity != lastEntity) {
+            lastEntity = focusedEntity;
+            smoothing = false;
+            trailing = false;
+        }
         BetterMinecraft bm = BetterMinecraft.active();
-        boolean smooth = bm != null && bm.smoothCamera();
+        boolean smooth = bm != null && thirdPerson && bm.smoothCamera();
+        boolean wantTrail = bm != null && thirdPerson && bm.smoothPosition();
+        if (bm != null) {
+            trailEase = bm.motionEase();
+        }
+        if (!Float.isFinite(targetYaw) || !Float.isFinite(targetPitch)) {
+            smoothing = false;
+            allowTrailing = wantTrail;
+            if (!wantTrail) {
+                trailing = false;
+            }
+            return;
+        }
         if (smoothing != smooth) {
-            if (!smoothing) {
+            if (smooth) {
                 aimYaw = targetYaw;
                 aimPitch = targetPitch;
             }
             smoothing = smooth;
         }
         if (smoothing) {
-            float k = (float) (1f - Math.exp(-dt * bm.f5Ease()));
+            float k = 1f - (float) Math.exp(-dt * bm.f5Ease());
             // wrap the shortest way so the ease never spins the long way round
             float dy = MathHelper.wrapDegrees(targetYaw - aimYaw);
-            aimYaw += dy * k;
+            aimYaw = MathHelper.wrapDegrees(aimYaw + dy * k);
             aimPitch = MathHelper.clamp(aimPitch + (targetPitch - aimPitch) * k, -90f, 90f);
         }
-        boolean trail = bm != null && bm.smoothPosition();
-        if (trailing != trail) {
-            if (!trailing) {
-                trailX = x;
-                trailY = y;
-                trailZ = z;
-            }
-            trailing = trail;
-        }
-        if (trailing) {
-            float k = (float) (1f - Math.exp(-dt * bm.motionEase()));
-            trailX += (x - trailX) * k;
-            trailY += (y - trailY) * k;
-            trailZ += (z - trailZ) * k;
+        allowTrailing = wantTrail;
+        if (!wantTrail) {
+            trailing = false;
         }
     }
 
-    /** The eased camera position, or the real one when not trailing. */
+    /** Eases the tick-interpolated eye position passed to {@code Camera.setPos}, or returns it unchanged. */
     public static double[] position(double x, double y, double z) {
-        if (trailing) {
-            return new double[]{trailX, trailY, trailZ};
+        if (!allowTrailing || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+            trailing = false;
+            POS[0] = x;
+            POS[1] = y;
+            POS[2] = z;
+            return POS;
         }
-        return new double[]{x, y, z};
+        if (!trailing || !Double.isFinite(trailX) || !Double.isFinite(trailY) || !Double.isFinite(trailZ)) {
+            trailX = x;
+            trailY = y;
+            trailZ = z;
+            trailing = true;
+            POS[0] = x;
+            POS[1] = y;
+            POS[2] = z;
+            return POS;
+        }
+        double dx = x - trailX;
+        double dy = y - trailY;
+        double dz = z - trailZ;
+        if (dx * dx + dy * dy + dz * dz > SNAP_DIST_SQ) {
+            trailX = x;
+            trailY = y;
+            trailZ = z;
+            POS[0] = x;
+            POS[1] = y;
+            POS[2] = z;
+            return POS;
+        }
+        float k = 1f - (float) Math.exp(-dt * trailEase);
+        trailX += dx * k;
+        trailY += dy * k;
+        trailZ += dz * k;
+        double ox = x - trailX;
+        double oy = y - trailY;
+        double oz = z - trailZ;
+        double offSq = ox * ox + oy * oy + oz * oz;
+        if (offSq > MAX_TRAIL * MAX_TRAIL) {
+            double s = MAX_TRAIL / Math.sqrt(offSq);
+            trailX = x - ox * s;
+            trailY = y - oy * s;
+            trailZ = z - oz * s;
+        }
+        POS[0] = trailX;
+        POS[1] = trailY;
+        POS[2] = trailZ;
+        return POS;
     }
 
     /** Field of view after the zoom. */

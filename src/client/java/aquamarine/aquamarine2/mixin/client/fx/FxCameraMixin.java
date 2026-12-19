@@ -31,17 +31,18 @@ public abstract class FxCameraMixin {
     }
 
     /**
-     * BetterMinecraft: remember the vanilla angles and the player position so the smoothing can ease toward them.
+     * BetterMinecraft: remember the vanilla angles so the smoothing can ease toward them.
      * Runs before the redirects below take effect, so the target is always the real view.
      */
     @Inject(method = "update", at = @At("HEAD"))
     private void aquamarine$smoothTarget(net.minecraft.world.World area, Entity focusedEntity, boolean thirdPerson,
                                          boolean inverseView, float tickProgress, CallbackInfo ci) {
         if (focusedEntity == null) {
+            CameraController.reset();
             return;
         }
-        CameraController.smooth(focusedEntity.getYaw(tickProgress), focusedEntity.getPitch(tickProgress),
-                focusedEntity.getX(), focusedEntity.getY(), focusedEntity.getZ());
+        CameraController.smooth(focusedEntity, thirdPerson,
+                focusedEntity.getYaw(tickProgress), focusedEntity.getPitch(tickProgress));
     }
 
     @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/Entity;getYaw(F)F"))
@@ -54,7 +55,7 @@ public abstract class FxCameraMixin {
         return CameraController.pitch(entity, entity.getPitch(tickProgress));
     }
 
-    @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Camera;setPos(DDD)V"))
+    @Redirect(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/Camera;setPos(DDD)V", ordinal = 0))
     private void aquamarine$pos(Camera camera, double x, double y, double z) {
         double[] p = CameraController.position(x, y, z);
         // the shadow is bound to the camera we are mixing into

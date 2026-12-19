@@ -28,6 +28,7 @@ public abstract class GameRendererMixin {
         if (MinecraftClient.getInstance().world == null) {
             aquamarine.aquamarine2.client.render.world.WorldProjection.reset();
             MotionBlurPass.reset();
+            CameraController.reset();
         }
         aquamarine.aquamarine2.client.dev.FxBench.frame();
         CameraController.frame();

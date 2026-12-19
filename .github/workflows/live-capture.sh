@@ -247,6 +247,15 @@ if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     xdotool keyup w 2>/dev/null || true
     sleep 4
     shot hud_settled
+    focus_window
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 3
+    shot hud_f5_back
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 3
+    shot hud_f5_front
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 2
 fi
 
 focus_window
