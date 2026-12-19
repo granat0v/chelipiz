@@ -11,7 +11,7 @@ CAP="$ROOT/captures"
 RUN="$ROOT/run"
 WG=/tmp/aqua-worldgen
 
-mkdir -p "$CAP" "$RUN/saves" "$RUN/config/aquamarine2"
+mkdir -p "$CAP" "$RUN/saves" "$RUN/config/zombie"
 exec > >(tee -a "$CAP/script.log") 2>&1
 echo "=== capture start $(date -u) ==="
 echo "ROOT=$ROOT DISPLAY=${DISPLAY:-unset}"
@@ -56,13 +56,13 @@ trap cleanup EXIT INT TERM
 
 find_window() {
     local id=""
-    id="$(wmctrl -l 2>/dev/null | awk '/Minecraft|Aquamarine|GLFW/ {print $1; exit}')"
+    id="$(wmctrl -l 2>/dev/null | awk '/Minecraft|Zombie|GLFW/ {print $1; exit}')"
     if [ -z "$id" ]; then
-        id="$(xdotool search --onlyvisible --name '(Minecraft|Aquamarine|GLFW)' 2>/dev/null | tail -n 1 || true)"
+        id="$(xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)' 2>/dev/null | tail -n 1 || true)"
         if [ -n "$id" ]; then id="$(printf '0x%08x' "$id")"; fi
     fi
     if [ -z "$id" ]; then
-        id="$(xdotool search --onlyvisible --class '(Minecraft|Aquamarine|GLFW)' 2>/dev/null | tail -n 1 || true)"
+        id="$(xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)' 2>/dev/null | tail -n 1 || true)"
         if [ -n "$id" ]; then id="$(printf '0x%08x' "$id")"; fi
     fi
     echo "$id"
@@ -183,9 +183,9 @@ joinedFirstServer:true
 EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
-    printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/aquamarine2/modules.json"
+    printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
 else
-    cat > "$RUN/config/aquamarine2/modules.json" <<'EOF'
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
   "Hud": {"enabled": true},
   "Crosshair": {"enabled": true},

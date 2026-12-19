@@ -50,11 +50,11 @@ jobs:
               echo "::error file=$f,title=GLSL validation failed ($v + $f)::$msg"
             fi
           }
-          core=src/client/resources/assets/aquamarine2/shaders/core
+          core=src/client/resources/assets/zombie/shaders/core
           validate "$core/ui.vsh" "$core/ui.fsh"
           validate "$core/blur.vsh" "$core/blur_down.fsh"
           validate "$core/blur.vsh" "$core/blur_up.fsh"
-          fx=src/client/resources/assets/aquamarine2/fx
+          fx=src/client/resources/assets/zombie/fx
           for f in "$fx"/*.fsh; do
             name="$(basename "$f")"
             case "$name" in

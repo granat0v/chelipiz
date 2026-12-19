@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       modules_json:
-        description: Optional JSON content for config/aquamarine2/modules.json
+        description: Optional JSON content for config/zombie/modules.json
         required: false
         type: string
 

@@ -14,7 +14,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        "aquamarine2" {
+        "zombie" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }
