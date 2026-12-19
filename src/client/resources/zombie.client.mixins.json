@@ -45,7 +45,12 @@
     "fx.FxTextureTransformMixin",
     "fx.FxRenderLayerMixin",
     "DrawContextAccessor",
-    "TagsLabelMixin"
+    "TagsLabelMixin",
+    "MinecraftClientTitleMixin",
+    "WindowIconMixin",
+    "SplashOverlayMixin",
+    "PvzScreenThemeMixin",
+    "PvzPressableWidgetMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -55,7 +55,7 @@ public final class TargetEsp extends VisualModule {
             .visibleWhen(() -> mode.is("Fireflies")));
     private final NumberSetting blink = add(new NumberSetting("Blink speed", 100, 20, 300, 10).suffix("%")
             .visibleWhen(() -> mode.is("Fireflies")));
-    private final NumberSetting crystals = add(new NumberSetting("Crystals", 6, 3, 12, 1)
+    private final NumberSetting crystals = add(new NumberSetting("Crystals", 18, 6, 36, 1)
             .visibleWhen(() -> mode.is("Crystals")));
     private final NumberSetting crystalSize = add(new NumberSetting("Crystal size", 100, 50, 200, 5).suffix("%")
             .visibleWhen(() -> mode.is("Crystals")));
@@ -410,36 +410,44 @@ public final class TargetEsp extends VisualModule {
     // ------------------------------------------------------------------ crystals
 
     /**
-     * Solid crystals floating around the target, all the same, one colour, tips pointing at the body. Each is a
-     * six-sided bipyramid lit face by face, with a polished rim; the whole ring turns slowly and every crystal
-     * spins gently on its own axis.
+     * Dense swarm of untextured glowing 3D crystals distributed along the target's full height (feet to head) on a
+     * golden-angle spiral so every vertical band stays balanced. Each crystal is a crisp 6-sided bipyramid shaded
+     * face by face with bright tips and surrounded by soft multi-layered bloom glow.
      */
     private void crystals(double x, double cy, double z, float w, float h, float s, float time, float a, float hurt) {
         int n = crystals.getInt();
         float cs = crystalSize.getFloat() / 100f;
-        float r = (w * 0.5f + 0.62f) * s;
-        float len = 0.34f * s * cs;
-        float wid = 0.085f * s * cs;
-        int base = tint(solid(), hurt);
+        float baseR = (w * 0.5f + 0.56f) * s;
+        float len = 0.29f * s * cs;
+        float wid = 0.082f * s * cs;
+        double feetY = cy - h * 0.44 * s;
+        double spanY = h * 0.88 * s;
+        boolean useGradient = friendTint == 0 && !solidColour.is("Custom");
         double camX = WorldFx.cameraX();
         double camY = WorldFx.cameraY();
         double camZ = WorldFx.cameraZ();
+        double golden = 2.399963229728653;
+
         WorldFx.opaque(true);
         for (int i = 0; i < n; i++) {
-            double ang = time * 0.55 + i * Math.PI * 2 / n;
-            double bob = Math.sin(time * 1.6 + i * 1.3) * 0.08 * s;
+            float t = (i + 0.5f) / n;
+            double profile = 0.82 + 0.28 * Math.sin(t * Math.PI);
+            double r = baseR * (profile + 0.07 * Math.sin(time * 1.4 + i * 2.1));
+            double ang = time * (0.52 + (i & 1) * 0.14) + i * golden;
+            double bob = Math.sin(time * 1.8 + i * 1.37) * 0.06 * s;
             double px = x + Math.cos(ang) * r;
-            double py = cy + h * 0.08 * s + bob;
+            double py = feetY + t * spanY + bob;
             double pz = z + Math.sin(ang) * r;
-            // axis: towards the chest, a little downward
+            // point inward toward the nearest point on the body spine
+            double targetY = feetY + (0.12 + 0.78 * t) * spanY;
             double axx = x - px;
-            double axy = (cy + h * 0.05 * s) - py;
+            double axy = targetY - py;
             double axz = z - pz;
             double al = Math.sqrt(axx * axx + axy * axy + axz * axz) + 1e-9;
             axx /= al;
             axy /= al;
             axz /= al;
-            // two side axes around it
+            // two side axes perpendicular to the crystal axis
             double ux = -axz;
             double uy = 0;
             double uz = axx;
@@ -449,34 +457,50 @@ public final class TargetEsp extends VisualModule {
             double vx = axy * uz - axz * uy;
             double vy = axz * ux - axx * uz;
             double vz = axx * uy - axy * ux;
-            double tipX = px + axx * len * 0.62;
-            double tipY = py + axy * len * 0.62;
-            double tipZ = pz + axz * len * 0.62;
-            double backX = px - axx * len * 0.38;
-            double backY = py - axy * len * 0.38;
-            double backZ = pz - axz * len * 0.38;
-            double spin = time * 0.9 + i;
+            double scaleI = 0.82 + 0.34 * hash(i * 197 + 13);
+            double lCur = len * scaleI;
+            double wCur = wid * scaleI;
+            double tipX = px + axx * lCur * 0.64;
+            double tipY = py + axy * lCur * 0.64;
+            double tipZ = pz + axz * lCur * 0.64;
+            double backX = px - axx * lCur * 0.42;
+            double backY = py - axy * lCur * 0.42;
+            double backZ = pz - axz * lCur * 0.42;
+            double spin = time * (1.1 + 0.35 * (i % 3)) + i * 0.9;
+            int col = tint(useGradient ? gradient(t + time * 0.08f) : solid(), hurt);
             for (int f = 0; f < 6; f++) {
                 double f0 = spin + f * Math.PI / 3;
                 double f1 = f0 + Math.PI / 3;
-                double e0x = px + (ux * Math.cos(f0) + vx * Math.sin(f0)) * wid;
-                double e0y = py + (uy * Math.cos(f0) + vy * Math.sin(f0)) * wid;
-                double e0z = pz + (uz * Math.cos(f0) + vz * Math.sin(f0)) * wid;
-                double e1x = px + (ux * Math.cos(f1) + vx * Math.sin(f1)) * wid;
-                double e1y = py + (uy * Math.cos(f1) + vy * Math.sin(f1)) * wid;
-                double e1z = pz + (uz * Math.cos(f1) + vz * Math.sin(f1)) * wid;
-                facet(base, a, e0x, e0y, e0z, e1x, e1y, e1z, tipX, tipY, tipZ, px, py, pz, camX, camY, camZ);
-                facet(base, a, e1x, e1y, e1z, e0x, e0y, e0z, backX, backY, backZ, px, py, pz, camX, camY, camZ);
+                double e0x = px + (ux * Math.cos(f0) + vx * Math.sin(f0)) * wCur;
+                double e0y = py + (uy * Math.cos(f0) + vy * Math.sin(f0)) * wCur;
+                double e0z = pz + (uz * Math.cos(f0) + vz * Math.sin(f0)) * wCur;
+                double e1x = px + (ux * Math.cos(f1) + vx * Math.sin(f1)) * wCur;
+                double e1y = py + (uy * Math.cos(f1) + vy * Math.sin(f1)) * wCur;
+                double e1z = pz + (uz * Math.cos(f1) + vz * Math.sin(f1)) * wCur;
+                facet(col, a, e0x, e0y, e0z, e1x, e1y, e1z, tipX, tipY, tipZ, px, py, pz, camX, camY, camZ);
+                facet(col, a, e1x, e1y, e1z, e0x, e0y, e0z, backX, backY, backZ, px, py, pz, camX, camY, camZ);
             }
         }
         WorldFx.opaque(false);
-        // the crystals' inner light, in the bloom only
+
+        // strong layered bloom glow around every crystal (no textures)
         WorldFx.glowOnly(true);
         for (int i = 0; i < n; i++) {
-            double ang = time * 0.55 + i * Math.PI * 2 / n;
-            WorldFx.billboard(true, WorldFx.GLOW, x + Math.cos(ang) * r,
-                    cy + h * 0.08 * s + Math.sin(time * 1.6 + i * 1.3) * 0.08 * s, z + Math.sin(ang) * r,
-                    0.5f * s * cs, 0f, alpha(base, a * 0.5f));
+            float t = (i + 0.5f) / n;
+            double profile = 0.82 + 0.28 * Math.sin(t * Math.PI);
+            double r = baseR * (profile + 0.07 * Math.sin(time * 1.4 + i * 2.1));
+            double ang = time * (0.52 + (i & 1) * 0.14) + i * golden;
+            double bob = Math.sin(time * 1.8 + i * 1.37) * 0.06 * s;
+            double px = x + Math.cos(ang) * r;
+            double py = feetY + t * spanY + bob;
+            double pz = z + Math.sin(ang) * r;
+            double scaleI = 0.82 + 0.34 * hash(i * 197 + 13);
+            float pulse = 0.88f + 0.18f * (float) Math.sin(time * 3.2 + i * 1.7);
+            int col = tint(useGradient ? gradient(t + time * 0.08f) : solid(), hurt);
+            WorldFx.billboard(true, WorldFx.GLOW, px, py, pz, (float) (0.76 * s * cs * scaleI * pulse), 0f,
+                    alpha(col, a * 0.52f));
+            WorldFx.billboard(true, WorldFx.LENS, px, py, pz, (float) (0.34 * s * cs * scaleI * pulse), 0f,
+                    alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.32f), a * 0.46f));
         }
         WorldFx.glowOnly(false);
     }
@@ -509,9 +533,9 @@ public final class TargetEsp extends VisualModule {
         double vx = (ax + bx + tx) / 3 - camX;
         double vy = (ay + by + ty) / 3 - camY;
         double vz = (az + bz + tz) / 3 - camZ;
-        int lit = alpha(Tubes.light(base, fx, fy, fz, vx, vy, vz, true), a);
-        // the tip is a touch brighter: light gathers there like in real crystal
-        int tip = alpha(ColorUtil.lerp(lit, 0xFFFFFFFF, 0.25f), a);
+        int lit = alpha(ColorUtil.lerp(Tubes.light(base, fx, fy, fz, vx, vy, vz, true), base, 0.25f), a);
+        // glowing bright tip with no texture seams
+        int tip = alpha(ColorUtil.lerp(lit, 0xFFFFFFFF, 0.44f), a);
         WorldFx.triangle(false, WorldFx.SOLID, ax, ay, az, lit, 0f, 0f, bx, by, bz, lit, 1f, 0f, tx, ty, tz, tip,
                 0.5f, 1f);
     }
@@ -652,6 +676,39 @@ public final class TargetEsp extends VisualModule {
         }
         for (int i = 0; i < n; i++) {
             int col = tint(gradient(i / (float) n), hurt);
+            if (spirits) {
+                // Big, thick, glowing souls: plump luminous orbs with a rich trailing wake of soft shrinking spheres
+                // instead of thin flat strips.
+                int trailOrbs = Math.max(0, Math.round(trail.getFloat() / 100f * 10f));
+                float step = 0.036f;
+                for (int k = trailOrbs; k >= 1; k--) {
+                    float q = 1f - k / (float) (trailOrbs + 1);
+                    orbit(i, n, time - k * step, w, h, o);
+                    double ox = x + o[0] * s;
+                    double oy = cy + o[1] * s;
+                    double oz = z + o[2] * s;
+                    float rad = (0.14f + 0.34f * (float) Math.pow(q, 0.72)) * s;
+                    float oa = a * (float) Math.pow(q, 1.35);
+                    int orbCol = ColorUtil.lerp(col, 0xFFFFFFFF, 0.25f * q * q);
+                    WorldFx.billboard(true, WorldFx.GLOW, ox, oy, oz, rad * 1.95f, 0f, alpha(col, oa * 0.34f));
+                    WorldFx.billboard(true, WorldFx.LENS, ox, oy, oz, rad, 0f, alpha(orbCol, oa * 0.78f));
+                }
+                orbit(i, n, time, w, h, o);
+                double gx = x + o[0] * s;
+                double gy = cy + o[1] * s;
+                double gz = z + o[2] * s;
+                float breath = 0.90f + 0.14f * (float) Math.sin(time * 4.6f + i * 2.1f);
+                // wide outer bloom halo
+                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 1.15f * s * breath, 0f, alpha(col, a * 0.38f));
+                // thick saturated luminous soul body
+                WorldFx.billboard(true, WorldFx.LENS, gx, gy, gz, 0.52f * s * breath, 0f, alpha(col, a * 0.96f));
+                // bright inner core and glossy white-hot heart
+                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.30f * s * breath, 0f,
+                        alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.72f), a));
+                WorldFx.billboard(true, WorldFx.DISC, gx, gy, gz, 0.14f * s * breath, 0f,
+                        alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.90f), a * 0.92f));
+                continue;
+            }
             // the trail is the same path a moment earlier: always smooth, nothing to store
             if (samples > 2) {
                 for (int k = 0; k < samples; k++) {
@@ -661,41 +718,27 @@ public final class TargetEsp extends VisualModule {
                     pts[k * 3 + 1] = cy + o[1] * s;
                     pts[k * 3 + 2] = z + o[2] * s;
                 }
-                float tw = (spirits ? 0.15f : 0.2f) * s;
-                if (spirits) {
-                    WorldFx.ribbon(true, WorldFx.TRAIL, pts, samples, tw, k -> alpha(col, a * 0.85f * k));
-                } else {
-                    WorldFx.ribbon(true, WorldFx.STRIP, pts, samples, tw, k -> alpha(col, a * 0.5f * k * k));
-                    WorldFx.ribbon(true, WorldFx.BEAM, pts, samples, tw * 0.25f, k -> alpha(ColorUtil.lerp(col,
-                            0xFFFFFFFF, 0.4f), a * 0.4f * k * k * k));
-                }
+                float tw = 0.2f * s;
+                WorldFx.ribbon(true, WorldFx.STRIP, pts, samples, tw, k -> alpha(col, a * 0.5f * k * k));
+                WorldFx.ribbon(true, WorldFx.BEAM, pts, samples, tw * 0.25f, k -> alpha(ColorUtil.lerp(col,
+                        0xFFFFFFFF, 0.4f), a * 0.4f * k * k * k));
             }
             orbit(i, n, time, w, h, o);
             double gx = x + o[0] * s;
             double gy = cy + o[1] * s;
             double gz = z + o[2] * s;
-            if (spirits) {
-                // a soul: a white-hot core in a coloured flame of light, breathing softly; the tail tapers
-                // like a comet so it reads as something alive rather than a ball
-                float breath = 0.85f + 0.15f * (float) Math.sin(time * 5.3f + i * 2.1f);
-                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.62f * s * breath, 0f, alpha(col, a * 0.32f));
-                WorldFx.billboard(true, WorldFx.LENS, gx, gy, gz, 0.2f * s * breath, 0f, alpha(col, a));
-                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.07f * s, 0f,
-                        alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.8f), a));
-            } else {
-                // not a literal ghost: a small player-like silhouette (a rounded body with a head) so it reads
-                // as an ESP marker of a real client, with a soft glow behind it
-                float bodyR = 0.07f * s;
-                WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.6f * s, 0f, alpha(col, a * 0.3f));
-                WorldFx.param(1f, i * 1.7f, 1f);
-                // head
-                WorldFx.billboard(false, WorldFx.BUBBLE, gx, gy + 0.13f * s, gz, bodyR * 1.1f, 0f,
-                        alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.35f), a));
-                // body: a short vertical capsule
-                WorldFx.capsule(false, WorldFx.BUBBLE_3D, gx, gy - 0.18f * s, gz, gx, gy + 0.05f * s, gz,
-                        bodyR * 0.7f, bodyR, 6, 2, NEUTRAL_LIGHT, col);
-                WorldFx.resetParam();
-            }
+            // not a literal ghost: a small player-like silhouette (a rounded body with a head) so it reads
+            // as an ESP marker of a real client, with a soft glow behind it
+            float bodyR = 0.07f * s;
+            WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.6f * s, 0f, alpha(col, a * 0.3f));
+            WorldFx.param(1f, i * 1.7f, 1f);
+            // head
+            WorldFx.billboard(false, WorldFx.BUBBLE, gx, gy + 0.13f * s, gz, bodyR * 1.1f, 0f,
+                    alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.35f), a));
+            // body: a short vertical capsule
+            WorldFx.capsule(false, WorldFx.BUBBLE_3D, gx, gy - 0.18f * s, gz, gx, gy + 0.05f * s, gz,
+                    bodyR * 0.7f, bodyR, 6, 2, NEUTRAL_LIGHT, col);
+            WorldFx.resetParam();
         }
     }
 
