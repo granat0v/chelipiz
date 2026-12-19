@@ -236,6 +236,19 @@ sleep 20
 focus_window
 shot hud_ingame
 
+if [ -n "${AQUA_MODULES_JSON:-}" ]; then
+    focus_window
+    xdotool keydown w 2>/dev/null || true
+    for i in 1 2 3 4; do
+        xdotool mousemove_relative -- 120 10 2>/dev/null || true
+        sleep 0.4
+    done
+    shot hud_motion
+    xdotool keyup w 2>/dev/null || true
+    sleep 4
+    shot hud_settled
+fi
+
 focus_window
 xdotool key --clearmodifiers t 2>/dev/null || true
 sleep 4
