@@ -133,10 +133,11 @@ public final class Drops extends VisualModule {
         float amount = density.getFloat() / 100f;
         for (int idx = 0, sz = drops.size(); idx < sz; idx++) {
             ItemEntity e = drops.get(idx);
+            int tier = tiers.getInt(idx);
             double x = ix(e, tickDelta);
             double y = iy(e, tickDelta);
             double z = iz(e, tickDelta);
-            int c = COLOURS[tiers.getInt(idx)];
+            int c = COLOURS[tier];
             int light = ColorUtil.lerp(c, 0xFFFFFFFF, 0.45f);
             float seed = (e.getId() * 0.618034f) % 1f;
             double dist = WorldFx.distance(x, y, z);
@@ -145,16 +146,16 @@ public final class Drops extends VisualModule {
             float far = extras.has("Beam far away") ? 1f - near : 0f;
             WorldFx.param(1f, seed, 1f);
             if (far > 0.01f || mode.is("Beacon") && near > 0.01f) {
-                float h = pillar.getFloat() * (0.7f + 0.15f * d.tier);
+                float h = pillar.getFloat() * (0.7f + 0.15f * tier);
                 float k = mode.is("Beacon") ? Math.max(near, far) : far;
-                float wide = mode.is("Beacon") ? 0.34f + 0.06f * d.tier : 0.3f;
+                float wide = mode.is("Beacon") ? 0.34f + 0.06f * tier : 0.3f;
                 WorldFx.glow(0.6f);
                 // grows wider with distance so it stays a few pixels across
                 float grow = (float) Math.max(1.0, dist / 24.0);
                 WorldFx.streak(true, WorldFx.PILLAR, x, y - 0.05, z, x, y + h * grow, z, wide * grow,
                         alpha(c, 0.6f * a * k), alpha(c, 0.6f * a * k));
                 if (mode.is("Beacon") && near > 0.01f) {
-                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.25, z, 1.1f + 0.15f * d.tier, 0f,
+                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.25, z, 1.1f + 0.15f * tier, 0f,
                             alpha(c, 0.45f * a * near));
                     WorldFx.ground(true, WorldFx.LIGHT_POOL, x, y + 0.015, z, 1.6f, t * 0.2f,
                             alpha(c, 0.3f * a * near));
@@ -170,7 +171,7 @@ public final class Drops extends VisualModule {
             switch (mode.get()) {
                 case "Aura" -> {
                     float breathe = 0.9f + 0.1f * (float) Math.sin(t * 2.2f + seed * 6f);
-                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.3, z, (1.4f + 0.3f * d.tier) * breathe, 0f,
+                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.3, z, (1.4f + 0.3f * tier) * breathe, 0f,
                             alpha(c, 0.42f * a * near));
                     WorldFx.billboard(true, WorldFx.MOTE, x, y + 0.32, z, 0.55f, t * 0.4f + seed * 6f,
                             alpha(light, 0.8f * a * near));
@@ -179,9 +180,9 @@ public final class Drops extends VisualModule {
                     }
                 }
                 case "Orbit" -> {
-                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.3, z, 1.1f + 0.2f * d.tier, 0f,
+                    WorldFx.billboard(true, WorldFx.LENS, x, y + 0.3, z, 1.1f + 0.2f * tier, 0f,
                             alpha(c, 0.4f * a * near));
-                    int orbs = d.tier + 1;
+                    int orbs = tier + 1;
                     for (int k = 0; k < orbs; k++) {
                         orbit(x, y + 0.3, z, k, orbs, seed, t, c, light, a * near);
                     }
