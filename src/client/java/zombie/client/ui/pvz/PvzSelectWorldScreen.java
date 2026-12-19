@@ -41,7 +41,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
     private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT);
 
     private final Screen parent;
-    private final PvzZombieRenderer zombie = new PvzZombieRenderer();
+    private final PvzZombieRenderer mascot = new PvzZombieRenderer();
     private final List<LevelSummary> allWorlds = new ArrayList<>();
     private final List<LevelSummary> filtered = new ArrayList<>();
     private final StringBuilder search = new StringBuilder();
@@ -186,7 +186,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         contentHeight = Math.max(0f, filtered.size() * (rowH + rowGap) - rowGap);
         float maxScroll = Math.max(0f, contentHeight - listH);
         scroll.target(Math.max(0f, Math.min(maxScroll, scroll.target())));
-        float sc = scroll.step(dt);
+        float sc = scroll.update(dt);
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (loading) {
@@ -240,7 +240,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
             float zX = panelX + panelW + rightSpace * 0.52f;
             float zY = screenH * 0.82f;
             float zScale = Math.max(0.75f, Math.min(1.22f, screenH / 470f));
-            zombie.render(c, zX, zY, zScale, mx, my, dt);
+            mascot.render(c, zX, zY, zScale, mx, my, dt);
         }
 
         if (confirmDelete && sel != null) {
@@ -413,7 +413,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         }
 
         if (PvzTheme.inside(mx, my, listX, listY, listW, listH)) {
-            float ry = listY - scroll.value();
+            float ry = listY - scroll.get();
             float rowH = 54f, rowGap = 7f;
             for (int i = 0; i < filtered.size(); i++) {
                 if (PvzTheme.inside(mx, my, listX, ry, listW - 10f, rowH)) {
@@ -459,7 +459,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
             return true;
         }
 
-        if (zombie.onClick(mx, my)) {
+        if (mascot.onClick(mx, my)) {
             return true;
         }
         return super.mouseClicked(click, doubled);

@@ -33,7 +33,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
     private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("dd.MM HH:mm", Locale.ROOT);
 
     private final Screen parent;
-    private final PvzZombieRenderer zombie = new PvzZombieRenderer();
+    private final PvzZombieRenderer mascot = new PvzZombieRenderer();
     private final StringBuilder nameInput = new StringBuilder();
     private final StringBuilder searchInput = new StringBuilder();
     private int focusField = 1; // 0 = none, 1 = add nickname, 2 = search
@@ -154,7 +154,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         contentHeight = Math.max(0f, shown.size() * (rowH + rowGap) - rowGap);
         float maxScroll = Math.max(0f, contentHeight - listH);
         scrollAnim.target(Math.max(0f, Math.min(maxScroll, scrollAnim.target())));
-        float sc = scrollAnim.step(dt);
+        float sc = scrollAnim.update(dt);
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (shown.isEmpty()) {
@@ -192,7 +192,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         float zY = screenH * 0.82f;
         float zScale = Math.max(0.76f, Math.min(1.26f, screenH / 465f));
         if (screenW - (panelX + panelW) > 180f) {
-            zombie.render(c, zX, zY, zScale, mx, my, dt);
+            mascot.render(c, zX, zY, zScale, mx, my, dt);
         }
     }
 
@@ -247,7 +247,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         boolean added = AccountManager.INSTANCE.add(name);
         if (loginNow) {
             AccountManager.INSTANCE.login(name);
-            zombie.celebrateAccountSwitch();
+            mascot.celebrateAccountSwitch();
             setStatus("Вход выполнен: " + name, PvzTheme.LIME_GLOW);
             nameInput.setLength(0);
         } else if (added) {
@@ -308,14 +308,14 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         // launcher original account row
         if (PvzTheme.inside(mx, my, ix, y, iw, 44f)) {
             AccountManager.INSTANCE.restoreOriginal();
-            zombie.celebrateAccountSwitch();
+            mascot.celebrateAccountSwitch();
             setStatus("Возвращён аккаунт лаунчера", PvzTheme.GOLD);
             return true;
         }
 
         // offline list
         if (PvzTheme.inside(mx, my, listX, listY, listW, listH)) {
-            float ry = listY - scrollAnim.value();
+            float ry = listY - scrollAnim.get();
             float rowH = 44f, rowGap = 7f;
             for (AccountManager.Account a : shown) {
                 float rw = listW - 10f;
@@ -326,7 +326,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
                         setStatus("Удалён: " + a.name(), PvzTheme.DANGER);
                     } else {
                         AccountManager.INSTANCE.login(a.name());
-                        zombie.celebrateAccountSwitch();
+                        mascot.celebrateAccountSwitch();
                         setStatus("Активен: " + a.name(), PvzTheme.LIME_GLOW);
                     }
                     return true;
@@ -342,7 +342,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
             return true;
         }
 
-        if (zombie.onClick(mx, my)) {
+        if (mascot.onClick(mx, my)) {
             return true;
         }
         return super.mouseClicked(click, doubled);

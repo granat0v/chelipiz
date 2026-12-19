@@ -74,31 +74,31 @@ public final class PvzGameMenuScreen extends Screen implements UiLayer {
 
         hover[0].target(PvzTheme.inside(mx, my, ix, y, iw, 40f) ? 1f : 0f);
         PvzTheme.drawTombstoneButton(c, ix, y, iw, 40f, "Вернуться в игру", null, Icons.PLAY,
-                hover[0].step(dt), 0f, true, true, null);
+                hover[0].update(dt), 0f, true, true, null);
         y += 49f;
 
         float hw = (iw - 8f) * 0.5f;
         hover[1].target(PvzTheme.inside(mx, my, ix, y, hw, 32f) ? 1f : 0f);
-        PvzTheme.drawWoodButton(c, ix, y, hw, 32f, "Достижения", Icons.TROPHY, hover[1].step(dt), 0f, true, 3);
+        PvzTheme.drawWoodButton(c, ix, y, hw, 32f, "Достижения", Icons.TROPHY, hover[1].update(dt), 0f, true, 3);
         hover[2].target(PvzTheme.inside(mx, my, ix + hw + 8f, y, hw, 32f) ? 1f : 0f);
-        PvzTheme.drawWoodButton(c, ix + hw + 8f, y, hw, 32f, "Статистика", Icons.GAUGE, hover[2].step(dt), 0f, true, 3);
+        PvzTheme.drawWoodButton(c, ix + hw + 8f, y, hw, 32f, "Статистика", Icons.GAUGE, hover[2].update(dt), 0f, true, 3);
         y += 40f;
 
         hover[3].target(PvzTheme.inside(mx, my, ix, y, iw, 34f) ? 1f : 0f);
-        PvzTheme.drawWoodButton(c, ix, y, iw, 34f, "Настройки", Icons.SETTINGS, hover[3].step(dt), 0f, true, 0);
+        PvzTheme.drawWoodButton(c, ix, y, iw, 34f, "Настройки", Icons.SETTINGS, hover[3].update(dt), 0f, true, 0);
         y += 42f;
 
         if (sp) {
             boolean lan = this.client.isIntegratedServerRunning() && this.client.getServer() != null
                     && !this.client.getServer().isRemote();
             hover[4].target(PvzTheme.inside(mx, my, ix, y, iw, 32f) ? 1f : 0f);
-            PvzTheme.drawWoodButton(c, ix, y, iw, 32f, "Открыть для сети", Icons.GLOBE, hover[4].step(dt), 0f, lan, 3);
+            PvzTheme.drawWoodButton(c, ix, y, iw, 32f, "Открыть для сети", Icons.GLOBE, hover[4].update(dt), 0f, lan, 3);
             y += 40f;
         }
 
         hover[5].target(PvzTheme.inside(mx, my, ix, y, iw, 36f) ? 1f : 0f);
         PvzTheme.drawWoodButton(c, ix, y, iw, 36f, sp ? "Сохранить и выйти" : "Отключиться", Icons.POWER,
-                hover[5].step(dt), 0f, true, 2);
+                hover[5].update(dt), 0f, true, 2);
 
         c.popTransform();
         c.popAlpha();

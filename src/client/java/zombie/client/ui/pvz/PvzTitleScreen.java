@@ -35,7 +35,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final int BTN_QUIT = 5;
     private static final int BTN_DANCE = 6;
 
-    private final PvzZombieRenderer zombie = new PvzZombieRenderer();
+    private final PvzZombieRenderer mascot = new PvzZombieRenderer();
     private final Anim[] hover = new Anim[7];
     private final Anim[] press = new Anim[7];
     private float age;
@@ -132,7 +132,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float zIn = Easing.outBack(Math.min(1f, Math.max(0f, (age - 0.12f) / 0.65f)));
         c.pushAlpha(Math.min(1f, age / 0.35f));
         c.pushTranslate((1f - zIn) * 65f, 0f);
-        zombie.render(c, zX, zY, zScale, mx, my, dt);
+        mascot.render(c, zX, zY, zScale, mx, my, dt);
 
         // dance toggle button neatly planted below the zombie
         float dW = 148f;
@@ -161,7 +161,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         press[id].target(0f);
         c.pushAlpha(Math.min(1f, Math.max(0f, (age - delay) / 0.25f)));
         c.pushTranslate((1f - enter) * -36f, 0f);
-        PvzTheme.drawTombstoneButton(c, x, y, w, h, label, sub, icon, hover[id].step(dt), press[id].step(dt),
+        PvzTheme.drawTombstoneButton(c, x, y, w, h, label, sub, icon, hover[id].update(dt), press[id].update(dt),
                 true, primary, badge);
         c.popTransform();
         c.popAlpha();
@@ -175,7 +175,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         press[id].target(0f);
         c.pushAlpha(enter);
         c.pushTranslate(0f, (1f - enter) * 14f);
-        PvzTheme.drawWoodButton(c, x, y, w, h, label, icon, hover[id].step(dt), press[id].step(dt), true, style);
+        PvzTheme.drawWoodButton(c, x, y, w, h, label, icon, hover[id].update(dt), press[id].update(dt), true, style);
         c.popTransform();
         c.popAlpha();
     }
@@ -237,10 +237,10 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float dY = Math.min(screenH - 46f, zY + 18f);
         if (PvzTheme.inside(mx, my, dX, dY, dW, dH)) {
             press[BTN_DANCE].snap(1f);
-            zombie.nextDance();
+            mascot.nextDance();
             return true;
         }
-        if (zombie.onClick(mx, my)) {
+        if (mascot.onClick(mx, my)) {
             return true;
         }
         return super.mouseClicked(click, doubled);
@@ -249,7 +249,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     @Override
     public boolean keyPressed(KeyInput input) {
         if (input.key() == GLFW.GLFW_KEY_SPACE && this.client != null) {
-            zombie.nextDance();
+            mascot.nextDance();
             return true;
         }
         return super.keyPressed(input);
