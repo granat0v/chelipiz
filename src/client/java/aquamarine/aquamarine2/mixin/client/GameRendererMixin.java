@@ -25,6 +25,10 @@ public abstract class GameRendererMixin {
     /** Camera animations (zoom, free-look return) advance once per frame, before the camera update. */
     @Inject(method = "render", at = @At("HEAD"))
     private void aquamarine$cameraFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+        if (MinecraftClient.getInstance().world == null) {
+            aquamarine.aquamarine2.client.render.world.WorldProjection.reset();
+            MotionBlurPass.reset();
+        }
         aquamarine.aquamarine2.client.dev.FxBench.frame();
         CameraController.frame();
     }

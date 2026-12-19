@@ -54,6 +54,12 @@ public final class MotionBlurPass {
     private static int nearest;
     private static boolean broken;
     private static boolean havePrev;
+    private static int warmupFrames;
+    private static net.minecraft.client.world.ClientWorld lastWorld;
+    private static int lastWidth;
+    private static int lastHeight;
+    private static int lastColorId;
+    private static int lastDepthId;
     private static double prevX;
     private static double prevY;
     private static double prevZ;
@@ -62,29 +68,93 @@ public final class MotionBlurPass {
     private MotionBlurPass() {
     }
 
+    /** Clears remembered camera state so the next frame re-seeds cleanly (world change, resize, toggle). */
+    public static void reset() {
+        havePrev = false;
+        warmupFrames = 0;
+        lastWorld = null;
+        lastWidth = 0;
+        lastHeight = 0;
+        lastColorId = 0;
+        lastDepthId = 0;
+        lastNanos = 0L;
+    }
+
+    private static boolean isFinite(Matrix4f m) {
+        return Float.isFinite(m.m00()) && Float.isFinite(m.m01()) && Float.isFinite(m.m02()) && Float.isFinite(m.m03())
+                && Float.isFinite(m.m10()) && Float.isFinite(m.m11()) && Float.isFinite(m.m12()) && Float.isFinite(m.m13())
+                && Float.isFinite(m.m20()) && Float.isFinite(m.m21()) && Float.isFinite(m.m22()) && Float.isFinite(m.m23())
+                && Float.isFinite(m.m30()) && Float.isFinite(m.m31()) && Float.isFinite(m.m32()) && Float.isFinite(m.m33());
+    }
+
+    private static boolean isUsable(Matrix4f m, float minDet) {
+        return isFinite(m) && Math.abs(m.determinant()) > minDet;
+    }
+
     public static void render() {
         MotionBlur module = MotionBlur.active();
         MinecraftClient mc = MinecraftClient.getInstance();
         if (broken || module == null || mc.world == null || !WorldProjection.isReady()) {
-            havePrev = false;
+            reset();
             return;
         }
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)
                 || !(target.getDepthAttachment() instanceof GlTexture depth)) {
+            reset();
             return;
         }
         int width = target.textureWidth;
         int height = target.textureHeight;
-        long now = System.nanoTime();
-        float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, Math.max(1.0e-4f, (now - lastNanos) / 1.0e9f));
-        lastNanos = now;
+        if (width <= 0 || height <= 0) {
+            reset();
+            return;
+        }
+        int colorId = color.getGlId();
+        int depthId = depth.getGlId();
+        if (colorId == 0 || depthId == 0) {
+            reset();
+            return;
+        }
+        if (mc.world != lastWorld || width != lastWidth || height != lastHeight
+                || colorId != lastColorId || depthId != lastDepthId) {
+            havePrev = false;
+            warmupFrames = 2;
+            lastNanos = 0L;
+            lastWorld = mc.world;
+            lastWidth = width;
+            lastHeight = height;
+            lastColorId = colorId;
+            lastDepthId = depthId;
+        }
         Matrix4f view = WorldProjection.view();
         Matrix4f proj = WorldProjection.projection();
         double cx = WorldProjection.cameraX();
         double cy = WorldProjection.cameraY();
         double cz = WorldProjection.cameraZ();
-        if (!havePrev || Math.abs(cx - prevX) + Math.abs(cy - prevY) + Math.abs(cz - prevZ) > 8.0) {
+        if (!Double.isFinite(cx) || !Double.isFinite(cy) || !Double.isFinite(cz)
+                || !isUsable(view, 1.0e-6f) || !isUsable(proj, 1.0e-12f)) {
+            havePrev = false;
+            warmupFrames = 1;
+            lastNanos = 0L;
+            return;
+        }
+        long now = System.nanoTime();
+        float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, Math.max(1.0e-4f, (now - lastNanos) / 1.0e9f));
+        lastNanos = now;
+        if (warmupFrames > 0) {
+            warmupFrames--;
+            PREV_VIEW.set(view);
+            PREV_PROJ.set(proj);
+            prevX = cx;
+            prevY = cy;
+            prevZ = cz;
+            havePrev = true;
+            return;
+        }
+        double moveDist = Math.abs(cx - prevX) + Math.abs(cy - prevY) + Math.abs(cz - prevZ);
+        if (!havePrev || !Double.isFinite(moveDist) || !(moveDist <= 8.0)
+                || !isUsable(PREV_VIEW, 1.0e-6f) || !isUsable(PREV_PROJ, 1.0e-12f)) {
             PREV_VIEW.set(view);
             PREV_PROJ.set(proj);
             prevX = cx;
@@ -94,8 +164,19 @@ public final class MotionBlurPass {
             return;
         }
         // stationary camera: skip the full-screen blit, matrix inversions and shader pass
-        if (Math.abs(cx - prevX) + Math.abs(cy - prevY) + Math.abs(cz - prevZ) < 1.0e-4
-                && PREV_VIEW.equals(view, 1.0e-5f) && PREV_PROJ.equals(proj, 1.0e-5f)) {
+        if (moveDist < 1.0e-4 && PREV_VIEW.equals(view, 1.0e-5f) && PREV_PROJ.equals(proj, 1.0e-5f)) {
+            PREV_VIEW.set(view);
+            PREV_PROJ.set(proj);
+            prevX = cx;
+            prevY = cy;
+            prevZ = cz;
+            return;
+        }
+        proj.invert(INV_PROJ);
+        view.invert(INV_VIEW);
+        // previous view-projection, relative to the current camera position
+        TMP.set(PREV_PROJ).mul(PREV_VIEW);
+        if (!isFinite(INV_PROJ) || !isFinite(INV_VIEW) || !isFinite(TMP)) {
             PREV_VIEW.set(view);
             PREV_PROJ.set(proj);
             prevX = cx;
@@ -111,18 +192,26 @@ public final class MotionBlurPass {
             glDepthMask(false);
             SCENE.ensureSize(width, height);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color.getGlId(), 0);
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            glReadBuffer(GL_COLOR_ATTACHMENT0);
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);
+            if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                havePrev = false;
+                return;
+            }
             SCENE.bindAsOutput();
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color.getGlId(), 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            glReadBuffer(GL_COLOR_ATTACHMENT0);
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glViewport(0, 0, width, height);
             glColorMask(true, true, true, false);
             glBindVertexArray(vertexArray);
             glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, depth.getGlId());
+            glBindTexture(GL_TEXTURE_2D, depthId);
             glBindSampler(1, nearest);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, SCENE.texture());
@@ -131,10 +220,6 @@ public final class MotionBlurPass {
             program.bind();
             program.setInt("uScene", 0);
             program.setInt("uDepth", 1);
-            proj.invert(INV_PROJ);
-            view.invert(INV_VIEW);
-            // previous view-projection, relative to the current camera position
-            TMP.set(PREV_PROJ).mul(PREV_VIEW);
             try (MemoryStack stack = MemoryStack.stackPush()) {
                 FloatBuffer buf = stack.mallocFloat(16);
                 glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(buf));
@@ -152,6 +237,8 @@ public final class MotionBlurPass {
             glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, 0);
             glActiveTexture(GL_TEXTURE0);
+            glBindSampler(0, 0);
+            glBindTexture(GL_TEXTURE_2D, 0);
         } catch (Throwable t) {
             broken = true;
             LOGGER.error("Motion blur is not available on this system", t);
@@ -165,13 +252,30 @@ public final class MotionBlurPass {
         prevX += (cx - prevX) * k;
         prevY += (cy - prevY) * k;
         prevZ += (cz - prevZ) * k;
+        if (!isUsable(PREV_VIEW, 1.0e-6f) || !isUsable(PREV_PROJ, 1.0e-12f)
+                || !Double.isFinite(prevX) || !Double.isFinite(prevY) || !Double.isFinite(prevZ)) {
+            PREV_VIEW.set(view);
+            PREV_PROJ.set(proj);
+            prevX = cx;
+            prevY = cy;
+            prevZ = cz;
+        }
     }
 
     /** Rigid view blend via quaternion slerp so rapid/180-degree turns never distort or invert. */
     private static void lerpView(Matrix4f a, Matrix4f b, float k) {
-        a.getUnnormalizedRotation(Q_PREV).normalize();
-        b.getUnnormalizedRotation(Q_CURR).normalize();
-        Q_PREV.slerp(Q_CURR, k);
+        a.getUnnormalizedRotation(Q_PREV);
+        b.getUnnormalizedRotation(Q_CURR);
+        if (!Q_PREV.isFinite() || !Q_CURR.isFinite()
+                || Q_PREV.lengthSquared() < 1.0e-8f || Q_CURR.lengthSquared() < 1.0e-8f) {
+            a.set(b);
+            return;
+        }
+        Q_PREV.normalize().slerp(Q_CURR.normalize(), k);
+        if (!Q_PREV.isFinite() || Q_PREV.lengthSquared() < 1.0e-8f) {
+            a.set(b);
+            return;
+        }
         float tx = a.m30() + (b.m30() - a.m30()) * k;
         float ty = a.m31() + (b.m31() - a.m31()) * k;
         float tz = a.m32() + (b.m32() - a.m32()) * k;

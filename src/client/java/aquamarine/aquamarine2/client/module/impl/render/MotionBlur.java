@@ -28,6 +28,16 @@ public final class MotionBlur extends Module {
         instance = this;
     }
 
+    @Override
+    protected void onEnable() {
+        aquamarine.aquamarine2.client.render.fx.MotionBlurPass.reset();
+    }
+
+    @Override
+    protected void onDisable() {
+        aquamarine.aquamarine2.client.render.fx.MotionBlurPass.reset();
+    }
+
     public static MotionBlur active() {
         MotionBlur self = instance;
         return self != null && self.isEnabled() ? self : null;

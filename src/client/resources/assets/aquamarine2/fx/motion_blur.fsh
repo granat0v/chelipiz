@@ -22,9 +22,18 @@ uniform int uSamples;
 uniform float uAspect;
 
 void main() {
+    vec3 here = texture(uScene, vUv).rgb;
     float d = texture(uDepth, vUv).r;
+    if (!(d >= 0.0 && d <= 1.0)) {
+        fragColor = vec4(here, 1.0);
+        return;
+    }
     bool sky = d >= 0.99999;
     vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, (sky ? 0.9999 : d) * 2.0 - 1.0, 1.0);
+    if (!(abs(v.w) > 1.0e-6)) {
+        fragColor = vec4(here, 1.0);
+        return;
+    }
     v /= v.w;
     vec3 rel = (uInvView * vec4(v.xyz, sky ? 0.0 : 1.0)).xyz;
     vec4 prev;
@@ -34,16 +43,25 @@ void main() {
         // relative to the previous camera
         prev = uPrevViewProj * vec4(rel + uCamDelta, 1.0);
     }
-    vec3 here = texture(uScene, vUv).rgb;
-    if (prev.w <= 1.0e-4) {
+    // negated comparisons also reject NaN in GLSL 3.30
+    if (!(prev.w > 1.0e-4)) {
         fragColor = vec4(here, 1.0);
         return;
     }
     vec2 prevUv = prev.xy / prev.w * 0.5 + 0.5;
+    if (!(abs(prevUv.x) < 1.0e4 && abs(prevUv.y) < 1.0e4)) {
+        fragColor = vec4(here, 1.0);
+        return;
+    }
     vec2 vel = (vUv - prevUv) * uScale;
+    float aspect = max(uAspect, 1.0e-4);
     // clamp the length (in aspect-correct units)
-    float len = length(vec2(vel.x * uAspect, vel.y));
-    float maxLen = uMaxLen * uAspect;
+    float len = length(vec2(vel.x * aspect, vel.y));
+    if (!(len >= 0.0 && len < 1.0e3)) {
+        fragColor = vec4(here, 1.0);
+        return;
+    }
+    float maxLen = uMaxLen * aspect;
     if (len > maxLen) {
         vel *= maxLen / len;
     }
@@ -64,5 +82,5 @@ void main() {
         sum += texture(uScene, clamp(vUv + vel * t, vec2(0.001), vec2(0.999))).rgb * w;
         wsum += w;
     }
-    fragColor = vec4(sum / max(wsum, 1.0e-4), 1.0);
+    fragColor = vec4(wsum > 1.0e-4 ? sum / wsum : here, 1.0);
 }

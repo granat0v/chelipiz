@@ -83,7 +83,6 @@ public final class CameraController {
         }
         if (smoothing) {
             float k = (float) (1f - Math.exp(-dt * bm.f5Ease()));
-            aimYaw = MathHelper.lerp(aimYaw, targetYaw, k);
             // wrap the shortest way so the ease never spins the long way round
             float dy = MathHelper.wrapDegrees(targetYaw - aimYaw);
             aimYaw += dy * k;
