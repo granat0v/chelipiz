@@ -41,30 +41,31 @@ public abstract class MinecraftClientTitleMixin {
     @Unique
     private String zombie$lastTitle = "";
 
-    @Inject(method = "getWindowTitle", at = @At("HEAD"), cancellable = true)
-    private void zombie$windowTitle(CallbackInfoReturnable<String> cir) {
+    @Unique
+    private String zombie$buildTitle() {
         String base = "Zombie Client 1.21.11";
         MinecraftClient self = (MinecraftClient) (Object) this;
         if (self.world != null) {
             if (isInSingleplayer()) {
-                cir.setReturnValue(base + " - Одиночный мир");
-                return;
+                return base + " - Одиночный мир";
             }
             ServerInfo entry = getCurrentServerEntry();
             if (entry != null && entry.address != null && !entry.address.isEmpty()) {
-                cir.setReturnValue(base + " - " + entry.address);
-                return;
+                return base + " - " + entry.address;
             }
-            cir.setReturnValue(base + " - Сетевая игра");
-            return;
+            return base + " - Сетевая игра";
         }
-        cir.setReturnValue(base);
+        return base;
+    }
+
+    @Inject(method = "getWindowTitle", at = @At("HEAD"), cancellable = true)
+    private void zombie$windowTitle(CallbackInfoReturnable<String> cir) {
+        cir.setReturnValue(zombie$buildTitle());
     }
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void zombie$syncWindowTitle(CallbackInfo ci) {
-        MinecraftClient self = (MinecraftClient) (Object) this;
-        String now = self.getWindowTitle();
+        String now = zombie$buildTitle();
         if (!now.equals(zombie$lastTitle)) {
             zombie$lastTitle = now;
             updateWindowTitle();
