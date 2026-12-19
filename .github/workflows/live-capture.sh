@@ -223,6 +223,8 @@ if [ -n "$WID" ]; then
     wmctrl -i -r "$WID" -b add,fullscreen 2>/dev/null || true
     wmctrl -i -r "$WID" -b add,maximized_vert,maximized_horz 2>/dev/null || true
     focus_window
+    sleep 2
+    shot pvz_splash
 fi
 
 for i in $(seq 1 90); do
@@ -275,6 +277,47 @@ sleep 4
 focus_window
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 4
+echo "=== Window title in singleplayer ===" > "$CAP/window_titles.txt"
+wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pause_menu_vanilla
+
+# Quit to main menu to capture all PvZ screens (coords calculated for 1280x720, uiScale=1.25)
+focus_window
+xdotool mousemove --sync 640 469 click 1 2>/dev/null || true
+sleep 8
+echo "=== Window title on main menu ===" >> "$CAP/window_titles.txt"
+wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
+shot pvz_title
+
+# Click the dancing zombie on the right to switch dance
+xdotool mousemove --sync 920 420 click 1 2>/dev/null || true
+sleep 0.6
+shot pvz_title_dance
+
+# Open Singleplayer
+xdotool mousemove --sync 296 207 click 1 2>/dev/null || true
+sleep 3
+shot pvz_worlds
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 2
+
+# Open Multiplayer
+xdotool mousemove --sync 296 282 click 1 2>/dev/null || true
+sleep 3
+shot pvz_servers
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 2
+
+# Open Accounts
+xdotool mousemove --sync 296 351 click 1 2>/dev/null || true
+sleep 3
+shot pvz_accounts
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 2
+
+# Open Options (vanilla subscreen styled in PvZ theme)
+xdotool mousemove --sync 296 420 click 1 2>/dev/null || true
+sleep 3
+shot pvz_options
 
 ls -l "$CAP"/*.png 2>&1 || true
