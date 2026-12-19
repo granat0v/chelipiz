@@ -166,7 +166,7 @@ overrideWidth:1280
 overrideHeight:720
 pauseOnLostFocus:false
 renderDistance:4
-simulationDistance:4
+simulationDistance:5
 entityDistanceScaling:0.5
 particles:0
 graphicsMode:1
@@ -177,7 +177,7 @@ entityShadows:false
 maxFps:30
 enableVsync:false
 gamma:1.0
-fov:70
+fov:0.0
 tutorialStep:none
 joinedFirstServer:true
 EOF
