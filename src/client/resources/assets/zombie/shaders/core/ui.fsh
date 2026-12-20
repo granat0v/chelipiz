@@ -252,9 +252,9 @@ float waveSmin(float a, float b, float k) {
     return min(a, b) - h * h * k * 0.25;
 }
 
-// filled, luminous neon ocean waves hugging all four borders of the viewport (top, bottom, left, right).
-// three overlapping translucent strata with smooth organic crests and soft volumetric outer bloom —
-// no sharp laser lines, no corner seams, deep velvety obsidian center.
+// single, solid filled neon wave hugging all four borders of the viewport (top, bottom, left, right).
+// no extra strata, no bright rim lines, no corner miter seams — pure glowing liquid wave body anchored
+// flush to the screen edges and melting softly into the dark obsidian center.
 vec3 wpNeonWaves(vec2 uv, float aspect, float t, vec3 a, vec3 b, vec3 base) {
     float nx = uv.x / max(aspect, 0.01);
     float ny = uv.y;
@@ -264,56 +264,39 @@ vec3 wpNeonWaves(vec2 uv, float aspect, float t, vec3 a, vec3 b, vec3 base) {
     float pxT = ny;
     float pxB = 1.0 - ny;
 
-    vec3 col = base + vec3(0.005, 0.009, 0.013) * (1.0 - ny);
+    vec3 col = base + vec3(0.003, 0.006, 0.009) * (1.0 - ny);
     vec3 cMint = a;
     vec3 cCyan = mix(b, vec3(0.07, 0.68, 0.88), 0.55);
 
-    // Gentle corner tide pull keeps waves flowing flush right into all four corners
-    float cL = exp(-pxL * 3.4);
-    float cR = exp(-pxR * 3.4);
-    float cT = exp(-pxT * 3.4);
-    float cB = exp(-pxB * 3.4);
-    float corner = (cL + cR) * (cT + cB);
+    // One single organic flowing wave along all four borders
+    float bd = 0.056;
+    float amp = 0.036;
+    float wL = bd + amp * (0.68 * sin(ny * 5.6 - t * 0.60) + 0.32 * sin(ny * 10.4 + t * 0.42 + 1.2));
+    float wR = bd + amp * (0.68 * sin(ny * 6.0 + t * 0.56 + 2.1) + 0.32 * cos(ny * 9.8 - t * 0.39 + 0.6));
+    float wT = bd * 0.82 + amp * 0.84 * (0.68 * sin(nx * ar * 4.5 + t * 0.52 + 2.7)
+                                       + 0.32 * cos(nx * ar * 8.4 - t * 0.36 + 0.5));
+    float wB = bd * 0.86 + amp * 0.88 * (0.68 * sin(nx * ar * 4.8 - t * 0.58 + 0.9)
+                                       + 0.32 * sin(nx * ar * 9.0 + t * 0.40 + 1.8));
 
-    // 3 distinct overlapping filled translucent wave strata tightly hugging all 4 borders
-    for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        float bd  = (0.088 - fi * 0.025) + corner * (0.024 - fi * 0.007);
-        float amp = 0.032 - fi * 0.007;
-        float spd = 0.55 + fi * 0.16;
-        float ph  = fi * 2.35;
+    // Smooth union wraps the single wave continuously around all four corners
+    float sd = waveSmin(waveSmin(pxL - wL, pxR - wR, 0.075), waveSmin(pxT - wT, pxB - wB, 0.075), 0.075);
+    float hueGrad = 0.5 + 0.5 * sin((nx * 2.2 - ny * 1.6) * 2.1 + t * 0.30);
+    vec3 hue = mix(cMint, cCyan, hueGrad);
 
-        float wL = bd + amp * (0.65 * sin(ny * (4.4 + fi * 1.5) - t * spd + ph)
-                             + 0.35 * sin(ny * (8.8 - fi * 0.8) + t * spd * 0.62 + ph * 1.4));
-        float wR = bd + amp * (0.65 * sin(ny * (4.7 + fi * 1.3) + t * spd * 0.92 + ph + 1.8)
-                             + 0.35 * cos(ny * (8.2 + fi * 0.9) - t * spd * 0.58 + ph * 1.1));
-        float wT = bd * 0.72 + amp * 0.74 * (0.65 * sin(nx * ar * (3.6 + fi * 1.1) + t * spd * 0.86 + ph + 2.4)
-                                           + 0.35 * cos(nx * ar * (6.8 - fi * 0.6) - t * spd * 0.54 + ph));
-        float wB = bd * 0.78 + amp * 0.78 * (0.65 * sin(nx * ar * (3.9 + fi * 1.2) - t * spd * 0.96 + ph + 0.9)
-                                           + 0.35 * sin(nx * ar * (7.4 + fi * 0.8) + t * spd * 0.60 + ph * 1.9));
+    // Soft volumetric outer bloom spilling inward into the clean obsidian center (no rim line)
+    float msd = max(sd, 0.0);
+    float bloom = exp(-msd * 10.5) * 0.34 + exp(-msd * 3.8) * 0.095;
+    col += hue * bloom;
 
-        float sd = waveSmin(waveSmin(pxL - wL, pxR - wR, 0.075), waveSmin(pxT - wT, pxB - wB, 0.075), 0.075);
-        float hueGrad = 0.5 + 0.5 * sin((nx * 2.1 - ny * 1.7) * 1.9 + t * 0.28 + fi * 1.7);
-        vec3 hue = mix(cMint, cCyan, hueGrad);
-
-        // Controlled atmospheric bloom radiating inward while keeping the center clean obsidian
-        float msd = max(sd, 0.0);
-        float bloom = exp(-msd * (19.0 - fi * 2.0)) * (0.19 + fi * 0.05)
-                    + exp(-msd * 7.2) * (0.068 - fi * 0.012);
-        col += hue * bloom;
-
-        // Filled translucent liquid wave body extending seamlessly to the viewport border
-        float mask = smoothstep(0.005, -0.004, sd);
-        float inner = clamp(-sd / max(bd * 0.85, 0.01), 0.0, 1.0);
-        float sub = exp(-inner * 4.4);
-        float deep = mix(0.40, 0.94, pow(inner, 0.75));
-        vec3 waveColor = hue * ((0.13 + fi * 0.08) * deep + (0.24 + fi * 0.14) * sub)
-                       + vec3(0.82, 1.0, 0.95) * ((0.095 + fi * 0.055) * exp(-inner * 17.0));
-        col = mix(col, waveColor, mask * (0.74 + fi * 0.10));
-    }
+    // Single filled wave body attached directly to the viewport borders
+    float mask = smoothstep(0.006, -0.006, sd);
+    float depth = clamp(-sd / 0.068, 0.0, 1.0);
+    float fillLum = mix(0.62, 0.98, pow(depth, 0.65));
+    vec3 waveCol = hue * (fillLum * 0.84);
+    col = mix(col, waveCol, mask * 0.92);
 
     // Gentle highlight compression keeps neon rich and velvety (never clipping white)
-    col = col / (1.0 + col * 0.20);
+    col = col / (1.0 + col * 0.24);
     return col;
 }
 
