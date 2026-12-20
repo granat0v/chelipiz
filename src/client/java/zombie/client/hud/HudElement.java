@@ -213,6 +213,11 @@ public abstract class HudElement {
 
     float targetX(float screenW) {
         float f = fixedPosition() ? defaultX : fx;
+        boolean flushTopCorner = HudChrome.hugTopEdge() && defaultY <= 0.005f && fy <= 0.005f
+                && (f <= 0.005f || f >= 0.995f);
+        if (flushTopCorner) {
+            return f <= 0.005f ? 0f : Math.max(0f, screenW - boxW());
+        }
         return MARGIN + f * Math.max(0f, screenW - MARGIN * 2f - boxW());
     }
 

@@ -61,11 +61,11 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     }
 
     private static final String WORDMARK = "Zombie";
-    private static final float LOGO_SIZE = 16f;
-    private static final float WORDMARK_SIZE = 9.5f;
-    private static final float LOGO_GAP = 6f;
-    private static final float IDLE_H = 26f;
-    private static final float ROW_H = 21f;
+    private static final float LOGO_SIZE = 11.5f;
+    private static final float WORDMARK_SIZE = 8.4f;
+    private static final float LOGO_GAP = 4.5f;
+    private static final float IDLE_H = 22f;
+    private static final float ROW_H = 19f;
     private static final float SIDE_PAD = 13f;
     private static final float ROW_PAD = 11f;
     private static final float DIVIDER = 7f;
@@ -825,7 +825,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
                 HudChrome.plate(c, shelf, true);
                 c.popAlpha();
             }
-            HudChrome.plate(c, hub, true);
+            HudChrome.notchPlate(c, hub);
             if (kind != Kind.IDLE && !HudChrome.accentNone()) {
                 float beamW = Math.min(pillW - 24f, Math.max(20f, pillW * 0.34f));
                 Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.1f, beamW, 1.0f, 0.5f);

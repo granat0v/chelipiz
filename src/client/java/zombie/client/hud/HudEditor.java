@@ -203,21 +203,32 @@ public final class HudEditor {
             }
             if (hv > 0.01f) {
                 c.pushAlpha(hv);
-                // marching dashes: one dash and gap fit the outline a whole number of times
-                float perimeter = 2f * (w + h);
-                float dash = perimeter / Math.max(4f, Math.round(perimeter / 9f));
-                c.dashed(box, 1.6f, dash, time * 14f, Theme.accent);
+                // Clean Figma-like selection frame (no noisy marching ants)
+                c.stroke(Shape.rect(x, y, w, h, HudChrome.radius() + 2f), 0.9f,
+                        Colors.alpha(Theme.DARK ? 0xFFFFFFFF : Theme.accent, 0.48f));
                 float hs = HANDLE + (e == resizing ? 2f : 0f);
                 float hx = x + w - hs - 3f;
                 float hy = y + h - hs - 3f;
                 boolean overH = overHandle(e, mx, my) || e == resizing;
-                c.triangle(hx, hy, hs, hs, 2f, overH ? Theme.accent : Colors.lerp(Theme.TEXT_DIM, Theme.accent, 0.4f));
+                c.triangle(hx, hy, hs, hs, 2f,
+                        overH ? Theme.accent : Colors.alpha(Theme.DARK ? 0xFFFFFFFF : Theme.TEXT_DIM, 0.55f));
                 drawLabel(c, e, hv);
                 c.popAlpha();
             }
         }
 
         panel.render(c, screenW, screenH, mx, my, dt);
+        // Subtle floating hint pill in standalone editor mode
+        if (!chat && !panel.isOpen() && dragging == null && resizing == null) {
+            String hint = "ПКМ — настройки   ·   Колесо — масштаб   ·   Shift — без сетки";
+            float hw = Fonts.TEXT.width(hint, 6.8f) + 20f;
+            float hh = 17f;
+            float hx = (screenW - hw) * 0.5f;
+            float hy = screenH - hh - 10f;
+            HudChrome.plate(c, Shape.rect(hx, hy, hw, hh, hh * 0.5f), true);
+            c.textCentered(Fonts.TEXT, hint, screenW * 0.5f, hy + hh * 0.5f + 0.1f, 6.8f,
+                    Colors.alpha(Theme.TEXT, 0.78f));
+        }
         c.popAlpha();
     }
 
@@ -231,15 +242,15 @@ public final class HudEditor {
     }
 
     private void drawPill(Canvas c, String text, int icon, float cx, float y, float a) {
-        float tw = Fonts.TEXT_BOLD.width(text, 8.5f);
-        float w = tw + 28f;
-        float h = 18f;
+        float tw = Fonts.TEXT_BOLD.width(text, 7.6f);
+        float w = tw + 24f;
+        float h = 16.5f;
         float x = Math.max(4f, Math.min(screenW - w - 4f, cx - w * 0.5f));
         c.pushAlpha(a);
-        c.rect(x, y, w, h, HudChrome.R_MICRO, Theme.accent);
-        c.stroke(Shape.rect(x, y, w, h, HudChrome.R_MICRO), 0.75f, Colors.alpha(Theme.ON_ACCENT, 0.25f));
-        c.icon(icon, x + 11f, y + h * 0.5f, 9f, Theme.ON_ACCENT);
-        c.text(Fonts.TEXT_BOLD, text, x + 20f, y + h * 0.5f, 8.5f, Theme.ON_ACCENT);
+        Shape s = Shape.rect(x, y, w, h, h * 0.5f);
+        HudChrome.plate(c, s, true);
+        c.icon(icon, x + 9.5f, y + h * 0.5f, 8.0f, Theme.accent);
+        c.text(Fonts.TEXT_BOLD, text, x + 17.5f, y + h * 0.5f, 7.6f, Theme.TEXT);
         c.popAlpha();
     }
 
@@ -468,6 +479,17 @@ public final class HudEditor {
     public boolean scroll(float mx, float my, double amount) {
         if (chat && !chatEnabled()) {
             return false;
+        }
+        if (panel.contains(mx, my)) {
+            return panel.scroll(mx, my, amount);
+        }
+        // Quick ergonomic scaling: scroll mouse wheel directly over any HUD element
+        HudElement hit = pick(mx, my);
+        if (hit != null && amount != 0.0) {
+            double step = amount > 0 ? 5.0 : -5.0;
+            hit.scale.set(hit.targetScale() * 100.0 + step);
+            HudManager.save();
+            return true;
         }
         return panel.scroll(mx, my, amount);
     }

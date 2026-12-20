@@ -43,12 +43,12 @@ public final class Readouts {
     /** Icon id drawn by hand: three rounded bars of a connection. */
     public static final int ICON_SIGNAL = -1;
 
-    public static final float ICON = 10f;
-    public static final float ICON_GAP = 5f;
-    public static final float VALUE = 9.5f;
-    public static final float UNIT = 8f;
-    private static final float VALUE_GAP = 4f;
-    private static final float UNIT_GAP = 2.5f;
+    public static final float ICON = 8.4f;
+    public static final float ICON_GAP = 4.0f;
+    public static final float VALUE = 8.2f;
+    public static final float UNIT = 6.9f;
+    private static final float VALUE_GAP = 3.5f;
+    private static final float UNIT_GAP = 2.0f;
     private static final float SHRINK_DELAY = 1.4f;
     private static final String[] DIRECTIONS = {"South", "West", "North", "East"};
     private static final String[] AXES = {"+Z", "-X", "-Z", "+X"};
@@ -249,24 +249,24 @@ public final class Readouts {
         if (item.icon == ICON_SIGNAL) {
             signal(c, cx, cy, item.level);
         } else {
-            c.icon(item.icon, cx, cy, ICON, Theme.accent);
+            c.icon(item.icon, cx, cy, ICON, Colors.alpha(Theme.TEXT_DIM, 0.92f));
         }
     }
 
     /** Three rounded bars rising to the right; bars above the quality level are dimmed. */
     public static void signal(Canvas c, float cx, float cy, int level) {
-        float bw = 2.2f;
-        float gap = 1.5f;
+        float bw = 1.9f;
+        float gap = 1.3f;
         float left = cx - (bw * 3f + gap * 2f) * 0.5f;
-        float bottom = cy + 4f;
+        float bottom = cy + 3.2f;
         for (int i = 0; i < 3; i++) {
-            float h = 3.6f + i * 2.4f;
-            int color = i < level ? Theme.TEXT_FAINT : Colors.alpha(Theme.TEXT_FAINT, 0.35f);
+            float h = 2.8f + i * 2.0f;
+            int color = i < level ? Colors.alpha(Theme.TEXT_DIM, 0.92f) : Colors.alpha(Theme.TEXT_FAINT, 0.30f);
             c.rect(left + i * (bw + gap), bottom - h, bw, h, bw * 0.5f, color);
         }
     }
 
-    /** Values from {@code left}, each right-aligned in its cell, then the unit. */
+    /** Values from {@code left}, crisp instant tabular digits (zero mid-roll clip artifacts). */
     public void drawValues(Canvas c, Item item, float left, float cy, float dt) {
         float px = left;
         for (int v = 0; v < item.values.length; v++) {
@@ -275,15 +275,23 @@ public final class Readouts {
             }
             float cw = cell(item, v);
             if (item.text) {
-                c.text(Fonts.TEXT_BOLD, item.values[v], px, cy, VALUE, v == 0 ? Theme.TEXT : Theme.TEXT_DIM);
+                c.text(Fonts.TEXT_BOLD, item.values[v], px, cy + 0.05f, VALUE,
+                        v == 0 ? Theme.TEXT : Theme.TEXT_DIM);
             } else {
-                Odometer odometer = odometers.computeIfAbsent(item.key + v, k -> new Odometer());
-                odometer.draw(c, Fonts.TEXT_BOLD, item.values[v], px + cw, cy, VALUE, Theme.TEXT, dt);
+                // Keep Odometer only for slow clock digits; telemetry (FPS/ping/speed) renders crisp & instant
+                boolean instant = "fps".equals(item.key) || "ping".equals(item.key) || "speed".equals(item.key)
+                        || "xyz".equals(item.key) || "nether".equals(item.key);
+                if (instant) {
+                    c.textRight(Fonts.TEXT_BOLD, item.values[v], px + cw, cy + 0.05f, VALUE, Theme.TEXT);
+                } else {
+                    Odometer odometer = odometers.computeIfAbsent(item.key + v, k -> new Odometer());
+                    odometer.draw(c, Fonts.TEXT_BOLD, item.values[v], px + cw, cy + 0.05f, VALUE, Theme.TEXT, dt);
+                }
             }
             px += cw;
         }
         if (!item.unit.isEmpty()) {
-            c.text(Fonts.TEXT, item.unit, px + UNIT_GAP, cy, UNIT, Theme.TEXT_FAINT);
+            c.text(Fonts.TEXT, item.unit, px + UNIT_GAP, cy + 0.2f, UNIT, Colors.alpha(Theme.TEXT_DIM, 0.78f));
         }
     }
 

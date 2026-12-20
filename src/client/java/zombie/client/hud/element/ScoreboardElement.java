@@ -37,7 +37,7 @@ public final class ScoreboardElement extends HudElement {
             .thenComparing(ScoreboardEntry::owner, String.CASE_INSENSITIVE_ORDER);
     private static final float ROW = 14f;
     private static final float PAD = 10f;
-    private static final float HEADER = 20f;
+    private static final float HEADER = 13.5f;
     private static final float SIZE = 8.4f;
 
     private final Anim panelW = new Anim(-1f, 14f);
@@ -137,16 +137,18 @@ public final class ScoreboardElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean head = headerOn();
-        HudChrome.frame(c, x, y, width, height, 0, true);
-        float firstRow = y + (head ? HEADER + 2f : 4f);
+        float bodyY = y;
         if (head) {
-            float ts = 8.4f;
+            float ts = 7.4f;
             float tw = title.width(ts);
-            float cy = y + (HEADER - 1f) * 0.5f;
-            float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
+            float cy = y + 6.0f;
+            float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + 4f;
+            title.draw(c, tx + 0.4f, cy + 0.5f, ts, Theme.TEXT_DIM);
             title.draw(c, tx, cy, ts, Theme.TEXT);
-            HudChrome.softLine(c, x + PAD, y + HEADER - 1f, width - PAD * 2f, 0.85f);
+            bodyY = y + 13.5f;
         }
+        HudChrome.frame(c, x, bodyY, width, Math.max(ROW + 6f, height - (bodyY - y)), 0, true);
+        float firstRow = bodyY + 4f;
         float right = x + width - PAD;
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);

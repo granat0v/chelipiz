@@ -18,7 +18,6 @@ import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 
 import java.util.ArrayList;
@@ -30,17 +29,25 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Active item cooldowns: soft smoked glass card with smooth rounded progress fills sweeping
- * behind each row, item icons and crisp tabular countdown timers.
+ * Active item cooldowns with a distinctive silhouette instead of another repetitive card table:
+ * - "Медальоны" (default): Apple Watch complication pills with a live circular radial gauge around
+ *   each item icon and a crisp tabular countdown badge.
+ * - "Список": compact glass list with quiet micro-header and horizontal progress bars.
  */
 public final class CooldownsElement extends HudElement {
-    private static final float HEAD_H = 19f;
-    private static final float ROW_H = 22f;
+    private static final String VIEW_MEDALS = "Медальоны";
+    private static final String VIEW_LIST = "Список";
+
+    private static final float MEDAL_SZ = 26f;
+    private static final float MEDAL_GAP = 6f;
+    private static final float MICRO_H = 11.5f;
+    private static final float ROW_H = 21f;
     private static final float PAD_X = 8f;
     private static final float ICON = 12f;
-    private static final float NAME_SIZE = 8.6f;
-    private static final float TIME_SIZE = 8.4f;
+    private static final float NAME_SIZE = 7.9f;
+    private static final float TIME_SIZE = 7.4f;
 
+    private final ModeSetting view = add(new ModeSetting("Вид", VIEW_MEDALS, VIEW_MEDALS, VIEW_LIST));
     private final ModeSetting format = add(new ModeSetting("Время", "Секунды", "Секунды", "Полоской", "Оба"));
     private final BoolSetting names = add(new BoolSetting("Названия предметов", true));
 
@@ -56,7 +63,8 @@ public final class CooldownsElement extends HudElement {
 
     public CooldownsElement() {
         super("cooldowns", "Cooldowns", Icons.CLOCK, 0f, 0.49f);
-        headerSetting(true);
+        headerSetting(true).visibleWhen(() -> view.is(VIEW_LIST));
+        names.visibleWhen(() -> view.is(VIEW_LIST));
     }
 
     @Override
@@ -101,12 +109,6 @@ public final class CooldownsElement extends HudElement {
 
     private static float estSeconds(net.minecraft.entity.player.PlayerEntity player, ItemStack stack, float progress) {
         Item item = stack.getItem();
-        if (item == Items.ENDER_PEARL) {
-            return progress;
-        }
-        if (item == Items.CHORUS_FRUIT) {
-            return progress;
-        }
         if (item == Items.SHIELD) {
             return progress * 5f;
         }
@@ -133,30 +135,41 @@ public final class CooldownsElement extends HudElement {
         return format.is("Полоской") || format.is("Оба") || format.is("Секунды");
     }
 
+    private boolean medals() {
+        return view.is(VIEW_MEDALS);
+    }
+
     @Override
     protected void layout(HudFrame frame) {
         dt = frame.dt;
         rows.clear();
         rows.addAll(collect(frame));
-        float nameW = 0f;
-        float timeW = 0f;
-        for (Row row : rows) {
-            if (names.enabled()) {
-                nameW = Math.max(nameW, Fonts.TEXT_BOLD.width(row.name, NAME_SIZE));
+        float tw;
+        float th;
+        if (medals()) {
+            int n = Math.max(1, rows.size());
+            tw = n * MEDAL_SZ + (n - 1) * MEDAL_GAP;
+            th = MEDAL_SZ + (showTime() ? 10.5f : 0f);
+        } else {
+            float nameW = 0f;
+            float timeW = 0f;
+            for (Row row : rows) {
+                if (names.enabled()) {
+                    nameW = Math.max(nameW, Fonts.TEXT_BOLD.width(row.name, NAME_SIZE));
+                }
+                if (showTime()) {
+                    timeW = Math.max(timeW, Fonts.TEXT_BOLD.width(row.time, TIME_SIZE));
+                }
             }
-            if (showTime()) {
-                timeW = Math.max(timeW, Fonts.TEXT_BOLD.width(row.time, TIME_SIZE));
-            }
+            float bodyW = PAD_X * 2f + ICON + 9f + (names.enabled() ? nameW + 14f : 0f) + (showTime() ? Math.max(24f, timeW) : 28f);
+            tw = Math.max(96f, bodyW);
+            th = (headerOn() ? MICRO_H : 0f) + rows.size() * ROW_H + 5f;
         }
-        float headW = headerOn() ? HudChrome.titleMinWidth("Cooldowns", String.valueOf(rows.size())) : 0f;
-        float bodyW = PAD_X * 2f + ICON + 9f + (names.enabled() ? nameW + 14f : 0f) + (showTime() ? Math.max(24f, timeW) : 28f);
-        float tw = Math.max(headW, bodyW);
-        float th = (headerOn() ? HEAD_H : 3f) + rows.size() * ROW_H + 5f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
         }
-        width = Math.max(112f, panelW.update(dt, tw));
+        width = Math.max(26f, panelW.update(dt, tw));
         height = Math.max(26f, panelH.update(dt, th));
     }
 
@@ -166,22 +179,37 @@ public final class CooldownsElement extends HudElement {
             return;
         }
         boolean right = alignRight();
-        HudChrome.frame(c, x, y, width, height, 0, right);
-        float rowY = y;
-        if (headerOn()) {
-            HudChrome.titleRow(c, x, y, width, HEAD_H - 1f, Icons.CLOCK, "Cooldowns",
-                    String.valueOf(rows.size()), right);
-            HudChrome.softLine(c, x + PAD_X, y + HEAD_H - 1f, width - PAD_X * 2f, 0.85f);
-            rowY += HEAD_H + 1f;
-        } else {
-            rowY += 2f;
-        }
-        for (int i = 0; i < rows.size(); i++) {
-            Row row = rows.get(i);
-            int col = row.share < 0.25f ? Theme.WARN : Theme.accent;
-            if (i > 0) {
-                HudChrome.softLine(c, x + PAD_X, rowY, width - PAD_X * 2f, 0.35f);
+        if (medals()) {
+            float r = MEDAL_SZ * 0.5f;
+            for (int i = 0; i < rows.size(); i++) {
+                Row row = rows.get(i);
+                int col = row.share < 0.25f ? Theme.WARN : Theme.accent;
+                float mx = x + i * (MEDAL_SZ + MEDAL_GAP);
+                float cx = mx + r;
+                float cy = y + r;
+                Shape pill = Shape.circle(cx, cy, r);
+                HudChrome.plate(c, pill, true);
+                HudChrome.gaugeRing(c, cx, cy, r - 3.0f, 1.8f, Math.min(1f, row.share), col);
+                if (showTime()) {
+                    float tw = Fonts.TEXT_BOLD.width(row.time, 6.2f) + 5.5f;
+                    float py = y + MEDAL_SZ + 1.5f;
+                    c.textCentered(Fonts.TEXT_BOLD, row.time, cx + 0.4f, py + 4.4f, 6.2f, 0x55000000);
+                    c.textCentered(Fonts.TEXT_BOLD, row.time, cx, py + 4.0f, 6.2f,
+                            row.share < 0.25f ? Theme.WARN : Colors.alpha(Theme.TEXT, 0.90f));
+                }
             }
+            return;
+        }
+
+        float bodyY = y;
+        if (headerOn()) {
+            HudChrome.microHeader(c, x, y, width, "COOLDOWNS", String.valueOf(rows.size()), right);
+            bodyY = y + MICRO_H;
+        }
+        HudChrome.frame(c, x, bodyY, width, Math.max(ROW_H, height - (bodyY - y)), 0, right);
+        float rowY = bodyY + 2f;
+        for (Row row : rows) {
+            int col = row.share < 0.25f ? Theme.WARN : Theme.accent;
             float cy = rowY + ROW_H * 0.5f - (showFill() ? 1.2f : 0f);
             float tx = right ? x + width - PAD_X - ICON - 7.5f : x + PAD_X + ICON + 7.5f;
             if (names.enabled()) {
@@ -199,7 +227,7 @@ public final class CooldownsElement extends HudElement {
                 timer.draw(c, Fonts.TEXT_BOLD, row.time, px + pillW - 3.5f, cy + 0.1f, TIME_SIZE, col, dt);
             }
             if (showFill()) {
-                HudChrome.bar(c, x + PAD_X, rowY + ROW_H - 3.8f, width - PAD_X * 2f, 1.8f,
+                HudChrome.bar(c, x + PAD_X, rowY + ROW_H - 3.6f, width - PAD_X * 2f, 1.6f,
                         Math.min(1f, row.share), 0f, col, right);
             }
             rowY += ROW_H;
@@ -214,8 +242,16 @@ public final class CooldownsElement extends HudElement {
         if (rows.isEmpty()) {
             return;
         }
+        if (medals()) {
+            float r = MEDAL_SZ * 0.5f;
+            for (int i = 0; i < rows.size(); i++) {
+                float cx = i * (MEDAL_SZ + MEDAL_GAP) + r;
+                ItemIcons.draw(context, rows.get(i).stack, cx, r, 12.5f);
+            }
+            return;
+        }
         boolean right = alignRight();
-        float rowY = headerOn() ? HEAD_H + 1f : 2f;
+        float rowY = (headerOn() ? MICRO_H : 0f) + 2f;
         float ix = right ? width - PAD_X - ICON * 0.5f : PAD_X + ICON * 0.5f;
         for (Row row : rows) {
             float cy = rowY + ROW_H * 0.5f - (showFill() ? 1.2f : 0f);

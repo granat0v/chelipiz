@@ -138,12 +138,13 @@ public final class NotificationsElement extends HudElement {
             c.pushAlpha(p);
             HudChrome.frame(c, rx, ry, cw, CARD_H, col, right);
 
-            // Soft tinted icon pill (clean macOS banner badge)
-            float badge = 19f;
+            // Refined circular status medallion (iOS/macOS banner language)
+            float badge = 18.5f;
             float bx = right ? rx + cw - PAD_X - badge : rx + PAD_X;
-            Shape bs = Shape.rect(bx, cy - badge * 0.5f, badge, badge, 5.2f);
-            c.fill(bs, Colors.alpha(col, Theme.DARK ? 0.16f : 0.12f));
-            c.icon(t.icon, bx + badge * 0.5f, cy, 9.2f, col);
+            Shape bs = Shape.circle(bx + badge * 0.5f, cy, badge * 0.5f);
+            c.fill(bs, Colors.alpha(col, Theme.DARK ? 0.18f : 0.12f));
+            c.stroke(bs, 0.55f, Colors.alpha(col, 0.32f));
+            c.icon(t.icon, bx + badge * 0.5f, cy, 8.8f, col);
 
             if (right) {
                 float tx = bx - 8f;
@@ -157,7 +158,7 @@ public final class NotificationsElement extends HudElement {
 
             if (timeLine.enabled()) {
                 float rem = Easing.clamp01(1f - t.age / Math.max(0.05f, t.life));
-                HudChrome.bar(c, rx + PAD_X, ry + CARD_H - 3.6f, cw - PAD_X * 2f, 1.5f, rem, rem, col, right);
+                HudChrome.bar(c, rx + PAD_X + 2f, ry + CARD_H - 3.3f, cw - PAD_X * 2f - 4f, 1.2f, rem, rem, col, right);
             }
             c.popAlpha();
         }

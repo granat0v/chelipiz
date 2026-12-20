@@ -1,5 +1,6 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
 import zombie.client.module.setting.BoolSetting;
@@ -411,12 +412,13 @@ public final class ChatElement extends HudElement {
             c.popAlpha();
         }
         if (frame.editing && items.isEmpty()) {
-            float ph = lh + PAD * 2f + 4f;
+            float ph = lh + PAD * 2f + 2f;
             float py = bottom - ph;
-            zombie.client.hud.HudChrome.frame(c, x, py, width, ph, Theme.accent, false);
-            zombie.client.hud.HudChrome.spine(c, x + 1.5f, py + ph * 0.5f, ph - 10f, 2f, Theme.accent, Theme.ACCENT_2);
-            c.icon(Icons.CHAT, x + PAD + 6f, py + ph * 0.5f, 8.5f, Theme.accent);
-            c.text(Fonts.TEXT_BOLD, "Здесь будут сообщения чата", x + PAD + 16f, py + ph * 0.5f, size * 0.94f, Theme.TEXT_DIM);
+            Shape pill = Shape.rect(x, py, Math.min(width, 168f), ph, Math.min(ph * 0.5f, HudChrome.radius() + 2f));
+            HudChrome.plate(c, pill, true);
+            c.icon(Icons.CHAT, x + PAD + 6f, py + ph * 0.5f, 7.6f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
+            c.text(Fonts.TEXT, "Сообщения чата", x + PAD + 15f, py + ph * 0.5f + 0.05f, size * 0.90f,
+                    Colors.alpha(Theme.TEXT_DIM, 0.88f));
             return;
         }
         if (contentH <= 0f) {

@@ -9,7 +9,6 @@ import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
-import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
@@ -24,21 +23,23 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Quiet Stealth Wave KeyBinds panel:
- * Matches concept #30 with crisp smoked matte glass, soft volumetric shadows, macOS-style
- * refined keycap badges, optional split-chip layout, active counter badge, Toggle/Hold tag,
- * and realistic preview binds inside the HUD editor.
+ * Raycast/Linear-inspired shortcut stack:
+ * - Quiet floating micro-label ("KEYBINDS  2/4") hovering cleanly above the glass stack — no
+ *   repetitive heavy header box + divider rule.
+ * - Tactile physical keycaps with top bevel sheen.
+ * - Direct interactivity: clicking any live row while chat is open immediately toggles its module.
  */
 public final class KeyBindsElement extends HudElement {
+    private static final String STYLE_STACK = "Тихая подпись";
     private static final String STYLE_CARD = "Карточка";
     private static final String STYLE_CHIPS = "Раздельные чипы";
-    private static final String STYLE_MINIMAL = "Без шапки";
 
+    private static final float MICRO_H = 11.5f;
     private static final float HEAD_H = 19f;
     private static final float ROW_H = 17.5f;
     private static final float CHIP_GAP = 3f;
-    private static final float PAD_X = 8f;
-    private static final float NAME_SIZE = 7.8f;
+    private static final float PAD_X = 8.5f;
+    private static final float NAME_SIZE = 7.7f;
 
     private static final Sample[] SAMPLES = {
             new Sample("KillAura", "R", true),
@@ -48,7 +49,7 @@ public final class KeyBindsElement extends HudElement {
     };
 
     private final ModeSetting shown = add(new ModeSetting("Показывать", "Все с клавишей", "Все с клавишей", "Только включённые"));
-    private final ModeSetting layout = add(new ModeSetting("Вид списка", STYLE_CARD, STYLE_CARD, STYLE_CHIPS, STYLE_MINIMAL));
+    private final ModeSetting layout = add(new ModeSetting("Вид списка", STYLE_STACK, STYLE_STACK, STYLE_CARD, STYLE_CHIPS));
     private final BoolSetting sortOn = add(new BoolSetting("Включённые сверху", true));
     private final BoolSetting showState = add(new BoolSetting("Статус ON/OFF", false));
     private final BoolSetting showCount = add(new BoolSetting("Счётчик активных", true));
@@ -57,20 +58,58 @@ public final class KeyBindsElement extends HudElement {
 
     private final Map<Object, Row> rows = new IdentityHashMap<>();
     private final List<Row> visible = new ArrayList<>();
-    private final Anim boxW = new Anim(116f, 14f);
-    private final Anim boxH = new Anim(HEAD_H + ROW_H, 14f);
+    private final Anim boxW = new Anim(112f, 14f);
+    private final Anim boxH = new Anim(MICRO_H + ROW_H, 14f);
     private int activeCount;
     private int totalCount;
 
     public KeyBindsElement() {
         super("keybinds", "KeyBinds", Icons.KEY, 1f, 0.36f);
         headerSetting(true);
-        showCount.visibleWhen(() -> !layout.is(STYLE_MINIMAL));
     }
 
     @Override
     protected boolean hasContent(HudFrame frame) {
         return !visible.isEmpty();
+    }
+
+    private float headOffset() {
+        if (!header.enabled()) {
+            return 0f;
+        }
+        return layout.is(STYLE_STACK) ? MICRO_H : HEAD_H + (layout.is(STYLE_CHIPS) ? 4f : 1f);
+    }
+
+    @Override
+    protected boolean overControl(float lx, float ly) {
+        return rowAt(lx, ly) != null;
+    }
+
+    @Override
+    protected boolean click(float lx, float ly) {
+        Row row = rowAt(lx, ly);
+        if (row != null && row.module != null) {
+            row.module.toggle();
+            return true;
+        }
+        return false;
+    }
+
+    private Row rowAt(float lx, float ly) {
+        if (lx < 0f || lx > width) {
+            return null;
+        }
+        float bodyY = headOffset() + (layout.is(STYLE_CARD) ? 0f : 1.5f);
+        for (Row row : visible) {
+            if (row.module == null || row.presence.get() < 0.5f) {
+                continue;
+            }
+            float ry = bodyY + row.offset.get();
+            if (ly >= ry && ly <= ry + ROW_H) {
+                return row;
+            }
+        }
+        return null;
     }
 
     @Override
@@ -102,7 +141,7 @@ public final class KeyBindsElement extends HudElement {
                 continue;
             }
             if (row == null) {
-                row = new Row(module.name());
+                row = new Row(module.name(), module);
                 rows.put(module, row);
             }
             row.name = module.name();
@@ -111,9 +150,8 @@ public final class KeyBindsElement extends HudElement {
             row.wanted = want;
         }
 
-        // Realistic preview binds inside the editor when user has no bound modules yet
         for (Sample s : SAMPLES) {
-            Row row = rows.computeIfAbsent(s, k -> new Row(s.name));
+            Row row = rows.computeIfAbsent(s, k -> new Row(s.name, null));
             row.name = s.name;
             row.key = s.key;
             row.on = s.on;
@@ -144,10 +182,10 @@ public final class KeyBindsElement extends HudElement {
             visible.remove(visible.size() - 1);
         }
 
-        boolean showHead = header.enabled() && !layout.is(STYLE_MINIMAL);
         boolean chips = layout.is(STYLE_CHIPS);
+        boolean card = layout.is(STYLE_CARD);
         String meta = showCount.enabled() ? activeCount + "/" + totalCount : "";
-        float targetW = showHead ? HudChrome.tabWidth("Keybinds", meta) : 92f;
+        float targetW = (header.enabled() && !layout.is(STYLE_STACK)) ? HudChrome.tabWidth("Keybinds", meta) : 92f;
         float offset = 0f;
         for (Row row : visible) {
             float p = Easing.outCubic(row.presence.get());
@@ -164,19 +202,40 @@ public final class KeyBindsElement extends HudElement {
         }
         width = boxW.update(dt, Math.max(106f, targetW));
         float bodyH = chips ? Math.max(0f, offset - CHIP_GAP) : offset + 3f;
-        height = boxH.update(dt, (showHead ? HEAD_H + (chips ? 4f : 1f) : 0f) + Math.max(ROW_H, bodyH));
+        height = boxH.update(dt, headOffset() + (card ? 0f : 1.5f) + Math.max(ROW_H, bodyH));
     }
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
         boolean chips = layout.is(STYLE_CHIPS);
-        boolean showHead = header.enabled() && !layout.is(STYLE_MINIMAL);
+        boolean stack = layout.is(STYLE_STACK);
         String meta = showCount.enabled() ? activeCount + "/" + totalCount : "";
 
         float bodyY = y;
+        if (stack) {
+            if (header.enabled()) {
+                HudChrome.microHeader(c, x, y, width, "KEYBINDS", meta, right);
+                bodyY = y + MICRO_H;
+            }
+            float cardH = Math.max(ROW_H, height - (bodyY - y));
+            HudChrome.frame(c, x, bodyY, width, cardH, activeCount > 0 ? Theme.accent : 0, right);
+            float listY = bodyY + 1.5f;
+            for (int i = 0; i < visible.size(); i++) {
+                Row row = visible.get(i);
+                float p = Easing.outCubic(row.presence.get());
+                if (p < 0.02f) {
+                    continue;
+                }
+                c.pushAlpha(p);
+                drawRowContent(c, row, x, listY + row.offset.get(), width, right);
+                c.popAlpha();
+            }
+            return;
+        }
+
         if (chips) {
-            if (showHead) {
+            if (header.enabled()) {
                 float tw = Math.min(width, HudChrome.tabWidth("Keybinds", meta));
                 HudChrome.tab(c, right ? x + width - tw : x, y, tw, HEAD_H, Icons.KEY, "Keybinds", meta, right);
                 bodyY = y + HEAD_H + 4f;
@@ -198,9 +257,8 @@ public final class KeyBindsElement extends HudElement {
             return;
         }
 
-        // Unified quiet Stealth Matte card
         HudChrome.frame(c, x, y, width, height, activeCount > 0 ? Theme.accent : 0, right);
-        if (showHead) {
+        if (header.enabled()) {
             HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.KEY, "Keybinds", meta, right);
             HudChrome.softLine(c, x + PAD_X, y + HEAD_H, width - PAD_X * 2f, 0.85f);
             bodyY = y + HEAD_H + 1f;
@@ -211,12 +269,8 @@ public final class KeyBindsElement extends HudElement {
             if (p < 0.02f) {
                 continue;
             }
-            float ry = bodyY + row.offset.get();
             c.pushAlpha(p);
-            if (i > 0) {
-                HudChrome.softLine(c, x + PAD_X, ry, width - PAD_X * 2f, 0.35f);
-            }
-            drawRowContent(c, row, x, ry, width, right);
+            drawRowContent(c, row, x, bodyY + row.offset.get(), width, right);
             c.popAlpha();
         }
     }
@@ -232,7 +286,7 @@ public final class KeyBindsElement extends HudElement {
             HudChrome.keycap(c, row.key, kx, cy, on);
             float nx = x + w - PAD_X;
             if (dot.enabled()) {
-                HudChrome.orb(c, nx - 2.6f, cy, 4.2f, Theme.accent, on);
+                HudChrome.orb(c, nx - 2.6f, cy, 4.0f, Theme.accent, on);
                 nx -= 9.5f;
             }
             c.textRight(on > 0.4f ? Fonts.TEXT_BOLD : Fonts.TEXT, row.name, nx, cy + 0.1f, NAME_SIZE, nameCol);
@@ -249,7 +303,7 @@ public final class KeyBindsElement extends HudElement {
         } else {
             float nx = x + PAD_X;
             if (dot.enabled()) {
-                HudChrome.orb(c, nx + 2.6f, cy, 4.2f, Theme.accent, on);
+                HudChrome.orb(c, nx + 2.6f, cy, 4.0f, Theme.accent, on);
                 nx += 9.5f;
             }
             c.text(on > 0.4f ? Fonts.TEXT_BOLD : Fonts.TEXT, row.name, nx, cy + 0.1f, NAME_SIZE, nameCol);
@@ -272,6 +326,7 @@ public final class KeyBindsElement extends HudElement {
     }
 
     private static final class Row {
+        final Module module;
         String name;
         String key = "";
         boolean on;
@@ -281,8 +336,9 @@ public final class KeyBindsElement extends HudElement {
         final Anim lit = new Anim(0f, 12f);
         final Spring offset = new Spring(0f, 250f, 24f);
 
-        Row(String name) {
+        Row(String name, Module module) {
             this.name = name;
+            this.module = module;
         }
     }
 }

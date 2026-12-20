@@ -238,24 +238,25 @@ public final class ArmorElement extends HudElement {
             HudChrome.frame(c, x, y, width, height, 0, false);
             float cw = cellW();
             float startX = x + 4f;
-            for (int i = 0; i < pieces.size(); i++) {
-                Piece p = pieces.get(i);
-                float vx = startX + i * cw;
-                int col = color(p);
-                if (i > 0) {
-                    HudChrome.vSep(c, vx, y + height * 0.5f, height - 11f, 0.7f);
-                }
-                if (p.share >= 0f) {
-                    HudChrome.bar(c, vx + 4.5f, y + height - 3.6f, cw - 9f, 1.8f, p.share, 0f, col, false);
-                }
-                if (textShown()) {
-                    String v = value(p);
-                    if (!v.isEmpty()) {
-                        c.textCentered(Fonts.TEXT_BOLD, v, vx + cw * 0.5f, y + height - 7.8f, 6.4f,
-                                p.share < 0.18f ? Theme.WARN : Theme.TEXT_DIM);
-                    }
+        for (int i = 0; i < pieces.size(); i++) {
+            Piece p = pieces.get(i);
+            float vx = startX + i * cw;
+            int col = color(p);
+            if (i > 0) {
+                HudChrome.vSep(c, vx, y + height * 0.5f, height - 12f, 0.55f);
+            }
+            if (p.share >= 0f) {
+                int barCol = p.share < 0.25f ? Theme.WARN : Colors.alpha(Theme.TEXT, 0.65f);
+                HudChrome.bar(c, vx + 4.5f, y + height - 3.6f, cw - 9f, 1.6f, p.share, 0f, barCol, false);
+            }
+            if (textShown()) {
+                String v = value(p);
+                if (!v.isEmpty()) {
+                    c.textCentered(Fonts.TEXT_BOLD, v, vx + cw * 0.5f, y + height - 7.8f, 6.2f,
+                            p.share < 0.25f ? Theme.WARN : Colors.alpha(Theme.TEXT_DIM, 0.88f));
                 }
             }
+        }
         }
     }
 

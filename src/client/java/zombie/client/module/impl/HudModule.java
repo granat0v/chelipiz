@@ -10,10 +10,15 @@ import zombie.client.module.setting.NumberSetting;
 import java.util.List;
 
 /**
- * In-game HUD driven by the Stealth Wave visual language (minimalist smoked matte glass, soft
- * layered shadows, and macOS-style dynamic wave notches hugging only the top regions with content).
+ * In-game HUD matching the client's Liquid Glass language with optional Stealth Matte smoke,
+ * macOS-style dynamic wave notches hugging only active top regions, airy elevation shadows, and
+ * full customization.
  */
 public final class HudModule extends Module {
+    public static final String PRESET_GLASS = "Жидкое стекло";
+    public static final String PRESET_STEALTH = "Стелс дым";
+    public static final String PRESET_CRYSTAL = "Кристалл";
+
     public static final String TOP_WAVE = "Волна macOS";
     public static final String TOP_ISLANDS = "Островки";
     public static final String TOP_STRIP = "Полоса";
@@ -23,9 +28,9 @@ public final class HudModule extends Module {
     public static final String SHAPE_SHARP = "Строгие";
     public static final String SHAPE_FLAT = "Плоские";
 
+    public static final String ACCENT_NONE = "Нет";
     public static final String ACCENT_THIN = "Тонкая";
     public static final String ACCENT_GLOW = "Свечение";
-    public static final String ACCENT_NONE = "Нет";
 
     public final ModeSetting toggles = add(new ModeSetting("Переключение модулей", "Остров", "Остров", "Уведомления", "Везде"));
     public final BoolSetting chatEditing = add(new BoolSetting("Редактор в чате", true));
@@ -35,23 +40,28 @@ public final class HudModule extends Module {
                     List.of("Друзья", "Тотемы цели", "Жемчуг врага"), "Друзья", "Тотемы цели", "Жемчуг врага")
                     .describe("Короткие анимации на острове: друг зашёл или вышел, цель сломала тотем, в вас летит жемчуг"));
 
-    // ------------------------------------------------------------------ global Stealth Wave look
+    // ------------------------------------------------------------------ global material & silhouette
+
+    public final ModeSetting stylePreset = add(new ModeSetting("Пресет материала", PRESET_GLASS,
+            PRESET_GLASS, PRESET_STEALTH, PRESET_CRYSTAL)
+            .describe("Жидкое стекло — в тон ClickGui; Стелс дым — плотный матовый; Кристалл — почти прозрачный"));
 
     public final ModeSetting topStyle = add(new ModeSetting("Стиль верха", TOP_WAVE, TOP_WAVE, TOP_ISLANDS, TOP_STRIP)
-            .describe("Волна macOS плавно вытекает из верхнего края экрана только там, где есть элементы"));
+            .describe("Волна macOS плавно вытекает из верхнего края только там, где есть элементы"));
     public final NumberSetting waveRadius = add(new NumberSetting("Размах волны", 9, 4, 16, 1, " px"));
     public final BoolSetting hugTop = add(new BoolSetting("Вплотную к верху", true));
 
     public final ModeSetting shapeStyle = add(new ModeSetting("Форма блоков", SHAPE_SOFT,
             SHAPE_SOFT, SHAPE_PILL, SHAPE_SHARP, SHAPE_FLAT));
-    public final NumberSetting cornerRadius = add(new NumberSetting("Скругление", 7.0, 0, 14, 0.5, " px"));
-    public final NumberSetting bgOpacity = add(new NumberSetting("Плотность фона", 60, 0, 92, 2, "%"));
+    public final NumberSetting cornerRadius = add(new NumberSetting("Скругление", 8.0, 0, 14, 0.5, " px"));
+    public final NumberSetting bgOpacity = add(new NumberSetting("Плотность дымки", 22, 0, 88, 2, "%")
+            .describe("Дополнительный дым поверх жидкого стекла; 22% — в тон ClickGui"));
     public final BoolSetting glassBlur = add(new BoolSetting("Размытие стекла", true));
-    public final NumberSetting borderAlpha = add(new NumberSetting("Рамка", 7, 0, 32, 1, "%"));
+    public final NumberSetting borderAlpha = add(new NumberSetting("Светлая кромка", 12, 0, 32, 1, "%"));
 
     public final BoolSetting shadows = add(new BoolSetting("Тени", true));
-    public final NumberSetting shadowStrength = add(new NumberSetting("Сила теней", 26, 6, 80, 2, "%"));
-    public final NumberSetting shadowBlur = add(new NumberSetting("Мягкость теней", 18, 6, 36, 1, " px"));
+    public final NumberSetting shadowStrength = add(new NumberSetting("Сила теней", 20, 4, 65, 2, "%"));
+    public final NumberSetting shadowBlur = add(new NumberSetting("Мягкость теней", 16, 6, 36, 1, " px"));
 
     public final ModeSetting accentEdge = add(new ModeSetting("Акцентная грань", ACCENT_NONE,
             ACCENT_NONE, ACCENT_THIN, ACCENT_GLOW));
@@ -75,6 +85,7 @@ public final class HudModule extends Module {
         super("Hud", "Блоки поверх игры", Category.CLIENT);
         waveRadius.visibleWhen(() -> topStyle.is(TOP_WAVE));
         hugTop.visibleWhen(() -> !topStyle.is(TOP_ISLANDS));
+        bgOpacity.visibleWhen(() -> stylePreset.is(PRESET_GLASS));
         shadowStrength.visibleWhen(shadows::enabled);
         shadowBlur.visibleWhen(shadows::enabled);
         sweepEvery.visibleWhen(() -> !sweep.is("Выкл"));

@@ -178,9 +178,9 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             if (brand.enabled()) {
                 float bw = CHIP_PAD * 2f + brandWidth();
                 if (atTop) {
-                    HudChrome.wave(c, px, y, bw, BAR_H, reach, Theme.accent, false);
+                    HudChrome.wave(c, px, y, bw, BAR_H, reach, 0, false);
                 } else {
-                    HudChrome.frame(c, px, y, bw, BAR_H, Theme.accent, false);
+                    HudChrome.frame(c, px, y, bw, BAR_H, 0, false);
                 }
                 drawBrand(c, px + CHIP_PAD, y + BAR_H * 0.5f);
                 px += bw + GAP_X;
@@ -199,10 +199,14 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             }
         } else {
             float bw = barWidth(topItems, brand.enabled());
-            if (atTop) {
-                HudChrome.wave(c, x, y, bw, BAR_H, reach, Theme.accent, false);
+            boolean flushLeft = atTop && x <= 1.5f;
+            boolean flushRight = atTop && x + bw >= frame.screenW - 1.5f;
+            if (flushLeft || flushRight) {
+                HudChrome.cornerWave(c, x, y, bw, BAR_H, reach, flushLeft);
+            } else if (atTop) {
+                HudChrome.wave(c, x, y, bw, BAR_H, reach, 0, false);
             } else {
-                HudChrome.frame(c, x, y, bw, BAR_H, Theme.accent, false);
+                HudChrome.frame(c, x, y, bw, BAR_H, 0, false);
             }
             float qx = x + PAD_X;
             float midY = y + BAR_H * 0.5f;

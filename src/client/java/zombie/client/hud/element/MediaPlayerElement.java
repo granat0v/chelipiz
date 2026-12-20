@@ -135,9 +135,9 @@ public final class MediaPlayerElement extends HudElement {
     private static final Lyrics SAMPLE_LYRICS = LrcParser.parseLrc(String.join("\n",
             "[00:00.60]Текст песни в такт музыке",
             "[00:04.20]Слово за словом, без шума",
-            "[00:08.40]",
-            "[00:11.00]Управление из открытого чата",
-            "[00:14.60]Слова подсвечиваются по такту"), 19000L, "sample");
+            "[00:07.80]Слова подсвечиваются по такту",
+            "[00:11.20]Управление из открытого чата",
+            "[00:14.80]Чистый звук и живое стекло"), 19000L, "sample");
 
     public MediaPlayerElement() {
         super("media", "Media", Icons.MUSIC, 0f, 0.3f);

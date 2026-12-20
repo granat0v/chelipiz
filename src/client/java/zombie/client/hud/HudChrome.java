@@ -11,24 +11,23 @@ import zombie.client.ui.Theme;
 import java.util.Locale;
 
 /**
- * "Stealth Wave" HUD visual system (concept #30 + macOS liquid wave notches):
- * - Quiet, low-noise smoked matte glass (default 56% density) with layered soft ambient shadows.
- * - Dynamic concave macOS-style notch fillets hugging only the top screen regions that contain
- *   elements, leaving empty sky completely untouched.
- * - Live customization driven by {@link HudModule} (radius, density, blur, hairline rim, shadow
- *   depth/softness, wave ear radius, accent edge mode, optional faint haze).
+ * Unified HUD visual system matched to the client's Liquid Glass ClickGui:
+ * - True refracting {@link Material#hud} glass instead of heavy opaque paint, with live presets
+ *   (Жидкое стекло / Стелс дым / Кристалл) and fine smoke density control.
+ * - Airy single-pass ambient elevation shadow (zero dark soot, zero decorative neon glow clutter).
+ * - Smooth macOS-style concave wave notches anchored flush to y=0 (and flush corner waves on edges).
+ * - Tactile keycap bevels, crisp circular Apple-Watch-style progress rings, and quiet micro-labels.
  */
 public final class HudChrome {
-    /** Default corner radius constants kept for external callers (HudEditor, HudStyle). */
-    public static final float R_FRAME = 7f;
+    public static final float R_FRAME = 8f;
     public static final float R_CUT = 3f;
-    public static final float R_CELL = 5f;
-    public static final float R_MICRO = 3.5f;
+    public static final float R_CELL = 5.5f;
+    public static final float R_MICRO = 4f;
 
-    public static final float MICRO_SIZE = 6.6f;
+    public static final float MICRO_SIZE = 6.5f;
     public static final float MICRO_TRACK = 0.2f;
     public static final float TAG_H = 11f;
-    public static final float TAG_SIZE = 7.0f;
+    public static final float TAG_SIZE = 6.8f;
     public static final float TAG_TRACK = 0.1f;
 
     private HudChrome() {
@@ -40,7 +39,6 @@ public final class HudChrome {
         return HudModule.get();
     }
 
-    /** Active corner radius respecting both the shape preset and fine slider. */
     public static float radius() {
         HudModule m = cfg();
         if (m == null) {
@@ -48,26 +46,38 @@ public final class HudChrome {
         }
         float r = m.cornerRadius.getFloat();
         return switch (m.shapeStyle.get()) {
-            case HudModule.SHAPE_PILL -> Math.max(r, 10f);
-            case HudModule.SHAPE_SHARP -> Math.min(r, 4f);
+            case HudModule.SHAPE_PILL -> Math.max(r, 11f);
+            case HudModule.SHAPE_SHARP -> Math.min(r, 4.5f);
             case HudModule.SHAPE_FLAT -> Math.min(r, 1.5f);
             default -> r;
         };
     }
 
     public static float cellRadius() {
-        return Math.max(1f, Math.min(R_CELL + 2f, radius() * 0.72f));
+        return Math.max(1.5f, Math.min(8f, radius() * 0.65f));
     }
 
-    /** Smoked matte fill density (0..0.92). Default 0.60 matches clean Stealth Matte. */
+    /** Additional smoked tint over the Liquid Glass surface (preset-aware). */
     public static float stealthAlpha() {
         HudModule m = cfg();
-        return m == null ? 0.60f : Math.max(0f, Math.min(0.94f, m.bgOpacity.getFloat() / 100f));
+        if (m == null) {
+            return 0.22f;
+        }
+        return switch (m.stylePreset.get()) {
+            case HudModule.PRESET_STEALTH -> 0.56f;
+            case HudModule.PRESET_CRYSTAL -> 0.08f;
+            default -> Math.max(0f, Math.min(0.88f, m.bgOpacity.getFloat() / 100f));
+        };
     }
 
     public static float borderOpacity() {
         HudModule m = cfg();
-        return m == null ? 0.07f : Math.max(0f, Math.min(0.45f, m.borderAlpha.getFloat() / 100f));
+        if (m == null) {
+            return 0.12f;
+        }
+        float raw = m.borderAlpha.getFloat() / 100f;
+        return m.stylePreset.is(HudModule.PRESET_CRYSTAL) ? Math.min(0.24f, raw * 1.15f)
+                : m.stylePreset.is(HudModule.PRESET_STEALTH) ? raw * 0.72f : raw;
     }
 
     public static boolean blurEnabled() {
@@ -82,12 +92,12 @@ public final class HudChrome {
 
     public static float shadowAlpha() {
         HudModule m = cfg();
-        return m == null ? 0.26f : m.shadowStrength.getFloat() / 100f;
+        return m == null ? 0.20f : m.shadowStrength.getFloat() / 100f;
     }
 
     public static float shadowBlur() {
         HudModule m = cfg();
-        return m == null ? 18f : m.shadowBlur.getFloat();
+        return m == null ? 16f : m.shadowBlur.getFloat();
     }
 
     public static float waveEarRadius() {
@@ -130,9 +140,8 @@ public final class HudChrome {
         return m != null && m.tintGlow.enabled();
     }
 
-    // ------------------------------------------------------------------ clean shapes
+    // ------------------------------------------------------------------ silhouettes
 
-    /** Uniform rounded stealth card silhouette (also keeps petal/petalR signatures for safety). */
     public static Shape cardShape(float x, float y, float w, float h) {
         float lim = Math.min(w, h) * 0.48f;
         return Shape.rect(x, y, w, h, Math.min(radius(), lim));
@@ -146,27 +155,38 @@ public final class HudChrome {
         return cardShape(x, y, w, h);
     }
 
-    /**
-     * macOS-style Dynamic Wave Notch shape: drops cleanly out of the top screen edge with concave
-     * circular fillets ("ears") on both sides.
-     *
-     * @param topReach distance from local {@code y} upward to the top screen edge (usually 6..12)
-     */
+    /** Center macOS Dynamic Notch shape with smooth concave circular fillets on both sides. */
     public static Shape notchShape(float x, float y, float w, float h, float topReach, float bottomR, float earR) {
         float safeTop = Math.max(0f, topReach);
         float edgeY = y - safeTop;
         float br = Math.min(bottomR, Math.min(w * 0.48f, h * 0.85f));
         float er = Math.max(2f, earR);
-        // Body extends 2px above the screen edge; the shoulder's bottom sits EXACTLY on y_screen=0
-        // so roundUnion paints crisp, full concave macOS wave fillets curving out of the top bezel.
         return Shape.rect(x, edgeY - 2f, w, h + safeTop + 2f)
                 .radii(0f, 0f, br, br)
                 .fillet(x - er - 4f, edgeY - 6f, w + (er + 4f) * 2f, 6f, 0f, er);
     }
 
+    /**
+     * Flush corner notch flowing out of the top screen bezel AND touching the left or right edge
+     * cleanly — leaves zero awkward gap in the screen corner while curving smoothly into open sky.
+     */
+    public static Shape cornerWaveShape(float x, float y, float w, float h, float topReach, float bottomR,
+                                        float earR, boolean leftAnchored) {
+        float safeTop = Math.max(0f, topReach);
+        float edgeY = y - safeTop;
+        float br = Math.min(bottomR, Math.min(w * 0.48f, h * 0.85f));
+        float er = Math.max(2f, earR);
+        float bodyX = leftAnchored ? x - 2f : x;
+        float bodyW = w + 2f;
+        float shX = leftAnchored ? bodyX : x - er - 4f;
+        float shW = bodyW + er + 4f;
+        return Shape.rect(bodyX, edgeY - 2f, bodyW, h + safeTop + 2f)
+                .radii(0f, 0f, leftAnchored ? br : 0f, leftAnchored ? 0f : br)
+                .fillet(shX, edgeY - 6f, shW, 6f, 0f, er);
+    }
+
     // ------------------------------------------------------------------ surfaces
 
-    /** Standard floating Stealth Matte panel with layered soft shadow and subtle rim. */
     public static void frame(Canvas c, float x, float y, float w, float h) {
         frame(c, x, y, w, h, 0, false);
     }
@@ -174,30 +194,22 @@ public final class HudChrome {
     public static void frame(Canvas c, float x, float y, float w, float h, int accentColor, boolean mirror) {
         Shape box = cardShape(x, y, w, h);
         plate(c, box, true);
-        drawAccentWash(c, box, accentColor, mirror);
+        if (accentColor != 0 && accentGlow()) {
+            float sweepW = Math.min(box.width(), Math.max(32f, box.width() * 0.42f));
+            Shape sweep = Shape.rect(mirror ? box.x() + box.width() - sweepW : box.x(), box.y(), sweepW, box.height(),
+                    Math.min(radius(), box.height() * 0.48f));
+            c.gradientH(sweep,
+                    Colors.alpha(accentColor, mirror ? 0f : 0.08f),
+                    Colors.alpha(accentColor, mirror ? 0.08f : 0f));
+        }
     }
 
-    /**
-     * Top-edge element surface honoring the live {@code Стиль верха} setting:
-     * - {@code Волна macOS}: smooth concave notch flowing straight out of y = 0
-     * - {@code Островки}: soft floating Stealth Matte card
-     * - {@code Полоса}: crisp flat top strip with subtle bottom hairline
-     */
     public static void wave(Canvas c, float x, float y, float w, float h, float topReach, int accentColor, boolean mirror) {
         if (waveTop()) {
-            float br = Math.max(5f, Math.min(12f, radius() + 2f));
-            float er = waveEarRadius();
-            Shape notch = notchShape(x, y, w, h, topReach, br, er);
+            float br = Math.max(6f, Math.min(12f, radius() + 2f));
+            Shape notch = notchShape(x, y, w, h, topReach, br, waveEarRadius());
             plate(c, notch, true);
-            if (accentColor != 0 && !accentNone()) {
-                float bw = Math.min(w - 20f, Math.max(18f, w * 0.44f));
-                float bx = x + (w - bw) * 0.5f;
-                Shape line = Shape.rect(bx, y + h - 1.2f, bw, 1.2f, 0.6f);
-                if (accentGlow()) {
-                    c.shadow(line, 9f, Colors.alpha(accentColor, 0.52f), false);
-                }
-                c.fadeLine(line, Colors.alpha(Colors.lerp(accentColor, Theme.ACCENT_2, 0.35f), 0.62f));
-            }
+            drawWaveAccent(c, x, y, w, h, accentColor);
             return;
         }
         if (stripTop()) {
@@ -205,79 +217,95 @@ public final class HudChrome {
             plate(c, strip, false);
             float ba = borderOpacity();
             if (ba > 0.005f) {
-                c.rect(x, y + h - 0.8f, w, 0.8f, 0f,
-                        Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba * 1.4f));
+                c.rect(x, y + h - 0.7f, w, 0.7f, 0f,
+                        Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));
             }
-            drawAccentWash(c, strip, accentColor, mirror);
             return;
         }
         frame(c, x, y, w, h, accentColor, mirror);
     }
 
-    /** Deep smoked Stealth Matte glass backing with soft dual-layer shadow and quiet hairline rim. */
+    public static void cornerWave(Canvas c, float x, float y, float w, float h, float topReach, boolean leftAnchored) {
+        if (waveTop()) {
+            float br = Math.max(6f, Math.min(12f, radius() + 1f));
+            plate(c, cornerWaveShape(x, y, w, h, topReach, br, waveEarRadius(), leftAnchored), true);
+            return;
+        }
+        if (stripTop()) {
+            Shape strip = Shape.rect(x, y - topReach, w, h + topReach)
+                    .radii(0f, 0f, leftAnchored ? 4f : 0f, leftAnchored ? 0f : 4f);
+            plate(c, strip, true);
+            return;
+        }
+        frame(c, x, y, w, h, 0, !leftAnchored);
+    }
+
+    private static void drawWaveAccent(Canvas c, float x, float y, float w, float h, int accentColor) {
+        if (accentColor == 0 || accentNone()) {
+            return;
+        }
+        float bw = Math.min(w - 22f, Math.max(18f, w * 0.36f));
+        float bx = x + (w - bw) * 0.5f;
+        c.fadeLine(Shape.rect(bx, y + h - 1.0f, bw, 1.0f, 0.5f), Colors.alpha(accentColor, 0.50f));
+    }
+
+    /** Primary Liquid Glass surface matched to ClickGui, lightly smoked by {@link #stealthAlpha()}. */
     public static void plate(Canvas c, Shape shape) {
         plate(c, shape, true);
     }
 
     public static void plate(Canvas c, Shape shape, boolean edge) {
+        plateInternal(c, shape, edge, 0f);
+    }
+
+    /** Slightly denser hardware-notch variant for the central Dynamic Island. */
+    public static void notchPlate(Canvas c, Shape shape) {
+        plateInternal(c, shape, true, Theme.DARK ? 0.28f : 0.14f);
+    }
+
+    private static void plateInternal(Canvas c, Shape shape, boolean edge, float extraSmoke) {
         if (shadowsEnabled()) {
             float sa = shadowAlpha();
             float sb = shadowBlur();
-            // Single clean, airy elevation shadow — no muddy dark soot halo
-            c.shadow(shape, sb, Colors.alpha(0xFF000000, sa * (Theme.DARK ? 0.85f : 0.40f)), true);
+            c.shadow(shape, sb, Colors.alpha(0xFF000000, sa * (Theme.DARK ? 0.90f : 0.36f)), true);
         }
-        float d = stealthAlpha();
-        if (blurEnabled() && d > 0.02f) {
+        if (blurEnabled()) {
             Material.hud(c, shape, Theme.PANEL_TINT);
         }
-        if (d > 0.01f) {
-            int base = Theme.DARK ? Colors.alpha(0xFF0A0C10, d) : Colors.alpha(0xFFF3F5F8, Math.min(0.92f, d + 0.16f));
+        float smoke = Math.min(0.92f, stealthAlpha() + extraSmoke);
+        if (smoke > 0.01f) {
+            int base = Theme.DARK ? Colors.alpha(0xFF0B0E14, smoke)
+                    : Colors.alpha(0xFFF6F8FB, Math.min(0.92f, smoke + 0.18f));
             c.fill(shape, base);
-            c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.035f * d) : 0x26FFFFFF, 0x00000000);
         }
+        // Whisper-soft top glass specular sheen (identical feel to ClickGui dock/search)
+        c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.065f) : 0x36FFFFFF, 0x00000000);
         if (hazeEnabled()) {
-            c.gradientH(shape, Colors.alpha(Theme.accent, 0.05f), Colors.alpha(Theme.ACCENT_2, 0.05f));
+            c.gradientH(shape, Colors.alpha(Theme.accent, 0.045f), Colors.alpha(Theme.ACCENT_2, 0.045f));
         }
         HudStyle.lightSweep(c, shape);
         if (edge) {
             float ba = borderOpacity();
             if (ba > 0.005f) {
-                c.stroke(shape, 0.6f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));
+                c.stroke(shape, 0.65f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));
             }
         }
     }
 
-    private static void drawAccentWash(Canvas c, Shape box, int accentColor, boolean mirror) {
-        if (accentColor == 0 || accentNone()) {
-            return;
-        }
-        if (accentGlow()) {
-            float sweepW = Math.min(box.width(), Math.max(36f, box.width() * 0.48f));
-            Shape sweep = Shape.rect(mirror ? box.x() + box.width() - sweepW : box.x(), box.y(), sweepW, box.height(),
-                    Math.min(radius(), box.height() * 0.48f));
-            c.gradientH(sweep,
-                    Colors.alpha(accentColor, mirror ? 0f : 0.12f),
-                    Colors.alpha(accentColor, mirror ? 0.12f : 0f));
-        }
-    }
-
-    /** Delicate vertical accent spine bar (respects global accent edge setting). */
     public static void spine(Canvas c, float cx, float cy, float h, float thick, int c1, int c2) {
         if (accentNone() || h <= 1f) {
             return;
         }
-        float w = Math.min(thick, 1.5f);
+        float w = Math.min(thick, 1.4f);
         float r = w * 0.5f;
-        Shape bar = Shape.rect(cx - r, cy - h * 0.5f, w, h, r);
-        c.gradientV(bar, c1, c2);
+        c.gradientV(Shape.rect(cx - r, cy - h * 0.5f, w, h, r), c1, c2);
     }
 
-    /** Soft nested chip container. */
     public static void cellBox(Canvas c, float x, float y, float w, float h, int fill, int border) {
         Shape box = Shape.rect(x, y, w, h, Math.min(cellRadius(), h * 0.45f));
         c.fill(box, fill);
         if ((border >>> 24) != 0) {
-            c.stroke(box, 0.65f, border);
+            c.stroke(box, 0.6f, border);
         }
     }
 
@@ -285,7 +313,6 @@ public final class HudChrome {
         spine(c, cx, cy, h, thick, color, Colors.lerp(color, Theme.ACCENT_2, 0.65f));
     }
 
-    /** Soft horizontal fade divider. */
     public static void softLine(Canvas c, float x, float y, float w, float alpha) {
         if (w <= 4f || alpha <= 0.01f) {
             return;
@@ -294,49 +321,80 @@ public final class HudChrome {
         c.fadeLine(Shape.rect(x, y - 0.35f, w, 0.7f), col);
     }
 
-    /** Subtle dot separator. */
     public static void dot(Canvas c, float cx, float cy, float alpha) {
-        c.circle(cx, cy, 1.0f, Colors.alpha(Theme.TEXT_DIM, (Theme.DARK ? 0.48f : 0.40f) * alpha));
+        c.circle(cx, cy, 0.95f, Colors.alpha(Theme.TEXT_DIM, (Theme.DARK ? 0.52f : 0.40f) * alpha));
     }
 
-    /** Subtle vertical divider matching macOS menu bar rhythm. */
     public static void vSep(Canvas c, float cx, float cy, float h, float alpha) {
-        c.rect(cx - 0.35f, cy - h * 0.5f, 0.7f, h, 0.35f,
+        c.rect(cx - 0.32f, cy - h * 0.5f, 0.64f, h, 0.32f,
                 Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, 0.15f * alpha));
     }
 
-    /** Clean quiet status dot — zero neon halo. */
     public static void orb(Canvas c, float cx, float cy, float d, int color, float on) {
         float r = d * 0.5f;
         if (on > 0.05f) {
             c.circle(cx, cy, r, Colors.alpha(color, on));
         } else {
-            c.circle(cx, cy, r, Theme.DARK ? 0x26FFFFFF : 0x1E000000);
+            c.circle(cx, cy, r, Theme.DARK ? 0x24FFFFFF : 0x1C000000);
         }
     }
 
-    // ------------------------------------------------------------------ quiet header row
+    // ------------------------------------------------------------------ Apple Watch radial gauge
 
-    /** Quiet macOS/Linear header inside a card: crisp title + subtle right meta counter. */
+    /** Crisp circular complication gauge: subtle track ring + clockwise arc from 12 o'clock. */
+    public static void gaugeRing(Canvas c, float cx, float cy, float radius, float strokeW, float ratio, int color) {
+        float start = (float) (-Math.PI * 0.5);
+        float full = (float) (Math.PI * 2.0);
+        c.ring(cx, cy, radius, strokeW, Theme.DARK ? 0x22FFFFFF : 0x18000000);
+        float v = Math.max(0f, Math.min(1f, ratio));
+        if (v > 0.01f) {
+            c.arc(cx, cy, radius + strokeW * 0.5f, start, start + full * v, strokeW, color);
+        }
+    }
+
+    // ------------------------------------------------------------------ headers & micro labels
+
+    /** Quiet floating micro-label seated cleanly above a stack/row (avoids boxed template look). */
+    public static void microHeader(Canvas c, float x, float y, float w, String title, String meta, boolean right) {
+        float cy = y + 5.5f;
+        int tc = Colors.alpha(Theme.TEXT, Theme.DARK ? 0.72f : 0.78f);
+        int mc = Colors.alpha(Theme.TEXT_DIM, 0.78f);
+        if (right) {
+            c.textRight(Fonts.TEXT_BOLD, title, x + w - 2f + 0.4f, cy + 0.5f, 6.4f, 0x55000000);
+            c.textRight(Fonts.TEXT_BOLD, title, x + w - 2f, cy, 6.4f, tc);
+            if (meta != null && !meta.isEmpty()) {
+                c.text(Fonts.TEXT, meta, x + 2f + 0.4f, cy + 0.5f, 6.2f, 0x45000000);
+                c.text(Fonts.TEXT, meta, x + 2f, cy, 6.2f, mc);
+            }
+        } else {
+            c.text(Fonts.TEXT_BOLD, title, x + 2f + 0.4f, cy + 0.5f, 6.4f, 0x55000000);
+            c.text(Fonts.TEXT_BOLD, title, x + 2f, cy, 6.4f, tc);
+            if (meta != null && !meta.isEmpty()) {
+                c.textRight(Fonts.TEXT, meta, x + w - 2f + 0.4f, cy + 0.5f, 6.2f, 0x45000000);
+                c.textRight(Fonts.TEXT, meta, x + w - 2f, cy, 6.2f, mc);
+            }
+        }
+    }
+
     public static void titleRow(Canvas c, float x, float y, float w, float h, int icon, String title, String meta,
                                 boolean mirror) {
         float cy = y + h * 0.5f;
         if (mirror) {
-            c.textRight(Fonts.TEXT_BOLD, title, x + w - 8f, cy + 0.1f, 7.2f, Colors.alpha(Theme.TEXT, 0.88f));
+            c.textRight(Fonts.TEXT_BOLD, title, x + w - 8.5f, cy + 0.05f, 7.2f, Colors.alpha(Theme.TEXT, 0.90f));
             if (meta != null && !meta.isEmpty()) {
-                c.text(Fonts.TEXT, meta, x + 8f, cy + 0.1f, 6.8f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
+                c.text(Fonts.TEXT, meta, x + 8.5f, cy + 0.05f, 6.7f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
             }
         } else {
-            c.text(Fonts.TEXT_BOLD, title, x + 8f, cy + 0.1f, 7.2f, Colors.alpha(Theme.TEXT, 0.88f));
+            c.text(Fonts.TEXT_BOLD, title, x + 8.5f, cy + 0.05f, 7.2f, Colors.alpha(Theme.TEXT, 0.90f));
             if (meta != null && !meta.isEmpty()) {
-                c.textRight(Fonts.TEXT, meta, x + w - 8f, cy + 0.1f, 6.8f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
+                c.textRight(Fonts.TEXT, meta, x + w - 8.5f, cy + 0.05f, 6.7f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
             }
         }
     }
 
     public static float tabWidth(String title, String meta) {
-        float mw = meta == null || meta.isEmpty() ? 0f : Fonts.TEXT.width(meta, 6.8f) + 12f;
-        return 8f + Fonts.TEXT_BOLD.width(title, 7.2f) + mw + 8f;
+        float mw = meta == null || meta.isEmpty() ? 0f : Fonts.TEXT.width(meta, 6.7f) + 12f;
+        return 8.5f + Fonts.TEXT_BOLD.width(title, 7.2f) + mw + 8.5f;
     }
 
     public static void tab(Canvas c, float x, float y, float w, float h, int icon, String title, String meta,
@@ -351,57 +409,60 @@ public final class HudChrome {
     }
 
     public static float chipWidth(String text) {
-        return Fonts.TEXT_BOLD.width(text, 6.4f) + 7f;
+        return Fonts.TEXT_BOLD.width(text, 6.2f) + 7f;
     }
 
     public static float chip(Canvas c, String text, float x, float cy, int bg, int fg) {
         float w = chipWidth(text);
-        float h = 10.5f;
-        Shape s = Shape.rect(x, cy - h * 0.5f, w, h, 3.2f);
+        float h = 10f;
+        Shape s = Shape.rect(x, cy - h * 0.5f, w, h, 3.0f);
         c.fill(s, bg);
-        c.textCentered(Fonts.TEXT_BOLD, text, x + w * 0.5f, cy + 0.1f, 6.4f, fg);
+        c.textCentered(Fonts.TEXT_BOLD, text, x + w * 0.5f, cy + 0.1f, 6.2f, fg);
         return w;
     }
 
-    // ------------------------------------------------------------------ meters & keycaps
+    // ------------------------------------------------------------------ meters & tactile keycaps
 
-    /** Razor-clean matte progress meter — zero glow clutter, crisp trailing ghost bar. */
     public static void bar(Canvas c, float x, float y, float w, float h, float value, float trail, int color,
                            boolean fromRight) {
         float r = h * 0.5f;
-        c.rect(x, y, w, h, r, Theme.DARK ? 0x1EFFFFFF : 0x16000000);
+        c.rect(x, y, w, h, r, Theme.DARK ? 0x20FFFFFF : 0x16000000);
         float v = Math.max(0f, Math.min(1f, value));
         float tr = Math.max(v, Math.min(1f, trail));
         if (tr > v + 0.002f) {
             float tw = Math.max(h, w * tr);
-            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.28f));
+            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.30f));
         }
         if (v > 0.002f) {
             float fw = Math.max(h, w * v);
             float fx = fromRight ? x + w - fw : x;
-            Shape fill = Shape.rect(fx, y, fw, h, r);
-            c.fill(fill, color);
+            c.fill(Shape.rect(fx, y, fw, h, r), color);
         }
     }
 
     public static float keycapWidth(String key) {
-        return Math.max(14f, Fonts.TEXT_BOLD.width(key, 6.4f) + 7.5f);
+        return Math.max(14f, Fonts.TEXT_BOLD.width(key, 6.2f) + 8f);
     }
 
-    /** Crisp minimal macOS/Linear keycap — zero glow smudge. */
+    /** Tactile physical-style keycap with subtle upper bevel highlight and quiet recessed bottom. */
     public static float keycap(Canvas c, String key, float x, float cy, float on) {
         float w = keycapWidth(key);
         float h = 11.5f;
+        float y = cy - h * 0.5f;
         float r = 3.0f;
-        Shape cap = Shape.rect(x, cy - h * 0.5f, w, h, r);
-        int fill = Colors.lerp(Theme.DARK ? 0x14FFFFFF : 0x10000000,
-                Theme.DARK ? 0x2EFFFFFF : Colors.alpha(Theme.accent, 0.20f), on);
-        int border = Colors.lerp(Theme.DARK ? 0x1CFFFFFF : 0x18000000,
-                Theme.DARK ? 0x42FFFFFF : Colors.alpha(Theme.accent, 0.45f), on);
-        int text = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, on);
+        Shape cap = Shape.rect(x, y, w, h, r);
+        int fill = Colors.lerp(Theme.DARK ? 0x1AFFFFFF : 0x14000000,
+                Theme.DARK ? 0x36FFFFFF : Colors.alpha(Theme.accent, 0.24f), on);
+        int border = Colors.lerp(Theme.DARK ? 0x22FFFFFF : 0x1C000000,
+                Theme.DARK ? 0x52FFFFFF : Colors.alpha(Theme.accent, 0.48f), on);
+        int text = Colors.lerp(Colors.alpha(Theme.TEXT, 0.72f), 0xFFFFFFFF, on);
         c.fill(cap, fill);
-        c.stroke(cap, 0.6f, border);
-        c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, cy + 0.05f, 6.4f, text);
+        // Subtle 1px top highlight bevel + quiet bottom lip (tactile real key feel)
+        c.rect(x + 2f, y + 0.55f, w - 4f, 0.65f, 0.32f,
+                Colors.alpha(0xFFFFFFFF, 0.14f + 0.14f * on));
+        c.rect(x + 1.5f, y + h - 0.9f, w - 3f, 0.7f, 0.35f, Colors.alpha(0xFF000000, 0.26f));
+        c.stroke(cap, 0.55f, border);
+        c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, cy - 0.1f, 6.2f, text);
         return w;
     }
 

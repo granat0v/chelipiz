@@ -28,23 +28,28 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Quiet Stealth Wave ArrayList:
- * Clean low-noise typography with optional smoked matte plates, flowing text gradient, smooth
- * dual-layer analytic Gaussian glow directly under the gradient text (zero SDF glyph clipping!),
- * macOS wave top-row docking, and rich per-row customization.
+ * Refined ArrayList with zero ugly bars, boxes, glow smudges, or heavy dark outlines:
+ * - "Дымка" (default): seamless cascading veil of translucent Liquid Glass anchored flush to the
+ *   screen edge — razor-sharp typography over any bright sky or clouds with zero border clutter.
+ * - "Чистый текст": pure floating Stealth Matte typography with a single silky micro drop shadow.
+ * - "Капсулы": individual airy glass pills with delicate specular rims.
  */
 public final class ModuleListElement extends HudElement {
+    private static final String STYLE_HAZE = "Дымка";
+    private static final String STYLE_TEXT = "Чистый текст";
+    private static final String STYLE_CAPSULE = "Капсулы";
+
     private static final String BR_NONE = "Пробел";
     private static final String BR_ROUND = "( )";
     private static final String BR_SQUARE = "[ ]";
     private static final String BR_PIPE = "|";
 
-    private static final float SIZE = 8.4f;
-    private static final float SUFFIX_SIZE = 7.2f;
-    private static final float PAD_L = 5.5f;
-    private static final float PAD_R = 8.0f;
-    private static final float SUFFIX_GAP = 4f;
-    private static final float WAVE_SPAN = 140f;
+    private static final float SIZE = 8.1f;
+    private static final float SUFFIX_SIZE = 7.0f;
+    private static final float PAD_L = 7.0f;
+    private static final float PAD_R = 8.5f;
+    private static final float SUFFIX_GAP = 3.5f;
+    private static final float WAVE_SPAN = 148f;
     private static final String[] SAMPLE = {"AutoTotem", "FullBright", "Crosshair", "Weather", "Sprint"};
 
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
@@ -52,19 +57,19 @@ public final class ModuleListElement extends HudElement {
     private final Anim boxW = new Anim(88f, 14f);
     private float phase;
 
-    private final BoolSetting plates = add(new BoolSetting("Подложка", false));
-    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность подложки", 38, 10, 90, 2, "%"));
+    private final ModeSetting style = add(new ModeSetting("Стиль", STYLE_HAZE, STYLE_HAZE, STYLE_TEXT, STYLE_CAPSULE));
+    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность дымки", 24, 6, 85, 2, "%"));
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
     private final BoolSetting textGradient = add(new BoolSetting("Градиент текста", true));
     private final BoolSetting glow = add(new BoolSetting("Тонкое свечение текста", false));
     private final NumberSetting glowStrength = add(new NumberSetting("Сила свечения", 0.45, 0.15, 1.2, 0.05));
-    private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.65, 0.1, 3.0, 0.1));
+    private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.55, 0.1, 3.0, 0.1));
     private final BoolSetting bar = add(new BoolSetting("Акцентная грань", false));
-    private final NumberSetting barWidth = add(new NumberSetting("Толщина грани", 1.4, 1.0, 3.0, 0.2, " px"));
+    private final NumberSetting barWidth = add(new NumberSetting("Толщина грани", 1.3, 1.0, 3.0, 0.2, " px"));
     private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
-    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 11.8, 10.0, 17.0, 0.2, " px"));
+    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 12.6, 10.0, 17.0, 0.2, " px"));
     private final NumberSetting rowGap = add(new NumberSetting("Отступ строк", 0.5, 0.0, 4.0, 0.5, " px"));
     private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
 
@@ -80,10 +85,11 @@ public final class ModuleListElement extends HudElement {
 
     public ModuleListElement() {
         super("modules", "ArrayList", Icons.LAYERS, 1f, 0f);
-        plateOpacity.visibleWhen(plates::enabled);
+        plateOpacity.visibleWhen(() -> !style.is(STYLE_TEXT));
         suffixStyle.visibleWhen(suffix::enabled);
         glowStrength.visibleWhen(glow::enabled);
         barWidth.visibleWhen(bar::enabled);
+        rowGap.visibleWhen(() -> !style.is(STYLE_HAZE));
     }
 
     @Override
@@ -106,7 +112,7 @@ public final class ModuleListElement extends HudElement {
     @Override
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
-        phase += dt * 0.36f * waveSpeed.getFloat();
+        phase += dt * 0.32f * waveSpeed.getFloat();
         boolean showSuffix = suffix.enabled();
         boolean any = false;
         for (Module module : ModuleManager.all()) {
@@ -151,8 +157,9 @@ public final class ModuleListElement extends HudElement {
             order.sort((a, b) -> Float.compare(b.fullWidth(showBar, bw), a.fullWidth(showBar, bw)));
         }
 
+        boolean haze = style.is(STYLE_HAZE);
         float rh = rowHeight.getFloat();
-        float gap = rowGap.getFloat();
+        float gap = haze ? 0f : (style.is(STYLE_CAPSULE) ? Math.max(2.0f, rowGap.getFloat()) : rowGap.getFloat());
         float offset = 0f;
         float maxW = 50f;
         for (Entry entry : order) {
@@ -174,13 +181,14 @@ public final class ModuleListElement extends HudElement {
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
         boolean bottom = alignBottom();
-        boolean showPlates = plates.enabled();
+        boolean haze = style.is(STYLE_HAZE);
+        boolean capsule = style.is(STYLE_CAPSULE);
+        boolean showTextOnly = style.is(STYLE_TEXT);
         boolean showGlow = glow.enabled();
         boolean showBar = bar.enabled();
         boolean useGrad = textGradient.enabled();
         boolean atTop = atTopEdge() && !bottom;
-        float topNudge = (atTop && !showPlates) ? 6f : 0f;
-        float reach = topReach();
+        float topNudge = (atTop && showTextOnly) ? 6f : 0f;
         float rh = rowHeight.getFloat();
         float bw = barWidth.getFloat();
         float gStr = glowStrength.getFloat();
@@ -188,9 +196,9 @@ public final class ModuleListElement extends HudElement {
         float span = Math.max(WAVE_SPAN, height * 1.4f);
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
-        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.14f) : cStart;
-        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.55f) : cEnd;
-        float rad = Math.min(HudChrome.radius() * 0.78f, rh * 0.46f);
+        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.16f) : cStart;
+        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.48f) : cEnd;
+        float rad = Math.min(5.5f, Math.max(3.5f, HudChrome.radius() * 0.68f));
 
         for (int i = 0; i < order.size(); i++) {
             Entry entry = order.get(i);
@@ -204,7 +212,6 @@ public final class ModuleListElement extends HudElement {
             float ry = (bottom ? y + height - entry.offset.get() - rh : y + entry.offset.get()) + topNudge;
             float cy = ry + rh * 0.5f;
 
-            // Live cosine wave color matching beginGradientLoop at this exact row height
             float tWave = 0.5f - 0.5f * (float) Math.cos(Math.PI * 2.0 * ((cy - y) / span - phase));
             int waveCol = Colors.lerp(cStart, cEnd, tWave);
             int waveCol2 = Colors.lerp(cEnd, cStart, tWave);
@@ -216,52 +223,46 @@ public final class ModuleListElement extends HudElement {
 
             c.pushAlpha(Easing.clamp01((p - 0.08f) / 0.92f));
 
-            // Optional restrained glow (off by default for clean Stealth Matte typography)
             if (showGlow) {
-                Shape outerBloom = Shape.rect(tx - 1f, cy - 3.4f, nameW + 2f, 6.8f, 3.4f);
-                c.shadow(outerBloom, 10f, Colors.alpha(waveCol, Math.min(0.45f, 0.30f * gStr)), false);
+                Shape outerBloom = Shape.rect(tx - 1f, cy - 3.2f, nameW + 2f, 6.4f, 3.2f);
+                c.shadow(outerBloom, 9f, Colors.alpha(waveCol, Math.min(0.40f, 0.26f * gStr)), false);
             }
 
-            // 2) Stealth Matte ribbon — sleek cascading outer corners, flat edge hugging screen border!
-            if (showPlates) {
-                Shape ribbon;
-                if (i == 0 && atTop && HudChrome.waveTop()) {
-                    ribbon = HudChrome.notchShape(rx, ry, w, rh, reach, Math.max(4f, rad),
-                            Math.max(5f, HudChrome.waveEarRadius() * 0.72f));
-                } else {
-                    ribbon = right ? Shape.rect(rx, ry, w, rh).radii(rad, 0f, rad, 0f)
-                            : Shape.rect(rx, ry, w, rh).radii(0f, rad, 0f, rad);
-                }
-                if (HudChrome.shadowsEnabled()) {
-                    c.shadow(ribbon, Math.max(8f, HudChrome.shadowBlur() * 0.55f),
-                            Colors.alpha(0xFF000000, HudChrome.shadowAlpha() * 0.52f), true);
-                }
+            if (haze) {
+                // Seamless translucent Liquid Glass waterfall — only outer bottom/step corners softly rounded
+                boolean lastRow = i == order.size() - 1;
+                boolean flushTop = i == 0 && atTop;
+                float tl = (right && !flushTop) ? rad : 0f;
+                float tr = (!right && !flushTop) ? rad : 0f;
+                float bl = right ? (lastRow ? rad + 1.5f : rad * 0.72f) : 0f;
+                float br = !right ? (lastRow ? rad + 1.5f : rad * 0.72f) : 0f;
+                float bleed = 2f;
+                Shape strip = Shape.rect(right ? rx : rx - bleed, flushTop ? ry - bleed : ry,
+                        w + bleed, flushTop ? rh + bleed : rh).radii(tl, tr, br, bl);
                 if (HudChrome.blurEnabled()) {
-                    Material.hud(c, ribbon, Theme.PANEL_TINT);
+                    Material.hud(c, strip, Theme.PANEL_TINT);
                 }
-                int baseFill = Theme.DARK ? Colors.alpha(0xFF0A0C10, pd)
-                        : Colors.alpha(0xFFF3F5F8, Math.min(0.90f, pd + 0.16f));
-                c.fill(ribbon, baseFill);
-                float ba = HudChrome.borderOpacity();
-                if (ba > 0.005f) {
-                    c.stroke(ribbon, 0.6f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));
+                int baseFill = Theme.DARK ? Colors.alpha(0xFF0A0E14, pd)
+                        : Colors.alpha(0xFFF6F8FB, Math.min(0.88f, pd + 0.24f));
+                c.fill(strip, baseFill);
+                // Delicate top glass gloss only on the top row
+                if (flushTop) {
+                    c.gradientV(strip, Theme.DARK ? 0x10FFFFFF : 0x26FFFFFF, 0x00000000);
                 }
+            } else if (capsule) {
+                Shape pill = Shape.rect(rx, ry, w, rh, Math.min(rh * 0.5f, HudChrome.radius()));
+                HudChrome.plate(c, pill, true);
             }
 
-            // Slim quiet edge accent spine (off by default)
             if (showBar) {
                 float bx = right ? rx + w - bw - 1.0f : rx + 1.0f;
-                Shape spine = Shape.rect(bx, ry + 2.6f, bw, rh - 5.2f, bw * 0.5f);
+                Shape spine = Shape.rect(bx, ry + 2.8f, bw, rh - 5.6f, bw * 0.5f);
                 c.gradientV(spine, waveCol, waveCol2);
             }
 
-            // Strong crisp micro drop shadow so pure typography stays razor-sharp even on bright sky/clouds
-            int shStrong = Colors.alpha(0xFF000000, Theme.DARK ? (showPlates ? 0.58f : 0.78f) : 0.22f);
-            int shSoft = Colors.alpha(0xFF000000, Theme.DARK ? (showPlates ? 0.22f : 0.42f) : 0.10f);
-            if (!showPlates) {
-                c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.0f, cy + 0.9f, SIZE, shSoft);
-            }
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.75f, cy + 0.75f, SIZE, shStrong);
+            // Single silky micro-shadow (zero muddy WordArt double-outlining)
+            int sh = Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.50f : 0.30f) : 0.14f);
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.55f, cy + 0.6f, SIZE, sh);
             if (useGrad) {
                 c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cTextEnd, phase);
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
@@ -270,14 +271,12 @@ public final class ModuleListElement extends HudElement {
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, Theme.TEXT);
             }
 
-            // Clean muted suffix right beside the name, crisp against bright skies
             if (!entry.suffix.isEmpty()) {
-                c.text(Fonts.TEXT, entry.suffix, sx + 0.7f, cy + 0.75f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? (showPlates ? 0.42f : 0.66f) : 0.16f));
-                c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.1f, SUFFIX_SIZE,
-                        Colors.alpha(Theme.DARK ? 0xFFF1F5F9 : Theme.TEXT_DIM, showPlates ? 0.68f : 0.80f));
+                int sCol = Colors.alpha(Theme.TEXT_DIM, 0.85f);
+                c.text(Fonts.TEXT, entry.suffix, sx + 0.45f, cy + 0.65f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.38f : 0.22f) : 0.08f));
+                c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.2f, SUFFIX_SIZE, sCol);
             }
-
             c.popAlpha();
         }
     }
@@ -287,19 +286,18 @@ public final class ModuleListElement extends HudElement {
         String suffix = "";
         boolean wanted;
         boolean fresh = true;
-        final Anim presence = new Anim(0f, 11f);
-        final Spring offset = new Spring(0f, 260f, 25f);
+        final Anim presence = new Anim(0f, 12f);
+        final Spring offset = new Spring(0f, 250f, 24f);
 
         Entry(String name) {
             this.name = name;
         }
 
         float fullWidth(boolean showBar, float barW) {
-            float w = Fonts.TEXT_BOLD.width(name, SIZE);
-            if (!suffix.isEmpty()) {
-                w += SUFFIX_GAP + Fonts.TEXT.width(suffix, SUFFIX_SIZE);
-            }
-            return PAD_L + w + PAD_R + (showBar ? barW + 4f : 0f);
+            float nameW = Fonts.TEXT_BOLD.width(name, SIZE);
+            float sufW = suffix.isEmpty() ? 0f : SUFFIX_GAP + Fonts.TEXT.width(suffix, SUFFIX_SIZE);
+            float barPad = showBar ? barW + 4f : 0f;
+            return PAD_L + barPad + nameW + sufW + PAD_R;
         }
     }
 }
