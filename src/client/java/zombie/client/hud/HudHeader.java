@@ -45,7 +45,7 @@ public final class HudHeader {
 
     /** Clean accent icon fading smoothly into place. */
     public void tile(Canvas c, int icon, float cx, float cy, float k) {
-        float e = Easing.outCubic(Easing.clamp01(time / 0.28f));
+        float e = Easing.outCubic(Easing.clamp01(time / 0.18f));
         if (e <= 0.01f) {
             return;
         }
@@ -56,7 +56,7 @@ public final class HudHeader {
 
     /** Bold title fading in with a subtle slide from the icon side. */
     public void title(Canvas c, String title, float x, float cy, float k, boolean fromRight) {
-        float e = Easing.outCubic(Easing.clamp01((time - 0.03f) / 0.32f));
+        float e = Easing.outCubic(Easing.clamp01((time - 0.02f) / 0.20f));
         if (e <= 0.01f) {
             return;
         }

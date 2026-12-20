@@ -202,7 +202,7 @@ public final class HotbarElement extends HudElement {
         for (int i = 0; i < 9; i++) {
             float sx = slotX(x, i);
             if (numbers.enabled()) {
-                int color = i == selected ? Colors.alpha(Theme.accent, 0.95f) : Colors.alpha(Theme.TEXT, 0.42f);
+                int color = i == selected ? Theme.TEXT : Colors.alpha(Theme.TEXT, 0.62f);
                 c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.5f, y + pd + 4.5f, 6f, color);
             }
             ItemStack stack = player.getInventory().getStack(i);

@@ -132,7 +132,7 @@ public final class KeyBindsElement extends HudElement {
                 HudStyle.keycap(c, key, right - kw, cy, t);
             }
             if (t > 0.05f) {
-                HudStyle.notch(c, block.mirrored() ? right + 24.5f : x - 24.5f, cy, 7.5f, Theme.accent, t);
+                HudStyle.notch(c, block.mirrored() ? right + 26f : x - 26f, cy, 7.5f, Theme.accent, t);
             }
         }
     };

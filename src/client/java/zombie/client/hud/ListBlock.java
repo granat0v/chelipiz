@@ -12,12 +12,12 @@ import zombie.client.ui.anim.Anim;
  */
 public final class ListBlock {
     public static final float ICON = 13.5f;
-    private static final float SIDE = 8.5f;
+    private static final float SIDE = 10f;
     private static final float TEXT_GAP = 6.5f;
     private static final float PAD_V = 6f;
     private static final float HEAD_H = HudHeader.HEIGHT + 2f;
     private static final float HEAD_GAP = 3.5f;
-    private static final float NOTCH_INSET = 4.5f;
+    private static final float NOTCH_INSET = 4f;
 
     /** Row contents supplied by the element. */
     public interface Rows {
@@ -112,11 +112,9 @@ public final class ListBlock {
             float notchX = lerp(x + NOTCH_INSET, x + w - NOTCH_INSET, m);
             c.pushAlpha(hd);
             hh.notch(c, notchX, cy, 1f);
-            float hIconCx = lerp(x + NOTCH_INSET + 4f + HudHeader.TILE * 0.5f,
-                    x + w - NOTCH_INSET - 4f - HudHeader.TILE * 0.5f, m);
-            hh.tile(c, icon, hIconCx, cy, 1f);
+            hh.tile(c, icon, iconCx, cy, 1f);
             float tw = HudHeader.titleWidth(title, 1f);
-            float tx = m > 0.5f ? hIconCx - HudHeader.TILE * 0.5f - 5f - tw : hIconCx + HudHeader.TILE * 0.5f + 5f;
+            float tx = m > 0.5f ? iconCx - HudHeader.TILE * 0.5f - 5.5f - tw : iconCx + HudHeader.TILE * 0.5f + 5.5f;
             hh.title(c, title, tx, cy, 1f, m > 0.5f);
             if (n > 0) {
                 hh.divider(c, x + SIDE, y + HEAD_H, w - SIDE * 2f);

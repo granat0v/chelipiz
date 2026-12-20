@@ -142,7 +142,7 @@ public final class ModuleListElement extends HudElement {
         float span = Math.max(WAVE_SPAN, height * 1.45f);
         // keep a vivid luminous second stop so the traveling gradient clearly reads across every preset
         int cStart = Theme.accent;
-        int cEnd = Colors.lerp(Theme.ACCENT_2, 0xFFFFFFFF, Theme.DARK ? 0.16f : 0.0f);
+        int cEnd = Theme.ACCENT_2;
 
         for (Entry entry : order) {
             float p = Easing.outCubic(entry.presence.get());
@@ -161,30 +161,30 @@ public final class ModuleListElement extends HudElement {
 
             c.pushAlpha(Easing.clamp01((p - 0.08f) / 0.92f));
 
-            // 1) tiny soft drop shadow keeps text crisp over bright daylight skies
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.65f, cy + 0.85f, SIZE, Colors.alpha(0xFF000000, Theme.DARK ? 0.52f : 0.25f));
+            // 1) soft dark legibility halo + crisp drop shadow so letters pop over bright daylight skies
+            float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
+            c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.35f, SIZE, Colors.alpha(0xFF000000, Theme.DARK ? 0.58f : 0.28f), 2.1f);
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.7f, cy + 0.85f, SIZE, Colors.alpha(0xFF000000, Theme.DARK ? 0.68f : 0.32f));
             if (!entry.suffix.isEmpty()) {
-                float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
-                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f + 0.55f, cy + 0.95f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? 0.42f : 0.18f));
+                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f + 0.65f, cy + 1.0f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? 0.62f : 0.24f));
             }
 
             // 2) soft neon SDF glow following the exact same flowing cosine gradient
             if (showGlow) {
-                c.beginGradientLoop(tx - 16f, y, tx + 32f, y + span, cEnd, phase);
-                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.58f), 3.4f);
-                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.30f), 6.2f);
+                c.beginGradientLoop(tx - 12f, y, tx + 28f, y + span, cEnd, phase);
+                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.56f), 3.1f);
                 c.endGradient();
             }
 
             // 3) crisp main glyph body with looping flowing gradient
-            c.beginGradientLoop(tx - 16f, y, tx + 32f, y + span, cEnd, phase);
-            float nameW = c.text(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, cStart);
+            c.beginGradientLoop(tx - 12f, y, tx + 28f, y + span, cEnd, phase);
+            c.text(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, cStart);
             c.endGradient();
 
             if (!entry.suffix.isEmpty()) {
                 c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f, cy + 0.3f, SUFFIX_SIZE,
-                        Colors.alpha(Theme.TEXT, Theme.DARK ? 0.72f : 0.78f));
+                        Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.84f : 0.88f));
             }
 
             if (showBar) {
