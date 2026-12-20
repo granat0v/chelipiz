@@ -10,7 +10,6 @@ import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
-import zombie.client.ui.Switch;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -20,198 +19,167 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Clean floating toast notifications: soft smoked glass, glowing icon halo, bold title,
- * compact status line, optional switch on toggles and a smooth gradient timer bar.
+ * Quiet macOS-inspired Stealth Wave notification banners: smoked matte glass with soft ambient
+ * lift shadows, crisp tinted icon badge, clean two-line typography, and a hairline lifetime bar.
  */
 public final class NotificationsElement extends HudElement {
     private static final float CARD_H = 32f;
-    private static final float GAP = 6f;
-    private static final float MIN_W = 148f;
-    private static final int MAX = 4;
+    private static final float GAP = 5.5f;
+    private static final float PAD_X = 9f;
+    private static final float MIN_W = 152f;
+    private static final float MAX_W = 248f;
 
-    private final List<Note> notes = new ArrayList<>();
-    private final Anim stackWidth = new Anim(MIN_W, 14f);
-    private final NumberSetting duration = add(new NumberSetting("Длительность", 3.8, 1.5, 10, 0.1, " с"));
-    private final NumberSetting limit = add(new NumberSetting("Сколько на экране", MAX, 1, 8, 1));
-    private final BoolSetting timeLine = add(new BoolSetting("Полоска времени", true));
+    public enum Tone { INFO, GOOD, BAD }
+
+    private final NumberSetting duration = add(new NumberSetting("Длительность", 3.8, 1.5, 8.0, 0.1, " с"));
+    private final NumberSetting limit = add(new NumberSetting("Максимум сразу", 4, 1, 8, 1));
+    private final BoolSetting timeLine = add(new BoolSetting("Полоса времени", true));
+
+    private final List<Toast> toasts = new ArrayList<>();
+    private final List<Toast> sample = new ArrayList<>();
+    private float clock;
 
     public NotificationsElement() {
-        super("notifications", "Notifications", Icons.BELL, 1f, 0.82f);
+        super("notifications", "Уведомления", Icons.BELL, 1f, 0.84f);
+        sample.add(new Toast("KillAura", "Модуль включён", Icons.CHECK_CIRCLE, 0xFF4ADE80, 100f));
+        sample.add(new Toast("Config", "Профиль Stealth сохранён", Icons.CHECK, Theme.accent, 100f));
     }
 
-    public void pushToggle(int icon, String title, boolean on) {
-        push(icon, title, on ? "Включён" : "Выключен", on ? Theme.accent : Theme.TEXT_DIM);
-        for (Note note : notes) {
-            if (!note.leaving && note.title.equals(title)) {
-                if (note.toggle == null) {
-                    note.knob.snap(on ? 0f : 1f);
-                }
-                note.toggle = on;
-            }
+    public void push(String title, String body, int icon, Tone tone) {
+        int col = switch (tone) {
+            case GOOD -> 0xFF4ADE80;
+            case BAD -> Theme.WARN;
+            default -> Theme.accent;
+        };
+        push(title, body, icon, col);
+    }
+
+    public void push(String title, String body, int icon, int color) {
+        int max = Math.max(1, (int) Math.round(limit.get()));
+        toasts.add(0, new Toast(title, body, icon, color, duration.getFloat()));
+        while (toasts.size() > max) {
+            toasts.remove(toasts.size() - 1).life = 0f;
         }
     }
 
     public void push(int icon, String title, String text, int color) {
-        for (Note note : notes) {
-            if (!note.leaving && note.title.equals(title)) {
-                note.text = text;
-                note.color = color;
-                note.icon = icon;
-                note.age = 0f;
-                note.toggle = null;
-                return;
-            }
-        }
-        notes.add(new Note(icon, title, text, color));
-        int alive = 0;
-        for (int i = notes.size() - 1; i >= 0; i--) {
-            Note note = notes.get(i);
-            if (!note.leaving && ++alive > limit.get()) {
-                note.leaving = true;
-            }
-        }
+        push(title, text, icon, color);
+    }
+
+    public void pushToggle(int icon, String title, boolean on) {
+        push(title, on ? "Включён" : "Выключен", icon, on ? 0xFF4ADE80 : Theme.TEXT_DIM);
+    }
+
+    public void moduleToggle(String name, boolean enabled) {
+        push(name, enabled ? "Включён" : "Выключен", enabled ? Icons.CHECK : Icons.CLOSE,
+                enabled ? 0xFF4ADE80 : Theme.TEXT_DIM);
     }
 
     @Override
     protected boolean hasContent(HudFrame frame) {
-        return !notes.isEmpty();
+        return !toasts.isEmpty() || frame.editing;
+    }
+
+    private List<Toast> active(HudFrame frame) {
+        return toasts.isEmpty() && frame.editing ? sample : toasts;
     }
 
     @Override
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
-        float maxW = MIN_W;
-        float stack = 0f;
-        for (int i = notes.size() - 1; i >= 0; i--) {
-            Note note = notes.get(i);
-            note.age += dt;
-            if (note.age > duration.get()) {
-                note.leaving = true;
-            }
-            float slide = note.slide.update(dt, note.leaving ? 0f : 1f);
-            note.knob.update(dt, Boolean.TRUE.equals(note.toggle) ? 1f : 0f);
-            if (note.leaving && slide < 0.01f) {
-                notes.remove(i);
-            }
-        }
-        for (int i = notes.size() - 1; i >= 0; i--) {
-            Note note = notes.get(i);
-            float presence = note.leaving ? note.slide.get() : 1f;
-            note.offset.target(stack);
-            if (note.fresh) {
-                note.offset.snap(stack);
-                note.fresh = false;
-            }
-            note.offset.update(dt);
-            stack += (CARD_H + GAP) * presence;
-            maxW = Math.max(maxW, cardWidth(note));
-        }
-        width = stackWidth.update(dt, maxW);
-        height = notes.isEmpty() ? CARD_H : Math.max(CARD_H, stack - GAP);
-    }
+        clock += dt;
+        toasts.removeIf(t -> {
+            t.age += dt;
+            t.presence.update(dt, t.age < t.life ? 1f : 0f);
+            return t.age >= t.life && t.presence.get() < 0.01f;
+        });
 
-    private float cardWidth(Note note) {
-        float textW = Math.max(Fonts.TEXT_BOLD.width(note.title, 9.2f), Fonts.TEXT.width(note.text, 7.8f));
-        return 10f + 20f + 9f + textW + (note.toggle != null ? 10f + 24f : 0f) + 12f;
+        List<Toast> list = active(frame);
+        float maxW = MIN_W;
+        float yOff = 0f;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            Toast t = list.get(i);
+            if (list == sample) {
+                t.presence.snap(1f);
+                t.age = (clock * 0.4f + i * 0.35f) % 1f * 0.4f;
+                t.life = 1f;
+            }
+            float p = Easing.outCubic(t.presence.get());
+            t.w = Math.min(MAX_W, Math.max(MIN_W,
+                    PAD_X * 2f + 24f + Math.max(Fonts.TEXT_BOLD.width(t.title, 7.9f), Fonts.TEXT.width(t.body, 7.0f))));
+            maxW = Math.max(maxW, t.w);
+            t.yOff.target(yOff);
+            if (t.fresh) {
+                t.yOff.snap(yOff);
+                t.fresh = false;
+            }
+            t.yOff.update(dt);
+            yOff += (CARD_H + GAP) * p;
+        }
+        width = maxW;
+        height = Math.max(CARD_H, yOff - GAP);
     }
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
-        if (notes.isEmpty()) {
-            if (frame.editing) {
-                Note sample = new Note(Icons.BELL, "Уведомления", "Системные события", Theme.accent);
-                sample.age = duration.get().floatValue() * 0.35f;
-                drawCard(c, sample, x + width - cardWidth(sample), y, 1f, side(frame) == 1);
+        boolean right = alignRight();
+        List<Toast> list = active(frame);
+        for (Toast t : list) {
+            float p = Easing.outCubic(t.presence.get());
+            if (p < 0.02f) {
+                continue;
             }
-            return;
-        }
-        int side = side(frame);
-        boolean bottom = alignBottom();
-        for (Note note : notes) {
-            float e = note.slide.get();
-            float cw = cardWidth(note);
-            float slideOut = (1f - Easing.outCubic(e)) * (cw * 0.55f);
-            float cx = switch (side) {
-                case 1 -> x + width - cw + slideOut;
-                case -1 -> x - slideOut;
-                default -> x + (width - cw) * 0.5f;
-            };
-            float cy = bottom ? y + height - CARD_H - note.offset.get() : y + note.offset.get();
-            if (side == 0) {
-                cy += (bottom ? 1f : -1f) * (1f - Easing.outCubic(e)) * 10f;
+            float cw = t.w;
+            float rx = (right ? x + width - cw : x) + (1f - p) * (right ? 18f : -18f);
+            float ry = y + height - CARD_H - t.yOff.get();
+            float cy = ry + CARD_H * 0.5f - (timeLine.enabled() ? 0.6f : 0f);
+
+            c.pushAlpha(p);
+            HudChrome.frame(c, rx, ry, cw, CARD_H, t.color, right);
+
+            // Soft tinted icon pill (clean macOS banner badge)
+            float badge = 19f;
+            float bx = right ? rx + cw - PAD_X - badge : rx + PAD_X;
+            Shape bs = Shape.rect(bx, cy - badge * 0.5f, badge, badge, 5.2f);
+            c.fill(bs, Colors.alpha(t.color, Theme.DARK ? 0.16f : 0.12f));
+            c.icon(t.icon, bx + badge * 0.5f, cy, 9.2f, t.color);
+
+            if (right) {
+                float tx = bx - 8f;
+                c.textRight(Fonts.TEXT_BOLD, t.title, tx, cy - 4.4f, 7.9f, Theme.TEXT);
+                c.textRight(Fonts.TEXT, t.body, tx, cy + 4.9f, 7.0f, Theme.TEXT_DIM);
+            } else {
+                float tx = bx + badge + 8f;
+                c.text(Fonts.TEXT_BOLD, t.title, tx, cy - 4.4f, 7.9f, Theme.TEXT);
+                c.text(Fonts.TEXT, t.body, tx, cy + 4.9f, 7.0f, Theme.TEXT_DIM);
             }
-            drawCard(c, note, cx, cy, e, side == 1);
+
+            if (timeLine.enabled()) {
+                float rem = Easing.clamp01(1f - t.age / Math.max(0.05f, t.life));
+                HudChrome.bar(c, rx + PAD_X, ry + CARD_H - 3.6f, cw - PAD_X * 2f, 1.5f, rem, rem, t.color, right);
+            }
+            c.popAlpha();
         }
     }
 
-    private int side(HudFrame frame) {
-        float[] b = bounds();
-        float cx = b[0] + b[2] * 0.5f;
-        return cx < frame.screenW * 0.4f ? -1 : cx > frame.screenW * 0.6f ? 1 : 0;
-    }
-
-    private void drawCard(Canvas c, Note note, float x, float y, float alpha, boolean mirror) {
-        float cw = cardWidth(note);
-        c.pushAlpha(Easing.clamp01(alpha * 1.4f));
-        boolean toggle = note.toggle != null;
-        float k = note.knob.get();
-        int accentCol = toggle ? Colors.lerp(Theme.TEXT_DIM, Theme.accent, k) : note.color;
-
-        HudChrome.frame(c, x, y, cw, CARD_H, accentCol, mirror);
-        HudChrome.spine(c, mirror ? x + cw - 1.5f : x + 1.5f, y + CARD_H * 0.5f, CARD_H - 12f, 2.2f,
-                accentCol, Colors.lerp(accentCol, Theme.ACCENT_2, 0.7f));
-
-        float cy = y + CARD_H * 0.5f - (timeLine.enabled() ? 1f : 0f);
-        float icx = mirror ? x + cw - 19f : x + 19f;
-        Shape medal = Shape.circle(icx, cy, 10f);
-        c.shadow(medal, 9f, Colors.alpha(accentCol, 0.45f), false);
-        c.fill(medal, Colors.alpha(accentCol, 0.25f));
-        c.stroke(medal, 0.85f, Colors.alpha(accentCol, 0.70f));
-        c.icon(note.icon, icx, cy, 9.6f, Colors.lerp(accentCol, 0xFFFFFFFF, 0.4f));
-
-        float sw = 24f;
-        float sh = 12f;
-        if (mirror) {
-            float tr = icx - 16f;
-            c.textRight(Fonts.TEXT_BOLD, note.title, tr, cy - 4.8f, 9f, Theme.TEXT);
-            c.textRight(Fonts.TEXT, note.text, tr, cy + 5.2f, 7.6f, Theme.TEXT_DIM);
-            if (toggle) {
-                Switch.draw(c, x + 10f, cy - sh * 0.5f, sw, sh, k, 0f);
-            }
-        } else {
-            float tx = icx + 16f;
-            c.text(Fonts.TEXT_BOLD, note.title, tx, cy - 4.8f, 9f, Theme.TEXT);
-            c.text(Fonts.TEXT, note.text, tx, cy + 5.2f, 7.6f, Theme.TEXT_DIM);
-            if (toggle) {
-                Switch.draw(c, x + cw - 10f - sw, cy - sh * 0.5f, sw, sh, k, 0f);
-            }
-        }
-
-        if (timeLine.enabled()) {
-            float left = Easing.clamp01(1f - note.age / duration.get().floatValue());
-            HudChrome.bar(c, x + 9f, y + CARD_H - 3.6f, cw - 18f, 1.8f, left, 0f, accentCol, mirror);
-        }
-        c.popAlpha();
-    }
-
-    private static final class Note {
-        int icon;
+    private static final class Toast {
         final String title;
-        String text;
-        int color;
+        final String body;
+        final int icon;
+        final int color;
+        float life;
         float age;
-        boolean leaving;
+        float w = MIN_W;
         boolean fresh = true;
-        Boolean toggle;
-        final Anim knob = new Anim(0f, 12f);
-        final Anim slide = new Anim(0f, 11f);
-        final Spring offset = new Spring(0f, 260f, 24f);
+        final Anim presence = new Anim(0f, 11f);
+        final Spring yOff = new Spring(0f, 240f, 22f);
 
-        Note(int icon, String title, String text, int color) {
-            this.icon = icon;
+        Toast(String title, String body, int icon, int color, float life) {
             this.title = title;
-            this.text = text;
+            this.body = body;
+            this.icon = icon;
             this.color = color;
+            this.life = life;
         }
     }
 }

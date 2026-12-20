@@ -218,7 +218,21 @@ public abstract class HudElement {
 
     float targetY(float screenH) {
         float f = fixedPosition() ? defaultY : fy;
-        return MARGIN + f * Math.max(0f, screenH - MARGIN * 2f - boxH());
+        float topM = (HudChrome.hugTopEdge() && f <= 0.005f) ? 0f : MARGIN;
+        return topM + f * Math.max(0f, screenH - topM - MARGIN - boxH());
+    }
+
+    /** Distance from this block's local y=0 up to the top screen edge when docked for the macOS wave. */
+    protected float topReach() {
+        if (!HudChrome.waveTop() && !HudChrome.stripTop()) {
+            return 0f;
+        }
+        return drawY.get() <= 16f ? Math.max(0f, drawY.get()) : 0f;
+    }
+
+    /** True when the block is docked close enough to the top edge to merge as a macOS wave notch. */
+    protected boolean atTopEdge() {
+        return (HudChrome.waveTop() || HudChrome.stripTop()) && drawY.get() <= 16f;
     }
 
     /** Whether the block can be picked by the layout editor inside the open chat (not the chat itself). */

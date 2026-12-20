@@ -49,6 +49,7 @@ public final class HotbarElement extends HudElement {
     private final BoolSetting offhand = add(new BoolSetting("Слот второй руки", true));
     private final BoolSetting attack = add(new BoolSetting("Индикатор удара", true));
     private final ModeSetting bars = add(new ModeSetting("Здоровье и опыт", BARS_ABOVE, BARS_ABOVE, BARS_FIT, BARS_VANILLA));
+    private final ModeSetting dockStyle = add(new ModeSetting("Стиль хотбара", "Док macOS", "Док macOS", "Плитки"));
 
     /** Unwrapped selection position: may leave 0..8 while it wraps around, renormalized at rest. */
     private final Spring pos = new Spring(Float.NaN, 300f, 30f);
@@ -146,43 +147,41 @@ public final class HotbarElement extends HudElement {
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         float pd = pad();
         float step = SLOT + gap();
+        boolean dock = dockStyle.is("Док macOS");
 
-        // Thin glowing horizontal energy rail anchoring the floating slot tiles
-        Shape rail = Shape.rect(x + pd + 4f, y + height - 1.2f, width - pd * 2f - 8f, 2f, 1f);
-        c.shadow(rail, 8f, Colors.alpha(Theme.accent, 0.35f), false);
-        c.gradientH(rail, Colors.alpha(Theme.accent, 0.15f), Colors.alpha(Theme.ACCENT_2, 0.55f));
-
-        // 9 individual floating petal slot tiles instead of one boring box!
-        for (int i = 0; i < 9; i++) {
-            float sx = x + pd + i * step;
-            float lift = grow[i].get() * 2.5f;
-            Shape tile = HudChrome.petal(sx + 0.5f, y + pd + 0.5f - lift, SLOT - 1f, SLOT - 1f, 6.5f, 2f);
-            HudChrome.plate(c, tile, true);
+        if (dock) {
+            HudChrome.frame(c, x, y, width, height, 0, false);
+        } else {
+            for (int i = 0; i < 9; i++) {
+                float sx = x + pd + i * step;
+                float lift = grow[i].get() * 1.8f;
+                Shape tile = Shape.rect(sx + 0.5f, y + pd + 0.5f - lift, SLOT - 1f, SLOT - 1f,
+                        Math.max(4f, HudChrome.cellRadius()));
+                HudChrome.plate(c, tile, true);
+            }
         }
 
-        // Wrapped animated glowing focus aura riding smoothly along the tiles
+        // Smooth animated selection indicator riding across slots
         float p = pos.get();
         float q = ((p % 9f) + 9f) % 9f;
-        c.pushClip(x - 6f, y - 10f, width + 12f, height + 20f);
-        drawSelection(c, x + pd + q * step, y + pd - 2.5f);
+        c.pushClip(x - 4f, y - 8f, width + 8f, height + 16f);
+        drawSelection(c, x + pd + q * step, y + pd - (dock ? 0f : 1.8f));
         if (q > 8f) {
-            drawSelection(c, x + pd + (q - 9f) * step, y + pd - 2.5f);
+            drawSelection(c, x + pd + (q - 9f) * step, y + pd - (dock ? 0f : 1.8f));
         }
         c.popClip();
 
-        // Off-hand companion floats as an independent glowing circular medallion!
+        // Off-hand companion in a matching quiet Stealth Matte pill
         float o = Easing.outCubic(off.get());
         if (o > 0.01f) {
             float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
-            float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
-            float cx = ox + slide + SLOT * 0.5f;
-            float cy = y + pd + SLOT * 0.5f;
-            float r = SLOT * 0.5f + 1.5f;
+            float slide = (1f - o) * (SLOT * 0.5f) * (offLeft ? 1f : -1f);
+            float sz = SLOT + (dock ? pd * 2f - 2f : 0f);
+            float oy = dock ? y + 1f : y + pd;
             c.pushAlpha(o);
-            Shape medal = Shape.circle(cx, cy, r);
+            Shape medal = Shape.rect(ox + slide - (dock ? pd - 1f : 0f), oy, sz, sz,
+                    Math.max(5f, HudChrome.radius()));
             HudChrome.plate(c, medal, true);
-            c.shadow(medal, 10f, Colors.alpha(Theme.accent, 0.36f), false);
-            c.stroke(medal, 1.0f, Colors.alpha(Theme.accent, 0.65f));
             c.popAlpha();
         }
 
@@ -193,7 +192,7 @@ public final class HotbarElement extends HudElement {
             float bw = SLOT - 6f;
             float by = y + height + 3.5f;
             c.pushAlpha(a);
-            HudChrome.bar(c, sx, by, bw, 2.4f, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
+            HudChrome.bar(c, sx, by, bw, 2.0f, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
             c.popAlpha();
         }
     }
@@ -257,25 +256,27 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
-        Shape box = HudChrome.petal(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, 6.5f, 2f);
+        Shape box = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, Math.max(4f, HudChrome.cellRadius()));
         switch (selection.get()) {
             case "Рамка" -> {
-                c.shadow(box, 10f, Colors.alpha(Theme.accent, 0.44f), false);
-                c.fill(box, Colors.alpha(Theme.accent, 0.16f));
-                c.stroke(box, 1.3f, Colors.alpha(Theme.accent, 0.95f));
+                c.fill(box, Colors.alpha(Theme.accent, 0.12f));
+                c.stroke(box, 0.9f, Colors.alpha(Theme.accent, 0.78f));
             }
             case "Полоска" -> {
-                c.fill(box, Colors.alpha(Theme.TEXT, 0.09f));
-                Shape bar = Shape.rect(sx + 4f, sy + SLOT - 2.4f, SLOT - 8f, 2.4f, 1.2f);
-                c.shadow(bar, 9f, Colors.alpha(Theme.accent, 0.65f), false);
-                c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
+                c.fill(box, Theme.DARK ? 0x18FFFFFF : 0x12000000);
+                Shape bar = Shape.rect(sx + 5f, sy + SLOT - 2.0f, SLOT - 10f, 1.8f, 0.9f);
+                if (HudChrome.shadowsEnabled()) {
+                    c.shadow(bar, 6f, Colors.alpha(Theme.accent, 0.55f), false);
+                }
+                c.fill(bar, Theme.accent);
             }
             default -> {
-                c.shadow(box, 12f, Colors.alpha(Theme.accent, 0.48f), false);
-                c.gradientV(box, Colors.alpha(Theme.accent, 0.20f), Colors.alpha(Theme.ACCENT_2, 0.36f));
-                c.stroke(box, 1.0f, Colors.lerp(Theme.accent, 0xFFFFFFFF, 0.22f));
-                Shape bar = Shape.rect(sx + 5f, sy + SLOT - 2.4f, SLOT - 10f, 2.2f, 1.1f);
-                c.shadow(bar, 6f, Colors.alpha(Theme.accent, 0.65f), false);
+                c.fill(box, Theme.DARK ? 0x1CFFFFFF : 0x14000000);
+                c.stroke(box, 0.75f, Colors.alpha(Theme.accent, 0.52f));
+                Shape bar = Shape.rect(sx + 6f, sy + SLOT - 2.0f, SLOT - 12f, 1.7f, 0.85f);
+                if (HudChrome.shadowsEnabled()) {
+                    c.shadow(bar, 5.5f, Colors.alpha(Theme.accent, 0.55f), false);
+                }
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
         }

@@ -192,59 +192,58 @@ public final class EffectsElement extends HudElement {
             return;
         }
         boolean right = alignRight();
+        HudChrome.frame(c, x, y, width, height, 0, right);
         float rowY = y;
         if (headerOn()) {
-            float tw = Math.min(width, HudChrome.tabWidth("Effects", String.valueOf(rows.size())));
-            HudChrome.tab(c, right ? x + width - tw : x, rowY, tw, HEAD_H - 1.5f, Icons.SPARKLES, "Effects",
+            HudChrome.titleRow(c, x, y, width, HEAD_H - 1f, Icons.SPARKLES, "Effects",
                     String.valueOf(rows.size()), right);
-            rowY += HEAD_H + 2f;
+            HudChrome.softLine(c, x + PAD_X, y + HEAD_H - 1f, width - PAD_X * 2f, 0.85f);
+            rowY += HEAD_H + 1f;
         } else {
             rowY += 2f;
         }
         SpriteAtlasTexture atlas = Canvas.spriteAtlas();
-        for (Row row : rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
             boolean bad = harmful.enabled() && row.type.value().getCategory() == StatusEffectCategory.HARMFUL;
             boolean ending = row.ticks >= 0 && row.ticks <= warnTicks();
             int accentCol = ending ? Theme.WARN : bad ? CRIMSON : Theme.accent;
             float alpha = iconAlpha(row, dt);
-            float rh = ROW_H - 2f;
-            Shape chipRow = right ? HudChrome.petalR(x, rowY + 1f, width, rh, 6.5f, 2f)
-                    : HudChrome.petal(x, rowY + 1f, width, rh, 6.5f, 2f);
-            HudChrome.plate(c, chipRow, true);
-            HudChrome.spine(c, right ? x + width - 1.5f : x + 1.5f, rowY + 1f + rh * 0.5f, rh - 6f, 2f, accentCol,
-                    Colors.lerp(accentCol, Theme.ACCENT_2, 0.65f));
+            if (i > 0) {
+                HudChrome.softLine(c, x + PAD_X, rowY, width - PAD_X * 2f, 0.35f);
+            }
 
             float cy = rowY + ROW_H * 0.5f - (bar.enabled() && row.ticks >= 0 ? 1.2f : 0f);
             float ix = right ? x + width - PAD_X - ICON : x + PAD_X;
-            c.shadow(Shape.circle(ix + ICON * 0.5f, cy, ICON * 0.55f), 6f, Colors.alpha(accentCol, 0.35f), false);
-            c.circle(ix + ICON * 0.5f, cy, ICON * 0.62f, Colors.alpha(accentCol, 0.20f));
+            c.rect(ix - 1.2f, cy - ICON * 0.5f - 1.2f, ICON + 2.4f, ICON + 2.4f, 3.6f,
+                    Colors.alpha(accentCol, Theme.DARK ? 0.14f : 0.10f));
             if (atlas != null) {
                 Sprite sprite = atlas.getSprite(InGameHud.getEffectTexture(row.type));
                 c.sprite(sprite, ix, cy - ICON * 0.5f, ICON, ICON, Canvas.multiplyAlpha(0xFFFFFFFF, alpha));
             }
             int nameColor = bad ? CRIMSON : Theme.TEXT;
-            int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.96f) : Colors.lerp(accentCol, 0xFFFFFFFF, 0.35f);
+            int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.96f) : Theme.TEXT_DIM;
             Odometer timer = timers.computeIfAbsent(row.key, k -> new Odometer());
             if (right) {
-                float nr = ix - 8f;
+                float nr = ix - 7.5f;
                 float nw = nameChipWidth(row);
                 float tx = nr - nw;
                 float adv = c.text(Fonts.TEXT_BOLD, row.name, tx, cy, NAME, nameColor);
                 if (!row.level.isEmpty()) {
-                    HudChrome.chip(c, row.level, tx + adv + 4f, cy, Colors.alpha(accentCol, 0.26f), accentCol);
+                    HudChrome.chip(c, row.level, tx + adv + 4f, cy, Colors.alpha(accentCol, 0.18f), accentCol);
                 }
                 timer.draw(c, Fonts.TEXT_BOLD, row.time, x + PAD_X + timeWidth(row.time), cy, TIME, timeColor, dt);
             } else {
-                float tx = ix + ICON + 8f;
+                float tx = ix + ICON + 7.5f;
                 float adv = c.text(Fonts.TEXT_BOLD, row.name, tx, cy, NAME, nameColor);
                 if (!row.level.isEmpty()) {
-                    HudChrome.chip(c, row.level, tx + adv + 4f, cy, Colors.alpha(accentCol, 0.26f), accentCol);
+                    HudChrome.chip(c, row.level, tx + adv + 4f, cy, Colors.alpha(accentCol, 0.18f), accentCol);
                 }
                 timer.draw(c, Fonts.TEXT_BOLD, row.time, x + width - PAD_X, cy, TIME, timeColor, dt);
             }
             if (bar.enabled() && row.ticks >= 0) {
                 float share = Math.min(1f, row.ticks / (float) Math.max(1, longest.getOrDefault(row.key, row.ticks)));
-                HudChrome.bar(c, x + PAD_X, rowY + ROW_H - 4.2f, width - PAD_X * 2f, 2f, share, 0f, accentCol, right);
+                HudChrome.bar(c, x + PAD_X, rowY + ROW_H - 3.8f, width - PAD_X * 2f, 1.8f, share, 0f, accentCol, right);
             }
             rowY += ROW_H;
         }

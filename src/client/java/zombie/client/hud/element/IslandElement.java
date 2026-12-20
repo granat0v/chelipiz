@@ -803,7 +803,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float bw = rowW.get();
         float bx = barX(x, bw);
 
-        // crisp architectural top deck — no rounded pill, no soft fillet blob
+        // Stealth Wave Dynamic Notch hub (flows seamlessly from y=0 in macOS Wave mode)
         int deckAccent = switch (kind) {
             case WARNING -> Theme.WARN;
             case EVENT -> eventColor != 0 ? eventColor : Theme.accent;
@@ -811,27 +811,42 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             case BOSS -> bossColor;
             default -> Theme.accent;
         };
-        // Sculpted obsidian-glass hub with luminous ambient wings & glowing lower beam
-        Shape hub = Shape.rect(px, y, pillW, topH).radii(4f, 4f, 12f, 12f);
-        c.shadow(hub, 18f, Colors.alpha(deckAccent, 0.34f), true);
-        HudChrome.plate(c, hub, false);
-        c.gradientH(hub, Colors.alpha(deckAccent, 0.16f), Colors.alpha(Theme.ACCENT_2, 0.16f));
-        c.stroke(hub, 0.85f, Colors.alpha(deckAccent, 0.44f));
-        // Vivid glowing horizon line tucked softly along the bottom edge of the hub
-        float beamW = Math.min(pillW - 22f, pillW * 0.68f);
-        Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.6f, beamW, 1.8f, 0.9f);
-        c.shadow(beam, 9f, Colors.alpha(deckAccent, 0.65f), false);
-        c.gradientH(beam, Colors.alpha(deckAccent, 0.25f), Colors.lerp(deckAccent, Theme.ACCENT_2, 0.85f));
-        // Side anchor fins for unmistakable custom silhouette
-        c.circle(px + 2.5f, y + 6.5f, 1.6f, Colors.alpha(deckAccent, 0.8f));
-        c.circle(px + pillW - 2.5f, y + 6.5f, 1.6f, Colors.alpha(Theme.ACCENT_2, 0.8f));
-
-        if (vis > 0.01f && bw > 4f) {
-            float rowTop = y + topH;
-            c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-            Shape shelf = Shape.rect(bx, rowTop + 3f, bw, rowH - 3f).radii(3.5f, 3.5f, 9f, 9f);
-            HudChrome.plate(c, shelf, true);
-            c.popAlpha();
+        boolean atTop = atTopEdge();
+        float reach = topReach();
+        boolean hasShelf = vis > 0.01f && bw > 4f;
+        if (atTop && HudChrome.waveTop()) {
+            float br = Math.max(7f, Math.min(13f, HudChrome.radius() + 3f));
+            float er = HudChrome.waveEarRadius();
+            Shape hub = HudChrome.notchShape(px, y, pillW, topH, reach, br, er);
+            if (hasShelf) {
+                float sbr = Math.max(6f, Math.min(10f, HudChrome.radius() + 1.5f));
+                c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
+                Shape shelf = Shape.rect(bx, y + topH - 2f, bw, rowH + 2f).radii(0f, 0f, sbr, sbr);
+                HudChrome.plate(c, shelf, true);
+                c.popAlpha();
+            }
+            HudChrome.plate(c, hub, true);
+            if (kind != Kind.IDLE && !HudChrome.accentNone()) {
+                float beamW = Math.min(pillW - 24f, Math.max(20f, pillW * 0.38f));
+                Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.4f, beamW, 1.4f, 0.7f);
+                if (HudChrome.accentGlow()) {
+                    c.shadow(beam, 9f, Colors.alpha(deckAccent, 0.55f), false);
+                }
+                c.gradientH(beam, Colors.alpha(deckAccent, 0.20f),
+                        Colors.alpha(Colors.lerp(deckAccent, Theme.ACCENT_2, 0.72f), 0.78f));
+            }
+        } else {
+            if (atTop) {
+                HudChrome.wave(c, px, y, pillW, topH, reach, kind != Kind.IDLE ? deckAccent : 0, false);
+            } else {
+                HudChrome.frame(c, px, y, pillW, topH, kind != Kind.IDLE ? deckAccent : 0, false);
+            }
+            if (hasShelf) {
+                float rowTop = y + topH;
+                c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
+                HudChrome.frame(c, bx, rowTop + 3f, bw, rowH - 3f, 0, false);
+                c.popAlpha();
+            }
         }
 
         float in = Easing.outCubic(Easing.clamp01((switchTime - 0.06f) * 5f));

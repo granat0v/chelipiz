@@ -45,13 +45,13 @@ public final class MediaPlayerElement extends HudElement {
     public static final String MODE_ISLAND = "В островке";
     private static final String BY_WORD = "По словам";
 
-    private static final float PAD = 6.5f;
-    private static final float W = 158f;
-    private static final float ART = 26f;
-    private static final float TITLE = 8.8f;
-    private static final float ARTIST = 7.3f;
-    private static final float TIME = 6.4f;
-    private static final float BAR = 2.2f;
+    private static final float PAD = 5.5f;
+    private static final float W = 144f;
+    private static final float ART = 23f;
+    private static final float TITLE = 8.1f;
+    private static final float ARTIST = 6.9f;
+    private static final float TIME = 6.2f;
+    private static final float BAR = 1.9f;
     private static final float MARQUEE_GAP = 22f;
 
     private final ModeSetting mode = add(new ModeSetting("Режим", MODE_CARD, MODE_CARD, MODE_ISLAND));
@@ -65,6 +65,8 @@ public final class MediaPlayerElement extends HudElement {
     private final NumberSetting offset = add(new NumberSetting("Сдвиг текста", 0, -2000, 2000, 50, " мс"))
             .visibleWhen(lyricsOn::enabled);
     private final BoolSetting cover = add(new BoolSetting("Обложка", true));
+    private final ModeSetting artStyle = add(new ModeSetting("Форма обложки", "Скруглённая", "Скруглённая", "Круг"))
+            .visibleWhen(cover::enabled);
     private final BoolSetting progress = add(new BoolSetting("Полоса прогресса", true));
     private final BoolSetting times = add(new BoolSetting("Время", true)).visibleWhen(() -> progress.enabled() && !inIslandMode());
     private final NumberSetting hidePaused = add(new NumberSetting("Скрывать на паузе", 30, 0, 120, 5, " с"));
@@ -564,11 +566,9 @@ public final class MediaPlayerElement extends HudElement {
         boolean has = hasArt();
         int accent = MediaDraw.coverAccent(has);
         float lh = lyricsH.get();
-        // Split compact vinyl cassette card + independent floating lyric petal below
-        float bodyH = lh > 1f && lyrics != null ? Math.max(40f, lyricsTop - 4f) : height;
-        HudChrome.frame(c, x, y, width, bodyH, accent, false);
-        HudChrome.spine(c, x + 1.5f, y + bodyH * 0.5f, bodyH - 12f, 2f, accent,
-                Colors.lerp(accent, Theme.ACCENT_2, 0.65f));
+        // Compact quiet Stealth Matte card + subtle separate lyric strip underneath
+        float bodyH = lh > 1f && lyrics != null ? Math.max(35f, lyricsTop - 3.5f) : height;
+        HudChrome.frame(c, x, y, width, bodyH, 0, false);
         drawArt(c, x, y, has, overArt(lx, ly));
         drawTitles(c, x, y);
         drawRight(c, x, y, accent);
@@ -576,8 +576,7 @@ public final class MediaPlayerElement extends HudElement {
             drawBar(c, x, y, accent);
         }
         if (lh > 1f && lyrics != null) {
-            Shape lyCard = HudChrome.petal(x + 4f, y + lyricsTop - 1.5f, width - 8f, lh + 3f, 6f, 2f);
-            HudChrome.plate(c, lyCard, true);
+            HudChrome.frame(c, x + 3f, y + lyricsTop - 1f, width - 6f, lh + 2.5f, 0, false);
             c.pushClip(x + PAD, y + lyricsTop - 1f, paneW, lh + 2f);
             drawLyrics(c, x + PAD, y + lyricsTop, lh);
             c.popClip();
@@ -598,10 +597,11 @@ public final class MediaPlayerElement extends HudElement {
         float ay = y + rowCy - art * 0.5f;
         float cx = ax + art * 0.5f;
         float cy = ay + art * 0.5f;
-        Shape disc = Shape.circle(cx, cy, art * 0.5f);
+        boolean round = artStyle.is("Круг");
+        Shape artShape = round ? Shape.circle(cx, cy, art * 0.5f)
+                : Shape.rect(ax, ay, art, art, Math.max(4f, HudChrome.cellRadius()));
         int ring = MediaDraw.coverAccent(has);
-        c.shadow(disc, 9f, Colors.alpha(ring, 0.44f), false);
-        c.fill(disc, Theme.WELL);
+        c.fill(artShape, Theme.WELL);
         float a = artIn.update(dt, has ? 1f : 0f);
         if (a < 0.999f) {
             c.icon(Icons.ALBUM, cx, cy, art * 0.46f, Colors.alpha(Theme.TEXT_DIM, 1f - a));
@@ -609,16 +609,17 @@ public final class MediaPlayerElement extends HudElement {
         if (has && a > 0.002f) {
             float k = 0.95f + 0.05f * Easing.outCubic(a);
             c.pushScale(cx, cy, k);
-            c.artwork(disc, Colors.alpha(0xFFFFFFFF, a));
+            c.artwork(artShape, Colors.alpha(0xFFFFFFFF, a));
             c.popTransform();
         }
-        // Subtle vinyl center pinhole + glowing rim
-        c.circle(cx, cy, 2.2f, Colors.alpha(0xFF000000, 0.55f));
-        c.circle(cx, cy, 1.0f, Colors.alpha(ring, 0.9f));
-        c.stroke(disc, 1.0f, Colors.alpha(ring, 0.72f));
+        if (round) {
+            c.circle(cx, cy, 1.8f, Colors.alpha(0xFF000000, 0.55f));
+            c.circle(cx, cy, 0.8f, Colors.alpha(ring, 0.85f));
+        }
+        c.stroke(artShape, 0.7f, Theme.DARK ? 0x26FFFFFF : 0x1A000000);
         if (hover) {
-            c.fill(disc, Colors.alpha(0xFF000000, 0.45f));
-            c.icon(shown.playing() ? Icons.PAUSE : Icons.PLAY, cx, cy, 10f, 0xFFFFFFFF);
+            c.fill(artShape, Colors.alpha(0xFF000000, 0.45f));
+            c.icon(shown.playing() ? Icons.PAUSE : Icons.PLAY, cx, cy, 9.5f, 0xFFFFFFFF);
         }
     }
 

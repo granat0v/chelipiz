@@ -166,33 +166,24 @@ public final class CooldownsElement extends HudElement {
             return;
         }
         boolean right = alignRight();
+        HudChrome.frame(c, x, y, width, height, 0, right);
         float rowY = y;
         if (headerOn()) {
-            float tw = Math.min(width, HudChrome.tabWidth("Cooldowns", String.valueOf(rows.size())));
-            HudChrome.tab(c, right ? x + width - tw : x, rowY, tw, HEAD_H - 1.5f, Icons.CLOCK, "Cooldowns",
+            HudChrome.titleRow(c, x, y, width, HEAD_H - 1f, Icons.CLOCK, "Cooldowns",
                     String.valueOf(rows.size()), right);
-            rowY += HEAD_H + 2f;
+            HudChrome.softLine(c, x + PAD_X, y + HEAD_H - 1f, width - PAD_X * 2f, 0.85f);
+            rowY += HEAD_H + 1f;
         } else {
             rowY += 2f;
         }
-        for (Row row : rows) {
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
             int col = row.share < 0.25f ? Theme.WARN : Theme.accent;
-            float rh = ROW_H - 2f;
-            Shape chipRow = right ? HudChrome.petalR(x, rowY + 1f, width, rh, 6.5f, 2f)
-                    : HudChrome.petal(x, rowY + 1f, width, rh, 6.5f, 2f);
-            HudChrome.plate(c, chipRow, true);
-            if (showFill()) {
-                float fw = Math.max(8f, width * Math.min(1f, row.share));
-                float fx = right ? x + width - fw : x;
-                Shape fill = right ? HudChrome.petalR(fx, rowY + 1f, fw, rh, 6.5f, 2f)
-                        : HudChrome.petal(fx, rowY + 1f, fw, rh, 6.5f, 2f);
-                c.gradientH(fill, Colors.alpha(col, right ? 0.04f : 0.30f), Colors.alpha(col, right ? 0.30f : 0.04f));
+            if (i > 0) {
+                HudChrome.softLine(c, x + PAD_X, rowY, width - PAD_X * 2f, 0.35f);
             }
-            // Glowing mini accent edge on the active side
-            HudChrome.spine(c, right ? x + width - 1.5f : x + 1.5f, rowY + 1f + rh * 0.5f, rh - 6f, 2f, col,
-                    Colors.lerp(col, Theme.ACCENT_2, 0.7f));
-            float cy = rowY + ROW_H * 0.5f;
-            float tx = right ? x + width - PAD_X - ICON - 8f : x + PAD_X + ICON + 8f;
+            float cy = rowY + ROW_H * 0.5f - (showFill() ? 1.2f : 0f);
+            float tx = right ? x + width - PAD_X - ICON - 7.5f : x + PAD_X + ICON + 7.5f;
             if (names.enabled()) {
                 if (right) {
                     c.textRight(Fonts.TEXT_BOLD, row.name, tx, cy + 0.1f, NAME_SIZE, Theme.TEXT);
@@ -202,11 +193,14 @@ public final class CooldownsElement extends HudElement {
             }
             if (showTime()) {
                 Odometer timer = timers.computeIfAbsent(row.group, k -> new Odometer());
-                float pillW = Fonts.TEXT_BOLD.width(row.time, TIME_SIZE) + 8f;
-                float px = right ? x + PAD_X - 2f : x + width - PAD_X + 2f - pillW;
-                c.rect(px, cy - 5.5f, pillW, 11f, 3.6f, Colors.alpha(col, 0.22f));
-                timer.draw(c, Fonts.TEXT_BOLD, row.time, px + pillW - 4f, cy + 0.1f, TIME_SIZE,
-                        Colors.lerp(col, 0xFFFFFFFF, 0.3f), dt);
+                float pillW = Fonts.TEXT_BOLD.width(row.time, TIME_SIZE) + 7f;
+                float px = right ? x + PAD_X : x + width - PAD_X - pillW;
+                c.rect(px, cy - 5.0f, pillW, 10f, 3.2f, Colors.alpha(col, Theme.DARK ? 0.16f : 0.12f));
+                timer.draw(c, Fonts.TEXT_BOLD, row.time, px + pillW - 3.5f, cy + 0.1f, TIME_SIZE, col, dt);
+            }
+            if (showFill()) {
+                HudChrome.bar(c, x + PAD_X, rowY + ROW_H - 3.8f, width - PAD_X * 2f, 1.8f,
+                        Math.min(1f, row.share), 0f, col, right);
             }
             rowY += ROW_H;
         }
@@ -221,10 +215,11 @@ public final class CooldownsElement extends HudElement {
             return;
         }
         boolean right = alignRight();
-        float rowY = headerOn() ? HEAD_H + 2f : 2f;
+        float rowY = headerOn() ? HEAD_H + 1f : 2f;
         float ix = right ? width - PAD_X - ICON * 0.5f : PAD_X + ICON * 0.5f;
         for (Row row : rows) {
-            ItemIcons.draw(context, row.stack, ix, rowY + ROW_H * 0.5f, 12f);
+            float cy = rowY + ROW_H * 0.5f - (showFill() ? 1.2f : 0f);
+            ItemIcons.draw(context, row.stack, ix, cy, 12f);
             rowY += ROW_H;
         }
     }

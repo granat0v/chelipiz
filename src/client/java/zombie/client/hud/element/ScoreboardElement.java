@@ -137,19 +137,16 @@ public final class ScoreboardElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean head = headerOn();
+        HudChrome.frame(c, x, y, width, height, 0, true);
         float firstRow = y + (head ? HEADER + 2f : 4f);
         if (head) {
-            Shape hdr = HudChrome.petalR(x, y, width, HEADER - 1f, 7f, 2.5f);
-            HudChrome.plate(c, hdr, true);
-            HudChrome.spine(c, x + width - 1.5f, y + (HEADER - 1f) * 0.5f, HEADER - 7f, 2f, Theme.accent, Theme.ACCENT_2);
-            float ts = 8.6f;
+            float ts = 8.4f;
             float tw = title.width(ts);
             float cy = y + (HEADER - 1f) * 0.5f;
             float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
             title.draw(c, tx, cy, ts, Theme.TEXT);
+            HudChrome.softLine(c, x + PAD, y + HEADER - 1f, width - PAD * 2f, 0.85f);
         }
-        Shape body = HudChrome.petalR(x, firstRow - 1f, width, height - (firstRow - y) + 1f, 8f, 2.5f);
-        HudChrome.plate(c, body, true);
         float right = x + width - PAD;
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
