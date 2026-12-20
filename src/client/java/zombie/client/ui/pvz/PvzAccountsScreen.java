@@ -131,7 +131,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
                 focusField == 2, PvzTheme.inside(mx, my, ix, y, sw, 26f) ? 1f : 0f, caretTime, false);
         if (statusTimer > 0f) {
             float a = Math.min(1f, statusTimer);
-            c.textRight(Fonts.TEXT_BOLD, statusText, ix + iw, y + 13f, 8.8f, Colors.alpha(statusColor, a));
+            c.textRight(Fonts.PVZ_UI, statusText, ix + iw, y + 13f, 8.8f, Colors.alpha(statusColor, a));
         }
         y += 34f;
 
@@ -155,7 +155,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (shown.isEmpty()) {
-            c.textCentered(Fonts.TEXT_BOLD,
+            c.textCentered(Fonts.PVZ_UI,
                     AccountManager.INSTANCE.accounts().isEmpty() ? "Нет аккаунтов" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + Math.min(60f, listH * 0.45f), 9.6f, PvzTheme.MUTED_TEXT);
         } else {
@@ -209,8 +209,8 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         }
 
         float tx = fx + fs + 11f;
-        c.text(Fonts.DISPLAY, name, tx, y + 15.5f, 11.2f, active ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
-        c.text(Fonts.TEXT, sub, tx, y + 29.5f, 8.2f, active ? 0xFFC5F5B0 : PvzTheme.MUTED_TEXT);
+        c.text(Fonts.PVZ_UI, name, tx, y + 15.5f, 11.2f, active ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
+        c.text(Fonts.PVZ_TEXT, sub, tx, y + 29.5f, 8.2f, active ? 0xFFC5F5B0 : PvzTheme.MUTED_TEXT);
 
         float right = x + w - 8f;
         if (removable) {

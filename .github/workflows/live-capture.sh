@@ -281,10 +281,17 @@ echo "=== Window title in singleplayer ===" > "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pause_menu_vanilla
 
-# Quit to main menu to capture all PvZ screens (coords calculated for 1280x720, uiScale=1.25)
+# Quit to main menu to capture the full entrance intro & all PvZ screens (1280x720, uiScale=1.25)
 focus_window
 xdotool mousemove --sync 640 469 click 1 2>/dev/null || true
-sleep 8
+# Wait until world save/disconnect finishes and PvzTitleScreen begins playing the intro
+sleep 2.8
+shot pvz_intro_ascii
+sleep 2.0
+shot pvz_intro_spin
+sleep 1.4
+shot pvz_intro_grab
+sleep 3.6
 echo "=== Window title on main menu ===" >> "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pvz_title
@@ -301,28 +308,28 @@ sleep 0.75
 shot pvz_title_classic
 
 # Open Singleplayer (tombstone tablet 1)
-xdotool mousemove --sync 250 294 click 1 2>/dev/null || true
+xdotool mousemove --sync 389 238 click 1 2>/dev/null || true
 sleep 3
 shot pvz_worlds
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Multiplayer (tombstone tablet 2)
-xdotool mousemove --sync 250 382 click 1 2>/dev/null || true
+xdotool mousemove --sync 389 348 click 1 2>/dev/null || true
 sleep 3
 shot pvz_servers
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Accounts (tombstone tablet 3)
-xdotool mousemove --sync 250 452 click 1 2>/dev/null || true
+xdotool mousemove --sync 389 436 click 1 2>/dev/null || true
 sleep 3
 shot pvz_accounts
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Options (tombstone tablet 4 — vanilla subscreen styled as PvZ 1 stone slabs)
-xdotool mousemove --sync 250 520 click 1 2>/dev/null || true
+xdotool mousemove --sync 389 520 click 1 2>/dev/null || true
 sleep 3
 shot pvz_options
 

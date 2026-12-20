@@ -10,21 +10,16 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 
 /**
- * Lazy GPU texture loader for the hand-painted Plants vs. Zombies 1 style UI sprites:
- * daytime lawn backdrop, 2D {@code ZOMBIE CLIENT} logo, carved stone tombstone, beveled stone &amp; wood button
- * plates, loading screen dirt/grass strips + spinning sod roll sheet, and original Browncoat Zombie poses.
+ * Lazy GPU texture loader for the streamlined PvZ 1 menu artwork: daytime lawn backdrop, carved stone
+ * tombstone, beveled granite button plate, Browncoat Zombie sprites, and intro 3D head spin + grabbing hand.
  */
 public final class PvzTextures {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/PvzTex");
-    public static final int SOD_ROLL_FRAMES = 12;
+    public static final int INTRO_SPIN_FRAMES = 16;
 
     private static NativeImageBackedTexture bgTex;
     private static boolean bgFailed;
     private static int bgWidth = 1280, bgHeight = 720;
-
-    private static NativeImageBackedTexture logoTex;
-    private static boolean logoFailed;
-    private static int logoWidth = 768, logoHeight = 409;
 
     private static NativeImageBackedTexture tombTex;
     private static boolean tombFailed;
@@ -33,19 +28,15 @@ public final class PvzTextures {
     private static NativeImageBackedTexture stoneBtnTex;
     private static boolean stoneBtnFailed;
 
-    private static NativeImageBackedTexture woodBtnTex;
-    private static boolean woodBtnFailed;
+    private static NativeImageBackedTexture introSpinTex;
+    private static boolean introSpinFailed;
 
-    private static NativeImageBackedTexture dirtTex;
-    private static boolean dirtFailed;
-    private static int dirtWidth = 768, dirtHeight = 161;
+    private static NativeImageBackedTexture handOpenTex;
+    private static boolean handOpenFailed;
+    private static int handWidth = 512, handHeight = 511;
 
-    private static NativeImageBackedTexture grassTex;
-    private static boolean grassFailed;
-    private static int grassWidth = 768, grassHeight = 155;
-
-    private static NativeImageBackedTexture sodRollTex;
-    private static boolean sodRollFailed;
+    private static NativeImageBackedTexture handGrabTex;
+    private static boolean handGrabFailed;
 
     private static NativeImageBackedTexture zombieIdleTex;
     private static boolean zombieIdleFailed;
@@ -72,21 +63,6 @@ public final class PvzTextures {
         return bgWidth / Math.max(1f, (float) bgHeight);
     }
 
-    public static GpuTextureView logo() {
-        RenderSystem.assertOnRenderThread();
-        if (logoTex != null) return logoTex.getGlTextureView();
-        if (logoFailed) return null;
-        logoTex = load("/assets/zombie/textures/gui/pvz_logo.png", "zombie pvz logo");
-        if (logoTex == null) { logoFailed = true; return null; }
-        NativeImage img = logoTex.getImage();
-        if (img != null) { logoWidth = img.getWidth(); logoHeight = img.getHeight(); }
-        return logoTex.getGlTextureView();
-    }
-
-    public static float logoAspect() {
-        return logoWidth / Math.max(1f, (float) logoHeight);
-    }
-
     public static GpuTextureView tombstone() {
         RenderSystem.assertOnRenderThread();
         if (tombTex != null) return tombTex.getGlTextureView();
@@ -111,52 +87,37 @@ public final class PvzTextures {
         return stoneBtnTex.getGlTextureView();
     }
 
-    public static GpuTextureView woodButton() {
+    public static GpuTextureView introSpin() {
         RenderSystem.assertOnRenderThread();
-        if (woodBtnTex != null) return woodBtnTex.getGlTextureView();
-        if (woodBtnFailed) return null;
-        woodBtnTex = load("/assets/zombie/textures/gui/pvz_wood_btn.png", "zombie pvz wood button");
-        if (woodBtnTex == null) { woodBtnFailed = true; return null; }
-        return woodBtnTex.getGlTextureView();
+        if (introSpinTex != null) return introSpinTex.getGlTextureView();
+        if (introSpinFailed) return null;
+        introSpinTex = load("/assets/zombie/textures/gui/pvz_intro_logo_spin.png", "zombie pvz intro spin");
+        if (introSpinTex == null) { introSpinFailed = true; return null; }
+        return introSpinTex.getGlTextureView();
     }
 
-    public static GpuTextureView loadbarDirt() {
+    public static GpuTextureView handOpen() {
         RenderSystem.assertOnRenderThread();
-        if (dirtTex != null) return dirtTex.getGlTextureView();
-        if (dirtFailed) return null;
-        dirtTex = load("/assets/zombie/textures/gui/pvz_loadbar_dirt.png", "zombie pvz loadbar dirt");
-        if (dirtTex == null) { dirtFailed = true; return null; }
-        NativeImage img = dirtTex.getImage();
-        if (img != null) { dirtWidth = img.getWidth(); dirtHeight = img.getHeight(); }
-        return dirtTex.getGlTextureView();
+        if (handOpenTex != null) return handOpenTex.getGlTextureView();
+        if (handOpenFailed) return null;
+        handOpenTex = load("/assets/zombie/textures/gui/pvz_hand_open.png", "zombie pvz hand open");
+        if (handOpenTex == null) { handOpenFailed = true; return null; }
+        NativeImage img = handOpenTex.getImage();
+        if (img != null) { handWidth = img.getWidth(); handHeight = img.getHeight(); }
+        return handOpenTex.getGlTextureView();
     }
 
-    public static float loadbarDirtAspect() {
-        return dirtWidth / Math.max(1f, (float) dirtHeight);
-    }
-
-    public static GpuTextureView loadbarGrass() {
+    public static GpuTextureView handGrab() {
         RenderSystem.assertOnRenderThread();
-        if (grassTex != null) return grassTex.getGlTextureView();
-        if (grassFailed) return null;
-        grassTex = load("/assets/zombie/textures/gui/pvz_loadbar_grass.png", "zombie pvz loadbar grass");
-        if (grassTex == null) { grassFailed = true; return null; }
-        NativeImage img = grassTex.getImage();
-        if (img != null) { grassWidth = img.getWidth(); grassHeight = img.getHeight(); }
-        return grassTex.getGlTextureView();
+        if (handGrabTex != null) return handGrabTex.getGlTextureView();
+        if (handGrabFailed) return null;
+        handGrabTex = load("/assets/zombie/textures/gui/pvz_hand_grab.png", "zombie pvz hand grab");
+        if (handGrabTex == null) { handGrabFailed = true; return null; }
+        return handGrabTex.getGlTextureView();
     }
 
-    public static float loadbarGrassAspect() {
-        return grassWidth / Math.max(1f, (float) grassHeight);
-    }
-
-    public static GpuTextureView sodRollSpin() {
-        RenderSystem.assertOnRenderThread();
-        if (sodRollTex != null) return sodRollTex.getGlTextureView();
-        if (sodRollFailed) return null;
-        sodRollTex = load("/assets/zombie/textures/gui/pvz_sod_roll_spin.png", "zombie pvz sod roll spin");
-        if (sodRollTex == null) { sodRollFailed = true; return null; }
-        return sodRollTex.getGlTextureView();
+    public static float handAspect() {
+        return handWidth / Math.max(1f, (float) handHeight);
     }
 
     public static GpuTextureView zombieIdle() {

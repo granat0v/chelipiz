@@ -190,13 +190,13 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (loading) {
-            c.textCentered(Fonts.TEXT_BOLD, "Загрузка…", listX + listW * 0.5f, listY + listH * 0.45f, 10.5f,
+            c.textCentered(Fonts.PVZ_UI, "Загрузка…", listX + listW * 0.5f, listY + listH * 0.45f, 10.5f,
                     PvzTheme.LIME_GLOW);
         } else if (!errorMsg.isEmpty()) {
-            c.textCentered(Fonts.TEXT_BOLD, errorMsg, listX + listW * 0.5f, listY + listH * 0.45f, 10f,
+            c.textCentered(Fonts.PVZ_UI, errorMsg, listX + listW * 0.5f, listY + listH * 0.45f, 10f,
                     PvzTheme.DANGER);
         } else if (filtered.isEmpty()) {
-            c.textCentered(Fonts.TEXT_BOLD,
+            c.textCentered(Fonts.PVZ_UI,
                     allWorlds.isEmpty() ? "Нет миров" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + listH * 0.45f, 10f, PvzTheme.MUTED_TEXT);
         } else {
@@ -268,16 +268,16 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
 
         float tx = x + 52f;
         float avail = w - 150f;
-        c.text(Fonts.DISPLAY, PvzTheme.ellipsize(Fonts.DISPLAY, s.getDisplayName(), 11.4f, avail),
+        c.text(Fonts.PVZ_UI, PvzTheme.ellipsize(Fonts.PVZ_UI, s.getDisplayName(), 11.4f, avail),
                 tx, y + 15.5f, 11.4f, sel ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
 
         String date = s.getLastPlayed() > 0L ? DATE_FMT.format(new Date(s.getLastPlayed())) : "—";
-        c.text(Fonts.TEXT, PvzTheme.ellipsize(Fonts.TEXT, s.getName() + "  |  " + date, 8.2f, avail),
+        c.text(Fonts.PVZ_TEXT, PvzTheme.ellipsize(Fonts.PVZ_TEXT, s.getName() + "  |  " + date, 8.2f, avail),
                 tx, y + 29.5f, 8.2f, PvzTheme.MUTED_TEXT);
 
         String modeLabel = modeRu(s.getGameMode(), s.isHardcore());
         String ver = s.getVersion().getString();
-        c.text(Fonts.TEXT_BOLD, modeLabel + (s.hasCheats() ? "  |  Читы" : "") + "  |  " + ver,
+        c.text(Fonts.PVZ_UI, modeLabel + (s.hasCheats() ? "  |  Читы" : "") + "  |  " + ver,
                 tx, y + 42f, 8.0f, s.isHardcore() ? PvzTheme.DANGER : PvzTheme.GOLD);
     }
 
@@ -287,9 +287,9 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         float mx0 = (screenW - mw) * 0.5f;
         float my0 = (screenH - mh) * 0.5f;
         PvzTheme.drawPanel(c, mx0, my0, mw, mh, "УДАЛЕНИЕ МИРА", Icons.WARNING);
-        c.textCentered(Fonts.TEXT_BOLD, "Удалить «" + sel.getDisplayName() + "»?",
+        c.textCentered(Fonts.PVZ_UI, "Удалить «" + sel.getDisplayName() + "»?",
                 screenW * 0.5f, my0 + 64f, 10.6f, PvzTheme.BONE_TEXT);
-        c.textCentered(Fonts.TEXT, "Восстановить мир будет нельзя.",
+        c.textCentered(Fonts.PVZ_TEXT, "Восстановить мир будет нельзя.",
                 screenW * 0.5f, my0 + 82f, 8.8f, PvzTheme.MUTED_TEXT);
         float bw = 132f;
         float by = my0 + mh - 42f;

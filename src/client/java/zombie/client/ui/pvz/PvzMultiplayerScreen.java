@@ -199,7 +199,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (filtered.isEmpty()) {
-            c.textCentered(Fonts.TEXT_BOLD,
+            c.textCentered(Fonts.PVZ_UI,
                     (serverList == null || serverList.size() == 0) ? "Нет серверов" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + listH * 0.45f, 9.6f, PvzTheme.MUTED_TEXT);
         } else {
@@ -271,24 +271,24 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
 
         float tx = x + 52f;
         float avail = w - 150f;
-        c.text(Fonts.DISPLAY, PvzTheme.ellipsize(Fonts.DISPLAY, info.name, 11.2f, avail),
+        c.text(Fonts.PVZ_UI, PvzTheme.ellipsize(Fonts.PVZ_UI, info.name, 11.2f, avail),
                 tx, y + 15.5f, 11.2f, sel ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
         String motd = info.label == null ? "" : Formatting.strip(info.label.getString());
         if (motd == null) {
             motd = "";
         }
         motd = motd.replace('\n', ' ').trim();
-        c.text(Fonts.TEXT, PvzTheme.ellipsize(Fonts.TEXT, motd.isEmpty() ? info.address : motd, 8.2f, avail),
+        c.text(Fonts.PVZ_TEXT, PvzTheme.ellipsize(Fonts.PVZ_TEXT, motd.isEmpty() ? info.address : motd, 8.2f, avail),
                 tx, y + 29.5f, 8.2f, PvzTheme.MUTED_TEXT);
-        c.text(Fonts.TEXT_BOLD, PvzTheme.ellipsize(Fonts.TEXT_BOLD, info.address, 8.0f, avail),
+        c.text(Fonts.PVZ_UI, PvzTheme.ellipsize(Fonts.PVZ_UI, info.address, 8.0f, avail),
                 tx, y + 42f, 8.0f, Colors.alpha(PvzTheme.INFO, 0.9f));
 
         String pingStr = info.ping >= 0 ? info.ping + " мс" : "—";
-        c.textRight(Fonts.TEXT_BOLD, pingStr, x + w - 12f, y + 17f, 9.0f, pingCol);
+        c.textRight(Fonts.PVZ_UI, pingStr, x + w - 12f, y + 17f, 9.0f, pingCol);
         if (info.playerCountLabel != null) {
             String players = Formatting.strip(info.playerCountLabel.getString());
             if (players != null && !players.isEmpty()) {
-                c.textRight(Fonts.TEXT, players, x + w - 12f, y + 34f, 8.2f, PvzTheme.BONE_TEXT);
+                c.textRight(Fonts.PVZ_TEXT, players, x + w - 12f, y + 34f, 8.2f, PvzTheme.BONE_TEXT);
             }
         }
     }
@@ -313,7 +313,7 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
 
         if (modal == Modal.DELETE) {
             String name = editingServer != null ? editingServer.name : "";
-            c.textCentered(Fonts.TEXT_BOLD, "Удалить «" + name + "»?", screenW * 0.5f, my0 + 68f, 10.6f,
+            c.textCentered(Fonts.PVZ_UI, "Удалить «" + name + "»?", screenW * 0.5f, my0 + 68f, 10.6f,
                     PvzTheme.BONE_TEXT);
             PvzTheme.drawWoodButton(c, ix, by, bw, 30f, "Удалить", Icons.DELETE,
                     PvzTheme.inside(mx, my, ix, by, bw, 30f) ? 1f : 0f, 0f, true, 2);
@@ -324,12 +324,12 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
 
         float fy = my0 + 50f;
         if (modal != Modal.DIRECT) {
-            c.text(Fonts.TEXT_BOLD, "Название", ix, fy + 6f, 8.8f, PvzTheme.MUTED_TEXT);
+            c.text(Fonts.PVZ_UI, "Название", ix, fy + 6f, 8.8f, PvzTheme.MUTED_TEXT);
             PvzTheme.drawTextField(c, ix, fy + 15f, iw, 28f, fieldName.toString(), "Мой сервер",
                     modalFocus == 1, PvzTheme.inside(mx, my, ix, fy + 15f, iw, 28f) ? 1f : 0f, caretTime, false);
             fy += 50f;
         }
-        c.text(Fonts.TEXT_BOLD, "IP / Адрес", ix, fy + 6f, 8.8f, PvzTheme.MUTED_TEXT);
+        c.text(Fonts.PVZ_UI, "IP / Адрес", ix, fy + 6f, 8.8f, PvzTheme.MUTED_TEXT);
         PvzTheme.drawTextField(c, ix, fy + 15f, iw, 28f, fieldAddr.toString(), "play.example.com",
                 modalFocus == 2, PvzTheme.inside(mx, my, ix, fy + 15f, iw, 28f) ? 1f : 0f, caretTime, false);
 

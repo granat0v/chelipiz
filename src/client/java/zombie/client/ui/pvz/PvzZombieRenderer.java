@@ -258,22 +258,22 @@ public final class PvzZombieRenderer {
     }
 
     private void drawNameplate(Canvas c, float cx, float cy, float scale, String name, float pop, float hover) {
-        float fontS = Math.max(9.0f, 10.2f * scale);
+        float fontS = Math.max(9.6f, 10.8f * scale);
         float faceS = 15f * scale;
-        float tw = Fonts.DISPLAY.width(name, fontS);
-        float pw = Math.max(108f * scale, faceS + tw + 42f * scale);
+        float tw = Fonts.PVZ_UI.width(name, fontS);
+        float pw = Math.max(106f * scale, faceS + tw + 36f * scale);
         float ph = 26f * scale;
         float popScale = 1f + (float) Math.sin(pop * Math.PI) * 0.16f + hover * 0.04f;
 
         c.pushScale(cx, cy, popScale);
-        // authentic hand-painted PvZ 1 wood signboard plank anchored above the zombie
+        // unified carved granite nameplate matching the tombstone and all menu buttons
         float bx = cx - pw * 0.5f;
         float by = cy - ph * 0.5f;
-        c.shadow(Shape.rect(bx + 2f, by + 3f, pw - 4f, ph - 2f, 3f), 10f, Colors.alpha(0xFF000000, 0.45f), true);
-        PvzTheme.drawWoodPlaque(c, bx, by, pw, ph, pop > 0.05f ? 0xFFFFFFFF : 0xFFF5EFE3);
+        c.shadow(Shape.rect(bx + 2f, by + 3f, pw - 4f, ph - 2f, 3f), 9f, Colors.alpha(0xFF000000, 0.42f), true);
+        PvzTheme.drawStonePlate(c, bx, by, pw, ph, pop > 0.05f ? 0xFFFFFFFF : 0xFFEDF1F7);
 
-        // 8x8 skin face of active nickname (inset neatly past the left iron nail)
-        float fx = bx + 13f * scale;
+        // 8x8 skin face of active nickname
+        float fx = bx + 9f * scale;
         float fy = cy - faceS * 0.5f;
         Shape faceFrame = Shape.rect(fx - 1f, fy - 1f, faceS + 2f, faceS + 2f, 2f);
         c.fill(faceFrame, OUTLINE);
@@ -281,15 +281,19 @@ public final class PvzZombieRenderer {
             c.rect(fx, fy, faceS, faceS, 1.5f, PvzTheme.GRASS_MID);
         }
 
-        // player active nickname
-        float tx = fx + faceS + 6f * scale;
-        c.text(Fonts.DISPLAY, name, tx + 1.0f, cy + 1.0f, fontS, OUTLINE);
-        c.text(Fonts.DISPLAY, name, tx, cy, fontS,
-                AccountManager.INSTANCE.originalActive() ? PvzTheme.PVZ_YELLOW : PvzTheme.PVZ_GREEN);
+        // player active nickname (clean carved dark ink at rest, bright glow only when freshly changed)
+        float tx = fx + faceS + 7f * scale;
+        int nameCol = pop > 0.05f
+                ? PvzTheme.PVZ_GREEN
+                : (hover > 0.2f ? PvzTheme.PVZ_YELLOW : PvzTheme.CARVED_TEXT);
+        if (pop > 0.05f || hover > 0.2f) {
+            c.text(Fonts.PVZ_UI, name, tx + 1.0f, cy + 1.0f, fontS, OUTLINE);
+        }
+        c.text(Fonts.PVZ_UI, name, tx, cy, fontS, nameCol);
 
         // show current dance mode ONLY on hover so resting screen stays uncluttered
         if (hover > 0.25f) {
-            float pillY = cy - ph * 0.5f - 10f * scale;
+            float pillY = cy - ph * 0.5f - 11f * scale;
             PvzTheme.drawBadge(c, cx, pillY, dance.label, PvzTheme.BONE_TEXT, false);
         }
         c.popTransform();
