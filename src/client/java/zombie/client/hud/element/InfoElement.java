@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
+import zombie.client.hud.HudManager;
 import zombie.client.hud.Readouts;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.MultiSetting;
@@ -24,7 +25,7 @@ import java.util.List;
  * Top tier: crisp individual telemetry chips (FPS, ping, speed, clock, etc.).
  * Bottom tier: compact floating coordinate/position tag directly underneath.
  */
-public final class InfoElement extends HudElement {
+public final class InfoElement extends HudElement implements HudManager.Ticking {
     private static final float CREST_W = 28f;
     private static final float CHIP_H = 19f;
     private static final float SUB_H = 15.5f;
@@ -72,8 +73,8 @@ public final class InfoElement extends HudElement {
     @Override
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
-        List<Readouts.Item> all = readouts.collect(frame.client, shownItems, frame.editing);
-        readouts.updateWidths(all, dt);
+        List<Readouts.Item> all = readouts.collect(frame, shownItems);
+        readouts.update(all, dt);
         topItems.clear();
         bottomItems.clear();
         if (splitRows.enabled()) {
