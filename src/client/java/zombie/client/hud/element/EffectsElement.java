@@ -7,6 +7,7 @@ import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
+import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
