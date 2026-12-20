@@ -148,8 +148,9 @@ public final class PvzIntroRenderer {
         float cx = w * 0.5f;
         float cy = h * 0.46f;
         float logoSize = Math.min(220f, Math.min(w, h) * 0.40f);
-        c.haze(Shape.rect(cx - logoSize, cy - logoSize, logoSize * 2f, logoSize * 2f, logoSize),
-                Colors.alpha(PvzTheme.accent(), 0.16f), Colors.alpha(PvzTheme.accent2(), 0.08f), t * 0.8f);
+        // Full-viewport haze avoids any circular seam behind the ASCII/3D skull
+        c.haze(Shape.rect(0f, 0f, w, h, 0f),
+                Colors.alpha(PvzTheme.accent(), 0.14f), Colors.alpha(PvzTheme.accent2(), 0.09f), t * 0.8f);
 
         // 1. Fast 22-line ASCII skull materializing
         if (t < T_ASCII_END + 0.28f) {
