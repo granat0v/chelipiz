@@ -300,50 +300,44 @@ xdotool mousemove 1279 719 2>/dev/null || true
 xdotool key --clearmodifiers r 2>/dev/null || true
 sleep 0.70
 fast_shot pvz_intro_ascii
-sleep 1.65
+sleep 1.55
 fast_shot pvz_intro_spin
-sleep 1.45
+sleep 1.35
 fast_shot pvz_intro_lunge
-sleep 0.35
+sleep 0.70
 fast_shot pvz_intro_grab
-sleep 0.55
+sleep 0.85
 fast_shot pvz_intro_pull
-sleep 1.6
+sleep 1.9
 
-# Click the dancing zombie on the right to switch dance -> Party
-xdotool mousemove --sync 922 420 click 1 2>/dev/null || true
-sleep 0.65
-shot pvz_title_party
-
-# Click again -> Classic PvZ 1 stance (move cursor off so idle sprite shows cleanly)
-xdotool mousemove --sync 922 420 click 1 2>/dev/null || true
+# Capture calm settled title screen with sprouted ground buttons & sharp standing zombie
 xdotool mousemove --sync 640 360 2>/dev/null || true
-sleep 0.75
-shot pvz_title_classic
+sleep 0.4
+shot pvz_title
 
-# Open Singleplayer (tombstone tablet 1)
-xdotool mousemove --sync 428 238 click 1 2>/dev/null || true
+# Open Singleplayer (ground button 1)
+xdotool mousemove --sync 400 347 click 1 2>/dev/null || true
 sleep 3
 shot pvz_worlds
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Multiplayer (tombstone tablet 2)
-xdotool mousemove --sync 428 348 click 1 2>/dev/null || true
+# Open Multiplayer (ground button 2)
+xdotool mousemove --sync 400 420 click 1 2>/dev/null || true
 sleep 3
 shot pvz_servers
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Accounts (tombstone tablet 3)
-xdotool mousemove --sync 428 436 click 1 2>/dev/null || true
+# Open Accounts (ground button 3)
+xdotool mousemove --sync 400 488 click 1 2>/dev/null || true
 sleep 3
 shot pvz_accounts
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Options (tombstone tablet 4 — vanilla subscreen styled as PvZ 1 stone slabs)
-xdotool mousemove --sync 428 520 click 1 2>/dev/null || true
+# Open Options (ground button 4 — vanilla subscreen styled as clean slate-emerald slabs)
+xdotool mousemove --sync 400 557 click 1 2>/dev/null || true
 sleep 3
 shot pvz_options
 

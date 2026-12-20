@@ -252,18 +252,18 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
     }
 
     private void drawServerRow(Canvas c, ServerInfo info, float x, float y, float w, float h, boolean sel, boolean hov) {
-        Shape card = Shape.rect(x, y, w, h, 9f);
+        Shape card = Shape.rect(x, y, w, h, 7f);
         c.gradientV(card,
-                sel ? 0xFF425061 : (hov ? 0xFF3F4654 : 0xFF333944),
-                sel ? 0xFF303A47 : 0xFF262B34);
-        c.stroke(card, sel ? 1.8f : 1.3f,
+                sel ? 0xFF314732 : (hov ? 0xFF2D3A2F : 0xFF232C24),
+                sel ? 0xFF243625 : 0xFF1C231D);
+        c.stroke(card, sel ? 1.8f : 1.2f,
                 Colors.alpha(sel ? PvzTheme.LIME_GLOW : (hov ? PvzTheme.GRASS_BRIGHT : PvzTheme.OUTLINE),
                         sel ? 0.9f : (hov ? 0.55f : 0.8f)));
 
         float icy = y + h * 0.5f;
-        Shape badge = Shape.rect(x + 9f, icy - 17f, 34f, 34f, 8f);
-        c.gradientV(badge, PvzTheme.STONE_MID, PvzTheme.STONE_DARK);
-        c.stroke(badge, 1.5f, PvzTheme.OUTLINE);
+        Shape badge = Shape.rect(x + 9f, icy - 17f, 34f, 34f, 6f);
+        c.gradientV(badge, 0xFF334436, 0xFF243026);
+        c.stroke(badge, 1.4f, PvzTheme.OUTLINE);
         int pingCol = info.ping < 0 ? PvzTheme.MUTED_TEXT
                 : info.ping < 80 ? PvzTheme.LIME_GLOW
                 : info.ping < 180 ? PvzTheme.GOLD : PvzTheme.DANGER;

@@ -2,74 +2,37 @@ package zombie.client.ui.pvz;
 
 import com.mojang.blaze3d.textures.GpuTextureView;
 import zombie.client.account.AccountManager;
-import zombie.client.account.SkinFaces;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.ui.Colors;
 
 /**
- * Dynamic animated original Plants vs. Zombies 1 Browncoat Zombie mascot rendered on the right side of the menus.
- * Uses crisp hand-painted cutout sprites ({@code pvz_zombie_idle.png}, {@code pvz_zombie_disco1.png},
- * {@code pvz_zombie_disco2.png}) plus horizontal UV mirroring, layered with squash-and-stretch breathing,
- * beat-synced dance jumps, sway, hover pointing reaction, click jump & mode switch, grounded grass shadow,
- * floating dance notes/sparkles, and an overhead wooden nameplate displaying the player's active nickname
- * and skin face.
+ * Calm, faithful original Plants vs. Zombies 1 Browncoat Zombie standing on the grass beside the menu.
+ * No frantic dancing or flickering mirror flips — just our razor-sharp inked {@code pvz_zombie_idle.png}
+ * with subtle idle breathing, a gentle hop on click, a soft contact shadow, and an authentic
+ * Minecraft-style overhead nametag (translucent black plate + crisp white pixel font).
  */
 public final class PvzZombieRenderer {
-    public enum Dance {
-        DISCO("Диско-танец"),
-        PARTY("Вечеринка"),
-        CLASSIC("Стойка PvZ");
-
-        public final String label;
-
-        Dance(String label) {
-            this.label = label;
-        }
-
-        public Dance next() {
-            Dance[] v = values();
-            return v[(ordinal() + 1) % v.length];
-        }
-    }
-
-    private static final int OUTLINE = 0xFF151710;
-
-    private Dance dance = Dance.DISCO;
-    private boolean autoCycle = true;
-    private float cycleTimer;
     private float time;
     private float hover;
-    private float jumpTimer = -1f;
+    private float hopTimer = -1f;
     private float namePop;
     private String lastShownName = "";
-    private float lastBeatPhase;
-    private float posePop;
-
-    // hit bounds updated each frame for hover / click interaction
     private float hitX, hitY, hitW, hitH;
 
-    public Dance dance() {
-        return dance;
-    }
-
+    /** Kept as a no-op/gentle nod so existing screens stay API-compatible. */
     public void nextDance() {
-        dance = dance.next();
-        autoCycle = false;
-        cycleTimer = 0f;
-        posePop = 1f;
         triggerJump();
     }
 
     public void triggerJump() {
-        jumpTimer = 0f;
+        hopTimer = 0f;
     }
 
     public void celebrateAccountSwitch() {
         namePop = 1f;
-        posePop = 1f;
-        jumpTimer = 0f;
+        hopTimer = 0f;
     }
 
     public boolean hitTest(float mx, float my) {
@@ -78,224 +41,89 @@ public final class PvzZombieRenderer {
 
     public boolean onClick(float mx, float my) {
         if (hitTest(mx, my)) {
-            dance = dance.next();
-            autoCycle = false;
-            cycleTimer = 0f;
-            posePop = 1f;
             triggerJump();
             return true;
         }
         return false;
     }
 
-    /**
-     * @param footX  horizontal center of the zombie's shoes on the lawn
-     * @param footY  ground baseline where the zombie's shoes rest
-     * @param scale  scale factor (~1.0 at 540p, ~1.35 at 720p)
-     */
     public void render(Canvas c, float footX, float footY, float scale, float mouseX, float mouseY, float dt) {
         time += dt;
-        cycleTimer += dt;
-        if (autoCycle && cycleTimer > 12f) {
-            cycleTimer = 0f;
-            dance = dance.next();
-            posePop = 0.8f;
-        }
 
-        // detect account switches made externally so the nameplate bounces
         String activeName = AccountManager.INSTANCE.currentName();
         if (!activeName.equals(lastShownName)) {
             if (!lastShownName.isEmpty()) {
                 namePop = 1f;
-                jumpTimer = 0f;
+                hopTimer = 0f;
             }
             lastShownName = activeName;
         }
         namePop = Math.max(0f, namePop - dt * 2.2f);
-        posePop = Math.max(0f, posePop - dt * 4.5f);
 
-        // interaction hit box covering full sprite + nameplate
-        hitW = 148f * scale;
-        hitH = 210f * scale;
+        hitW = 140f * scale;
+        hitH = 205f * scale;
         hitX = footX - hitW * 0.5f;
         hitY = footY - hitH + 8f * scale;
         boolean hovered = hitTest(mouseX, mouseY);
         hover += ((hovered ? 1f : 0f) - hover) * Math.min(1f, dt * 10f);
 
-        // jump arc triggered on click / account change
-        float jumpH = 0f;
-        if (jumpTimer >= 0f) {
-            jumpTimer += dt;
-            float dur = 0.54f;
-            if (jumpTimer >= dur) {
-                jumpTimer = -1f;
+        // Gentle, natural idle hop on click / account change (no frantic dancing!)
+        float hopH = 0f;
+        if (hopTimer >= 0f) {
+            hopTimer += dt;
+            float dur = 0.36f;
+            if (hopTimer >= dur) {
+                hopTimer = -1f;
             } else {
-                float u = jumpTimer / dur;
-                jumpH = (float) Math.sin(u * Math.PI) * 34f;
+                hopH = (float) Math.sin((hopTimer / dur) * Math.PI) * 14f;
             }
         }
 
-        // select authentic PvZ 1 sprite pose + beat-driven bounce/sway/squash-stretch
-        GpuTextureView sprite;
-        boolean flip = false;
-        float swayX = 0f;
-        float beatHop = 0f;
-        float squash = 1f;
-        float beatFreq;
+        // Calm, subtle breathing cycle (matches original PvZ 1 standing idle rhythm)
+        float breath = (float) Math.sin(time * 2.0f);
+        float bobY = breath * 1.8f;
+        float squashY = 1f + breath * 0.014f + hover * 0.015f;
+        float squashX = 1f / squashY;
 
-        if (dance == Dance.DISCO) {
-            beatFreq = 1.95f;
-            float b = time * beatFreq;
-            int step = ((int) Math.floor(b)) & 3;
-            float sub = b - (float) Math.floor(b);
-            if (sub < lastBeatPhase) {
-                posePop = Math.max(posePop, 0.55f);
-            }
-            lastBeatPhase = sub;
+        float spriteSize = 216f * scale;
+        float drawW = spriteSize * squashX;
+        float drawH = spriteSize * squashY;
+        float drawX = footX - drawW * 0.5f;
+        float drawY = footY + 6f * scale - hopH * scale + bobY * scale - drawH;
 
-            switch (step) {
-                case 0 -> {
-                    sprite = PvzTextures.zombieDisco1();
-                    flip = false;
-                }
-                case 1 -> {
-                    sprite = PvzTextures.zombieDisco2();
-                    flip = false;
-                }
-                case 2 -> {
-                    sprite = PvzTextures.zombieDisco1();
-                    flip = true;
-                }
-                default -> {
-                    sprite = PvzTextures.zombieDisco2();
-                    flip = true;
-                }
-            }
-            beatHop = Math.abs((float) Math.sin(b * Math.PI)) * 11f;
-            swayX = (float) Math.sin(b * Math.PI * 0.5f) * 9f;
-            // crisp cartoon squash on landing and stretch near peak of jump
-            squash = 1f + (float) Math.cos(b * Math.PI * 2.0f) * 0.045f;
-        } else if (dance == Dance.PARTY) {
-            beatFreq = 2.65f;
-            float b = time * beatFreq;
-            int step = ((int) Math.floor(b)) % 6;
-            float sub = b - (float) Math.floor(b);
-            if (sub < lastBeatPhase) {
-                posePop = Math.max(posePop, 0.72f);
-            }
-            lastBeatPhase = sub;
+        // Fast, clean ground contact shadow ellipse under both shoes (zero shader blur!)
+        float shScale = 1f - Math.min(0.30f, hopH / 45f);
+        float shW = 94f * scale * shScale;
+        float shH = 14f * scale * shScale;
+        c.rect(footX - shW * 0.5f, footY - shH * 0.36f, shW, shH, shH * 0.5f,
+                Colors.alpha(0xFF102A0C, 0.42f * shScale));
 
-            switch (step) {
-                case 0 -> {
-                    sprite = PvzTextures.zombieDisco1();
-                    flip = false;
-                }
-                case 1 -> {
-                    sprite = PvzTextures.zombieIdle();
-                    flip = false;
-                }
-                case 2 -> {
-                    sprite = PvzTextures.zombieDisco2();
-                    flip = false;
-                }
-                case 3 -> {
-                    sprite = PvzTextures.zombieDisco1();
-                    flip = true;
-                }
-                case 4 -> {
-                    sprite = PvzTextures.zombieIdle();
-                    flip = true;
-                }
-                default -> {
-                    sprite = PvzTextures.zombieDisco2();
-                    flip = true;
-                }
-            }
-            beatHop = Math.abs((float) Math.sin(b * Math.PI)) * 16f;
-            swayX = (float) Math.sin(b * Math.PI * 0.5f) * 14f;
-            squash = 1f + (float) Math.cos(b * Math.PI * 2.0f) * 0.06f;
-        } else {
-            // CLASSIC idle shamble (points happily on mouse hover!)
-            beatFreq = 1.0f;
-            float b = time * 1.3f;
-            sprite = hovered ? PvzTextures.zombieDisco1() : PvzTextures.zombieIdle();
-            flip = false;
-            beatHop = Math.max(0f, (float) Math.sin(b * 1.6f)) * 3.5f;
-            swayX = (float) Math.sin(b * 0.85f) * 4.5f;
-            squash = 1f + (float) Math.sin(b * 2.0f) * 0.025f;
-        }
-
-        if (sprite == null) {
-            sprite = PvzTextures.zombieIdle();
-        }
-
-        float totalJump = jumpH + beatHop;
-        float spriteSize = 212f * scale;
-        float popMul = 1f + posePop * 0.055f + hover * 0.035f;
-        float drawW = spriteSize * (1f / squash) * popMul;
-        float drawH = spriteSize * squash * popMul;
-        float drawX = footX + swayX * scale - drawW * 0.5f;
-        // sprite canvas has shoes grounded tightly near the bottom (south-gravity extent)
-        float drawY = footY + 6f * scale - totalJump * scale - drawH;
-
-        // 1. Grounded soft contact shadow right on the green grass under both shoes (no neon glow halo)
-        float shScale = 1f - Math.min(0.45f, totalJump / 75f);
-        float shW = 104f * scale * shScale;
-        float shH = 18f * scale * shScale;
-        c.shadow(Shape.rect(footX - shW * 0.5f + swayX * 0.45f * scale, footY - shH * 0.42f, shW, shH, shH * 0.5f),
-                11f * scale, Colors.alpha(0xFF0A1D08, 0.58f * shScale + 0.14f), false);
-
-        // 2. Crisp hand-painted original PvZ 1 zombie sprite
+        GpuTextureView sprite = PvzTextures.zombieIdle();
         if (sprite != null) {
-            float u0 = flip ? 1f : 0f;
-            float u1 = flip ? 0f : 1f;
-            c.image(Shape.rect(drawX, drawY, drawW, drawH, 0f), sprite, u0, 0f, u1, 1f, 0xFFFFFFFF, false);
+            c.image(Shape.rect(drawX, drawY, drawW, drawH, 0f), sprite, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
         }
 
-        // 3. Subtle overhead wooden nameplate with player's active nickname & skin face (no badge clutter at rest)
-        float plateAnchorY = footY - (236f + totalJump * 0.55f) * scale;
-        drawNameplate(c, footX + swayX * 0.35f * scale, plateAnchorY, scale, activeName, namePop, hover);
+        // Authentic Minecraft overhead nametag (translucent black bar + crisp white pixel font)
+        float tagY = footY - (226f + hopH * 0.45f) * scale + bobY * 0.4f * scale;
+        drawMinecraftNametag(c, footX, tagY, scale, activeName, namePop);
     }
 
-    private void drawNameplate(Canvas c, float cx, float cy, float scale, String name, float pop, float hover) {
-        float fontS = Math.max(9.6f, 10.8f * scale);
-        float faceS = 15f * scale;
-        float tw = Fonts.PVZ_UI.width(name, fontS);
-        float pw = Math.max(106f * scale, faceS + tw + 36f * scale);
-        float ph = 26f * scale;
-        float popScale = 1f + (float) Math.sin(pop * Math.PI) * 0.16f + hover * 0.04f;
+    private void drawMinecraftNametag(Canvas c, float cx, float cy, float scale, String name, float pop) {
+        float fontS = Math.max(7.2f, 8.2f * scale);
+        float tw = Fonts.MC_TAG.width(name, fontS);
+        float padX = 5.5f * scale;
+        float padY = 3.5f * scale;
+        float bw = tw + padX * 2f;
+        float bh = fontS + padY * 2f;
+        float popMul = 1f + (float) Math.sin(pop * Math.PI) * 0.14f;
 
-        c.pushScale(cx, cy, popScale);
-        // unified carved granite nameplate matching the tombstone and all menu buttons
-        float bx = cx - pw * 0.5f;
-        float by = cy - ph * 0.5f;
-        c.shadow(Shape.rect(bx + 2f, by + 3f, pw - 4f, ph - 2f, 3f), 9f, Colors.alpha(0xFF000000, 0.42f), true);
-        PvzTheme.drawStonePlate(c, bx, by, pw, ph, pop > 0.05f ? 0xFFFFFFFF : 0xFFEDF1F7);
-
-        // 8x8 skin face of active nickname
-        float fx = bx + 9f * scale;
-        float fy = cy - faceS * 0.5f;
-        Shape faceFrame = Shape.rect(fx - 1f, fy - 1f, faceS + 2f, faceS + 2f, 2f);
-        c.fill(faceFrame, OUTLINE);
-        if (!SkinFaces.draw(c, name, fx, fy, faceS)) {
-            c.rect(fx, fy, faceS, faceS, 1.5f, PvzTheme.GRASS_MID);
-        }
-
-        // player active nickname (clean carved dark ink at rest, bright glow only when freshly changed)
-        float tx = fx + faceS + 7f * scale;
-        int nameCol = pop > 0.05f
-                ? PvzTheme.PVZ_GREEN
-                : (hover > 0.2f ? PvzTheme.PVZ_YELLOW : PvzTheme.CARVED_TEXT);
-        if (pop > 0.05f || hover > 0.2f) {
-            c.text(Fonts.PVZ_UI, name, tx + 1.0f, cy + 1.0f, fontS, OUTLINE);
-        }
-        c.text(Fonts.PVZ_UI, name, tx, cy, fontS, nameCol);
-
-        // show current dance mode ONLY on hover so resting screen stays uncluttered
-        if (hover > 0.25f) {
-            float pillY = cy - ph * 0.5f - 11f * scale;
-            PvzTheme.drawBadge(c, cx, pillY, dance.label, PvzTheme.BONE_TEXT, false);
-        }
+        c.pushScale(cx, cy, popMul);
+        // Classic Minecraft translucent black nametag background (no stone frame, no rounded slop!)
+        c.rect(cx - bw * 0.5f, cy - bh * 0.5f, bw, bh, 0f, 0x66000000);
+        // Crisp 1px Minecraft shadow + white (or brief green flash on account switch) pixel text
+        int textCol = pop > 0.08f ? 0xFF55FF55 : 0xFFFFFFFF;
+        c.textCentered(Fonts.MC_TAG, name, cx + 1.0f, cy + 1.0f, fontS, 0xAA3F3F3F);
+        c.textCentered(Fonts.MC_TAG, name, cx, cy, fontS, textCol);
         c.popTransform();
     }
 }

@@ -20,8 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import zombie.client.render.UiLayer;
 
 /**
- * Restyles vanilla {@link SliderWidget} controls (FOV, volume, graphics sliders) into recessed granite tracks with
- * a carved stone handle and the unified {@code Balsamiq Sans Bold} font.
+ * Restyles vanilla {@link SliderWidget} controls into calm dark-emerald tracks matching the redesigned PvZ dialogs.
  */
 @Mixin(SliderWidget.class)
 public abstract class PvzSliderWidgetMixin extends ClickableWidget {
@@ -52,29 +51,28 @@ public abstract class PvzSliderWidgetMixin extends ClickableWidget {
         boolean active = this.active;
         boolean hovered = this.isHovered() && active;
 
-        // recessed dark slate trough
-        context.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF1B1E24);
-        context.fillGradient(x, y, x + w, y + h, 0xFF28303B, 0xFF343D4B);
-        context.fill(x, y, x + w, y + 1, 0xFF1A2029);
-        context.fill(x, y + h - 1, x + w, y + h, 0x448E9BAC);
+        int border = hovered ? 0xFF66E842 : 0xFF4D6B48;
+        context.fill(x - 1, y - 1, x + w + 1, y + h + 1, border);
+        context.fillGradient(x, y, x + w, y + h, 0xFF172019, 0xFF1D281F);
 
-        // beveled granite knob
-        int knobW = 9;
         double clamped = Math.max(0.0, Math.min(1.0, this.value));
+        int fillW = (int) Math.round(clamped * w);
+        if (fillW > 0) {
+            context.fillGradient(x, y, x + fillW, y + h, 0xFF3E782B, 0xFF2B561E);
+        }
+
+        int knobW = 8;
         int kx = x + (int) Math.round(clamped * (w - knobW));
-        int kTop = !active ? 0xFF666E79 : (hovered ? 0xFFA5B2C2 : 0xFF8C97A7);
-        int kBot = !active ? 0xFF4E5560 : (hovered ? 0xFF7B8797 : 0xFF697383);
-        context.fill(kx - 1, y, kx + knobW + 1, y + h, 0xFF1B1E24);
-        context.fillGradient(kx, y + 1, kx + knobW, y + h - 1, kTop, kBot);
-        context.fill(kx, y + 1, kx + knobW, y + 2, hovered ? 0xCCFFF6CC : 0x88CFD9E6);
+        context.fill(kx - 1, y, kx + knobW + 1, y + h, 0xFF141D15);
+        context.fillGradient(kx, y + 1, kx + knobW, y + h - 1,
+                hovered ? 0xFF8EF24E : 0xFF66C93E, hovered ? 0xFF56B828 : 0xFF3F8F20);
 
         Text styled = getMessage().copy().styled(s -> s.withParent(ZOMBIE$PVZ_STYLE));
         TextRenderer tr = mc.textRenderer;
         int tw = tr.getWidth(styled);
         int tx = x + (w - tw) / 2;
         int ty = y + (h - 9) / 2;
-        int textCol = !active ? 0xFFA0A8B3 : (hovered ? 0xFFFFF39C : 0xFFECF1F7);
-        context.drawText(tr, styled, tx, ty, textCol, true);
+        context.drawText(tr, styled, tx, ty, !active ? 0xFF7B877C : (hovered ? 0xFFFFEE88 : 0xFFF4F1E5), true);
         ci.cancel();
     }
 }

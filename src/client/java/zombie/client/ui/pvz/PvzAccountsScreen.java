@@ -192,10 +192,10 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
     private void drawAccountRow(Canvas c, float x, float y, float w, float h, String name, String sub,
                                 boolean active, boolean removable, float mx, float my) {
         boolean hov = PvzTheme.inside(mx, my, x, y, w, h);
-        Shape card = Shape.rect(x, y, w, h, 9f);
+        Shape card = Shape.rect(x, y, w, h, 7f);
         c.gradientV(card,
-                active ? 0xFF3C4D3B : (hov ? 0xFF414957 : 0xFF343B46),
-                active ? 0xFF2A3829 : 0xFF272C35);
+                active ? 0xFF314732 : (hov ? 0xFF2D3A2F : 0xFF232C24),
+                active ? 0xFF243625 : 0xFF1C231D);
         c.stroke(card, active ? 1.8f : 1.3f,
                 Colors.alpha(active ? PvzTheme.LIME_GLOW : (hov ? PvzTheme.GRASS_BRIGHT : PvzTheme.OUTLINE),
                         active ? 0.9f : (hov ? 0.55f : 0.8f)));

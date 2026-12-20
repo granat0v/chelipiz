@@ -10,8 +10,9 @@ import org.slf4j.LoggerFactory;
 import java.io.InputStream;
 
 /**
- * Lazy GPU texture loader for the streamlined PvZ 1 menu artwork: daytime lawn backdrop, carved stone
- * tombstone, beveled granite button plate, Browncoat Zombie sprites, and intro 3D head spin + grabbing hand.
+ * Minimal, fast GPU texture loader keeping only the 5 essential assets:
+ * clean geometric daytime lawn backdrop, sharpened Browncoat Zombie idle cutout,
+ * 3D spinning head medallion strip, and outstretched/grabbing zombie arm sprites.
  */
 public final class PvzTextures {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/PvzTex");
@@ -20,13 +21,6 @@ public final class PvzTextures {
     private static NativeImageBackedTexture bgTex;
     private static boolean bgFailed;
     private static int bgWidth = 1280, bgHeight = 720;
-
-    private static NativeImageBackedTexture tombTex;
-    private static boolean tombFailed;
-    private static int tombWidth = 443, tombHeight = 768;
-
-    private static NativeImageBackedTexture stoneBtnTex;
-    private static boolean stoneBtnFailed;
 
     private static NativeImageBackedTexture introSpinTex;
     private static boolean introSpinFailed;
@@ -40,12 +34,18 @@ public final class PvzTextures {
 
     private static NativeImageBackedTexture zombieIdleTex;
     private static boolean zombieIdleFailed;
-    private static NativeImageBackedTexture zombieDisco1Tex;
-    private static boolean zombieDisco1Failed;
-    private static NativeImageBackedTexture zombieDisco2Tex;
-    private static boolean zombieDisco2Failed;
 
     private PvzTextures() {
+    }
+
+    /** Pre-warms all intro/menu textures once so the opening hand animation never stutters mid-flight. */
+    public static void warmUp() {
+        RenderSystem.assertOnRenderThread();
+        backdrop();
+        introSpin();
+        handOpen();
+        handGrab();
+        zombieIdle();
     }
 
     public static GpuTextureView backdrop() {
@@ -61,30 +61,6 @@ public final class PvzTextures {
 
     public static float backdropAspect() {
         return bgWidth / Math.max(1f, (float) bgHeight);
-    }
-
-    public static GpuTextureView tombstone() {
-        RenderSystem.assertOnRenderThread();
-        if (tombTex != null) return tombTex.getGlTextureView();
-        if (tombFailed) return null;
-        tombTex = load("/assets/zombie/textures/gui/pvz_tombstone.png", "zombie pvz tombstone");
-        if (tombTex == null) { tombFailed = true; return null; }
-        NativeImage img = tombTex.getImage();
-        if (img != null) { tombWidth = img.getWidth(); tombHeight = img.getHeight(); }
-        return tombTex.getGlTextureView();
-    }
-
-    public static float tombstoneAspect() {
-        return tombWidth / Math.max(1f, (float) tombHeight);
-    }
-
-    public static GpuTextureView stoneButton() {
-        RenderSystem.assertOnRenderThread();
-        if (stoneBtnTex != null) return stoneBtnTex.getGlTextureView();
-        if (stoneBtnFailed) return null;
-        stoneBtnTex = load("/assets/zombie/textures/gui/pvz_stone_btn.png", "zombie pvz stone button");
-        if (stoneBtnTex == null) { stoneBtnFailed = true; return null; }
-        return stoneBtnTex.getGlTextureView();
     }
 
     public static GpuTextureView introSpin() {
@@ -129,24 +105,6 @@ public final class PvzTextures {
         zombieIdleTex = load("/assets/zombie/textures/gui/pvz_zombie_idle.png", "zombie pvz idle");
         if (zombieIdleTex == null) { zombieIdleFailed = true; return null; }
         return zombieIdleTex.getGlTextureView();
-    }
-
-    public static GpuTextureView zombieDisco1() {
-        RenderSystem.assertOnRenderThread();
-        if (zombieDisco1Tex != null) return zombieDisco1Tex.getGlTextureView();
-        if (zombieDisco1Failed) return null;
-        zombieDisco1Tex = load("/assets/zombie/textures/gui/pvz_zombie_disco1.png", "zombie pvz disco1");
-        if (zombieDisco1Tex == null) { zombieDisco1Failed = true; return null; }
-        return zombieDisco1Tex.getGlTextureView();
-    }
-
-    public static GpuTextureView zombieDisco2() {
-        RenderSystem.assertOnRenderThread();
-        if (zombieDisco2Tex != null) return zombieDisco2Tex.getGlTextureView();
-        if (zombieDisco2Failed) return null;
-        zombieDisco2Tex = load("/assets/zombie/textures/gui/pvz_zombie_disco2.png", "zombie pvz disco2");
-        if (zombieDisco2Tex == null) { zombieDisco2Failed = true; return null; }
-        return zombieDisco2Tex.getGlTextureView();
     }
 
     private static NativeImageBackedTexture load(String path, String debugName) {
