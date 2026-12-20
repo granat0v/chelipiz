@@ -53,7 +53,7 @@ public final class ModuleListElement extends HudElement {
     private float phase;
 
     private final BoolSetting plates = add(new BoolSetting("Подложка", true));
-    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность подложки", 52, 10, 90, 2, "%"));
+    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность подложки", 60, 10, 90, 2, "%"));
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
@@ -187,7 +187,9 @@ public final class ModuleListElement extends HudElement {
         float span = Math.max(WAVE_SPAN, height * 1.4f);
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
-        float rad = Math.min(HudChrome.radius() * 0.72f, rh * 0.42f);
+        int cTextStart = Theme.DARK ? Colors.lerp(cStart, 0xFFFFFFFF, 0.34f) : cStart;
+        int cTextEnd = Theme.DARK ? Colors.lerp(cEnd, 0xFFFFFFFF, 0.28f) : cEnd;
+        float rad = Math.min(HudChrome.radius() * 0.78f, rh * 0.46f);
 
         for (int i = 0; i < order.size(); i++) {
             Entry entry = order.get(i);
@@ -215,20 +217,21 @@ public final class ModuleListElement extends HudElement {
 
             // 1) Analytic dual-layer Gaussian neon bloom UNDER the gradient text (zero glyph artifacts!)
             if (showGlow) {
-                Shape outerBloom = Shape.rect(tx - 1.5f, cy - 3.8f, nameW + 3f, 7.6f, 3.8f);
-                c.shadow(outerBloom, 13f, Colors.alpha(waveCol, Math.min(0.80f, 0.36f * gStr)), false);
+                Shape outerBloom = Shape.rect(tx - 1.5f, cy - 4.0f, nameW + 3f, 8.0f, 4.0f);
+                c.shadow(outerBloom, 14f, Colors.alpha(waveCol, Math.min(0.85f, 0.46f * gStr)), false);
                 c.shadow(Shape.rect(tx, cy - 2.6f, nameW, 5.2f, 2.6f), 5.5f,
-                        Colors.alpha(waveCol, Math.min(0.68f, 0.28f * gStr)), false);
+                        Colors.alpha(waveCol, Math.min(0.75f, 0.34f * gStr)), false);
             }
 
-            // 2) Stealth Matte ribbon — first row flows out of y=0 as a macOS wave when docked at top!
+            // 2) Stealth Matte ribbon — sleek cascading outer corners, flat edge hugging screen border!
             if (showPlates) {
                 Shape ribbon;
                 if (i == 0 && atTop && HudChrome.waveTop()) {
-                    ribbon = HudChrome.notchShape(rx, ry, w, rh, reach, Math.max(4f, rad + 1f),
-                            Math.max(5f, HudChrome.waveEarRadius() * 0.75f));
+                    ribbon = HudChrome.notchShape(rx, ry, w, rh, reach, Math.max(4f, rad),
+                            Math.max(5f, HudChrome.waveEarRadius() * 0.72f));
                 } else {
-                    ribbon = Shape.rect(rx, ry, w, rh, rad);
+                    ribbon = right ? Shape.rect(rx, ry, w, rh).radii(rad, 0f, rad, 0f)
+                            : Shape.rect(rx, ry, w, rh).radii(0f, rad, 0f, rad);
                 }
                 if (HudChrome.shadowsEnabled()) {
                     c.shadow(ribbon, Math.max(8f, HudChrome.shadowBlur() * 0.55f),
@@ -248,20 +251,20 @@ public final class ModuleListElement extends HudElement {
 
             // 3) Slim quiet edge accent spine
             if (showBar) {
-                float bx = right ? rx + w - bw - 1.2f : rx + 1.2f;
-                Shape spine = Shape.rect(bx, ry + 2.4f, bw, rh - 4.8f, bw * 0.5f);
+                float bx = right ? rx + w - bw - 1.0f : rx + 1.0f;
+                Shape spine = Shape.rect(bx, ry + 2.8f, bw, rh - 5.6f, bw * 0.5f);
                 if (showGlow) {
-                    c.shadow(spine, 7f, Colors.alpha(waveCol, Math.min(0.85f, 0.50f * gStr)), false);
+                    c.shadow(spine, 7.5f, Colors.alpha(waveCol, Math.min(0.90f, 0.58f * gStr)), false);
                 }
                 c.gradientV(spine, waveCol, waveCol2);
             }
 
-            // 4) Crisp drop shadow + flowing gradient module title (NO textSoft -> ZERO artifacts!)
+            // 4) Crisp drop shadow + lifted readable flowing gradient module title (ZERO artifacts!)
             c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.45f, cy + 0.6f, SIZE,
-                    Colors.alpha(0xFF000000, Theme.DARK ? 0.68f : 0.22f));
+                    Colors.alpha(0xFF000000, Theme.DARK ? 0.72f : 0.22f));
             if (useGrad) {
-                c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cEnd, phase);
-                c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cStart);
+                c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cTextEnd, phase);
+                c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
                 c.endGradient();
             } else {
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, Theme.TEXT);

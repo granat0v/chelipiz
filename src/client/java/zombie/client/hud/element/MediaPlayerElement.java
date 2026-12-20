@@ -46,7 +46,7 @@ public final class MediaPlayerElement extends HudElement {
     private static final String BY_WORD = "По словам";
 
     private static final float PAD = 5.5f;
-    private static final float W = 144f;
+    private static final float W = 152f;
     private static final float ART = 23f;
     private static final float TITLE = 8.1f;
     private static final float ARTIST = 6.9f;

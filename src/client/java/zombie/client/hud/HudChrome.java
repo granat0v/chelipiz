@@ -190,14 +190,13 @@ public final class HudChrome {
             Shape notch = notchShape(x, y, w, h, topReach, br, er);
             plate(c, notch, true);
             if (accentColor != 0 && !accentNone()) {
-                float bw = Math.min(w - 18f, Math.max(18f, w * 0.42f));
+                float bw = Math.min(w - 20f, Math.max(18f, w * 0.44f));
                 float bx = x + (w - bw) * 0.5f;
-                Shape line = Shape.rect(bx, y + h - 1.3f, bw, 1.3f, 0.65f);
+                Shape line = Shape.rect(bx, y + h - 1.2f, bw, 1.2f, 0.6f);
                 if (accentGlow()) {
-                    c.shadow(line, 9f, Colors.alpha(accentColor, 0.55f), false);
+                    c.shadow(line, 9f, Colors.alpha(accentColor, 0.52f), false);
                 }
-                c.gradientH(line, Colors.alpha(accentColor, 0.15f),
-                        Colors.alpha(Colors.lerp(accentColor, Theme.ACCENT_2, 0.65f), 0.72f));
+                c.fadeLine(line, Colors.alpha(Colors.lerp(accentColor, Theme.ACCENT_2, 0.35f), 0.62f));
             }
             return;
         }

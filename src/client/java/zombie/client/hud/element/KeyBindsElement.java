@@ -83,6 +83,9 @@ public final class KeyBindsElement extends HudElement {
         totalCount = 0;
 
         for (Module module : ModuleManager.all()) {
+            if (module.category() == zombie.client.module.Category.CLIENT) {
+                continue;
+            }
             boolean has = module.bind().isBound();
             boolean want = has && (!onlyOn || module.isEnabled());
             if (has) {
