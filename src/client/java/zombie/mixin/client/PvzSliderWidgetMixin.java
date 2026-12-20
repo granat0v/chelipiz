@@ -43,19 +43,20 @@ public abstract class PvzSliderWidgetMixin extends ClickableWidget {
         boolean active = this.active;
         boolean hovered = this.isHovered() && active;
 
-        int border = hovered ? 0xCC56E2B8 : 0x38AAD1C2;
+        int border = hovered ? 0xD456E2B8 : 0x3CAAD1C2;
         context.fill(x - 1, y - 1, x + w + 1, y + h + 1, border);
-        context.fill(x, y, x + w, y + h, 0xAA101715);
+        context.fillGradient(x, y, x + w, y + h, 0xB8121A17, 0xAE0D1311);
 
         double clamped = Math.max(0.0, Math.min(1.0, this.value));
         int fillW = (int) Math.round(clamped * w);
         if (fillW > 0) {
-            context.fill(x, y, x + fillW, y + h, 0x4456E2B8);
+            context.fillGradient(x, y, x + fillW, y + h, hovered ? 0x5A56E2B8 : 0x4256E2B8, 0x2656E2B8);
         }
+        context.fill(x + 2, y, x + w - 2, y + 1, hovered ? 0x28FFFFFF : 0x12FFFFFF);
 
         int knobW = 6;
         int kx = x + (int) Math.round(clamped * (w - knobW));
-        context.fill(kx, y + 1, kx + knobW, y + h - 1, hovered ? 0xFF74F0CC : 0xFF56E2B8);
+        context.fill(kx, y + 1, kx + knobW, y + h - 1, hovered ? 0xFF7CF4D0 : 0xFF56E2B8);
 
         TextRenderer tr = mc.textRenderer;
         Text msg = getMessage();

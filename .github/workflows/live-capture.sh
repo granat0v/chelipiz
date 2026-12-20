@@ -311,29 +311,32 @@ xdotool mousemove --sync 640 360 2>/dev/null || true
 sleep 0.4
 shot pvz_title
 
-# Open Singleplayer (glass card 1)
-xdotool mousemove --sync 365 281 click 1 2>/dev/null || true
+# Capture hovered state on primary glass card before clicking Singleplayer
+xdotool mousemove --sync 362 276 2>/dev/null || true
+sleep 0.35
+fast_shot pvz_title_hover
+xdotool click 1 2>/dev/null || true
 sleep 3
 shot pvz_worlds
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Multiplayer (glass card 2)
-xdotool mousemove --sync 365 346 click 1 2>/dev/null || true
+xdotool mousemove --sync 362 348 click 1 2>/dev/null || true
 sleep 3
 shot pvz_servers
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Accounts (glass card 3)
-xdotool mousemove --sync 365 411 click 1 2>/dev/null || true
+xdotool mousemove --sync 362 420 click 1 2>/dev/null || true
 sleep 3
 shot pvz_accounts
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Options (glass card 4 — vanilla subscreen styled in ClickGui dark glass)
-xdotool mousemove --sync 365 476 click 1 2>/dev/null || true
+xdotool mousemove --sync 362 492 click 1 2>/dev/null || true
 sleep 3
 shot pvz_options
 

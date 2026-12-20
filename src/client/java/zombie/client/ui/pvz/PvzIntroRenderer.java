@@ -8,11 +8,11 @@ import zombie.client.ui.Colors;
 import zombie.client.ui.anim.Easing;
 
 /**
- * Clean, sleek, zero-cartoon opening sequence (replayable anytime via {@code R}):
+ * Sleek cinematic opening sequence (replayable anytime via {@code R}):
  * <ol>
- *   <li><b>ASCII</b> (0.00–1.25s): 22 batched monospace rows materialize the skull under calm ambient ash.</li>
- *   <li><b>3D Skull Spin</b> (1.25–2.85s): Crossfades into the metallic emerald-lit 3D skull ({@code image-3}) spinning around Y and easing straight forward.</li>
- *   <li><b>Reveal</b> (2.85–3.45s): Dark veil smoothly dissolves to reveal the glass ClickGui-style title menu.</li>
+ *   <li><b>ASCII</b> (0.00–1.25s): 22 batched monospace rows materialize under a sweeping emerald scanline and calm ash.</li>
+ *   <li><b>3D Skull Spin</b> (1.25–2.85s): Shockwave ring transitions into the razor-clean emerald 3D skull coin spinning smoothly around Y.</li>
+ *   <li><b>Reveal</b> (2.85–3.45s): Seamless dissolve hands off straight to the glass ClickGui menu.</li>
  * </ol>
  */
 public final class PvzIntroRenderer {
@@ -46,7 +46,7 @@ public final class PvzIntroRenderer {
             "                                          "
     };
 
-    private static final int ASH_COUNT = 24;
+    private static final int ASH_COUNT = 28;
     private static final float[] ASH_X = new float[ASH_COUNT];
     private static final float[] ASH_Y = new float[ASH_COUNT];
     private static final float[] ASH_SPEED = new float[ASH_COUNT];
@@ -63,15 +63,15 @@ public final class PvzIntroRenderer {
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             ASH_Y[i] = ((seed >>> 33) & 0xFFFF) / 65535f;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
-            ASH_SPEED[i] = 0.06f + (((seed >>> 33) & 0xFFFF) / 65535f) * 0.16f;
+            ASH_SPEED[i] = 0.05f + (((seed >>> 33) & 0xFFFF) / 65535f) * 0.14f;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
-            ASH_SIZE[i] = 1.4f + (((seed >>> 33) & 0xFFFF) / 65535f) * 2.2f;
+            ASH_SIZE[i] = 1.3f + (((seed >>> 33) & 0xFFFF) / 65535f) * 2.2f;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             ASH_DRIFT[i] = 10f + (((seed >>> 33) & 0xFFFF) / 65535f) * 18f;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             ASH_PHASE[i] = (((seed >>> 33) & 0xFFFF) / 65535f) * 6.28318f;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
-            ASH_ALPHA[i] = 0.18f + (((seed >>> 33) & 0xFFFF) / 65535f) * 0.36f;
+            ASH_ALPHA[i] = 0.16f + (((seed >>> 33) & 0xFFFF) / 65535f) * 0.32f;
         }
     }
 
@@ -97,7 +97,7 @@ public final class PvzIntroRenderer {
     }
 
     public boolean canSkip() {
-        return t > 0.50f;
+        return t > 0.45f;
     }
 
     public void skip() {
@@ -121,7 +121,6 @@ public final class PvzIntroRenderer {
         t += clamped;
         if (t >= T_ASCII_END && t < T_SPIN_END) {
             float u = (t - T_ASCII_END) / (T_SPIN_END - T_ASCII_END);
-            // Smooth fast launch decelerating straight onto front face (0 mod 2pi)
             spinAngle = Easing.outCubic(u) * (float) (Math.PI * 4.0);
         } else if (t >= T_SPIN_END) {
             spinAngle = 0f;
@@ -136,6 +135,8 @@ public final class PvzIntroRenderer {
             return;
         }
 
+        int acc = PvzTheme.accent();
+        int acc2 = PvzTheme.accent2();
         float fade = 1f;
         if (t >= T_SPIN_END) {
             fade = 1f - Easing.inOutCubic(revealProgress());
@@ -143,30 +144,61 @@ public final class PvzIntroRenderer {
 
         c.pushAlpha(fade);
         c.gradientV(Shape.rect(0f, 0f, w, h, 0f), PvzTheme.BG_TOP, PvzTheme.BG_BOT);
-        drawFallingAsh(c, w, h, t, 0.90f, 1.0f);
+        // Full-viewport GPU haze (zero circular seam)
+        c.haze(Shape.rect(0f, 0f, w, h, 0f), Colors.alpha(acc, 0.16f), Colors.alpha(acc2, 0.10f), t * 0.78f);
+        drawFallingAsh(c, w, h, t, 0.92f, 1.0f);
 
         float cx = w * 0.5f;
-        float cy = h * 0.46f;
-        float logoSize = Math.min(220f, Math.min(w, h) * 0.40f);
-        // Full-viewport haze avoids any circular seam behind the ASCII/3D skull
-        c.haze(Shape.rect(0f, 0f, w, h, 0f),
-                Colors.alpha(PvzTheme.accent(), 0.14f), Colors.alpha(PvzTheme.accent2(), 0.09f), t * 0.8f);
+        float cy = h * 0.455f;
+        float logoSize = Math.min(224f, Math.min(w, h) * 0.41f);
 
-        // 1. Fast 22-line ASCII skull materializing
-        if (t < T_ASCII_END + 0.28f) {
-            float reveal = Math.min(1f, t / (T_ASCII_END * 0.78f));
-            float out = t < T_ASCII_END ? 1f : 1f - (t - T_ASCII_END) / 0.28f;
-            float sc = 0.94f + 0.06f * Easing.outCubic(Math.min(1f, t / 0.85f));
+        // Sleek cinematic hairline bars expanding smoothly from center
+        float barSpread = Easing.outCubic(Math.min(1f, t / 0.55f));
+        float lineW = w * 0.62f * barSpread;
+        c.fadeLine(Shape.rect(cx - lineW * 0.5f, 26f, lineW, 1.1f, 0f), Colors.alpha(acc, 0.28f));
+        c.fadeLine(Shape.rect(cx - lineW * 0.5f, h - 26f, lineW, 1.1f, 0f), Colors.alpha(acc, 0.24f));
+
+        // Counter-rotating ultra-thin tech rings framing the centerpiece
+        float ringIn = Easing.outCubic(Math.min(1f, t / 0.70f));
+        float r1 = logoSize * (0.64f + 0.04f * (1f - ringIn));
+        float r2 = logoSize * 0.54f;
+        float a1 = t * 0.55f;
+        float a2 = -t * 0.72f;
+        c.arc(cx, cy, r1, a1, a1 + 1.85f, 1.1f, Colors.alpha(acc, 0.24f * ringIn));
+        c.arc(cx, cy, r1, a1 + 3.14f, a1 + 4.55f, 0.9f, Colors.alpha(acc2, 0.16f * ringIn));
+        c.arc(cx, cy, r2, a2, a2 + 1.25f, 0.85f, Colors.alpha(0xFFD6FFF0, 0.16f * ringIn));
+
+        // 1. Batched 22-line ASCII skull with sweeping mint scanline
+        if (t < T_ASCII_END + 0.26f) {
+            float reveal = Math.min(1f, t / (T_ASCII_END * 0.74f));
+            float out = t < T_ASCII_END ? 1f : 1f - (t - T_ASCII_END) / 0.26f;
+            float sc = 0.93f + 0.07f * Easing.outCubic(Math.min(1f, t / 0.85f));
             c.pushAlpha(out);
-            drawAsciiHead(c, cx, cy, logoSize * 1.16f * sc, reveal, t);
+            drawAsciiHead(c, cx, cy, logoSize * 1.14f * sc, reveal, t);
             c.popAlpha();
         }
 
-        // 2. Spinning 3D metallic skull (image-3) settling cleanly on front face
+        // Shockwave ring on ASCII -> 3D skull handoff
+        float burst = t - (T_ASCII_END - 0.10f);
+        if (burst >= 0f && burst < 0.75f) {
+            float u = burst / 0.75f;
+            float eu = Easing.outCubic(u);
+            float br = logoSize * (0.28f + eu * 0.72f);
+            c.arc(cx, cy, br, 0f, (float) (Math.PI * 2.0), Math.max(0.7f, 2.6f * (1f - u)),
+                    Colors.alpha(acc, 0.55f * (1f - u)));
+        }
+
+        // 2. Crystal-clean spinning 3D emerald skull medallion (zero black halo!)
         if (t >= T_ASCII_END - 0.14f) {
             float enter = Math.min(1f, (t - (T_ASCII_END - 0.14f)) / 0.28f);
-            float scale = (0.92f + 0.08f * Easing.outCubic(enter)) * (t >= T_SPIN_END ? 1f + revealProgress() * 0.06f : 1f);
+            float scale = (0.90f + 0.10f * Easing.outBack(enter)) * (t >= T_SPIN_END ? 1f + revealProgress() * 0.06f : 1f);
             float sz = logoSize * scale;
+
+            // Soft emerald backlight halo behind spinning 3D coin
+            float haloR = sz * 0.42f;
+            c.shadow(Shape.rect(cx - haloR, cy - haloR, haloR * 2f, haloR * 2f, haloR), 52f,
+                    Colors.alpha(acc, 0.18f * enter), false);
+
             GpuTextureView spin = PvzTextures.introSpin();
             if (spin != null) {
                 int frames = PvzTextures.INTRO_SPIN_FRAMES;
@@ -181,22 +213,37 @@ public final class PvzIntroRenderer {
             }
         }
 
-        // Minimal brand caption in Unbounded Medium
-        float textIn = Math.min(1f, Math.max(0f, (t - 0.18f) / 0.30f));
+        // Minimal Unbounded Medium brand mark + slender animated progress indicator
+        float textIn = Easing.outCubic(Math.min(1f, Math.max(0f, (t - 0.16f) / 0.34f)));
+        float labelY = cy + logoSize * 0.64f;
         c.pushAlpha(textIn);
-        c.textCentered(Fonts.BRAND, "Zombie", cx, cy + logoSize * 0.62f, 16f, PvzTheme.BONE_TEXT);
+        c.pushTranslate(0f, (1f - textIn) * 8f);
+        c.textCentered(Fonts.BRAND, "Zombie", cx, labelY, 17f, PvzTheme.BONE_TEXT);
+
+        float pBarW = 104f;
+        float pBarX = cx - pBarW * 0.5f;
+        float pBarY = labelY + 18f;
+        float p = Math.min(1f, t / T_SPIN_END);
+        c.rect(pBarX, pBarY, pBarW, 2.2f, 1.1f, Colors.alpha(0xFFFFFFFF, 0.08f));
+        if (p > 0.01f) {
+            c.rect(pBarX, pBarY, Math.max(3f, pBarW * p), 2.2f, 1.1f, acc);
+        }
+        c.popTransform();
         c.popAlpha();
 
+        c.vignette(0f, 0f, w, h, 0x66020604);
         c.popAlpha();
     }
 
     public static void drawFallingAsh(Canvas c, float w, float h, float time, float alpha, float speedMul) {
         if (alpha <= 0.01f) return;
+        int acc = PvzTheme.accent();
         for (int i = 0; i < ASH_COUNT; i++) {
             float fy = (ASH_Y[i] + time * ASH_SPEED[i] * speedMul) % 1.08f - 0.04f;
             float fx = ASH_X[i] * w + (float) Math.sin(time * 1.05f + ASH_PHASE[i]) * ASH_DRIFT[i];
             float s = ASH_SIZE[i];
-            c.rect(fx, fy * h, s, s, s * 0.5f, Colors.alpha(0xFFB8DDD0, ASH_ALPHA[i] * alpha));
+            int col = (i % 4 == 0) ? acc : 0xFFB8DDD0;
+            c.rect(fx, fy * h, s, s, s * 0.5f, Colors.alpha(col, ASH_ALPHA[i] * alpha));
         }
     }
 
@@ -207,12 +254,24 @@ public final class PvzIntroRenderer {
         float fontS = Math.max(5.8f, cellH * 0.62f);
 
         int shownRows = (int) Math.ceil(reveal * rows);
+        // Smooth vertical scanline crest sweeping across materialized rows
+        float scanRow = ((time * 14f) % (rows + 4f)) - 2f;
+
         for (int r = 0; r < Math.min(rows, shownRows); r++) {
             float ry = startY + (r + 0.5f) * cellH;
             boolean edge = (r == shownRows - 1 && reveal < 0.99f);
-            float pulse = 0.88f + 0.12f * (float) Math.sin(time * 4.2f + r * 0.45f);
-            int col = edge ? 0xFFE6FFF4 : ((r >= 4 && r <= 12) ? 0xFFC2E8DA : 0xFF6B8F83);
-            c.textCentered(Fonts.MC_TAG, ASCII_HEAD[r], cx, ry, fontS, Colors.alpha(col, pulse));
+            float scanBoost = Math.max(0f, 1f - Math.abs(r - scanRow) * 0.55f);
+            float pulse = 0.86f + 0.14f * (float) Math.sin(time * 4.2f + r * 0.45f);
+            int baseCol = (r >= 4 && r <= 12) ? 0xFFC2EBDC : 0xFF6A9284;
+            int col = edge ? 0xFFEDFFF7 : Colors.lerp(baseCol, 0xFF9BFFDD, scanBoost * 0.72f);
+            c.textCentered(Fonts.MC_TAG, ASCII_HEAD[r], cx, ry, fontS, Colors.alpha(col, Math.min(1f, pulse + scanBoost * 0.18f)));
+        }
+
+        // Delicate glowing scanline beam riding down the ASCII portrait
+        if (scanRow >= 0f && scanRow <= rows - 1f && reveal > 0.35f) {
+            float sy = startY + (scanRow + 0.5f) * cellH;
+            c.fadeLine(Shape.rect(cx - boxHeight * 0.52f, sy, boxHeight * 1.04f, 1.0f, 0f),
+                    Colors.alpha(PvzTheme.accent(), 0.28f));
         }
     }
 }

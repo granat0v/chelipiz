@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import zombie.client.render.UiLayer;
 
 /**
- * Restyles vanilla {@link PressableWidget} buttons on Options / Language / Create World screens
+ * Restyles vanilla {@link PressableWidget} buttons on Options / Language / Pause screens
  * into crisp translucent dark-graphite slabs matching the native {@code ClickGui}.
  */
 @Mixin(PressableWidget.class)
@@ -40,13 +40,17 @@ public abstract class PvzPressableWidgetMixin extends ClickableWidget {
         boolean active = this.active;
         boolean hovered = this.isHovered() && active;
 
-        int border = !active ? 0x22AAD1C2 : (hovered ? 0xCC56E2B8 : 0x38AAD1C2);
-        int bg = !active ? 0x77121917 : (hovered ? 0xCC1E2C27 : 0xAA151E1B);
+        int border = !active ? 0x20AAD1C2 : (hovered ? 0xD456E2B8 : 0x3CAAD1C2);
+        int bgTop = !active ? 0x77121917 : (hovered ? 0xD821332C : 0xB817211E);
+        int bgBot = !active ? 0x770E1412 : (hovered ? 0xCC16241F : 0xAE111815);
 
         context.fill(x - 1, y - 1, x + w + 1, y + h + 1, border);
-        context.fill(x, y, x + w, y + h, bg);
-        if (active && hovered) {
-            context.fill(x, y, x + w, y + 1, 0x33FFFFFF);
+        context.fillGradient(x, y, x + w, y + h, bgTop, bgBot);
+        if (active) {
+            context.fill(x + 2, y, x + w - 2, y + 1, hovered ? 0x38FFFFFF : 0x16FFFFFF);
+            if (hovered) {
+                context.fill(x, y + 3, x + 2, y + h - 3, 0xFF56E2B8);
+            }
         }
 
         TextRenderer tr = mc.textRenderer;
