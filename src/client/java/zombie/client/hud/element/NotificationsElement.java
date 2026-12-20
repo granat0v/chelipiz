@@ -9,6 +9,7 @@ import zombie.client.render.Canvas;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
+import zombie.client.ui.Switch;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -16,16 +17,15 @@ import zombie.client.ui.anim.Spring;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
- * Stack of crisp faceted notification cards: 3px leading status rail, square framed icon cell,
- * uppercase micro-status tag (e.g. {@code MODULE // ON}), bold title and sharp bottom countdown rail.
+ * Clean floating toast notifications: soft smoked glass, glowing icon halo, bold title,
+ * compact status line, optional switch on toggles and a smooth gradient timer bar.
  */
 public final class NotificationsElement extends HudElement {
     private static final float CARD_H = 32f;
-    private static final float GAP = 5f;
-    private static final float MIN_W = 152f;
+    private static final float GAP = 6f;
+    private static final float MIN_W = 148f;
     private static final int MAX = 4;
 
     private final List<Note> notes = new ArrayList<>();
@@ -38,7 +38,6 @@ public final class NotificationsElement extends HudElement {
         super("notifications", "Notifications", Icons.BELL, 1f, 0.82f);
     }
 
-    /** A module toggle card with a discrete state LED and ON/OFF micro-header. */
     public void pushToggle(int icon, String title, boolean on) {
         push(icon, title, on ? "Включён" : "Выключен", on ? Theme.accent : Theme.TEXT_DIM);
         for (Note note : notes) {
@@ -111,10 +110,8 @@ public final class NotificationsElement extends HudElement {
     }
 
     private float cardWidth(Note note) {
-        String hdr = note.toggle != null ? (note.toggle ? "MODULE // ON" : "MODULE // OFF") : "EVENT // LOG";
-        float topW = Math.max(Fonts.TEXT_BOLD.width(note.title, 9.2f), Fonts.TEXT_BOLD.width(hdr, 6.2f) + 18f);
-        float textW = Math.max(topW, Fonts.TEXT.width(note.text, 7.8f));
-        return 3f + 8f + 19f + 8f + textW + (note.toggle != null ? 18f : 0f) + 10f;
+        float textW = Math.max(Fonts.TEXT_BOLD.width(note.title, 9.2f), Fonts.TEXT.width(note.text, 7.8f));
+        return 10f + 20f + 9f + textW + (note.toggle != null ? 10f + 24f : 0f) + 12f;
     }
 
     @Override
@@ -159,43 +156,34 @@ public final class NotificationsElement extends HudElement {
         float k = note.knob.get();
         int accentCol = toggle ? Colors.lerp(Theme.TEXT_DIM, Theme.accent, k) : note.color;
 
-        // sharp faceted instrument plate + 3px status rail on outer edge
-        HudChrome.frame(c, x, y, cw, CARD_H, accentCol, true);
-        float railX = mirror ? x + cw - 3f : x;
-        HudChrome.railV(c, railX, y + 1f, CARD_H - 2f, 3f, accentCol);
+        HudChrome.frame(c, x, y, cw, CARD_H, accentCol, false);
 
-        float cy = y + CARD_H * 0.5f;
-        float box = 19f;
-        float bx = mirror ? x + cw - 3f - 6f - box : x + 3f + 6f;
-        HudChrome.cellBox(c, bx, cy - box * 0.5f, box, box,
-                Colors.alpha(accentCol, 0.14f), Colors.alpha(accentCol, 0.45f));
-        c.icon(note.icon, bx + box * 0.5f, cy, 10f, accentCol);
+        float cy = y + CARD_H * 0.5f - (timeLine.enabled() ? 1f : 0f);
+        float icx = mirror ? x + cw - 19f : x + 19f;
+        c.circle(icx, cy, 9.5f, Colors.alpha(accentCol, 0.18f));
+        c.icon(note.icon, icx, cy, 9.8f, accentCol);
 
-        String hdr = toggle ? (note.toggle ? "MODULE // ON" : "MODULE // OFF") : "SYS // " + note.title.toUpperCase(Locale.ROOT);
-        if (hdr.length() > 18) {
-            hdr = toggle ? (note.toggle ? "MOD // ON" : "MOD // OFF") : "EVENT // LOG";
-        }
+        float sw = 24f;
+        float sh = 12f;
         if (mirror) {
-            float tr = bx - 7f;
-            HudChrome.microRight(c, hdr, tr, cy - 8f, accentCol);
-            c.textRight(Fonts.TEXT_BOLD, note.title, tr, cy + 0.5f, 9f, Theme.TEXT);
-            c.textRight(Fonts.TEXT, note.text, tr, cy + 8.5f, 7.6f, Theme.TEXT_DIM);
+            float tr = icx - 16f;
+            c.textRight(Fonts.TEXT_BOLD, note.title, tr, cy - 4.8f, 9f, Theme.TEXT);
+            c.textRight(Fonts.TEXT, note.text, tr, cy + 5.2f, 7.6f, Theme.TEXT_DIM);
             if (toggle) {
-                HudChrome.led(c, x + 10f, cy, 5.5f, accentCol, k);
+                Switch.draw(c, x + 10f, cy - sh * 0.5f, sw, sh, k, 0f);
             }
         } else {
-            float tx = bx + box + 7f;
-            HudChrome.micro(c, hdr, tx, cy - 8f, accentCol);
-            c.text(Fonts.TEXT_BOLD, note.title, tx, cy + 0.5f, 9f, Theme.TEXT);
-            c.text(Fonts.TEXT, note.text, tx, cy + 8.5f, 7.6f, Theme.TEXT_DIM);
+            float tx = icx + 16f;
+            c.text(Fonts.TEXT_BOLD, note.title, tx, cy - 4.8f, 9f, Theme.TEXT);
+            c.text(Fonts.TEXT, note.text, tx, cy + 5.2f, 7.6f, Theme.TEXT_DIM);
             if (toggle) {
-                HudChrome.led(c, x + cw - 10f, cy, 5.5f, accentCol, k);
+                Switch.draw(c, x + cw - 10f - sw, cy - sh * 0.5f, sw, sh, k, 0f);
             }
         }
 
         if (timeLine.enabled()) {
             float left = Easing.clamp01(1f - note.age / duration.get().floatValue());
-            HudChrome.railBar(c, x + 3f, y + CARD_H - 1.8f, cw - 6f, 1.5f, left, 0f, accentCol, mirror);
+            HudChrome.bar(c, x + 9f, y + CARD_H - 3.6f, cw - 18f, 1.8f, left, 0f, accentCol, mirror);
         }
         c.popAlpha();
     }

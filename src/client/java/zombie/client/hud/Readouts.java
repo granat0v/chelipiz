@@ -249,7 +249,7 @@ public final class Readouts {
         if (item.icon == ICON_SIGNAL) {
             signal(c, cx, cy, item.level);
         } else {
-            c.icon(item.icon, cx, cy, ICON, Theme.TEXT_FAINT);
+            c.icon(item.icon, cx, cy, ICON, Theme.accent);
         }
     }
 

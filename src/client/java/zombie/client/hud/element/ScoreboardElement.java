@@ -6,7 +6,6 @@ import zombie.client.hud.HudFrame;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.render.Canvas;
-import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Odometer;
@@ -29,16 +28,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sidebar objective rendered from scratch as a crisp faceted leaderboard table:
- * tinted header band with a sharp accent rule underneath, alternating subtle zebra bands
- * and tabular odometer scores.
+ * Clean floating scoreboard: smooth smoked glass, calm title header with soft fading divider
+ * and crisp tabular odometer scores — zero heavy zebra stripes or harsh rules.
  */
 public final class ScoreboardElement extends HudElement {
     private static final Comparator<ScoreboardEntry> ORDER = Comparator.comparing(ScoreboardEntry::value).reversed()
             .thenComparing(ScoreboardEntry::owner, String.CASE_INSENSITIVE_ORDER);
     private static final float ROW = 14f;
-    private static final float PAD = 8f;
-    private static final float HEADER = 19f;
+    private static final float PAD = 10f;
+    private static final float HEADER = 20f;
     private static final float SIZE = 8.4f;
 
     private final Anim panelW = new Anim(-1f, 14f);
@@ -126,7 +124,7 @@ public final class ScoreboardElement extends HudElement {
             w = Math.max(w, line.name.width(SIZE) + scoreW);
         }
         float tw = Math.max(114f, w + PAD * 2f);
-        float th = (head ? HEADER : 2f) + lines.size() * ROW + 2f;
+        float th = (head ? HEADER : 4f) + lines.size() * ROW + 5f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
@@ -138,26 +136,20 @@ public final class ScoreboardElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean head = headerOn();
-        HudChrome.frame(c, x, y, width, height, 0, true);
-        c.pushClip(x, y, width, height);
-        float firstRow = y + (head ? HEADER + 1f : 2f);
+        HudChrome.frame(c, x, y, width, height, 0, false);
+        float firstRow = y + (head ? HEADER + 2f : 4f);
         if (head) {
-            c.rect(x + 0.5f, y + 0.5f, width - 1f, HEADER - 0.5f, 0f, Theme.DARK ? 0x1AFFFFFF : 0x14000000);
             float ts = 8.8f;
             float tw = title.width(ts);
             float cy = y + HEADER * 0.5f;
             float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
             title.draw(c, tx, cy, ts, Theme.TEXT);
-            c.gradientH(Shape.rect(x + 1f, y + HEADER - 1f, width - 2f, 1f, 0f), Theme.accent, Theme.ACCENT_2);
+            HudChrome.softLine(c, x + 8f, y + HEADER - 0.5f, width - 16f, 0.9f);
         }
         float right = x + width - PAD;
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
-            float ry = firstRow + i * ROW;
-            if ((i & 1) == 1) {
-                c.rect(x + 1f, ry, width - 2f, ROW, 0f, Theme.DARK ? 0x0CFFFFFF : 0x0A000000);
-            }
-            float cy = ry + ROW * 0.5f;
+            float cy = firstRow + i * ROW + ROW * 0.5f;
             line.name.draw(c, x + PAD, cy, SIZE, Theme.TEXT);
             if (!scores.enabled() || line.score.isBlank()) {
                 continue;
@@ -169,7 +161,6 @@ public final class ScoreboardElement extends HudElement {
                 line.score.draw(c, right - line.score.width(SIZE), cy, SIZE, Theme.TEXT);
             }
         }
-        c.popClip();
         if (odometers.size() > 64) {
             odometers.clear();
         }

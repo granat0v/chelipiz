@@ -11,300 +11,212 @@ import zombie.client.ui.Theme;
 import java.util.Locale;
 
 /**
- * Sharp, architectural HUD design system ("Faceted Glass Instrument").
- * Replaces soft rounded pills with crisp faceted Liquid Glass plates (2–2.5 px corners),
- * viewfinder corner brackets, Braun-style uppercase index tags, Swiss tracked micro-labels,
- * mechanical keycaps, square status LEDs and segmented tick bars.
+ * Clean, airy "Liquid Aura" HUD design system.
+ * Balances smooth optical radii (neither harsh 2 px rectangles nor bloated 12 px pills),
+ * deep smoked Liquid Glass for effortless daylight contrast, subtle ambient accent washes,
+ * luminous orbs, hairline fade dividers and smooth gradient meters.
  */
 public final class HudChrome {
-    /** Outer glass plate corner radius (faceted, crisp, non-pill). */
-    public static final float R_FRAME = 2.5f;
-    /** Inner cells, keycaps, cover art, item slots. */
-    public static final float R_CELL = 1.5f;
-    /** Tags, progress segments, ticks. */
-    public static final float R_MICRO = 1f;
+    /** Smooth optical corner radius for HUD cards. */
+    public static final float R_FRAME = 8f;
+    /** Soft inner radius for covers, portraits, focus tiles and buttons. */
+    public static final float R_CELL = 5.5f;
+    /** Small chip radius for keycaps, level badges and counters. */
+    public static final float R_MICRO = 4f;
 
-    public static final float MICRO_SIZE = 6.2f;
-    public static final float MICRO_TRACK = 0.85f;
-    public static final float TAG_H = 11.5f;
-    public static final float TAG_SIZE = 6.4f;
-    public static final float TAG_TRACK = 0.8f;
+    public static final float MICRO_SIZE = 6.8f;
+    public static final float MICRO_TRACK = 0.2f;
+    public static final float TAG_H = 12f;
+    public static final float TAG_SIZE = 7.2f;
+    public static final float TAG_TRACK = 0.1f;
 
-    private static final float SHADOW_BLUR = 14f;
+    private static final float SHADOW_BLUR = 18f;
 
     private HudChrome() {
     }
 
-    // ------------------------------------------------------------------ glass plates
+    // ------------------------------------------------------------------ surfaces
 
-    /** Faceted Liquid Glass plate with crisp hairline edge and subtle viewfinder brackets. */
+    /** Primary HUD glass surface with soft contact shadow and optional ambient accent wash. */
     public static void frame(Canvas c, float x, float y, float w, float h) {
-        frame(c, x, y, w, h, 0, true);
+        frame(c, x, y, w, h, 0, false);
     }
 
-    /** Faceted Liquid Glass plate; {@code bracketColor == 0} uses the neutral crisp technical rim. */
-    public static void frame(Canvas c, float x, float y, float w, float h, int bracketColor, boolean showBrackets) {
-        Shape box = Shape.rect(x, y, w, h, R_FRAME);
-        plate(c, box);
-        if (showBrackets && w >= 18f && h >= 14f) {
-            int col = bracketColor != 0 ? Colors.alpha(bracketColor, 0.82f)
-                    : Colors.alpha(Theme.DARK ? 0xFFFFFFFF : Theme.TEXT, 0.42f);
-            brackets(c, x, y, w, h, Math.min(5.5f, Math.min(w, h) * 0.28f), 1f, col);
+    public static void frame(Canvas c, float x, float y, float w, float h, int accentColor, boolean unused) {
+        float r = Math.min(R_FRAME, Math.min(w, h) * 0.44f);
+        Shape box = Shape.rect(x, y, w, h, r);
+        plate(c, box, true);
+        if (accentColor != 0 && w >= 24f && h >= 14f) {
+            // soft ambient accent glow sweeping delicately from the left edge
+            c.gradientH(Shape.rect(x, y, Math.min(w, Math.max(48f, w * 0.55f)), h, r),
+                    Colors.alpha(accentColor, Theme.DARK ? 0.14f : 0.10f),
+                    Colors.alpha(accentColor, 0f));
         }
     }
 
-    /** Arbitrary faceted glass shape (used for merged/filleted bodies). */
+    /** Arbitrary smooth Liquid Glass surface with smoked contrast backing and delicate rim. */
     public static void plate(Canvas c, Shape shape) {
         plate(c, shape, true);
     }
 
     public static void plate(Canvas c, Shape shape, boolean edge) {
-        c.shadow(shape, SHADOW_BLUR, Colors.alpha(Theme.SHADOW, Theme.DARK ? 0.56f : 0.34f), true);
+        c.shadow(shape, SHADOW_BLUR, Colors.alpha(Theme.SHADOW, Theme.DARK ? 0.46f : 0.26f), true);
         Material.hud(c, shape, Theme.PANEL_TINT);
-        if (!Material.hudGlass() && Theme.DARK) {
-            c.gradientV(shape, 0x0AFFFFFF, 0x00FFFFFF);
-        }
+        // subtle smoked backing guarantees crisp readability over bright daylight sky and sand
+        c.fill(shape, Theme.DARK ? 0x380E1318 : 0x18FFFFFF);
+        // gentle vertical sheen for depth
+        c.gradientV(shape, Theme.DARK ? 0x14FFFFFF : 0x22FFFFFF, 0x00000000);
         HudStyle.lightSweep(c, shape);
         if (edge) {
-            c.stroke(shape, 0.75f, Theme.DARK ? 0x22FFFFFF : 0x24000000);
+            c.stroke(shape, 0.75f, Theme.DARK ? 0x22FFFFFF : 0x22000000);
         }
     }
 
-    /** Four sharp viewfinder L-brackets hugging the outer corners of a rectangle. */
-    public static void brackets(Canvas c, float x, float y, float w, float h, float len, float t, int color) {
-        float l = Math.max(2f, len);
-        // top-left
-        c.rect(x, y, l, t, 0f, color);
-        c.rect(x, y, t, l, 0f, color);
-        // top-right
-        c.rect(x + w - l, y, l, t, 0f, color);
-        c.rect(x + w - t, y, t, l, 0f, color);
-        // bottom-left
-        c.rect(x, y + h - t, l, t, 0f, color);
-        c.rect(x, y + h - l, t, l, 0f, color);
-        // bottom-right
-        c.rect(x + w - l, y + h - t, l, t, 0f, color);
-        c.rect(x + w - t, y + h - l, t, l, 0f, color);
-    }
-
-    /** Crisp inner cell box (for item slots, portrait frames, cover art). */
+    /** Soft floating surface without accent wash (for secondary nested controls). */
     public static void cellBox(Canvas c, float x, float y, float w, float h, int fill, int border) {
-        Shape box = Shape.rect(x, y, w, h, R_CELL);
+        float r = Math.min(R_CELL, Math.min(w, h) * 0.45f);
+        Shape box = Shape.rect(x, y, w, h, r);
         c.fill(box, fill);
-        c.stroke(box, 0.75f, border);
-    }
-
-    /** Solid crisp vertical rail (left or right structural bar). */
-    public static void railV(Canvas c, float x, float y, float h, float thick, int color) {
-        c.rect(x, y, thick, h, 0f, color);
-    }
-
-    /** Solid crisp horizontal grid line. */
-    public static void gridH(Canvas c, float x, float y, float w, int color) {
-        c.rect(x, y, w, 0.75f, 0f, color);
-    }
-
-    public static void gridH(Canvas c, float x, float y, float w) {
-        gridH(c, x, y, w, Theme.DARK ? 0x1EFFFFFF : 0x1C000000);
-    }
-
-    /** Solid crisp vertical grid line. */
-    public static void gridV(Canvas c, float x, float y, float h, int color) {
-        c.rect(x, y, 0.75f, h, 0f, color);
-    }
-
-    public static void gridV(Canvas c, float x, float y, float h) {
-        gridV(c, x, y, h, Theme.DARK ? 0x1EFFFFFF : 0x1C000000);
-    }
-
-    // ------------------------------------------------------------------ Swiss typography & tags
-
-    public static String upper(String s) {
-        return s == null ? "" : s.toUpperCase(Locale.ROOT);
-    }
-
-    public static float trackedWidth(SdfFont font, String text, float size, float tracking) {
-        if (text == null || text.isEmpty()) {
-            return 0f;
+        if ((border >>> 24) != 0) {
+            c.stroke(box, 0.75f, border);
         }
-        float w = 0f;
-        for (int i = 0; i < text.length(); ) {
-            int cp = text.codePointAt(i);
-            i += Character.charCount(cp);
-            String ch = new String(Character.toChars(cp));
-            w += font.width(ch, size);
-            if (i < text.length()) {
-                w += tracking;
-            }
+    }
+
+    /** Delicate glowing vertical pill accent bar (used subtly beside active rows/cards). */
+    public static void accentBar(Canvas c, float cx, float cy, float h, float thick, int color) {
+        float r = thick * 0.5f;
+        Shape s = Shape.rect(cx - r, cy - h * 0.5f, thick, h, r);
+        c.shadow(s, 5f, Colors.alpha(color, 0.42f), false);
+        c.fill(s, color);
+    }
+
+    /** Soft horizontal fade line. */
+    public static void softLine(Canvas c, float x, float y, float w, float alpha) {
+        if (w <= 4f || alpha <= 0.01f) {
+            return;
         }
-        return w;
+        int col = Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.14f * alpha) : Colors.alpha(Theme.TEXT, 0.12f * alpha);
+        c.fadeLine(Shape.rect(x, y - 0.4f, w, 0.8f), col);
     }
 
-    public static float tracked(Canvas c, SdfFont font, String text, float x, float cy, float size, float tracking, int color) {
-        if (text == null || text.isEmpty()) {
-            return 0f;
+    /** Subtle dot separator between inline items. */
+    public static void dot(Canvas c, float cx, float cy, float alpha) {
+        c.circle(cx, cy, 1.15f, Colors.alpha(Theme.TEXT, (Theme.DARK ? 0.28f : 0.22f) * alpha));
+    }
+
+    /** Clean luminous status orb. */
+    public static void orb(Canvas c, float cx, float cy, float d, int color, float on) {
+        float r = d * 0.5f;
+        if (on > 0.05f) {
+            c.shadow(Shape.rect(cx - r, cy - r, d, d, r), 5.5f, Colors.alpha(color, 0.55f * on), false);
+            c.circle(cx, cy, r, Colors.alpha(color, on));
+        } else {
+            c.circle(cx, cy, r, Theme.DARK ? 0x30FFFFFF : 0x26000000);
         }
-        float px = x;
-        for (int i = 0; i < text.length(); ) {
-            int cp = text.codePointAt(i);
-            i += Character.charCount(cp);
-            String ch = new String(Character.toChars(cp));
-            px += c.text(font, ch, px, cy, size, color);
-            if (i < text.length()) {
-                px += tracking;
-            }
-        }
-        return px - x;
     }
 
-    public static float trackedRight(Canvas c, SdfFont font, String text, float right, float cy, float size, float tracking, int color) {
-        float w = trackedWidth(font, text, size, tracking);
-        return tracked(c, font, text, right - w, cy, size, tracking, color);
-    }
+    // ------------------------------------------------------------------ headers & text
 
-    public static float micro(Canvas c, String text, float x, float cy, int color) {
-        return tracked(c, Fonts.TEXT_BOLD, upper(text), x, cy, MICRO_SIZE, MICRO_TRACK, color);
-    }
-
-    public static float microRight(Canvas c, String text, float right, float cy, int color) {
-        return trackedRight(c, Fonts.TEXT_BOLD, upper(text), right, cy, MICRO_SIZE, MICRO_TRACK, color);
-    }
-
-    public static float microWidth(String text) {
-        return trackedWidth(Fonts.TEXT_BOLD, upper(text), MICRO_SIZE, MICRO_TRACK);
-    }
-
-    public static float tagWidth(String text) {
-        return trackedWidth(Fonts.TEXT_BOLD, upper(text), TAG_SIZE, TAG_TRACK) + 8f;
-    }
-
-    /** Crisp inlaid Braun/Teenage-Engineering style uppercase label badge. */
-    public static float tag(Canvas c, String text, float x, float cy, int bg, int fg) {
-        String u = upper(text);
-        float tw = trackedWidth(Fonts.TEXT_BOLD, u, TAG_SIZE, TAG_TRACK);
-        float w = tw + 8f;
-        c.rect(x, cy - TAG_H * 0.5f, w, TAG_H, R_MICRO, bg);
-        tracked(c, Fonts.TEXT_BOLD, u, x + 4f, cy + 0.15f, TAG_SIZE, TAG_TRACK, fg);
-        return w;
-    }
-
-    /**
-     * Header band for sharp instrument blocks: tinted top strip, solid accent index tag,
-     * optional right-aligned count/meta text, and a razor-sharp bottom rule.
-     */
-    public static void headerBand(Canvas c, float x, float y, float w, float h, String label, String meta,
-                                  int tagBg, int tagFg, boolean mirror) {
-        c.rect(x + 0.5f, y + 0.5f, w - 1f, h - 0.5f, 0f, Theme.DARK ? 0x16FFFFFF : 0x12000000);
+    /** Calm modern header row: glowing accent icon, clean title and subtle count pill. */
+    public static void titleRow(Canvas c, float x, float y, float w, float h, int icon, String title, String meta,
+                                boolean mirror) {
         float cy = y + h * 0.5f;
-        float tw = tagWidth(label);
         if (mirror) {
-            tag(c, label, x + w - 4f - tw, cy, tagBg, tagFg);
+            float ix = x + w - 12f;
+            c.shadow(Shape.rect(ix - 5f, cy - 5f, 10f, 10f, 5f), 6f, Colors.alpha(Theme.accent, 0.34f), false);
+            c.icon(icon, ix, cy, 9.5f, Theme.accent);
+            c.textRight(Fonts.TEXT_BOLD, title, ix - 9f, cy + 0.1f, 8.2f, Theme.TEXT);
             if (meta != null && !meta.isEmpty()) {
-                c.text(Fonts.TEXT_BOLD, meta, x + 6f, cy + 0.15f, 7.2f, Theme.TEXT_DIM);
+                c.text(Fonts.TEXT_BOLD, meta, x + 9f, cy + 0.1f, 7.1f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
             }
         } else {
-            tag(c, label, x + 4f, cy, tagBg, tagFg);
+            float ix = x + 12f;
+            c.shadow(Shape.rect(ix - 5f, cy - 5f, 10f, 10f, 5f), 6f, Colors.alpha(Theme.accent, 0.34f), false);
+            c.icon(icon, ix, cy, 9.5f, Theme.accent);
+            c.text(Fonts.TEXT_BOLD, title, ix + 9f, cy + 0.1f, 8.2f, Theme.TEXT);
             if (meta != null && !meta.isEmpty()) {
-                c.textRight(Fonts.TEXT_BOLD, meta, x + w - 6f, cy + 0.15f, 7.2f, Theme.TEXT_DIM);
+                c.textRight(Fonts.TEXT_BOLD, meta, x + w - 9f, cy + 0.1f, 7.1f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
             }
         }
-        gridH(c, x, y + h, w);
+        softLine(c, x + 8f, y + h - 0.5f, w - 16f, 0.85f);
     }
 
-    // ------------------------------------------------------------------ meters, LEDs, mechanical keycaps
-
-    /**
-     * Sharp segmented progress bar built from discrete rectangular tick blocks.
-     * Shows a ghost trail where health or cooldown recently dropped.
-     */
-    public static void segmentedBar(Canvas c, float x, float y, float w, float h, int segments,
-                                    float value, float trail, int color, boolean fromRight) {
-        int n = Math.max(2, segments);
-        float gap = w / n < 5f ? 1f : 1.5f;
-        float segW = Math.max(1f, (w - gap * (n - 1)) / n);
-        float v = Math.max(0f, Math.min(1f, value));
-        float tr = Math.max(v, Math.min(1f, trail));
-        int empty = Theme.DARK ? 0x20FFFFFF : 0x1B000000;
-        int ghost = Colors.alpha(0xFFFFFFFF, 0.36f);
-        boolean useGrad = color == Theme.accent;
-        for (int i = 0; i < n; i++) {
-            int idx = fromRight ? n - 1 - i : i;
-            float sx = x + idx * (segW + gap);
-            float f0 = i / (float) n;
-            float f1 = (i + 1) / (float) n;
-            c.rect(sx, y, segW, h, R_MICRO * 0.5f, empty);
-            if (tr > f0 + 0.001f) {
-                float part = Math.min(1f, (tr - f0) / (f1 - f0));
-                float pw = segW * part;
-                float px = fromRight ? sx + segW - pw : sx;
-                c.rect(px, y, pw, h, R_MICRO * 0.5f, ghost);
-            }
-            if (v > f0 + 0.001f) {
-                float part = Math.min(1f, (v - f0) / (f1 - f0));
-                float pw = segW * part;
-                float px = fromRight ? sx + segW - pw : sx;
-                int segCol = useGrad ? Colors.lerp(Theme.accent, Theme.ACCENT_2, i / (float) Math.max(1, n - 1)) : color;
-                if (part > 0.35f) {
-                    c.shadow(Shape.rect(px, y, pw, h, 0f), 3.5f, Colors.alpha(segCol, 0.30f), false);
-                }
-                c.rect(px, y, pw, h, R_MICRO * 0.5f, segCol);
-            }
-        }
+    public static float titleMinWidth(String title, String meta) {
+        float mw = meta == null || meta.isEmpty() ? 0f : Fonts.TEXT_BOLD.width(meta, 7.1f) + 14f;
+        return 12f + 10f + 9f + Fonts.TEXT_BOLD.width(title, 8.2f) + mw + 10f;
     }
 
-    /** Flat crisp linear progress rail with square ends. */
-    public static void railBar(Canvas c, float x, float y, float w, float h, float value, float trail, int color,
-                               boolean fromRight) {
-        c.rect(x, y, w, h, 0f, Theme.DARK ? 0x20FFFFFF : 0x1B000000);
+    /** Soft tinted badge chip (level Roman numeral, absorption, etc.). */
+    public static float chip(Canvas c, String text, float x, float cy, int bg, int fg) {
+        float tw = Fonts.TEXT_BOLD.width(text, 6.8f);
+        float w = tw + 7f;
+        float h = 10.5f;
+        c.rect(x, cy - h * 0.5f, w, h, h * 0.45f, bg);
+        c.textCentered(Fonts.TEXT_BOLD, text, x + w * 0.5f, cy + 0.1f, 6.8f, fg);
+        return w;
+    }
+
+    // ------------------------------------------------------------------ meters & keycaps
+
+    /** Smooth gradient progress bar with optional trailing ghost fill. */
+    public static void bar(Canvas c, float x, float y, float w, float h, float value, float trail, int color,
+                           boolean fromRight) {
+        float r = h * 0.5f;
+        c.rect(x, y, w, h, r, Theme.DARK ? 0x24FFFFFF : 0x1A000000);
         float v = Math.max(0f, Math.min(1f, value));
         float tr = Math.max(v, Math.min(1f, trail));
         if (tr > v + 0.002f) {
-            float tw = w * tr;
-            c.rect(fromRight ? x + w - tw : x, y, tw, h, 0f, Colors.alpha(0xFFFFFFFF, 0.34f));
+            float tw = Math.max(h, w * tr);
+            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.34f));
         }
         if (v > 0.002f) {
-            float fw = Math.max(1.5f, w * v);
+            float fw = Math.max(h, w * v);
             float fx = fromRight ? x + w - fw : x;
-            Shape fill = Shape.rect(fx, y, fw, h, 0f);
+            Shape fill = Shape.rect(fx, y, fw, h, r);
             if (color == Theme.accent) {
                 int end = Colors.lerp(Theme.accent, Theme.ACCENT_2, 0.9f);
+                c.shadow(fill, 4.5f, Colors.alpha(Theme.accent, 0.32f), false);
                 c.gradientH(fill, fromRight ? end : color, fromRight ? color : end);
             } else {
+                c.shadow(fill, 4f, Colors.alpha(color, 0.28f), false);
                 c.fill(fill, color);
             }
         }
     }
 
-    /** Square LED status indicator: hollow outline when off, luminous filled block when on. */
-    public static void led(Canvas c, float cx, float cy, float size, int color, float on) {
-        float hs = size * 0.5f;
-        Shape box = Shape.rect(cx - hs, cy - hs, size, size, 0.5f);
-        if (on > 0.05f) {
-            c.shadow(box, 4f, Colors.alpha(color, 0.45f * on), false);
-            c.fill(box, Colors.alpha(color, on));
-        }
-        c.stroke(box, 0.8f, Colors.lerp(Theme.DARK ? 0x44FFFFFF : 0x44000000, color, on));
-    }
-
     public static float keycapWidth(String key) {
-        return Math.max(14f, Fonts.TEXT_BOLD.width(key, 6.8f) + 8.5f);
+        return Math.max(15f, Fonts.TEXT_BOLD.width(key, 6.9f) + 9f);
     }
 
-    /** Mechanical flat keycap with a pronounced bottom skirt lip. */
+    /** Soft clean keycap badge that glows gently when its module is active. */
     public static float keycap(Canvas c, String key, float x, float cy, float on) {
         float w = keycapWidth(key);
         float h = 12f;
         float top = cy - h * 0.5f;
-        int skirt = Colors.lerp(Theme.DARK ? 0x44000000 : 0x33000000, Colors.withAlpha(Theme.accent, 0x99), on);
-        int face = Colors.lerp(Theme.DARK ? 0x20FFFFFF : 0x16000000, Colors.withAlpha(Theme.accent, 0x42), on);
-        int border = Colors.lerp(Theme.DARK ? 0x38FFFFFF : 0x30000000, Colors.withAlpha(Theme.accent, 0xCC), on);
+        Shape cap = Shape.rect(x, top, w, h, R_MICRO);
+        int fill = Colors.lerp(Theme.DARK ? 0x1CFFFFFF : 0x14000000, Colors.withAlpha(Theme.accent, 0x36), on);
+        int border = Colors.lerp(Theme.DARK ? 0x26FFFFFF : 0x20000000, Colors.withAlpha(Theme.accent, 0x85), on);
         int text = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, on);
-        // bottom skirt lip gives the tactile keycap silhouette
-        c.rect(x, top + 1.5f, w, h - 0.5f, R_CELL, skirt);
-        Shape cap = Shape.rect(x, top, w, h - 1.5f, R_CELL);
-        c.fill(cap, face);
+        if (on > 0.25f) {
+            c.shadow(cap, 4.5f, Colors.alpha(Theme.accent, 0.28f * on), false);
+        }
+        c.fill(cap, fill);
         c.stroke(cap, 0.75f, border);
-        c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, top + (h - 1.5f) * 0.5f + 0.1f, 6.8f, text);
+        c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, cy + 0.1f, 6.9f, text);
         return w;
+    }
+
+    // ------------------------------------------------------------------ legacy stubs kept minimal
+
+    public static String upper(String s) {
+        return s == null ? "" : s.toUpperCase(Locale.ROOT);
+    }
+
+    public static float micro(Canvas c, String text, float x, float cy, int color) {
+        return c.text(Fonts.TEXT_BOLD, text, x, cy, MICRO_SIZE, color);
+    }
+
+    public static float microWidth(String text) {
+        return Fonts.TEXT_BOLD.width(text, MICRO_SIZE);
     }
 }

@@ -407,8 +407,7 @@ public final class ChatElement extends HudElement {
         float bottom = y + height;
         if (contentH > 0f && bg.get() > 0.01f) {
             c.pushAlpha(bg.get());
-            zombie.client.hud.HudChrome.frame(c, x, bottom - contentH, width, contentH, 0, true);
-            zombie.client.hud.HudChrome.railV(c, x, bottom - contentH + 2f, contentH - 4f, 1.5f, Theme.accent);
+            zombie.client.hud.HudChrome.frame(c, x, bottom - contentH, width, contentH, 0, false);
             c.popAlpha();
         }
         if (frame.editing && items.isEmpty()) {

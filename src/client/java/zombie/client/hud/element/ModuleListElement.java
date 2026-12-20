@@ -10,6 +10,7 @@ import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
+import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
@@ -25,15 +26,16 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Panel-less ArrayList: floating bold module names with a soft SDF glow and a smoothly flowing
- * cosine gradient running down the stack. No backing cards or stepped rectangles.
+ * Clean, artifact-free floating ArrayList: bold module names with a crisp 1px drop shadow,
+ * subtle SDF glow clamped cleanly inside the glyph atlas margin (no rectangular boxes),
+ * and a smoothly flowing cosine gradient.
  */
 public final class ModuleListElement extends HudElement {
-    private static final float ROW = 13.5f;
-    private static final float SIZE = 9.5f;
-    private static final float SUFFIX_SIZE = 8.2f;
+    private static final float ROW = 13f;
+    private static final float SIZE = 9.4f;
+    private static final float SUFFIX_SIZE = 8f;
     private static final float PAD_X = 4f;
-    private static final float GAP = 1.5f;
+    private static final float GAP = 1.2f;
     private static final float WAVE_SPAN = 140f;
     private static final String[] SAMPLE = {"AttackAura", "Velocity", "Sprint", "NameTags", "ESP"};
 
@@ -139,7 +141,6 @@ public final class ModuleListElement extends HudElement {
         boolean showGlow = glow.enabled();
         boolean showBar = bar.enabled();
         float span = Math.max(WAVE_SPAN, height * 1.45f);
-        // keep a vivid luminous second stop so the traveling gradient clearly reads across every preset
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
 
@@ -160,19 +161,19 @@ public final class ModuleListElement extends HudElement {
 
             c.pushAlpha(Easing.clamp01((p - 0.08f) / 0.92f));
 
-            // 1) soft dark legibility halo + crisp drop shadow so letters pop over bright daylight skies
             float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
-            c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.35f, SIZE, Colors.alpha(0xFF000000, Theme.DARK ? 0.58f : 0.28f), 2.1f);
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.7f, cy + 0.85f, SIZE, Colors.alpha(0xFF000000, Theme.DARK ? 0.68f : 0.32f));
+            // 1) crisp drop shadow only (no black textSoft halo, which clipped on glyph borders)
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.65f, cy + 0.8f, SIZE,
+                    Colors.alpha(0xFF000000, Theme.DARK ? 0.66f : 0.30f));
             if (!entry.suffix.isEmpty()) {
-                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f + 0.65f, cy + 1.0f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? 0.62f : 0.24f));
+                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f + 0.6f, cy + 0.85f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? 0.58f : 0.24f));
             }
 
-            // 2) soft neon SDF glow following the exact same flowing cosine gradient
+            // 2) delicate neon SDF glow (shader edgeFade guarantees zero box artifact)
             if (showGlow) {
                 c.beginGradientLoop(tx - 12f, y, tx + 28f, y + span, cEnd, phase);
-                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.56f), 3.1f);
+                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.36f), 1.35f);
                 c.endGradient();
             }
 
@@ -182,14 +183,16 @@ public final class ModuleListElement extends HudElement {
             c.endGradient();
 
             if (!entry.suffix.isEmpty()) {
-                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f, cy + 0.3f, SUFFIX_SIZE,
-                        Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.84f : 0.88f));
+                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f, cy + 0.25f, SUFFIX_SIZE,
+                        Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.86f : 0.90f));
             }
 
             if (showBar) {
                 float tWave = 0.5f - 0.5f * (float) Math.cos(Math.PI * 2.0 * ((cy - y) / span - phase));
                 int barColor = Colors.lerp(cStart, cEnd, tWave);
-                c.rect(barX - 0.9f, cy - 4.5f, 1.8f, 9f, 0f, barColor);
+                Shape pill = Shape.rect(barX - 1f, cy - 4.2f, 2f, 8.4f, 1f);
+                c.shadow(pill, 4f, Colors.alpha(barColor, 0.4f), false);
+                c.fill(pill, barColor);
             }
 
             c.popAlpha();

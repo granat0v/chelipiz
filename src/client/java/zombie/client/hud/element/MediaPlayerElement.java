@@ -45,20 +45,20 @@ public final class MediaPlayerElement extends HudElement {
     public static final String MODE_ISLAND = "В островке";
     private static final String BY_WORD = "По словам";
 
-    private static final float PAD = 8f;
-    private static final float W = 212f;
-    private static final float ART = 34f;
-    private static final float TITLE = 9.5f;
-    private static final float ARTIST = 8f;
-    private static final float TIME = 7f;
-    private static final float BAR = 2f;
-    private static final float MARQUEE_GAP = 28f;
+    private static final float PAD = 6.5f;
+    private static final float W = 166f;
+    private static final float ART = 26f;
+    private static final float TITLE = 8.8f;
+    private static final float ARTIST = 7.3f;
+    private static final float TIME = 6.4f;
+    private static final float BAR = 2.2f;
+    private static final float MARQUEE_GAP = 22f;
 
     private final ModeSetting mode = add(new ModeSetting("Режим", MODE_CARD, MODE_CARD, MODE_ISLAND));
     private final BoolSetting lyricsOn = add(new BoolSetting("Текст песни", true));
-    private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 2, 1, 3, 1))
+    private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 1, 1, 3, 1))
             .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
-    private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 10, 8, 14, 0.5))
+    private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 8.2, 7, 12, 0.5))
             .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
     private final ModeSetting highlight = add(new ModeSetting("Подсветка", BY_WORD, BY_WORD, "По строкам"))
             .visibleWhen(lyricsOn::enabled);
@@ -106,7 +106,7 @@ public final class MediaPlayerElement extends HudElement {
     private float textRight;
     private float rightW;
     private final float[] btnX = new float[3];
-    private final float[] btnR = {6.5f, 8f, 6.5f};
+    private final float[] btnR = {5.5f, 7f, 5.5f};
     private float rowCy;
     private float barX;
     private float barY;
@@ -283,28 +283,28 @@ public final class MediaPlayerElement extends HudElement {
         }
         float ctl = controlsIn.update(frame.dt, chat ? 1f : 0f);
         art = cover.enabled() ? ART : 0f;
-        textX = art > 0f ? PAD + art + 9f : PAD;
-        rowCy = PAD + Math.max(art, 28f) * 0.5f;
-        float buttonsW = btnR[0] * 2f + btnR[1] * 2f + btnR[2] * 2f + 8f;
+        textX = art > 0f ? PAD + art + 7f : PAD;
+        rowCy = PAD + Math.max(art, 24f) * 0.5f;
+        float buttonsW = btnR[0] * 2f + btnR[1] * 2f + btnR[2] * 2f + 6f;
         float levelsW = MediaDraw.Levels.width();
         rightW = levelsW + (buttonsW - levelsW) * Easing.inOutCubic(ctl);
         btnX[2] = W - PAD - btnR[2];
-        btnX[1] = btnX[2] - btnR[2] - 4f - btnR[1];
-        btnX[0] = btnX[1] - btnR[1] - 4f - btnR[0];
-        textRight = W - PAD - rightW - 8f;
+        btnX[1] = btnX[2] - btnR[2] - 3f - btnR[1];
+        btnX[0] = btnX[1] - btnR[1] - 3f - btnR[0];
+        textRight = W - PAD - rightW - 6f;
 
-        float y = PAD + Math.max(art, 28f);
+        float y = PAD + Math.max(art, 24f);
         boolean bar = progress.enabled() && shown.durationMs() > 0L;
         if (bar) {
-            float tw = times.enabled() ? Fonts.TEXT.width(clock(Math.max(shown.durationMs(), 60_000L)), TIME) + 6f : 0f;
+            float tw = times.enabled() ? Fonts.TEXT.width(clock(Math.max(shown.durationMs(), 60_000L)), TIME) + 5f : 0f;
             barX = PAD + tw;
             barW = W - PAD * 2f - tw * 2f;
-            barY = y + 7f;
+            barY = y + 4.5f;
             y = barY + BAR;
         }
-        float ch = y + PAD;
+        float ch = y + PAD - 0.5f;
         paneW = W - PAD * 2f;
-        lyricsTop = y + (bar ? 7f : 4f);
+        lyricsTop = y + (bar ? 5f : 3f);
         float lyricTarget = lyricsTarget();
         lyricsH.update(frame.dt, lyricTarget);
         if (cardH.get() < 0f) {
@@ -561,9 +561,9 @@ public final class MediaPlayerElement extends HudElement {
         change.update(dt, 1f);
         marqueeTime += dt;
 
-        HudChrome.frame(c, x, y, width, height, 0, true);
         boolean has = hasArt();
         int accent = MediaDraw.coverAccent(has);
+        HudChrome.frame(c, x, y, width, height, accent, false);
         drawArt(c, x, y, has, overArt(lx, ly));
         drawTitles(c, x, y);
         drawRight(c, x, y, accent);
@@ -572,7 +572,7 @@ public final class MediaPlayerElement extends HudElement {
         }
         float lh = lyricsH.get();
         if (lh > 1f && lyrics != null) {
-            HudChrome.gridH(c, x + PAD, y + lyricsTop - 4f, paneW);
+            HudChrome.softLine(c, x + PAD, y + lyricsTop - 2.5f, paneW, 0.7f);
             c.pushClip(x + PAD - 2f, y + lyricsTop - 2f, paneW + 4f, lh + 4f);
             drawLyrics(c, x + PAD, y + lyricsTop, lh);
             c.popClip();
@@ -580,9 +580,9 @@ public final class MediaPlayerElement extends HudElement {
     }
 
     private void drawIslandPlaceholder(Canvas c, HudFrame frame, float x, float y) {
-        HudChrome.frame(c, x, y, width, height, Theme.accent, true);
+        HudChrome.frame(c, x, y, width, height, Theme.accent, false);
         c.icon(Icons.MUSIC, x + 13f, y + height * 0.5f, 9f, Theme.accent);
-        HudChrome.micro(c, "MEDIA // DECK", x + 24f, y + height * 0.5f, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT_BOLD, "Плеер в островке", x + 24f, y + height * 0.5f, 8f, Theme.TEXT_DIM);
     }
 
     private void drawArt(Canvas c, float x, float y, boolean has, boolean hover) {
@@ -591,12 +591,12 @@ public final class MediaPlayerElement extends HudElement {
         }
         float ax = x + PAD;
         float ay = y + rowCy - art * 0.5f;
-        float r = HudChrome.R_CELL;
+        float r = 6f;
         Shape box = Shape.rect(ax, ay, art, art, r);
-        HudChrome.cellBox(c, ax, ay, art, art, Theme.WELL, Colors.alpha(Theme.TEXT, 0.2f));
+        c.fill(box, Theme.WELL);
         float a = artIn.update(dt, has ? 1f : 0f);
         if (a < 0.999f) {
-            c.icon(Icons.ALBUM, ax + art * 0.5f, ay + art * 0.5f, art * 0.4f, Colors.alpha(Theme.TEXT_FAINT, 1f - a));
+            c.icon(Icons.ALBUM, ax + art * 0.5f, ay + art * 0.5f, art * 0.44f, Colors.alpha(Theme.TEXT_FAINT, 1f - a));
         }
         if (has && a > 0.002f) {
             float k = 0.95f + 0.05f * Easing.outCubic(a);
@@ -604,10 +604,10 @@ public final class MediaPlayerElement extends HudElement {
             c.artwork(box, Colors.alpha(0xFFFFFFFF, a));
             c.popTransform();
         }
-        HudChrome.brackets(c, ax, ay, art, art, 4.5f, 0.9f, MediaDraw.coverAccent(has));
+        c.stroke(box, 0.75f, Colors.alpha(MediaDraw.coverAccent(has), 0.35f));
         if (hover) {
             c.rect(ax, ay, art, art, r, Colors.alpha(0xFF000000, 0.42f));
-            c.icon(shown.playing() ? Icons.PAUSE : Icons.PLAY, ax + art * 0.5f, ay + art * 0.5f, 12f, 0xFFFFFFFF);
+            c.icon(shown.playing() ? Icons.PAUSE : Icons.PLAY, ax + art * 0.5f, ay + art * 0.5f, 10.5f, 0xFFFFFFFF);
         }
     }
 
@@ -677,23 +677,20 @@ public final class MediaPlayerElement extends HudElement {
             float hv = buttonHover[i].get();
             float r = btnR[i];
             if (i == 1) {
-                HudChrome.cellBox(c, bx - r * k, cy - r * k, r * 2f * k, r * 2f * k,
-                        Colors.lerp(Colors.alpha(Theme.TEXT, 0.1f), Colors.alpha(Theme.TEXT, 0.2f), hv),
-                        Colors.alpha(Theme.accent, 0.45f));
+                c.circle(bx, cy, r * k, Colors.lerp(Colors.alpha(Theme.TEXT, 0.12f), Colors.alpha(Theme.TEXT, 0.22f), hv));
                 float p = playIcon.get();
-                float size = 9f * k;
+                float size = 8f * k;
                 if (p > 0.01f) {
                     c.icon(Icons.PAUSE, bx, cy, size * (0.7f + 0.3f * p), (1f - p) * 0.6f, Colors.alpha(Theme.TEXT, p));
                 }
                 if (p < 0.99f) {
-                    c.icon(Icons.PLAY, bx + 0.6f, cy, size * (0.7f + 0.3f * (1f - p)), -p * 0.6f, Colors.alpha(Theme.TEXT, 1f - p));
+                    c.icon(Icons.PLAY, bx + 0.5f, cy, size * (0.7f + 0.3f * (1f - p)), -p * 0.6f, Colors.alpha(Theme.TEXT, 1f - p));
                 }
             } else {
                 if (hv > 0.01f) {
-                    HudChrome.cellBox(c, bx - r * k, cy - r * k, r * 2f * k, r * 2f * k,
-                            Colors.alpha(Theme.SURFACE_HOVER, hv), Colors.alpha(Theme.TEXT, 0.25f * hv));
+                    c.circle(bx, cy, r * k, Colors.alpha(Theme.SURFACE_HOVER, hv));
                 }
-                c.icon(icons[i], bx, cy, 8f * k, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv));
+                c.icon(icons[i], bx, cy, 7.2f * k, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv));
             }
         }
         c.popAlpha();
@@ -707,13 +704,12 @@ public final class MediaPlayerElement extends HudElement {
         float h = BAR + hv * 1.4f;
         float bx = x + barX;
         float by = y + barY + BAR * 0.5f - h * 0.5f;
-        c.rect(bx, by, barW, h, 0f, Colors.alpha(Theme.TEXT, 0.14f));
+        c.rect(bx, by, barW, h, h * 0.5f, Colors.alpha(Theme.TEXT, 0.16f));
         if (frac > 0f) {
-            c.rect(bx, by, Math.max(h, barW * frac), h, 0f, Colors.lerp(Colors.alpha(accent, 0.85f), accent, hv));
+            c.rect(bx, by, Math.max(h, barW * frac), h, h * 0.5f, Colors.lerp(Colors.alpha(accent, 0.88f), accent, hv));
         }
         if (hv > 0.01f) {
-            float sz = 4.5f * hv + 1f;
-            c.rect(bx + barW * frac - sz * 0.5f, by + h * 0.5f - sz * 0.5f, sz, sz, 0f, Colors.alpha(Theme.KNOB, hv));
+            c.circle(bx + barW * frac, by + h * 0.5f, 3.2f * hv + 0.4f, Colors.alpha(Theme.KNOB, hv));
         }
         if (times.enabled()) {
             float cy = y + barY + BAR * 0.5f;

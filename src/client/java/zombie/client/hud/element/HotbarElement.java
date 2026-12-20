@@ -145,14 +145,10 @@ public final class HotbarElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         float pd = pad();
-        // sharp architectural hotbar rail with 0.75px dividers & viewfinder corner brackets
-        HudChrome.frame(c, x, y, width, height, 0, true);
-        for (int i = 1; i < 9; i++) {
-            float sx = slotX(x, i);
-            HudChrome.gridV(c, sx - gap() * 0.5f, y + 4f, height - 8f, Theme.DARK ? 0x1AFFFFFF : 0x18000000);
-        }
+        // smooth smoked-glass floating dock without harsh vertical divider bars
+        HudChrome.frame(c, x, y, width, height, 0, false);
 
-        // the selection, wrapped: drawn twice while it crosses an edge, clipped to the rail
+        // the selection, wrapped: drawn twice while it crosses an edge, clipped to the dock
         float p = pos.get();
         float q = ((p % 9f) + 9f) % 9f;
         float step = SLOT + gap();
@@ -163,7 +159,7 @@ public final class HotbarElement extends HudElement {
         }
         c.popClip();
 
-        // off-hand companion square cell slides out beside the rail
+        // off-hand companion tile slides smoothly beside the dock
         float o = Easing.outCubic(off.get());
         if (o > 0.01f) {
             float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
@@ -171,19 +167,18 @@ public final class HotbarElement extends HudElement {
             float tx = ox + slide - pd;
             float tw = SLOT + pd * 2f;
             c.pushAlpha(o);
-            HudChrome.frame(c, tx, y, tw, height, Theme.accent, true);
-            c.textCentered(Fonts.TEXT_BOLD, "OFF", tx + tw * 0.5f, y + 4.5f, 4.8f, Theme.TEXT_FAINT);
+            HudChrome.frame(c, tx, y, tw, height, Theme.accent, false);
             c.popAlpha();
         }
 
         float a = attackShown.get();
         if (a > 0.01f) {
             int sel = Math.max(0, lastSlot);
-            float sx = slotX(x, sel) + 2f;
-            float bw = SLOT - 4f;
-            float by = y + height + 3f;
+            float sx = slotX(x, sel) + 3f;
+            float bw = SLOT - 6f;
+            float by = y + height + 3.5f;
             c.pushAlpha(a);
-            HudChrome.segmentedBar(c, sx, by, bw, 2.2f, 6, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
+            HudChrome.bar(c, sx, by, bw, 2.2f, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
             c.popAlpha();
         }
     }
@@ -204,8 +199,8 @@ public final class HotbarElement extends HudElement {
         for (int i = 0; i < 9; i++) {
             float sx = slotX(x, i);
             if (numbers.enabled()) {
-                int color = i == selected ? Theme.accent : Colors.alpha(Theme.TEXT, 0.62f);
-                c.text(Fonts.TEXT_BOLD, "0" + (i + 1), sx + 3.4f, y + pd + 5.2f, 5.2f, color);
+                int color = i == selected ? Theme.TEXT : Colors.alpha(Theme.TEXT, 0.42f);
+                c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.8f, y + pd + 4.6f, 5.4f, color);
             }
             ItemStack stack = player.getInventory().getStack(i);
             if (!stack.isEmpty()) {
@@ -247,24 +242,24 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
+        Shape box = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, 5.5f);
         switch (selection.get()) {
             case "Рамка" -> {
-                c.rect(sx, sy, SLOT, SLOT, HudChrome.R_CELL, Colors.alpha(Theme.accent, 0.14f));
-                HudChrome.brackets(c, sx, sy, SLOT, SLOT, 6f, 1.4f, Theme.accent);
+                c.fill(box, Colors.alpha(Theme.accent, 0.14f));
+                c.stroke(box, 1.2f, Colors.alpha(Theme.accent, 0.85f));
             }
             case "Полоска" -> {
-                c.rect(sx, sy, SLOT, SLOT, 0f, Colors.alpha(Theme.accent, 0.09f));
-                Shape bar = Shape.rect(sx + 2f, sy + SLOT - 2f, SLOT - 4f, 2f, 0f);
+                c.fill(box, Colors.alpha(Theme.TEXT, 0.08f));
+                Shape bar = Shape.rect(sx + 5f, sy + SLOT - 2.6f, SLOT - 10f, 2f, 1f);
                 c.shadow(bar, 5f, Colors.alpha(Theme.accent, 0.5f), false);
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
             default -> {
-                // tactical viewfinder cursor: translucent accent scan tint, corner brackets & sharp bottom bar
-                c.shadow(Shape.rect(sx, sy, SLOT, SLOT, 0f), 6f, Colors.alpha(Theme.accent, 0.24f), false);
-                c.gradientV(Shape.rect(sx, sy, SLOT, SLOT, HudChrome.R_CELL),
-                        Colors.alpha(Theme.accent, 0.10f), Colors.alpha(Theme.accent, 0.26f));
-                HudChrome.brackets(c, sx - 0.5f, sy - 0.5f, SLOT + 1f, SLOT + 1f, 5f, 1.15f, Theme.accent);
-                Shape bar = Shape.rect(sx + 1f, sy + SLOT - 1.8f, SLOT - 2f, 1.8f, 0f);
+                // smooth glowing focus lens + soft accent underline pill
+                c.shadow(box, 7f, Colors.alpha(Theme.accent, 0.28f), false);
+                c.gradientV(box, Colors.alpha(Theme.accent, 0.14f), Colors.alpha(Theme.accent, 0.30f));
+                c.stroke(box, 0.9f, Colors.alpha(Theme.accent, 0.58f));
+                Shape bar = Shape.rect(sx + 6f, sy + SLOT - 2.6f, SLOT - 12f, 1.8f, 0.9f);
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
         }

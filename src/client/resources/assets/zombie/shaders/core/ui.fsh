@@ -330,20 +330,25 @@ void main() {
         alpha *= clamp(d + 0.5, 0.0, 1.0);
         if (vExtra.w > 99.5) {
             // soft text glow with gradient (200+: looping cosine wave, 100+: linear)
+            // clamp soft band inside the SDF atlas spread and fade cleanly to 0 at quad borders
             bool loop = vExtra.w > 199.5;
-            float soft = max(vExtra.w - (loop ? 200.0 : 100.0), 0.5);
+            float reqSoft = max(vExtra.w - (loop ? 200.0 : 100.0), 0.4);
+            float soft = min(reqSoft, max(vShape.w * 0.42, 0.55));
             float rawT = dot(vScreen - vMerge.xy, vMerge.zw);
             float t = loop ? (0.5 - 0.5 * cos(6.2831853 * rawT)) : clamp(rawT, 0.0, 1.0);
             if (!loop) {
                 t = t * t * (3.0 - 2.0 * t);
             }
             rgb = mix(vColor.rgb, vRadius.rgb, t);
-            float gAlpha = smoothstep(-soft, soft * 0.42, d);
+            float edgeFade = smoothstep(0.03, 0.28, s);
+            float gAlpha = smoothstep(-soft, soft * 0.25, d) * edgeFade;
             alpha = min(vColor.a * gAlpha * (loop ? 1.0 : mix(1.0, vRadius.a, t)), 1.0);
         } else if (vExtra.w > 9.5) {
-            // soft text (a glow): the distance field ramped over a wider band instead of a crisp edge
-            float soft = max(vExtra.w - 10.0, 0.5);
-            alpha = vColor.a * smoothstep(-soft, soft * 0.35, d);
+            // soft text (a glow): keep the falloff strictly inside the glyph SDF margin so no box edge shows
+            float reqSoft = max(vExtra.w - 10.0, 0.4);
+            float soft = min(reqSoft, max(vShape.w * 0.42, 0.55));
+            float edgeFade = smoothstep(0.03, 0.28, s);
+            alpha = vColor.a * smoothstep(-soft, soft * 0.25, d) * edgeFade;
         } else if (vExtra.w > 1.5) {
             // looping gradient: one full cosine wave there and back per span, the origin travels with time
             float t = dot(vScreen - vMerge.xy, vMerge.zw);
