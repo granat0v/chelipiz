@@ -176,9 +176,9 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         c.popAlpha();
 
         // Single quiet hotkey cue (no duplicate brand text)
-        float footAlpha = Easing.outCubic(Math.min(1f, Math.max(0f, rev - 0.15f) * 1.4f)) * 0.44f;
+        float footAlpha = Easing.outCubic(Math.min(1f, Math.max(0f, rev - 0.15f) * 1.4f)) * 0.62f;
         if (footAlpha > 0.01f) {
-            c.text(Fonts.TEXT, "R — интро", L.colX, h - 22f, 8.6f, Colors.alpha(PvzTheme.MUTED_TEXT, footAlpha));
+            c.text(Fonts.TEXT, "R — интро", L.colX, h - 22f, 8.6f, Colors.alpha(0xFFE0F4EF, footAlpha));
         }
 
         intro.render(c, w, h);

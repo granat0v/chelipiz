@@ -268,18 +268,18 @@ vec3 wpNeonWaves(vec2 uv, float aspect, float t, vec3 a, vec3 b, vec3 base) {
     vec3 cMint = a;
     vec3 cCyan = mix(b, vec3(0.07, 0.68, 0.88), 0.55);
 
-    // Gentle corner tide pull keeps waves flowing flush right into the four corners
-    float cL = exp(-pxL * 2.8);
-    float cR = exp(-pxR * 2.8);
-    float cT = exp(-pxT * 2.8);
-    float cB = exp(-pxB * 2.8);
+    // Gentle corner tide pull keeps waves flowing flush right into all four corners
+    float cL = exp(-pxL * 3.4);
+    float cR = exp(-pxR * 3.4);
+    float cT = exp(-pxT * 3.4);
+    float cB = exp(-pxB * 3.4);
     float corner = (cL + cR) * (cT + cB);
 
-    // 3 distinct overlapping filled translucent wave strata anchored to all 4 edges
+    // 3 distinct overlapping filled translucent wave strata tightly hugging all 4 borders
     for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        float bd  = (0.126 - fi * 0.036) + corner * (0.044 - fi * 0.012);
-        float amp = 0.052 - fi * 0.011;
+        float bd  = (0.088 - fi * 0.025) + corner * (0.024 - fi * 0.007);
+        float amp = 0.032 - fi * 0.007;
         float spd = 0.55 + fi * 0.16;
         float ph  = fi * 2.35;
 
@@ -287,28 +287,28 @@ vec3 wpNeonWaves(vec2 uv, float aspect, float t, vec3 a, vec3 b, vec3 base) {
                              + 0.35 * sin(ny * (8.8 - fi * 0.8) + t * spd * 0.62 + ph * 1.4));
         float wR = bd + amp * (0.65 * sin(ny * (4.7 + fi * 1.3) + t * spd * 0.92 + ph + 1.8)
                              + 0.35 * cos(ny * (8.2 + fi * 0.9) - t * spd * 0.58 + ph * 1.1));
-        float wT = bd * 0.72 + amp * 0.76 * (0.65 * sin(nx * ar * (3.6 + fi * 1.1) + t * spd * 0.86 + ph + 2.4)
+        float wT = bd * 0.72 + amp * 0.74 * (0.65 * sin(nx * ar * (3.6 + fi * 1.1) + t * spd * 0.86 + ph + 2.4)
                                            + 0.35 * cos(nx * ar * (6.8 - fi * 0.6) - t * spd * 0.54 + ph));
-        float wB = bd * 0.78 + amp * 0.82 * (0.65 * sin(nx * ar * (3.9 + fi * 1.2) - t * spd * 0.96 + ph + 0.9)
+        float wB = bd * 0.78 + amp * 0.78 * (0.65 * sin(nx * ar * (3.9 + fi * 1.2) - t * spd * 0.96 + ph + 0.9)
                                            + 0.35 * sin(nx * ar * (7.4 + fi * 0.8) + t * spd * 0.60 + ph * 1.9));
 
-        float sd = waveSmin(waveSmin(pxL - wL, pxR - wR, 0.10), waveSmin(pxT - wT, pxB - wB, 0.10), 0.10);
+        float sd = waveSmin(waveSmin(pxL - wL, pxR - wR, 0.075), waveSmin(pxT - wT, pxB - wB, 0.075), 0.075);
         float hueGrad = 0.5 + 0.5 * sin((nx * 2.1 - ny * 1.7) * 1.9 + t * 0.28 + fi * 1.7);
         vec3 hue = mix(cMint, cCyan, hueGrad);
 
-        // Soft atmospheric bloom radiating inward from the wave silhouette onto the dark obsidian canvas
+        // Controlled atmospheric bloom radiating inward while keeping the center clean obsidian
         float msd = max(sd, 0.0);
-        float bloom = exp(-msd * (14.5 - fi * 2.0)) * (0.21 + fi * 0.05)
-                    + exp(-msd * 4.8) * (0.095 - fi * 0.015);
+        float bloom = exp(-msd * (19.0 - fi * 2.0)) * (0.19 + fi * 0.05)
+                    + exp(-msd * 7.2) * (0.068 - fi * 0.012);
         col += hue * bloom;
 
         // Filled translucent liquid wave body extending seamlessly to the viewport border
-        float mask = smoothstep(0.0055, -0.0045, sd);
+        float mask = smoothstep(0.005, -0.004, sd);
         float inner = clamp(-sd / max(bd * 0.85, 0.01), 0.0, 1.0);
-        float sub = exp(-inner * 4.2);
-        float deep = mix(0.42, 0.96, pow(inner, 0.75));
-        vec3 waveColor = hue * ((0.13 + fi * 0.08) * deep + (0.25 + fi * 0.14) * sub)
-                       + vec3(0.82, 1.0, 0.95) * ((0.10 + fi * 0.06) * exp(-inner * 16.0));
+        float sub = exp(-inner * 4.4);
+        float deep = mix(0.40, 0.94, pow(inner, 0.75));
+        vec3 waveColor = hue * ((0.13 + fi * 0.08) * deep + (0.24 + fi * 0.14) * sub)
+                       + vec3(0.82, 1.0, 0.95) * ((0.095 + fi * 0.055) * exp(-inner * 17.0));
         col = mix(col, waveColor, mask * (0.74 + fi * 0.10));
     }
 
