@@ -1,56 +1,50 @@
 package zombie.client.hud.element;
 
+import net.minecraft.client.MinecraftClient;
 import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudManager;
 import zombie.client.hud.Readouts;
 import zombie.client.module.setting.BoolSetting;
-import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.render.Canvas;
+import zombie.client.render.Shape;
+import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
+import zombie.client.ui.Colors;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
-import net.minecraft.client.MinecraftClient;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Clean floating telemetry strip: crisp icons, bold tabular readouts and muted units
- * separated by tiny translucent dots inside one smooth smoked-glass capsule — zero harsh grids.
+ * Brand-new two-tier telemetry cluster:
+ * Left: a glowing gradient brand emblem crest.
+ * Top tier: crisp individual telemetry chips (FPS, ping, speed, clock, etc.).
+ * Bottom tier: compact floating coordinate/position tag directly underneath.
  */
-public final class InfoElement extends HudElement implements HudManager.Ticking {
-    private static final float PAD_X = 10f;
-    private static final float GAP = 7.5f;
-    private static final float ROW_H = 22f;
-    private static final float HEAD_H = 19f;
-    private static final float COL_ROW_H = 16.5f;
+public final class InfoElement extends HudElement {
+    private static final float CREST_W = 28f;
+    private static final float CHIP_H = 19f;
+    private static final float SUB_H = 15.5f;
+    private static final float GAP_X = 4.5f;
+    private static final float GAP_Y = 3.5f;
+    private static final float CHIP_PAD = 7.5f;
+
+    private final Readouts readouts = new Readouts();
+    private final Anim boxW = new Anim(120f, 14f);
+    private final Anim boxH = new Anim(CHIP_H, 14f);
+    private final List<Readouts.Item> topItems = new ArrayList<>();
+    private final List<Readouts.Item> bottomItems = new ArrayList<>();
 
     private final MultiSetting shownItems = add(new MultiSetting("Показывать", Readouts.OPTIONS,
             "FPS", "Пинг", "Скорость", "Координаты"));
-    private final ModeSetting layoutMode = add(new ModeSetting("Расположение", "Строкой", "Строкой", "В две строки", "Столбцом"));
-    private final BoolSetting labels;
-
-    private final Readouts readouts = new Readouts();
-    private final Anim panelW = new Anim(-1f, 14f);
-    private final Anim panelH = new Anim(-1f, 14f);
-    private List<Readouts.Item> items = List.of();
-    private Mode mode = Mode.ROW;
-    private int split;
-    private float dt;
-
-    private enum Mode { ROW, TWO_ROWS, COLUMN }
+    private final BoolSetting brand = add(new BoolSetting("Логотип", true));
+    private final BoolSetting splitRows = add(new BoolSetting("Два яруса", true));
 
     public InfoElement() {
         super("info", "Info", Icons.GAUGE, 0f, 0f);
-        labels = add(new BoolSetting("Подписи", true)).visibleWhen(() -> layoutMode.is("Столбцом"));
-        headerSetting(false).visibleWhen(() -> layoutMode.is("Столбцом"));
-    }
-
-    @Override
-    public boolean headerOn() {
-        return layoutMode.is("Столбцом") && super.headerOn();
     }
 
     @Override
@@ -63,115 +57,99 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         return !shownItems.get().isEmpty();
     }
 
-    private float rowWidth(List<Readouts.Item> list) {
-        return PAD_X * 2f + readouts.rowWidth(list, GAP);
+    private static boolean isBottomKey(String key) {
+        return "xyz".equals(key) || "nether".equals(key) || "dir".equals(key) || "server".equals(key);
+    }
+
+    private float chipsRowWidth(List<Readouts.Item> list) {
+        float w = 0f;
+        for (int i = 0; i < list.size(); i++) {
+            w += CHIP_PAD * 2f + readouts.itemWidth(list.get(i)) + (i > 0 ? GAP_X : 0f);
+        }
+        return w;
     }
 
     @Override
     protected void layout(HudFrame frame) {
-        dt = frame.dt;
-        items = readouts.collect(frame, shownItems);
-        if (items.isEmpty()) {
-            width = 48f;
-            height = ROW_H;
-            return;
-        }
-        readouts.update(items, frame.dt);
-        mode = switch (layoutMode.get()) {
-            case "В две строки" -> items.size() > 1 ? Mode.TWO_ROWS : Mode.ROW;
-            case "Столбцом" -> Mode.COLUMN;
-            default -> Mode.ROW;
-        };
-        float tw;
-        float th;
-        switch (mode) {
-            case ROW -> {
-                tw = Math.max(48f, rowWidth(items));
-                th = ROW_H;
-            }
-            case TWO_ROWS -> {
-                split = Math.max(1, (items.size() + 1) / 2);
-                tw = Math.max(48f, Math.max(rowWidth(items.subList(0, split)), rowWidth(items.subList(split, items.size()))));
-                th = ROW_H * 2f - 2f;
-            }
-            default -> {
-                float lw = 0f;
-                float vw = 0f;
-                for (Readouts.Item item : items) {
-                    lw = Math.max(lw, HudChrome.microWidth(item.label()));
-                    vw = Math.max(vw, readouts.valuesWidth(item));
+        float dt = frame.dt;
+        List<Readouts.Item> all = readouts.collect(frame.client, shownItems, frame.editing);
+        readouts.updateWidths(all, dt);
+        topItems.clear();
+        bottomItems.clear();
+        if (splitRows.enabled()) {
+            for (Readouts.Item item : all) {
+                if (isBottomKey(item.key())) {
+                    bottomItems.add(item);
+                } else {
+                    topItems.add(item);
                 }
-                float headMin = headerOn() ? HudChrome.titleMinWidth("Info", String.valueOf(items.size())) : 0f;
-                tw = Math.max(headMin, (labels.enabled() ? lw + 12f : 0f) + vw + PAD_X * 2f + 16f);
-                th = (headerOn() ? HEAD_H : 3f) + items.size() * COL_ROW_H + 4f;
             }
+            if (topItems.isEmpty() && !bottomItems.isEmpty()) {
+                topItems.addAll(bottomItems);
+                bottomItems.clear();
+            }
+        } else {
+            topItems.addAll(all);
         }
-        if (panelW.get() < 0f) {
-            panelW.snap(tw);
-            panelH.snap(th);
-        }
-        width = Math.max(44f, panelW.update(frame.dt, tw));
-        height = Math.max(18f, panelH.update(frame.dt, th));
+
+        float crestSpace = brand.enabled() ? CREST_W + GAP_X : 0f;
+        float wTop = chipsRowWidth(topItems);
+        float wBot = bottomItems.isEmpty() ? 0f : CHIP_PAD * 2f + readouts.rowWidth(bottomItems, 6.5f);
+        float targetW = crestSpace + Math.max(wTop, wBot);
+        float targetH = bottomItems.isEmpty() ? Math.max(CHIP_H, brand.enabled() ? 24f : CHIP_H) : CHIP_H + GAP_Y + SUB_H;
+        width = boxW.update(dt, Math.max(40f, targetW));
+        height = boxH.update(dt, targetH);
     }
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
-        if (items.isEmpty()) {
-            return;
-        }
-        HudChrome.frame(c, x, y, width, height, Theme.accent, false);
-        switch (mode) {
-            case ROW -> drawInline(c, items, x + PAD_X, y + height * 0.5f);
-            case TWO_ROWS -> {
-                List<Readouts.Item> top = items.subList(0, Math.min(split, items.size()));
-                List<Readouts.Item> bot = items.subList(Math.min(split, items.size()), items.size());
-                drawInline(c, top, x + PAD_X, y + ROW_H * 0.5f);
-                HudChrome.softLine(c, x + 8f, y + ROW_H - 1f, width - 16f, 0.7f);
-                drawInline(c, bot, x + PAD_X, y + ROW_H + (ROW_H - 2f) * 0.5f);
-            }
-            default -> drawColumn(c, x, y, alignRight());
-        }
-    }
+        float dt = frame.dt;
+        float cx = x;
+        boolean hasBrand = brand.enabled();
+        boolean twoTier = !bottomItems.isEmpty();
 
-    private void drawInline(Canvas c, List<Readouts.Item> list, float startX, float cy) {
-        float px = startX;
-        for (int i = 0; i < list.size(); i++) {
-            Readouts.Item item = list.get(i);
-            if (i > 0) {
-                HudChrome.dot(c, px + GAP + 0.5f, cy, 1f);
-                px += GAP * 2f + 1f;
-            }
-            readouts.drawIcon(c, item, px + Readouts.ICON * 0.5f, cy);
-            readouts.drawValues(c, item, px + Readouts.ICON + Readouts.ICON_GAP, cy, dt);
-            px += readouts.itemWidth(item);
+        // 1) Glowing gradient brand emblem crest spanning the full cluster height
+        if (hasBrand) {
+            float ch = twoTier ? height : Math.max(CHIP_H, 24f);
+            float cy = twoTier ? y : y + (height - ch) * 0.5f;
+            Shape crest = HudChrome.petal(cx, cy, CREST_W, ch, 9f, 3f);
+            c.shadow(crest, 13f, Colors.alpha(Theme.accent, 0.50f), false);
+            c.gradientV(crest, Theme.accent, Colors.lerp(Theme.accent, Theme.ACCENT_2, 0.85f));
+            c.stroke(crest, 0.75f, Colors.alpha(0xFFFFFFFF, 0.35f));
+            c.icon(Icons.LOGO, cx + CREST_W * 0.5f, cy + ch * 0.5f, twoTier ? 14f : 12f, Theme.ON_ACCENT);
+            cx += CREST_W + GAP_X;
         }
-    }
 
-    private void drawColumn(Canvas c, float x, float y, boolean right) {
-        float rowY = y;
-        if (headerOn()) {
-            HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.GAUGE, "Info", String.valueOf(items.size()), right);
-            rowY += HEAD_H + 1f;
-        } else {
-            rowY += 3f;
+        // 2) Top tier: individual floating obsidian-glass telemetry chips
+        float px = cx;
+        for (Readouts.Item item : topItems) {
+            float cw = CHIP_PAD * 2f + readouts.itemWidth(item);
+            HudChrome.frame(c, px, y, cw, CHIP_H, Theme.accent, false);
+            float midY = y + CHIP_H * 0.5f;
+            readouts.drawIcon(c, item, px + CHIP_PAD + Readouts.ICON * 0.5f, midY);
+            readouts.drawValues(c, item, px + CHIP_PAD + Readouts.ICON + Readouts.ICON_GAP, midY, dt);
+            px += cw + GAP_X;
         }
-        for (Readouts.Item item : items) {
-            float cy = rowY + COL_ROW_H * 0.5f;
-            float vw = readouts.valuesWidth(item);
-            if (right) {
-                readouts.drawIcon(c, item, x + width - PAD_X - Readouts.ICON * 0.5f, cy);
-                if (labels.enabled()) {
-                    HudChrome.micro(c, item.label(), x + width - PAD_X - 15f - HudChrome.microWidth(item.label()), cy, Theme.TEXT_FAINT);
+
+        // 3) Bottom tier: compact location / server readout bar with glowing spine
+        if (twoTier) {
+            float by = y + CHIP_H + GAP_Y;
+            float bw = CHIP_PAD * 2f + readouts.rowWidth(bottomItems, 6.5f);
+            Shape sub = HudChrome.petal(cx, by, bw, SUB_H, 6.5f, 2f);
+            HudChrome.plate(c, sub, true);
+            HudChrome.spine(c, cx + 1.5f, by + SUB_H * 0.5f, SUB_H - 6f, 2f, Theme.accent, Theme.ACCENT_2);
+            float qx = cx + CHIP_PAD + 1f;
+            float midY = by + SUB_H * 0.5f;
+            for (int i = 0; i < bottomItems.size(); i++) {
+                Readouts.Item item = bottomItems.get(i);
+                if (i > 0) {
+                    HudChrome.dot(c, qx + 6.5f + 0.5f, midY, 1f);
+                    qx += 14f;
                 }
-                readouts.drawValues(c, item, x + PAD_X, cy, dt);
-            } else {
-                readouts.drawIcon(c, item, x + PAD_X + Readouts.ICON * 0.5f, cy);
-                if (labels.enabled()) {
-                    HudChrome.micro(c, item.label(), x + PAD_X + 15f, cy, Theme.TEXT_FAINT);
-                }
-                readouts.drawValues(c, item, x + width - PAD_X - vw, cy, dt);
+                readouts.drawIcon(c, item, qx + Readouts.ICON * 0.5f, midY);
+                readouts.drawValues(c, item, qx + Readouts.ICON + Readouts.ICON_GAP, midY, dt);
+                qx += readouts.itemWidth(item);
             }
-            rowY += COL_ROW_H;
         }
     }
 }

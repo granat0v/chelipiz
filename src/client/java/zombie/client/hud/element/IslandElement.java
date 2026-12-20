@@ -809,14 +809,28 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             case EVENT -> eventColor != 0 ? eventColor : Theme.accent;
             case TARGET -> healthBar.get() < 0.3f ? Theme.WARN : Theme.accent;
             case BOSS -> bossColor;
-            default -> 0;
+            default -> Theme.accent;
         };
-        // smooth smoked-glass floating top lens with delicate accent wash on events
-        HudChrome.frame(c, px, y, pillW, topH, deckAccent, false);
+        // Sculpted obsidian-glass hub with luminous ambient wings & glowing lower beam
+        Shape hub = Shape.rect(px, y, pillW, topH).radii(4f, 4f, 12f, 12f);
+        c.shadow(hub, 18f, Colors.alpha(deckAccent, 0.34f), true);
+        HudChrome.plate(c, hub, false);
+        c.gradientH(hub, Colors.alpha(deckAccent, 0.16f), Colors.alpha(Theme.ACCENT_2, 0.16f));
+        c.stroke(hub, 0.85f, Colors.alpha(deckAccent, 0.44f));
+        // Vivid glowing horizon line tucked softly along the bottom edge of the hub
+        float beamW = Math.min(pillW - 22f, pillW * 0.68f);
+        Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.6f, beamW, 1.8f, 0.9f);
+        c.shadow(beam, 9f, Colors.alpha(deckAccent, 0.65f), false);
+        c.gradientH(beam, Colors.alpha(deckAccent, 0.25f), Colors.lerp(deckAccent, Theme.ACCENT_2, 0.85f));
+        // Side anchor fins for unmistakable custom silhouette
+        c.circle(px + 2.5f, y + 6.5f, 1.6f, Colors.alpha(deckAccent, 0.8f));
+        c.circle(px + pillW - 2.5f, y + 6.5f, 1.6f, Colors.alpha(Theme.ACCENT_2, 0.8f));
+
         if (vis > 0.01f && bw > 4f) {
             float rowTop = y + topH;
             c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-            HudChrome.frame(c, bx, rowTop + 2f, bw, rowH - 2f, 0, false);
+            Shape shelf = Shape.rect(bx, rowTop + 3f, bw, rowH - 3f).radii(3.5f, 3.5f, 9f, 9f);
+            HudChrome.plate(c, shelf, true);
             c.popAlpha();
         }
 

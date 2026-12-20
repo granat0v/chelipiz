@@ -1,5 +1,6 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
 import zombie.client.module.Category;
@@ -14,6 +15,7 @@ import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
+import zombie.client.ui.Material;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -26,29 +28,37 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Clean, artifact-free floating ArrayList: bold module names with a crisp 1px drop shadow,
- * subtle SDF glow clamped cleanly inside the glyph atlas margin (no rectangular boxes),
- * and a smoothly flowing cosine gradient.
+ * Brand-new Neon Petal ArrayList:
+ * Each active module sits in an asymmetric obsidian-glass petal ribbon with a vivid flowing
+ * gradient edge bar, a dual-layer analytic Gaussian glow STRICTLY matching the live gradient wave
+ * underneath the text (zero SDF glyph clipping artifacts!), and crisp pill suffixes.
  */
 public final class ModuleListElement extends HudElement {
-    private static final float ROW = 13f;
-    private static final float SIZE = 9.4f;
-    private static final float SUFFIX_SIZE = 8f;
-    private static final float PAD_X = 4f;
-    private static final float GAP = 1.2f;
+    private static final float ROW = 15.5f;
+    private static final float SIZE = 8.9f;
+    private static final float SUFFIX_SIZE = 7.0f;
+    private static final float PAD_L = 7f;
+    private static final float PAD_R = 6.5f;
+    private static final float GAP = 2.2f;
+    private static final float BAR_W = 2.4f;
+    private static final float SUFFIX_GAP = 4.5f;
+    private static final float SUFFIX_PAD = 3.5f;
     private static final float WAVE_SPAN = 140f;
     private static final String[] SAMPLE = {"AttackAura", "Velocity", "Sprint", "NameTags", "ESP"};
 
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
     private final List<Entry> order = new ArrayList<>();
-    private final Anim boxW = new Anim(80f, 14f);
+    private final Anim boxW = new Anim(96f, 14f);
     private float phase;
 
+    private final BoolSetting plates = add(new BoolSetting("Подложка", true));
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
-    private final BoolSetting glow = add(new BoolSetting("Свечение", true));
+    private final BoolSetting glow = add(new BoolSetting("Глоу под градиент", true));
+    private final NumberSetting glowStrength = add(new NumberSetting("Сила глоу", 1.0, 0.3, 1.8, 0.1))
+            .visibleWhen(glow::enabled);
     private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.9, 0.2, 3.0, 0.1));
-    private final BoolSetting bar = add(new BoolSetting("Акцентная метка", false));
+    private final BoolSetting bar = add(new BoolSetting("Неоновая грань", true));
     private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
     private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
 
@@ -114,11 +124,12 @@ public final class ModuleListElement extends HudElement {
         if (sortMode.is("По алфавиту")) {
             order.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
         } else {
-            order.sort((a, b) -> Float.compare(b.fullWidth(), a.fullWidth()));
+            order.sort((a, b) -> Float.compare(b.fullWidth(bar.enabled()), a.fullWidth(bar.enabled())));
         }
 
         float offset = 0f;
-        float maxW = 44f;
+        float maxW = 54f;
+        boolean showBar = bar.enabled();
         for (Entry entry : order) {
             float p = Easing.outCubic(entry.presence.get());
             entry.offset.target(offset);
@@ -128,7 +139,7 @@ public final class ModuleListElement extends HudElement {
             }
             entry.offset.update(dt);
             offset += (ROW + GAP) * p;
-            maxW = Math.max(maxW, entry.fullWidth());
+            maxW = Math.max(maxW, entry.fullWidth(showBar));
         }
         width = boxW.update(dt, maxW);
         height = Math.max(ROW, offset - GAP);
@@ -138,9 +149,11 @@ public final class ModuleListElement extends HudElement {
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
         boolean bottom = alignBottom();
+        boolean showPlates = plates.enabled();
         boolean showGlow = glow.enabled();
         boolean showBar = bar.enabled();
-        float span = Math.max(WAVE_SPAN, height * 1.45f);
+        float gStr = glowStrength.get().floatValue();
+        float span = Math.max(WAVE_SPAN, height * 1.4f);
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
 
@@ -149,50 +162,76 @@ public final class ModuleListElement extends HudElement {
             if (p < 0.02f) {
                 continue;
             }
-            float w = entry.fullWidth();
-            float slide = (1f - p) * (right ? 12f : -12f);
+            float w = entry.fullWidth(showBar);
+            float slide = (1f - p) * (right ? 16f : -16f);
             float rx = (right ? x + width - w : x) + slide;
             float ry = bottom ? y + height - entry.offset.get() - ROW : y + entry.offset.get();
             float cy = ry + ROW * 0.5f;
-            float textW = entry.textWidth();
-            float tx = right ? rx + w - PAD_X - (showBar ? 5f : 0f) - textW
-                    : rx + PAD_X + (showBar ? 5f : 0f);
-            float barX = right ? rx + w - 2.5f : rx + 2.5f;
+
+            // Live cosine wave color matching beginGradientLoop at this exact row height
+            float tWave = 0.5f - 0.5f * (float) Math.cos(Math.PI * 2.0 * ((cy - y) / span - phase));
+            int waveCol = Colors.lerp(cStart, cEnd, tWave);
+            int waveCol2 = Colors.lerp(cEnd, cStart, tWave);
+
+            float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
+            float sufW = entry.suffix.isEmpty() ? 0f : Fonts.TEXT_BOLD.width(entry.suffix, SUFFIX_SIZE) + SUFFIX_PAD * 2f;
+            float barPad = showBar ? BAR_W + 4.5f : 0f;
+            float tx = right ? rx + PAD_L : rx + PAD_L + barPad;
+            float sx = tx + nameW + SUFFIX_GAP;
 
             c.pushAlpha(Easing.clamp01((p - 0.08f) / 0.92f));
 
-            float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
-            // 1) crisp drop shadow only (no black textSoft halo, which clipped on glyph borders)
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.65f, cy + 0.8f, SIZE,
-                    Colors.alpha(0xFF000000, Theme.DARK ? 0.66f : 0.30f));
-            if (!entry.suffix.isEmpty()) {
-                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f + 0.6f, cy + 0.85f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? 0.58f : 0.24f));
-            }
-
-            // 2) delicate neon SDF glow (shader edgeFade guarantees zero box artifact)
+            // 1) Analytic dual-layer Gaussian neon bloom UNDER the gradient text (never clips glyph quads!)
             if (showGlow) {
-                c.beginGradientLoop(tx - 12f, y, tx + 28f, y + span, cEnd, phase);
-                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.36f), 1.35f);
-                c.endGradient();
+                Shape outerBloom = Shape.rect(tx - 2f, cy - 4.4f, nameW + 4f, 8.8f, 4.4f);
+                c.shadow(outerBloom, 15f, Colors.alpha(waveCol, Math.min(0.85f, 0.44f * gStr)), false);
+                c.shadow(Shape.rect(tx, cy - 3.0f, nameW, 6.0f, 3.0f), 6.5f,
+                        Colors.alpha(waveCol, Math.min(0.75f, 0.34f * gStr)), false);
             }
 
-            // 3) crisp main glyph body with looping flowing gradient
-            c.beginGradientLoop(tx - 12f, y, tx + 28f, y + span, cEnd, phase);
-            c.text(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, cStart);
+            // 2) Asymmetric obsidian-glass petal ribbon hugging the module
+            if (showPlates) {
+                Shape ribbon = right ? HudChrome.petalR(rx, ry, w, ROW, 7f, 2f)
+                        : HudChrome.petal(rx, ry, w, ROW, 7f, 2f);
+                if (showGlow) {
+                    c.shadow(ribbon, 11f, Colors.alpha(waveCol, Math.min(0.50f, 0.24f * gStr)), true);
+                } else {
+                    c.shadow(ribbon, 10f, Colors.alpha(0xFF000000, Theme.DARK ? 0.38f : 0.16f), true);
+                }
+                Material.hud(c, ribbon, Theme.PANEL_TINT);
+                c.fill(ribbon, Theme.DARK ? 0x8A070A0F : 0xB8F0F4F8);
+                // Gradient aura sweeping cleanly inward from the glowing edge
+                c.gradientH(ribbon,
+                        Colors.alpha(right ? waveCol : waveCol2, right ? 0.02f : 0.22f),
+                        Colors.alpha(right ? waveCol2 : waveCol, right ? 0.22f : 0.02f));
+                c.stroke(ribbon, 0.7f, Colors.alpha(waveCol, 0.28f));
+            }
+
+            // 3) Crisp glowing neon spine bar along the screen edge
+            if (showBar) {
+                float bx = right ? rx + w - BAR_W - 1.5f : rx + 1.5f;
+                Shape spine = Shape.rect(bx, ry + 2.6f, BAR_W, ROW - 5.2f, BAR_W * 0.5f);
+                if (showGlow) {
+                    c.shadow(spine, 8f, Colors.alpha(waveCol, Math.min(0.95f, 0.65f * gStr)), false);
+                }
+                c.gradientV(spine, waveCol, waveCol2);
+            }
+
+            // 4) Sharp drop shadow + flowing gradient module title (NO textSoft -> ZERO artifacts!)
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.5f, cy + 0.7f, SIZE,
+                    Colors.alpha(0xFF000000, Theme.DARK ? 0.72f : 0.25f));
+            c.beginGradientLoop(tx - 10f, y, tx + 24f, y + span, cEnd, phase);
+            c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.1f, SIZE, cStart);
             c.endGradient();
 
+            // 5) Crisp pill badge for module suffix/mode
             if (!entry.suffix.isEmpty()) {
-                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f, cy + 0.25f, SUFFIX_SIZE,
-                        Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.86f : 0.90f));
-            }
-
-            if (showBar) {
-                float tWave = 0.5f - 0.5f * (float) Math.cos(Math.PI * 2.0 * ((cy - y) / span - phase));
-                int barColor = Colors.lerp(cStart, cEnd, tWave);
-                Shape pill = Shape.rect(barX - 1f, cy - 4.2f, 2f, 8.4f, 1f);
-                c.shadow(pill, 4f, Colors.alpha(barColor, 0.4f), false);
-                c.fill(pill, barColor);
+                float pillH = 10.2f;
+                Shape pill = Shape.rect(sx, cy - pillH * 0.5f, sufW, pillH, 3.2f);
+                c.fill(pill, Theme.DARK ? 0x22FFFFFF : 0x18000000);
+                c.stroke(pill, 0.6f, Theme.DARK ? 0x26FFFFFF : 0x1C000000);
+                c.textCentered(Fonts.TEXT_BOLD, entry.suffix, sx + sufW * 0.5f, cy + 0.15f, SUFFIX_SIZE,
+                        Theme.DARK ? 0xFFEAF0F6 : Theme.TEXT);
             }
 
             c.popAlpha();
@@ -211,16 +250,12 @@ public final class ModuleListElement extends HudElement {
             this.name = name;
         }
 
-        float textWidth() {
+        float fullWidth(boolean showBar) {
             float w = Fonts.TEXT_BOLD.width(name, SIZE);
             if (!suffix.isEmpty()) {
-                w += 3.5f + Fonts.TEXT.width(suffix, SUFFIX_SIZE);
+                w += SUFFIX_GAP + Fonts.TEXT_BOLD.width(suffix, SUFFIX_SIZE) + SUFFIX_PAD * 2f;
             }
-            return w;
-        }
-
-        float fullWidth() {
-            return textWidth() + PAD_X * 2f + 6f;
+            return PAD_L + w + PAD_R + (showBar ? BAR_W + 4.5f : 0f);
         }
     }
 }

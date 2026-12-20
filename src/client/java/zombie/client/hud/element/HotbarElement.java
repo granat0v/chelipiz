@@ -38,7 +38,7 @@ public final class HotbarElement extends HudElement {
     private static final float PAD = 3f;
     private static final float GAP = 3f;
     private static final float ITEM = 17f;
-    private static final float OFF_GAP = 6f;
+    private static final float OFF_GAP = 8.5f;
 
     private final ModeSetting selection = add(new ModeSetting("Выделение", "Подсветка", "Подсветка", "Рамка", "Полоска"));
     private final NumberSetting speed = add(new NumberSetting("Скорость прокрутки", 6, 1, 10, 1));
@@ -145,29 +145,44 @@ public final class HotbarElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         float pd = pad();
-        // smooth smoked-glass floating dock without harsh vertical divider bars
-        HudChrome.frame(c, x, y, width, height, 0, false);
+        float step = SLOT + gap();
 
-        // the selection, wrapped: drawn twice while it crosses an edge, clipped to the dock
+        // Thin glowing horizontal energy rail anchoring the floating slot tiles
+        Shape rail = Shape.rect(x + pd + 4f, y + height - 1.2f, width - pd * 2f - 8f, 2f, 1f);
+        c.shadow(rail, 8f, Colors.alpha(Theme.accent, 0.35f), false);
+        c.gradientH(rail, Colors.alpha(Theme.accent, 0.15f), Colors.alpha(Theme.ACCENT_2, 0.55f));
+
+        // 9 individual floating petal slot tiles instead of one boring box!
+        for (int i = 0; i < 9; i++) {
+            float sx = x + pd + i * step;
+            float lift = grow[i].get() * 2.5f;
+            Shape tile = HudChrome.petal(sx + 0.5f, y + pd + 0.5f - lift, SLOT - 1f, SLOT - 1f, 6.5f, 2f);
+            HudChrome.plate(c, tile, true);
+        }
+
+        // Wrapped animated glowing focus aura riding smoothly along the tiles
         float p = pos.get();
         float q = ((p % 9f) + 9f) % 9f;
-        float step = SLOT + gap();
-        c.pushClip(x, y - 4f, width, height + 8f);
-        drawSelection(c, x + pd + q * step, y + pd);
+        c.pushClip(x - 6f, y - 10f, width + 12f, height + 20f);
+        drawSelection(c, x + pd + q * step, y + pd - 2.5f);
         if (q > 8f) {
-            drawSelection(c, x + pd + (q - 9f) * step, y + pd);
+            drawSelection(c, x + pd + (q - 9f) * step, y + pd - 2.5f);
         }
         c.popClip();
 
-        // off-hand companion tile slides smoothly beside the dock
+        // Off-hand companion floats as an independent glowing circular medallion!
         float o = Easing.outCubic(off.get());
         if (o > 0.01f) {
             float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
             float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
-            float tx = ox + slide - pd;
-            float tw = SLOT + pd * 2f;
+            float cx = ox + slide + SLOT * 0.5f;
+            float cy = y + pd + SLOT * 0.5f;
+            float r = SLOT * 0.5f + 1.5f;
             c.pushAlpha(o);
-            HudChrome.frame(c, tx, y, tw, height, Theme.accent, false);
+            Shape medal = Shape.circle(cx, cy, r);
+            HudChrome.plate(c, medal, true);
+            c.shadow(medal, 10f, Colors.alpha(Theme.accent, 0.36f), false);
+            c.stroke(medal, 1.0f, Colors.alpha(Theme.accent, 0.65f));
             c.popAlpha();
         }
 
@@ -178,7 +193,7 @@ public final class HotbarElement extends HudElement {
             float bw = SLOT - 6f;
             float by = y + height + 3.5f;
             c.pushAlpha(a);
-            HudChrome.bar(c, sx, by, bw, 2.2f, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
+            HudChrome.bar(c, sx, by, bw, 2.4f, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
             c.popAlpha();
         }
     }
@@ -242,24 +257,25 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
-        Shape box = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, 5.5f);
+        Shape box = HudChrome.petal(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, 6.5f, 2f);
         switch (selection.get()) {
             case "Рамка" -> {
-                c.fill(box, Colors.alpha(Theme.accent, 0.14f));
-                c.stroke(box, 1.2f, Colors.alpha(Theme.accent, 0.85f));
+                c.shadow(box, 10f, Colors.alpha(Theme.accent, 0.44f), false);
+                c.fill(box, Colors.alpha(Theme.accent, 0.16f));
+                c.stroke(box, 1.3f, Colors.alpha(Theme.accent, 0.95f));
             }
             case "Полоска" -> {
-                c.fill(box, Colors.alpha(Theme.TEXT, 0.08f));
-                Shape bar = Shape.rect(sx + 5f, sy + SLOT - 2.6f, SLOT - 10f, 2f, 1f);
-                c.shadow(bar, 5f, Colors.alpha(Theme.accent, 0.5f), false);
+                c.fill(box, Colors.alpha(Theme.TEXT, 0.09f));
+                Shape bar = Shape.rect(sx + 4f, sy + SLOT - 2.4f, SLOT - 8f, 2.4f, 1.2f);
+                c.shadow(bar, 9f, Colors.alpha(Theme.accent, 0.65f), false);
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
             default -> {
-                // smooth glowing focus lens + soft accent underline pill
-                c.shadow(box, 7f, Colors.alpha(Theme.accent, 0.28f), false);
-                c.gradientV(box, Colors.alpha(Theme.accent, 0.14f), Colors.alpha(Theme.accent, 0.30f));
-                c.stroke(box, 0.9f, Colors.alpha(Theme.accent, 0.58f));
-                Shape bar = Shape.rect(sx + 6f, sy + SLOT - 2.6f, SLOT - 12f, 1.8f, 0.9f);
+                c.shadow(box, 12f, Colors.alpha(Theme.accent, 0.48f), false);
+                c.gradientV(box, Colors.alpha(Theme.accent, 0.20f), Colors.alpha(Theme.ACCENT_2, 0.36f));
+                c.stroke(box, 1.0f, Colors.lerp(Theme.accent, 0xFFFFFFFF, 0.22f));
+                Shape bar = Shape.rect(sx + 5f, sy + SLOT - 2.4f, SLOT - 10f, 2.2f, 1.1f);
+                c.shadow(bar, 6f, Colors.alpha(Theme.accent, 0.65f), false);
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
         }

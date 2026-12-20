@@ -115,21 +115,25 @@ public final class KeyBindsElement extends HudElement {
                 active++;
             }
         }
-        HudChrome.frame(c, x, y, width, height, active > 0 ? Theme.accent : 0, false);
         float rowY = y;
         if (headerOn()) {
             String meta = sample ? "" : active > 0 ? active + "/" + rows.size() : String.valueOf(rows.size());
-            HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.KEY, "KeyBinds", meta, right);
-            rowY += HEAD_H + 1f;
+            float tw = Math.min(width, HudChrome.tabWidth("KeyBinds", meta));
+            HudChrome.tab(c, right ? x + width - tw : x, rowY, tw, HEAD_H - 1.5f, Icons.KEY, "KeyBinds", meta, right);
+            rowY += HEAD_H + 2f;
         } else {
-            rowY += 3f;
+            rowY += 2f;
         }
         if (sample) {
+            float rh = ROW_H - 2f;
+            Shape chipRow = right ? HudChrome.petalR(x, rowY + 1f, width, rh, 6.5f, 2f)
+                    : HudChrome.petal(x, rowY + 1f, width, rh, 6.5f, 2f);
+            HudChrome.plate(c, chipRow, true);
             float cy = rowY + ROW_H * 0.5f;
             if (right) {
-                c.textRight(Fonts.TEXT, "Нет назначенных", x + width - PAD_X, cy, 8.2f, Theme.TEXT_FAINT);
+                c.textRight(Fonts.TEXT, "Нет назначенных", x + width - PAD_X, cy, 8.0f, Theme.TEXT_DIM);
             } else {
-                c.text(Fonts.TEXT, "Нет назначенных", x + PAD_X, cy, 8.2f, Theme.TEXT_FAINT);
+                c.text(Fonts.TEXT, "Нет назначенных", x + PAD_X, cy, 8.0f, Theme.TEXT_DIM);
             }
             return;
         }
@@ -138,20 +142,26 @@ public final class KeyBindsElement extends HudElement {
             String key = keys.get(i);
             Anim a = state.computeIfAbsent(m, k -> new Anim(k.isEnabled() ? 1f : 0f, 12f));
             float t = Easing.outCubic(a.update(frame.dt, m.isEnabled() ? 1f : 0f));
+            float rh = ROW_H - 2f;
+            Shape chipRow = right ? HudChrome.petalR(x, rowY + 1f, width, rh, 6.5f, 2f)
+                    : HudChrome.petal(x, rowY + 1f, width, rh, 6.5f, 2f);
+            HudChrome.plate(c, chipRow, true);
+            if (t > 0.05f) {
+                HudChrome.spine(c, right ? x + width - 1.5f : x + 1.5f, rowY + 1f + rh * 0.5f, rh - 6f, 2f,
+                        Colors.alpha(Theme.accent, t), Colors.alpha(Theme.ACCENT_2, t));
+            }
             float cy = rowY + ROW_H * 0.5f;
             float kw = HudChrome.keycapWidth(key);
-            int nameCol = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, t);
-            if (t > 0.05f) {
-                c.rect(x + 4f, rowY + 1.5f, width - 8f, ROW_H - 3f, 4.5f, Colors.alpha(Theme.accent, 0.09f * t));
-            }
+            int nameCol = Colors.lerp(Theme.TEXT_DIM, 0xFFFFFFFF, t);
+            // Keycap sits on the leading anchor side for instant scanning!
             if (right) {
-                HudChrome.orb(c, x + width - PAD_X - ORB * 0.5f, cy, ORB, Theme.accent, t);
-                c.textRight(Fonts.TEXT_BOLD, m.name(), x + width - PAD_X - ORB - 7f, cy + 0.1f, NAME_SIZE, nameCol);
-                HudChrome.keycap(c, key, x + PAD_X, cy, t);
-            } else {
+                HudChrome.keycap(c, key, x + width - PAD_X - kw + 1f, cy, t);
+                c.textRight(Fonts.TEXT_BOLD, m.name(), x + width - PAD_X - kw - 6f, cy + 0.1f, NAME_SIZE, nameCol);
                 HudChrome.orb(c, x + PAD_X + ORB * 0.5f, cy, ORB, Theme.accent, t);
-                c.text(Fonts.TEXT_BOLD, m.name(), x + PAD_X + ORB + 7f, cy + 0.1f, NAME_SIZE, nameCol);
-                HudChrome.keycap(c, key, x + width - PAD_X - kw, cy, t);
+            } else {
+                HudChrome.keycap(c, key, x + PAD_X - 1f, cy, t);
+                c.text(Fonts.TEXT_BOLD, m.name(), x + PAD_X + kw + 6f, cy + 0.1f, NAME_SIZE, nameCol);
+                HudChrome.orb(c, x + width - PAD_X - ORB * 0.5f, cy, ORB, Theme.accent, t);
             }
             rowY += ROW_H;
         }

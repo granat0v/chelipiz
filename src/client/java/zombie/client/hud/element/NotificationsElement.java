@@ -156,12 +156,17 @@ public final class NotificationsElement extends HudElement {
         float k = note.knob.get();
         int accentCol = toggle ? Colors.lerp(Theme.TEXT_DIM, Theme.accent, k) : note.color;
 
-        HudChrome.frame(c, x, y, cw, CARD_H, accentCol, false);
+        HudChrome.frame(c, x, y, cw, CARD_H, accentCol, mirror);
+        HudChrome.spine(c, mirror ? x + cw - 1.5f : x + 1.5f, y + CARD_H * 0.5f, CARD_H - 12f, 2.2f,
+                accentCol, Colors.lerp(accentCol, Theme.ACCENT_2, 0.7f));
 
         float cy = y + CARD_H * 0.5f - (timeLine.enabled() ? 1f : 0f);
         float icx = mirror ? x + cw - 19f : x + 19f;
-        c.circle(icx, cy, 9.5f, Colors.alpha(accentCol, 0.18f));
-        c.icon(note.icon, icx, cy, 9.8f, accentCol);
+        Shape medal = Shape.circle(icx, cy, 10f);
+        c.shadow(medal, 9f, Colors.alpha(accentCol, 0.45f), false);
+        c.fill(medal, Colors.alpha(accentCol, 0.25f));
+        c.stroke(medal, 0.85f, Colors.alpha(accentCol, 0.70f));
+        c.icon(note.icon, icx, cy, 9.6f, Colors.lerp(accentCol, 0xFFFFFFFF, 0.4f));
 
         float sw = 24f;
         float sh = 12f;

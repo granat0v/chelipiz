@@ -185,19 +185,21 @@ public final class TargetHudElement extends HudElement {
         }
         jolt.update(dt);
 
-        float nameW = Math.min(Fonts.TEXT_BOLD.width(name, NAME), 120f);
-        float info = Math.max(122f, nameW + 18f + healthWidth());
-        float tw = infoX() + info + PAD + 4f;
+        float nameW = Math.min(Fonts.TEXT_BOLD.width(name, 10.2f), 110f);
+        float info = Math.max(128f, nameW + 52f);
+        float tw = (hasPortrait() ? portraitSize() + 14f : 12f) + info + 10f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
         }
-        width = panelW.update(dt, tw);
-        height = PAD * 2f + portraitSize() + (bottom.is(NONE) ? 2f : 4f);
+        width = panelW.update(dt, Math.max(176f, tw));
+        height = 54f;
     }
 
+    private static final float POP = 8f;
+
     private float healthWidth() {
-        return Fonts.TEXT_BOLD.digitAdvance() * NAME / Fonts.TEXT_BOLD.base() * 3f
-                + Fonts.TEXT_BOLD.width(".", NAME) + 4f + 10f;
+        return Fonts.TEXT_BOLD.digitAdvance() * 14f / Fonts.TEXT_BOLD.base() * 3f
+                + Fonts.TEXT_BOLD.width(".", 14f) + 16f;
     }
 
     private LivingEntity subject(HudFrame frame) {
@@ -214,53 +216,74 @@ public final class TargetHudElement extends HudElement {
             return;
         }
         x += jolt.get();
-        float ps = portraitSize();
+        float ps = hasPortrait() ? 42f : 0f;
         float ratio = bar.get();
         int color = ratio < 0.3f ? Theme.WARN : Theme.accent;
+        int color2 = ratio < 0.3f ? Colors.lerp(Theme.WARN, 0xFFFF8800, 0.6f) : Theme.ACCENT_2;
 
-        // smooth smoked-glass PvP card with soft HP-colored ambient glow (no harsh brackets/rails)
-        HudChrome.frame(c, x, y, width, height, color, false);
+        // Card starts POP px below the widget top so the portrait breaks out of the silhouette!
+        float cardY = y + POP;
+        float cardH = height - POP;
+        HudChrome.frame(c, x, cardY, width, cardH, color, false);
+        // Glowing left neon spine along the card edge
+        HudChrome.spine(c, x + 1.5f, cardY + cardH * 0.5f, cardH - 12f, 2.2f, color, color2);
+
+        float textLeft = x + 12f;
         if (hasPortrait()) {
-            float px = x + PAD + 1f;
-            float py = y + PAD;
-            Shape well = Shape.rect(px, py, ps, ps, 6.5f);
-            c.fill(well, Theme.DARK ? 0x3A000000 : 0x18000000);
-            c.shadow(well, 6f, Colors.alpha(color, 0.25f), false);
-            c.stroke(well, 1f, Colors.alpha(color, 0.55f));
+            float px = x + 10f;
+            float py = y;
+            Shape well = HudChrome.petal(px, py, ps, ps, 11f, 3.5f);
+            c.shadow(well, 12f, Colors.alpha(color, 0.48f), false);
+            c.fill(well, Theme.DARK ? 0xD80A0E14 : 0xE8EFF3F7);
+            c.stroke(well, 1.35f, Colors.lerp(color, 0xFFFFFFFF, 0.25f));
+            textLeft = px + ps + 10f;
         }
 
-        float ix = x + infoX() + 1f;
-        float right = x + width - PAD - 2f;
-        float top = y + PAD;
+        float right = x + width - 11f;
+        float topRowCy = cardY + 13.5f;
 
-        float cy = top + 9.5f;
-        String shownName = Fonts.TEXT_BOLD.trim(name, NAME, right - ix - healthWidth() - 10f);
-        c.text(Fonts.TEXT_BOLD, shownName, ix, cy, NAME, Theme.TEXT);
+        // Large hero HP readout on the right + heart glyph
+        String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
+        float hpEnd = right;
         float abVal = e.getAbsorptionAmount();
-        float hpRight = right;
         if (abVal > 0.05f) {
             String abTxt = "+" + String.format(Locale.ROOT, "%.0f", abVal);
-            float abw = Fonts.TEXT_BOLD.width(abTxt, 7f) + 6f;
-            c.rect(hpRight - abw, cy - 5f, abw, 10f, 5f, Colors.alpha(Theme.ACCENT_2, 0.26f));
-            c.textCentered(Fonts.TEXT_BOLD, abTxt, hpRight - abw * 0.5f, cy, 7f, Theme.ACCENT_2);
-            hpRight -= abw + 4f;
+            float abw = Fonts.TEXT_BOLD.width(abTxt, 6.8f) + 6f;
+            c.rect(hpEnd - abw, topRowCy - 5.2f, abw, 10.4f, 3.6f, Colors.alpha(Theme.ACCENT_2, 0.30f));
+            c.textCentered(Fonts.TEXT_BOLD, abTxt, hpEnd - abw * 0.5f, topRowCy + 0.1f, 6.8f, Theme.ACCENT_2);
+            hpEnd -= abw + 5f;
         }
-        health.draw(c, Fonts.TEXT_BOLD, String.format(Locale.ROOT, "%.1f", e.getHealth()), hpRight, cy, 10.6f, color, frame.dt);
+        c.textRight(Fonts.TEXT_BOLD, "HP", hpEnd, topRowCy + 2.2f, 6.5f, Colors.alpha(color, 0.85f));
+        float hpNumRight = hpEnd - Fonts.TEXT_BOLD.width("HP", 6.5f) - 2.5f;
+        health.draw(c, Fonts.TEXT_BOLD, hpStr, hpNumRight, topRowCy + 0.2f, 13.5f, color, frame.dt);
+        float hpNumW = Fonts.TEXT_BOLD.width(hpStr, 13.5f);
+        c.icon(Icons.HEART, hpNumRight - hpNumW - 7f, topRowCy + 0.5f, 8.2f, color);
 
-        // smooth gradient HP bar with soft glow and damage trail
-        float by = top + 20f;
-        float bw = right - ix;
-        HudChrome.bar(c, ix, by, bw, 5.2f, ratio, trail.get(), color, false);
+        // Bold target name on the left
+        float maxNameW = Math.max(30f, hpNumRight - hpNumW - 16f - textLeft);
+        String shownName = Fonts.TEXT_BOLD.trim(name, 10.2f, maxNameW);
+        c.text(Fonts.TEXT_BOLD, shownName, textLeft, topRowCy + 0.2f, 10.2f, Theme.TEXT);
 
-        // clean lower row: distance/HP delta OR bare floating item icons
+        // Thick glowing full-width HP bar across the lower portion of the card
+        float barX = x + 10f;
+        float barW = right - barX;
+        float barY = cardY + cardH - 13f;
+        if (hasPortrait()) {
+            // Keep bar gracefully aligned to the right of the popped portrait bottom
+            barX = textLeft;
+            barW = right - barX;
+        }
+        HudChrome.bar(c, barX, barY, barW, 7.6f, ratio, trail.get(), color, false);
+
+        // Subtle secondary distance/advantage indicator right above the bar on left/right
         float lw = lower.get();
         if (lw > 0.05f && bottom.is(DISTANCE) && frame.player != null) {
             c.pushAlpha(lw);
             float dist = frame.player == e ? 0f : frame.player.distanceTo(e);
             float adv = frame.player.getHealth() + frame.player.getAbsorptionAmount() - e.getHealth() - e.getAbsorptionAmount();
-            c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f м", dist), ix, top + 31.5f, 7.6f, Theme.TEXT_DIM);
-            String diff = (adv >= 0f ? "+" : "\u2212") + String.format(Locale.ROOT, "%.1f", Math.abs(adv));
-            c.textRight(Fonts.TEXT_BOLD, diff, right, top + 31.5f, 7.6f, adv >= 0f ? Theme.accent : Theme.WARN);
+            c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f m", dist), textLeft, cardY + 25.5f, 7.1f, Theme.TEXT_DIM);
+            String diff = (adv >= 0f ? "WIN +" : "LOSE \u2212") + String.format(Locale.ROOT, "%.1f", Math.abs(adv));
+            c.textRight(Fonts.TEXT_BOLD, diff, right, cardY + 25.5f, 6.8f, adv >= 0f ? Theme.accent : Theme.WARN);
             c.popAlpha();
         }
     }
@@ -273,9 +296,9 @@ public final class TargetHudElement extends HudElement {
         }
         float jx = jolt.get();
         if (hasPortrait()) {
-            float ps = portraitSize();
-            float px = jx + PAD + 1f;
-            float py = PAD;
+            float ps = 42f;
+            float px = jx + 10f;
+            float py = 0f;
             boolean face = portrait.is(FACE) && e instanceof PlayerEntity;
             if (face) {
                 drawFace(context, (PlayerEntity) e, px, py, ps);
@@ -284,9 +307,9 @@ public final class TargetHudElement extends HudElement {
             }
         }
         if (lower.get() > 0.6f && bottom.is(EQUIPMENT)) {
-            float gx = jx + infoX() + 1f;
-            float right = width - PAD - 2f;
-            float gy = PAD + 31.5f;
+            float gx = jx + (hasPortrait() ? 62f : 12f);
+            float right = width - 11f;
+            float gy = POP + 25.5f;
             for (ItemStack stack : gear) {
                 if (gx + GEAR_BOX > right + 2f) {
                     break;

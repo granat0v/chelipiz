@@ -189,59 +189,77 @@ public final class ArmorElement extends HudElement {
             return;
         }
         boolean right = alignRight();
-        HudChrome.frame(c, x, y, width, height, 0, false);
         if (columnMode()) {
             float rowY = y;
             if (headerOn()) {
-                HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.ARMOR, "Armor", String.valueOf(pieces.size()), right);
-                rowY += HEAD_H + 2f;
-            } else {
-                rowY += 3f;
+                float tw = Math.min(width, HudChrome.tabWidth("Armor", String.valueOf(pieces.size())));
+                HudChrome.tab(c, right ? x + width - tw : x, rowY, tw, HEAD_H - 1f, Icons.ARMOR, "Armor",
+                        String.valueOf(pieces.size()), right);
+                rowY += HEAD_H + 3f;
             }
             for (Piece p : pieces) {
                 int col = color(p);
-                float cy = rowY + COL_ROW_H * 0.5f;
+                float rh = COL_ROW_H - 1.5f;
+                Shape card = right ? HudChrome.petalR(x, rowY, width, rh, 6.5f, 2f)
+                        : HudChrome.petal(x, rowY, width, rh, 6.5f, 2f);
+                HudChrome.plate(c, card, true);
+                if (p.share >= 0f) {
+                    float fw = Math.max(4f, width * p.share);
+                    c.fill(Shape.rect(right ? x + width - fw : x, rowY, fw, rh, 3f), Colors.alpha(col, 0.22f));
+                }
+                float cy = rowY + rh * 0.5f;
                 float ix = right ? x + width - PAD_X - 15f : x + PAD_X;
                 if (names.enabled()) {
                     if (right) {
-                        c.textRight(Fonts.TEXT_BOLD, p.stack.getName().getString(), ix - 5f, cy, 8.3f, Theme.TEXT);
+                        c.textRight(Fonts.TEXT_BOLD, p.stack.getName().getString(), ix - 5f, cy, 8.2f, Theme.TEXT);
                     } else {
-                        c.text(Fonts.TEXT_BOLD, p.stack.getName().getString(), ix + 20f, cy, 8.3f, Theme.TEXT);
+                        c.text(Fonts.TEXT_BOLD, p.stack.getName().getString(), ix + 20f, cy, 8.2f, Theme.TEXT);
                     }
                 }
                 if (durability.is("Полоской") && p.share >= 0f) {
                     float bw = 34f;
                     float bx = right ? x + PAD_X : x + width - PAD_X - bw;
-                    HudChrome.bar(c, bx, cy - 1.5f, bw, 3f, p.share, 0f, col, right);
+                    HudChrome.bar(c, bx, cy - 1.6f, bw, 3.2f, p.share, 0f, col, right);
                 } else if (textShown()) {
                     String v = value(p);
                     if (!v.isEmpty()) {
                         if (right) {
-                            c.text(Fonts.TEXT_BOLD, v, x + PAD_X, cy, 8.4f, col);
+                            c.text(Fonts.TEXT_BOLD, v, x + PAD_X, cy, 8.2f, col);
                         } else {
-                            c.textRight(Fonts.TEXT_BOLD, v, x + width - PAD_X, cy, 8.4f, col);
+                            c.textRight(Fonts.TEXT_BOLD, v, x + width - PAD_X, cy, 8.2f, col);
                         }
                     }
                 }
                 rowY += COL_ROW_H;
             }
         } else {
+            // 4 individual floating liquid-filled glass vials instead of one flat horizontal box!
             float cw = cellW();
             float startX = x + 4f;
+            float vialGap = 3f;
+            float vialW = cw - vialGap;
             for (int i = 0; i < pieces.size(); i++) {
                 Piece p = pieces.get(i);
-                float cx = startX + i * cw;
+                float vx = startX + i * cw + vialGap * 0.5f;
                 int col = color(p);
-                if (p.share >= 0f && (textShown() || durability.is("Полоской"))) {
-                    float bw = cw - 9f;
-                    float by = y + (textShown() ? height - 13.5f : height - 5.5f);
-                    HudChrome.bar(c, cx + 4.5f, by, bw, 2.2f, p.share, 0f, col, false);
+                Shape vial = HudChrome.petal(vx, y, vialW, height, 7.5f, 2.5f);
+                HudChrome.plate(c, vial, true);
+                if (p.share >= 0f) {
+                    float pct = Math.max(0.08f, Math.min(1f, p.share));
+                    float fh = height * pct;
+                    Shape liquid = Shape.rect(vx + 0.5f, y + height - fh, vialW - 1f, fh, 5f);
+                    c.shadow(liquid, 7f, Colors.alpha(col, 0.34f), false);
+                    c.gradientV(liquid, Colors.alpha(col, 0.42f), Colors.alpha(col, 0.16f));
+                    // thin luminous surface line on top of the liquid level
+                    Shape line = Shape.rect(vx + 4f, y + height - fh, vialW - 8f, 1.5f, 0.75f);
+                    c.fill(line, Colors.alpha(col, 0.92f));
                 }
+                c.stroke(vial, 0.75f, Colors.alpha(col, 0.45f));
                 if (textShown()) {
                     String v = value(p);
                     if (!v.isEmpty()) {
-                        c.textCentered(Fonts.TEXT_BOLD, v, cx + cw * 0.5f, y + height - 6.5f, 7f,
-                                p.share < 0.18f ? Theme.WARN : Theme.TEXT);
+                        c.textCentered(Fonts.TEXT_BOLD, v, vx + vialW * 0.5f, y + height - 6.5f, 7.2f,
+                                p.share < 0.18f ? Theme.WARN : 0xFFFFFFFF);
                     }
                 }
             }
