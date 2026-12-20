@@ -246,6 +246,63 @@ vec3 wpParticles(vec2 uv, float t, vec3 a, vec3 b, vec3 base) {
     return col;
 }
 
+// luminous neon side ribbons: three flowing vertical energy waves hugging the left & right edges
+// with multi-stage exponential bloom (tight white-hot core, rich mid halo, wide atmospheric wash).
+// uv.x runs 0..aspect, uv.y runs 0..1 top-to-bottom.
+vec3 wpNeonWaves(vec2 uv, float aspect, float t, vec3 a, vec3 b, vec3 base) {
+    float nx = uv.x / max(aspect, 0.01);
+    float ny = uv.y;
+    // Deep matte obsidian gradient with calm cool undertone (no muddy swamp wash)
+    vec3 col = base + vec3(0.004, 0.009, 0.011) * (1.0 - ny);
+
+    // Subtle cool cyan secondary shift so the neon feels vibrant & layered
+    vec3 cMint = a;
+    vec3 cTeal = mix(b, vec3(0.10, 0.72, 0.88), 0.48);
+
+    // Soft side-wall ambient wash illuminating the glass edges
+    float edgeL = exp(-(nx * nx) / 0.022);
+    float edgeR = exp(-((1.0 - nx) * (1.0 - nx)) / 0.022);
+    float breathL = 0.78 + 0.22 * sin(ny * 2.6 - t * 0.52);
+    float breathR = 0.78 + 0.22 * sin(ny * 2.9 + t * 0.47 + 1.8);
+    col += mix(cMint, cTeal, ny * 0.75) * edgeL * 0.14 * breathL;
+    col += mix(cTeal, cMint, ny * 0.75) * edgeR * 0.14 * breathR;
+
+    // 3 flowing asymmetric ribbons per side
+    for (int i = 0; i < 3; i++) {
+        float fi = float(i);
+        float spread = 0.024 + fi * 0.012;
+        float wL = 0.028 + fi * 0.036
+                 + spread * sin(ny * (3.1 + fi * 0.65) - t * (0.58 - fi * 0.10) + fi * 1.9)
+                 + 0.014 * cos(ny * (6.2 - fi * 0.7) + t * 0.34 + fi * 2.7);
+        float dL = abs(nx - wL);
+        float coreL = exp(-(dL * dL) / (0.0000075 + fi * 0.000003)) * (0.72 - fi * 0.18);
+        float midL  = exp(-(dL * dL) / (0.00038 + fi * 0.00028)) * (0.44 - fi * 0.10);
+        float wideL = exp(-(dL * dL) / (0.0075 + fi * 0.0040)) * (0.20 - fi * 0.045);
+        float hueL = 0.5 + 0.5 * sin(ny * 2.7 + t * 0.36 + fi * 1.4);
+        vec3 ribbonL = mix(cMint, cTeal, hueL);
+        float fadeL = smoothstep(0.42, 0.05, nx);
+        col += (mix(ribbonL, vec3(0.90, 1.0, 0.96), 0.68) * coreL + ribbonL * (midL + wideL)) * fadeL;
+
+        float wR = 0.972 - fi * 0.036
+                 - spread * sin(ny * (2.85 + fi * 0.72) + t * (0.54 - fi * 0.09) + fi * 2.4 + 1.1)
+                 - 0.015 * sin(ny * (5.9 + fi * 0.55) - t * 0.38 + fi * 1.3);
+        float dR = abs(nx - wR);
+        float coreR = exp(-(dR * dR) / (0.0000075 + fi * 0.000003)) * (0.72 - fi * 0.18);
+        float midR  = exp(-(dR * dR) / (0.00038 + fi * 0.00028)) * (0.44 - fi * 0.10);
+        float wideR = exp(-(dR * dR) / (0.0075 + fi * 0.0040)) * (0.20 - fi * 0.045);
+        float hueR = 0.5 + 0.5 * cos(ny * 2.9 - t * 0.33 + fi * 1.6);
+        vec3 ribbonR = mix(cTeal, cMint, hueR);
+        float fadeR = smoothstep(0.42, 0.05, 1.0 - nx);
+        col += (mix(ribbonR, vec3(0.90, 1.0, 0.96), 0.68) * coreR + ribbonR * (midR + wideR)) * fadeR;
+    }
+
+    // Gentle top/bottom ambient horizon whisper keeping edges cohesive without clutter
+    float edgeT = exp(-(ny * ny) / 0.0055);
+    float edgeB = exp(-((1.0 - ny) * (1.0 - ny)) / 0.0055);
+    col += mix(cMint, cTeal, nx) * (edgeT + edgeB * 0.7) * 0.045;
+    return col;
+}
+
 void main() {
     int kind = int(vShape.z + 0.5);
     vec2 p = vLocal;
@@ -459,6 +516,9 @@ void main() {
             col = wpLiquid(uv, t, vColor.rgb, second, base);
         } else if (mode == 3) {
             col = wpParticles(uv, t, vColor.rgb, second, base);
+        } else if (mode == 4) {
+            float aspect = vShape.x / max(vShape.y, 1.0);
+            col = wpNeonWaves(uv, aspect, t, vColor.rgb, second, vec3(0.020, 0.026, 0.029));
         } else {
             col = wpAurora(uv, t, vColor.rgb, second, base);
         }

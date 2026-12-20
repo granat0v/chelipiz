@@ -41,7 +41,6 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
     private enum Modal { NONE, ADD, EDIT, DIRECT, DELETE }
 
     private final Screen parent;
-    private final PvzZombieRenderer mascot = new PvzZombieRenderer();
     private final MultiplayerServerListPinger pinger = new MultiplayerServerListPinger();
     private ServerList serverList;
     private final List<ServerInfo> filtered = new ArrayList<>();
@@ -163,13 +162,13 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
         PvzTheme.drawBackdrop(c, screenW, screenH, age, mx, my, 0.34f);
 
         float enter = Easing.outCubic(Math.min(1f, age / 0.32f));
-        panelX = Math.max(22f, screenW * 0.04f);
-        panelY = 26f;
-        panelW = Math.min(500f, screenW * 0.54f);
-        panelH = screenH - 52f;
+        panelW = Math.min(620f, screenW * 0.66f);
+        panelX = (screenW - panelW) * 0.5f;
+        panelY = 30f;
+        panelH = screenH - 60f;
 
         c.pushAlpha(enter);
-        c.pushTranslate((1f - enter) * -28f, 0f);
+        c.pushTranslate(0f, (1f - enter) * 16f);
         PvzTheme.drawPanel(c, panelX, panelY, panelW, panelH, "СЕТЕВАЯ ИГРА", Icons.SERVER);
 
         float ix = panelX + 20f;
@@ -236,15 +235,6 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
 
         c.popTransform();
         c.popAlpha();
-
-        // right mascot zombie anchored cleanly on the grass beside the panel
-        float rightSpace = screenW - (panelX + panelW);
-        if (rightSpace > 180f) {
-            float zX = panelX + panelW + rightSpace * 0.46f;
-            float zScale = Math.max(0.75f, Math.min(1.22f, screenH / 470f));
-            float zY = screenH * 0.50f + 122f * zScale;
-            mascot.render(c, zX, zY, zScale, mx, my, dt);
-        }
 
         if (modal != Modal.NONE) {
             drawModal(c, mx, my);
@@ -521,9 +511,6 @@ public final class PvzMultiplayerScreen extends Screen implements UiLayer {
             return true;
         }
 
-        if (mascot.onClick(mx, my)) {
-            return true;
-        }
         return super.mouseClicked(click, doubled);
     }
 

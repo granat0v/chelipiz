@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import zombie.client.render.UiLayer;
 
 /**
- * Restyles vanilla {@link SliderWidget} tracks into sleek dark-graphite glass controls matching {@code ClickGui}.
+ * Calm matte-obsidian styling for vanilla {@link SliderWidget} tracks.
  */
 @Mixin(SliderWidget.class)
 public abstract class PvzSliderWidgetMixin extends ClickableWidget {
@@ -43,27 +43,26 @@ public abstract class PvzSliderWidgetMixin extends ClickableWidget {
         boolean active = this.active;
         boolean hovered = this.isHovered() && active;
 
-        int border = hovered ? 0xD456E2B8 : 0x3CAAD1C2;
+        int border = hovered ? 0xCC4BE8B5 : 0x26FFFFFF;
         context.fill(x - 1, y - 1, x + w + 1, y + h + 1, border);
-        context.fillGradient(x, y, x + w, y + h, 0xB8121A17, 0xAE0D1311);
+        context.fill(x, y, x + w, y + h, 0xA80C1213);
 
         double clamped = Math.max(0.0, Math.min(1.0, this.value));
         int fillW = (int) Math.round(clamped * w);
         if (fillW > 0) {
-            context.fillGradient(x, y, x + fillW, y + h, hovered ? 0x5A56E2B8 : 0x4256E2B8, 0x2656E2B8);
+            context.fill(x, y, x + fillW, y + h, hovered ? 0x484BE8B5 : 0x304BE8B5);
         }
-        context.fill(x + 2, y, x + w - 2, y + 1, hovered ? 0x28FFFFFF : 0x12FFFFFF);
 
-        int knobW = 6;
+        int knobW = 4;
         int kx = x + (int) Math.round(clamped * (w - knobW));
-        context.fill(kx, y + 1, kx + knobW, y + h - 1, hovered ? 0xFF7CF4D0 : 0xFF56E2B8);
+        context.fill(kx, y + 1, kx + knobW, y + h - 1, hovered ? 0xFF74F4CA : 0xFF4BE8B5);
 
         TextRenderer tr = mc.textRenderer;
         Text msg = getMessage();
         int tw = tr.getWidth(msg);
         int tx = x + (w - tw) / 2;
         int ty = y + (h - 8) / 2;
-        context.drawText(tr, msg, tx, ty, !active ? 0xFF66756F : (hovered ? 0xFFFFFFFF : 0xFFDCE8E2), false);
+        context.drawText(tr, msg, tx, ty, !active ? 0xFF5D6C6B : (hovered ? 0xFFF2FFFB : 0xFFD6E2DF), false);
         ci.cancel();
     }
 }

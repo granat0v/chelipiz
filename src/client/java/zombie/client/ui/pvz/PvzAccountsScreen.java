@@ -33,7 +33,6 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
     private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("dd.MM HH:mm", Locale.ROOT);
 
     private final Screen parent;
-    private final PvzZombieRenderer mascot = new PvzZombieRenderer();
     private final StringBuilder nameInput = new StringBuilder();
     private final StringBuilder searchInput = new StringBuilder();
     private int focusField = 1; // 0 = none, 1 = add nickname, 2 = search
@@ -96,13 +95,13 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         PvzTheme.drawBackdrop(c, screenW, screenH, age, mx, my, 0.34f);
 
         float enter = Easing.outCubic(Math.min(1f, age / 0.32f));
-        panelX = Math.max(22f, screenW * 0.04f);
-        panelY = 26f;
-        panelW = Math.min(500f, screenW * 0.54f);
-        panelH = screenH - 52f;
+        panelW = Math.min(620f, screenW * 0.66f);
+        panelX = (screenW - panelW) * 0.5f;
+        panelY = 30f;
+        panelH = screenH - 60f;
 
         c.pushAlpha(enter);
-        c.pushTranslate((1f - enter) * -28f, 0f);
+        c.pushTranslate(0f, (1f - enter) * 16f);
         PvzTheme.drawPanel(c, panelX, panelY, panelW, panelH, "АККАУНТЫ", Icons.USER);
 
         float ix = panelX + 20f;
@@ -179,14 +178,6 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
 
         c.popTransform();
         c.popAlpha();
-
-        // right side: original PvZ 1 zombie synced with the active account
-        float zX = panelX + panelW + (screenW - (panelX + panelW)) * 0.46f;
-        float zScale = Math.max(0.76f, Math.min(1.26f, screenH / 465f));
-        float zY = screenH * 0.50f + 122f * zScale;
-        if (screenW - (panelX + panelW) > 180f) {
-            mascot.render(c, zX, zY, zScale, mx, my, dt);
-        }
     }
 
     private void drawAccountRow(Canvas c, float x, float y, float w, float h, String name, String sub,
@@ -240,7 +231,6 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         boolean added = AccountManager.INSTANCE.add(name);
         if (loginNow) {
             AccountManager.INSTANCE.login(name);
-            mascot.celebrateAccountSwitch();
             setStatus("Вход выполнен: " + name, PvzTheme.LIME_GLOW);
             nameInput.setLength(0);
         } else if (added) {
@@ -301,7 +291,6 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         // launcher original account row
         if (PvzTheme.inside(mx, my, ix, y, iw, 44f)) {
             AccountManager.INSTANCE.restoreOriginal();
-            mascot.celebrateAccountSwitch();
             setStatus("Возвращён аккаунт лаунчера", PvzTheme.GOLD);
             return true;
         }
@@ -319,7 +308,6 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
                         setStatus("Удалён: " + a.name(), PvzTheme.DANGER);
                     } else {
                         AccountManager.INSTANCE.login(a.name());
-                        mascot.celebrateAccountSwitch();
                         setStatus("Активен: " + a.name(), PvzTheme.LIME_GLOW);
                     }
                     return true;
@@ -335,9 +323,6 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
             return true;
         }
 
-        if (mascot.onClick(mx, my)) {
-            return true;
-        }
         return super.mouseClicked(click, doubled);
     }
 

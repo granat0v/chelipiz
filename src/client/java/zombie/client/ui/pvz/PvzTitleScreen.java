@@ -20,9 +20,9 @@ import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
 
 /**
- * Refined dark-graphite main menu unified with the native {@code ClickGui} aesthetic:
- * staggered reveal choreography, frosted glass navigation cards with sheen sweeps and ripples,
- * minimal brand header with version badge, and the clean floating 3D skull emblem (no nametag).
+ * Unslopped obsidian main menu: luminous GPU neon waves flowing along both sides,
+ * calm frosted-glass navigation with true Gaussian bloom, unadorned brand header,
+ * and the cleanly cut-out floating 3D skull emblem (no nametag, no sci-fi clutter).
  */
 public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final int BTN_SINGLE = 0;
@@ -85,10 +85,10 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float smallH = 36f;
         float headerGap = 36f;
 
-        float colX = Math.max(68f, w * 0.135f);
-        float blockH = 54f + headerGap + (btnH + gap) * 4f + 4f + smallH;
+        float colX = Math.max(96f, w * 0.16f);
+        float blockH = 50f + headerGap + (btnH + gap) * 4f + 4f + smallH;
         float logoY = Math.max(54f, (h - blockH) * 0.49f);
-        float topBtnY = logoY + 54f + headerGap;
+        float topBtnY = logoY + 50f + headerGap;
         return new Layout(colX, logoY, topBtnY, btnW, btnH, gap, smallH);
     }
 
@@ -116,29 +116,28 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         }
 
         for (int i = 0; i < ripple.length; i++) {
-            ripple[i] = Math.max(0f, ripple[i] - cdt * 1.9f);
+            ripple[i] = Math.max(0f, ripple[i] - cdt * 1.85f);
         }
 
         PvzTheme.drawBackdrop(c, w, h, age, imx, imy, 0f);
         Layout L = computeLayout(w, h);
 
-        // Staggered layered entrance for logo & each navigation card
         float logoIn = Easing.outCubic(Math.min(1f, rev * 1.18f));
         c.pushAlpha(Math.max(0.01f, logoIn));
-        c.pushTranslate((1f - logoIn) * -16f, 0f);
+        c.pushTranslate((1f - logoIn) * -14f, 0f);
         PvzTheme.drawZombieLogo(c, L.colX, L.logoY, 1.0f, age);
         c.popTransform();
         c.popAlpha();
 
         float y = L.topBtnY;
         for (int i = 0; i < 4; i++) {
-            float itemRev = Easing.outCubic(Math.min(1f, Math.max(0f, (rev * 0.9f + postRevealTime * 0.9f) - i * 0.09f) * 1.6f));
+            float itemRev = Easing.outCubic(Math.min(1f, Math.max(0f, (rev * 0.9f + postRevealTime * 0.9f) - i * 0.08f) * 1.6f));
             boolean isHov = PvzTheme.inside(imx, imy, L.colX, y, L.btnW, L.btnH);
             hover[i].target(isHov ? 1f : 0f);
             press[i].target(0f);
 
             c.pushAlpha(Math.max(0.01f, itemRev));
-            c.pushTranslate((1f - itemRev) * -18f, 0f);
+            c.pushTranslate((1f - itemRev) * -14f, 0f);
             PvzTheme.drawGlassNavButton(c, L.colX, y, L.btnW, L.btnH, MAIN_LABELS[i], MAIN_ICONS[i],
                     hover[i].update(cdt), press[i].update(cdt), i == BTN_SINGLE, false, age, ripple[i]);
             c.popTransform();
@@ -149,9 +148,9 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         y += 4f;
         float halfGap = 10f;
         float smallW = (L.btnW - halfGap) * 0.5f;
-        float smallRev = Easing.outCubic(Math.min(1f, Math.max(0f, (rev * 0.9f + postRevealTime * 0.9f) - 0.36f) * 1.6f));
+        float smallRev = Easing.outCubic(Math.min(1f, Math.max(0f, (rev * 0.9f + postRevealTime * 0.9f) - 0.32f) * 1.6f));
         c.pushAlpha(Math.max(0.01f, smallRev));
-        c.pushTranslate((1f - smallRev) * -16f, 0f);
+        c.pushTranslate((1f - smallRev) * -12f, 0f);
 
         hover[BTN_LANG].target(PvzTheme.inside(imx, imy, L.colX, y, smallW, L.smallH) ? 1f : 0f);
         press[BTN_LANG].target(0f);
@@ -167,23 +166,21 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         c.popTransform();
         c.popAlpha();
 
-        // Clean floating 3D skull emblem on the right canvas (zero nametag, orbital rings & parallax)
+        // Floating 3D skull emblem sitting cleanly between the buttons and right neon waves
         float skullRev = Easing.outCubic(Math.min(1f, rev * 1.15f));
-        float skullScale = Math.max(0.90f, Math.min(1.46f, h / 420f)) * (0.94f + 0.06f * skullRev);
-        float skullCx = Math.max(L.colX + L.btnW + 178f, w * 0.72f);
-        float skullFootY = h * 0.50f + 126f * skullScale;
+        float skullScale = Math.max(0.88f, Math.min(1.42f, h / 425f)) * (0.94f + 0.06f * skullRev);
+        float skullCx = Math.max(L.colX + L.btnW + 170f, w * 0.69f);
+        float skullFootY = h * 0.50f + 128f * skullScale;
         c.pushAlpha(Math.max(0.01f, skullRev));
         heroSkull.render(c, skullCx, skullFootY, skullScale, imx, imy, cdt);
         c.popAlpha();
 
-        // Subtle minimal footer hint (no player nickname)
-        float footAlpha = Easing.outCubic(Math.min(1f, Math.max(0f, rev - 0.15f) * 1.4f)) * 0.52f;
+        // Single quiet hotkey cue (no duplicate brand text)
+        float footAlpha = Easing.outCubic(Math.min(1f, Math.max(0f, rev - 0.15f) * 1.4f)) * 0.44f;
         if (footAlpha > 0.01f) {
-            c.text(Fonts.TEXT, "R — повторить интро", L.colX, h - 22f, 8.6f, Colors.alpha(PvzTheme.MUTED_TEXT, footAlpha));
-            c.textRight(Fonts.TEXT, "Zombie Client", w - 34f, h - 22f, 8.6f, Colors.alpha(PvzTheme.MUTED_TEXT, footAlpha * 0.85f));
+            c.text(Fonts.TEXT, "R — интро", L.colX, h - 22f, 8.6f, Colors.alpha(PvzTheme.MUTED_TEXT, footAlpha));
         }
 
-        // Full-screen ASCII -> 3D skull medallion intro overlay
         intro.render(c, w, h);
     }
 
