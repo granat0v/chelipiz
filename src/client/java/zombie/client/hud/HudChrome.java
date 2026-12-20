@@ -62,13 +62,13 @@ public final class HudChrome {
     public static void plate(Canvas c, Shape shape, boolean edge) {
         c.shadow(shape, SHADOW_BLUR, Colors.alpha(Theme.SHADOW, Theme.DARK ? 0.46f : 0.26f), true);
         Material.hud(c, shape, Theme.PANEL_TINT);
-        // subtle smoked backing guarantees crisp readability over bright daylight sky and sand
-        c.fill(shape, Theme.DARK ? 0x380E1318 : 0x18FFFFFF);
+        // subtle smoked backing guarantees crisp readability over bright daylight sky and foliage
+        c.fill(shape, Theme.DARK ? 0x4C0D1217 : 0x1EFFFFFF);
         // gentle vertical sheen for depth
-        c.gradientV(shape, Theme.DARK ? 0x14FFFFFF : 0x22FFFFFF, 0x00000000);
+        c.gradientV(shape, Theme.DARK ? 0x14FFFFFF : 0x24FFFFFF, 0x00000000);
         HudStyle.lightSweep(c, shape);
         if (edge) {
-            c.stroke(shape, 0.75f, Theme.DARK ? 0x22FFFFFF : 0x22000000);
+            c.stroke(shape, 0.75f, Theme.DARK ? 0x28FFFFFF : 0x24000000);
         }
     }
 

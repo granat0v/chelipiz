@@ -708,13 +708,12 @@ public final class MediaPlayerElement extends HudElement {
         if (frac > 0f) {
             c.rect(bx, by, Math.max(h, barW * frac), h, h * 0.5f, Colors.lerp(Colors.alpha(accent, 0.88f), accent, hv));
         }
-        if (hv > 0.01f) {
-            c.circle(bx + barW * frac, by + h * 0.5f, 3.2f * hv + 0.4f, Colors.alpha(Theme.KNOB, hv));
-        }
+        float knobR = 2.0f + 1.3f * hv;
+        c.circle(bx + barW * frac, by + h * 0.5f, knobR, Colors.lerp(Colors.alpha(Theme.KNOB, 0.92f), Theme.KNOB, hv));
         if (times.enabled()) {
             float cy = y + barY + BAR * 0.5f;
-            c.textRight(Fonts.TEXT, clock(at), bx - 6f, cy, TIME, Theme.TEXT_FAINT);
-            c.text(Fonts.TEXT, clock(dur), bx + barW + 6f, cy, TIME, Theme.TEXT_FAINT);
+            c.textRight(Fonts.TEXT, clock(at), bx - 6f, cy, TIME, Theme.TEXT_DIM);
+            c.text(Fonts.TEXT, clock(dur), bx + barW + 6f, cy, TIME, Theme.TEXT_DIM);
         }
     }
 

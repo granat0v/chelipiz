@@ -411,7 +411,9 @@ public final class ChatElement extends HudElement {
             c.popAlpha();
         }
         if (frame.editing && items.isEmpty()) {
-            c.text(Fonts.TEXT, "Здесь будут сообщения чата", x + PAD, bottom - PAD - lh * 0.5f, size, Theme.TEXT_FAINT);
+            float ph = lh + PAD * 2f;
+            zombie.client.hud.HudChrome.frame(c, x, bottom - ph, width, ph, 0, false);
+            c.text(Fonts.TEXT, "Здесь будут сообщения чата", x + PAD, bottom - ph * 0.5f, size, Theme.TEXT_DIM);
             return;
         }
         if (contentH <= 0f) {

@@ -55,7 +55,7 @@ public final class CooldownsElement extends HudElement {
     }
 
     public CooldownsElement() {
-        super("cooldowns", "Cooldowns", Icons.CLOCK, 0.5f, 0.62f);
+        super("cooldowns", "Cooldowns", Icons.CLOCK, 0f, 0.49f);
         headerSetting(true);
     }
 
