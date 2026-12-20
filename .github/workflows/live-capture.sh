@@ -294,50 +294,46 @@ echo "=== Window title on main menu ===" >> "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pvz_title
 
-# Replay the entrance animation via 'r' using fast_shot (no hidden 2s sleep) to capture every phase
+# Replay the entrance animation via 'r' using fast_shot (ASCII -> 3D skull spin -> glass menu reveal)
 focus_window
 xdotool mousemove 1279 719 2>/dev/null || true
 xdotool key --clearmodifiers r 2>/dev/null || true
-sleep 0.70
+sleep 0.65
 fast_shot pvz_intro_ascii
-sleep 1.55
-fast_shot pvz_intro_spin
 sleep 1.35
-fast_shot pvz_intro_lunge
-sleep 0.70
-fast_shot pvz_intro_grab
-sleep 0.85
-fast_shot pvz_intro_pull
-sleep 1.9
+fast_shot pvz_intro_spin
+sleep 1.25
+fast_shot pvz_intro_reveal
+sleep 1.15
 
-# Capture calm settled title screen with sprouted ground buttons & sharp standing zombie
+# Capture calm settled title screen with ClickGui-style glass buttons & floating 3D skull
 xdotool mousemove --sync 640 360 2>/dev/null || true
 sleep 0.4
 shot pvz_title
 
-# Open Singleplayer (ground button 1)
-xdotool mousemove --sync 400 347 click 1 2>/dev/null || true
+# Open Singleplayer (glass card 1)
+xdotool mousemove --sync 365 281 click 1 2>/dev/null || true
 sleep 3
 shot pvz_worlds
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Multiplayer (ground button 2)
-xdotool mousemove --sync 400 420 click 1 2>/dev/null || true
+# Open Multiplayer (glass card 2)
+xdotool mousemove --sync 365 346 click 1 2>/dev/null || true
 sleep 3
 shot pvz_servers
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Accounts (ground button 3)
-xdotool mousemove --sync 400 488 click 1 2>/dev/null || true
+# Open Accounts (glass card 3)
+xdotool mousemove --sync 365 411 click 1 2>/dev/null || true
 sleep 3
 shot pvz_accounts
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# Open Options (ground button 4 — vanilla subscreen styled as clean slate-emerald slabs)
-xdotool mousemove --sync 400 557 click 1 2>/dev/null || true
+# Open Options (glass card 4 — vanilla subscreen styled in ClickGui dark glass)
+xdotool mousemove --sync 365 476 click 1 2>/dev/null || true
 sleep 3
 shot pvz_options
 

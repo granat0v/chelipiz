@@ -20,10 +20,7 @@ public final class Fonts {
     public static final SdfFont BRAND = new SdfFont("Unbounded Medium", ROOT + "unbounded_medium.ttf", ATLAS);
     public static final SdfFont ICONS = new SdfFont("MingCute", ROOT + "mingcute_ui.ttf", ATLAS);
 
-    // Plants vs. Zombies menu faces: carved playful display + warm hand-lettered UI + Minecraft-style nametag pixel font
-    public static final SdfFont PVZ_TITLE = new SdfFont("Underdog", ROOT + "underdog_regular.ttf", ATLAS, 48f, 5, 0.08f);
-    public static final SdfFont PVZ_UI = new SdfFont("Balsamiq Sans Bold", "/assets/zombie/font/balsamiq_bold.ttf", ATLAS, 44f, 5, 0f);
-    public static final SdfFont PVZ_TEXT = new SdfFont("Balsamiq Sans", ROOT + "balsamiq_regular.ttf", ATLAS, 44f, 5, 0f);
+    // Monospace pixel font used exclusively for the batched 22-line ASCII skull intro and Minecraft-style nametag.
     public static final SdfFont MC_TAG = new SdfFont("Press Start 2P", ROOT + "mc_pixel.ttf", ATLAS, 32f, 3, 0f);
 
     public static final int LOGO_SIZE = 128;

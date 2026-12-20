@@ -7,27 +7,19 @@ import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.PressableWidget;
-import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import zombie.client.render.UiLayer;
 
 /**
- * Restyles vanilla {@link PressableWidget} buttons on Options / Create World / Language sub-screens
- * into clean, calm slate-emerald slabs matching the redesigned PvZ dialogs and {@code Balsamiq Sans Bold}.
+ * Restyles vanilla {@link PressableWidget} buttons on Options / Language / Create World screens
+ * into crisp translucent dark-graphite slabs matching the native {@code ClickGui}.
  */
 @Mixin(PressableWidget.class)
 public abstract class PvzPressableWidgetMixin extends ClickableWidget {
-    @Unique
-    private static final Style ZOMBIE$PVZ_STYLE = Style.EMPTY.withFont(
-            new StyleSpriteSource.Font(Identifier.of("zombie", "pvz")));
-
     private PvzPressableWidgetMixin(int x, int y, int width, int height, Text message) {
         super(x, y, width, height, message);
     }
@@ -48,24 +40,22 @@ public abstract class PvzPressableWidgetMixin extends ClickableWidget {
         boolean active = this.active;
         boolean hovered = this.isHovered() && active;
 
-        int border = !active ? 0xFF344036 : (hovered ? 0xFF66E842 : 0xFF4D6B48);
-        int faceTop = !active ? 0xFF232B24 : (hovered ? 0xFF3E5241 : 0xFF2D3A30);
-        int faceBot = !active ? 0xFF1B211C : (hovered ? 0xFF2D3C2F : 0xFF222C24);
+        int border = !active ? 0x22AAD1C2 : (hovered ? 0xCC56E2B8 : 0x38AAD1C2);
+        int bg = !active ? 0x77121917 : (hovered ? 0xCC1E2C27 : 0xAA151E1B);
 
-        context.fill(x - 1, y + 1, x + w + 1, y + h + 2, 0x88081009);
         context.fill(x - 1, y - 1, x + w + 1, y + h + 1, border);
-        context.fillGradient(x, y, x + w, y + h, faceTop, faceBot);
-        if (active) {
-            context.fill(x, y, x + w, y + 1, hovered ? 0x55D9FFBA : 0x22FFFFFF);
+        context.fill(x, y, x + w, y + h, bg);
+        if (active && hovered) {
+            context.fill(x, y, x + w, y + 1, 0x33FFFFFF);
         }
 
-        Text styled = getMessage().copy().styled(s -> s.withParent(ZOMBIE$PVZ_STYLE));
         TextRenderer tr = mc.textRenderer;
-        int tw = tr.getWidth(styled);
+        Text msg = getMessage();
+        int tw = tr.getWidth(msg);
         int tx = x + (w - tw) / 2;
-        int ty = y + (h - 9) / 2;
-        int txtCol = !active ? 0xFF7B877C : (hovered ? 0xFFFFEE88 : 0xFFF4F1E5);
-        context.drawText(tr, styled, tx, ty, txtCol, active);
+        int ty = y + (h - 8) / 2;
+        int txtCol = !active ? 0xFF66756F : (hovered ? 0xFFFFFFFF : 0xFFDCE8E2);
+        context.drawText(tr, msg, tx, ty, txtCol, false);
         ci.cancel();
     }
 }

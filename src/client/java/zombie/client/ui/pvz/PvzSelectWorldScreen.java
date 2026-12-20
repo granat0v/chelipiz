@@ -190,13 +190,13 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (loading) {
-            c.textCentered(Fonts.PVZ_UI, "Загрузка…", listX + listW * 0.5f, listY + listH * 0.45f, 10.5f,
+            c.textCentered(Fonts.TEXT_BOLD, "Загрузка…", listX + listW * 0.5f, listY + listH * 0.45f, 10.5f,
                     PvzTheme.LIME_GLOW);
         } else if (!errorMsg.isEmpty()) {
-            c.textCentered(Fonts.PVZ_UI, errorMsg, listX + listW * 0.5f, listY + listH * 0.45f, 10f,
+            c.textCentered(Fonts.TEXT_BOLD, errorMsg, listX + listW * 0.5f, listY + listH * 0.45f, 10f,
                     PvzTheme.DANGER);
         } else if (filtered.isEmpty()) {
-            c.textCentered(Fonts.PVZ_UI,
+            c.textCentered(Fonts.TEXT_BOLD,
                     allWorlds.isEmpty() ? "Нет миров" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + listH * 0.45f, 10f, PvzTheme.MUTED_TEXT);
         } else {
@@ -238,7 +238,7 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         float rightSpace = screenW - (panelX + panelW);
         if (rightSpace > 180f) {
             float zX = panelX + panelW + rightSpace * 0.46f;
-            float zY = screenH * 0.84f;
+            float zY = screenH * 0.50f + 122f * zScale;
             float zScale = Math.max(0.75f, Math.min(1.22f, screenH / 470f));
             mascot.render(c, zX, zY, zScale, mx, my, dt);
         }
@@ -251,8 +251,8 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
     private void drawWorldRow(Canvas c, LevelSummary s, float x, float y, float w, float h, boolean sel, boolean hov) {
         Shape card = Shape.rect(x, y, w, h, 7f);
         c.gradientV(card,
-                sel ? 0xFF314732 : (hov ? 0xFF2D3A2F : 0xFF232C24),
-                sel ? 0xFF243625 : 0xFF1C231D);
+                sel ? 0xD01A2C25 : (hov ? 0xC01A2420 : 0xA8141C19),
+                sel ? 0xD0162520 : 0xA8111815);
         c.stroke(card, sel ? 1.8f : 1.3f,
                 Colors.alpha(sel ? PvzTheme.LIME_GLOW : (hov ? PvzTheme.GRASS_BRIGHT : PvzTheme.OUTLINE),
                         sel ? 0.9f : (hov ? 0.55f : 0.8f)));
@@ -268,16 +268,16 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
 
         float tx = x + 52f;
         float avail = w - 150f;
-        c.text(Fonts.PVZ_UI, PvzTheme.ellipsize(Fonts.PVZ_UI, s.getDisplayName(), 11.4f, avail),
+        c.text(Fonts.TEXT_BOLD, PvzTheme.ellipsize(Fonts.TEXT_BOLD, s.getDisplayName(), 11.4f, avail),
                 tx, y + 15.5f, 11.4f, sel ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
 
         String date = s.getLastPlayed() > 0L ? DATE_FMT.format(new Date(s.getLastPlayed())) : "—";
-        c.text(Fonts.PVZ_TEXT, PvzTheme.ellipsize(Fonts.PVZ_TEXT, s.getName() + "  |  " + date, 8.2f, avail),
+        c.text(Fonts.TEXT, PvzTheme.ellipsize(Fonts.TEXT, s.getName() + "  |  " + date, 8.2f, avail),
                 tx, y + 29.5f, 8.2f, PvzTheme.MUTED_TEXT);
 
         String modeLabel = modeRu(s.getGameMode(), s.isHardcore());
         String ver = s.getVersion().getString();
-        c.text(Fonts.PVZ_UI, modeLabel + (s.hasCheats() ? "  |  Читы" : "") + "  |  " + ver,
+        c.text(Fonts.TEXT_BOLD, modeLabel + (s.hasCheats() ? "  |  Читы" : "") + "  |  " + ver,
                 tx, y + 42f, 8.0f, s.isHardcore() ? PvzTheme.DANGER : PvzTheme.GOLD);
     }
 
@@ -287,9 +287,9 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         float mx0 = (screenW - mw) * 0.5f;
         float my0 = (screenH - mh) * 0.5f;
         PvzTheme.drawPanel(c, mx0, my0, mw, mh, "УДАЛЕНИЕ МИРА", Icons.WARNING);
-        c.textCentered(Fonts.PVZ_UI, "Удалить «" + sel.getDisplayName() + "»?",
+        c.textCentered(Fonts.TEXT_BOLD, "Удалить «" + sel.getDisplayName() + "»?",
                 screenW * 0.5f, my0 + 64f, 10.6f, PvzTheme.BONE_TEXT);
-        c.textCentered(Fonts.PVZ_TEXT, "Восстановить мир будет нельзя.",
+        c.textCentered(Fonts.TEXT, "Восстановить мир будет нельзя.",
                 screenW * 0.5f, my0 + 82f, 8.8f, PvzTheme.MUTED_TEXT);
         float bw = 132f;
         float by = my0 + mh - 42f;

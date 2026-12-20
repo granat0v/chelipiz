@@ -6,8 +6,7 @@ import zombie.client.render.font.Fonts;
 import zombie.client.ui.Colors;
 
 /**
- * Fast, minimalist loading splash matching the ASCII + falling ash opening of {@link PvzIntroRenderer},
- * pre-warming essential menu textures once so the opening hand animation runs smoothly with zero hitches.
+ * Minimalist dark-graphite loading splash pairing the 22-line ASCII skull with a sleek mint progress line.
  */
 public final class PvzSplashRenderer {
     private static volatile boolean active;
@@ -48,32 +47,29 @@ public final class PvzSplashRenderer {
         float p = Math.max(0f, Math.min(1f, shownProgress));
 
         c.pushAlpha(alpha);
-        c.gradientV(Shape.rect(0f, 0f, w, h, 0f), 0xFF0E1410, 0xFF18221B);
-        PvzIntroRenderer.drawFallingAsh(c, w, h, elapsed, 0.90f, 1.0f);
+        c.gradientV(Shape.rect(0f, 0f, w, h, 0f), PvzTheme.BG_TOP, PvzTheme.BG_BOT);
+        PvzIntroRenderer.drawFallingAsh(c, w, h, elapsed, 0.85f, 1.0f);
 
         float cx = w * 0.5f;
         float cy = h * 0.43f;
-        float asciiH = Math.min(248f, Math.min(w, h) * 0.44f);
+        float asciiH = Math.min(242f, Math.min(w, h) * 0.42f);
         float reveal = Math.max(0.32f, Math.min(1f, 0.32f + p * 0.68f + elapsed * 0.22f));
         PvzIntroRenderer.drawAsciiHead(c, cx, cy, asciiH, reveal, elapsed);
 
         float titleY = cy + asciiH * 0.54f;
-        c.textCentered(Fonts.PVZ_UI, "ZOMBIE CLIENT", cx + 1.2f, titleY + 1.2f, 16f, PvzTheme.OUTLINE);
-        c.textCentered(Fonts.PVZ_UI, "ZOMBIE CLIENT", cx, titleY, 16f, 0xFFD9E6D2);
+        c.textCentered(Fonts.BRAND, "Zombie", cx, titleY, 16f, PvzTheme.BONE_TEXT);
 
-        float barW = Math.min(260f, w * 0.36f);
-        float barH = 5f;
+        float barW = Math.min(220f, w * 0.32f);
+        float barH = 3f;
         float bx = cx - barW * 0.5f;
-        float by = titleY + 22f;
-        c.rect(bx, by, barW, barH, 2.5f, Colors.alpha(0xFF2B382D, 0.92f));
+        float by = titleY + 20f;
+        c.rect(bx, by, barW, barH, 1.5f, Colors.alpha(0xFFFFFFFF, 0.08f));
         if (p > 0.01f) {
-            c.rect(bx, by, Math.max(barH, barW * p), barH, 2.5f, PvzTheme.PVZ_GREEN);
+            c.rect(bx, by, Math.max(barH, barW * p), barH, 1.5f, PvzTheme.accent());
         }
 
-        int pct = Math.round(p * 100f);
-        c.textCentered(Fonts.PVZ_TEXT, p < 0.99f ? "Загрузка… " + pct + "%" : "Готово",
-                cx, by + 18f, 10.2f, Colors.alpha(0xFFC7D4C2, 0.88f));
-
+        c.textCentered(Fonts.TEXT, p < 0.99f ? Math.round(p * 100f) + "%" : "Готово",
+                cx, by + 16f, 9.4f, Colors.alpha(PvzTheme.MUTED_TEXT, 0.85f));
         c.popAlpha();
     }
 }

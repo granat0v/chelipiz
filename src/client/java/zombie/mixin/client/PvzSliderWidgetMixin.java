@@ -7,29 +7,21 @@ import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.SliderWidget;
-import net.minecraft.text.Style;
-import net.minecraft.text.StyleSpriteSource;
 import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import zombie.client.render.UiLayer;
 
 /**
- * Restyles vanilla {@link SliderWidget} controls into calm dark-emerald tracks matching the redesigned PvZ dialogs.
+ * Restyles vanilla {@link SliderWidget} tracks into sleek dark-graphite glass controls matching {@code ClickGui}.
  */
 @Mixin(SliderWidget.class)
 public abstract class PvzSliderWidgetMixin extends ClickableWidget {
     @Shadow
     protected double value;
-
-    @Unique
-    private static final Style ZOMBIE$PVZ_STYLE = Style.EMPTY.withFont(
-            new StyleSpriteSource.Font(Identifier.of("zombie", "pvz")));
 
     private PvzSliderWidgetMixin(int x, int y, int width, int height, Text message) {
         super(x, y, width, height, message);
@@ -51,28 +43,26 @@ public abstract class PvzSliderWidgetMixin extends ClickableWidget {
         boolean active = this.active;
         boolean hovered = this.isHovered() && active;
 
-        int border = hovered ? 0xFF66E842 : 0xFF4D6B48;
+        int border = hovered ? 0xCC56E2B8 : 0x38AAD1C2;
         context.fill(x - 1, y - 1, x + w + 1, y + h + 1, border);
-        context.fillGradient(x, y, x + w, y + h, 0xFF172019, 0xFF1D281F);
+        context.fill(x, y, x + w, y + h, 0xAA101715);
 
         double clamped = Math.max(0.0, Math.min(1.0, this.value));
         int fillW = (int) Math.round(clamped * w);
         if (fillW > 0) {
-            context.fillGradient(x, y, x + fillW, y + h, 0xFF3E782B, 0xFF2B561E);
+            context.fill(x, y, x + fillW, y + h, 0x4456E2B8);
         }
 
-        int knobW = 8;
+        int knobW = 6;
         int kx = x + (int) Math.round(clamped * (w - knobW));
-        context.fill(kx - 1, y, kx + knobW + 1, y + h, 0xFF141D15);
-        context.fillGradient(kx, y + 1, kx + knobW, y + h - 1,
-                hovered ? 0xFF8EF24E : 0xFF66C93E, hovered ? 0xFF56B828 : 0xFF3F8F20);
+        context.fill(kx, y + 1, kx + knobW, y + h - 1, hovered ? 0xFF74F0CC : 0xFF56E2B8);
 
-        Text styled = getMessage().copy().styled(s -> s.withParent(ZOMBIE$PVZ_STYLE));
         TextRenderer tr = mc.textRenderer;
-        int tw = tr.getWidth(styled);
+        Text msg = getMessage();
+        int tw = tr.getWidth(msg);
         int tx = x + (w - tw) / 2;
-        int ty = y + (h - 9) / 2;
-        context.drawText(tr, styled, tx, ty, !active ? 0xFF7B877C : (hovered ? 0xFFFFEE88 : 0xFFF4F1E5), true);
+        int ty = y + (h - 8) / 2;
+        context.drawText(tr, msg, tx, ty, !active ? 0xFF66756F : (hovered ? 0xFFFFFFFF : 0xFFDCE8E2), false);
         ci.cancel();
     }
 }

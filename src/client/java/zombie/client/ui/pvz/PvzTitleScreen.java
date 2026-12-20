@@ -13,15 +13,14 @@ import org.lwjgl.glfw.GLFW;
 import zombie.client.render.AquaRenderer;
 import zombie.client.render.Canvas;
 import zombie.client.render.UiLayer;
+import zombie.client.render.font.Icons;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
 
 /**
- * Clean, fast, zero-slop Plants vs. Zombies 1 main menu:
- * geometric sunny lawn with drifting clouds, bold clean {@code ZOMBIE CLIENT} wordmark,
- * authentic in-ground buttons planted directly in the dirt/grass (no giant stone tombstone!),
- * full lag-free entrance animation (ASCII -> 3D spin -> hand grab -> pull out -> sprouting buttons + calm zombie),
- * and our crisp inked Browncoat Zombie standing calmly on the right with a Minecraft-style nametag.
+ * Clean, modern main menu unified with the native {@code ClickGui} aesthetic:
+ * deep dark-graphite backdrop, translucent glass navigation cards with {@code NT Somic} & {@code MingCute} icons,
+ * crisp {@code Unbounded Medium} brand header, and the floating metallic 3D skull ({@code image-3}) on the right.
  */
 public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final int BTN_SINGLE = 0;
@@ -34,8 +33,11 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     private static final String[] MAIN_LABELS = {
             "Одиночная игра", "Сетевая игра", "Аккаунты", "Настройки"
     };
+    private static final int[] MAIN_ICONS = {
+            Icons.PLAY, Icons.GLOBE, Icons.USER, Icons.SETTINGS
+    };
 
-    private final PvzZombieRenderer mascot = new PvzZombieRenderer();
+    private final PvzZombieRenderer heroSkull = new PvzZombieRenderer();
     private final PvzIntroRenderer intro = new PvzIntroRenderer();
     private final Anim[] hover = new Anim[6];
     private final Anim[] press = new Anim[6];
@@ -73,20 +75,17 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     }
 
     private Layout computeLayout(float w, float h) {
-        // Left column planted cleanly onto the sunny checkered lawn
-        float btnW = Math.max(220f, Math.min(284f, w * 0.275f));
-        float mainH = 44f;
-        float rowH = 38f;
-        float gap = 17f; // room for each button's dirt mound & grass blades underneath!
-        float smallH = 31f;
+        float btnW = Math.max(240f, Math.min(300f, w * 0.29f));
+        float btnH = 42f;
+        float gap = 10f;
+        float smallH = 34f;
+        float headerGap = 32f;
 
-        float colX = Math.max(88f, w * 0.175f);
-        float colCx = colX + btnW * 0.5f;
-
-        float totalH = mainH + gap + (rowH + gap) * 3f + smallH;
-        float topBtnY = Math.max(h * 0.34f, h * 0.89f - totalH);
-        float logoY = Math.max(46f, topBtnY - 94f);
-        return new Layout(colX, colCx, logoY, topBtnY, btnW, mainH, rowH, gap, smallH);
+        float colX = Math.max(72f, w * 0.14f);
+        float blockH = 46f + headerGap + (btnH + gap) * 4f + 4f + smallH;
+        float logoY = Math.max(58f, (h - blockH) * 0.50f);
+        float topBtnY = logoY + 46f + headerGap;
+        return new Layout(colX, logoY, topBtnY, btnW, btnH, gap, smallH);
     }
 
     @Override
@@ -97,7 +96,6 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         screenW = w;
         screenH = h;
 
-        // Hold intro cleanly at frame 0 until SplashOverlay finishes dismissing
         if (this.client == null || this.client.getOverlay() == null) {
             intro.update(dt);
         }
@@ -105,63 +103,51 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float imx = blockingIntro ? -1000f : mx;
         float imy = blockingIntro ? -1000f : my;
 
-        PvzTheme.drawBackdrop(c, w, h, age, imx, imy, 0.04f);
+        PvzTheme.drawBackdrop(c, w, h, age, imx, imy, 0f);
         Layout L = computeLayout(w, h);
 
-        // Clean bold extruded wordmark seated cleanly in the open blue sky
-        float logoGrow = Math.min(1f, intro.buttonGrow(0) * 1.15f);
-        if (logoGrow > 0.02f) {
-            float lScale = Math.max(0.76f, Math.min(1.06f, L.btnW / 260f)) * (0.85f + 0.15f * logoGrow);
-            c.pushAlpha(Math.min(1f, logoGrow * 1.4f));
-            PvzTheme.drawZombieLogo(c, L.colCx, L.logoY, lScale, age);
-            c.popAlpha();
-        }
+        // Subtle entrance slide/fade after the 3D skull intro dissolves
+        float rev = Easing.outCubic(intro.revealProgress());
+        float slideX = (1f - rev) * -14f;
+        c.pushAlpha(Math.max(0.01f, rev));
+        c.pushTranslate(slideX, 0f);
 
-        // 4 main PvZ buttons planted directly in the grass & dirt (sprout up staggered after hand exits)
+        PvzTheme.drawZombieLogo(c, L.colX, L.logoY, 1.0f);
+
         float y = L.topBtnY;
         for (int i = 0; i < 4; i++) {
-            float bh = i == BTN_SINGLE ? L.mainH : L.rowH;
-            boolean isHov = PvzTheme.inside(imx, imy, L.colX, y, L.btnW, bh);
+            boolean isHov = PvzTheme.inside(imx, imy, L.colX, y, L.btnW, L.btnH);
             hover[i].target(isHov ? 1f : 0f);
             press[i].target(0f);
-            PvzTheme.drawGroundButton(c, L.colX, y, L.btnW, bh, MAIN_LABELS[i],
-                    hover[i].update(dt), press[i].update(dt), intro.buttonGrow(i), i == BTN_SINGLE, false);
-            y += bh + L.gap;
+            PvzTheme.drawGlassNavButton(c, L.colX, y, L.btnW, L.btnH, MAIN_LABELS[i], MAIN_ICONS[i],
+                    hover[i].update(dt), press[i].update(dt), i == BTN_SINGLE, false);
+            y += L.btnH + L.gap;
         }
 
-        // Compact secondary row planted right beside each other in the lawn: Language | Quit
-        float halfGap = 16f;
+        y += 4f;
+        float halfGap = 10f;
         float smallW = (L.btnW - halfGap) * 0.5f;
-        boolean hLang = PvzTheme.inside(imx, imy, L.colX, y, smallW, L.smallH);
-        hover[BTN_LANG].target(hLang ? 1f : 0f);
+        hover[BTN_LANG].target(PvzTheme.inside(imx, imy, L.colX, y, smallW, L.smallH) ? 1f : 0f);
         press[BTN_LANG].target(0f);
-        PvzTheme.drawGroundButton(c, L.colX, y, smallW, L.smallH, "Язык",
-                hover[BTN_LANG].update(dt), press[BTN_LANG].update(dt), intro.buttonGrow(4), false, false);
+        PvzTheme.drawGlassNavButton(c, L.colX, y, smallW, L.smallH, "Язык", Icons.GLOBE,
+                hover[BTN_LANG].update(dt), press[BTN_LANG].update(dt), false, false);
 
         float qx = L.colX + smallW + halfGap;
-        boolean hQuit = PvzTheme.inside(imx, imy, qx, y, smallW, L.smallH);
-        hover[BTN_QUIT].target(hQuit ? 1f : 0f);
+        hover[BTN_QUIT].target(PvzTheme.inside(imx, imy, qx, y, smallW, L.smallH) ? 1f : 0f);
         press[BTN_QUIT].target(0f);
-        PvzTheme.drawGroundButton(c, qx, y, smallW, L.smallH, "Выход",
-                hover[BTN_QUIT].update(dt), press[BTN_QUIT].update(dt), intro.buttonGrow(5), false, true);
+        PvzTheme.drawGlassNavButton(c, qx, y, smallW, L.smallH, "Выход", Icons.POWER,
+                hover[BTN_QUIT].update(dt), press[BTN_QUIT].update(dt), false, true);
 
-        // Calm, sharp original PvZ 1 Browncoat Zombie walking in smoothly from the right edge
-        float walk = intro.zombieWalkProgress();
-        float walkEase = Easing.outCubic(walk);
-        float zScale = Math.max(0.88f, Math.min(1.48f, h / 425f));
-        float zX = Math.max(L.colX + L.btnW + 170f, w * 0.72f);
-        float zY = h * 0.87f;
-        float walkOffsetX = (1f - walkEase) * (w * 0.34f);
+        c.popTransform();
+        c.popAlpha();
 
-        if (walk > 0.01f) {
-            c.pushAlpha(Math.min(1f, walk * 2.5f));
-            c.pushTranslate(walkOffsetX, 0f);
-            mascot.render(c, zX, zY, zScale, imx - walkOffsetX, imy, dt);
-            c.popTransform();
-            c.popAlpha();
-        }
+        // Floating metallic 3D skull (image-3) on the open right canvas + Minecraft nametag
+        float skullScale = Math.max(0.88f, Math.min(1.42f, h / 430f));
+        float skullCx = Math.max(L.colX + L.btnW + 170f, w * 0.72f);
+        float skullFootY = h * 0.50f + 125f * skullScale;
+        heroSkull.render(c, skullCx, skullFootY, skullScale, imx, imy, dt);
 
-        // Full-screen entrance sequence (fast 22-line ASCII -> 3D spin -> hand lunge -> visible grab -> pull out)
+        // Full-screen ASCII -> 3D skull intro sequence
         intro.render(c, w, h);
     }
 
@@ -183,8 +169,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         Layout L = computeLayout(screenW, screenH);
         float y = L.topBtnY;
         for (int i = 0; i < 4; i++) {
-            float bh = i == BTN_SINGLE ? L.mainH : L.rowH;
-            if (PvzTheme.inside(mx, my, L.colX, y, L.btnW, bh)) {
+            if (PvzTheme.inside(mx, my, L.colX, y, L.btnW, L.btnH)) {
                 press[i].snap(1f);
                 if (i == BTN_SINGLE) {
                     this.client.setScreen(new PvzSelectWorldScreen(this));
@@ -197,10 +182,11 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
                 }
                 return true;
             }
-            y += bh + L.gap;
+            y += L.btnH + L.gap;
         }
 
-        float halfGap = 16f;
+        y += 4f;
+        float halfGap = 10f;
         float smallW = (L.btnW - halfGap) * 0.5f;
         if (PvzTheme.inside(mx, my, L.colX, y, smallW, L.smallH)) {
             press[BTN_LANG].snap(1f);
@@ -213,7 +199,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
             return true;
         }
 
-        if (mascot.onClick(mx, my)) {
+        if (heroSkull.onClick(mx, my)) {
             return true;
         }
         return super.mouseClicked(click, doubled);
@@ -239,7 +225,6 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         return s != null && (s.getClass() == SelectWorldScreen.class || s.getClass() == MultiplayerScreen.class);
     }
 
-    private record Layout(float colX, float colCx, float logoY, float topBtnY, float btnW,
-                          float mainH, float rowH, float gap, float smallH) {
+    private record Layout(float colX, float logoY, float topBtnY, float btnW, float btnH, float gap, float smallH) {
     }
 }

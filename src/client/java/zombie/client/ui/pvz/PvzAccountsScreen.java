@@ -131,7 +131,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
                 focusField == 2, PvzTheme.inside(mx, my, ix, y, sw, 26f) ? 1f : 0f, caretTime, false);
         if (statusTimer > 0f) {
             float a = Math.min(1f, statusTimer);
-            c.textRight(Fonts.PVZ_UI, statusText, ix + iw, y + 13f, 8.8f, Colors.alpha(statusColor, a));
+            c.textRight(Fonts.TEXT_BOLD, statusText, ix + iw, y + 13f, 8.8f, Colors.alpha(statusColor, a));
         }
         y += 34f;
 
@@ -155,7 +155,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
 
         c.pushClip(listX - 2f, listY, listW + 4f, listH);
         if (shown.isEmpty()) {
-            c.textCentered(Fonts.PVZ_UI,
+            c.textCentered(Fonts.TEXT_BOLD,
                     AccountManager.INSTANCE.accounts().isEmpty() ? "Нет аккаунтов" : "Ничего не найдено",
                     listX + listW * 0.5f, listY + Math.min(60f, listH * 0.45f), 9.6f, PvzTheme.MUTED_TEXT);
         } else {
@@ -182,7 +182,7 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
 
         // right side: original PvZ 1 zombie synced with the active account
         float zX = panelX + panelW + (screenW - (panelX + panelW)) * 0.46f;
-        float zY = screenH * 0.84f;
+        float zY = screenH * 0.50f + 122f * zScale;
         float zScale = Math.max(0.76f, Math.min(1.26f, screenH / 465f));
         if (screenW - (panelX + panelW) > 180f) {
             mascot.render(c, zX, zY, zScale, mx, my, dt);
@@ -194,8 +194,8 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         boolean hov = PvzTheme.inside(mx, my, x, y, w, h);
         Shape card = Shape.rect(x, y, w, h, 7f);
         c.gradientV(card,
-                active ? 0xFF314732 : (hov ? 0xFF2D3A2F : 0xFF232C24),
-                active ? 0xFF243625 : 0xFF1C231D);
+                active ? 0xD01A2C25 : (hov ? 0xC01A2420 : 0xA8141C19),
+                active ? 0xD0162520 : 0xA8111815);
         c.stroke(card, active ? 1.8f : 1.3f,
                 Colors.alpha(active ? PvzTheme.LIME_GLOW : (hov ? PvzTheme.GRASS_BRIGHT : PvzTheme.OUTLINE),
                         active ? 0.9f : (hov ? 0.55f : 0.8f)));
@@ -209,8 +209,8 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
         }
 
         float tx = fx + fs + 11f;
-        c.text(Fonts.PVZ_UI, name, tx, y + 15.5f, 11.2f, active ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
-        c.text(Fonts.PVZ_TEXT, sub, tx, y + 29.5f, 8.2f, active ? 0xFFC5F5B0 : PvzTheme.MUTED_TEXT);
+        c.text(Fonts.TEXT_BOLD, name, tx, y + 15.5f, 11.2f, active ? PvzTheme.LIME_GLOW : PvzTheme.BONE_TEXT);
+        c.text(Fonts.TEXT, sub, tx, y + 29.5f, 8.2f, active ? 0xFF9EDFCC : PvzTheme.MUTED_TEXT);
 
         float right = x + w - 8f;
         if (removable) {
