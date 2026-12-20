@@ -107,11 +107,13 @@ public final class PvzTheme {
     }
 
     private static void drawCloud(Canvas c, float cx, float cy, float s) {
-        int col = Colors.alpha(0xFFF6FBFF, 0.76f);
-        int soft = Colors.alpha(0xFFE6F3FC, 0.60f);
-        c.rect(cx - 46f * s, cy, 92f * s, 20f * s, 10f * s, soft);
-        c.rect(cx - 32f * s, cy - 11f * s, 44f * s, 22f * s, 11f * s, col);
-        c.rect(cx + 2f * s, cy - 7f * s, 36f * s, 18f * s, 9f * s, col);
+        // Pure opaque layered puffs avoid alpha overlap seams inside each cloud.
+        int rim = 0xFFDCEFF9;
+        int col = 0xFFF7FBFF;
+        c.rect(cx - 46f * s, cy + 2f * s, 92f * s, 20f * s, 10f * s, rim);
+        c.rect(cx - 45f * s, cy, 90f * s, 19f * s, 9.5f * s, col);
+        c.rect(cx - 32f * s, cy - 11f * s, 44f * s, 24f * s, 12f * s, col);
+        c.rect(cx + 2f * s, cy - 7f * s, 36f * s, 20f * s, 10f * s, col);
     }
 
     // ------------------------------------------------------------------ clean brand logo
@@ -329,8 +331,8 @@ public final class PvzTheme {
         c.rect(x + 4f, y + 6f, w, h, 10f, Colors.alpha(0xFF060E08, 0.52f));
         Shape outer = Shape.rect(x, y, w, h, 10f);
         c.gradientV(outer, PANEL_TOP, PANEL_BOT);
-        // subtle grassy trim along the very top of the panel
-        c.rect(x + 10f, y + 2f, w - 20f, 3f, 1.5f, GRASS_MID);
+        // subtle grassy trim seated cleanly inside the rounded top edge
+        c.rect(x + 14f, y + 2f, w - 28f, 2.5f, 1.25f, GRASS_MID);
         c.stroke(outer, 2.0f, PANEL_BORDER);
 
         float headH = (title != null && !title.isEmpty()) ? 40f : 12f;

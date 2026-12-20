@@ -84,8 +84,8 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float colCx = colX + btnW * 0.5f;
 
         float totalH = mainH + gap + (rowH + gap) * 3f + smallH;
-        float topBtnY = Math.max(h * 0.31f, h * 0.89f - totalH);
-        float logoY = Math.max(58f, topBtnY - 72f);
+        float topBtnY = Math.max(h * 0.34f, h * 0.89f - totalH);
+        float logoY = Math.max(46f, topBtnY - 94f);
         return new Layout(colX, colCx, logoY, topBtnY, btnW, mainH, rowH, gap, smallH);
     }
 
@@ -130,7 +130,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         }
 
         // Compact secondary row planted right beside each other in the lawn: Language | Quit
-        float halfGap = 12f;
+        float halfGap = 16f;
         float smallW = (L.btnW - halfGap) * 0.5f;
         boolean hLang = PvzTheme.inside(imx, imy, L.colX, y, smallW, L.smallH);
         hover[BTN_LANG].target(hLang ? 1f : 0f);
@@ -200,7 +200,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
             y += bh + L.gap;
         }
 
-        float halfGap = 12f;
+        float halfGap = 16f;
         float smallW = (L.btnW - halfGap) * 0.5f;
         if (PvzTheme.inside(mx, my, L.colX, y, smallW, L.smallH)) {
             press[BTN_LANG].snap(1f);

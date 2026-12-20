@@ -91,11 +91,11 @@ public final class PvzZombieRenderer {
         float drawX = footX - drawW * 0.5f;
         float drawY = footY + 6f * scale - hopH * scale + bobY * scale - drawH;
 
-        // Fast, clean ground contact shadow ellipse under both shoes (zero shader blur!)
+        // Fast, clean ground contact shadow ellipse centered under both shoes (zero shader blur!)
         float shScale = 1f - Math.min(0.30f, hopH / 45f);
-        float shW = 94f * scale * shScale;
+        float shW = 98f * scale * shScale;
         float shH = 14f * scale * shScale;
-        c.rect(footX - shW * 0.5f, footY - shH * 0.36f, shW, shH, shH * 0.5f,
+        c.rect(footX + 8f * scale - shW * 0.5f, footY - shH * 0.34f, shW, shH, shH * 0.5f,
                 Colors.alpha(0xFF102A0C, 0.42f * shScale));
 
         GpuTextureView sprite = PvzTextures.zombieIdle();
