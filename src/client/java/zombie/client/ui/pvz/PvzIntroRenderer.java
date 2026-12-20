@@ -188,7 +188,7 @@ public final class PvzIntroRenderer {
         float pullX = 0f;
         if (t >= T_HOLD_END) {
             float u = Math.min(1f, (t - T_HOLD_END) / (T_PULL_END - T_HOLD_END));
-            pullX = Easing.inCubic(u) * (w * 0.92f);
+            pullX = (u * u * u) * (w * 0.92f);
         }
 
         // 1. ASCII head emergence (0.0 -> 1.95s, crossfades smoothly into the real 3D spinning medallion)
@@ -239,9 +239,11 @@ public final class PvzIntroRenderer {
             GpuTextureView hand = grabbed ? PvzTextures.handGrab() : PvzTextures.handOpen();
             if (hand != null) {
                 float reachU = Math.min(1f, (t - T_SPIN_END) / Math.max(0.01f, T_GRAB_SNAP - T_SPIN_END));
-                float handH = Math.min(340f, h * 0.62f);
-                float handW = handH * PvzTextures.handAspect();
-                // align wrist/palm center squarely onto the 3D head center when grabbing
+                // Sized to our tightly-cropped 512x170 arm so the palm wraps around the 3D head
+                // while the tattered sleeve extends cleanly off the right edge of the viewport
+                float handW = Math.max(w * 0.72f, logoSize * 3.05f);
+                float handH = handW / PvzTextures.handAspect();
+                // align palm/fingers center (x ~= 0.24, y ~= 0.48) squarely onto the 3D head center
                 float targetLeftX = cx - handW * 0.24f;
                 float startLeftX = w + 40f;
                 float hx;
@@ -250,12 +252,8 @@ public final class PvzIntroRenderer {
                 } else {
                     hx = targetLeftX + pullX;
                 }
-                float hy = cy - handH * 0.45f;
-                // extend forearm cleanly off the right edge if on ultrawide monitors
+                float hy = cy - handH * 0.48f;
                 c.image(Shape.rect(hx, hy, handW, handH, 0f), hand, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
-                if (hx + handW < w + 4f) {
-                    c.rect(hx + handW - 4f, hy + handH * 0.36f, (w - (hx + handW)) + 10f, handH * 0.16f, 0f, 0xFF6B4323);
-                }
             }
         }
 

@@ -33,7 +33,7 @@ public final class PvzTextures {
 
     private static NativeImageBackedTexture handOpenTex;
     private static boolean handOpenFailed;
-    private static int handWidth = 512, handHeight = 511;
+    private static int handWidth = 512, handHeight = 170;
 
     private static NativeImageBackedTexture handGrabTex;
     private static boolean handGrabFailed;
@@ -113,6 +113,8 @@ public final class PvzTextures {
         if (handGrabFailed) return null;
         handGrabTex = load("/assets/zombie/textures/gui/pvz_hand_grab.png", "zombie pvz hand grab");
         if (handGrabTex == null) { handGrabFailed = true; return null; }
+        NativeImage img = handGrabTex.getImage();
+        if (img != null) { handWidth = img.getWidth(); handHeight = img.getHeight(); }
         return handGrabTex.getGlTextureView();
     }
 
