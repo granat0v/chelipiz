@@ -131,8 +131,7 @@ public final class HudStyle {
             return;
         }
         float bh = h * (0.45f + 0.55f * t);
-        Shape bar = Shape.rect(x - 1f, cy - bh * 0.5f, 2f, bh, 1f);
-        c.shadow(bar, 5f, Colors.alpha(color, 0.45f * t), false);
+        Shape bar = Shape.rect(x - 0.8f, cy - bh * 0.5f, 1.6f, bh, 0.8f);
         if (color == Theme.accent) {
             c.gradientV(bar, Colors.alpha(color, t), Colors.alpha(Theme.ACCENT_2, t));
         } else {
@@ -140,14 +139,12 @@ public final class HudStyle {
         }
     }
 
-    /** Soft accent dot with subtle glow (used on status rows and alerts). */
+    /** Clean quiet status dot. */
     public static void glowDot(Canvas c, float cx, float cy, float radius, int color, float t) {
         if (t <= 0.01f) {
             return;
         }
-        Shape dot = Shape.circle(cx, cy, radius);
-        c.shadow(dot, 4.5f, Colors.alpha(color, 0.5f * t), false);
-        c.fill(dot, Colors.alpha(color, t));
+        c.circle(cx, cy, radius, Colors.alpha(color, t));
     }
 
     /** Backward-compatible active row tick mapped to the signature glowing notch. */
@@ -183,12 +180,9 @@ public final class HudStyle {
         int fill = Colors.lerp(Theme.DARK ? 0x16FFFFFF : 0x14000000, Colors.withAlpha(Theme.accent, 0x3A), on);
         int border = Colors.lerp(Theme.DARK ? 0x26FFFFFF : 0x22000000, Colors.withAlpha(Theme.accent, 0x80), on);
         int text = Colors.lerp(Theme.TEXT_DIM, Theme.accent, on);
-        Shape s = Shape.rect(x, cy - h * 0.5f, w, h, h * 0.46f);
-        if (on > 0.25f) {
-            c.shadow(s, 4f, Colors.alpha(Theme.accent, 0.25f * on), false);
-        }
+        Shape s = Shape.rect(x, cy - h * 0.5f, w, h, h * 0.42f);
         c.fill(s, fill);
-        c.stroke(s, 0.75f, border);
+        c.stroke(s, 0.65f, border);
         c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, cy, size, text);
         return w;
     }
@@ -198,29 +192,20 @@ public final class HudStyle {
     }
 
     /**
-     * Smooth progress meter with subtle track, trailing ghost bar and glowing gradient fill.
-     * Grows from the right edge when {@code fromRight} is true.
+     * Clean matte progress meter with subtle track and optional trailing ghost bar.
      */
     public static void meter(Canvas c, float x, float y, float w, float h, float value, float trail, int color,
                              boolean fromRight) {
         float r = h * 0.5f;
-        c.rect(x, y, w, h, r, Theme.DARK ? 0x22FFFFFF : 0x1A000000);
+        c.rect(x, y, w, h, r, Theme.DARK ? 0x20FFFFFF : 0x16000000);
         if (trail > value + 0.002f) {
             float tw = Math.max(h, w * Math.min(1f, trail));
-            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.30f));
+            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.28f));
         }
         if (value > 0.002f) {
             float fw = Math.max(h, w * Math.min(1f, value));
             float fx = fromRight ? x + w - fw : x;
-            Shape fill = Shape.rect(fx, y, fw, h, r);
-            if (color == Theme.accent) {
-                int end = Colors.lerp(Theme.accent, Theme.ACCENT_2, 0.85f);
-                c.shadow(fill, 4.5f, Colors.alpha(Theme.accent, 0.32f), false);
-                c.gradientH(fill, fromRight ? end : color, fromRight ? color : end);
-            } else {
-                c.shadow(fill, 4f, Colors.alpha(color, 0.28f), false);
-                c.fill(fill, color);
-            }
+            c.fill(Shape.rect(fx, y, fw, h, r), color);
         }
     }
 

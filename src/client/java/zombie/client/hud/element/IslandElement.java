@@ -121,7 +121,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private String mediaTrack = "";
     private Lyrics mediaLyrics;
 
-    private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "FPS", "Часы"));
+    private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "Часы"));
     private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS));
     private final BoolSetting wordmark = add(new BoolSetting("Надпись Zombie", true));
     private final BoolSetting bosses = add(new BoolSetting("Боссбары в острове", true));
@@ -827,13 +827,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             }
             HudChrome.plate(c, hub, true);
             if (kind != Kind.IDLE && !HudChrome.accentNone()) {
-                float beamW = Math.min(pillW - 24f, Math.max(20f, pillW * 0.38f));
-                Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.4f, beamW, 1.4f, 0.7f);
-                if (HudChrome.accentGlow()) {
-                    c.shadow(beam, 9f, Colors.alpha(deckAccent, 0.55f), false);
-                }
-                c.gradientH(beam, Colors.alpha(deckAccent, 0.20f),
-                        Colors.alpha(Colors.lerp(deckAccent, Theme.ACCENT_2, 0.72f), 0.78f));
+                float beamW = Math.min(pillW - 24f, Math.max(20f, pillW * 0.34f));
+                Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.1f, beamW, 1.0f, 0.5f);
+                c.fadeLine(beam, Colors.alpha(deckAccent, 0.55f));
             }
         } else {
             if (atTop) {

@@ -50,7 +50,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             "FPS", "Пинг", "Скорость", "Координаты"));
     private final ModeSetting viewStyle = add(new ModeSetting("Компоновка", STYLE_BAR, STYLE_BAR, STYLE_CHIPS));
     private final ModeSetting separator = add(new ModeSetting("Разделители", SEP_LINE, SEP_LINE, SEP_DOT, SEP_SPACE));
-    private final BoolSetting brand = add(new BoolSetting("Знак клиента", true));
+    private final BoolSetting brand = add(new BoolSetting("Знак клиента", false));
     private final BoolSetting wordmark = add(new BoolSetting("Надпись Zombie", false));
     private final BoolSetting splitRows = add(new BoolSetting("Два яруса", false));
 

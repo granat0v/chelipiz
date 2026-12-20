@@ -44,20 +44,20 @@ public final class HudModule extends Module {
 
     public final ModeSetting shapeStyle = add(new ModeSetting("Форма блоков", SHAPE_SOFT,
             SHAPE_SOFT, SHAPE_PILL, SHAPE_SHARP, SHAPE_FLAT));
-    public final NumberSetting cornerRadius = add(new NumberSetting("Скругление", 6.5, 0, 14, 0.5, " px"));
-    public final NumberSetting bgOpacity = add(new NumberSetting("Плотность фона", 56, 0, 92, 2, "%"));
+    public final NumberSetting cornerRadius = add(new NumberSetting("Скругление", 7.0, 0, 14, 0.5, " px"));
+    public final NumberSetting bgOpacity = add(new NumberSetting("Плотность фона", 60, 0, 92, 2, "%"));
     public final BoolSetting glassBlur = add(new BoolSetting("Размытие стекла", true));
-    public final NumberSetting borderAlpha = add(new NumberSetting("Рамка", 9, 0, 32, 1, "%"));
+    public final NumberSetting borderAlpha = add(new NumberSetting("Рамка", 7, 0, 32, 1, "%"));
 
     public final BoolSetting shadows = add(new BoolSetting("Тени", true));
-    public final NumberSetting shadowStrength = add(new NumberSetting("Сила теней", 52, 10, 100, 2, "%"));
-    public final NumberSetting shadowBlur = add(new NumberSetting("Мягкость теней", 22, 8, 40, 1, " px"));
+    public final NumberSetting shadowStrength = add(new NumberSetting("Сила теней", 26, 6, 80, 2, "%"));
+    public final NumberSetting shadowBlur = add(new NumberSetting("Мягкость теней", 18, 6, 36, 1, " px"));
 
-    public final ModeSetting accentEdge = add(new ModeSetting("Акцентная грань", ACCENT_THIN,
-            ACCENT_THIN, ACCENT_GLOW, ACCENT_NONE));
+    public final ModeSetting accentEdge = add(new ModeSetting("Акцентная грань", ACCENT_NONE,
+            ACCENT_NONE, ACCENT_THIN, ACCENT_GLOW));
     public final BoolSetting tintGlow = add(new BoolSetting("Живая дымка", false));
 
-    public final ModeSetting sweep = add(new ModeSetting("Блик", "Мягкий", "Выкл", "Мягкий", "Яркий")
+    public final ModeSetting sweep = add(new ModeSetting("Блик", "Выкл", "Выкл", "Мягкий", "Яркий")
             .describe("Медленная полоса света проходит по блокам из угла в угол"));
     public final NumberSetting sweepEvery = add(
             new NumberSetting("Блик раз в", 12, 4, 30, 1).suffix(" с"));

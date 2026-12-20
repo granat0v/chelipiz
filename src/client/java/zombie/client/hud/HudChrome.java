@@ -59,15 +59,15 @@ public final class HudChrome {
         return Math.max(1f, Math.min(R_CELL + 2f, radius() * 0.72f));
     }
 
-    /** Smoked matte fill density (0..0.92). Default 0.56 matches Stealth Matte #30. */
+    /** Smoked matte fill density (0..0.92). Default 0.60 matches clean Stealth Matte. */
     public static float stealthAlpha() {
         HudModule m = cfg();
-        return m == null ? 0.56f : Math.max(0f, Math.min(0.94f, m.bgOpacity.getFloat() / 100f));
+        return m == null ? 0.60f : Math.max(0f, Math.min(0.94f, m.bgOpacity.getFloat() / 100f));
     }
 
     public static float borderOpacity() {
         HudModule m = cfg();
-        return m == null ? 0.09f : Math.max(0f, Math.min(0.45f, m.borderAlpha.getFloat() / 100f));
+        return m == null ? 0.07f : Math.max(0f, Math.min(0.45f, m.borderAlpha.getFloat() / 100f));
     }
 
     public static boolean blurEnabled() {
@@ -82,12 +82,12 @@ public final class HudChrome {
 
     public static float shadowAlpha() {
         HudModule m = cfg();
-        return m == null ? 0.52f : m.shadowStrength.getFloat() / 100f;
+        return m == null ? 0.26f : m.shadowStrength.getFloat() / 100f;
     }
 
     public static float shadowBlur() {
         HudModule m = cfg();
-        return m == null ? 22f : m.shadowBlur.getFloat();
+        return m == null ? 18f : m.shadowBlur.getFloat();
     }
 
     public static float waveEarRadius() {
@@ -112,7 +112,7 @@ public final class HudChrome {
 
     public static boolean accentThin() {
         HudModule m = cfg();
-        return m == null || m.accentEdge.is(HudModule.ACCENT_THIN);
+        return m != null && m.accentEdge.is(HudModule.ACCENT_THIN);
     }
 
     public static boolean accentGlow() {
@@ -122,7 +122,7 @@ public final class HudChrome {
 
     public static boolean accentNone() {
         HudModule m = cfg();
-        return m != null && m.accentEdge.is(HudModule.ACCENT_NONE);
+        return m == null || m.accentEdge.is(HudModule.ACCENT_NONE);
     }
 
     public static boolean hazeEnabled() {
@@ -223,10 +223,8 @@ public final class HudChrome {
         if (shadowsEnabled()) {
             float sa = shadowAlpha();
             float sb = shadowBlur();
-            // Wide soft ambient lift shadow + closer contact shadow for pleasant depth
-            c.shadow(shape, sb, Colors.alpha(0xFF000000, sa * (Theme.DARK ? 0.66f : 0.30f)), true);
-            c.shadow(shape, Math.max(5f, sb * 0.34f),
-                    Colors.alpha(0xFF000000, sa * (Theme.DARK ? 0.42f : 0.18f)), true);
+            // Single clean, airy elevation shadow — no muddy dark soot halo
+            c.shadow(shape, sb, Colors.alpha(0xFF000000, sa * (Theme.DARK ? 0.85f : 0.40f)), true);
         }
         float d = stealthAlpha();
         if (blurEnabled() && d > 0.02f) {
@@ -235,17 +233,16 @@ public final class HudChrome {
         if (d > 0.01f) {
             int base = Theme.DARK ? Colors.alpha(0xFF0A0C10, d) : Colors.alpha(0xFFF3F5F8, Math.min(0.92f, d + 0.16f));
             c.fill(shape, base);
-            // Very delicate top specular kiss so matte surfaces feel crafted, not flat
-            c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.07f * d) : 0x38FFFFFF, 0x00000000);
+            c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.035f * d) : 0x26FFFFFF, 0x00000000);
         }
         if (hazeEnabled()) {
-            c.gradientH(shape, Colors.alpha(Theme.accent, 0.07f), Colors.alpha(Theme.ACCENT_2, 0.07f));
+            c.gradientH(shape, Colors.alpha(Theme.accent, 0.05f), Colors.alpha(Theme.ACCENT_2, 0.05f));
         }
         HudStyle.lightSweep(c, shape);
         if (edge) {
             float ba = borderOpacity();
             if (ba > 0.005f) {
-                c.stroke(shape, 0.7f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));
+                c.stroke(shape, 0.6f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));
             }
         }
     }
@@ -264,20 +261,14 @@ public final class HudChrome {
         }
     }
 
-    /** Delicate glowing vertical accent spine bar (respects global accent edge setting). */
+    /** Delicate vertical accent spine bar (respects global accent edge setting). */
     public static void spine(Canvas c, float cx, float cy, float h, float thick, int c1, int c2) {
         if (accentNone() || h <= 1f) {
             return;
         }
-        float w = Math.min(thick, accentGlow() ? 2.0f : 1.5f);
+        float w = Math.min(thick, 1.5f);
         float r = w * 0.5f;
         Shape bar = Shape.rect(cx - r, cy - h * 0.5f, w, h, r);
-        if (accentGlow()) {
-            c.shadow(bar, 10f, Colors.alpha(c1, 0.52f), false);
-            c.shadow(bar, 4f, Colors.alpha(c2, 0.34f), false);
-        } else if (shadowsEnabled()) {
-            c.shadow(bar, 6f, Colors.alpha(c1, 0.30f), false);
-        }
         c.gradientV(bar, c1, c2);
     }
 
@@ -314,43 +305,38 @@ public final class HudChrome {
                 Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, 0.15f * alpha));
     }
 
-    /** Clean quiet status orb with gentle halo when lit. */
+    /** Clean quiet status dot — zero neon halo. */
     public static void orb(Canvas c, float cx, float cy, float d, int color, float on) {
         float r = d * 0.5f;
         if (on > 0.05f) {
-            c.shadow(Shape.circle(cx, cy, r), 7f, Colors.alpha(color, 0.55f * on), false);
             c.circle(cx, cy, r, Colors.alpha(color, on));
         } else {
-            c.circle(cx, cy, r, Theme.DARK ? 0x28FFFFFF : 0x20000000);
+            c.circle(cx, cy, r, Theme.DARK ? 0x26FFFFFF : 0x1E000000);
         }
     }
 
     // ------------------------------------------------------------------ quiet header row
 
-    /** Quiet macOS/Linear header inside a card: crisp icon, semibold title, soft meta counter. */
+    /** Quiet macOS/Linear header inside a card: crisp title + subtle right meta counter. */
     public static void titleRow(Canvas c, float x, float y, float w, float h, int icon, String title, String meta,
                                 boolean mirror) {
         float cy = y + h * 0.5f;
         if (mirror) {
-            float ix = x + w - 10.5f;
-            c.icon(icon, ix, cy, 8.2f, Theme.accent);
-            c.textRight(Fonts.TEXT_BOLD, title, ix - 7f, cy + 0.1f, 7.8f, Theme.TEXT);
+            c.textRight(Fonts.TEXT_BOLD, title, x + w - 8f, cy + 0.1f, 7.2f, Colors.alpha(Theme.TEXT, 0.88f));
             if (meta != null && !meta.isEmpty()) {
-                c.text(Fonts.TEXT_BOLD, meta, x + 8f, cy + 0.1f, 7.0f, Theme.TEXT_DIM);
+                c.text(Fonts.TEXT, meta, x + 8f, cy + 0.1f, 6.8f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
             }
         } else {
-            float ix = x + 10.5f;
-            c.icon(icon, ix, cy, 8.2f, Theme.accent);
-            c.text(Fonts.TEXT_BOLD, title, ix + 7f, cy + 0.1f, 7.8f, Theme.TEXT);
+            c.text(Fonts.TEXT_BOLD, title, x + 8f, cy + 0.1f, 7.2f, Colors.alpha(Theme.TEXT, 0.88f));
             if (meta != null && !meta.isEmpty()) {
-                c.textRight(Fonts.TEXT_BOLD, meta, x + w - 8f, cy + 0.1f, 7.0f, Theme.TEXT_DIM);
+                c.textRight(Fonts.TEXT, meta, x + w - 8f, cy + 0.1f, 6.8f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
             }
         }
     }
 
     public static float tabWidth(String title, String meta) {
-        float mw = meta == null || meta.isEmpty() ? 0f : Fonts.TEXT_BOLD.width(meta, 7.0f) + 12f;
-        return 10.5f + 7f + Fonts.TEXT_BOLD.width(title, 7.8f) + mw + 10f;
+        float mw = meta == null || meta.isEmpty() ? 0f : Fonts.TEXT.width(meta, 6.8f) + 12f;
+        return 8f + Fonts.TEXT_BOLD.width(title, 7.2f) + mw + 8f;
     }
 
     public static void tab(Canvas c, float x, float y, float w, float h, int icon, String title, String meta,
@@ -379,51 +365,43 @@ public final class HudChrome {
 
     // ------------------------------------------------------------------ meters & keycaps
 
-    /** Slim refined progress meter with soft glow underneath and optional trailing ghost bar. */
+    /** Razor-clean matte progress meter — zero glow clutter, crisp trailing ghost bar. */
     public static void bar(Canvas c, float x, float y, float w, float h, float value, float trail, int color,
                            boolean fromRight) {
         float r = h * 0.5f;
-        c.rect(x, y, w, h, r, Theme.DARK ? 0x22FFFFFF : 0x18000000);
+        c.rect(x, y, w, h, r, Theme.DARK ? 0x1EFFFFFF : 0x16000000);
         float v = Math.max(0f, Math.min(1f, value));
         float tr = Math.max(v, Math.min(1f, trail));
         if (tr > v + 0.002f) {
             float tw = Math.max(h, w * tr);
-            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.32f));
+            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.28f));
         }
         if (v > 0.002f) {
             float fw = Math.max(h, w * v);
             float fx = fromRight ? x + w - fw : x;
             Shape fill = Shape.rect(fx, y, fw, h, r);
-            if (color == Theme.accent) {
-                int end = Colors.lerp(Theme.accent, Theme.ACCENT_2, 0.85f);
-                c.shadow(fill, 7.5f, Colors.alpha(Theme.accent, 0.38f), false);
-                c.gradientH(fill, fromRight ? end : color, fromRight ? color : end);
-            } else {
-                c.shadow(fill, 6.5f, Colors.alpha(color, 0.34f), false);
-                c.fill(fill, color);
-            }
+            c.fill(fill, color);
         }
     }
 
     public static float keycapWidth(String key) {
-        return Math.max(15f, Fonts.TEXT_BOLD.width(key, 6.6f) + 8.5f);
+        return Math.max(14f, Fonts.TEXT_BOLD.width(key, 6.4f) + 7.5f);
     }
 
-    /** Subtle macOS/Linear keycap badge: quiet smoked well, crisp bottom bevel, soft glow when active. */
+    /** Crisp minimal macOS/Linear keycap — zero glow smudge. */
     public static float keycap(Canvas c, String key, float x, float cy, float on) {
         float w = keycapWidth(key);
-        float h = 12f;
-        float r = 3.2f;
+        float h = 11.5f;
+        float r = 3.0f;
         Shape cap = Shape.rect(x, cy - h * 0.5f, w, h, r);
-        int fill = Colors.lerp(Theme.DARK ? 0x18FFFFFF : 0x12000000, Colors.withAlpha(Theme.accent, 0x30), on);
-        int border = Colors.lerp(Theme.DARK ? 0x22FFFFFF : 0x1E000000, Colors.withAlpha(Theme.accent, 0x90), on);
-        int text = Colors.lerp(Theme.TEXT_DIM, 0xFFFFFFFF, on);
-        if (on > 0.15f && shadowsEnabled()) {
-            c.shadow(cap, 7f, Colors.alpha(Theme.accent, 0.34f * on), false);
-        }
+        int fill = Colors.lerp(Theme.DARK ? 0x14FFFFFF : 0x10000000,
+                Theme.DARK ? 0x2EFFFFFF : Colors.alpha(Theme.accent, 0.20f), on);
+        int border = Colors.lerp(Theme.DARK ? 0x1CFFFFFF : 0x18000000,
+                Theme.DARK ? 0x42FFFFFF : Colors.alpha(Theme.accent, 0.45f), on);
+        int text = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, on);
         c.fill(cap, fill);
-        c.stroke(cap, 0.65f, border);
-        c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, cy + 0.05f, 6.6f, text);
+        c.stroke(cap, 0.6f, border);
+        c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, cy + 0.05f, 6.4f, text);
         return w;
     }
 

@@ -259,25 +259,19 @@ public final class HotbarElement extends HudElement {
         Shape box = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, Math.max(4f, HudChrome.cellRadius()));
         switch (selection.get()) {
             case "Рамка" -> {
-                c.fill(box, Colors.alpha(Theme.accent, 0.12f));
-                c.stroke(box, 0.9f, Colors.alpha(Theme.accent, 0.78f));
+                c.fill(box, Theme.DARK ? 0x12FFFFFF : 0x0C000000);
+                c.stroke(box, 0.75f, Theme.DARK ? 0x48FFFFFF : Colors.alpha(Theme.accent, 0.55f));
             }
             case "Полоска" -> {
-                c.fill(box, Theme.DARK ? 0x18FFFFFF : 0x12000000);
-                Shape bar = Shape.rect(sx + 5f, sy + SLOT - 2.0f, SLOT - 10f, 1.8f, 0.9f);
-                if (HudChrome.shadowsEnabled()) {
-                    c.shadow(bar, 6f, Colors.alpha(Theme.accent, 0.55f), false);
-                }
-                c.fill(bar, Theme.accent);
+                c.fill(box, Theme.DARK ? 0x12FFFFFF : 0x0C000000);
+                c.rect(sx + 6f, sy + SLOT - 1.8f, SLOT - 12f, 1.5f, 0.75f,
+                        Theme.DARK ? 0xD8FFFFFF : Theme.accent);
             }
             default -> {
-                c.fill(box, Theme.DARK ? 0x1CFFFFFF : 0x14000000);
-                c.stroke(box, 0.75f, Colors.alpha(Theme.accent, 0.52f));
-                Shape bar = Shape.rect(sx + 6f, sy + SLOT - 2.0f, SLOT - 12f, 1.7f, 0.85f);
-                if (HudChrome.shadowsEnabled()) {
-                    c.shadow(bar, 5.5f, Colors.alpha(Theme.accent, 0.55f), false);
-                }
-                c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
+                c.fill(box, Theme.DARK ? 0x16FFFFFF : 0x10000000);
+                c.stroke(box, 0.6f, Theme.DARK ? 0x26FFFFFF : 0x1A000000);
+                c.rect(sx + 7f, sy + SLOT - 1.8f, SLOT - 14f, 1.4f, 0.7f,
+                        Theme.DARK ? 0xC8FFFFFF : Theme.accent);
             }
         }
     }

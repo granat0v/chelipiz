@@ -46,7 +46,7 @@ public final class MediaPlayerElement extends HudElement {
     private static final String BY_WORD = "По словам";
 
     private static final float PAD = 5.5f;
-    private static final float W = 152f;
+    private static final float W = 154f;
     private static final float ART = 23f;
     private static final float TITLE = 8.1f;
     private static final float ARTIST = 6.9f;
@@ -58,7 +58,7 @@ public final class MediaPlayerElement extends HudElement {
     private final BoolSetting lyricsOn = add(new BoolSetting("Текст песни", true));
     private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 1, 1, 3, 1))
             .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
-    private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 8.2, 7, 12, 0.5))
+    private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 7.2, 6.5, 11, 0.5))
             .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
     private final ModeSetting highlight = add(new ModeSetting("Подсветка", BY_WORD, BY_WORD, "По строкам"))
             .visibleWhen(lyricsOn::enabled);
@@ -133,11 +133,11 @@ public final class MediaPlayerElement extends HudElement {
     }
 
     private static final Lyrics SAMPLE_LYRICS = LrcParser.parseLrc(String.join("\n",
-            "[00:00.60]Здесь появится текст песни",
-            "[00:04.20]слово за словом, в такт музыке",
+            "[00:00.60]Текст песни в такт музыке",
+            "[00:04.20]Слово за словом, без шума",
             "[00:08.40]",
-            "[00:11.00]обложка и перемотка",
-            "[00:14.60]работают из открытого чата"), 19000L, "sample");
+            "[00:11.00]Управление из открытого чата",
+            "[00:14.60]Слова подсвечиваются по такту"), 19000L, "sample");
 
     public MediaPlayerElement() {
         super("media", "Media", Icons.MUSIC, 0f, 0.3f);
@@ -306,7 +306,7 @@ public final class MediaPlayerElement extends HudElement {
         }
         float ch = y + PAD - 0.5f;
         paneW = W - PAD * 2f;
-        lyricsTop = y + (bar ? 10.5f : 8f);
+        lyricsTop = y + (bar ? 10f : 7.5f);
         float lyricTarget = lyricsTarget();
         lyricsH.update(frame.dt, lyricTarget);
         if (cardH.get() < 0f) {
@@ -315,7 +315,7 @@ public final class MediaPlayerElement extends HudElement {
         float base = cardH.update(frame.dt, ch);
         width = W;
         float lh = lyricsH.get();
-        height = lh > 0.5f ? Math.max(base, lyricsTop + lh + PAD - 1f) : base;
+        height = lh > 0.5f ? Math.max(base, lyricsTop + lh + PAD + 0.5f) : base;
         updateLyrics(frame.dt);
     }
 
@@ -566,9 +566,8 @@ public final class MediaPlayerElement extends HudElement {
         boolean has = hasArt();
         int accent = MediaDraw.coverAccent(has);
         float lh = lyricsH.get();
-        // Compact quiet Stealth Matte card + subtle separate lyric strip underneath
-        float bodyH = lh > 1f && lyrics != null ? Math.max(35f, lyricsTop - 3.5f) : height;
-        HudChrome.frame(c, x, y, width, bodyH, 0, false);
+        // Single unified Apple Music / Linear style card with a subtle hairline before lyrics
+        HudChrome.frame(c, x, y, width, height, 0, false);
         drawArt(c, x, y, has, overArt(lx, ly));
         drawTitles(c, x, y);
         drawRight(c, x, y, accent);
@@ -576,8 +575,8 @@ public final class MediaPlayerElement extends HudElement {
             drawBar(c, x, y, accent);
         }
         if (lh > 1f && lyrics != null) {
-            HudChrome.frame(c, x + 3f, y + lyricsTop - 1f, width - 6f, lh + 2.5f, 0, false);
-            c.pushClip(x + PAD, y + lyricsTop - 1f, paneW, lh + 2f);
+            HudChrome.softLine(c, x + PAD, y + lyricsTop - 3.5f, width - PAD * 2f, 0.7f);
+            c.pushClip(x + PAD - 1f, y + lyricsTop - 1f, paneW + 2f, lh + 2f);
             drawLyrics(c, x + PAD, y + lyricsTop, lh);
             c.popClip();
         }
@@ -716,14 +715,12 @@ public final class MediaPlayerElement extends HudElement {
         float h = BAR + hv * 1.4f;
         float bx = x + barX;
         float by = y + barY + BAR * 0.5f - h * 0.5f;
-        c.rect(bx, by, barW, h, h * 0.5f, Colors.alpha(Theme.TEXT, 0.16f));
+        c.rect(bx, by, barW, h, h * 0.5f, Theme.DARK ? 0x22FFFFFF : 0x18000000);
         if (frac > 0f) {
             Shape prog = Shape.rect(bx, by, Math.max(h, barW * frac), h, h * 0.5f);
-            c.shadow(prog, 7f, Colors.alpha(accent, 0.52f), false);
-            c.gradientH(prog, accent, Colors.lerp(accent, Theme.ACCENT_2, 0.8f));
+            c.fill(prog, Theme.DARK ? 0xDCE6F2FF : accent);
         }
-        float knobR = 2.2f + 1.3f * hv;
-        c.shadow(Shape.circle(bx + barW * frac, by + h * 0.5f, knobR), 6f, Colors.alpha(accent, 0.55f), false);
+        float knobR = 1.9f + 1.1f * hv;
         c.circle(bx + barW * frac, by + h * 0.5f, knobR, 0xFFFFFFFF);
         if (times.enabled()) {
             float cy = y + barY + BAR * 0.5f;

@@ -23,10 +23,10 @@ import java.util.List;
  * lift shadows, crisp tinted icon badge, clean two-line typography, and a hairline lifetime bar.
  */
 public final class NotificationsElement extends HudElement {
-    private static final float CARD_H = 32f;
-    private static final float GAP = 5.5f;
-    private static final float PAD_X = 9f;
-    private static final float MIN_W = 152f;
+    private static final float CARD_H = 30f;
+    private static final float GAP = 5.0f;
+    private static final float PAD_X = 8.5f;
+    private static final float MIN_W = 142f;
     private static final float MAX_W = 248f;
 
     public enum Tone { INFO, GOOD, BAD }

@@ -52,20 +52,20 @@ public final class ModuleListElement extends HudElement {
     private final Anim boxW = new Anim(88f, 14f);
     private float phase;
 
-    private final BoolSetting plates = add(new BoolSetting("Подложка", true));
-    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность подложки", 60, 10, 90, 2, "%"));
+    private final BoolSetting plates = add(new BoolSetting("Подложка", false));
+    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность подложки", 52, 10, 90, 2, "%"));
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
     private final BoolSetting textGradient = add(new BoolSetting("Градиент текста", true));
-    private final BoolSetting glow = add(new BoolSetting("Глоу под градиент", true));
-    private final NumberSetting glowStrength = add(new NumberSetting("Сила глоу", 0.9, 0.2, 1.8, 0.1));
-    private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.8, 0.1, 3.0, 0.1));
-    private final BoolSetting bar = add(new BoolSetting("Акцентная грань", true));
-    private final NumberSetting barWidth = add(new NumberSetting("Толщина грани", 1.6, 1.0, 3.0, 0.2, " px"));
+    private final BoolSetting glow = add(new BoolSetting("Тонкое свечение текста", false));
+    private final NumberSetting glowStrength = add(new NumberSetting("Сила свечения", 0.45, 0.15, 1.2, 0.05));
+    private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.65, 0.1, 3.0, 0.1));
+    private final BoolSetting bar = add(new BoolSetting("Акцентная грань", false));
+    private final NumberSetting barWidth = add(new NumberSetting("Толщина грани", 1.4, 1.0, 3.0, 0.2, " px"));
     private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
-    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 13.5, 11.5, 18.0, 0.5, " px"));
-    private final NumberSetting rowGap = add(new NumberSetting("Отступ строк", 1.0, 0.0, 4.0, 0.5, " px"));
+    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 11.8, 10.0, 17.0, 0.2, " px"));
+    private final NumberSetting rowGap = add(new NumberSetting("Отступ строк", 0.5, 0.0, 4.0, 0.5, " px"));
     private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
 
     private static List<String> categories() {
@@ -187,8 +187,8 @@ public final class ModuleListElement extends HudElement {
         float span = Math.max(WAVE_SPAN, height * 1.4f);
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
-        int cTextStart = Theme.DARK ? Colors.lerp(cStart, 0xFFFFFFFF, 0.34f) : cStart;
-        int cTextEnd = Theme.DARK ? Colors.lerp(cEnd, 0xFFFFFFFF, 0.28f) : cEnd;
+        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.30f) : cStart;
+        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.65f) : cEnd;
         float rad = Math.min(HudChrome.radius() * 0.78f, rh * 0.46f);
 
         for (int i = 0; i < order.size(); i++) {
@@ -215,12 +215,10 @@ public final class ModuleListElement extends HudElement {
 
             c.pushAlpha(Easing.clamp01((p - 0.08f) / 0.92f));
 
-            // 1) Analytic dual-layer Gaussian neon bloom UNDER the gradient text (zero glyph artifacts!)
+            // Optional restrained glow (off by default for clean Stealth Matte typography)
             if (showGlow) {
-                Shape outerBloom = Shape.rect(tx - 1.5f, cy - 4.0f, nameW + 3f, 8.0f, 4.0f);
-                c.shadow(outerBloom, 14f, Colors.alpha(waveCol, Math.min(0.85f, 0.46f * gStr)), false);
-                c.shadow(Shape.rect(tx, cy - 2.6f, nameW, 5.2f, 2.6f), 5.5f,
-                        Colors.alpha(waveCol, Math.min(0.75f, 0.34f * gStr)), false);
+                Shape outerBloom = Shape.rect(tx - 1f, cy - 3.4f, nameW + 2f, 6.8f, 3.4f);
+                c.shadow(outerBloom, 10f, Colors.alpha(waveCol, Math.min(0.45f, 0.30f * gStr)), false);
             }
 
             // 2) Stealth Matte ribbon — sleek cascading outer corners, flat edge hugging screen border!
@@ -249,19 +247,16 @@ public final class ModuleListElement extends HudElement {
                 }
             }
 
-            // 3) Slim quiet edge accent spine
+            // Slim quiet edge accent spine (off by default)
             if (showBar) {
                 float bx = right ? rx + w - bw - 1.0f : rx + 1.0f;
-                Shape spine = Shape.rect(bx, ry + 2.8f, bw, rh - 5.6f, bw * 0.5f);
-                if (showGlow) {
-                    c.shadow(spine, 7.5f, Colors.alpha(waveCol, Math.min(0.90f, 0.58f * gStr)), false);
-                }
+                Shape spine = Shape.rect(bx, ry + 2.6f, bw, rh - 5.2f, bw * 0.5f);
                 c.gradientV(spine, waveCol, waveCol2);
             }
 
-            // 4) Crisp drop shadow + lifted readable flowing gradient module title (ZERO artifacts!)
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.45f, cy + 0.6f, SIZE,
-                    Colors.alpha(0xFF000000, Theme.DARK ? 0.72f : 0.22f));
+            // Crisp micro contact shadow so letters stay razor sharp over bright sky
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.5f, cy + 0.55f, SIZE,
+                    Colors.alpha(0xFF000000, Theme.DARK ? 0.58f : 0.20f));
             if (useGrad) {
                 c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cTextEnd, phase);
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
@@ -270,10 +265,12 @@ public final class ModuleListElement extends HudElement {
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, Theme.TEXT);
             }
 
-            // 5) Whisper-clean quiet suffix right beside the name
+            // Whisper-clean quiet suffix right beside the name
             if (!entry.suffix.isEmpty()) {
+                c.text(Fonts.TEXT, entry.suffix, sx + 0.45f, cy + 0.55f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? 0.42f : 0.14f));
                 c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.1f, SUFFIX_SIZE,
-                        Colors.alpha(Theme.TEXT_DIM, 0.85f));
+                        Colors.alpha(Theme.DARK ? 0xFFE2E8F0 : Theme.TEXT_DIM, 0.68f));
             }
 
             c.popAlpha();
