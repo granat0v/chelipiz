@@ -97,7 +97,7 @@ public final class ModuleListElement extends HudElement {
             entry.wanted = on;
         }
         for (String sample : SAMPLE) {
-            Entry entry = entries.computeIfAbsent(sample, Entry::new);
+            Entry entry = entries.computeIfAbsent(sample, k -> new Entry(sample));
             entry.name = lower.enabled() ? sample.toLowerCase(Locale.ROOT) : sample;
             entry.suffix = "";
             entry.wanted = frame.editing && !any;

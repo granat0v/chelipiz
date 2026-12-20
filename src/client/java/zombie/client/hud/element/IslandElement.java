@@ -2,6 +2,7 @@ package zombie.client.hud.element;
 
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
+import zombie.client.hud.HudStyle;
 import zombie.client.hud.HudManager;
 import zombie.client.hud.Readouts;
 import zombie.client.media.MediaSession;
