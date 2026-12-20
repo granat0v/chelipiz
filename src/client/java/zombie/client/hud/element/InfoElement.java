@@ -11,6 +11,7 @@ import zombie.client.module.setting.MultiSetting;
 import zombie.client.render.Canvas;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
+import zombie.client.ui.Colors;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import net.minecraft.client.MinecraftClient;
@@ -24,7 +25,7 @@ import java.util.List;
  */
 public final class InfoElement extends HudElement implements HudManager.Ticking {
     private static final float CELL_PAD_X = 8f;
-    private static final float ROW_H = 26f;
+    private static final float ROW_H = 29f;
     private static final float HEAD_H = 16f;
     private static final float COL_ROW_H = 17f;
     private static final float VAL_SIZE = 9.4f;
@@ -169,13 +170,18 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         for (int i = 0; i < list.size(); i++) {
             Readouts.Item item = list.get(i);
             float cw = cellWidth(item) + extra;
+            // dark scrim strip across the top of each frame over bright sky backdrops
+            c.rect(cx + 0.5f, y + 0.5f, cw - 1f, 11.5f, 0f, Theme.DARK ? 0x3A000000 : 0x10000000);
+            c.rect(cx + 0.5f, y + 12f, cw - 1f, h - 12.5f, 0f, Theme.DARK ? 0x20000000 : 0x06000000);
             if (i > 0) {
-                HudChrome.gridV(c, cx, y + 4f, h - 8f);
+                HudChrome.gridV(c, cx, y + 1f, h - 2f);
             }
-            float pad = x == cx ? CELL_PAD_X : CELL_PAD_X;
-            int lblCol = i == 0 ? Theme.accent : Theme.TEXT_FAINT;
-            HudChrome.micro(c, shortLabel(item), cx + pad, y + 7f, lblCol);
-            readouts.drawValues(c, item, cx + pad, y + h - 8.5f, dt);
+            if (i == 0) {
+                HudChrome.gridH(c, x + 0.5f, y + 11.5f, totalW - 1f, Theme.DARK ? 0x26FFFFFF : 0x18000000);
+            }
+            int lblCol = i == 0 ? Theme.accent : Colors.alpha(Theme.TEXT, 0.88f);
+            HudChrome.micro(c, shortLabel(item), cx + CELL_PAD_X, y + 6.5f, lblCol);
+            readouts.drawValues(c, item, cx + CELL_PAD_X, y + h - 8.2f, dt);
             cx += cw;
         }
     }

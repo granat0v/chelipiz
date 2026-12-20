@@ -204,8 +204,8 @@ public final class HotbarElement extends HudElement {
         for (int i = 0; i < 9; i++) {
             float sx = slotX(x, i);
             if (numbers.enabled()) {
-                int color = i == selected ? Theme.accent : Colors.alpha(Theme.TEXT, 0.56f);
-                c.text(Fonts.TEXT_BOLD, "0" + (i + 1), sx + 1.8f, y + pd + 3.8f, 5.2f, color);
+                int color = i == selected ? Theme.accent : Colors.alpha(Theme.TEXT, 0.62f);
+                c.text(Fonts.TEXT_BOLD, "0" + (i + 1), sx + 3.4f, y + pd + 5.2f, 5.2f, color);
             }
             ItemStack stack = player.getInventory().getStack(i);
             if (!stack.isEmpty()) {
@@ -263,7 +263,7 @@ public final class HotbarElement extends HudElement {
                 c.shadow(Shape.rect(sx, sy, SLOT, SLOT, 0f), 6f, Colors.alpha(Theme.accent, 0.24f), false);
                 c.gradientV(Shape.rect(sx, sy, SLOT, SLOT, HudChrome.R_CELL),
                         Colors.alpha(Theme.accent, 0.10f), Colors.alpha(Theme.accent, 0.26f));
-                HudChrome.brackets(c, sx, sy, SLOT, SLOT, 5.5f, 1.25f, Theme.accent);
+                HudChrome.brackets(c, sx - 0.5f, sy - 0.5f, SLOT + 1f, SLOT + 1f, 5f, 1.15f, Theme.accent);
                 Shape bar = Shape.rect(sx + 1f, sy + SLOT - 1.8f, SLOT - 2f, 1.8f, 0f);
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }

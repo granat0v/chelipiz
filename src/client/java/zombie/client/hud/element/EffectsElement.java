@@ -41,7 +41,7 @@ public final class EffectsElement extends HudElement {
     private static final float NAME = 8.8f;
     private static final float TIME = 8.8f;
     private static final String[] ROMAN = {"", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
-    private static final int CRIMSON = 0xFFE5486A;
+    private static final int CRIMSON = 0xFFFF6B7A;
 
     private final ModeSetting order = add(new ModeSetting("Порядок", "Как в игре", "Как в игре", "По времени", "По имени"));
     private final BoolSetting levels = add(new BoolSetting("Уровень эффекта", true));
@@ -214,7 +214,7 @@ public final class EffectsElement extends HudElement {
                 c.sprite(sprite, ix, cy - ICON * 0.5f, ICON, ICON, Canvas.multiplyAlpha(0xFFFFFFFF, alpha));
             }
             int nameColor = bad ? CRIMSON : Theme.TEXT;
-            int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.9f) : Theme.TEXT_DIM;
+            int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.96f) : Colors.alpha(Theme.TEXT, 0.85f);
             Odometer timer = timers.computeIfAbsent(row.key, k -> new Odometer());
             if (right) {
                 float nr = ix - 7f;

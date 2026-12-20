@@ -160,9 +160,9 @@ public final class ArmorElement extends HudElement {
 
     private float rowH() {
         if (textShown()) {
-            return 34f;
+            return 37f;
         }
-        return durability.is("Полоской") ? 28f : 23f;
+        return durability.is("Полоской") ? 30f : 25f;
     }
 
     @Override
@@ -253,8 +253,8 @@ public final class ArmorElement extends HudElement {
                     HudChrome.gridV(c, cx, y + 3f, height - 6f);
                 }
                 int col = color(p);
-                // subtle slot index tag in the top-left corner
-                c.text(Fonts.TEXT_BOLD, slotTag(p.slot), cx + 2.5f, y + 4.5f, 5.2f, Theme.TEXT_FAINT);
+                // subtle slot index tag clear of corner brackets
+                c.text(Fonts.TEXT_BOLD, slotTag(p.slot), cx + 3.8f, y + 7.2f, 5.2f, Colors.alpha(Theme.TEXT, 0.56f));
                 if (p.stack.isEmpty()) {
                     c.rect(cx + (cw - 8f) * 0.5f, y + 7.5f, 8f, 8f, 1f, Colors.alpha(Theme.TEXT, 0.14f));
                 }
@@ -290,7 +290,7 @@ public final class ArmorElement extends HudElement {
             return;
         }
         float cw = cellW();
-        float itemCy = textShown() ? 12.5f : durability.is("Полоской") ? 11.5f : height * 0.5f;
+        float itemCy = textShown() ? 14.5f : durability.is("Полоской") ? 13f : height * 0.5f;
         for (int i = 0; i < pieces.size(); i++) {
             Piece p = pieces.get(i);
             float cx = i * cw;
