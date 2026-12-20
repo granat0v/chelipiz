@@ -296,8 +296,10 @@ public final class TargetHudElement extends HudElement {
             textLeft = px + ps + 7f;
         }
 
-        float right = x + width - 7.5f;
-        float topRowCy = y + 12.6f;
+        boolean hasSub = (bottom.is(DISTANCE) && frame.player != null)
+                || (bottom.is(EQUIPMENT) && !gear.isEmpty());
+        float right = x + width - 9.0f;
+        float topRowCy = y + (hasSub ? 12.2f : 14.8f);
 
         // Clean right-aligned numeric HP (zero extra heart clutter when compact)
         String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
@@ -318,10 +320,10 @@ public final class TargetHudElement extends HudElement {
         String shownName = Fonts.TEXT_BOLD.trim(name, 8.2f, maxNameW);
         c.text(Fonts.TEXT_BOLD, shownName, textLeft, topRowCy + 0.1f, 8.2f, Theme.TEXT);
 
-        // Crisp matte HP bar with trailing ghost — zero glow smudge
+        // Crisp matte HP bar with trailing ghost — centered nicely when no gear row is shown
         float barX = textLeft;
         float barW = right - barX;
-        float barY = y + height - 9.0f;
+        float barY = y + height - (hasSub ? 8.6f : 11.2f);
         HudChrome.bar(c, barX, barY, barW, 2.8f, ratio, trail.get(), color, false);
 
         // Subtle secondary distance/advantage indicator right above the bar

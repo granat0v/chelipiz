@@ -179,7 +179,7 @@ public final class EffectsElement extends HudElement {
         if (medals()) {
             int n = Math.max(1, rows.size());
             tw = n * MEDAL_SZ + (n - 1) * MEDAL_GAP;
-            th = MEDAL_SZ + 10.5f;
+            th = MEDAL_SZ + 12.0f;
         } else {
             float maxW = 0f;
             for (Row row : rows) {
@@ -236,10 +236,9 @@ public final class EffectsElement extends HudElement {
                     c.fill(badge, Colors.alpha(Theme.DARK ? 0xFF0E1218 : 0xFFFFFFFF, 0.88f));
                     c.textCentered(Fonts.TEXT_BOLD, row.level, badge.x() + lw * 0.5f, badge.y() + 4.1f, 5.4f, accentCol);
                 }
-                float py = y + MEDAL_SZ + 1.5f;
-                c.textCentered(Fonts.TEXT_BOLD, row.time, cx + 0.4f, py + 4.4f, 6.2f, 0x55000000);
-                c.textCentered(Fonts.TEXT_BOLD, row.time, cx, py + 4.0f, 6.2f,
-                        ending ? Theme.WARN : bad ? CRIMSON : Colors.alpha(Theme.TEXT, 0.90f));
+                float py = y + MEDAL_SZ + 5.8f;
+                HudChrome.badgeText(c, row.time, cx, py, 6.1f,
+                        ending ? Theme.WARN : bad ? CRIMSON : Colors.alpha(Theme.TEXT, 0.92f));
             }
             return;
         }

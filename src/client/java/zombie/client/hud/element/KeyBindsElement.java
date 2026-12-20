@@ -34,11 +34,11 @@ public final class KeyBindsElement extends HudElement {
     private static final String STYLE_CARD = "Карточка";
     private static final String STYLE_CHIPS = "Раздельные чипы";
 
-    private static final float MICRO_H = 11.5f;
+    private static final float MICRO_H = 14.0f;
     private static final float HEAD_H = 19f;
     private static final float ROW_H = 17.5f;
     private static final float CHIP_GAP = 3f;
-    private static final float PAD_X = 8.5f;
+    private static final float PAD_X = 9.5f;
     private static final float NAME_SIZE = 7.7f;
 
     private static final Sample[] SAMPLES = {

@@ -58,7 +58,7 @@ public final class ModuleListElement extends HudElement {
     private float phase;
 
     private final ModeSetting style = add(new ModeSetting("Стиль", STYLE_HAZE, STYLE_HAZE, STYLE_TEXT, STYLE_CAPSULE));
-    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность дымки", 24, 6, 85, 2, "%"));
+    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность дымки", 30, 6, 85, 2, "%"));
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
@@ -272,10 +272,10 @@ public final class ModuleListElement extends HudElement {
             }
 
             if (!entry.suffix.isEmpty()) {
-                int sCol = Colors.alpha(Theme.TEXT_DIM, 0.85f);
-                c.text(Fonts.TEXT, entry.suffix, sx + 0.45f, cy + 0.65f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.38f : 0.22f) : 0.08f));
-                c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.2f, SUFFIX_SIZE, sCol);
+                int sCol = Colors.alpha(Theme.TEXT, 0.72f);
+                c.text(Fonts.TEXT, entry.suffix, sx + 0.45f, cy + 0.6f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.38f : 0.24f) : 0.08f));
+                c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.15f, SUFFIX_SIZE, sCol);
             }
             c.popAlpha();
         }

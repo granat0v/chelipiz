@@ -354,26 +354,40 @@ public final class HudChrome {
 
     // ------------------------------------------------------------------ headers & micro labels
 
-    /** Quiet floating micro-label seated cleanly above a stack/row (avoids boxed template look). */
+    /** Quiet floating micro-label seated cleanly above a stack/row inside a translucent smoked pill so it stays legible over sky or birch. */
     public static void microHeader(Canvas c, float x, float y, float w, String title, String meta, boolean right) {
-        float cy = y + 5.5f;
-        int tc = Colors.alpha(Theme.TEXT, Theme.DARK ? 0.72f : 0.78f);
-        int mc = Colors.alpha(Theme.TEXT_DIM, 0.78f);
-        if (right) {
-            c.textRight(Fonts.TEXT_BOLD, title, x + w - 2f + 0.4f, cy + 0.5f, 6.4f, 0x55000000);
-            c.textRight(Fonts.TEXT_BOLD, title, x + w - 2f, cy, 6.4f, tc);
-            if (meta != null && !meta.isEmpty()) {
-                c.text(Fonts.TEXT, meta, x + 2f + 0.4f, cy + 0.5f, 6.2f, 0x45000000);
-                c.text(Fonts.TEXT, meta, x + 2f, cy, 6.2f, mc);
-            }
-        } else {
-            c.text(Fonts.TEXT_BOLD, title, x + 2f + 0.4f, cy + 0.5f, 6.4f, 0x55000000);
-            c.text(Fonts.TEXT_BOLD, title, x + 2f, cy, 6.4f, tc);
-            if (meta != null && !meta.isEmpty()) {
-                c.textRight(Fonts.TEXT, meta, x + w - 2f + 0.4f, cy + 0.5f, 6.2f, 0x45000000);
-                c.textRight(Fonts.TEXT, meta, x + w - 2f, cy, 6.2f, mc);
-            }
+        boolean hasMeta = meta != null && !meta.isEmpty();
+        float tw = Fonts.TEXT_BOLD.width(title, 6.2f);
+        float mw = hasMeta ? Fonts.TEXT.width(meta, 6.0f) + 5.5f : 0f;
+        float pw = tw + mw + 10f;
+        float ph = 11f;
+        float px = right ? x + w - pw : x;
+        float cy = y + ph * 0.5f;
+        Shape pill = Shape.rect(px, y, pw, ph, ph * 0.5f);
+        if (blurEnabled()) {
+            Material.hud(c, pill, Theme.PANEL_TINT);
         }
+        c.fill(pill, Theme.DARK ? Colors.alpha(0xFF0A0E14, Math.max(0.36f, stealthAlpha() + 0.14f))
+                : Colors.alpha(0xFFF6F8FB, 0.78f));
+        float ba = borderOpacity();
+        if (ba > 0.005f) {
+            c.stroke(pill, 0.5f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba * 0.85f));
+        }
+        float tx = px + 5f;
+        c.text(Fonts.TEXT_BOLD, title, tx, cy + 0.05f, 6.2f, Colors.alpha(Theme.TEXT, 0.88f));
+        if (hasMeta) {
+            c.text(Fonts.TEXT, meta, tx + tw + 5.5f, cy + 0.05f, 6.0f, Colors.alpha(Theme.TEXT_DIM, 0.90f));
+        }
+    }
+
+    /** Tiny smoked backing pill for floating countdown labels under circular complication medals. */
+    public static void badgeText(Canvas c, String text, float cx, float cy, float size, int color) {
+        float tw = Fonts.TEXT_BOLD.width(text, size);
+        float pw = tw + 6.5f;
+        float ph = 9.0f;
+        Shape pill = Shape.rect(cx - pw * 0.5f, cy - ph * 0.5f, pw, ph, ph * 0.5f);
+        c.fill(pill, Theme.DARK ? Colors.alpha(0xFF0A0E14, 0.48f) : Colors.alpha(0xFFF6F8FB, 0.76f));
+        c.textCentered(Fonts.TEXT_BOLD, text, cx, cy + 0.05f, size, color);
     }
 
     public static void titleRow(Canvas c, float x, float y, float w, float h, int icon, String title, String meta,
