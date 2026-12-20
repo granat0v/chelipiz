@@ -1,0 +1,4 @@
+=== Window title in singleplayer ===
+0x00400008  0 ip-10-0-139-212 Zombie Client 1.21.11 - Одиночный мир
+=== Window title on main menu ===
+0x00400008  0 ip-10-0-139-212 Zombie Client 1.21.11
