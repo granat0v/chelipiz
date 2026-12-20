@@ -229,7 +229,7 @@ if [ -n "$WID" ]; then
     wmctrl -i -r "$WID" -b add,maximized_vert,maximized_horz 2>/dev/null || true
     focus_window
     sleep 2
-    shot pvz_splash
+    shot splash_vanilla
 fi
 
 for i in $(seq 1 90); do
@@ -285,59 +285,5 @@ sleep 4
 echo "=== Window title in singleplayer ===" > "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pause_menu_vanilla
-
-# Quit to main menu and capture settled title + fresh replay of all intro phases (1280x720, uiScale=1.25)
-focus_window
-xdotool mousemove --sync 640 469 click 1 2>/dev/null || true
-sleep 8
-echo "=== Window title on main menu ===" >> "$CAP/window_titles.txt"
-wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
-shot pvz_title
-
-# Replay the entrance animation via 'r' using fast_shot (ASCII -> 3D skull spin -> glass menu reveal)
-focus_window
-xdotool mousemove 1279 719 2>/dev/null || true
-xdotool key --clearmodifiers r 2>/dev/null || true
-sleep 0.60
-fast_shot pvz_intro_ascii
-sleep 1.15
-fast_shot pvz_intro_spin
-sleep 0.70
-fast_shot pvz_intro_reveal
-sleep 1.15
-
-# Capture calm settled title screen
-xdotool mousemove --sync 640 360 2>/dev/null || true
-sleep 0.4
-shot pvz_title
-
-# Capture hovered state on primary glass card before clicking Singleplayer
-xdotool mousemove --sync 394 273 2>/dev/null || true
-sleep 0.35
-fast_shot pvz_title_hover
-xdotool click 1 2>/dev/null || true
-sleep 3
-shot pvz_worlds
-xdotool key --clearmodifiers Escape 2>/dev/null || true
-sleep 2
-
-# Open Multiplayer (glass card 2)
-xdotool mousemove --sync 394 345 click 1 2>/dev/null || true
-sleep 3
-shot pvz_servers
-xdotool key --clearmodifiers Escape 2>/dev/null || true
-sleep 2
-
-# Open Accounts (glass card 3)
-xdotool mousemove --sync 394 417 click 1 2>/dev/null || true
-sleep 3
-shot pvz_accounts
-xdotool key --clearmodifiers Escape 2>/dev/null || true
-sleep 2
-
-# Open Options (glass card 4 — vanilla subscreen styled in matching obsidian glass)
-xdotool mousemove --sync 394 489 click 1 2>/dev/null || true
-sleep 3
-shot pvz_options
 
 ls -l "$CAP"/*.png 2>&1 || true

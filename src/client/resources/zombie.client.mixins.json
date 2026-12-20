@@ -47,11 +47,7 @@
     "DrawContextAccessor",
     "TagsLabelMixin",
     "MinecraftClientTitleMixin",
-    "WindowIconMixin",
-    "SplashOverlayMixin",
-    "PvzScreenThemeMixin",
-    "PvzPressableWidgetMixin",
-    "PvzSliderWidgetMixin"
+    "WindowIconMixin"
   ],
   "injectors": {
     "defaultRequire": 1

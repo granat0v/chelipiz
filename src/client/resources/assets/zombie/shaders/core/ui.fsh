@@ -246,60 +246,6 @@ vec3 wpParticles(vec2 uv, float t, vec3 a, vec3 b, vec3 base) {
     return col;
 }
 
-// smooth polynomial min so neighboring edge waves merge seamlessly around all four corners
-float waveSmin(float a, float b, float k) {
-    float h = max(k - abs(a - b), 0.0) / k;
-    return min(a, b) - h * h * k * 0.25;
-}
-
-// single, solid filled neon wave hugging all four borders of the viewport (top, bottom, left, right).
-// no extra strata, no bright rim lines, no corner miter seams — pure glowing liquid wave body anchored
-// flush to the screen edges and melting softly into the dark obsidian center.
-vec3 wpNeonWaves(vec2 uv, float aspect, float t, vec3 a, vec3 b, vec3 base) {
-    float nx = uv.x / max(aspect, 0.01);
-    float ny = uv.y;
-    float ar = max(aspect, 0.01);
-    float pxL = nx * ar;
-    float pxR = (1.0 - nx) * ar;
-    float pxT = ny;
-    float pxB = 1.0 - ny;
-
-    vec3 col = base + vec3(0.003, 0.006, 0.009) * (1.0 - ny);
-    vec3 cMint = a;
-    vec3 cCyan = mix(b, vec3(0.07, 0.68, 0.88), 0.55);
-
-    // One single organic flowing wave along all four borders
-    float bd = 0.056;
-    float amp = 0.036;
-    float wL = bd + amp * (0.68 * sin(ny * 5.6 - t * 0.60) + 0.32 * sin(ny * 10.4 + t * 0.42 + 1.2));
-    float wR = bd + amp * (0.68 * sin(ny * 6.0 + t * 0.56 + 2.1) + 0.32 * cos(ny * 9.8 - t * 0.39 + 0.6));
-    float wT = bd * 0.82 + amp * 0.84 * (0.68 * sin(nx * ar * 4.5 + t * 0.52 + 2.7)
-                                       + 0.32 * cos(nx * ar * 8.4 - t * 0.36 + 0.5));
-    float wB = bd * 0.86 + amp * 0.88 * (0.68 * sin(nx * ar * 4.8 - t * 0.58 + 0.9)
-                                       + 0.32 * sin(nx * ar * 9.0 + t * 0.40 + 1.8));
-
-    // Smooth union wraps the single wave continuously around all four corners
-    float sd = waveSmin(waveSmin(pxL - wL, pxR - wR, 0.075), waveSmin(pxT - wT, pxB - wB, 0.075), 0.075);
-    float hueGrad = 0.5 + 0.5 * sin((nx * 2.2 - ny * 1.6) * 2.1 + t * 0.30);
-    vec3 hue = mix(cMint, cCyan, hueGrad);
-
-    // Soft volumetric outer bloom spilling inward into the clean obsidian center (no rim line)
-    float msd = max(sd, 0.0);
-    float bloom = exp(-msd * 10.5) * 0.34 + exp(-msd * 3.8) * 0.095;
-    col += hue * bloom;
-
-    // Single filled wave body attached directly to the viewport borders
-    float mask = smoothstep(0.006, -0.006, sd);
-    float depth = clamp(-sd / 0.068, 0.0, 1.0);
-    float fillLum = mix(0.62, 0.98, pow(depth, 0.65));
-    vec3 waveCol = hue * (fillLum * 0.84);
-    col = mix(col, waveCol, mask * 0.92);
-
-    // Gentle highlight compression keeps neon rich and velvety (never clipping white)
-    col = col / (1.0 + col * 0.24);
-    return col;
-}
-
 void main() {
     int kind = int(vShape.z + 0.5);
     vec2 p = vLocal;
@@ -513,14 +459,11 @@ void main() {
             col = wpLiquid(uv, t, vColor.rgb, second, base);
         } else if (mode == 3) {
             col = wpParticles(uv, t, vColor.rgb, second, base);
-        } else if (mode == 4) {
-            float aspect = vShape.x / max(vShape.y, 1.0);
-            col = wpNeonWaves(uv, aspect, t, vColor.rgb, second, vec3(0.020, 0.026, 0.029));
         } else {
             col = wpAurora(uv, t, vColor.rgb, second, base);
         }
         vec2 cuv = p / max(vShape.xy, vec2(1.0));
-        col *= 1.0 - (mode == 4 ? 0.06 : 0.32) * dot(cuv, cuv) * 0.5;
+        col *= 1.0 - 0.32 * dot(cuv, cuv) * 0.5;
         // a little dither against banding in the dark gradients
         col += (wpHash(vScreen) - 0.5) / 255.0;
         rgb = col;

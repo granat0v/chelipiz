@@ -1,34 +1,20 @@
 package zombie.mixin.client;
 
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
-import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.network.ServerInfo;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import zombie.client.ui.pvz.PvzGameMenuScreen;
-import zombie.client.ui.pvz.PvzMultiplayerScreen;
-import zombie.client.ui.pvz.PvzSelectWorldScreen;
-import zombie.client.ui.pvz.PvzTitleScreen;
 
 /**
- * Sets the dynamic window title ({@code Zombie Client 1.21.11 - <server IP / Одиночный мир>}) and redirects vanilla
- * main menus to the Plants vs. Zombies themed screens.
+ * Sets the dynamic window title ({@code Zombie Client 1.21.11 - <server IP / Одиночный мир>}).
  */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientTitleMixin {
-    @Shadow
-    public Screen currentScreen;
-
     @Shadow
     public abstract boolean isInSingleplayer();
 
@@ -70,30 +56,5 @@ public abstract class MinecraftClientTitleMixin {
             zombie$lastTitle = now;
             updateWindowTitle();
         }
-    }
-
-    @ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
-    private Screen zombie$redirectMenus(Screen screen) {
-        if (screen == null) {
-            return null;
-        }
-        Class<?> cls = screen.getClass();
-        if (cls == TitleScreen.class) {
-            return new PvzTitleScreen();
-        }
-        if (cls == SelectWorldScreen.class) {
-            Screen back = (currentScreen != null && currentScreen.getClass() != SelectWorldScreen.class)
-                    ? currentScreen : new PvzTitleScreen();
-            return new PvzSelectWorldScreen(back);
-        }
-        if (cls == MultiplayerScreen.class) {
-            Screen back = (currentScreen != null && currentScreen.getClass() != MultiplayerScreen.class)
-                    ? currentScreen : new PvzTitleScreen();
-            return new PvzMultiplayerScreen(back);
-        }
-        if (cls == GameMenuScreen.class) {
-            return new PvzGameMenuScreen();
-        }
-        return screen;
     }
 }

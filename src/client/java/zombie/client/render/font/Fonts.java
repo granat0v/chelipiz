@@ -20,9 +20,6 @@ public final class Fonts {
     public static final SdfFont BRAND = new SdfFont("Unbounded Medium", ROOT + "unbounded_medium.ttf", ATLAS);
     public static final SdfFont ICONS = new SdfFont("MingCute", ROOT + "mingcute_ui.ttf", ATLAS);
 
-    // Monospace pixel font used exclusively for the batched 22-line ASCII skull intro and Minecraft-style nametag.
-    public static final SdfFont MC_TAG = new SdfFont("Press Start 2P", ROOT + "mc_pixel.ttf", ATLAS, 32f, 3, 0f);
-
     public static final int LOGO_SIZE = 128;
     public static final int LOGO_SPREAD = 12;
     private static SdfFont.Glyph logoGlyph;

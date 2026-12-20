@@ -52,17 +52,10 @@ public final class AquaRenderer {
      * pass that follows, so they sit above the panels; the blur sees only the world.
      */
     private static float vignette = -1f;
-    private static boolean pvzBackdropQueued;
-    private static float pvzBgTime;
 
     /** The vanilla vignette was skipped this frame; it is drawn under the HUD instead. */
     public static void queueVignette(float darkness) {
         vignette = darkness;
-    }
-
-    /** Requests the twilight PvZ lawn backdrop underneath the vanilla sub-screen pass this frame. */
-    public static void queuePvzBackdrop() {
-        pvzBackdropQueued = true;
     }
 
     public static void renderUnderGui() {
@@ -72,26 +65,12 @@ public final class AquaRenderer {
         zombie.client.render.fx.ScreenPost.render();
     }
 
-    private static boolean wantsPvzSubscreenBg(MinecraftClient client) {
-        if (pvzBackdropQueued) {
-            return true;
-        }
-        if (client.world != null || client.currentScreen == null) {
-            return false;
-        }
-        return !(client.currentScreen instanceof UiLayer)
-                && !(client.currentScreen instanceof net.minecraft.client.gui.screen.ingame.HandledScreen<?>)
-                && !(client.currentScreen instanceof net.minecraft.client.gui.screen.ChatScreen);
-    }
-
     private static void renderWorldLayers(MinecraftClient client) {
-        boolean pvzBg = wantsPvzSubscreenBg(client);
-        pvzBackdropQueued = false;
         boolean hud = HudManager.shouldDraw(client);
         Canvas fx = FxOverlay.take();
         float vig = vignette;
         vignette = -1f;
-        if (!pvzBg && !hud && fx == null && vig <= 0f) {
+        if (!hud && fx == null && vig <= 0f) {
             return;
         }
         Window window = client.getWindow();
@@ -101,17 +80,6 @@ public final class AquaRenderer {
             return;
         }
         uiScale = computeScale(fbWidth, fbHeight);
-        if (pvzBg) {
-            pvzBgTime += 1f / 60f;
-            double mx = client.mouse.getX() * fbWidth / Math.max(1, window.getWidth());
-            double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
-            CANVAS.begin(fbWidth, fbHeight);
-            CANVAS.pushTransform(0f, 0f, uiScale);
-            zombie.client.ui.pvz.PvzTheme.drawBackdrop(CANVAS, fbWidth / uiScale, fbHeight / uiScale,
-                    pvzBgTime, (float) (mx / uiScale), (float) (my / uiScale), 0.42f);
-            CANVAS.popTransform();
-            flush(client, fbWidth, fbHeight);
-        }
         if (vig > 0f && fx != null) {
             // the vignette goes under the effects layer
             CANVAS.begin(fbWidth, fbHeight);
@@ -147,8 +115,7 @@ public final class AquaRenderer {
         UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
         boolean overlay = HudManager.hasOverlay(client);
         boolean over = HudManager.hasOver(client);
-        boolean splash = zombie.client.ui.pvz.PvzSplashRenderer.isActive();
-        if (layer == null && !overlay && !over && !splash) {
+        if (layer == null && !overlay && !over) {
             return;
         }
 
@@ -180,9 +147,6 @@ public final class AquaRenderer {
         }
         if (layer != null) {
             layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
-        }
-        if (splash) {
-            zombie.client.ui.pvz.PvzSplashRenderer.render(CANVAS, fbWidth / uiScale, fbHeight / uiScale, dt);
         }
         CANVAS.popTransform();
         flush(client, fbWidth, fbHeight);
