@@ -407,7 +407,8 @@ public final class ChatElement extends HudElement {
         float bottom = y + height;
         if (contentH > 0f && bg.get() > 0.01f) {
             c.pushAlpha(bg.get());
-            frame.panel(c, Shape.rect(x, bottom - contentH, width, contentH, zombie.client.hud.HudStyle.R_CARD));
+            zombie.client.hud.HudChrome.frame(c, x, bottom - contentH, width, contentH, 0, true);
+            zombie.client.hud.HudChrome.railV(c, x, bottom - contentH + 2f, contentH - 4f, 1.5f, Theme.accent);
             c.popAlpha();
         }
         if (frame.editing && items.isEmpty()) {
@@ -451,9 +452,10 @@ public final class ChatElement extends HudElement {
                     if (li == e.lines.size() - 1 && e.count > 1) {
                         float k = 1f + 0.25f * e.bump.get();
                         float pw = 18f * k;
-                        float ph = lh * 0.8f * k;
+                        float ph = lh * 0.78f * k;
                         float px = tx + line.w + 4f;
-                        c.rect(px, cy - ph * 0.5f, pw, ph, ph * 0.5f, Colors.alpha(Theme.accent, 0.2f));
+                        c.rect(px, cy - ph * 0.5f, pw, ph, zombie.client.hud.HudChrome.R_MICRO, Colors.alpha(Theme.accent, 0.22f));
+                        c.stroke(Shape.rect(px, cy - ph * 0.5f, pw, ph, zombie.client.hud.HudChrome.R_MICRO), 0.75f, Colors.alpha(Theme.accent, 0.5f));
                         c.textCentered(Fonts.TEXT_BOLD, "\u00d7" + e.count, px + pw * 0.5f, cy, size * 0.85f, Theme.accent);
                     }
                 }

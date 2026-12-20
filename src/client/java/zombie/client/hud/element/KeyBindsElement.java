@@ -1,9 +1,8 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudStyle;
-import zombie.client.hud.ListBlock;
 import zombie.client.module.Module;
 import zombie.client.module.ModuleManager;
 import zombie.client.module.setting.BoolSetting;
@@ -22,18 +21,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Bound modules on a single unified Liquid Glass card: category icon, module name and a glassy
- * keycap pill. Active modules light up with the signature glowing accent notch and keycap halo.
+ * Key binds rendered from scratch as a crisp mechanical matrix: inlaid BINDS tag + count,
+ * tactile 3D-skirt keycaps, module names and square LED status indicators inside a faceted glass frame.
  */
 public final class KeyBindsElement extends HudElement {
+    private static final float HEAD_H = 16.5f;
+    private static final float ROW_H = 18.5f;
+    private static final float PAD_X = 7f;
     private static final float NAME = 8.8f;
+    private static final float LED = 5f;
 
     private final ModeSetting shownModules = add(new ModeSetting("Показывать", "Все с биндом", "Все с биндом", "Только включённые"));
-    private final BoolSetting categoryIcons = add(new BoolSetting("Иконки категорий", true));
+    private final BoolSetting categoryIcons = add(new BoolSetting("Иконки категорий", false));
 
-    private final ListBlock block = new ListBlock();
-    private final Anim panelW = new Anim(-1f, 12f);
-    private final Anim panelH = new Anim(-1f, 12f);
+    private final Anim panelW = new Anim(-1f, 14f);
+    private final Anim panelH = new Anim(-1f, 14f);
     private final Map<Module, Anim> state = new HashMap<>();
     private final List<Module> rows = new ArrayList<>();
     private final List<String> keys = new ArrayList<>();
@@ -41,7 +43,6 @@ public final class KeyBindsElement extends HudElement {
 
     public KeyBindsElement() {
         super("keybinds", "KeyBinds", Icons.KEYBOARD, 1f, 0.34f);
-        iconSideSetting();
         headerSetting(true);
     }
 
@@ -67,27 +68,31 @@ public final class KeyBindsElement extends HudElement {
     @Override
     protected void layout(HudFrame frame) {
         collect(frame);
-        block.rowH = 16.5f;
-        block.update(headerOn(), iconsRight(alignRight()), frame.dt);
         float nameW = 0f;
         float keyW = 0f;
         for (int i = 0; i < rows.size(); i++) {
-            nameW = Math.max(nameW, Fonts.TEXT.width(rows.get(i).name(), NAME));
-            keyW = Math.max(keyW, HudStyle.keycapWidth(keys.get(i)));
+            nameW = Math.max(nameW, Fonts.TEXT_BOLD.width(rows.get(i).name(), NAME));
+            keyW = Math.max(keyW, HudChrome.keycapWidth(keys.get(i)));
         }
         if (sample) {
             nameW = Fonts.TEXT.width("Нет биндов", NAME);
+            keyW = HudChrome.keycapWidth("—");
         }
-        float tw = block.width(nameW + 14f + keyW, title());
-        float th = block.height(sample ? 1 : rows.size());
+        float headW = headerOn() ? HudChrome.tagWidth("BINDS") + 32f : 0f;
+        float iconW = categoryIcons.enabled() ? 13f : 0f;
+        float rowW = PAD_X * 2f + keyW + 7f + iconW + nameW + 12f + LED;
+        float tw = Math.max(headW, rowW);
+        int count = sample ? 1 : rows.size();
+        float th = (headerOn() ? HEAD_H : 0f) + count * ROW_H + 2f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
         }
-        width = Math.max(76f, panelW.update(frame.dt, tw));
-        height = Math.max(20f, panelH.update(frame.dt, th));
+        width = Math.max(90f, panelW.update(frame.dt, tw));
+        height = Math.max(22f, panelH.update(frame.dt, th));
         for (Module module : rows) {
-            state.computeIfAbsent(module, m -> new Anim(m.isEnabled() ? 1f : 0f, 12f)).update(frame.dt, module.isEnabled() ? 1f : 0f);
+            state.computeIfAbsent(module, m -> new Anim(m.isEnabled() ? 1f : 0f, 12f))
+                    .update(frame.dt, module.isEnabled() ? 1f : 0f);
         }
     }
 
@@ -96,50 +101,68 @@ public final class KeyBindsElement extends HudElement {
         return a == null ? 0f : a.get();
     }
 
-    private final ListBlock.Rows lines = new ListBlock.Rows() {
-        @Override
-        public int count() {
-            return sample ? 1 : rows.size();
-        }
-
-        @Override
-        public void icon(Canvas c, int index, float cx, float cy) {
-            if (sample) {
-                c.icon(Icons.KEY, cx, cy, 9.5f, Theme.TEXT_FAINT);
-                return;
-            }
-            float t = on(index);
-            int icon = categoryIcons.enabled() ? rows.get(index).category().icon() : Icons.KEY;
-            c.icon(icon, cx, cy, 9.5f, Colors.lerp(Theme.TEXT_FAINT, Theme.accent, t));
-        }
-
-        @Override
-        public void content(Canvas c, int index, float x, float right, float cy) {
-            if (sample) {
-                c.text(Fonts.TEXT, "Нет биндов", x, cy, NAME, Theme.TEXT_DIM);
-                return;
-            }
-            float t = on(index);
-            String name = rows.get(index).name();
-            String key = keys.get(index);
-            float kw = HudStyle.keycapWidth(key);
-            int nameColor = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, t);
-            if (block.mirrored()) {
-                c.textRight(Fonts.TEXT, name, right, cy, NAME, nameColor);
-                HudStyle.keycap(c, key, x, cy, t);
-            } else {
-                c.text(Fonts.TEXT, name, x, cy, NAME, nameColor);
-                HudStyle.keycap(c, key, right - kw, cy, t);
-            }
-            if (t > 0.05f) {
-                HudStyle.notch(c, block.mirrored() ? right + 26f : x - 26f, cy, 7.5f, Theme.accent, t);
-            }
-        }
-    };
-
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
-        block.render(c, frame, x, y, width, height, headerView, icon(), title(), lines, frame.dt);
+        boolean right = alignRight();
+        int activeCount = 0;
+        for (Module m : rows) {
+            if (m.isEnabled()) {
+                activeCount++;
+            }
+        }
+        HudChrome.frame(c, x, y, width, height, 0, true);
+        c.pushClip(x, y, width, height);
+        float rowY = y;
+        if (headerOn()) {
+            String meta = sample ? "00" : String.format("%02d/%02d", activeCount, rows.size());
+            HudChrome.headerBand(c, x, y, width, HEAD_H, "BINDS", meta, Theme.accent, Theme.ON_ACCENT, right);
+            rowY += HEAD_H;
+        }
+        int n = sample ? 1 : rows.size();
+        for (int i = 0; i < n; i++) {
+            if (i > 0) {
+                HudChrome.gridH(c, x + 5f, rowY, width - 10f, Theme.DARK ? 0x12FFFFFF : 0x12000000);
+            }
+            float cy = rowY + ROW_H * 0.5f + 0.5f;
+            if (sample) {
+                c.textCentered(Fonts.TEXT, "Нет биндов", x + width * 0.5f, cy, NAME, Theme.TEXT_DIM);
+                rowY += ROW_H;
+                continue;
+            }
+            Module m = rows.get(i);
+            String key = keys.get(i);
+            float t = on(i);
+            float kw = HudChrome.keycapWidth(key);
+            if (t > 0.05f) {
+                c.rect(x + 1f, rowY + 1f, width - 2f, ROW_H - 1.5f, 0f, Colors.alpha(Theme.accent, 0.09f * t));
+            }
+            int nameCol = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, t);
+            if (right) {
+                // mirror: [LED]  name  [icon]  [KEYCAP]
+                HudChrome.led(c, x + PAD_X + LED * 0.5f, cy, LED, Theme.accent, t);
+                float kx = x + width - PAD_X - kw;
+                HudChrome.keycap(c, key, kx, cy, t);
+                float nameRight = kx - 7f;
+                if (categoryIcons.enabled()) {
+                    c.icon(m.category().icon(), nameRight - 4.5f, cy, 8.8f, Colors.lerp(Theme.TEXT_FAINT, Theme.accent, t));
+                    nameRight -= 13f;
+                }
+                c.textRight(Fonts.TEXT_BOLD, m.name(), nameRight, cy, NAME, nameCol);
+            } else {
+                // [KEYCAP]  [icon]  name  [LED]
+                float kx = x + PAD_X;
+                HudChrome.keycap(c, key, kx, cy, t);
+                float nameX = kx + kw + 7f;
+                if (categoryIcons.enabled()) {
+                    c.icon(m.category().icon(), nameX + 4.5f, cy, 8.8f, Colors.lerp(Theme.TEXT_FAINT, Theme.accent, t));
+                    nameX += 13f;
+                }
+                c.text(Fonts.TEXT_BOLD, m.name(), nameX, cy, NAME, nameCol);
+                HudChrome.led(c, x + width - PAD_X - LED * 0.5f, cy, LED, Theme.accent, t);
+            }
+            rowY += ROW_H;
+        }
+        c.popClip();
         if (state.size() > 64) {
             state.keySet().retainAll(rows);
         }

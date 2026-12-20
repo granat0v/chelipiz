@@ -34,13 +34,13 @@ public final class HudFrame {
         return vy + local * vk;
     }
 
-    /** A HUD card (see {@link HudStyle#card}): the base of every block. */
+    /** A faceted HUD plate (see {@link HudChrome#plate}). */
     public void panel(Canvas c, Shape shape) {
-        HudStyle.card(c, shape, true);
+        HudChrome.plate(c, shape);
     }
 
     public void panel(Canvas c, Shape shape, boolean outline) {
-        HudStyle.card(c, shape, outline);
+        HudChrome.plate(c, shape);
     }
 
     /** Card material without shadow and outline, for shapes that are drawn as several merged pieces. */

@@ -1,8 +1,8 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudStyle;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
@@ -50,9 +50,9 @@ public final class TargetHudElement extends HudElement {
 
     private static final float PAD = 6f;
     private static final float NAME = 10f;
-    private static final float BAR_H = 4.5f;
-    private static final float GEAR = 11f;
-    private static final float RADIUS = HudStyle.R_CARD;
+    private static final float BAR_H = 5f;
+    private static final float GEAR = 10.5f;
+    private static final float GEAR_BOX = 13.5f;
     private static final EquipmentSlot[] GEAR_SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
             EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
 
@@ -186,13 +186,13 @@ public final class TargetHudElement extends HudElement {
         jolt.update(dt);
 
         float nameW = Math.min(Fonts.TEXT_BOLD.width(name, NAME), 120f);
-        float info = Math.max(112f, nameW + 14f + healthWidth());
+        float info = Math.max(122f, nameW + 18f + healthWidth());
         float tw = infoX() + info + PAD + 4f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
         }
         width = panelW.update(dt, tw);
-        height = PAD * 2f + portraitSize();
+        height = PAD * 2f + portraitSize() + (bottom.is(NONE) ? 2f : 4f);
     }
 
     private float healthWidth() {
@@ -218,41 +218,60 @@ public final class TargetHudElement extends HudElement {
         float ratio = bar.get();
         int color = ratio < 0.3f ? Theme.WARN : Theme.accent;
 
-        frame.panel(c, Shape.rect(x, y, width, height, RADIUS));
+        // sharp tactical scanner card with HP-tinted viewfinder brackets & left edge rail
+        HudChrome.frame(c, x, y, width, height, color, true);
+        HudChrome.railV(c, x, y + 1f, height - 2f, 2.5f, color);
         if (hasPortrait()) {
-            Shape well = Shape.rect(x + PAD, y + PAD, ps, ps, HudStyle.R_INNER);
-            HudStyle.well(c, well);
-            c.stroke(well, 1.15f, Colors.alpha(color, 0.55f));
+            float px = x + PAD + 2f;
+            float py = y + PAD;
+            HudChrome.cellBox(c, px, py, ps, ps, Theme.DARK ? 0x36000000 : 0x1A000000, Colors.alpha(color, 0.35f));
+            HudChrome.brackets(c, px, py, ps, ps, 5f, 1f, color);
         }
 
-        float ix = x + infoX();
-        float right = x + width - PAD - 3f;
+        float ix = x + infoX() + 2f;
+        float right = x + width - PAD - 2f;
         float top = y + PAD;
-        float cy = top + 7f;
-        String shownName = Fonts.TEXT_BOLD.trim(name, NAME, right - ix - healthWidth() - 8f);
-        c.text(Fonts.TEXT_BOLD, shownName, ix, cy, NAME, Theme.TEXT);
-        c.icon(Icons.HEART, right - 4.5f, cy, 9.2f, color);
-        health.draw(c, Fonts.TEXT_BOLD, String.format(Locale.ROOT, "%.1f", e.getHealth()), right - 12f, cy, NAME, Theme.TEXT, frame.dt);
 
-        float by = top + 16.5f;
-        float bw = right - ix;
-        HudStyle.meter(c, ix, by, bw, BAR_H, ratio, trail.get(), color, false);
-        float ab = absorb.get();
-        if (ab > 0.005f) {
-            Shape abs = Shape.rect(ix, by, Math.max(BAR_H, bw * Math.min(1f, ab)), BAR_H, BAR_H * 0.5f);
-            c.fill(abs, Colors.alpha(Theme.ACCENT_2, 0.85f));
+        // top meta strip: TARGET tag + optional distance/advantage chip
+        float tagW = HudChrome.tag(c, "TARGET", ix, top + 4.5f, Colors.alpha(color, 0.24f), color);
+        if (lower.get() > 0.05f && bottom.is(DISTANCE) && frame.player != null) {
+            float dist = frame.player == e ? 0f : frame.player.distanceTo(e);
+            float adv = frame.player.getHealth() + frame.player.getAbsorptionAmount() - e.getHealth() - e.getAbsorptionAmount();
+            String meta = String.format(Locale.ROOT, "%.1fm", dist);
+            HudChrome.micro(c, meta, ix + tagW + 6f, top + 4.5f, Theme.TEXT_FAINT);
+            String diff = (adv >= 0f ? "+" : "\u2212") + String.format(Locale.ROOT, "%.1f", Math.abs(adv));
+            c.textRight(Fonts.TEXT_BOLD, diff, right, top + 4.5f, 7.2f, adv >= 0f ? Theme.accent : Theme.WARN);
         }
 
+        float cy = top + 16.5f;
+        String shownName = Fonts.TEXT_BOLD.trim(name, NAME, right - ix - healthWidth() - 6f);
+        c.text(Fonts.TEXT_BOLD, shownName, ix, cy, NAME, Theme.TEXT);
+        float abVal = e.getAbsorptionAmount();
+        float hpRight = right;
+        if (abVal > 0.05f) {
+            String abTxt = "+" + String.format(Locale.ROOT, "%.0f", abVal);
+            float abw = Fonts.TEXT_BOLD.width(abTxt, 7.2f) + 5f;
+            c.rect(hpRight - abw, cy - 4.5f, abw, 9f, HudChrome.R_MICRO, Colors.alpha(Theme.ACCENT_2, 0.28f));
+            c.textCentered(Fonts.TEXT_BOLD, abTxt, hpRight - abw * 0.5f, cy, 7.2f, Theme.ACCENT_2);
+            hpRight -= abw + 4f;
+        }
+        health.draw(c, Fonts.TEXT_BOLD, String.format(Locale.ROOT, "%.1f", e.getHealth()), hpRight, cy, 11.2f, color, frame.dt);
+
+        // crisp 18-segment tactical HP bar with damage trail
+        float by = top + 24.5f;
+        float bw = right - ix;
+        HudChrome.segmentedBar(c, ix, by, bw, BAR_H, 18, ratio, trail.get(), color, false);
+
+        // tiny square slot frames for equipped items
         float lw = lower.get();
-        if (lw > 0.01f) {
-            float ly = top + 29.5f;
+        if (lw > 0.4f && bottom.is(EQUIPMENT) && !gear.isEmpty()) {
+            float gx = ix;
+            float gy = top + 31.5f;
             c.pushAlpha(lw);
-            if (bottom.is(DISTANCE) && frame.player != null) {
-                float dist = frame.player == e ? 0f : frame.player.distanceTo(e);
-                float adv = frame.player.getHealth() + frame.player.getAbsorptionAmount() - e.getHealth() - e.getAbsorptionAmount();
-                c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f м", dist), ix, ly, 8.2f, Theme.TEXT_DIM);
-                String diff = (adv >= 0f ? "+" : "\u2212") + String.format(Locale.ROOT, "%.1f", Math.abs(adv));
-                c.textRight(Fonts.TEXT_BOLD, diff, right, ly, 8.2f, adv >= 0f ? Theme.accent : Theme.WARN);
+            for (int i = 0; i < gear.size() && gx + GEAR_BOX <= right + 2f; i++) {
+                HudChrome.cellBox(c, gx, gy - GEAR_BOX * 0.5f, GEAR_BOX, GEAR_BOX,
+                        Theme.DARK ? 0x22000000 : 0x12000000, Theme.DARK ? 0x26FFFFFF : 0x20000000);
+                gx += GEAR_BOX + 2.5f;
             }
             c.popAlpha();
         }
@@ -267,7 +286,7 @@ public final class TargetHudElement extends HudElement {
         float jx = jolt.get();
         if (hasPortrait()) {
             float ps = portraitSize();
-            float px = jx + PAD;
+            float px = jx + PAD + 2f;
             float py = PAD;
             boolean face = portrait.is(FACE) && e instanceof PlayerEntity;
             if (face) {
@@ -277,11 +296,15 @@ public final class TargetHudElement extends HudElement {
             }
         }
         if (lower.get() > 0.6f && bottom.is(EQUIPMENT)) {
-            float gx = jx + infoX() + GEAR * 0.5f;
-            float gy = PAD + 29.5f;
+            float gx = jx + infoX() + 2f;
+            float right = width - PAD - 2f;
+            float gy = PAD + 31.5f;
             for (ItemStack stack : gear) {
-                ItemIcons.draw(context, stack, gx, gy, GEAR);
-                gx += GEAR + 3f;
+                if (gx + GEAR_BOX > right + 2f) {
+                    break;
+                }
+                ItemIcons.draw(context, stack, gx + GEAR_BOX * 0.5f, gy, GEAR);
+                gx += GEAR_BOX + 2.5f;
             }
         }
     }

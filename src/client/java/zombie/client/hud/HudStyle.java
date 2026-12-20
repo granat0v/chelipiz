@@ -13,12 +13,12 @@ import zombie.client.ui.Theme;
  * Each element has one cohesive layout (no nested card-inside-card boxes or view switching).
  */
 public final class HudStyle {
-    /** Unified card corner radius. */
-    public static final float R_CARD = 12f;
+    /** Unified faceted card corner radius. */
+    public static final float R_CARD = HudChrome.R_FRAME;
     /** Corner radius for nested wells (portrait, album art, selected hotbar tile). */
-    public static final float R_INNER = 8f;
-    /** Corner radius for compact pieces (off-hand companion, small badges). */
-    public static final float R_PIECE = 9f;
+    public static final float R_INNER = HudChrome.R_CELL;
+    /** Corner radius for compact pieces. */
+    public static final float R_PIECE = HudChrome.R_CELL;
     /** Standard inset inside cards. */
     public static final float INSET = 5f;
 
@@ -42,13 +42,9 @@ public final class HudStyle {
         card(c, shape, true);
     }
 
+    /** Unified faceted glass surface routed through {@link HudChrome#plate}. */
     public static void card(Canvas c, Shape shape, boolean edge) {
-        shadow(c, shape);
-        material(c, shape);
-        sheen(c, shape);
-        if (edge) {
-            edge(c, shape);
-        }
+        HudChrome.plate(c, shape, edge);
     }
 
     /** Soft floating shadow under a glass pane so it separates cleanly from bright skies and dark caves. */

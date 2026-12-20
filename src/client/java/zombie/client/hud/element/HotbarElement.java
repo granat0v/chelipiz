@@ -1,8 +1,8 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudStyle;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
@@ -145,14 +145,14 @@ public final class HotbarElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         float pd = pad();
-        // unified iOS-dock liquid glass bar without boxy per-slot tiles
-        HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+        // sharp architectural hotbar rail with 0.75px dividers & viewfinder corner brackets
+        HudChrome.frame(c, x, y, width, height, 0, true);
         for (int i = 1; i < 9; i++) {
             float sx = slotX(x, i);
-            HudStyle.dividerV(c, sx - gap() * 0.5f, y + 8f, height - 16f, 0.35f);
+            HudChrome.gridV(c, sx - gap() * 0.5f, y + 4f, height - 8f, Theme.DARK ? 0x1AFFFFFF : 0x18000000);
         }
 
-        // the selection, wrapped: drawn twice while it crosses an edge, clipped to the bar
+        // the selection, wrapped: drawn twice while it crosses an edge, clipped to the rail
         float p = pos.get();
         float q = ((p % 9f) + 9f) % 9f;
         float step = SLOT + gap();
@@ -163,25 +163,27 @@ public final class HotbarElement extends HudElement {
         }
         c.popClip();
 
-        // off-hand companion glass tile slides out beside the dock
+        // off-hand companion square cell slides out beside the rail
         float o = Easing.outCubic(off.get());
         if (o > 0.01f) {
             float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
             float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
-            Shape tile = Shape.rect(ox + slide - pd, y, SLOT + pd * 2f, height, HudStyle.R_CARD);
+            float tx = ox + slide - pd;
+            float tw = SLOT + pd * 2f;
             c.pushAlpha(o);
-            HudStyle.card(c, tile);
+            HudChrome.frame(c, tx, y, tw, height, Theme.accent, true);
+            c.textCentered(Fonts.TEXT_BOLD, "OFF", tx + tw * 0.5f, y + 4.5f, 4.8f, Theme.TEXT_FAINT);
             c.popAlpha();
         }
 
         float a = attackShown.get();
         if (a > 0.01f) {
             int sel = Math.max(0, lastSlot);
-            float sx = slotX(x, sel) + 4f;
-            float bw = SLOT - 8f;
+            float sx = slotX(x, sel) + 2f;
+            float bw = SLOT - 4f;
             float by = y + height + 3f;
             c.pushAlpha(a);
-            HudStyle.meter(c, sx, by, bw, 2f, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
+            HudChrome.segmentedBar(c, sx, by, bw, 2.2f, 6, Easing.clamp01(attackProgress), 0f, Theme.accent, false);
             c.popAlpha();
         }
     }
@@ -202,8 +204,8 @@ public final class HotbarElement extends HudElement {
         for (int i = 0; i < 9; i++) {
             float sx = slotX(x, i);
             if (numbers.enabled()) {
-                int color = i == selected ? Theme.TEXT : Colors.alpha(Theme.TEXT, 0.62f);
-                c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.5f, y + pd + 4.5f, 6f, color);
+                int color = i == selected ? Theme.accent : Colors.alpha(Theme.TEXT, 0.56f);
+                c.text(Fonts.TEXT_BOLD, "0" + (i + 1), sx + 1.8f, y + pd + 3.8f, 5.2f, color);
             }
             ItemStack stack = player.getInventory().getStack(i);
             if (!stack.isEmpty()) {
@@ -245,27 +247,24 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
-        float R = HudStyle.R_INNER + 1f;
-        Shape box = Shape.rect(sx, sy, SLOT, SLOT, R);
         switch (selection.get()) {
             case "Рамка" -> {
-                c.shadow(box, 6f, Colors.alpha(Theme.accent, 0.28f), false);
-                c.fill(box, Colors.alpha(Theme.accent, 0.14f));
-                c.stroke(Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, R), 1.25f, Colors.alpha(Theme.accent, 0.9f));
+                c.rect(sx, sy, SLOT, SLOT, HudChrome.R_CELL, Colors.alpha(Theme.accent, 0.14f));
+                HudChrome.brackets(c, sx, sy, SLOT, SLOT, 6f, 1.4f, Theme.accent);
             }
             case "Полоска" -> {
-                c.fill(box, Theme.DARK ? 0x18FFFFFF : 0x12000000);
-                Shape bar = Shape.rect(sx + 5.5f, sy + SLOT - 2.6f, SLOT - 11f, 2f, 1f);
+                c.rect(sx, sy, SLOT, SLOT, 0f, Colors.alpha(Theme.accent, 0.09f));
+                Shape bar = Shape.rect(sx + 2f, sy + SLOT - 2f, SLOT - 4f, 2f, 0f);
                 c.shadow(bar, 5f, Colors.alpha(Theme.accent, 0.5f), false);
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
             default -> {
-                // floating illuminated glass lens pill + tiny bottom gradient accent bar
-                c.shadow(box, 7f, Colors.alpha(Theme.accent, 0.26f), false);
-                c.gradientV(box, Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.20f : 0.30f),
-                        Colors.alpha(Theme.accent, 0.26f));
-                c.stroke(box, 0.85f, Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.34f : 0.45f));
-                Shape bar = Shape.rect(sx + 7f, sy + SLOT - 2.2f, SLOT - 14f, 1.5f, 0.75f);
+                // tactical viewfinder cursor: translucent accent scan tint, corner brackets & sharp bottom bar
+                c.shadow(Shape.rect(sx, sy, SLOT, SLOT, 0f), 6f, Colors.alpha(Theme.accent, 0.24f), false);
+                c.gradientV(Shape.rect(sx, sy, SLOT, SLOT, HudChrome.R_CELL),
+                        Colors.alpha(Theme.accent, 0.10f), Colors.alpha(Theme.accent, 0.26f));
+                HudChrome.brackets(c, sx, sy, SLOT, SLOT, 5.5f, 1.25f, Theme.accent);
+                Shape bar = Shape.rect(sx + 1f, sy + SLOT - 1.8f, SLOT - 2f, 1.8f, 0f);
                 c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
         }

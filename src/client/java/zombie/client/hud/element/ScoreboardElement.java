@@ -1,8 +1,8 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudStyle;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.render.Canvas;
@@ -29,19 +29,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sidebar objective on a single airy Liquid Glass card with the signature accent notch,
- * fading hairline header divider and tabular odometer score values.
+ * Sidebar objective rendered from scratch as a crisp faceted leaderboard table:
+ * tinted header band with a sharp accent rule underneath, alternating subtle zebra bands
+ * and tabular odometer scores.
  */
 public final class ScoreboardElement extends HudElement {
     private static final Comparator<ScoreboardEntry> ORDER = Comparator.comparing(ScoreboardEntry::value).reversed()
             .thenComparing(ScoreboardEntry::owner, String.CASE_INSENSITIVE_ORDER);
-    private static final float ROW = 13f;
-    private static final float PAD = 9.5f;
-    private static final float HEADER = 21f;
-    private static final float SIZE = 8.5f;
+    private static final float ROW = 14f;
+    private static final float PAD = 8f;
+    private static final float HEADER = 19f;
+    private static final float SIZE = 8.4f;
 
-    private final Anim panelW = new Anim(-1f, 12f);
-    private final Anim panelH = new Anim(-1f, 12f);
+    private final Anim panelW = new Anim(-1f, 14f);
+    private final Anim panelH = new Anim(-1f, 14f);
 
     private final BoolSetting scores = add(new BoolSetting("Очки", true));
     private final ModeSetting scoreColor = add(new ModeSetting("Цвет очков", "Приглушённый", "Приглушённый", "Как на сервере"));
@@ -119,13 +120,13 @@ public final class ScoreboardElement extends HudElement {
     protected void layout(HudFrame frame) {
         collect(frame);
         boolean head = headerOn();
-        float w = head ? title.width(9f) + 12f : 0f;
+        float w = head ? title.width(9f) + 16f : 0f;
         for (Line line : lines) {
-            float scoreW = !scores.enabled() || line.score.isBlank() ? 0f : line.score.width(SIZE) + 14f;
+            float scoreW = !scores.enabled() || line.score.isBlank() ? 0f : line.score.width(SIZE) + 16f;
             w = Math.max(w, line.name.width(SIZE) + scoreW);
         }
         float tw = Math.max(114f, w + PAD * 2f);
-        float th = (head ? HEADER + 5f : 7f) + lines.size() * ROW + 7f;
+        float th = (head ? HEADER : 2f) + lines.size() * ROW + 2f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
@@ -137,31 +138,33 @@ public final class ScoreboardElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean head = headerOn();
-        HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+        HudChrome.frame(c, x, y, width, height, 0, true);
         c.pushClip(x, y, width, height);
-        float firstRow = y + (head ? HEADER + 5f : 7f);
+        float firstRow = y + (head ? HEADER + 1f : 2f);
         if (head) {
-            float ts = 9f;
+            c.rect(x + 0.5f, y + 0.5f, width - 1f, HEADER - 0.5f, 0f, Theme.DARK ? 0x1AFFFFFF : 0x14000000);
+            float ts = 8.8f;
             float tw = title.width(ts);
-            float cy = y + HEADER * 0.5f + 0.5f;
-            HudStyle.notch(c, x + 5f, cy, 8f, Theme.accent, 0.9f);
-            float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD + 3f;
+            float cy = y + HEADER * 0.5f;
+            float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
             title.draw(c, tx, cy, ts, Theme.TEXT);
-            if (!lines.isEmpty()) {
-                HudStyle.divider(c, x + PAD, y + HEADER, width - PAD * 2f, 0.9f);
-            }
+            c.gradientH(Shape.rect(x + 1f, y + HEADER - 1f, width - 2f, 1f, 0f), Theme.accent, Theme.ACCENT_2);
         }
         float right = x + width - PAD;
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
-            float cy = firstRow + ROW * 0.5f + i * ROW;
+            float ry = firstRow + i * ROW;
+            if ((i & 1) == 1) {
+                c.rect(x + 1f, ry, width - 2f, ROW, 0f, Theme.DARK ? 0x0CFFFFFF : 0x0A000000);
+            }
+            float cy = ry + ROW * 0.5f;
             line.name.draw(c, x + PAD, cy, SIZE, Theme.TEXT);
             if (!scores.enabled() || line.score.isBlank()) {
                 continue;
             }
             if (isNumber(line.plainScore) && scoreColor.is("Приглушённый")) {
                 odometers.computeIfAbsent(line.owner, k -> new Odometer())
-                        .draw(c, Fonts.TEXT_BOLD, line.plainScore, right, cy, SIZE, Theme.TEXT_DIM, frame.dt);
+                        .draw(c, Fonts.TEXT_BOLD, line.plainScore, right, cy, SIZE, Theme.accent, frame.dt);
             } else {
                 line.score.draw(c, right - line.score.width(SIZE), cy, SIZE, Theme.TEXT);
             }

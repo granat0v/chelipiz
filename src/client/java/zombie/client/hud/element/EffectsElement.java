@@ -1,17 +1,16 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudStyle;
-import zombie.client.hud.ListBlock;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
-import zombie.client.ui.Odometer;
 import zombie.client.ui.Colors;
+import zombie.client.ui.Odometer;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import net.minecraft.client.gui.hud.InGameHud;
@@ -30,43 +29,43 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Active status effects: the game's own effect icon, name, level and time left, as a {@link ListBlock}
- * with a header. The icon fades in and out when the effect is about to run out, faster as the end
- * gets closer; an optional bar shows the share of the time that is left.
+ * Active status effects rendered from scratch as stacked tactical cartridge strips:
+ * sharp color-coded vertical timer bar, sprite slot, name + boxed Roman numeral level chip,
+ * tabular countdown odometer and an optional sharp segmented duration rail.
  */
 public final class EffectsElement extends HudElement {
-    private static final float NAME = 9f;
-    private static final float TIME = 9f;
+    private static final float HEAD_H = 16.5f;
+    private static final float ROW_H = 21f;
+    private static final float PAD_X = 7f;
+    private static final float ICON = 12.5f;
+    private static final float NAME = 8.8f;
+    private static final float TIME = 8.8f;
     private static final String[] ROMAN = {"", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"};
+    private static final int CRIMSON = 0xFFE5486A;
 
     private final ModeSetting order = add(new ModeSetting("Порядок", "Как в игре", "Как в игре", "По времени", "По имени"));
     private final BoolSetting levels = add(new BoolSetting("Уровень эффекта", true));
     private final BoolSetting blink = add(new BoolSetting("Мигать перед концом", true));
     private final NumberSetting warnAt = add(new NumberSetting("Предупреждать за", 10, 3, 30, 1, " с"));
-    private final BoolSetting bar = add(new BoolSetting("Полоска времени", false));
+    private final BoolSetting bar = add(new BoolSetting("Полоска времени", true));
     private final BoolSetting harmful = add(new BoolSetting("Негативные малиновым", true));
     private final BoolSetting hidden = add(new BoolSetting("Скрытые эффекты", true)
             .describe("Эффекты, у которых сервер спрятал значок (так делают многие PvP-серверы). Игра их не "
                     + "показывает, но они действуют"));
-    /** Crimson for harmful effects: deep enough to read as a warning, soft enough not to shout. */
-    private static final int CRIMSON = 0xFFE5486A;
 
-    private final ListBlock block = new ListBlock();
-    private final Anim panelW = new Anim(-1f, 12f);
-    private final Anim panelH = new Anim(-1f, 12f);
+    private final Anim panelW = new Anim(-1f, 14f);
+    private final Anim panelH = new Anim(-1f, 14f);
     private final Map<String, Odometer> timers = new HashMap<>();
     private final Map<String, Float> phases = new HashMap<>();
     private final Map<String, Integer> longest = new HashMap<>();
     private final List<Row> rows = new ArrayList<>();
     private float dt;
 
-    /** One effect line. {@code ticks} is the time left, negative for infinite effects. */
     private record Row(String key, RegistryEntry<StatusEffect> type, String name, String level, String time, int ticks) {
     }
 
     public EffectsElement() {
         super("effects", "Potions", Icons.FLASK, 0f, 0.08f);
-        iconSideSetting();
         headerSetting(true);
     }
 
@@ -96,7 +95,6 @@ public final class EffectsElement extends HudElement {
             }
         }
         if (rows.isEmpty() && frame.editing) {
-            // placeholder rows so the block can be placed in the layout editor
             rows.add(new Row("sample.speed", StatusEffects.SPEED, StatusEffects.SPEED.value().getName().getString(),
                     levels.enabled() ? "II" : "", "1:24", 1680));
             rows.add(new Row("sample.fire", StatusEffects.FIRE_RESISTANCE,
@@ -125,7 +123,6 @@ public final class EffectsElement extends HudElement {
                 : String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
-    /** Width of a time string with every digit at the tabular advance, so the countdown never jitters. */
     private static float timeWidth(String time) {
         float digit = Fonts.TEXT_BOLD.digitAdvance() * TIME / Fonts.TEXT_BOLD.base();
         float w = 0f;
@@ -136,10 +133,10 @@ public final class EffectsElement extends HudElement {
         return w;
     }
 
-    private static float nameWidth(Row row) {
-        float w = Fonts.TEXT.width(row.name, NAME);
+    private static float nameChipWidth(Row row) {
+        float w = Fonts.TEXT_BOLD.width(row.name, NAME);
         if (!row.level.isEmpty()) {
-            w += 4f + Fonts.TEXT_BOLD.width(row.level, NAME);
+            w += 4f + Fonts.TEXT_BOLD.width(row.level, 6.8f) + 6f;
         }
         return w;
     }
@@ -152,27 +149,24 @@ public final class EffectsElement extends HudElement {
     protected void layout(HudFrame frame) {
         dt = frame.dt;
         collect(frame);
-        block.update(headerOn(), iconsRight(alignRight()), frame.dt);
         float nameW = 0f;
         float timeW = 0f;
         for (Row row : rows) {
-            nameW = Math.max(nameW, nameWidth(row));
+            nameW = Math.max(nameW, nameChipWidth(row));
             timeW = Math.max(timeW, timeWidth(row.time));
         }
-        float tw = block.width(nameW + 16f + timeW, title());
-        float th = block.height(rows.size());
+        float headW = headerOn() ? HudChrome.tagWidth("EFFECTS") + 32f : 0f;
+        float rowW = 3f + PAD_X * 2f + ICON + 7f + nameW + 14f + timeW;
+        float tw = Math.max(headW, rowW);
+        float th = (headerOn() ? HEAD_H : 0f) + rows.size() * ROW_H + 1f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
         }
-        width = Math.max(60f, panelW.update(frame.dt, tw));
-        height = Math.max(20f, panelH.update(frame.dt, th));
+        width = Math.max(88f, panelW.update(frame.dt, tw));
+        height = Math.max(22f, panelH.update(frame.dt, th));
     }
 
-    /**
-     * Icon opacity. Above the warning time it is solid; below, it eases between full and faint on a
-     * sine whose rate rises from about one to three cycles per second as the effect runs out.
-     */
     private float iconAlpha(Row row, float dt) {
         int warn = warnTicks();
         if (!blink.enabled() || row.ticks < 0 || row.ticks > warn) {
@@ -183,66 +177,75 @@ public final class EffectsElement extends HudElement {
         float rate = 1f + 2f * (1f - left);
         float phase = phases.getOrDefault(row.key, 0f) + dt * rate * (float) (Math.PI * 2.0);
         phases.put(row.key, phase % (float) (Math.PI * 2.0));
-        return 0.62f + 0.38f * (float) Math.cos(phase);
+        return 0.55f + 0.45f * (float) Math.cos(phase);
     }
-
-    private final ListBlock.Rows lines = new ListBlock.Rows() {
-        @Override
-        public int count() {
-            return rows.size();
-        }
-
-        @Override
-        public void icon(Canvas c, int index, float cx, float cy) {
-            SpriteAtlasTexture atlas = Canvas.spriteAtlas();
-            if (atlas == null) {
-                return;
-            }
-            Row row = rows.get(index);
-            Sprite sprite = atlas.getSprite(InGameHud.getEffectTexture(row.type));
-            float s = ListBlock.ICON;
-            c.sprite(sprite, cx - s * 0.5f, cy - s * 0.5f, s, s, Canvas.multiplyAlpha(0xFFFFFFFF, iconAlpha(row, dt)));
-        }
-
-        @Override
-        public void content(Canvas c, int index, float x, float right, float rowCy) {
-            Row row = rows.get(index);
-            float cy = bar.enabled() && row.ticks >= 0 ? rowCy - 1.5f : rowCy;
-            boolean bad = harmful.enabled() && row.type.value().getCategory() == StatusEffectCategory.HARMFUL;
-            int nameColor = bad ? CRIMSON : Theme.TEXT;
-            int levelColor = bad ? Colors.alpha(CRIMSON, 0.7f) : Theme.TEXT_DIM;
-            boolean ending = row.ticks >= 0 && row.ticks <= warnTicks();
-            int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.8f) : Theme.TEXT_DIM;
-            Odometer timer = timers.computeIfAbsent(row.key, k -> new Odometer());
-            if (block.mirrored()) {
-                // toward the right screen edge: the name hugs the icon on the right, the time leads
-                float nameX = right - nameWidth(row);
-                float adv = c.text(Fonts.TEXT, row.name, nameX, cy, NAME, nameColor);
-                if (!row.level.isEmpty()) {
-                    c.text(Fonts.TEXT_BOLD, row.level, nameX + adv + 4f, cy, NAME, levelColor);
-                }
-                timer.draw(c, Fonts.TEXT_BOLD, row.time, x + timeWidth(row.time), cy, TIME, timeColor, dt);
-            } else {
-                float adv = c.text(Fonts.TEXT, row.name, x, cy, NAME, nameColor);
-                if (!row.level.isEmpty()) {
-                    c.text(Fonts.TEXT_BOLD, row.level, x + adv + 4f, cy, NAME, levelColor);
-                }
-                timer.draw(c, Fonts.TEXT_BOLD, row.time, right, cy, TIME, timeColor, dt);
-            }
-            if (bar.enabled() && row.ticks >= 0) {
-                float share = Math.min(1f, row.ticks / (float) Math.max(1, longest.getOrDefault(row.key, row.ticks)));
-                HudStyle.meter(c, x, rowCy + 4.5f, right - x, 1.5f, share, 0f, ending ? Theme.WARN : bad ? CRIMSON : Theme.accent,
-                        block.mirrored());
-            }
-        }
-    };
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         if (rows.isEmpty()) {
             return;
         }
-        block.render(c, frame, x, y, width, height, headerView, icon(), title(), lines, frame.dt);
+        boolean right = alignRight();
+        HudChrome.frame(c, x, y, width, height, 0, true);
+        c.pushClip(x, y, width, height);
+        float rowY = y;
+        if (headerOn()) {
+            HudChrome.headerBand(c, x, y, width, HEAD_H, "EFFECTS", String.format("%02d", rows.size()),
+                    Theme.accent, Theme.ON_ACCENT, right);
+            rowY += HEAD_H;
+        }
+        SpriteAtlasTexture atlas = Canvas.spriteAtlas();
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (i > 0) {
+                HudChrome.gridH(c, x + 3f, rowY, width - 6f, Theme.DARK ? 0x12FFFFFF : 0x12000000);
+            }
+            boolean bad = harmful.enabled() && row.type.value().getCategory() == StatusEffectCategory.HARMFUL;
+            boolean ending = row.ticks >= 0 && row.ticks <= warnTicks();
+            int accentCol = ending ? Theme.WARN : bad ? CRIMSON : Theme.accent;
+            float alpha = iconAlpha(row, dt);
+            HudChrome.railV(c, right ? x + width - 2.5f : x + 0.5f, rowY + 2f, ROW_H - 4f, 2f,
+                    Colors.alpha(accentCol, ending ? alpha : 0.9f));
+
+            float cy = rowY + ROW_H * 0.5f - (bar.enabled() && row.ticks >= 0 ? 1f : 0f);
+            float ix = right ? x + width - 3f - PAD_X - ICON : x + 3f + PAD_X;
+            if (atlas != null) {
+                Sprite sprite = atlas.getSprite(InGameHud.getEffectTexture(row.type));
+                c.sprite(sprite, ix, cy - ICON * 0.5f, ICON, ICON, Canvas.multiplyAlpha(0xFFFFFFFF, alpha));
+            }
+            int nameColor = bad ? CRIMSON : Theme.TEXT;
+            int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.9f) : Theme.TEXT_DIM;
+            Odometer timer = timers.computeIfAbsent(row.key, k -> new Odometer());
+            if (right) {
+                float nr = ix - 7f;
+                float nw = nameChipWidth(row);
+                float tx = nr - nw;
+                float adv = c.text(Fonts.TEXT_BOLD, row.name, tx, cy, NAME, nameColor);
+                if (!row.level.isEmpty()) {
+                    float cw = Fonts.TEXT_BOLD.width(row.level, 6.8f) + 6f;
+                    c.rect(tx + adv + 4f, cy - 5f, cw, 10f, HudChrome.R_MICRO, Colors.alpha(accentCol, 0.25f));
+                    c.textCentered(Fonts.TEXT_BOLD, row.level, tx + adv + 4f + cw * 0.5f, cy, 6.8f, accentCol);
+                }
+                timer.draw(c, Fonts.TEXT_BOLD, row.time, x + PAD_X + timeWidth(row.time), cy, TIME, timeColor, dt);
+            } else {
+                float tx = ix + ICON + 7f;
+                float adv = c.text(Fonts.TEXT_BOLD, row.name, tx, cy, NAME, nameColor);
+                if (!row.level.isEmpty()) {
+                    float cw = Fonts.TEXT_BOLD.width(row.level, 6.8f) + 6f;
+                    c.rect(tx + adv + 4f, cy - 5f, cw, 10f, HudChrome.R_MICRO, Colors.alpha(accentCol, 0.25f));
+                    c.textCentered(Fonts.TEXT_BOLD, row.level, tx + adv + 4f + cw * 0.5f, cy, 6.8f, accentCol);
+                }
+                timer.draw(c, Fonts.TEXT_BOLD, row.time, x + width - PAD_X, cy, TIME, timeColor, dt);
+            }
+            if (bar.enabled() && row.ticks >= 0) {
+                float share = Math.min(1f, row.ticks / (float) Math.max(1, longest.getOrDefault(row.key, row.ticks)));
+                float bx = x + (right ? PAD_X : 3f + PAD_X);
+                float bw = width - PAD_X * 2f - 3f;
+                HudChrome.railBar(c, bx, rowY + ROW_H - 3f, bw, 1.5f, share, 0f, accentCol, right);
+            }
+            rowY += ROW_H;
+        }
+        c.popClip();
         if (timers.size() > 48) {
             timers.clear();
         }

@@ -192,7 +192,7 @@ public final class HudEditor {
             float y = ey(e) - OUTLINE;
             float w = ew(e) + OUTLINE * 2f;
             float h = eh(e) + OUTLINE * 2f;
-            Shape box = Shape.rect(x, y, w, h, 9f);
+            Shape box = Shape.rect(x, y, w, h, HudChrome.R_FRAME);
             if (all && hv < 0.99f) {
                 c.pushAlpha(1f - hv);
                 c.stroke(box, 1f, Theme.HAIRLINE);
@@ -236,7 +236,8 @@ public final class HudEditor {
         float h = 18f;
         float x = Math.max(4f, Math.min(screenW - w - 4f, cx - w * 0.5f));
         c.pushAlpha(a);
-        c.rect(x, y, w, h, h * 0.5f, Theme.accent);
+        c.rect(x, y, w, h, HudChrome.R_MICRO, Theme.accent);
+        c.stroke(Shape.rect(x, y, w, h, HudChrome.R_MICRO), 0.75f, Colors.alpha(Theme.ON_ACCENT, 0.25f));
         c.icon(icon, x + 11f, y + h * 0.5f, 9f, Theme.ON_ACCENT);
         c.text(Fonts.TEXT_BOLD, text, x + 20f, y + h * 0.5f, 8.5f, Theme.ON_ACCENT);
         c.popAlpha();

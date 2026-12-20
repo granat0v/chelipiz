@@ -2,7 +2,6 @@ package zombie.client.hud.element;
 
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudStyle;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.ModuleManager;
@@ -190,7 +189,7 @@ public final class ModuleListElement extends HudElement {
             if (showBar) {
                 float tWave = 0.5f - 0.5f * (float) Math.cos(Math.PI * 2.0 * ((cy - y) / span - phase));
                 int barColor = Colors.lerp(cStart, cEnd, tWave);
-                HudStyle.notch(c, barX, cy, 8.5f, barColor, p);
+                c.rect(barX - 0.9f, cy - 4.5f, 1.8f, 9f, 0f, barColor);
             }
 
             c.popAlpha();

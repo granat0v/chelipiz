@@ -1,8 +1,8 @@
 package zombie.client.hud.element;
 
+import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
-import zombie.client.hud.HudStyle;
 import zombie.client.hud.HudManager;
 import zombie.client.hud.Readouts;
 import zombie.client.media.MediaSession;
@@ -19,7 +19,6 @@ import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
 import zombie.client.ui.Odometer;
-import zombie.client.ui.Switch;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -798,26 +797,27 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             cardX.get(slot.key + slot.row).update(frame.dt, slot.x);
         }
         float topH = h.get();
-        float r = topH * 0.5f;
         float vis = rowPresence.get();
         float px = pillX(x);
-        Shape shape = Shape.rect(px, y, pillW, topH, r);
         float rowH = ROW_H * vis;
         float bw = rowW.get();
         float bx = barX(x, bw);
-        float rr = rowH * 0.5f;
+
+        // crisp architectural top deck — no rounded pill, no soft fillet blob
+        int deckAccent = switch (kind) {
+            case WARNING -> Theme.WARN;
+            case EVENT -> eventColor != 0 ? eventColor : Theme.accent;
+            case TARGET -> healthBar.get() < 0.3f ? Theme.WARN : Theme.accent;
+            case BOSS -> bossColor;
+            default -> 0;
+        };
+        HudChrome.frame(c, px, y, pillW, topH, deckAccent, true);
         if (vis > 0.01f && bw > 4f) {
-            float fillet = FILLET * Math.min(1f, vis * 1.5f);
-            if (bw <= pillW) {
-                float rad = Math.min(ROW_H * 0.5f, rr + r * 0.5f);
-                shape = Shape.rect(bx, y + r, bw, topH - r + rowH).radii(0f, 0f, rad, rad)
-                        .fillet(px, y, pillW, topH, r, fillet);
-            } else {
-                shape = Shape.rect(px, y, pillW, topH + rr).radii(r, r, 0f, 0f)
-                        .fillet(bx, y + topH, bw, rowH, rr, fillet);
-            }
+            float rowTop = y + topH;
+            c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
+            HudChrome.frame(c, bx, rowTop + 1.5f, bw, rowH - 1.5f, 0, true);
+            c.popAlpha();
         }
-        frame.panel(c, shape);
 
         float in = Easing.outCubic(Easing.clamp01((switchTime - 0.06f) * 5f));
         float out = 1f - Easing.clamp01(switchTime * 6f);
@@ -833,13 +833,13 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.popClip();
 
         if (vis > 0.01f) {
-            float rowTop = y + topH;
+            float rowTop = y + topH + 1.5f;
             c.pushClip(Math.min(bx, px), rowTop, Math.max(bw, pillW), rowH + 1f);
             c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-            float rowCy = rowTop + ROW_H * 0.5f - 1f;
+            float rowCy = rowTop + (ROW_H - 1.5f) * 0.5f;
             if (dragKey != null && shownRow(1).isEmpty()) {
-                c.dashed(Shape.rect(bx + 4f, rowTop + 3f, bw - 8f, ROW_H - 6f, (ROW_H - 6f) * 0.5f), 1f, 6f, time * 10f,
-                        Colors.alpha(Theme.accent, dropRow == 1 ? 0.8f : 0.35f));
+                c.dashed(Shape.rect(bx + 3f, rowTop + 2.5f, bw - 6f, ROW_H - 6.5f, HudChrome.R_CELL), 1f, 5f, time * 10f,
+                        Colors.alpha(Theme.accent, dropRow == 1 ? 0.85f : 0.4f));
             }
             drawCards(c, frame, 1, y, rowCy);
             c.popAlpha();
@@ -862,7 +862,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
                 float lx = cardX.get(last.key + last.row).get() + last.w;
                 float mid = (lx + sx) * 0.5f;
                 if (sx - lx < DIVIDER * 4f) {
-                    HudStyle.dividerV(c, mid, cy - 4.5f, 9f, 0.85f);
+                    HudChrome.gridV(c, mid, cy - 6f, 12f, Theme.DARK ? 0x22FFFFFF : 0x1E000000);
                 }
             }
             drawCard(c, frame, slot.key, sx, cy);
@@ -902,10 +902,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         boolean out = dropRow < 0;
         c.pushTransform(left + cw * 0.5f, cy, k);
         c.pushAlpha(out ? 0.55f : 1f);
-        Shape pill = Shape.rect(-pw * 0.5f, -ph * 0.5f, pw, ph, ph * 0.5f);
-        c.shadow(pill, 14f, Colors.alpha(Theme.SHADOW, 0.8f), false);
-        frame.surface(c, pill);
-        c.stroke(pill, 1f, out ? Colors.alpha(CRIMSON, 0.7f) : Colors.alpha(Theme.accent, 0.6f));
+        HudChrome.frame(c, -pw * 0.5f, -ph * 0.5f, pw, ph, out ? CRIMSON : Theme.accent, true);
         drawCard(c, frame, dragKey, -cw * 0.5f, 0f);
         c.popAlpha();
         c.popTransform();
@@ -934,93 +931,85 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             return;
         }
         float k = switchKnob.get();
-        float cx = left + 6f + 12f;
+        float bx = left + 6f;
         Category category = toggleModule.category();
-        c.circle(cx, cy, 12f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
-        c.icon(category.icon(), cx, cy, 11f, Colors.lerp(Theme.TEXT_DIM, Theme.ON_ACCENT, k));
+        int bg = Colors.lerp(Theme.CONTROL, Theme.accent, k);
+        HudChrome.cellBox(c, bx, cy - 11f, 22f, 22f, bg, Colors.alpha(toggleOn ? Theme.accent : Theme.TEXT_FAINT, 0.55f));
+        c.icon(category.icon(), bx + 11f, cy, 10.5f, Colors.lerp(Theme.TEXT_DIM, Theme.ON_ACCENT, k));
 
-        float tx = left + 6f + 24f + 9f;
-        c.text(Fonts.TEXT_BOLD, toggleModule.name(), tx, cy - 5.5f, 10f, Theme.TEXT);
-        c.text(Fonts.TEXT, toggleOn ? "Включён" : "Выключен", tx, cy + 6.5f, 8.5f, toggleOn ? Theme.accent : Theme.TEXT_DIM);
+        float tx = bx + 22f + 8f;
+        HudChrome.micro(c, toggleOn ? "MODULE // ON" : "MODULE // OFF", tx, cy - 8f, toggleOn ? Theme.accent : Theme.TEXT_FAINT);
+        c.text(Fonts.TEXT_BOLD, toggleModule.name(), tx, cy + 2f, 10f, Theme.TEXT);
 
-        float sw = 28f;
-        float sh = 14f;
-        float sx = left + contentWidth(Kind.TOGGLE) - 13f - sw;
-        Switch.draw(c, sx, cy - sh * 0.5f, sw, sh, k, 0f);
+        float rx = left + contentWidth(Kind.TOGGLE) - 18f;
+        HudChrome.led(c, rx, cy, 6.5f, Theme.accent, k);
     }
 
     private void drawWarning(Canvas c, float left, float cy) {
-        float cx = left + 6f + 12f;
-        c.circle(cx, cy, 12f, Colors.alpha(Theme.WARN, 0.18f));
-        c.icon(warnIcon, cx, cy, 11f, Theme.WARN);
-        float tx = left + 6f + 24f + 9f;
-        c.text(Fonts.TEXT_BOLD, warnTitle, tx, cy - 5.5f, 10f, Theme.TEXT);
-        c.text(Fonts.TEXT, warnDetail, tx, cy + 6.5f, 8.5f, Theme.TEXT_DIM);
+        float bx = left + 6f;
+        HudChrome.cellBox(c, bx, cy - 11f, 22f, 22f, Colors.alpha(Theme.WARN, 0.2f), Colors.alpha(Theme.WARN, 0.55f));
+        c.icon(warnIcon, bx + 11f, cy, 10.5f, Theme.WARN);
+        float tx = bx + 22f + 8f;
+        HudChrome.micro(c, "ALERT", tx, cy - 8f, Theme.WARN);
+        c.text(Fonts.TEXT_BOLD, warnTitle, tx, cy + 1f, 9.6f, Theme.TEXT);
+        c.text(Fonts.TEXT, warnDetail, tx, cy + 9f, 7.6f, Theme.TEXT_DIM);
     }
 
     private void drawEvent(Canvas c, float left, float cy) {
-        float cx = left + 6f + 12f;
+        float bx = left + 6f;
+        float cx = bx + 11f;
         float age = time - eventStart;
-        // the icon pops in, a ring pings out twice
         float pop = Easing.clamp01(age / 0.35f);
         float scale = 0.6f + 0.4f * (1f - (float) Math.pow(1f - pop, 3)) + 0.08f * (float) Math.sin(Math.min(1f, pop) * Math.PI);
         for (int i = 0; i < 2; i++) {
             float t = (age - i * 0.28f) / 0.9f;
             if (t > 0f && t < 1f) {
-                float r = 12f + 9f * Easing.outCubic(t);
-                c.stroke(Shape.rect(cx - r, cy - r, r * 2f, r * 2f, r), 1.3f, Colors.alpha(eventColor, (1f - t) * 0.55f));
+                float r = 11f + 9f * Easing.outCubic(t);
+                c.stroke(Shape.rect(cx - r, cy - r, r * 2f, r * 2f, HudChrome.R_CELL), 1.1f, Colors.alpha(eventColor, (1f - t) * 0.55f));
             }
         }
-        c.circle(cx, cy, 12f * scale, Colors.alpha(eventColor, 0.2f));
-        c.icon(eventIcon, cx, cy, 11f * scale, eventColor);
-        float tx = left + 6f + 24f + 9f;
+        HudChrome.cellBox(c, bx, cy - 11f, 22f, 22f, Colors.alpha(eventColor, 0.2f), Colors.alpha(eventColor, 0.5f));
+        c.icon(eventIcon, cx, cy, 10.5f * scale, eventColor);
+        float tx = bx + 22f + 8f;
         float slide = (1f - Easing.outCubic(Easing.clamp01((age - 0.05f) / 0.3f))) * 6f;
-        c.text(Fonts.TEXT_BOLD, eventTitle, tx + slide, cy - 5.5f, 10f, Theme.TEXT);
-        c.text(Fonts.TEXT, eventDetail, tx + slide * 1.6f, cy + 6.5f, 8.5f, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT_BOLD, eventTitle, tx + slide, cy - 5f, 9.8f, Theme.TEXT);
+        c.text(Fonts.TEXT, eventDetail, tx + slide * 1.6f, cy + 6f, 8.2f, Theme.TEXT_DIM);
     }
 
     private void drawTarget(Canvas c, HudFrame frame, float left, float cy) {
         float ps = 30f;
         float wx = left + 6f;
-        // the portrait (live model or face) is drawn by the game into this well, see drawVanilla
-        c.rect(wx, cy - ps * 0.5f, ps, ps, ps * 0.5f, Theme.WELL);
-
-        float tx = left + 6f + 30f + 9f;
-        c.text(Fonts.TEXT_BOLD, targetName, tx, cy - 6f, 10f, Theme.TEXT);
-        float barW = Math.max(Fonts.TEXT_BOLD.width(targetName, 10f), 92f);
-        float barY = cy + 5.5f;
         float ratio = healthBar.get();
         int color = ratio < 0.3f ? Theme.WARN : Theme.accent;
-        c.rect(tx, barY, barW, 4f, 2f, Theme.CONTROL);
-        c.rect(tx, barY, Math.max(4f, barW * healthTrail.get()), 4f, 2f, Colors.alpha(Theme.TEXT, 0.35f));
-        c.rect(tx, barY, Math.max(4f, barW * ratio), 4f, 2f, color);
+        // square viewfinder portrait well
+        HudChrome.cellBox(c, wx, cy - ps * 0.5f, ps, ps, Theme.WELL, Colors.alpha(color, 0.4f));
+        HudChrome.brackets(c, wx, cy - ps * 0.5f, ps, ps, 4.5f, 1f, color);
+
+        float tx = wx + ps + 8f;
+        c.text(Fonts.TEXT_BOLD, targetName, tx, cy - 6f, 9.8f, Theme.TEXT);
+        float barW = Math.max(Fonts.TEXT_BOLD.width(targetName, 9.8f), 92f);
+        float barY = cy + 4.5f;
+        HudChrome.segmentedBar(c, tx, barY, barW, 4f, 12, ratio, healthTrail.get(), color, false);
 
         float value = target == null ? 0f : target.getHealth();
         String text = String.format(Locale.ROOT, "%.1f", value);
-        float right = tx + barW + 14f + healthWidth() - 13f;
-        health.draw(c, Fonts.TEXT_BOLD, text, right, cy, 10f, Theme.TEXT, frame.dt);
-        c.icon(Icons.HEART, right + 8f, cy, 9.5f, color);
+        float right = tx + barW + 14f + healthWidth() - 10f;
+        health.draw(c, Fonts.TEXT_BOLD, text, right, cy, 10.5f, color, frame.dt);
     }
 
-    /** Boss bar: the name and a smooth bar in the boss color with a trail where health was lost; no numbers. */
+    /** Boss bar: faceted uppercase header and a 16-segment bar in the boss color. */
     private void drawBoss(Canvas c, float left, float cy, float cw) {
-        float inner = left + 18f;
-        float right = left + cw - 18f;
-        float extraW = bossExtra > 0 ? Fonts.TEXT_BOLD.width("+" + bossExtra, 8f) + 10f : 0f;
+        float inner = left + 12f;
+        float right = left + cw - 12f;
+        float extraW = bossExtra > 0 ? Fonts.TEXT_BOLD.width("+" + bossExtra, 7.6f) + 8f : 0f;
         float barRight = right - extraW;
-        String name = Fonts.TEXT_BOLD.trim(bossName, 9f, barRight - inner);
-        c.textCentered(Fonts.TEXT_BOLD, name, (inner + barRight) * 0.5f, cy - 5f, 9f, Theme.TEXT);
-        float by = cy + 5f;
+        String name = Fonts.TEXT_BOLD.trim(bossName, 8.8f, barRight - inner);
+        c.textCentered(Fonts.TEXT_BOLD, name, (inner + barRight) * 0.5f, cy - 5.5f, 8.8f, Theme.TEXT);
+        float by = cy + 3.5f;
         float bw = barRight - inner;
-        float bh = 4f;
-        c.rect(inner, by - bh * 0.5f, bw, bh, bh * 0.5f, Theme.CONTROL);
-        c.rect(inner, by - bh * 0.5f, Math.max(bh, bw * bossTrail.get()), bh, bh * 0.5f, Colors.alpha(bossColor, 0.35f));
-        float fill = Math.max(bh, bw * bossBar.get());
-        c.shadow(Shape.rect(inner, by - bh * 0.5f, fill, bh, bh * 0.5f), 6f, Colors.alpha(bossColor, 0.45f), false);
-        c.rect(inner, by - bh * 0.5f, fill, bh, bh * 0.5f, bossColor);
+        HudChrome.segmentedBar(c, inner, by, bw, 3.8f, 16, bossBar.get(), bossTrail.get(), bossColor, false);
         if (bossExtra > 0) {
-            String more = "+" + bossExtra;
-            c.textRight(Fonts.TEXT_BOLD, more, right, cy, 8f, Theme.TEXT_DIM);
+            c.textRight(Fonts.TEXT_BOLD, "+" + bossExtra, right, cy, 7.6f, Theme.TEXT_DIM);
         }
     }
 
@@ -1096,7 +1085,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         if (m.coverShown()) {
             float ax = left + MEDIA_INSET;
             float ay = cy - MEDIA_ART * 0.5f;
-            float r = 7f;
+            float r = HudChrome.R_CELL;
             c.rect(ax, ay, MEDIA_ART, MEDIA_ART, r, Theme.WELL);
             float a = mediaArt.get();
             if (a < 0.999f) {
@@ -1106,9 +1095,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
                 c.artwork(Shape.rect(ax, ay, MEDIA_ART, MEDIA_ART, r), Colors.alpha(0xFFFFFFFF, a));
             }
             if (!s.playing()) {
-                c.rect(ax, ay, MEDIA_ART, MEDIA_ART, r, Colors.alpha(0xFF000000, 0.35f));
-                c.icon(Icons.PLAY, ax + MEDIA_ART * 0.5f + 0.6f, cy, 9f, 0xFFFFFFFF); // the click resumes
+                c.rect(ax, ay, MEDIA_ART, MEDIA_ART, r, Colors.alpha(0xFF000000, 0.38f));
+                c.icon(Icons.PLAY, ax + MEDIA_ART * 0.5f + 0.6f, cy, 9f, 0xFFFFFFFF);
             }
+            c.stroke(Shape.rect(ax, ay, MEDIA_ART, MEDIA_ART, r), 0.75f, Colors.alpha(accent, 0.45f));
         }
         float tx = left + mediaLeft();
         float maxW = mediaTextWidth();
@@ -1136,22 +1126,22 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         }
 
         if (m.progressShown() && s.durationMs() > 0L) {
-            float inset = h.get() * 0.5f;
-            float px = left - (pillW - cw) * 0.5f + inset; // the pill's left edge plus its corner
-            float pw = pillW - inset * 2f;
+            float px = left - (pillW - cw) * 0.5f + 3f;
+            float pw = pillW - 6f;
             float hv = mediaBarHover.get();
-            float bh = 1.5f + 1.5f * ctl + 0.8f * hv;
-            float py = y + h.get() - 3f - (bh - 1.5f) * 0.5f;
+            float bh = 1.6f + 1.4f * ctl + 0.8f * hv;
+            float py = y + h.get() - bh - 0.5f;
             float frac = mediaSeeking ? mediaSeekFrac : Easing.clamp01(m.positionMs() / (float) s.durationMs());
-            c.rect(px, py, pw, bh, bh * 0.5f, Colors.alpha(Theme.TEXT, 0.1f + 0.04f * ctl));
-            c.rect(px, py, Math.max(bh, pw * frac), bh, bh * 0.5f, Colors.alpha(accent, 0.85f + 0.15f * hv));
+            c.rect(px, py, pw, bh, 0f, Colors.alpha(Theme.TEXT, 0.12f));
+            c.rect(px, py, Math.max(bh, pw * frac), bh, 0f, Colors.alpha(accent, 0.88f + 0.12f * hv));
             if (hv > 0.01f) {
-                c.circle(px + pw * frac, py + bh * 0.5f, 3.2f * hv + 0.4f, Colors.alpha(Theme.KNOB, hv));
+                float sz = 4f * hv + 1f;
+                c.rect(px + pw * frac - sz * 0.5f, py + bh * 0.5f - sz * 0.5f, sz, sz, 0f, Colors.alpha(Theme.KNOB, hv));
             }
         }
     }
 
-    /** Previous, play / pause and next, faded in over the level bars while the chat is open. */
+    /** Square hardware transport keys: previous, play / pause and next. */
     private void drawMediaButtons(Canvas c, float left, float cy, float cw, float ctl) {
         boolean playing = HudManager.MEDIA.state().playing();
         c.pushAlpha(ctl);
@@ -1161,11 +1151,14 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             float hv = mediaHover[i].get();
             float r = MEDIA_BTN[i];
             if (i == 1) {
-                c.circle(bx, cy, r, Colors.lerp(Colors.alpha(Theme.TEXT, 0.1f), Colors.alpha(Theme.TEXT, 0.18f), hv));
+                HudChrome.cellBox(c, bx - r, cy - r, r * 2f, r * 2f,
+                        Colors.lerp(Colors.alpha(Theme.TEXT, 0.1f), Colors.alpha(Theme.TEXT, 0.2f), hv),
+                        Colors.alpha(Theme.accent, 0.45f));
                 c.icon(icons[i], bx + (playing ? 0f : 0.6f), cy, 8.5f, Theme.TEXT);
             } else {
                 if (hv > 0.01f) {
-                    c.circle(bx, cy, r, Colors.alpha(Theme.SURFACE_HOVER, hv));
+                    HudChrome.cellBox(c, bx - r, cy - r, r * 2f, r * 2f,
+                            Colors.alpha(Theme.SURFACE_HOVER, hv), Colors.alpha(Theme.TEXT, 0.25f * hv));
                 }
                 c.icon(icons[i], bx, cy, 7.5f, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv));
             }
