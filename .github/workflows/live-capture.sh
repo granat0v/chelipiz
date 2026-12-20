@@ -72,6 +72,11 @@ shot() {
     local name="$1"
     xdotool mousemove 1279 719 2>/dev/null || true
     sleep 2
+    fast_shot "$name"
+}
+
+fast_shot() {
+    local name="$1"
     echo "shot $name WID=${WID:-none}"
     if [ -n "$WID" ]; then
         import -display "$DISPLAY" -window "$WID" -silent "$CAP/$name.png" || \
@@ -289,16 +294,21 @@ echo "=== Window title on main menu ===" >> "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pvz_title
 
-# Replay the entrance animation via 'r' so every phase captures cleanly at exact timestamps
+# Replay the entrance animation via 'r' using fast_shot (no hidden 2s sleep) to capture every phase
 focus_window
+xdotool mousemove 1279 719 2>/dev/null || true
 xdotool key --clearmodifiers r 2>/dev/null || true
-sleep 0.9
-shot pvz_intro_ascii
-sleep 1.5
-shot pvz_intro_spin
-sleep 1.2
-shot pvz_intro_grab
-sleep 2.6
+sleep 0.70
+fast_shot pvz_intro_ascii
+sleep 1.65
+fast_shot pvz_intro_spin
+sleep 1.45
+fast_shot pvz_intro_lunge
+sleep 0.35
+fast_shot pvz_intro_grab
+sleep 0.55
+fast_shot pvz_intro_pull
+sleep 1.6
 
 # Click the dancing zombie on the right to switch dance -> Party
 xdotool mousemove --sync 922 420 click 1 2>/dev/null || true

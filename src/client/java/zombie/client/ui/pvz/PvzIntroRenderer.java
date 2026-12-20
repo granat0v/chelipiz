@@ -18,11 +18,11 @@ import zombie.client.ui.anim.Easing;
  * </ol>
  */
 public final class PvzIntroRenderer {
-    public static final float T_ASCII_END = 1.55f;
-    public static final float T_SPIN_END = 3.45f;
-    public static final float T_GRAB_SNAP = 3.92f;
-    public static final float T_HOLD_END = 4.10f;
-    public static final float T_PULL_END = 4.88f;
+    public static final float T_ASCII_END = 1.60f;
+    public static final float T_SPIN_END = 3.80f;
+    public static final float T_GRAB_SNAP = 4.30f;
+    public static final float T_HOLD_END = 4.65f;
+    public static final float T_PULL_END = 5.45f;
     public static final float T_ZOMBIE_ARRIVED = T_GRAB_SNAP + 0.25f + 1.15f;
     public static final float TOTAL_DURATION = T_ZOMBIE_ARRIVED;
 
