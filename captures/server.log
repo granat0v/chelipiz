@@ -48,33 +48,33 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:/tmp/aqua-worldgen/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar)
 WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-[08:35:48] [ServerMain/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
-[08:35:50] [ServerMain/INFO]: No existing world data, creating new world
-[08:35:51] [ServerMain/INFO]: Loaded 1470 recipes
-[08:35:51] [ServerMain/INFO]: Loaded 1584 advancements
-[08:35:51] [Server thread/INFO]: Starting minecraft server version 1.21.11
-[08:35:51] [Server thread/INFO]: Loading properties
-[08:35:51] [Server thread/INFO]: Default game type: CREATIVE
-[08:35:51] [Server thread/INFO]: Generating keypair
-[08:35:51] [Server thread/INFO]: Starting Minecraft server on *:25565
-[08:35:51] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
-[08:35:51] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
-[08:35:51] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
-[08:35:51] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
-[08:35:51] [Server thread/INFO]: Preparing level "AquaWorld"
-[08:35:52] [Server thread/INFO]: Selecting global world spawn...
-[08:36:00] [Server thread/INFO]: Loading 0 persistent chunks...
-[08:36:00] [Server thread/INFO]: Preparing spawn area: 100%
-[08:36:00] [Server thread/INFO]: Time elapsed: 8649 ms
-[08:36:00] [Server thread/INFO]: Done (9.013s)! For help, type "help"
-[08:36:07] [Server thread/INFO]: Stopping the server
-[08:36:07] [Server thread/INFO]: Stopping server
-[08:36:07] [Server thread/INFO]: Saving players
-[08:36:07] [Server thread/INFO]: Saving worlds
-[08:36:07] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
-[08:36:07] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
-[08:36:07] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
-[08:36:07] [Server thread/INFO]: ThreadedAnvilChunkStorage (AquaWorld): All chunks are saved
-[08:36:07] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
-[08:36:07] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
-[08:36:07] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[08:45:47] [ServerMain/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[08:45:49] [ServerMain/INFO]: No existing world data, creating new world
+[08:45:50] [ServerMain/INFO]: Loaded 1470 recipes
+[08:45:50] [ServerMain/INFO]: Loaded 1584 advancements
+[08:45:50] [Server thread/INFO]: Starting minecraft server version 1.21.11
+[08:45:50] [Server thread/INFO]: Loading properties
+[08:45:50] [Server thread/INFO]: Default game type: CREATIVE
+[08:45:50] [Server thread/INFO]: Generating keypair
+[08:45:50] [Server thread/INFO]: Starting Minecraft server on *:25565
+[08:45:51] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[08:45:51] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
+[08:45:51] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[08:45:51] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[08:45:51] [Server thread/INFO]: Preparing level "AquaWorld"
+[08:45:51] [Server thread/INFO]: Selecting global world spawn...
+[08:46:01] [Server thread/INFO]: Loading 0 persistent chunks...
+[08:46:01] [Server thread/INFO]: Preparing spawn area: 100%
+[08:46:01] [Server thread/INFO]: Time elapsed: 9764 ms
+[08:46:01] [Server thread/INFO]: Done (10.121s)! For help, type "help"
+[08:46:09] [Server thread/INFO]: Stopping the server
+[08:46:09] [Server thread/INFO]: Stopping server
+[08:46:09] [Server thread/INFO]: Saving players
+[08:46:09] [Server thread/INFO]: Saving worlds
+[08:46:09] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
+[08:46:09] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
+[08:46:09] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
+[08:46:09] [Server thread/INFO]: ThreadedAnvilChunkStorage (AquaWorld): All chunks are saved
+[08:46:09] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[08:46:09] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[08:46:09] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
