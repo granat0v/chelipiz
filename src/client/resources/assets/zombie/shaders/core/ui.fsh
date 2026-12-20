@@ -246,60 +246,74 @@ vec3 wpParticles(vec2 uv, float t, vec3 a, vec3 b, vec3 base) {
     return col;
 }
 
-// luminous neon side ribbons: three flowing vertical energy waves hugging the left & right edges
-// with multi-stage exponential bloom (tight white-hot core, rich mid halo, wide atmospheric wash).
-// uv.x runs 0..aspect, uv.y runs 0..1 top-to-bottom.
+// smooth polynomial min so neighboring edge waves merge seamlessly around all four corners
+float waveSmin(float a, float b, float k) {
+    float h = max(k - abs(a - b), 0.0) / k;
+    return min(a, b) - h * h * k * 0.25;
+}
+
+// filled, luminous neon ocean waves hugging all four borders of the viewport (top, bottom, left, right).
+// three overlapping translucent strata with smooth organic crests and soft volumetric outer bloom —
+// no sharp laser lines, no corner seams, deep velvety obsidian center.
 vec3 wpNeonWaves(vec2 uv, float aspect, float t, vec3 a, vec3 b, vec3 base) {
     float nx = uv.x / max(aspect, 0.01);
     float ny = uv.y;
-    // Deep matte obsidian gradient with calm cool undertone (no muddy swamp wash)
-    vec3 col = base + vec3(0.004, 0.009, 0.011) * (1.0 - ny);
+    float ar = max(aspect, 0.01);
+    float pxL = nx * ar;
+    float pxR = (1.0 - nx) * ar;
+    float pxT = ny;
+    float pxB = 1.0 - ny;
 
-    // Subtle cool cyan secondary shift so the neon feels vibrant & layered
+    vec3 col = base + vec3(0.005, 0.009, 0.013) * (1.0 - ny);
     vec3 cMint = a;
-    vec3 cTeal = mix(b, vec3(0.10, 0.72, 0.88), 0.48);
+    vec3 cCyan = mix(b, vec3(0.07, 0.68, 0.88), 0.55);
 
-    // Soft side-wall ambient wash illuminating the glass edges
-    float edgeL = exp(-(nx * nx) / 0.022);
-    float edgeR = exp(-((1.0 - nx) * (1.0 - nx)) / 0.022);
-    float breathL = 0.78 + 0.22 * sin(ny * 2.6 - t * 0.52);
-    float breathR = 0.78 + 0.22 * sin(ny * 2.9 + t * 0.47 + 1.8);
-    col += mix(cMint, cTeal, ny * 0.75) * edgeL * 0.14 * breathL;
-    col += mix(cTeal, cMint, ny * 0.75) * edgeR * 0.14 * breathR;
+    // Gentle corner tide pull keeps waves flowing flush right into the four corners
+    float cL = exp(-pxL * 2.8);
+    float cR = exp(-pxR * 2.8);
+    float cT = exp(-pxT * 2.8);
+    float cB = exp(-pxB * 2.8);
+    float corner = (cL + cR) * (cT + cB);
 
-    // 3 flowing asymmetric ribbons per side
+    // 3 distinct overlapping filled translucent wave strata anchored to all 4 edges
     for (int i = 0; i < 3; i++) {
         float fi = float(i);
-        float spread = 0.024 + fi * 0.012;
-        float wL = 0.028 + fi * 0.036
-                 + spread * sin(ny * (3.1 + fi * 0.65) - t * (0.58 - fi * 0.10) + fi * 1.9)
-                 + 0.014 * cos(ny * (6.2 - fi * 0.7) + t * 0.34 + fi * 2.7);
-        float dL = abs(nx - wL);
-        float coreL = exp(-(dL * dL) / (0.0000075 + fi * 0.000003)) * (0.72 - fi * 0.18);
-        float midL  = exp(-(dL * dL) / (0.00038 + fi * 0.00028)) * (0.44 - fi * 0.10);
-        float wideL = exp(-(dL * dL) / (0.0075 + fi * 0.0040)) * (0.20 - fi * 0.045);
-        float hueL = 0.5 + 0.5 * sin(ny * 2.7 + t * 0.36 + fi * 1.4);
-        vec3 ribbonL = mix(cMint, cTeal, hueL);
-        float fadeL = smoothstep(0.42, 0.05, nx);
-        col += (mix(ribbonL, vec3(0.90, 1.0, 0.96), 0.68) * coreL + ribbonL * (midL + wideL)) * fadeL;
+        float bd  = (0.126 - fi * 0.036) + corner * (0.044 - fi * 0.012);
+        float amp = 0.052 - fi * 0.011;
+        float spd = 0.55 + fi * 0.16;
+        float ph  = fi * 2.35;
 
-        float wR = 0.972 - fi * 0.036
-                 - spread * sin(ny * (2.85 + fi * 0.72) + t * (0.54 - fi * 0.09) + fi * 2.4 + 1.1)
-                 - 0.015 * sin(ny * (5.9 + fi * 0.55) - t * 0.38 + fi * 1.3);
-        float dR = abs(nx - wR);
-        float coreR = exp(-(dR * dR) / (0.0000075 + fi * 0.000003)) * (0.72 - fi * 0.18);
-        float midR  = exp(-(dR * dR) / (0.00038 + fi * 0.00028)) * (0.44 - fi * 0.10);
-        float wideR = exp(-(dR * dR) / (0.0075 + fi * 0.0040)) * (0.20 - fi * 0.045);
-        float hueR = 0.5 + 0.5 * cos(ny * 2.9 - t * 0.33 + fi * 1.6);
-        vec3 ribbonR = mix(cTeal, cMint, hueR);
-        float fadeR = smoothstep(0.42, 0.05, 1.0 - nx);
-        col += (mix(ribbonR, vec3(0.90, 1.0, 0.96), 0.68) * coreR + ribbonR * (midR + wideR)) * fadeR;
+        float wL = bd + amp * (0.65 * sin(ny * (4.4 + fi * 1.5) - t * spd + ph)
+                             + 0.35 * sin(ny * (8.8 - fi * 0.8) + t * spd * 0.62 + ph * 1.4));
+        float wR = bd + amp * (0.65 * sin(ny * (4.7 + fi * 1.3) + t * spd * 0.92 + ph + 1.8)
+                             + 0.35 * cos(ny * (8.2 + fi * 0.9) - t * spd * 0.58 + ph * 1.1));
+        float wT = bd * 0.72 + amp * 0.76 * (0.65 * sin(nx * ar * (3.6 + fi * 1.1) + t * spd * 0.86 + ph + 2.4)
+                                           + 0.35 * cos(nx * ar * (6.8 - fi * 0.6) - t * spd * 0.54 + ph));
+        float wB = bd * 0.78 + amp * 0.82 * (0.65 * sin(nx * ar * (3.9 + fi * 1.2) - t * spd * 0.96 + ph + 0.9)
+                                           + 0.35 * sin(nx * ar * (7.4 + fi * 0.8) + t * spd * 0.60 + ph * 1.9));
+
+        float sd = waveSmin(waveSmin(pxL - wL, pxR - wR, 0.10), waveSmin(pxT - wT, pxB - wB, 0.10), 0.10);
+        float hueGrad = 0.5 + 0.5 * sin((nx * 2.1 - ny * 1.7) * 1.9 + t * 0.28 + fi * 1.7);
+        vec3 hue = mix(cMint, cCyan, hueGrad);
+
+        // Soft atmospheric bloom radiating inward from the wave silhouette onto the dark obsidian canvas
+        float msd = max(sd, 0.0);
+        float bloom = exp(-msd * (14.5 - fi * 2.0)) * (0.21 + fi * 0.05)
+                    + exp(-msd * 4.8) * (0.095 - fi * 0.015);
+        col += hue * bloom;
+
+        // Filled translucent liquid wave body extending seamlessly to the viewport border
+        float mask = smoothstep(0.0055, -0.0045, sd);
+        float inner = clamp(-sd / max(bd * 0.85, 0.01), 0.0, 1.0);
+        float sub = exp(-inner * 4.2);
+        float deep = mix(0.42, 0.96, pow(inner, 0.75));
+        vec3 waveColor = hue * ((0.13 + fi * 0.08) * deep + (0.25 + fi * 0.14) * sub)
+                       + vec3(0.82, 1.0, 0.95) * ((0.10 + fi * 0.06) * exp(-inner * 16.0));
+        col = mix(col, waveColor, mask * (0.74 + fi * 0.10));
     }
 
-    // Gentle top/bottom ambient horizon whisper keeping edges cohesive without clutter
-    float edgeT = exp(-(ny * ny) / 0.0055);
-    float edgeB = exp(-((1.0 - ny) * (1.0 - ny)) / 0.0055);
-    col += mix(cMint, cTeal, nx) * (edgeT + edgeB * 0.7) * 0.045;
+    // Gentle highlight compression keeps neon rich and velvety (never clipping white)
+    col = col / (1.0 + col * 0.20);
     return col;
 }
 
@@ -523,7 +537,7 @@ void main() {
             col = wpAurora(uv, t, vColor.rgb, second, base);
         }
         vec2 cuv = p / max(vShape.xy, vec2(1.0));
-        col *= 1.0 - 0.32 * dot(cuv, cuv) * 0.5;
+        col *= 1.0 - (mode == 4 ? 0.06 : 0.32) * dot(cuv, cuv) * 0.5;
         // a little dither against banding in the dark gradients
         col += (wpHash(vScreen) - 0.5) / 255.0;
         rgb = col;

@@ -300,9 +300,9 @@ xdotool mousemove 1279 719 2>/dev/null || true
 xdotool key --clearmodifiers r 2>/dev/null || true
 sleep 0.60
 fast_shot pvz_intro_ascii
-sleep 1.25
+sleep 1.15
 fast_shot pvz_intro_spin
-sleep 0.85
+sleep 0.70
 fast_shot pvz_intro_reveal
 sleep 1.15
 
