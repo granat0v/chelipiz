@@ -182,8 +182,8 @@ public final class PvzAccountsScreen extends Screen implements UiLayer {
 
         // right side: original PvZ 1 zombie synced with the active account
         float zX = panelX + panelW + (screenW - (panelX + panelW)) * 0.46f;
-        float zY = screenH * 0.50f + 122f * zScale;
         float zScale = Math.max(0.76f, Math.min(1.26f, screenH / 465f));
+        float zY = screenH * 0.50f + 122f * zScale;
         if (screenW - (panelX + panelW) > 180f) {
             mascot.render(c, zX, zY, zScale, mx, my, dt);
         }

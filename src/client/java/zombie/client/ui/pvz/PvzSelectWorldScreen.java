@@ -238,8 +238,8 @@ public final class PvzSelectWorldScreen extends Screen implements UiLayer {
         float rightSpace = screenW - (panelX + panelW);
         if (rightSpace > 180f) {
             float zX = panelX + panelW + rightSpace * 0.46f;
-            float zY = screenH * 0.50f + 122f * zScale;
             float zScale = Math.max(0.75f, Math.min(1.22f, screenH / 470f));
+            float zY = screenH * 0.50f + 122f * zScale;
             mascot.render(c, zX, zY, zScale, mx, my, dt);
         }
 
