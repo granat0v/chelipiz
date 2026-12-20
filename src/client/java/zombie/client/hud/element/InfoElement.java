@@ -60,7 +60,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
 
     @Override
     protected boolean hasContent(HudFrame frame) {
-        return !shownItems.selected().isEmpty();
+        return !shownItems.get().isEmpty();
     }
 
     private float rowWidth(List<Readouts.Item> list) {

@@ -64,7 +64,7 @@ public final class EffectsElement extends HudElement {
     }
 
     public EffectsElement() {
-        super("effects", "Effects", Icons.SPARK, 0f, 0.08f);
+        super("effects", "Effects", Icons.SPARKLES, 0f, 0.08f);
         headerSetting(true);
     }
 
@@ -194,7 +194,7 @@ public final class EffectsElement extends HudElement {
         HudChrome.frame(c, x, y, width, height, 0, false);
         float rowY = y;
         if (headerOn()) {
-            HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.SPARK, "Effects", String.valueOf(rows.size()), right);
+            HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.SPARKLES, "Effects", String.valueOf(rows.size()), right);
             rowY += HEAD_H + 2f;
         } else {
             rowY += 3f;
