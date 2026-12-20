@@ -42,11 +42,11 @@ public final class Material {
 
     /** Width of the curved edge band of a glass pane. */
     public static float bevel() {
-        return (8f + 10f * Theme.GLASS) * (float) (module().bevel.get() / 100.0);
+        return (10f + 10f * Theme.GLASS) * (float) (module().bevel.get() / 100.0);
     }
 
     public static float refraction() {
-        return 18f * Theme.GLASS * (float) (module().refraction.get() / 100.0);
+        return (7f + 15f * Theme.GLASS) * (float) (module().refraction.get() / 100.0);
     }
 
     public static int highlight() {
@@ -55,10 +55,16 @@ public final class Material {
         return Colors.withAlpha(Theme.HIGHLIGHT, a);
     }
 
+    /** Translucent tint for glass panes so refracted world detail stays vivid behind the panel. */
+    private static int glassTint(int tint, float scale) {
+        int a = Math.round(((tint >>> 24) & 0xFF) * scale);
+        return Colors.withAlpha(tint, Math.max(24, Math.min(Theme.DARK ? 112 : 128, a)));
+    }
+
     /** A surface of the menu (panel, search) in the menu material, tinted with the theme background. */
     public static void menu(Canvas c, Shape shape, int tint) {
         if (menuGlass()) {
-            c.glass(shape, tint, bevel(), refraction(), highlight());
+            c.glass(shape, glassTint(tint, Theme.DARK ? 0.44f : 0.48f), bevel(), refraction(), highlight());
         } else {
             c.backdrop(shape, tint);
         }
@@ -67,7 +73,7 @@ public final class Material {
     /** A HUD surface in the HUD material. */
     public static void hud(Canvas c, Shape shape, int tint) {
         if (hudGlass()) {
-            c.glass(shape, tint, bevel() * 0.7f, refraction() * 0.7f, highlight());
+            c.glass(shape, glassTint(tint, Theme.DARK ? 0.36f : 0.44f), bevel() * 0.85f, refraction() * 0.85f, highlight());
         } else if (Theme.BLUR > 0.02f && module().blur.get() > 0.0) {
             c.backdrop(shape, tint);
         } else {

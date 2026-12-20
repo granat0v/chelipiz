@@ -11,7 +11,6 @@ import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Odometer;
 import zombie.client.ui.StyledText;
-import zombie.client.ui.Colors;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import net.minecraft.scoreboard.Scoreboard;
@@ -30,26 +29,19 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sidebar objective drawn by the client. Uses the same data as vanilla (team color slot, hidden
- * entries, number formats, team prefixes) and keeps the server's colors, but on a blurred panel with
- * the client's type. Plain numeric scores roll on odometers.
+ * Sidebar objective on a single airy Liquid Glass card with the signature accent notch,
+ * fading hairline header divider and tabular odometer score values.
  */
 public final class ScoreboardElement extends HudElement {
     private static final Comparator<ScoreboardEntry> ORDER = Comparator.comparing(ScoreboardEntry::value).reversed()
             .thenComparing(ScoreboardEntry::owner, String.CASE_INSENSITIVE_ORDER);
-    private static final float ROW = 12.5f;
-    private static final float PAD = 9f;
-    private static final float HEADER = 22f;
+    private static final float ROW = 13f;
+    private static final float PAD = 9.5f;
+    private static final float HEADER = 21f;
     private static final float SIZE = 8.5f;
 
     private final Anim panelW = new Anim(-1f, 12f);
     private final Anim panelH = new Anim(-1f, 12f);
-    private final Anim gap = new Anim(0f, 12f);
-    private static final float PIECE = 15f;
-    private static final float TITLE_PIECE = 25f;
-    /** Corners along the cuts of the semi-split view. */
-    private static final float CUT = 3f;
-    private static final float INNER_PAD = 2f;
 
     private final BoolSetting scores = add(new BoolSetting("Очки", true));
     private final ModeSetting scoreColor = add(new ModeSetting("Цвет очков", "Приглушённый", "Приглушённый", "Как на сервере"));
@@ -63,7 +55,6 @@ public final class ScoreboardElement extends HudElement {
 
     public ScoreboardElement() {
         super("scoreboard", "Scoreboard", Icons.TROPHY, 1f, 0.5f);
-        views(true, VIEW_FULL);
         headerSetting(true);
     }
 
@@ -128,21 +119,13 @@ public final class ScoreboardElement extends HudElement {
     protected void layout(HudFrame frame) {
         collect(frame);
         boolean head = headerOn();
-        float w = head ? title.width(view() == View.FULL ? 9.5f : 11f) : 0f;
+        float w = head ? title.width(9f) + 12f : 0f;
         for (Line line : lines) {
-            float scoreW = !scores.enabled() || line.score.isBlank() ? 0f : line.score.width(SIZE) + 12f;
+            float scoreW = !scores.enabled() || line.score.isBlank() ? 0f : line.score.width(SIZE) + 14f;
             w = Math.max(w, line.name.width(SIZE) + scoreW);
         }
-        float g = gap.update(frame.dt, switch (view()) {
-            case FULL -> 0f;
-            case SEMI -> HudStyle.GAP_SEMI;
-            case SPLIT -> HudStyle.GAP_SPLIT;
-        });
-        float in = inset();
-        float tw = Math.max(110f, w + PAD * 2f);
-        float th = view() == View.FULL
-                ? (head ? HEADER + INNER_PAD : PAD - 2f) + lines.size() * ROW + (head ? INNER_PAD + HudStyle.INSET : PAD - 2f)
-                : in * 2f + (head ? titleH() + g : 0f) + lines.size() * PIECE + Math.max(0, lines.size() - 1) * g;
+        float tw = Math.max(114f, w + PAD * 2f);
+        float th = (head ? HEADER + 5f : 7f) + lines.size() * ROW + 7f;
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
@@ -151,51 +134,32 @@ public final class ScoreboardElement extends HudElement {
         height = panelH.update(frame.dt, th);
     }
 
-    /** Inset of the inner pieces of the semi-split body. */
-    private float inset() {
-        return view() == View.SEMI ? HudStyle.INSET : 0f;
-    }
-
-    /** Height of the title: on the semi-split body it stays on the card, a split title is a card of its own. */
-    private float titleH() {
-        return view() == View.SEMI ? HEADER - 1f : TITLE_PIECE;
-    }
-
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean head = headerOn();
-        boolean full = view() == View.FULL;
-        float g = gap.get();
-        float in = inset();
-        float titleH = full ? HEADER : titleH();
-        float rowH = full ? ROW : PIECE;
-        float firstRow = full ? y + (head ? HEADER + INNER_PAD : PAD - 2f) : y + in + (head ? titleH + g : 0f);
-        if (full) {
-            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
-            if (head && !lines.isEmpty()) {
-                HudStyle.inner(c, Shape.rect(x + HudStyle.INSET, y + HEADER, width - HudStyle.INSET * 2f,
-                        height - HEADER - HudStyle.INSET, HudStyle.R_INNER));
-            }
-        } else {
-            drawPieces(c, x, y, head, firstRow, rowH, g, in);
-        }
+        HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
         c.pushClip(x, y, width, height);
+        float firstRow = y + (head ? HEADER + 5f : 7f);
         if (head) {
-            float ts = full ? 9.5f : view() == View.SEMI ? 10f : 11f;
+            float ts = 9f;
             float tw = title.width(ts);
-            float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD;
-            title.draw(c, tx, y + in + titleH * 0.5f + (full ? 0.5f : 0f), ts, Theme.TEXT);
+            float cy = y + HEADER * 0.5f + 0.5f;
+            HudStyle.notch(c, x + 5f, cy, 8f, Theme.accent, 0.9f);
+            float tx = centered.enabled() ? x + (width - tw) * 0.5f : x + PAD + 3f;
+            title.draw(c, tx, cy, ts, Theme.TEXT);
+            if (!lines.isEmpty()) {
+                HudStyle.divider(c, x + PAD, y + HEADER, width - PAD * 2f, 0.9f);
+            }
         }
         float right = x + width - PAD;
         for (int i = 0; i < lines.size(); i++) {
             Line line = lines.get(i);
-            float cy = firstRow + rowH * 0.5f + i * (rowH + (full ? 0f : g));
+            float cy = firstRow + ROW * 0.5f + i * ROW;
             line.name.draw(c, x + PAD, cy, SIZE, Theme.TEXT);
             if (!scores.enabled() || line.score.isBlank()) {
                 continue;
             }
             if (isNumber(line.plainScore) && scoreColor.is("Приглушённый")) {
-                // vanilla's red score numbers read as errors here, numbers use the dim text tone
                 odometers.computeIfAbsent(line.owner, k -> new Odometer())
                         .draw(c, Fonts.TEXT_BOLD, line.plainScore, right, cy, SIZE, Theme.TEXT_DIM, frame.dt);
             } else {
@@ -205,29 +169,6 @@ public final class ScoreboardElement extends HudElement {
         c.popClip();
         if (odometers.size() > 64) {
             odometers.clear();
-        }
-    }
-
-    /** Semi-split: one card holding a lighter piece per line. Split: separate cards, the title the largest. */
-    private void drawPieces(Canvas c, float x, float y, boolean head, float firstRow, float rowH, float g, float in) {
-        boolean semi = view() == View.SEMI;
-        if (semi) {
-            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
-            for (int i = 0; i < lines.size(); i++) {
-                boolean first = i == 0 && !head;
-                boolean last = i == lines.size() - 1;
-                float top = first ? HudStyle.R_INNER : CUT + 1f;
-                float bottom = last ? HudStyle.R_INNER : CUT + 1f;
-                HudStyle.inner(c, Shape.rect(x + in, firstRow + i * (rowH + g), width - in * 2f, rowH)
-                        .radii(top, top, bottom, bottom));
-            }
-            return;
-        }
-        if (head) {
-            HudStyle.card(c, Shape.rect(x, y, width, TITLE_PIECE, HudStyle.R_PIECE + 1f));
-        }
-        for (int i = 0; i < lines.size(); i++) {
-            HudStyle.card(c, Shape.rect(x, firstRow + i * (rowH + g), width, rowH, HudStyle.R_PIECE));
         }
     }
 

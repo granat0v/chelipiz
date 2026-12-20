@@ -71,10 +71,6 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private static final float DIVIDER = 7f;
     private static final float FILLET = 8f;
     private static final float FILLET_ROOM = FILLET * 2f + 14f;
-    private static final float SPLIT_GAP = 5f;
-    /** Split view: room around a card inside its own pill, and the gap between card pills. */
-    private static final float CARD_PAD = 9f;
-    private static final float CARD_GAP = 5f;
     /** Media transport in the open chat: radii of the previous, play and next buttons. */
     private static final float[] MEDIA_BTN = {7.5f, 9.5f, 7.5f};
     private static final float MEDIA_BTN_GAP = 3f;
@@ -107,7 +103,6 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private final Readouts readouts = new Readouts();
     private final Anim rowW = new Anim(-1f, 12f);
     private final Anim rowPresence = new Anim(0f, 9f);
-    private final Anim split = new Anim(0f, 12f);
     private final Anim lean = new Anim(0.5f, 10f);
     private final Anim dragLift = new Anim(0f, 14f);
     private final Map<String, Anim> cardX = new HashMap<>();
@@ -120,8 +115,6 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private boolean mediaChat;
     private boolean mediaSeeking;
     private float mediaSeekFrac;
-    /** Split view: 1 while every card of the top row is its own pill (idle), 0 while the pill shows something else. */
-    private final Anim cardsApart = new Anim(0f, 11f);
     private final MediaDraw.Levels mediaLevels = new MediaDraw.Levels();
     private int mediaShownLine = -1;
     private int mediaPrevLine = -1;
@@ -185,7 +178,6 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     public IslandElement() {
         super("island", "Island", Icons.SPARKLES, 0.5f, 0f);
-        views(false, VIEW_FULL);
     }
 
     @Override
@@ -382,14 +374,14 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         return total + Math.max(0, n - 1) * step();
     }
 
-    /** Distance between neighbouring cards: a divider in one pill, or a gap between pills in the split view. */
+    /** Distance between neighbouring cards inside the unified glass pill. */
     private float step() {
-        return view() == View.SPLIT ? CARD_PAD * 2f + CARD_GAP : DIVIDER * 2f + 1f;
+        return DIVIDER * 2f + 1f;
     }
 
     /** Room at the ends of a row of cards. */
     private float rowPad(boolean top) {
-        return view() == View.SPLIT ? CARD_PAD : top ? SIDE_PAD : ROW_PAD;
+        return top ? SIDE_PAD : ROW_PAD;
     }
 
     @Override
@@ -437,10 +429,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
         float bar = second ? Math.max(row2W, dragKey != null ? 40f : 0f) + rowPad(false) * 2f : 0f;
         float content = contentWidth(kind);
-        boolean apart = view() == View.SPLIT;
         float tw = content;
         float bw = bar;
-        if (!apart && bar > 0f) {
+        if (bar > 0f) {
             // the narrower of the two rows gets a little room so the fillets between them fit
             if (content >= bar) {
                 tw = Math.max(content, bar + FILLET_ROOM);
@@ -464,10 +455,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         h.target(th);
         pillW = Math.max(22f, w.update(dt));
         width = Math.max(pillW, rowPresence.get() > 0.01f ? rowW.get() : 0f);
-        float gap = SPLIT_GAP * split.update(dt, apart ? 1f : 0f);
-        height = Math.max(16f, h.update(dt)) + (ROW_H + gap) * rowPresence.get();
+        height = Math.max(16f, h.update(dt)) + ROW_H * rowPresence.get();
 
-        cardsApart.update(dt, apart && kind == Kind.IDLE ? 1f : 0f);
         mediaChat = frame.chatOpen && kind == Kind.MEDIA && HudManager.MEDIA.state().present();
         mediaCtl.update(dt, mediaChat ? 1f : 0f);
         if (!mediaChat) {
@@ -549,7 +538,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     }
 
     private float row2Y() {
-        return h.get() + SPLIT_GAP * split.get() * rowPresence.get();
+        return h.get();
     }
 
     /** Places the cards of both rows; the gap for a dragged card opens at its drop index. */
@@ -813,31 +802,21 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float px = pillX(x);
         Shape shape = Shape.rect(px, y, pillW, topH, r);
         float rowH = ROW_H * vis;
-        boolean apart = view() == View.SPLIT;
-        float gap = SPLIT_GAP * split.get() * vis;
         float bw = rowW.get();
         float bx = barX(x, bw);
         float rr = rowH * 0.5f;
-        if (apart) {
-            // split view: every card is a pill of its own, in both rows; the top row merges back into
-            // one pill while the island shows a track, a toggle or a warning
-            drawSplit(c, frame, x, y, shape, topH, gap, vis);
-        } else if (vis > 0.01f && bw > 4f) {
+        if (vis > 0.01f && bw > 4f) {
             float fillet = FILLET * Math.min(1f, vis * 1.5f);
             if (bw <= pillW) {
-                // the second row hangs under the pill and grows out of it with rounded fillets
                 float rad = Math.min(ROW_H * 0.5f, rr + r * 0.5f);
                 shape = Shape.rect(bx, y + r, bw, topH - r + rowH).radii(0f, 0f, rad, rad)
                         .fillet(px, y, pillW, topH, r, fillet);
             } else {
-                // the second row is the wider one: the pill sits on it
                 shape = Shape.rect(px, y, pillW, topH + rr).radii(r, r, 0f, 0f)
                         .fillet(bx, y + topH, bw, rowH, rr, fillet);
             }
         }
-        if (!apart) {
-            frame.panel(c, shape);
-        }
+        frame.panel(c, shape);
 
         float in = Easing.outCubic(Easing.clamp01((switchTime - 0.06f) * 5f));
         float out = 1f - Easing.clamp01(switchTime * 6f);
@@ -853,12 +832,11 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.popClip();
 
         if (vis > 0.01f) {
-            float rowTop = y + topH + gap;
+            float rowTop = y + topH;
             c.pushClip(Math.min(bx, px), rowTop, Math.max(bw, pillW), rowH + 1f);
             c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-            float rowCy = rowTop + ROW_H * 0.5f - 1f * (1f - split.get());
+            float rowCy = rowTop + ROW_H * 0.5f - 1f;
             if (dragKey != null && shownRow(1).isEmpty()) {
-                // an empty second row while dragging: a quiet drop zone
                 c.dashed(Shape.rect(bx + 4f, rowTop + 3f, bw - 8f, ROW_H - 6f, (ROW_H - 6f) * 0.5f), 1f, 6f, time * 10f,
                         Colors.alpha(Theme.accent, dropRow == 1 ? 0.8f : 0.35f));
             }
@@ -872,46 +850,6 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         }
     }
 
-    /** Surfaces of the split view: one pill per card, the top row merging into the island pill when busy. */
-    private void drawSplit(Canvas c, HudFrame frame, float x, float y, Shape pill, float topH, float gap, float vis) {
-        int shadow = Colors.alpha(Theme.SHADOW, 0.6f);
-        float t = Easing.inOutCubic(cardsApart.get());
-        if (t < 0.99f) {
-            c.pushAlpha(1f - t);
-            c.shadow(pill, 18f, shadow, true);
-            frame.surface(c, pill);
-            c.stroke(pill, 1f, Theme.HAIRLINE);
-            c.popAlpha();
-        }
-        float px = pill.x();
-        float pw = pill.width();
-        for (Slot slot : slots) {
-            float sx = x + cardX.get(slot.key + slot.row).get() - CARD_PAD;
-            float sw = slot.w + CARD_PAD * 2f;
-            Shape card;
-            if (slot.row == 0) {
-                if (t <= 0.01f) {
-                    continue;
-                }
-                float cx = px + (sx - px) * t;
-                float cw = pw + (sw - pw) * t;
-                card = Shape.rect(cx, y, cw, topH, topH * 0.5f);
-                c.pushAlpha(t);
-            } else {
-                if (vis <= 0.01f) {
-                    continue;
-                }
-                float rh = ROW_H * vis;
-                card = Shape.rect(sx, y + topH + gap, sw, rh, rh * 0.5f);
-                c.pushAlpha(Easing.clamp01(vis * 1.5f));
-            }
-            c.shadow(card, 16f, shadow, true);
-            frame.surface(c, card);
-            c.stroke(card, 1f, Theme.HAIRLINE);
-            c.popAlpha();
-        }
-    }
-
     private void drawCards(Canvas c, HudFrame frame, int row, float y, float cy) {
         Slot last = null;
         for (Slot slot : slots) {
@@ -922,8 +860,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             if (last != null) {
                 float lx = cardX.get(last.key + last.row).get() + last.w;
                 float mid = (lx + sx) * 0.5f;
-                if (sx - lx < DIVIDER * 4f && view() != View.SPLIT) {
-                    c.rect(mid - 0.5f, cy - 4.5f, 1f, 9f, 0.5f, Theme.HAIRLINE);
+                if (sx - lx < DIVIDER * 4f) {
+                    HudStyle.dividerV(c, mid, cy - 4.5f, 9f, 0.85f);
                 }
             }
             drawCard(c, frame, slot.key, sx, cy);

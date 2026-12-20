@@ -19,22 +19,15 @@ import java.util.List;
  * its corner when the window or its own size changes, and a centered element stays centered.
  * <p>
  * Every element owns its settings (shown in the editor panel, on the HUD page and saved in the
- * layout and in configs): a scale, and where the element supports them a view (whole, semi-split,
- * split) and an animated header.
+ * layout and in configs): a scale, and where the element supports them an animated header and icon
+ * placement.
  */
 public abstract class HudElement {
     public static final float MARGIN = 6f;
 
-    public static final String VIEW_FULL = "Цельный";
-    public static final String VIEW_SEMI = "Полураздельный";
-    public static final String VIEW_SPLIT = "Раздельный";
-
     public static final String ICONS_AUTO = "Авто";
     public static final String ICONS_LEFT = "Слева";
     public static final String ICONS_RIGHT = "Справа";
-
-    /** How the element is cut into surfaces. */
-    public enum View { FULL, SEMI, SPLIT }
 
     private final String id;
     private final String title;
@@ -49,9 +42,8 @@ public abstract class HudElement {
     /** Whether the block is on; listed under the element's own name in the general HUD settings. */
     final BoolSetting shown;
     protected final NumberSetting scale = new NumberSetting("Масштаб", 100, 50, 200, 5, "%");
-    protected ModeSetting view;
     protected BoolSetting header;
-    /** Side of the icon column in the semi-split view; set by dragging the column in the open chat. */
+    /** Side of the icon column in list blocks. */
     protected ModeSetting iconSide;
 
     /** Measured size of the current frame in logical units, before {@link #scale()}. */
@@ -88,30 +80,23 @@ public abstract class HudElement {
         return setting;
     }
 
-    /** Adds the view setting; {@code semi} enables the in-between view. */
-    protected void views(boolean semi, String fallback) {
-        view = semi ? add(new ModeSetting("Вид", fallback, VIEW_FULL, VIEW_SEMI, VIEW_SPLIT))
-                : add(new ModeSetting("Вид", fallback, VIEW_FULL, VIEW_SPLIT));
-    }
-
     /** Adds the header switch. */
     protected BoolSetting headerSetting(boolean on) {
         header = add(new BoolSetting("Заголовок", on));
         return header;
     }
 
-    /** Adds the setting for the side of the icon column, shown with the semi-split view. */
+    /** Adds the setting for the side of the icon column in list blocks. */
     protected void iconSideSetting() {
         iconSide = add(new ModeSetting("Колонка иконок", ICONS_AUTO, ICONS_AUTO, ICONS_LEFT, ICONS_RIGHT));
-        iconSide.visibleWhen(() -> view() == View.SEMI);
     }
 
     /**
-     * Whether list rows put their icons on the right: in the semi-split view the side the icon column
-     * was dragged to, otherwise (and on "auto") {@code auto}, the screen side the block is on.
+     * Whether list rows put their icons on the right: honours the explicit icon-side setting or
+     * falls back to {@code auto} (the screen side the block is placed on).
      */
     protected boolean iconsRight(boolean auto) {
-        if (iconSide != null && view() == View.SEMI) {
+        if (iconSide != null) {
             if (iconSide.is(ICONS_LEFT)) {
                 return false;
             }
@@ -139,27 +124,6 @@ public abstract class HudElement {
 
     public BoolSetting shownSetting() {
         return shown;
-    }
-
-    public View view() {
-        if (view == null) {
-            return View.FULL;
-        }
-        return switch (view.get()) {
-            case VIEW_SEMI -> View.SEMI;
-            case VIEW_SPLIT -> View.SPLIT;
-            default -> View.FULL;
-        };
-    }
-
-    /** Next view in the list, used by the quick switch in the editor. Returns false without views. */
-    boolean cycleView() {
-        if (view == null) {
-            return false;
-        }
-        List<String> modes = view.modes();
-        view.set(modes.get((modes.indexOf(view.get()) + 1) % modes.size()));
-        return true;
     }
 
     public boolean headerOn() {
@@ -294,11 +258,6 @@ public abstract class HudElement {
 
     /** Whether the block takes the mouse at this local point (blocks with empty room in their box say no there). */
     protected boolean hit(float lx, float ly) {
-        return true;
-    }
-
-    /** Whether a plain left click in the editor switches the view (the chat would rather keep it). */
-    protected boolean cycleOnClick() {
         return true;
     }
 

@@ -45,9 +45,6 @@ public final class ChatElement extends HudElement {
     private static final Style STAMP = Style.EMPTY;
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final float PAD = 6f;
-    private static final float BUBBLE_X = 6f;
-    private static final float BUBBLE_Y = 3f;
-    private static final float BUBBLE_GAP = 3f;
 
     private final NumberSetting widthSetting = add(new NumberSetting("Ширина", 300, 160, 460, 10));
     private final NumberSetting textSize = add(new NumberSetting("Размер текста", 8.5, 7, 11, 0.5));
@@ -97,7 +94,6 @@ public final class ChatElement extends HudElement {
     private final Anim open = new Anim(0f, 8f);
     private final Anim bg = new Anim(0f, 8f);
     private final Anim scrollAnim = new Anim(0f, 14f);
-    private final Anim split = new Anim(0f, 12f);
     private int scroll;
     private int totalLines;
     private float contentH;
@@ -106,13 +102,6 @@ public final class ChatElement extends HudElement {
 
     public ChatElement() {
         super("chat", "Chat", Icons.CHAT, 0f, 1f);
-        views(false, VIEW_FULL);
-    }
-
-    /** The chat can be dragged around from the open chat; a plain click is left to the messages. */
-    @Override
-    protected boolean cycleOnClick() {
-        return false;
     }
 
     /** Only the messages take the mouse, the empty room above them stays the world's. */
@@ -155,9 +144,8 @@ public final class ChatElement extends HudElement {
         if (!focused) {
             scroll = 0;
         }
-        split.update(frame.dt, view() == View.SPLIT ? 1f : 0f);
         boolean showBg = background.is(BG_ALWAYS) || background.is(BG_OPEN) && focused;
-        bg.update(frame.dt, showBg && view() == View.FULL ? 1f : 0f);
+        bg.update(frame.dt, showBg ? 1f : 0f);
 
         float key = textW() * 31f + size() + (stamps.enabled() ? 0.5f : 0f);
         if (key != advanceKey) {
@@ -390,16 +378,7 @@ public final class ChatElement extends HudElement {
     public float[] filledBounds() {
         float k = scale();
         float top = height - contentH;
-        float w = view() == View.SPLIT ? splitWidth() : width;
-        return new float[]{screenX(0f), screenY(top), w * k, contentH * k};
-    }
-
-    private float splitWidth() {
-        float w = 0f;
-        for (Entry e : items) {
-            w = Math.max(w, e.w + BUBBLE_X * 2f + (e.count > 1 ? 22f : 0f));
-        }
-        return Math.min(width, w);
+        return new float[]{screenX(0f), screenY(top), width * k, contentH * k};
     }
 
     // ------------------------------------------------------------------ drawing
@@ -408,7 +387,6 @@ public final class ChatElement extends HudElement {
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         hits.clear();
         float lh = lineH();
-        float sp = split.get();
         float size = size();
         int visible = (int) Math.round(closedLines.get() + (openLines.get() - closedLines.get()) * open.get());
         float limit = visible * lh;
@@ -417,19 +395,19 @@ public final class ChatElement extends HudElement {
         float scrolled = scrollAnim.get() * lh;
         float filled = 0f;
         for (Entry e : items) {
-            float h = e.lines.size() * lh + sp * (BUBBLE_Y * 2f + BUBBLE_GAP);
+            float h = e.lines.size() * lh;
             filled += h * Easing.outCubic(e.appear.get());
             if (filled - scrolled >= limit) {
                 break;
             }
         }
         float shown = Math.min(limit, Math.max(0f, filled - scrolled));
-        contentH = shown <= 0.5f ? 0f : shown + PAD * 2f * (1f - sp);
+        contentH = shown <= 0.5f ? 0f : shown + PAD * 2f;
 
         float bottom = y + height;
         if (contentH > 0f && bg.get() > 0.01f) {
             c.pushAlpha(bg.get());
-            frame.panel(c, Shape.rect(x, bottom - contentH, width, contentH, 9f));
+            frame.panel(c, Shape.rect(x, bottom - contentH, width, contentH, zombie.client.hud.HudStyle.R_CARD));
             c.popAlpha();
         }
         if (frame.editing && items.isEmpty()) {
@@ -442,11 +420,10 @@ public final class ChatElement extends HudElement {
 
         float clipTop = bottom - contentH;
         c.pushClip(x - 2f, clipTop, width + 4f, contentH + 2f);
-        float cursor = bottom - PAD * (1f - sp) + scrolled;
+        float cursor = bottom - PAD + scrolled;
         for (Entry e : items) {
             float ap = Easing.outCubic(e.appear.get());
-            float bubble = sp * BUBBLE_Y;
-            float h = e.lines.size() * lh + bubble * 2f;
+            float h = e.lines.size() * lh;
             float top = cursor - h * ap;
             if (cursor < clipTop) {
                 break;
@@ -455,21 +432,10 @@ public final class ChatElement extends HudElement {
             if (alpha > 0.01f && top < bottom) {
                 c.pushAlpha(alpha);
                 float slideX = (1f - ap) * -8f;
-                float bx = x + slideX;
-                float badge = e.count > 1 ? 22f : 0f;
-                if (sp > 0.01f) {
-                    float bw = Math.min(width, e.w + BUBBLE_X * 2f + badge);
-                    Shape card = Shape.rect(bx, cursor - h, bw, h, 7f);
-                    c.pushAlpha(Easing.clamp01(sp * 1.6f));
-                    c.shadow(card, 12f, Colors.alpha(Theme.SHADOW, 0.5f), true);
-                    frame.surface(c, card);
-                    c.stroke(card, 1f, Theme.HAIRLINE);
-                    c.popAlpha();
-                }
-                float tx = bx + PAD * (1f - sp) + BUBBLE_X * sp;
+                float tx = x + slideX + PAD;
                 for (int li = 0; li < e.lines.size(); li++) {
                     Line line = e.lines.get(li);
-                    float cy = cursor - h + bubble + li * lh + lh * 0.5f;
+                    float cy = cursor - h + li * lh + lh * 0.5f;
                     for (Seg seg : line.segs) {
                         int color = seg.color == 1 ? Theme.TEXT_FAINT : seg.color == 0 || (seg.color & 0xFFFFFF) == 0xFFFFFF
                                 ? Theme.TEXT : seg.color;
@@ -493,7 +459,7 @@ public final class ChatElement extends HudElement {
                 }
                 c.popAlpha();
             }
-            cursor -= (h + sp * BUBBLE_GAP) * ap;
+            cursor -= h * ap;
         }
         c.popClip();
     }

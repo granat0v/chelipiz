@@ -537,13 +537,6 @@ public final class MediaPlayerElement extends HudElement {
     }
 
     @Override
-    protected boolean cycleOnClick() {
-        return false;
-    }
-
-    // ------------------------------------------------------------------ drawing
-
-    @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         if (inIslandMode()) {
             drawIslandPlaceholder(c, frame, x, y);

@@ -8,20 +8,14 @@ import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Easing;
 
 /**
- * Header of a HUD block: a plain accent icon and a solid title, nothing else - no tile, glow, gradient text or
- * haze. Inside a whole panel it ends in a hairline; as a piece of its own (semi-split and split views) it is
- * larger. When the block appears the icon and title fade in; nothing bounces.
+ * Minimalist editorial header shared by list-like HUD blocks: a glowing accent micro-notch,
+ * clean accent icon (no box), crisp bold title and a fading hairline divider underneath.
  */
 public final class HudHeader {
-    /** Height inside a whole panel. */
-    public static final float HEIGHT = 20f;
-    /** Height as its own piece. */
-    public static final float HEIGHT_PIECE = 24f;
-    /** Size factor of a header piece relative to the in-panel one. */
-    public static final float PIECE_SCALE = 1.18f;
-    public static final float TILE = 13f;
-    public static final float TITLE = 9f;
-    private static final float TITLE_GAP = 6f;
+    public static final float HEIGHT = 18.5f;
+    public static final float TILE = 11f;
+    public static final float TITLE = 8.5f;
+    private static final float TITLE_GAP = 5f;
 
     private float time = 10f;
     private boolean active;
@@ -37,7 +31,6 @@ public final class HudHeader {
         }
     }
 
-    /** Width taken by the tile, the gap and the title at size factor {@code k}. */
     public static float width(String title, float k) {
         return (TILE + TITLE_GAP) * k + Fonts.TEXT_BOLD.width(title, TITLE * k);
     }
@@ -50,46 +43,44 @@ public final class HudHeader {
         return Fonts.TEXT_BOLD.width(title, TITLE * k);
     }
 
-    /**
-     * The icon, centered at (cx, cy): plain, in the accent, no tile, glow or rim. It settles in with a short fade
-     * when the block appears.
-     */
+    /** Clean accent icon fading smoothly into place. */
     public void tile(Canvas c, int icon, float cx, float cy, float k) {
-        float e = Easing.outCubic(Easing.clamp01(time / 0.3f));
+        float e = Easing.outCubic(Easing.clamp01(time / 0.28f));
         if (e <= 0.01f) {
             return;
         }
         c.pushAlpha(e);
-        c.icon(icon, cx, cy, 9.5f * k, Colors.alpha(Theme.accent, 0.9f));
+        c.icon(icon, cx, cy, 9.2f * k, Colors.alpha(Theme.accent, 0.95f));
         c.popAlpha();
     }
 
-    /** The title starting at {@code x}: one solid colour, fading in with a small slide from the icon side. */
+    /** Bold title fading in with a subtle slide from the icon side. */
     public void title(Canvas c, String title, float x, float cy, float k, boolean fromRight) {
-        float e = Easing.outCubic(Easing.clamp01((time - 0.04f) / 0.35f));
+        float e = Easing.outCubic(Easing.clamp01((time - 0.03f) / 0.32f));
         if (e <= 0.01f) {
             return;
         }
-        float shift = (1f - e) * 3f * (fromRight ? 1f : -1f);
+        float shift = (1f - e) * 2.5f * (fromRight ? 1f : -1f);
         c.pushAlpha(e);
         c.text(Fonts.TEXT_BOLD, title, x + shift, cy, TITLE * k, Theme.TEXT);
         c.popAlpha();
     }
 
-    /** Nothing behind the header in a whole panel: the panel itself is the surface. */
+    /** Signature glowing micro-notch placed on the outer edge of the header. */
+    public void notch(Canvas c, float x, float cy, float k) {
+        float e = Easing.outCubic(Easing.clamp01(time / 0.32f));
+        HudStyle.notch(c, x, cy, 8f * k, Theme.accent, e);
+    }
+
     public void haze(Canvas c, Shape shape) {
     }
 
-    /** Header pieces carry no colour wash; they are plain surfaces like the rows. */
     public void wash(Canvas c, Shape shape, boolean fromRight) {
     }
 
-    /** A plain hairline under the header in a whole panel, inset like the rows. */
+    /** Fading hairline under the header. */
     public void divider(Canvas c, float x, float y, float w) {
-        float e = Easing.clamp01((time - 0.05f) / 0.3f);
-        if (e <= 0.01f) {
-            return;
-        }
-        c.rect(x, y - 0.5f, w, 1f, 0f, Colors.alpha(Theme.HAIRLINE, e));
+        float e = Easing.clamp01((time - 0.04f) / 0.28f);
+        HudStyle.divider(c, x, y, w, e);
     }
 }

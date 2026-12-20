@@ -60,6 +60,7 @@ public final class Canvas {
     private long base = MemoryUtil.memAddress(buffer);
     private int quads;
     private boolean blurUsed;
+    private boolean glassUsed;
     private int width;
     private int height;
 
@@ -106,6 +107,7 @@ public final class Canvas {
         this.height = height;
         quads = 0;
         blurUsed = false;
+        glassUsed = false;
         tx = 0f;
         ty = 0f;
         s = 1f;
@@ -167,6 +169,10 @@ public final class Canvas {
 
     public boolean usesBlur() {
         return blurUsed;
+    }
+
+    public boolean usesGlass() {
+        return glassUsed;
     }
 
     public int width() {
@@ -320,6 +326,7 @@ public final class Canvas {
      */
     public void glass(Shape shape, int tint, float bevel, float refraction, int highlight) {
         blurUsed = true;
+        glassUsed = true;
         float b = Math.max(1f, bevel * s);
         shape(shape, KIND_GLASS, tint, b, 0f, alpha, refraction * s, false);
         if ((highlight >>> 24) != 0) {
@@ -770,11 +777,15 @@ public final class Canvas {
             me1 = gy;
             me2 = gdx;
             me3 = gdy;
-            ex3 = gradientLoop ? 2f : 1f;
+            if (softText > 0f) {
+                ex3 = (gradientLoop ? 200f : 100f) + Math.min(40f, softText);
+            } else {
+                ex3 = gradientLoop ? 2f : 1f;
+            }
         } else if (softText > 0f) {
             ra0 = ra1 = ra2 = ra3 = 0f;
             me0 = me1 = me2 = me3 = 0f;
-            ex3 = 10f + softText;
+            ex3 = 10f + Math.min(40f, softText);
         } else {
             ra0 = ra1 = ra2 = ra3 = 0f;
             me0 = me1 = me2 = me3 = 0f;
@@ -836,7 +847,13 @@ public final class Canvas {
 
     // ---------------------------------------------------------------- submission
 
-    public void flush(GpuTextureView target, GpuBufferSlice frameUniforms, GpuTextureView fontAtlas, GpuTextureView blurTexture) {
+    public void flush(GpuTextureView target, GpuBufferSlice frameUniforms, GpuTextureView fontAtlas,
+                      GpuTextureView blurTexture) {
+        flush(target, frameUniforms, fontAtlas, blurTexture, blurTexture);
+    }
+
+    public void flush(GpuTextureView target, GpuBufferSlice frameUniforms, GpuTextureView fontAtlas,
+                      GpuTextureView blurTexture, GpuTextureView sceneTexture) {
         if (quads == 0) {
             return;
         }
@@ -860,6 +877,7 @@ public final class Canvas {
             pass.setUniform("AquaFrame", frameUniforms);
             pass.bindTexture("FontSampler", fontAtlas, linear);
             pass.bindTexture("BlurSampler", blurTexture, linear);
+            pass.bindTexture("SceneSampler", sceneTexture != null ? sceneTexture : blurTexture, linear);
             SpriteAtlasTexture sprites = spriteAtlas();
             GpuTextureView spritesView = null;
             if (sprites != null) {

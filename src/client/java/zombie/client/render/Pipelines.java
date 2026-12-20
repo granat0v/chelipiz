@@ -46,6 +46,7 @@ public final class Pipelines {
             .withUniform("AquaFrame", UniformType.UNIFORM_BUFFER)
             .withSampler("FontSampler")
             .withSampler("BlurSampler")
+            .withSampler("SceneSampler")
             .withSampler("SpriteSampler")
             .withSampler("ArtSampler")
             .withVertexFormat(UI_FORMAT, VertexFormat.DrawMode.QUADS)

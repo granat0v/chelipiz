@@ -24,20 +24,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Worn armor, minimal: the pieces with their durability, in a row (the default) or as a column with
- * a header. Durability can read as a percentage, as uses left, as a thin bar or not at all; the
- * value turns toward the warning color as a piece wears out.
+ * Worn armor in one unified Liquid Glass capsule (row) with ultra-thin vertical hairline dividers,
+ * or a clean ListBlock (column). No nested slot boxes inside the glass.
  */
 public final class ArmorElement extends HudElement {
     private static final String ROW = "Строкой";
     private static final String COLUMN = "Столбцом";
     private static final EquipmentSlot[] TOP_DOWN = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-    private static final float CELL = 24f;
-    private static final float TEXT_CELL = 30f;
-    private static final float PAD = 4f;
-    private static final float GAP = 4f;
-    private static final float ITEM = 16f;
-    private static final float VALUE = 7.5f;
+    private static final float CELL = 23f;
+    private static final float TEXT_CELL = 29f;
+    private static final float PAD = 6f;
+    private static final float DIV_GAP = 5f;
+    private static final float ITEM = 15.5f;
+    private static final float VALUE = 7.4f;
 
     private final ModeSetting layoutMode = add(new ModeSetting("Расположение", ROW, ROW, COLUMN));
     private final ModeSetting durability = add(new ModeSetting("Прочность", "Проценты", "Проценты", "Остаток", "Полоской", "Нет"));
@@ -48,19 +47,15 @@ public final class ArmorElement extends HudElement {
     private final BoolSetting names = add(new BoolSetting("Названия", false));
 
     private final ListBlock block = new ListBlock();
-    private final Anim column = new Anim(0f, 12f);
-    private final Anim split = new Anim(0f, 12f);
     private final Anim panelW = new Anim(-1f, 12f);
     private final Anim panelH = new Anim(-1f, 12f);
     private final List<Piece> pieces = new ArrayList<>();
 
-    /** One worn item; {@code share} is the durability left, negative for items that do not wear. */
     private record Piece(ItemStack stack, float share, int left) {
     }
 
     public ArmorElement() {
         super("armor", "Armor", Icons.ARMOR, 0.74f, 1f);
-        views(true, VIEW_FULL);
         iconSideSetting();
         headerSetting(true).visibleWhen(this::columnMode);
         names.visibleWhen(this::columnMode);
@@ -144,7 +139,7 @@ public final class ArmorElement extends HudElement {
         if (p.share < 0.15f) {
             return Theme.WARN;
         }
-        return Colors.lerp(Theme.WARN, Theme.TEXT_DIM, Easing.clamp01((p.share - 0.15f) / 0.45f));
+        return Colors.lerp(Theme.WARN, Theme.TEXT, Easing.clamp01((p.share - 0.15f) / 0.45f));
     }
 
     private boolean textShown() {
@@ -152,30 +147,22 @@ public final class ArmorElement extends HudElement {
     }
 
     private float cellH() {
-        return textShown() ? CELL + 9f : durability.is("Полоской") ? CELL + 3f : CELL;
+        return textShown() ? CELL + 8.5f : durability.is("Полоской") ? CELL + 3.5f : CELL;
     }
 
-    /** Cell width: wide enough for "100%" when the value is printed. */
     private float cellW() {
         return textShown() ? TEXT_CELL : CELL;
     }
 
-    private float gapNow() {
-        return HudStyle.GAP_SEMI + (GAP - HudStyle.GAP_SEMI) * split.get();
-    }
-
     private float rowX(float x, int i) {
-        float pad = PAD * (1f - split.get());
-        return x + pad + i * (cellW() + gapNow());
+        return x + PAD + i * (cellW() + DIV_GAP);
     }
 
     @Override
     protected void layout(HudFrame frame) {
         collect(frame);
         boolean col = columnMode();
-        column.update(frame.dt, col ? 1f : 0f);
-        split.update(frame.dt, view() == View.FULL ? 0f : 1f);
-        block.update(view(), headerOn(), iconsRight(alignRight()), frame.dt);
+        block.update(headerOn(), iconsRight(alignRight()), frame.dt);
         float tw;
         float th;
         if (col) {
@@ -183,25 +170,24 @@ public final class ArmorElement extends HudElement {
             float valueW = 0f;
             for (Piece p : pieces) {
                 if (names.enabled()) {
-                    nameW = Math.max(nameW, Fonts.TEXT.width(p.stack.getName().getString(), 9f));
+                    nameW = Math.max(nameW, Fonts.TEXT.width(p.stack.getName().getString(), 8.8f));
                 }
-                valueW = Math.max(valueW, Fonts.TEXT_BOLD.width(value(p), 9f));
+                valueW = Math.max(valueW, Fonts.TEXT_BOLD.width(value(p), 8.8f));
             }
-            float content = (names.enabled() ? nameW + 12f : 0f) + Math.max(valueW, durability.is("Полоской") ? 40f : 0f);
+            float content = (names.enabled() ? nameW + 12f : 0f) + Math.max(valueW, durability.is("Полоской") ? 42f : 0f);
             tw = block.width(Math.max(content, 24f), title());
             th = block.height(pieces.size());
         } else {
-            float pad = PAD * (1f - split.get());
             int n = Math.max(1, pieces.size());
-            tw = pad * 2f + n * cellW() + (n - 1) * gapNow();
-            th = pad * 2f + cellH();
+            tw = PAD * 2f + n * cellW() + (n - 1) * DIV_GAP;
+            th = PAD * 2f + cellH() - 2f;
         }
         if (panelW.get() < 0f) {
             panelW.snap(tw);
             panelH.snap(th);
         }
-        width = Math.max(20f, panelW.update(frame.dt, tw));
-        height = Math.max(20f, panelH.update(frame.dt, th));
+        width = Math.max(24f, panelW.update(frame.dt, tw));
+        height = Math.max(22f, panelH.update(frame.dt, th));
     }
 
     private final ListBlock.Rows lines = new ListBlock.Rows() {
@@ -221,27 +207,25 @@ public final class ArmorElement extends HudElement {
             if (names.enabled()) {
                 String name = p.stack.getName().getString();
                 if (m) {
-                    c.textRight(Fonts.TEXT, name, right, cy, 9f, Theme.TEXT);
+                    c.textRight(Fonts.TEXT, name, right, cy, 8.8f, Theme.TEXT);
                 } else {
-                    c.text(Fonts.TEXT, name, x, cy, 9f, Theme.TEXT);
+                    c.text(Fonts.TEXT, name, x, cy, 8.8f, Theme.TEXT);
                 }
             }
             String v = value(p);
             if (!v.isEmpty()) {
-                // with a name the value takes the far end; alone it leans to the icon side
                 boolean atRight = names.enabled() != m;
                 if (atRight) {
-                    c.textRight(Fonts.TEXT_BOLD, v, right, cy, 9f, color(p));
+                    c.textRight(Fonts.TEXT_BOLD, v, right, cy, 8.8f, color(p));
                 } else {
-                    c.text(Fonts.TEXT_BOLD, v, x, cy, 9f, color(p));
+                    c.text(Fonts.TEXT_BOLD, v, x, cy, 8.8f, color(p));
                 }
             }
             if (durability.is("Полоской") && p.share >= 0f) {
                 float bx = names.enabled() ? (m ? x : right - 40f) : x;
                 float bw = names.enabled() ? 40f : right - x;
-                c.rect(bx, cy - 1f, bw, 2f, 1f, Theme.HAIRLINE);
-                c.rect(m && names.enabled() ? bx + bw * (1f - p.share) : bx, cy - 1f, bw * p.share, 2f, 1f,
-                        wearColor.enabled() ? color(p) : Theme.accent);
+                HudStyle.meter(c, bx, cy - 1f, bw, 2f, p.share, 0f,
+                        wearColor.enabled() ? color(p) : Theme.accent, m && names.enabled());
             }
         }
     };
@@ -255,38 +239,28 @@ public final class ArmorElement extends HudElement {
             block.render(c, frame, x, y, width, height, headerView, icon(), title(), lines, frame.dt);
             return;
         }
-        float sp = split.get();
-        float pad = PAD * (1f - sp);
-        if (sp < 0.5f) {
-            c.pushAlpha(1f - sp * 2f);
-            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
-            for (int i = 0; i < pieces.size(); i++) {
-                HudStyle.inner(c, Shape.rect(rowX(x, i), y + pad, cellW(), cellH(), Math.max(3f, HudStyle.R_CARD - pad)));
-            }
-            c.popAlpha();
-        }
-        float ch = cellH();
-        c.pushClip(x - 2f, y - 2f, width + 4f, height + 4f);
+        HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+        c.pushClip(x, y, width, height);
+        float topY = y + PAD - 1f;
         for (int i = 0; i < pieces.size(); i++) {
             float cx = rowX(x, i);
-            if (sp > 0.01f) {
-                c.pushAlpha(Easing.clamp01(sp * 1.6f));
-                HudStyle.card(c, Shape.rect(cx, y + pad, cellW(), ch, HudStyle.R_PIECE));
-                c.popAlpha();
+            if (i > 0) {
+                HudStyle.dividerV(c, cx - DIV_GAP * 0.5f, y + 7f, height - 14f, 0.75f);
             }
             Piece p = pieces.get(i);
             if (p.stack.isEmpty()) {
-                c.rect(cx + (cellW() - 10f) * 0.5f, y + pad + 7f, 10f, 10f, 3f, Theme.HAIRLINE);
+                c.rect(cx + (cellW() - 9f) * 0.5f, topY + 6.5f, 9f, 9f, 3f, Colors.alpha(Theme.TEXT, 0.14f));
             }
             if (textShown()) {
                 String v = value(p);
                 if (!v.isEmpty()) {
-                    c.textCentered(Fonts.TEXT_BOLD, v, cx + cellW() * 0.5f, y + pad + CELL + 2.5f, VALUE, color(p));
+                    c.textCentered(Fonts.TEXT_BOLD, v, cx + cellW() * 0.5f, topY + CELL + 2.5f, VALUE, color(p));
                 }
             } else if (durability.is("Полоской") && p.share >= 0f) {
-                float bw = cellW() - 8f;
-                float by = y + pad + CELL - 1f;
-                HudStyle.meter(c, cx + 4f, by, bw, 2f, p.share, 0f, wearColor.enabled() ? color(p) : Theme.accent, false);
+                float bw = cellW() - 6f;
+                float by = topY + CELL - 1.5f;
+                HudStyle.meter(c, cx + 3f, by, bw, 2f, p.share, 0f,
+                        wearColor.enabled() ? color(p) : Theme.accent, false);
             }
         }
         c.popClip();
@@ -304,35 +278,12 @@ public final class ArmorElement extends HudElement {
             }
             return;
         }
-        float pad = PAD * (1f - split.get());
         for (int i = 0; i < pieces.size(); i++) {
             Piece p = pieces.get(i);
             float x = rowX(0f, i);
             if (!p.stack.isEmpty() && x + cellW() <= width + 1f) {
-                ItemIcons.draw(context, p.stack, x + cellW() * 0.5f, pad + CELL * 0.5f, ITEM);
+                ItemIcons.draw(context, p.stack, x + cellW() * 0.5f, PAD - 1f + CELL * 0.5f, ITEM);
             }
         }
-    }
-
-    // ------------------------------------------------------------------ the icon column (semi-split)
-
-    @Override
-    protected boolean hold(float lx, float ly) {
-        return columnMode() && view() == View.SEMI && block.grabSpine(lx, ly, width, height);
-    }
-
-    @Override
-    protected void clickDrag(float lx, float ly) {
-        block.dragSpine(lx);
-    }
-
-    @Override
-    protected void clickRelease(float lx, float ly) {
-        dropIconSide(block.releaseSpine(lx));
-    }
-
-    @Override
-    protected boolean overControl(float lx, float ly) {
-        return block.draggingSpine();
     }
 }

@@ -66,7 +66,6 @@ public final class EffectsElement extends HudElement {
 
     public EffectsElement() {
         super("effects", "Potions", Icons.FLASK, 0f, 0.08f);
-        views(true, VIEW_FULL);
         iconSideSetting();
         headerSetting(true);
     }
@@ -153,7 +152,7 @@ public final class EffectsElement extends HudElement {
     protected void layout(HudFrame frame) {
         dt = frame.dt;
         collect(frame);
-        block.update(view(), headerOn(), iconsRight(alignRight()), frame.dt);
+        block.update(headerOn(), iconsRight(alignRight()), frame.dt);
         float nameW = 0f;
         float timeW = 0f;
         for (Row row : rows) {
@@ -247,27 +246,5 @@ public final class EffectsElement extends HudElement {
         if (timers.size() > 48) {
             timers.clear();
         }
-    }
-
-    // ------------------------------------------------------------------ the icon column (semi-split)
-
-    @Override
-    protected boolean hold(float lx, float ly) {
-        return true && view() == View.SEMI && block.grabSpine(lx, ly, width, height);
-    }
-
-    @Override
-    protected void clickDrag(float lx, float ly) {
-        block.dragSpine(lx);
-    }
-
-    @Override
-    protected void clickRelease(float lx, float ly) {
-        dropIconSide(block.releaseSpine(lx));
-    }
-
-    @Override
-    protected boolean overControl(float lx, float ly) {
-        return block.draggingSpine();
     }
 }

@@ -27,8 +27,9 @@ import java.util.List;
  *       give when released. Shift drags without snapping.</li>
  *   <li>The hovered block gets a marching dashed outline and a rounded triangle in its corner that
  *       scales it.</li>
- *   <li>A left click on a block switches its view, a left drag moves it; a right click slides out
- *       its settings, a right click on empty space the HUD-wide settings.</li>
+ *   <li>A left drag moves a block; a right click slides out its settings, a right click on empty
+ *       space opens the HUD-wide settings. Every element has a single unified view (no click-to-cycle
+ *       view switching).</li>
  * </ul>
  */
 public final class HudEditor {
@@ -46,7 +47,6 @@ public final class HudEditor {
     private final SettingsPanel panel = new SettingsPanel();
     private final Anim guideXAlpha = new Anim(0f, 18f);
     private final Anim guideYAlpha = new Anim(0f, 18f);
-    private final Anim toastAlpha = new Anim(0f, 10f);
 
     private HudElement hovered;
     private HudElement pressed;
@@ -73,10 +73,6 @@ public final class HudEditor {
     private float screenW = 960f;
     private float screenH = 540f;
     private float time;
-    private String toast = "";
-    private float toastX;
-    private float toastY;
-    private float toastUntil;
     private Cursor cursor = StandardCursors.ARROW;
 
     public HudEditor(boolean chat) {
@@ -221,10 +217,6 @@ public final class HudEditor {
             }
         }
 
-        float ta = toastAlpha.update(dt, time < toastUntil ? 1f : 0f);
-        if (ta > 0.01f) {
-            drawPill(c, toast, Icons.LAYOUT, toastX, toastY, ta);
-        }
         panel.render(c, screenW, screenH, mx, my, dt);
         c.popAlpha();
     }
@@ -235,9 +227,6 @@ public final class HudEditor {
         float x = ex(e) + ew(e) * 0.5f - tw * 0.5f;
         boolean above = ey(e) - 18f - 10f > 0f;
         float y = above ? ey(e) - OUTLINE - 18f - 6f : ey(e) + eh(e) + OUTLINE + 6f;
-        if (e == hovered && toastAlpha.get() > 0.01f) {
-            hv *= 1f - toastAlpha.get();
-        }
         drawPill(c, text, e.icon(), x + tw * 0.5f, y, hv);
     }
 
@@ -355,14 +344,6 @@ public final class HudEditor {
         return true;
     }
 
-    private void showToast(HudElement e, String text) {
-        toast = text;
-        toastX = ex(e) + ew(e) * 0.5f;
-        boolean above = ey(e) - 28f > 0f;
-        toastY = above ? ey(e) - OUTLINE - 24f : ey(e) + eh(e) + OUTLINE + 6f;
-        toastUntil = time + 1.8f;
-    }
-
     public void drag(float mx, float my) {
         if (interacting != null) {
             interacting.clickDrag(interacting.localX(mx), interacting.localY(my));
@@ -478,18 +459,8 @@ public final class HudEditor {
             return;
         }
         if (pressed != null) {
-            // a plain left click switches the view; blocks without views open their settings
-            HudElement clicked = pressed;
+            // plain left click does not switch views (each HUD element has one unified design)
             pressed = null;
-            if (!clicked.cycleOnClick()) {
-                return;
-            }
-            if (clicked.cycleView()) {
-                showToast(clicked, "View: " + clicked.view.get().toLowerCase());
-                HudManager.save();
-            } else {
-                openElement(clicked);
-            }
         }
     }
 

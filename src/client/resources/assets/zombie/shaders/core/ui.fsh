@@ -12,6 +12,7 @@ layout(std140) uniform AquaFrame {
 
 uniform sampler2D FontSampler;
 uniform sampler2D BlurSampler;
+uniform sampler2D SceneSampler;
 uniform sampler2D SpriteSampler;
 uniform sampler2D ArtSampler;
 
@@ -96,19 +97,22 @@ float coverage(float d) {
     return clamp(0.5 - d, 0.0, 1.0);
 }
 
-// Liquid glass. The backdrop (already blurred by the Kawase chain) is sampled with a lens offset
-// inside a bevel band along the edge only: the interior stays flat, so long pills get no seam.
-// The bevel height is a circular profile; its slope pulls the content just outside the edge into
-// the rim, like light bending through a thick rounded pane.
+// iOS-style liquid glass. Combines a crisp subpixel scene capture (SceneSampler) with the dual Kawase
+// blur (BlurSampler): the curved meniscus bends and disperses real world detail cleanly near the rim
+// while the interior keeps subtle magnification and light frosting so labels stay readable.
 //   vColor      tint (rgb) and tint amount (a)
 //   vShape.w    bevel width in px
 //   vExtra.z    group alpha, vExtra.w refraction in px
-// The specular rim is a second primitive (kind 10) so its color can come from the theme.
+// The Fresnel specular rim is drawn as a second primitive (kind 10) in the theme highlight colour.
 
 vec2 outwardNormal(vec2 p) {
     vec2 n = vec2(shapeDistance(p + vec2(1.0, 0.0)) - shapeDistance(p - vec2(1.0, 0.0)),
                   shapeDistance(p + vec2(0.0, 1.0)) - shapeDistance(p - vec2(0.0, 1.0)));
     return length(n) > 1.0e-4 ? normalize(n) : vec2(0.0, -1.0);
+}
+
+vec2 safeUv(vec2 uv) {
+    return clamp(uv, vec2(0.001), vec2(0.999));
 }
 
 vec4 liquidGlass(vec2 p) {
@@ -117,43 +121,86 @@ vec4 liquidGlass(vec2 p) {
     if (cov <= 0.0) {
         return vec4(0.0);
     }
-    float bevel = max(vShape.w, 1.0);
+    vec2 halfSize = max(vShape.xy, vec2(1.0));
+    float halfMin = min(halfSize.x, halfSize.y);
+    float bevel = clamp(vShape.w, 2.0, halfMin * 1.15);
     vec2 uv = gl_FragCoord.xy * ScreenSize.zw;
-    vec3 back;
-    if (d < -bevel) {
-        back = texture(BlurSampler, uv).rgb;      // flat interior: no lens work at all
+    vec2 n = outwardNormal(p);
+
+    // meniscus factor: 0 inside the flat body, 1 right at the glass edge
+    float x = clamp(1.0 + d / bevel, 0.0, 1.0);
+    float slope = x * x * (2.2 - 1.2 * x);
+    float rimCurve = x * x * x;
+
+    // pull outside geometry inward along the curved edge + slight convex lens magnification inside
+    vec2 lensPull = n * vExtra.w * (slope * 0.52 + rimCurve * 1.22);
+    vec2 mag = -(p / halfSize) * (vExtra.w * 0.16) * (1.0 - x * 0.45);
+    vec2 offset = lensPull + mag;
+    vec2 shift = vec2(offset.x, -offset.y) * ScreenSize.zw; // framebuffer textures are y up
+
+    // chromatic dispersion ramps strongly along the curved rim (5-tap spectral split)
+    float disp = (0.14 * slope + 0.38 * rimCurve) * clamp(vExtra.w / 16.0, 0.35, 1.65);
+    vec3 sharp;
+    if (disp > 0.008) {
+        vec2 uvR = safeUv(uv + shift * (1.0 + disp));
+        vec2 uvY = safeUv(uv + shift * (1.0 + disp * 0.48));
+        vec2 uvG = safeUv(uv + shift);
+        vec2 uvC = safeUv(uv + shift * (1.0 - disp * 0.48));
+        vec2 uvB = safeUv(uv + shift * (1.0 - disp));
+        float r = texture(SceneSampler, uvR).r;
+        float y = dot(texture(SceneSampler, uvY).rg, vec2(0.5));
+        float g = texture(SceneSampler, uvG).g;
+        float c = dot(texture(SceneSampler, uvC).gb, vec2(0.5));
+        float b = texture(SceneSampler, uvB).b;
+        sharp = vec3(mix(r, y, 0.22), (g * 0.68 + y * 0.16 + c * 0.16), mix(b, c, 0.22));
     } else {
-        vec2 n = outwardNormal(p);
-        float x = clamp(1.0 + d / bevel, 0.0, 0.985);  // 0 where the bevel starts, 1 at the edge
-        float lens = 1.0 - sqrt(1.0 - x * x);           // circular bevel profile
-        vec2 offset = n * vExtra.w * lens;              // local space, y down
-        vec2 shift = vec2(offset.x, -offset.y) * ScreenSize.zw;   // framebuffer textures are y up
-        float disperse = lens * 0.07;
-        // chromatic split only where the lens bends, spread along the normal
-        back.r = texture(BlurSampler, uv + shift * (1.0 + disperse)).r;
-        back.g = texture(BlurSampler, uv + shift).g;
-        back.b = texture(BlurSampler, uv + shift * (1.0 - disperse)).b;
+        sharp = texture(SceneSampler, safeUv(uv + shift)).rgb;
     }
+
+    // crystal-clear bending near the rim, light frosted diffusion inside for crisp typography
+    vec3 blurred = texture(BlurSampler, safeUv(uv + shift * 0.32)).rgb;
+    float frost = mix(0.38, 0.05, clamp(x * 1.18, 0.0, 1.0));
+    vec3 back = mix(sharp, blurred, frost);
+
+    // vibrance boost so the world reads lush and glassy instead of muddy grey
     float luma = dot(back, vec3(0.2126, 0.7152, 0.0722));
-    back = clamp(mix(vec3(luma), back, 1.12), 0.0, 1.0);
-    return vec4(mix(back, vColor.rgb, vColor.a), cov * vExtra.z);
+    back = clamp(mix(vec3(luma), back, 1.26), 0.0, 1.0);
+
+    // subtle prismatic caustic edge and gentle dome light
+    vec2 lightDir = normalize(vec2(-0.56, -0.83));
+    float side = dot(n, normalize(vec2(0.72, -0.69)));
+    vec3 prism = mix(vec3(0.46, 0.86, 1.0), vec3(1.0, 0.79, 0.56), smoothstep(-0.6, 0.6, side));
+    back += prism * rimCurve * 0.11;
+
+    float tir = rimCurve * (0.065 + 0.085 * max(dot(n, lightDir), 0.0));
+    vec2 uvn = p / halfSize;
+    float dome = clamp(1.0 - (uvn.y * 0.5 + 0.5), 0.0, 1.0);
+    vec3 tinted = mix(back, vColor.rgb, vColor.a) + vec3(tir + dome * dome * 0.045);
+
+    // delicate dark micro-edge inside the outermost pixel gives physical depth against bright skies
+    float lip = smoothstep(-1.4, -0.1, d) * (1.0 - smoothstep(-0.1, 0.4, d));
+    tinted *= 1.0 - lip * 0.08;
+
+    return vec4(clamp(tinted, 0.0, 1.0), cov * vExtra.z);
 }
 
-// Specular rim of a glass pane: a thin line along the edge, strongest where the edge faces the
-// light from the top left, a weaker counter-light on the opposite side and a soft sheen over the bevel.
+// Dual Fresnel specular rim of an iOS liquid glass pane: crisp top-left arc, bright opposite
+// caustic bounce, continuous hairline silhouette and soft inner thickness sheen.
 float glassRim(vec2 p) {
     float d = shapeDistance(p);
     float bevel = max(vShape.w, 1.0);
-    if (d > 0.5 || d < -bevel) {
+    if (d > 0.6 || d < -bevel) {
         return 0.0;
     }
     vec2 n = outwardNormal(p);
-    float facing = dot(n, normalize(vec2(-0.55, -0.85)));
-    float band = clamp(1.0 - (-d) / 1.4, 0.0, 1.0) * coverage(d);
-    float rim = band * (0.3 + 0.7 * max(facing, 0.0) + 0.4 * max(-facing, 0.0));
-    float x = clamp(1.0 + d / bevel, 0.0, 1.0);
-    float sheen = x * x * x * 0.22 * max(facing, 0.0);
-    return clamp(rim + sheen, 0.0, 1.0);
+    vec2 lightDir = normalize(vec2(-0.56, -0.83));
+    float topL = pow(max(dot(n, lightDir), 0.0), 1.5);
+    float botR = pow(max(dot(n, -lightDir), 0.0), 2.0);
+    float rimLine = smoothstep(1.45, 0.0, -d) * coverage(d);
+    float innerBand = pow(clamp(1.0 + d / min(bevel, 11.0), 0.0, 1.0), 3.4) * coverage(d);
+    float rim = rimLine * (0.22 + 0.95 * topL + 0.72 * botR)
+              + innerBand * (0.18 * topL + 0.11 * botR + 0.03);
+    return clamp(rim, 0.0, 1.0);
 }
 
 // ---- ClickGui wallpapers (kind 20): cheap value noise, a few octaves at most
@@ -273,14 +320,26 @@ void main() {
         float s = texture(FontSampler, p).r;
         float d = (s - 0.50196) * vShape.w + vExtra.z;
         alpha *= clamp(d + 0.5, 0.0, 1.0);
-        if (vExtra.w > 1.5) {
-            // looping gradient: one full cosine wave there and back per span, the origin travels with time
-            float t = dot(vScreen - vMerge.xy, vMerge.zw);
-            rgb = mix(vColor.rgb, vRadius.rgb, 0.5 - 0.5 * cos(6.2831853 * t));
+        if (vExtra.w > 99.5) {
+            // soft text glow with gradient (200+: looping cosine wave, 100+: linear)
+            bool loop = vExtra.w > 199.5;
+            float soft = max(vExtra.w - (loop ? 200.0 : 100.0), 0.5);
+            float rawT = dot(vScreen - vMerge.xy, vMerge.zw);
+            float t = loop ? (0.5 - 0.5 * cos(6.2831853 * rawT)) : clamp(rawT, 0.0, 1.0);
+            if (!loop) {
+                t = t * t * (3.0 - 2.0 * t);
+            }
+            rgb = mix(vColor.rgb, vRadius.rgb, t);
+            float gAlpha = smoothstep(-soft, soft * 0.42, d);
+            alpha = min(vColor.a * gAlpha * (loop ? 1.0 : mix(1.0, vRadius.a, t)), 1.0);
         } else if (vExtra.w > 9.5) {
             // soft text (a glow): the distance field ramped over a wider band instead of a crisp edge
             float soft = max(vExtra.w - 10.0, 0.5);
             alpha = vColor.a * smoothstep(-soft, soft * 0.35, d);
+        } else if (vExtra.w > 1.5) {
+            // looping gradient: one full cosine wave there and back per span, the origin travels with time
+            float t = dot(vScreen - vMerge.xy, vMerge.zw);
+            rgb = mix(vColor.rgb, vRadius.rgb, 0.5 - 0.5 * cos(6.2831853 * t));
         } else if (vExtra.w > 0.5) {
             // linear gradient: origin in vMerge.xy, direction pre-divided by its squared length in vMerge.zw
             float t = clamp(dot(vScreen - vMerge.xy, vMerge.zw), 0.0, 1.0);

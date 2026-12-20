@@ -162,11 +162,14 @@ public final class AquaRenderer {
         }
         Framebuffer framebuffer = client.getFramebuffer();
         GpuTextureView target = framebuffer.getColorAttachmentView();
+        GpuTextureView scene = canvas.usesGlass()
+                ? BLUR.captureSharp(target, framebuffer.textureWidth, framebuffer.textureHeight)
+                : BLUR.fallback();
         GpuTextureView blurred = canvas.usesBlur()
                 ? BLUR.apply(target, framebuffer.textureWidth, framebuffer.textureHeight, zombie.client.ui.Material.blurStrength())
                 : BLUR.fallback();
         GpuTextureView atlas = Fonts.ATLAS.view();
-        canvas.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred);
+        canvas.flush(target, writeFrameUniforms(fbWidth, fbHeight), atlas, blurred, scene);
     }
 
     /** Current logical-to-framebuffer scale computed from the window, for code that runs before the passes. */

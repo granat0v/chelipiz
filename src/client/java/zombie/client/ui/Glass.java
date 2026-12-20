@@ -13,6 +13,8 @@ public final class Glass {
             c.shadow(shape, shadow, Theme.SHADOW, true);
         }
         Material.menu(c, shape, Theme.PANEL_TINT);
-        c.stroke(shape, 1f, Theme.HAIRLINE);
+        if (!Material.menuGlass()) {
+            c.stroke(shape, 1f, Theme.HAIRLINE);
+        }
     }
 }

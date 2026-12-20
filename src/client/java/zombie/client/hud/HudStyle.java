@@ -8,45 +8,36 @@ import zombie.client.ui.Material;
 import zombie.client.ui.Theme;
 
 /**
- * The look of the HUD in one place: sizes, corners, type and the surfaces every block is built from. Blocks do not
- * pick their own radii, paddings or greys; they ask here, so the HUD reads as one family with the ClickGui.
- * <p>
- * The language is the ClickGui's: a blurred <i>card</i> (the panel, with a soft shadow, a faint light falling on its
- * top and a hairline edge) that holds lighter <i>inner</i> surfaces, the way the ClickGui panel holds module cards.
- * A whole block is one card; a semi-split block is one card whose rows sit in inner pieces; a split block is a group
- * of small cards.
+ * Shared visual language for every HUD element: clean, airy iOS-style Liquid Glass surfaces
+ * paired with fading hairline dividers, crisp typography and a signature glowing accent notch.
+ * Each element has one cohesive layout (no nested card-inside-card boxes or view switching).
  */
 public final class HudStyle {
-    /** Corner of a block. */
-    public static final float R_CARD = 9f;
-    /** Corner of a separate piece of a split block. */
-    public static final float R_PIECE = 7f;
-    /** Corner of an inner surface; R_CARD minus the inset, so the two outlines stay parallel. */
-    public static final float R_INNER = 6f;
-    /** Inset of inner surfaces from the edge of their card. */
-    public static final float INSET = 3f;
-    /** Gap between the pieces of a semi-split block. */
-    public static final float GAP_SEMI = 2f;
-    /** Gap between the cards of a split block. */
-    public static final float GAP_SPLIT = 3f;
+    /** Unified card corner radius. */
+    public static final float R_CARD = 12f;
+    /** Corner radius for nested wells (portrait, album art, selected hotbar tile). */
+    public static final float R_INNER = 8f;
+    /** Corner radius for compact pieces (off-hand companion, small badges). */
+    public static final float R_PIECE = 9f;
+    /** Standard inset inside cards. */
+    public static final float INSET = 5f;
 
     /** Type scale. */
-    public static final float T_TITLE = 9f;
+    public static final float T_TITLE = 8.5f;
     public static final float T_BODY = 8.5f;
     public static final float T_SMALL = 7f;
-    /** Height of a list row inside a card and as a piece of its own. */
-    public static final float ROW = 16f;
-    public static final float ROW_PIECE = 19f;
+    /** Standard row height inside list cards. */
+    public static final float ROW = 16.5f;
     public static final float ICON = 10f;
 
-    private static final float SHADOW_BLUR = 14f;
+    private static final float SHADOW_BLUR = 18f;
 
     private HudStyle() {
     }
 
     // ------------------------------------------------------------------ surfaces
 
-    /** A block: shadow, blurred material, light on the top half and the hairline edge. */
+    /** Unified glass surface: deep soft contact shadow, liquid glass material, sheen and delicate edge. */
     public static void card(Canvas c, Shape shape) {
         card(c, shape, true);
     }
@@ -60,29 +51,25 @@ public final class HudStyle {
         }
     }
 
-    /** Only the soft shadow under a card. */
+    /** Soft floating shadow under a glass pane so it separates cleanly from bright skies and dark caves. */
     public static void shadow(Canvas c, Shape shape) {
-        c.shadow(shape, SHADOW_BLUR, Colors.alpha(Theme.SHADOW, 0.42f), true);
+        c.shadow(shape, SHADOW_BLUR, Colors.alpha(Theme.SHADOW, Theme.DARK ? 0.50f : 0.34f), true);
     }
 
-    /** The card material without shadow, light and edge, for bodies drawn as several touching pieces. */
+    /** Glass/blur material without shadow or sheen (for merged bodies or clipped sweeps). */
     public static void material(Canvas c, Shape shape) {
         Material.hud(c, shape, Theme.PANEL_TINT);
     }
 
-    /** Light from above: the top of a card is a touch brighter, fading out toward its bottom. */
+    /** Gentle top specular wash and optional periodic diagonal light sweep. */
     public static void sheen(Canvas c, Shape shape) {
-        if (Theme.DARK) {
-            c.gradientV(shape, 0x0BFFFFFF, 0x00FFFFFF);
+        if (!Material.hudGlass() && Theme.DARK) {
+            c.gradientV(shape, 0x0CFFFFFF, 0x00FFFFFF);
         }
         lightSweep(c, shape);
     }
 
-    /**
-     * Now and then a slow band of light glides over the block from its top-left corner to the bottom-right one.
-     * Every block runs it a little after the one to its upper left, so it reads as one light passing over the
-     * screen; it takes about three seconds, eased at both ends, then rests.
-     */
+    /** Slow diagonal band of light travelling across HUD surfaces in screen order. */
     public static void lightSweep(Canvas c, Shape shape) {
         zombie.client.module.impl.HudModule hud = zombie.client.module.impl.HudModule.get();
         if (hud == null || hud.sweep.is("Выкл")) {
@@ -102,92 +89,143 @@ public final class HudStyle {
         float u = local / travel;
         float eased = u * u * (3f - 2f * u);
         float pos = -0.3f + 1.6f * eased;
-        int light = hud.sweep.is("Яркий") ? 0x26FFFFFF : 0x14FFFFFF;
+        int light = hud.sweep.is("Яркий") ? 0x28FFFFFF : 0x16FFFFFF;
         c.sweep(shape, Theme.DARK ? light : (light & 0xFF000000) | 0xFFFFFF, pos);
     }
 
-    /** The hairline outline of a card. */
+    /** Crisp hairline rim for non-glass fallback; in glass mode the Fresnel rim shader handles it. */
     public static void edge(Canvas c, Shape shape) {
-        c.stroke(shape, 1f, Theme.HAIRLINE);
+        if (!Material.hudGlass()) {
+            c.stroke(shape, 1f, Theme.HAIRLINE);
+        }
     }
 
-    /** A lighter surface inside a card (rows, the icon column, a portrait well): the ClickGui's module card. */
+    /** Ultra-light recessed wash for portraits, artwork wells and subtle highlights inside glass. */
     public static void inner(Canvas c, Shape shape) {
-        c.fill(shape, Theme.SURFACE);
+        int col = Theme.DARK ? 0x14FFFFFF : 0x12000000;
+        c.fill(shape, col);
+        c.stroke(shape, 0.75f, Colors.alpha(Theme.TEXT, Theme.DARK ? 0.09f : 0.08f));
     }
 
-    /** An inner surface that is lit (a selected slot, an enabled row). */
+    /** Tinted inner highlight driven by an active state (0..1). */
     public static void innerLit(Canvas c, Shape shape, float t) {
         if (t <= 0.004f) {
             inner(c, shape);
             return;
         }
-        c.fill(shape, Colors.lerp(Theme.SURFACE, Colors.withAlpha(Theme.accent, 0x2E), t));
+        int base = Theme.DARK ? 0x14FFFFFF : 0x12000000;
+        int lit = Colors.withAlpha(Theme.accent, 0x34);
+        c.fill(shape, Colors.lerp(base, lit, t));
+        c.stroke(shape, 0.8f, Colors.lerp(Colors.alpha(Theme.TEXT, 0.08f), Colors.alpha(Theme.accent, 0.45f), t));
     }
 
-    /** A recessed area (portrait, artwork): darker than the card. */
+    /** Recessed darker well (album art background). */
     public static void well(Canvas c, Shape shape) {
-        c.fill(shape, Theme.WELL);
+        c.fill(shape, Colors.alpha(Theme.WELL, Theme.DARK ? 0.75f : 0.6f));
+    }
+
+    // ------------------------------------------------------------------ signature accents
+
+    /**
+     * Signature glowing vertical accent notch linking headers, active binds, toggles and alerts
+     * into one recognizable HUD family.
+     */
+    public static void notch(Canvas c, float x, float cy, float h, int color, float t) {
+        if (t <= 0.01f || h <= 0.5f) {
+            return;
+        }
+        float bh = h * (0.45f + 0.55f * t);
+        Shape bar = Shape.rect(x - 1f, cy - bh * 0.5f, 2f, bh, 1f);
+        c.shadow(bar, 5f, Colors.alpha(color, 0.45f * t), false);
+        if (color == Theme.accent) {
+            c.gradientV(bar, Colors.alpha(color, t), Colors.alpha(Theme.ACCENT_2, t));
+        } else {
+            c.fill(bar, Colors.alpha(color, t));
+        }
+    }
+
+    /** Soft accent dot with subtle glow (used on status rows and alerts). */
+    public static void glowDot(Canvas c, float cx, float cy, float radius, int color, float t) {
+        if (t <= 0.01f) {
+            return;
+        }
+        Shape dot = Shape.circle(cx, cy, radius);
+        c.shadow(dot, 4.5f, Colors.alpha(color, 0.5f * t), false);
+        c.fill(dot, Colors.alpha(color, t));
+    }
+
+    /** Backward-compatible active row tick mapped to the signature glowing notch. */
+    public static void tick(Canvas c, float x, float cy, float t) {
+        notch(c, x, cy, 8f, Theme.accent, t);
+    }
+
+    /** Thin horizontal hairline divider fading smoothly at both ends. */
+    public static void divider(Canvas c, float x, float y, float w, float a) {
+        if (a <= 0.01f || w <= 1f) {
+            return;
+        }
+        int col = Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.16f * a) : Colors.alpha(Theme.TEXT, 0.14f * a);
+        c.fadeLine(Shape.rect(x, y - 0.5f, w, 0.9f), col);
+    }
+
+    /** Thin vertical hairline separator fading toward top and bottom. */
+    public static void dividerV(Canvas c, float x, float y, float h, float a) {
+        if (a <= 0.01f || h <= 1f) {
+            return;
+        }
+        int col = Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.15f * a) : Colors.alpha(Theme.TEXT, 0.13f * a);
+        c.rect(x - 0.45f, y, 0.9f, h, 0.45f, col);
     }
 
     // ------------------------------------------------------------------ small parts
 
-    /** A keycap with the key name, lit toward the accent by {@code on}. Returns its width. */
+    /** Minimalist glassy keycap pill lit toward the accent when active. Returns its width. */
     public static float keycap(Canvas c, String key, float x, float cy, float on) {
-        float size = 7.5f;
+        float size = 7.2f;
         float w = keycapWidth(key);
-        float h = 12f;
-        int fill = Colors.lerp(Theme.CONTROL, Colors.withAlpha(Theme.accent, 0x38), on);
+        float h = 11.5f;
+        int fill = Colors.lerp(Theme.DARK ? 0x16FFFFFF : 0x14000000, Colors.withAlpha(Theme.accent, 0x3A), on);
+        int border = Colors.lerp(Theme.DARK ? 0x26FFFFFF : 0x22000000, Colors.withAlpha(Theme.accent, 0x80), on);
         int text = Colors.lerp(Theme.TEXT_DIM, Theme.accent, on);
-        c.rect(x, cy - h * 0.5f, w, h, 4f, fill);
+        Shape s = Shape.rect(x, cy - h * 0.5f, w, h, h * 0.46f);
+        if (on > 0.25f) {
+            c.shadow(s, 4f, Colors.alpha(Theme.accent, 0.25f * on), false);
+        }
+        c.fill(s, fill);
+        c.stroke(s, 0.75f, border);
         c.textCentered(Fonts.TEXT_BOLD, key, x + w * 0.5f, cy, size, text);
         return w;
     }
 
     public static float keycapWidth(String key) {
-        return Math.max(12f, Fonts.TEXT_BOLD.width(key, 7.5f) + 9f);
+        return Math.max(12.5f, Fonts.TEXT_BOLD.width(key, 7.2f) + 8.5f);
     }
 
     /**
-     * A thin meter: the track, an optional trailing ghost (what was there a moment ago) and the fill. Grows from the
-     * right when {@code fromRight}.
+     * Smooth progress meter with subtle track, trailing ghost bar and glowing gradient fill.
+     * Grows from the right edge when {@code fromRight} is true.
      */
     public static void meter(Canvas c, float x, float y, float w, float h, float value, float trail, int color,
                              boolean fromRight) {
         float r = h * 0.5f;
-        c.rect(x, y, w, h, r, Theme.CONTROL);
+        c.rect(x, y, w, h, r, Theme.DARK ? 0x22FFFFFF : 0x1A000000);
         if (trail > value + 0.002f) {
             float tw = Math.max(h, w * Math.min(1f, trail));
-            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(Theme.TEXT, 0.28f));
+            c.rect(fromRight ? x + w - tw : x, y, tw, h, r, Colors.alpha(0xFFFFFFFF, 0.30f));
         }
         if (value > 0.002f) {
             float fw = Math.max(h, w * Math.min(1f, value));
-            Shape fill = Shape.rect(fromRight ? x + w - fw : x, y, fw, h, r);
+            float fx = fromRight ? x + w - fw : x;
+            Shape fill = Shape.rect(fx, y, fw, h, r);
             if (color == Theme.accent) {
-                // the accent fill runs into the second brand colour, like the wordmark
-                int end = Colors.lerp(Theme.accent, Theme.ACCENT_2, 0.7f);
+                int end = Colors.lerp(Theme.accent, Theme.ACCENT_2, 0.85f);
+                c.shadow(fill, 4.5f, Colors.alpha(Theme.accent, 0.32f), false);
                 c.gradientH(fill, fromRight ? end : color, fromRight ? color : end);
             } else {
+                c.shadow(fill, 4f, Colors.alpha(color, 0.28f), false);
                 c.fill(fill, color);
             }
         }
-    }
-
-    /** The small accent tick marking an active row. */
-    public static void tick(Canvas c, float x, float cy, float t) {
-        if (t <= 0.01f) {
-            return;
-        }
-        float h = 7f * (0.4f + 0.6f * t);
-        c.rect(x - 1f, cy - h * 0.5f, 2f, h, 1f, Colors.alpha(Theme.accent, t));
-    }
-
-    /** A thin divider fading out at both ends. */
-    public static void divider(Canvas c, float x, float y, float w, float a) {
-        if (a <= 0.01f || w <= 1f) {
-            return;
-        }
-        c.fadeLine(Shape.rect(x, y - 0.5f, w, 1f), Colors.alpha(Theme.HAIRLINE, Math.min(1f, a * 1.6f)));
     }
 
     /** Value colour by how worrying it is: 0 calm (text), 1 alarming (warn). */

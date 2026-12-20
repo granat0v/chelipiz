@@ -54,7 +54,6 @@ public final class HotbarElement extends HudElement {
     private final Spring pos = new Spring(Float.NaN, 300f, 30f);
     private float target;
     private int lastSlot = -1;
-    private final Anim split = new Anim(0f, 12f);
     private final Anim off = new Anim(0f, 11f);
     private final Anim attackShown = new Anim(0f, 10f);
     private final Anim[] grow = new Anim[9];
@@ -64,7 +63,6 @@ public final class HotbarElement extends HudElement {
 
     public HotbarElement() {
         super("hotbar", "Hotbar", Icons.HOTBAR, 0.5f, 1f);
-        views(false, VIEW_FULL);
         for (int i = 0; i < 9; i++) {
             grow[i] = new Anim(0f, 14f);
         }
@@ -85,11 +83,11 @@ public final class HotbarElement extends HudElement {
     }
 
     private float gap() {
-        return HudStyle.GAP_SEMI + (GAP - HudStyle.GAP_SEMI) * split.get();
+        return GAP;
     }
 
     private float pad() {
-        return PAD * (1f - split.get());
+        return PAD;
     }
 
     private float slotX(float x, int i) {
@@ -98,8 +96,6 @@ public final class HotbarElement extends HudElement {
 
     @Override
     protected void layout(HudFrame frame) {
-        boolean apart = view() == View.SPLIT;
-        split.update(frame.dt, apart ? 1f : 0f);
         float s = speed.get().floatValue();
         float k = (40f + s * 34f) * (40f + s * 34f) / 60f;
         // softness: 0 % = snappy with a little overshoot, 100 % = fully damped glide
@@ -148,23 +144,12 @@ public final class HotbarElement extends HudElement {
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
-        float sp = split.get();
         float pd = pad();
-        if (sp < 0.5f) {
-            c.pushAlpha(1f - sp * 2f);
-            HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
-            // every slot is a lighter inner tile of the bar, like the pieces of the other blocks
-            for (int i = 0; i < 9; i++) {
-                HudStyle.inner(c, Shape.rect(slotX(x, i), y + pd, SLOT, SLOT, HudStyle.R_INNER));
-            }
-            c.popAlpha();
-        }
-        if (sp > 0.01f) {
-            c.pushAlpha(Easing.clamp01(sp * 1.6f));
-            for (int i = 0; i < 9; i++) {
-                HudStyle.card(c, Shape.rect(slotX(x, i), y + pd, SLOT, SLOT, HudStyle.R_PIECE));
-            }
-            c.popAlpha();
+        // unified iOS-dock liquid glass bar without boxy per-slot tiles
+        HudStyle.card(c, Shape.rect(x, y, width, height, HudStyle.R_CARD));
+        for (int i = 1; i < 9; i++) {
+            float sx = slotX(x, i);
+            HudStyle.dividerV(c, sx - gap() * 0.5f, y + 8f, height - 16f, 0.35f);
         }
 
         // the selection, wrapped: drawn twice while it crosses an edge, clipped to the bar
@@ -178,22 +163,14 @@ public final class HotbarElement extends HudElement {
         }
         c.popClip();
 
-
-        // off-hand tile slides out from under the bar
+        // off-hand companion glass tile slides out beside the dock
         float o = Easing.outCubic(off.get());
         if (o > 0.01f) {
             float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
             float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
-            float rim = PAD * (1f - split.get());
-            Shape tile = Shape.rect(ox + slide - rim, y + pd - rim, SLOT + rim * 2f, SLOT + rim * 2f,
-                    HudStyle.R_PIECE + (HudStyle.R_CARD - HudStyle.R_PIECE) * (1f - split.get()));
+            Shape tile = Shape.rect(ox + slide - pd, y, SLOT + pd * 2f, height, HudStyle.R_CARD);
             c.pushAlpha(o);
             HudStyle.card(c, tile);
-            if (rim > 0.3f) {
-                c.pushAlpha(rim / PAD);
-                HudStyle.inner(c, Shape.rect(ox + slide, y + pd, SLOT, SLOT, HudStyle.R_INNER));
-                c.popAlpha();
-            }
             c.popAlpha();
         }
 
@@ -268,18 +245,29 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
-        float R = HudStyle.R_INNER + (HudStyle.R_PIECE - HudStyle.R_INNER) * split.get();
+        float R = HudStyle.R_INNER + 1f;
+        Shape box = Shape.rect(sx, sy, SLOT, SLOT, R);
         switch (selection.get()) {
             case "Рамка" -> {
-                Shape s = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, R);
-                c.rect(sx, sy, SLOT, SLOT, R, Colors.alpha(Theme.accent, 0.10f));
-                c.stroke(s, 1.5f, Colors.alpha(Theme.accent, 0.9f));
+                c.shadow(box, 6f, Colors.alpha(Theme.accent, 0.28f), false);
+                c.fill(box, Colors.alpha(Theme.accent, 0.14f));
+                c.stroke(Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, R), 1.25f, Colors.alpha(Theme.accent, 0.9f));
             }
             case "Полоска" -> {
-                c.rect(sx, sy, SLOT, SLOT, R, Colors.alpha(Theme.TEXT, 0.06f));
-                c.rect(sx + 6f, sy + SLOT - 3f, SLOT - 12f, 2f, 1f, Theme.accent);
+                c.fill(box, Theme.DARK ? 0x18FFFFFF : 0x12000000);
+                Shape bar = Shape.rect(sx + 5.5f, sy + SLOT - 2.6f, SLOT - 11f, 2f, 1f);
+                c.shadow(bar, 5f, Colors.alpha(Theme.accent, 0.5f), false);
+                c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
             }
-            default -> c.rect(sx, sy, SLOT, SLOT, R, Colors.alpha(Theme.accent, 0.24f));
+            default -> {
+                // floating illuminated glass lens pill + tiny bottom gradient accent bar
+                c.shadow(box, 7f, Colors.alpha(Theme.accent, 0.26f), false);
+                c.gradientV(box, Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.20f : 0.30f),
+                        Colors.alpha(Theme.accent, 0.26f));
+                c.stroke(box, 0.85f, Colors.alpha(0xFFFFFFFF, Theme.DARK ? 0.34f : 0.45f));
+                Shape bar = Shape.rect(sx + 7f, sy + SLOT - 2.2f, SLOT - 14f, 1.5f, 0.75f);
+                c.gradientH(bar, Theme.accent, Theme.ACCENT_2);
+            }
         }
     }
 

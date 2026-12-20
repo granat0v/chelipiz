@@ -31,11 +31,13 @@ public final class BackdropBlur {
 
     private final GpuTexture[] textures = new GpuTexture[LEVELS + 1];
     private final GpuTextureView[] views = new GpuTextureView[LEVELS + 1];
+    private GpuTexture sharpTexture;
+    private GpuTextureView sharpView;
     private int width = -1;
     private int height = -1;
     private GpuBuffer uniforms;
     private static final zombie.client.render.gl.BufferRing UNIFORMS =
-            new zombie.client.render.gl.BufferRing("Zombie blur uniforms", GpuBuffer.USAGE_UNIFORM, 8);
+            new zombie.client.render.gl.BufferRing("Zombie blur uniforms", GpuBuffer.USAGE_UNIFORM, 16);
     private int stride;
     private int levels = LEVELS;
     private float offset = 2.4f;
@@ -97,6 +99,38 @@ public final class BackdropBlur {
             input = views[i];
         }
         return views[endLevel];
+    }
+
+    /**
+     * Captures a nearly crisp full-resolution copy of {@code source} for Liquid Glass refraction.
+     * Uses a single {@code BLUR_DOWN} pass with a tiny subpixel tap offset (0.35 px) so world geometry
+     * bends smoothly without stair-stepping under lens magnification.
+     */
+    public GpuTextureView captureSharp(GpuTextureView source, int frameWidth, int frameHeight) {
+        resize(frameWidth, frameHeight);
+        stride = Math.max(16, RenderSystem.getDevice().getUniformOffsetAlignment());
+        if (uniformStaging == null || uniformStagingSize < stride) {
+            if (uniformStaging != null) {
+                MemoryUtil.memFree(uniformStaging);
+            }
+            uniformStaging = MemoryUtil.memAlloc(stride);
+            uniformStagingSize = stride;
+        }
+        ByteBuffer data = uniformStaging;
+        data.clear();
+        put(data, 0, 0.5f / width, 0.5f / height, 0.35f);
+        data.position(0);
+        data.limit(stride);
+        GpuBuffer sharpUniform = UNIFORMS.upload(data);
+        GpuSampler sampler = RenderSystem.getSamplerCache().get(FilterMode.LINEAR);
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+        try (RenderPass pass = encoder.createRenderPass(() -> "Zombie glass scene", sharpView, OptionalInt.empty())) {
+            pass.setPipeline(Pipelines.BLUR_DOWN);
+            pass.setUniform("BlurData", sharpUniform.slice(0L, 16));
+            pass.bindTexture("InSampler", source, sampler);
+            pass.draw(0, 3);
+        }
+        return sharpView;
     }
 
     private void pass(CommandEncoder encoder, com.mojang.blaze3d.pipeline.RenderPipeline pipeline,
@@ -165,9 +199,21 @@ public final class BackdropBlur {
                     TextureFormat.RGBA8, lw, lh, 1, 1);
             views[i] = device.createTextureView(textures[i]);
         }
+        sharpTexture = device.createTexture(() -> "Zombie glass scene",
+                GpuTexture.USAGE_TEXTURE_BINDING | GpuTexture.USAGE_RENDER_ATTACHMENT,
+                TextureFormat.RGBA8, Math.max(1, w), Math.max(1, h), 1, 1);
+        sharpView = device.createTextureView(sharpTexture);
     }
 
     public void close() {
+        if (sharpView != null) {
+            sharpView.close();
+            sharpView = null;
+        }
+        if (sharpTexture != null) {
+            sharpTexture.close();
+            sharpTexture = null;
+        }
         for (int i = 0; i <= LEVELS; i++) {
             if (views[i] != null) {
                 views[i].close();

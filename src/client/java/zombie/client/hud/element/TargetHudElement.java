@@ -48,13 +48,11 @@ public final class TargetHudElement extends HudElement {
     private static final String EQUIPMENT = "Снаряжение";
     private static final String DISTANCE = "Расстояние и разница";
 
-    private static final float PAD = 5f;
-    private static final float GAP = 4f;
+    private static final float PAD = 6f;
     private static final float NAME = 10f;
-    private static final float BAR_H = 4f;
+    private static final float BAR_H = 4.5f;
     private static final float GEAR = 11f;
-    /** Corner radius of the panels: rounded, but no longer a full pill. */
-    private static final float RADIUS = 10f;
+    private static final float RADIUS = HudStyle.R_CARD;
     private static final EquipmentSlot[] GEAR_SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
             EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
 
@@ -74,7 +72,6 @@ public final class TargetHudElement extends HudElement {
     private final Anim bar = new Anim(1f, 12f);
     private final Anim trail = new Anim(1f, 2.6f);
     private final Anim absorb = new Anim(0f, 10f);
-    private final Anim split = new Anim(0f, 12f);
     private final Anim lower = new Anim(1f, 12f);
     private final Anim panelW = new Anim(-1f, 12f);
     private final Spring jolt = new Spring(0f, 520f, 16f);
@@ -85,7 +82,6 @@ public final class TargetHudElement extends HudElement {
 
     public TargetHudElement() {
         super("target", "Target", Icons.TARGET, 0.5f, 0.66f);
-        views(false, VIEW_FULL);
         framing.visibleWhen(() -> !portrait.is(NONE));
         turn.visibleWhen(() -> portrait.is(MODEL));
     }
@@ -140,19 +136,9 @@ public final class TargetHudElement extends HudElement {
         return !portrait.is(NONE);
     }
 
-    private float portraitCard() {
-        return hasPortrait() ? portraitSize() + PAD * 2f * split.get() : 0f;
-    }
-
     /** Left edge of the info column. */
     private float infoX() {
-        if (!hasPortrait()) {
-            return PAD + 2f;
-        }
-        float sp = split.get();
-        float full = PAD + portraitSize() + 8f;
-        float apart = portraitCard() + GAP + PAD + 3f;
-        return full + (apart - full) * sp;
+        return hasPortrait() ? PAD + portraitSize() + 8.5f : PAD + 2f;
     }
 
     @Override
@@ -171,7 +157,6 @@ public final class TargetHudElement extends HudElement {
         if (target != null && !live(target) && time > until + 1f) {
             target = null;
         }
-        split.update(dt, view() == View.SPLIT ? 1f : 0f);
         lower.update(dt, bottom.is(NONE) ? 0f : 1f);
 
         gear.clear();
@@ -229,57 +214,45 @@ public final class TargetHudElement extends HudElement {
             return;
         }
         x += jolt.get();
-        float sp = split.get();
         float ps = portraitSize();
-        float card = portraitCard();
-        if (sp < 0.5f) {
-            c.pushAlpha(1f - sp * 2f);
-            frame.panel(c, Shape.rect(x, y, width, height, RADIUS));
-            c.popAlpha();
-        }
-        if (sp > 0.01f) {
-            c.pushAlpha(Easing.clamp01(sp * 1.6f));
-            if (hasPortrait()) {
-                frame.panel(c, Shape.rect(x, y, card, height, RADIUS));
-            }
-            float ix = hasPortrait() ? x + card + GAP : x;
-            frame.panel(c, Shape.rect(ix, y, x + width - ix, height, RADIUS));
-            c.popAlpha();
-        }
+        float ratio = bar.get();
+        int color = ratio < 0.3f ? Theme.WARN : Theme.accent;
+
+        frame.panel(c, Shape.rect(x, y, width, height, RADIUS));
         if (hasPortrait()) {
-            float px = x + PAD * (1f - sp) + (card - ps) * 0.5f * sp;
-            HudStyle.inner(c, Shape.rect(px, y + PAD, ps, ps, RADIUS - PAD));
+            Shape well = Shape.rect(x + PAD, y + PAD, ps, ps, HudStyle.R_INNER);
+            HudStyle.well(c, well);
+            c.stroke(well, 1.15f, Colors.alpha(color, 0.55f));
         }
 
         float ix = x + infoX();
-        float right = x + width - PAD - 4f;
+        float right = x + width - PAD - 3f;
         float top = y + PAD;
         float cy = top + 7f;
         String shownName = Fonts.TEXT_BOLD.trim(name, NAME, right - ix - healthWidth() - 8f);
         c.text(Fonts.TEXT_BOLD, shownName, ix, cy, NAME, Theme.TEXT);
-        float ratio = bar.get();
-        int color = ratio < 0.3f ? Theme.WARN : Theme.accent;
-        c.icon(Icons.HEART, right - 4.5f, cy, 9.5f, color);
+        c.icon(Icons.HEART, right - 4.5f, cy, 9.2f, color);
         health.draw(c, Fonts.TEXT_BOLD, String.format(Locale.ROOT, "%.1f", e.getHealth()), right - 12f, cy, NAME, Theme.TEXT, frame.dt);
 
-        float by = top + 16f;
+        float by = top + 16.5f;
         float bw = right - ix;
         HudStyle.meter(c, ix, by, bw, BAR_H, ratio, trail.get(), color, false);
         float ab = absorb.get();
         if (ab > 0.005f) {
-            c.rect(ix, by, Math.max(BAR_H, bw * Math.min(1f, ab)), BAR_H, BAR_H * 0.5f, Colors.alpha(Theme.ACCENT_2, 0.85f));
+            Shape abs = Shape.rect(ix, by, Math.max(BAR_H, bw * Math.min(1f, ab)), BAR_H, BAR_H * 0.5f);
+            c.fill(abs, Colors.alpha(Theme.ACCENT_2, 0.85f));
         }
 
         float lw = lower.get();
         if (lw > 0.01f) {
-            float ly = top + 29f;
+            float ly = top + 29.5f;
             c.pushAlpha(lw);
             if (bottom.is(DISTANCE) && frame.player != null) {
                 float dist = frame.player == e ? 0f : frame.player.distanceTo(e);
                 float adv = frame.player.getHealth() + frame.player.getAbsorptionAmount() - e.getHealth() - e.getAbsorptionAmount();
-                c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f м", dist), ix, ly, 8.5f, Theme.TEXT_DIM);
+                c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f м", dist), ix, ly, 8.2f, Theme.TEXT_DIM);
                 String diff = (adv >= 0f ? "+" : "\u2212") + String.format(Locale.ROOT, "%.1f", Math.abs(adv));
-                c.textRight(Fonts.TEXT_BOLD, diff, right, ly, 8.5f, adv >= 0f ? Theme.accent : Theme.WARN);
+                c.textRight(Fonts.TEXT_BOLD, diff, right, ly, 8.2f, adv >= 0f ? Theme.accent : Theme.WARN);
             }
             c.popAlpha();
         }
@@ -292,10 +265,9 @@ public final class TargetHudElement extends HudElement {
             return;
         }
         float jx = jolt.get();
-        float sp = split.get();
         if (hasPortrait()) {
             float ps = portraitSize();
-            float px = jx + PAD * (1f - sp) + (portraitCard() - ps) * 0.5f * sp;
+            float px = jx + PAD;
             float py = PAD;
             boolean face = portrait.is(FACE) && e instanceof PlayerEntity;
             if (face) {
@@ -306,7 +278,7 @@ public final class TargetHudElement extends HudElement {
         }
         if (lower.get() > 0.6f && bottom.is(EQUIPMENT)) {
             float gx = jx + infoX() + GEAR * 0.5f;
-            float gy = PAD + 29f;
+            float gy = PAD + 29.5f;
             for (ItemStack stack : gear) {
                 ItemIcons.draw(context, stack, gx, gy, GEAR);
                 gx += GEAR + 3f;

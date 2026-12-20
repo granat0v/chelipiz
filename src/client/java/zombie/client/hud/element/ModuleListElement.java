@@ -2,16 +2,15 @@ package zombie.client.hud.element;
 
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
+import zombie.client.hud.HudStyle;
+import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.ModuleManager;
-import zombie.client.module.impl.ClickGuiModule;
-import zombie.client.module.Category;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
-import zombie.client.module.setting.Setting;
+import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
-import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
@@ -23,29 +22,31 @@ import zombie.client.ui.anim.Spring;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * Enabled modules as a stepped list. Neighbouring rows are smooth-unioned in the shader, so the list
- * reads as one liquid shape: steps between widths get rounded fillets, and a row that appears
- * grows out of its neighbour instead of popping in.
+ * Panel-less ArrayList: floating bold module names with a soft SDF glow and a smoothly flowing
+ * cosine gradient running down the stack. No backing cards or stepped rectangles.
  */
 public final class ModuleListElement extends HudElement {
-    private static final float ROW = 15f;
-    private static final float SIZE = 9f;
-    private static final float PAD = 7f;
-    private static final String[] SAMPLE = {"AttackAura", "Sprint", "ESP"};
+    private static final float ROW = 13.5f;
+    private static final float SIZE = 9.5f;
+    private static final float SUFFIX_SIZE = 8.2f;
+    private static final float PAD_X = 4f;
+    private static final float GAP = 1.5f;
+    private static final float WAVE_SPAN = 140f;
+    private static final String[] SAMPLE = {"AttackAura", "Velocity", "Sprint", "NameTags", "ESP"};
 
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
     private final List<Entry> order = new ArrayList<>();
     private final Anim boxW = new Anim(80f, 14f);
-    private final Anim neck = new Anim(6f, 11f);
-    private final Anim cut = new Anim(0f, 11f);
-    private final Anim edgeAlpha = new Anim(0f, 11f);
-    private final Anim gap = new Anim(0f, 12f);
+    private float phase;
 
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
+    private final BoolSetting glow = add(new BoolSetting("Свечение", true));
+    private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.9, 0.2, 3.0, 0.1));
     private final BoolSetting bar = add(new BoolSetting("Акцентная метка", false));
     private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
     private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
@@ -62,7 +63,6 @@ public final class ModuleListElement extends HudElement {
 
     public ModuleListElement() {
         super("modules", "ArrayList", Icons.LAYERS, 1f, 0f);
-        views(true, VIEW_FULL);
     }
 
     @Override
@@ -73,6 +73,7 @@ public final class ModuleListElement extends HudElement {
     @Override
     protected void layout(HudFrame frame) {
         float dt = frame.dt;
+        phase += dt * 0.42f * waveSpeed.get().floatValue();
         boolean showSuffix = suffix.enabled();
         boolean any = false;
         for (Module module : ModuleManager.all()) {
@@ -91,18 +92,19 @@ public final class ModuleListElement extends HudElement {
                 entry = new Entry(module.name());
                 entries.put(module, entry);
             }
-            entry.name = lower.enabled() ? module.name().toLowerCase(java.util.Locale.ROOT) : module.name();
+            entry.name = lower.enabled() ? module.name().toLowerCase(Locale.ROOT) : module.name();
             entry.suffix = showSuffix ? module.suffix() : "";
             entry.wanted = on;
         }
         for (String sample : SAMPLE) {
-            Entry entry = entries.computeIfAbsent(sample, k -> new Entry(sample));
+            Entry entry = entries.computeIfAbsent(sample, Entry::new);
+            entry.name = lower.enabled() ? sample.toLowerCase(Locale.ROOT) : sample;
+            entry.suffix = "";
             entry.wanted = frame.editing && !any;
         }
 
         order.clear();
-        for (Map.Entry<Object, Entry> e : entries.entrySet()) {
-            Entry entry = e.getValue();
+        for (Entry entry : entries.values()) {
             entry.presence.update(dt, entry.wanted ? 1f : 0f);
             if (entry.wanted || entry.presence.get() > 0.003f) {
                 order.add(entry);
@@ -113,17 +115,9 @@ public final class ModuleListElement extends HudElement {
         } else {
             order.sort((a, b) -> Float.compare(b.fullWidth(), a.fullWidth()));
         }
-        neck.update(dt, view() == View.FULL ? 6f : 0f);
-        cut.update(dt, view() == View.SEMI ? 1f : 0f);
-        edgeAlpha.update(dt, view() == View.SPLIT ? 1f : 0f);
-        float g = gap.update(dt, switch (view()) {
-            case FULL -> 0f;
-            case SEMI -> 2f;
-            case SPLIT -> 3f;
-        });
 
         float offset = 0f;
-        float maxW = 40f;
+        float maxW = 44f;
         for (Entry entry : order) {
             float p = Easing.outCubic(entry.presence.get());
             entry.offset.target(offset);
@@ -132,174 +126,73 @@ public final class ModuleListElement extends HudElement {
                 entry.fresh = false;
             }
             entry.offset.update(dt);
-            offset += (ROW + g) * p;
+            offset += (ROW + GAP) * p;
             maxW = Math.max(maxW, entry.fullWidth());
         }
         width = boxW.update(dt, maxW);
-        height = Math.max(ROW, offset - g);
+        height = Math.max(ROW, offset - GAP);
     }
 
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
         boolean bottom = alignBottom();
-        // the visible rows in screen order, top to bottom
-        rows.clear();
+        boolean showGlow = glow.enabled();
+        boolean showBar = bar.enabled();
+        float span = Math.max(WAVE_SPAN, height * 1.45f);
+        // keep a vivid luminous second stop so the traveling gradient clearly reads across every preset
+        int cStart = Theme.accent;
+        int cEnd = Colors.lerp(Theme.ACCENT_2, 0xFFFFFFFF, Theme.DARK ? 0.16f : 0.0f);
+
         for (Entry entry : order) {
             float p = Easing.outCubic(entry.presence.get());
-            if (p < 0.01f) {
+            if (p < 0.02f) {
                 continue;
             }
-            float w = entry.fullWidth() * (0.55f + 0.45f * p);
-            float h = ROW * p;
-            float rx = right ? x + width - w : x;
-            float ry = bottom ? y + height - entry.offset.get() - h : y + entry.offset.get();
-            rows.add(new float[]{rx, ry, w, h});
-        }
-        rows.sort((m, n) -> Float.compare(m[1], n[1]));
-        float nk = neck.get();
-        float sc = cut.get();
-        float edge = edgeAlpha.get();
-        for (int i = 0; i < rows.size(); i++) {
-            float[] r = rows.get(i);
-            float[] above = i > 0 ? rows.get(i - 1) : null;
-            float[] below = i + 1 < rows.size() ? rows.get(i + 1) : null;
-            boolean joinUp = nk > 0.05f && above != null && r[1] - (above[1] + above[3]) < 1f;
-            boolean joinDown = nk > 0.05f && below != null && below[1] - (r[1] + r[3]) < 1f;
-            float rr = Math.min(4.5f, r[3] * 0.5f);
-            if (!joinUp && !joinDown) {
-                drawRow(c, frame, r, rr, above == null, below == null, right, sc, edge);
-                continue;
-            }
-            // whole view: the rows are one surface. Each row draws only its own band; where it meets a
-            // neighbour the corners turn square (and a round fillet fills the inner step), so neither a
-            // seam nor the rim of the glass shows between rows
-            float top = joinUp ? (above[1] + above[3] + r[1]) * 0.5f : r[1] - 2f;
-            float bot = joinDown ? (r[1] + r[3] + below[1]) * 0.5f : r[1] + r[3] + 2f;
-            float mid = r[1] + r[3] * 0.5f;
-            float wide = width + 40f;
-            // bands meet on whole pixels, so their antialiased clip edges leave no seam
-            c.pushClipPixel(x - 20f, top, wide, mid - top);
-            frame.surface(c, band(r, joinUp ? above : null, true, joinDown, x, right, rr, nk));
-            c.popClip();
-            c.pushClipPixel(x - 20f, mid, wide, bot - mid);
-            frame.surface(c, band(r, joinDown ? below : null, false, joinUp, x, right, rr, nk));
-            c.popClip();
-        }
-        renderText(c, x, y);
-    }
+            float w = entry.fullWidth();
+            float slide = (1f - p) * (right ? 12f : -12f);
+            float rx = (right ? x + width - w : x) + slide;
+            float ry = bottom ? y + height - entry.offset.get() - ROW : y + entry.offset.get();
+            float cy = ry + ROW * 0.5f;
+            float textW = entry.textWidth();
+            float tx = right ? rx + w - PAD_X - (showBar ? 5f : 0f) - textW
+                    : rx + PAD_X + (showBar ? 5f : 0f);
+            float barX = right ? rx + w - 2.5f : rx + 2.5f;
 
-    private final List<float[]> rows = new ArrayList<>();
+            c.pushAlpha(Easing.clamp01((p - 0.08f) / 0.92f));
 
-    /** How far a row reaches under its neighbour: past the bevel of the glass, so the seam is deep inside. */
-    private static final float REACH = 16f;
-
-    /**
-     * The shape of one half of a row in the whole view, joined to the neighbour {@code n} on that side (null when
-     * that side is a real edge). The distance field must not see an edge where the rows meet, or the bevel and
-     * the rim of the glass would draw a line there. So the row reaches {@link #REACH} under a neighbour at least
-     * as wide (and a fillet against the neighbour fills the inner step), or a narrower neighbour reaches into
-     * the row. A round union of two edges on one line would bulge, so the fillet partner is cut back from the
-     * screen-edge side, where the rows share one straight edge.
-     */
-    private Shape band(float[] r, float[] n, boolean up, boolean joinedOther, float x, boolean right, float rr,
-                       float nk) {
-        boolean wider = n != null && n[2] >= r[2] - 0.5f;
-        float top = r[1];
-        float bottom = r[1] + r[3];
-        float nearFree = rr;
-        float nearFlush = rr;
-        if (n != null) {
-            nearFlush = 0f;
-            // the outer corner of a step is only as round as the step is deep, so a short step leaves no bite
-            nearFree = wider ? 0f : Math.min(rr, Math.max(0f, r[2] - n[2]));
-            if (wider) {
-                if (up) {
-                    top -= REACH;
-                } else {
-                    bottom += REACH;
-                }
-            }
-        }
-        float farR = joinedOther ? 0f : rr;
-        if (joinedOther) {
-            if (up) {
-                bottom += REACH;
-            } else {
-                top -= REACH;
-            }
-        }
-        float upFree = up ? nearFree : farR;
-        float upFlush = up ? nearFlush : farR;
-        float downFree = up ? farR : nearFree;
-        float downFlush = up ? farR : nearFlush;
-        Shape shape = right ? Shape.rect(r[0], top, r[2], bottom - top).radii(upFree, upFlush, downFlush, downFree)
-                : Shape.rect(r[0], top, r[2], bottom - top).radii(upFlush, upFree, downFree, downFlush);
-        if (n == null) {
-            return shape;
-        }
-        if (wider) {
-            float step = n[2] - r[2];
-            if (step < 0.5f) {
-                return shape;
-            }
-            float cut = nk + 1.5f;
-            float mx = right ? n[0] : x + cut;
-            float mw = right ? x + width - cut - n[0] : n[0] + n[2] - (x + cut);
-            float my = up ? n[1] - 20f : n[1];
-            // a small inner fillet: the steps read crisp, with just the edge of the corner softened
-            shape.fillet(mx, my, Math.max(0.5f, mw), n[3] + 20f, 0f, Math.min(nk * 0.3f, step));
-        } else {
-            // the narrower neighbour reaches into this row; a plain union, the inner step is in its own band
-            float my = up ? n[1] - 20f : n[1] - REACH;
-            shape.fillet(n[0], my, n[2], n[3] + 20f + REACH, 0f, 0.01f);
-        }
-        return shape;
-    }
-
-    /** A row on its own: semi-split pieces of one stack cut by thin straight gaps, or split pills. */
-    private void drawRow(Canvas c, HudFrame frame, float[] r, float rr, boolean first, boolean last, boolean right,
-                         float sc, float edge) {
-        Shape shape = Shape.rect(r[0], r[1], r[2], r[3], rr);
-        if (sc > 0.01f) {
-            // the corners toward the screen edge are tight between rows, the free side stays round
-            float tight = rr + (Math.min(2.5f, rr) - rr) * sc;
-            float edgeTop = first ? rr : tight;
-            float edgeBottom = last ? rr : tight;
-            shape = right ? Shape.rect(r[0], r[1], r[2], r[3]).radii(rr, edgeTop, edgeBottom, rr)
-                    : Shape.rect(r[0], r[1], r[2], r[3]).radii(edgeTop, rr, rr, edgeBottom);
-        }
-        frame.surface(c, shape);
-        if (edge > 0.01f) {
-            c.stroke(shape, 1f, Colors.alpha(Theme.HAIRLINE, edge));
-        }
-    }
-
-    private void renderText(Canvas c, float x, float y) {
-        boolean right = alignRight();
-        boolean bottom = alignBottom();
-        for (Entry entry : order) {
-            float p = Easing.outCubic(entry.presence.get());
-            if (p < 0.2f) {
-                continue;
-            }
-            float w = entry.fullWidth() * (0.55f + 0.45f * p);
-            float h = ROW * p;
-            float rx = right ? x + width - w : x;
-            float ry = bottom ? y + height - entry.offset.get() - h : y + entry.offset.get();
-            float cy = ry + h * 0.5f;
-            c.pushAlpha(Easing.clamp01((p - 0.2f) / 0.8f));
-            c.pushClip(rx, ry, w, h);
-            float barX = right ? rx + w - 5f : rx + 3f;
-            if (bar.enabled()) {
-                c.rect(barX, cy - 3.5f, 2f, 7f, 1f, Theme.accent);
-            }
-            float tx = !bar.enabled() ? rx + PAD + 1f : right ? rx + PAD - 1f : rx + PAD + 3f;
-            float nameW = c.text(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Theme.TEXT);
+            // 1) tiny soft drop shadow keeps text crisp over bright daylight skies
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.65f, cy + 0.85f, SIZE, Colors.alpha(0xFF000000, Theme.DARK ? 0.52f : 0.25f));
             if (!entry.suffix.isEmpty()) {
-                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 4f, cy, SIZE, Theme.TEXT_DIM);
+                float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
+                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f + 0.55f, cy + 0.95f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? 0.42f : 0.18f));
             }
-            c.popClip();
+
+            // 2) soft neon SDF glow following the exact same flowing cosine gradient
+            if (showGlow) {
+                c.beginGradientLoop(tx - 16f, y, tx + 32f, y + span, cEnd, phase);
+                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.58f), 3.4f);
+                c.textSoft(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, Colors.alpha(cStart, 0.30f), 6.2f);
+                c.endGradient();
+            }
+
+            // 3) crisp main glyph body with looping flowing gradient
+            c.beginGradientLoop(tx - 16f, y, tx + 32f, y + span, cEnd, phase);
+            float nameW = c.text(Fonts.TEXT_BOLD, entry.name, tx, cy, SIZE, cStart);
+            c.endGradient();
+
+            if (!entry.suffix.isEmpty()) {
+                c.text(Fonts.TEXT, entry.suffix, tx + nameW + 3.5f, cy + 0.3f, SUFFIX_SIZE,
+                        Colors.alpha(Theme.TEXT, Theme.DARK ? 0.72f : 0.78f));
+            }
+
+            if (showBar) {
+                float tWave = 0.5f - 0.5f * (float) Math.cos(Math.PI * 2.0 * ((cy - y) / span - phase));
+                int barColor = Colors.lerp(cStart, cEnd, tWave);
+                HudStyle.notch(c, barX, cy, 8.5f, barColor, p);
+            }
+
             c.popAlpha();
         }
     }
@@ -309,19 +202,23 @@ public final class ModuleListElement extends HudElement {
         String suffix = "";
         boolean wanted;
         boolean fresh = true;
-        final Anim presence = new Anim(0f, 10f);
-        final Spring offset = new Spring(0f, 240f, 24f);
+        final Anim presence = new Anim(0f, 11f);
+        final Spring offset = new Spring(0f, 260f, 25f);
 
         Entry(String name) {
             this.name = name;
         }
 
-        float fullWidth() {
+        float textWidth() {
             float w = Fonts.TEXT_BOLD.width(name, SIZE);
             if (!suffix.isEmpty()) {
-                w += 4f + Fonts.TEXT.width(suffix, SIZE);
+                w += 3.5f + Fonts.TEXT.width(suffix, SUFFIX_SIZE);
             }
-            return w + PAD * 2f + 4f;
+            return w;
+        }
+
+        float fullWidth() {
+            return textWidth() + PAD_X * 2f + 6f;
         }
     }
 }

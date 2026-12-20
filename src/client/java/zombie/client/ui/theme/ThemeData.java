@@ -72,11 +72,11 @@ public final class ThemeData {
         t.color(ThemeColor.WELL, dark ? 0x38000000 : Colors.withAlpha(text, 0x0A));
         t.color(ThemeColor.HAIRLINE, Colors.withAlpha(text, dark ? 0x16 : 0x16));
         t.color(ThemeColor.SHADOW, dark ? 0x66000000 : 0x30000000);
-        t.color(ThemeColor.HIGHLIGHT, dark ? 0x59FFFFFF : 0xB3FFFFFF);
+        t.color(ThemeColor.HIGHLIGHT, dark ? 0x99FFFFFF : 0xD9FFFFFF);
         t.color(ThemeColor.WARN, ensureContrast(dark ? 0xFFF2B35B : 0xFFC2700E, text, bg, 3.0));
         t.param(ThemeParam.OPACITY, dark ? 0.74f : 0.78f);
-        t.param(ThemeParam.BLUR, 0.7f);
-        t.param(ThemeParam.GLASS, 0.6f);
+        t.param(ThemeParam.BLUR, 0.55f);
+        t.param(ThemeParam.GLASS, 0.85f);
         t.param(ThemeParam.RADIUS, 16f);
         t.param(ThemeParam.CARD_RADIUS, 12f);
         return t;

@@ -166,38 +166,38 @@ public final class NotificationsElement extends HudElement {
         float icx = mirror ? x + cw - 6f - 11f : x + 6f + 11f;
         boolean toggle = note.toggle != null;
         float k = note.knob.get();
-        // the icon on a lighter inner tile, lit by the module state
-        Shape tile = Shape.rect(icx - 11f, cy - 11f, 22f, 22f, R - 6f);
-        if (toggle) {
-            HudStyle.innerLit(c, tile, k);
-            c.icon(note.icon, icx, cy, 10.5f, Colors.lerp(Theme.TEXT_DIM, Theme.accent, k));
-        } else {
-            c.fill(tile, Colors.alpha(note.color, 0.16f));
-            c.icon(note.icon, icx, cy, 10.5f, note.color);
-        }
+        int accentCol = toggle ? Colors.lerp(Theme.TEXT_DIM, Theme.accent, k) : note.color;
+        // signature glowing accent notch on the outer edge + clean icon without heavy box
+        HudStyle.notch(c, mirror ? x + cw - 4.5f : x + 4.5f, cy, 14f, accentCol, toggle ? 0.55f + 0.45f * k : 0.95f);
+        c.icon(note.icon, mirror ? icx - 4f : icx + 4f, cy, 10.5f, accentCol);
         float sw = 26f;
         float sh = 13f;
         if (mirror) {
-            float tr = x + cw - 6f - 22f - 9f;
-            c.textRight(Fonts.TEXT_BOLD, note.title, tr, cy - 5.5f, 9.5f, Theme.TEXT);
-            c.textRight(Fonts.TEXT, note.text, tr, cy + 6f, 8.5f, toggle ? note.color : Theme.TEXT_DIM);
+            float tr = x + cw - 6f - 22f - 8f;
+            c.textRight(Fonts.TEXT_BOLD, note.title, tr, cy - 5.2f, 9.2f, Theme.TEXT);
+            c.textRight(Fonts.TEXT, note.text, tr, cy + 5.8f, 8.2f, toggle ? note.color : Theme.TEXT_DIM);
             if (toggle) {
-                Switch.draw(c, x + 13f, cy - sh * 0.5f, sw, sh, k, 0f);
+                Switch.draw(c, x + 12f, cy - sh * 0.5f, sw, sh, k, 0f);
             }
         } else {
-            float tx = x + 6f + 22f + 9f;
-            c.text(Fonts.TEXT_BOLD, note.title, tx, cy - 5.5f, 9.5f, Theme.TEXT);
-            c.text(Fonts.TEXT, note.text, tx, cy + 6f, 8.5f, toggle ? note.color : Theme.TEXT_DIM);
+            float tx = x + 6f + 22f + 8f;
+            c.text(Fonts.TEXT_BOLD, note.title, tx, cy - 5.2f, 9.2f, Theme.TEXT);
+            c.text(Fonts.TEXT, note.text, tx, cy + 5.8f, 8.2f, toggle ? note.color : Theme.TEXT_DIM);
             if (toggle) {
-                Switch.draw(c, x + cw - 13f - sw, cy - sh * 0.5f, sw, sh, k, 0f);
+                Switch.draw(c, x + cw - 12f - sw, cy - sh * 0.5f, sw, sh, k, 0f);
             }
         }
         if (timeLine.enabled()) {
-            // time left: a thin line inside the bottom curve of the pill, shrinking toward the icon
             float left = Easing.clamp01(1f - note.age / duration.get().floatValue());
             float lineW = (cw - R * 2f) * left;
             float lx = mirror ? x + cw - R - lineW : x + R;
-            c.rect(lx, y + CARD_H - 2.5f, lineW, 1.2f, 0.6f, Colors.alpha(note.color, 0.55f));
+            Shape timer = Shape.rect(lx, y + CARD_H - 2.6f, lineW, 1.4f, 0.7f);
+            c.shadow(timer, 4f, Colors.alpha(accentCol, 0.42f), false);
+            if (accentCol == Theme.accent) {
+                c.gradientH(timer, Theme.accent, Theme.ACCENT_2);
+            } else {
+                c.fill(timer, Colors.alpha(accentCol, 0.85f));
+            }
         }
         c.popAlpha();
     }

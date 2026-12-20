@@ -22,13 +22,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The client's key binds: every module with a key, its name and the key in a small keycap. Enabled
- * modules light up (icon, name and keycap ease to the accent), so the block doubles as a quick
- * status list. Laid out as a {@link ListBlock}, mirrored on the right side of the screen.
+ * Bound modules on a single unified Liquid Glass card: category icon, module name and a glassy
+ * keycap pill. Active modules light up with the signature glowing accent notch and keycap halo.
  */
 public final class KeyBindsElement extends HudElement {
-    private static final float NAME = 9f;
-    private static final float KEY = 7.5f;
+    private static final float NAME = 8.8f;
 
     private final ModeSetting shownModules = add(new ModeSetting("Показывать", "Все с биндом", "Все с биндом", "Только включённые"));
     private final BoolSetting categoryIcons = add(new BoolSetting("Иконки категорий", true));
@@ -43,7 +41,6 @@ public final class KeyBindsElement extends HudElement {
 
     public KeyBindsElement() {
         super("keybinds", "KeyBinds", Icons.KEYBOARD, 1f, 0.34f);
-        views(true, VIEW_FULL);
         iconSideSetting();
         headerSetting(true);
     }
@@ -67,20 +64,16 @@ public final class KeyBindsElement extends HudElement {
         return !rows.isEmpty() || frame.editing;
     }
 
-    private float keyWidth(String key) {
-        return HudStyle.keycapWidth(key);
-    }
-
     @Override
     protected void layout(HudFrame frame) {
         collect(frame);
-        block.rowH = 17f;
-        block.update(view(), headerOn(), iconsRight(alignRight()), frame.dt);
+        block.rowH = 16.5f;
+        block.update(headerOn(), iconsRight(alignRight()), frame.dt);
         float nameW = 0f;
         float keyW = 0f;
         for (int i = 0; i < rows.size(); i++) {
             nameW = Math.max(nameW, Fonts.TEXT.width(rows.get(i).name(), NAME));
-            keyW = Math.max(keyW, keyWidth(keys.get(i)));
+            keyW = Math.max(keyW, HudStyle.keycapWidth(keys.get(i)));
         }
         if (sample) {
             nameW = Fonts.TEXT.width("Нет биндов", NAME);
@@ -91,7 +84,7 @@ public final class KeyBindsElement extends HudElement {
             panelW.snap(tw);
             panelH.snap(th);
         }
-        width = Math.max(70f, panelW.update(frame.dt, tw));
+        width = Math.max(76f, panelW.update(frame.dt, tw));
         height = Math.max(20f, panelH.update(frame.dt, th));
         for (Module module : rows) {
             state.computeIfAbsent(module, m -> new Anim(m.isEnabled() ? 1f : 0f, 12f)).update(frame.dt, module.isEnabled() ? 1f : 0f);
@@ -112,12 +105,12 @@ public final class KeyBindsElement extends HudElement {
         @Override
         public void icon(Canvas c, int index, float cx, float cy) {
             if (sample) {
-                c.icon(Icons.KEY, cx, cy, 10f, Theme.TEXT_FAINT);
+                c.icon(Icons.KEY, cx, cy, 9.5f, Theme.TEXT_FAINT);
                 return;
             }
             float t = on(index);
             int icon = categoryIcons.enabled() ? rows.get(index).category().icon() : Icons.KEY;
-            c.icon(icon, cx, cy, 10f, Colors.lerp(Theme.TEXT_FAINT, Theme.accent, t));
+            c.icon(icon, cx, cy, 9.5f, Colors.lerp(Theme.TEXT_FAINT, Theme.accent, t));
         }
 
         @Override
@@ -138,6 +131,9 @@ public final class KeyBindsElement extends HudElement {
                 c.text(Fonts.TEXT, name, x, cy, NAME, nameColor);
                 HudStyle.keycap(c, key, right - kw, cy, t);
             }
+            if (t > 0.05f) {
+                HudStyle.notch(c, block.mirrored() ? right + 24.5f : x - 24.5f, cy, 7.5f, Theme.accent, t);
+            }
         }
     };
 
@@ -147,27 +143,5 @@ public final class KeyBindsElement extends HudElement {
         if (state.size() > 64) {
             state.keySet().retainAll(rows);
         }
-    }
-
-    // ------------------------------------------------------------------ the icon column (semi-split)
-
-    @Override
-    protected boolean hold(float lx, float ly) {
-        return true && view() == View.SEMI && block.grabSpine(lx, ly, width, height);
-    }
-
-    @Override
-    protected void clickDrag(float lx, float ly) {
-        block.dragSpine(lx);
-    }
-
-    @Override
-    protected void clickRelease(float lx, float ly) {
-        dropIconSide(block.releaseSpine(lx));
-    }
-
-    @Override
-    protected boolean overControl(float lx, float ly) {
-        return block.draggingSpine();
     }
 }
