@@ -281,20 +281,24 @@ echo "=== Window title in singleplayer ===" > "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pause_menu_vanilla
 
-# Quit to main menu to capture the full entrance intro & all PvZ screens (1280x720, uiScale=1.25)
+# Quit to main menu and capture settled title + fresh replay of all intro phases (1280x720, uiScale=1.25)
 focus_window
 xdotool mousemove --sync 640 469 click 1 2>/dev/null || true
-# Wait until world save/disconnect finishes and PvzTitleScreen begins playing the intro
-sleep 2.8
-shot pvz_intro_ascii
-sleep 2.0
-shot pvz_intro_spin
-sleep 1.4
-shot pvz_intro_grab
-sleep 3.6
+sleep 8
 echo "=== Window title on main menu ===" >> "$CAP/window_titles.txt"
 wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
 shot pvz_title
+
+# Replay the entrance animation via 'r' so every phase captures cleanly at exact timestamps
+focus_window
+xdotool key --clearmodifiers r 2>/dev/null || true
+sleep 0.9
+shot pvz_intro_ascii
+sleep 1.5
+shot pvz_intro_spin
+sleep 1.2
+shot pvz_intro_grab
+sleep 2.6
 
 # Click the dancing zombie on the right to switch dance -> Party
 xdotool mousemove --sync 922 420 click 1 2>/dev/null || true
@@ -308,28 +312,28 @@ sleep 0.75
 shot pvz_title_classic
 
 # Open Singleplayer (tombstone tablet 1)
-xdotool mousemove --sync 389 238 click 1 2>/dev/null || true
+xdotool mousemove --sync 428 238 click 1 2>/dev/null || true
 sleep 3
 shot pvz_worlds
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Multiplayer (tombstone tablet 2)
-xdotool mousemove --sync 389 348 click 1 2>/dev/null || true
+xdotool mousemove --sync 428 348 click 1 2>/dev/null || true
 sleep 3
 shot pvz_servers
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Accounts (tombstone tablet 3)
-xdotool mousemove --sync 389 436 click 1 2>/dev/null || true
+xdotool mousemove --sync 428 436 click 1 2>/dev/null || true
 sleep 3
 shot pvz_accounts
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
 # Open Options (tombstone tablet 4 — vanilla subscreen styled as PvZ 1 stone slabs)
-xdotool mousemove --sync 389 520 click 1 2>/dev/null || true
+xdotool mousemove --sync 428 520 click 1 2>/dev/null || true
 sleep 3
 shot pvz_options
 

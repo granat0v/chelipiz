@@ -297,8 +297,8 @@ public final class PvzIntroRenderer {
                     continue;
                 }
                 int col = edge
-                        ? PvzTheme.PVZ_GREEN
-                        : (ch == '@' || ch == '%' ? 0xFFD9EBD2 : (ch == '#' || ch == '*' ? 0xFF9AC28B : 0xFF5D7656));
+                        ? 0xFFE4F0DC
+                        : (ch == '@' || ch == '%' ? 0xFFE6F0E0 : (ch == '#' || ch == '*' ? 0xFFAED0A1 : 0xFF6B8564));
                 c.textCentered(Fonts.PVZ_UI, String.valueOf(ch), startX + (k + 0.5f) * cellW, ry, fontS,
                         Colors.alpha(col, rowWave));
             }

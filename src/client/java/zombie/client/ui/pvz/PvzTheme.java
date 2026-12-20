@@ -165,7 +165,7 @@ public final class PvzTheme {
         float cy = by + h * 0.5f;
         int txtCol;
         if (!enabled) {
-            txtCol = 0xFF39404A;
+            txtCol = 0xFFD0D8E2;
         } else if (style == 1) {
             txtCol = ColorUtil.lerp(PVZ_GREEN, 0xFFA0FF7F, hover * 0.7f);
         } else if (style == 2) {
@@ -183,9 +183,10 @@ public final class PvzTheme {
             float fs = h >= 38f ? 13.0f : (h >= 33f ? 11.8f : 10.6f);
             float maxTextW = Math.max(20f, w - 18f);
             String shown = ellipsize(Fonts.PVZ_UI, label, fs, maxTextW);
-            boolean darkText = !enabled || ((style != 1) && hover < 0.35f);
+            boolean darkText = enabled && (style != 1) && hover < 0.35f;
             if (!darkText) {
-                c.textCentered(Fonts.PVZ_UI, shown, x + w * 0.5f + 1.1f, cy + 1.2f, fs, Colors.alpha(OUTLINE, 0.92f));
+                int shAlpha = !enabled ? 0x66000000 : Colors.alpha(OUTLINE, 0.92f);
+                c.textCentered(Fonts.PVZ_UI, shown, x + w * 0.5f + 1.0f, cy + 1.1f, fs, shAlpha);
             }
             c.textCentered(Fonts.PVZ_UI, shown, x + w * 0.5f, cy, fs, txtCol);
         }

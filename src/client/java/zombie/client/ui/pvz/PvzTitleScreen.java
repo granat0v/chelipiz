@@ -46,7 +46,7 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     // Base stone pedestal step for Language (left) & Quit (right) — keeps tombstone seated directly on the grass!
     private static final float BASE_Y0 = 0.855f;
     private static final float BASE_Y1 = 0.962f;
-    private static final float BASE_CY = 0.916f;
+    private static final float BASE_CY = 0.903f;
 
     private final PvzZombieRenderer mascot = new PvzZombieRenderer();
     private final PvzIntroRenderer intro = new PvzIntroRenderer();
@@ -86,14 +86,14 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
     }
 
     private Layout computeLayout(float w, float h) {
-        // tombstone planted squarely onto the lower-left lawn grass (no floating planks beneath!)
+        // tombstone planted squarely onto the lower-left lawn grass (shifted slightly right so title clears the roof)
         float tombH = Math.max(300f, Math.min(460f, h * 0.785f));
         float tombW = Math.min(340f, tombH * 0.72f);
-        float tombX = Math.max(46f, w * 0.145f);
+        float tombX = Math.max(92f, w * 0.175f);
         // base pedestal sinks softly into the lush foreground grass rim
         float tombY = h * 0.955f - tombH;
         float colCx = tombX + tombW * 0.5f;
-        float titleY = Math.max(26f, tombY - 26f);
+        float titleY = Math.max(28f, tombY - 26f);
         return new Layout(colCx, titleY, tombX, tombY, tombW, tombH);
     }
 
@@ -105,7 +105,10 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         screenW = w;
         screenH = h;
 
-        intro.update(dt);
+        // Hold the intro at frame 0 until Minecraft's SplashOverlay fully dismisses
+        if (this.client == null || this.client.getOverlay() == null) {
+            intro.update(dt);
+        }
         boolean blockingIntro = intro.isOverlayVisible();
         float imx = blockingIntro ? -1000f : mx;
         float imy = blockingIntro ? -1000f : my;
@@ -228,9 +231,9 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         float cx = x + w * 0.5f;
         c.pushScale(cx, cy, 1f - pr * 0.05f + hv * 0.06f);
         float fs = Math.min(13.2f, w * 0.115f);
-        int txtCol = ColorUtil.lerp(PvzTheme.CARVED_TEXT, hoverCol, hv);
-        int shCol = hv > 0.35f ? Colors.alpha(PvzTheme.OUTLINE, 0.90f) : Colors.alpha(0xFFFFFFFF, 0.22f);
-        float shOff = hv > 0.35f ? 1.3f : 0.7f;
+        int txtCol = ColorUtil.lerp(0xFF14181F, hoverCol, hv);
+        int shCol = hv > 0.35f ? Colors.alpha(PvzTheme.OUTLINE, 0.90f) : Colors.alpha(0xFFDCE4EF, 0.38f);
+        float shOff = hv > 0.35f ? 1.3f : 0.8f;
         c.textCentered(Fonts.PVZ_UI, label, cx + shOff * 0.6f, cy + shOff, fs, shCol);
         c.textCentered(Fonts.PVZ_UI, label, cx, cy, fs, txtCol);
         c.popTransform();
@@ -297,6 +300,10 @@ public final class PvzTitleScreen extends Screen implements UiLayer {
         if (intro.isOverlayVisible() && (input.key() == GLFW.GLFW_KEY_SPACE || input.key() == GLFW.GLFW_KEY_ESCAPE
                 || input.key() == GLFW.GLFW_KEY_ENTER)) {
             intro.skip();
+            return true;
+        }
+        if (input.key() == GLFW.GLFW_KEY_R && this.client != null) {
+            intro.restart();
             return true;
         }
         if (input.key() == GLFW.GLFW_KEY_SPACE && this.client != null) {
