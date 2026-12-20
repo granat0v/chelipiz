@@ -41,8 +41,8 @@ public final class ModuleListElement extends HudElement {
 
     private static final float SIZE = 8.4f;
     private static final float SUFFIX_SIZE = 7.2f;
-    private static final float PAD_L = 6.5f;
-    private static final float PAD_R = 6f;
+    private static final float PAD_L = 5.5f;
+    private static final float PAD_R = 8.0f;
     private static final float SUFFIX_GAP = 4f;
     private static final float WAVE_SPAN = 140f;
     private static final String[] SAMPLE = {"AutoTotem", "FullBright", "Crosshair", "Weather", "Sprint"};
@@ -53,7 +53,7 @@ public final class ModuleListElement extends HudElement {
     private float phase;
 
     private final BoolSetting plates = add(new BoolSetting("Подложка", false));
-    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность подложки", 52, 10, 90, 2, "%"));
+    private final NumberSetting plateOpacity = add(new NumberSetting("Плотность подложки", 38, 10, 90, 2, "%"));
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
@@ -179,6 +179,7 @@ public final class ModuleListElement extends HudElement {
         boolean showBar = bar.enabled();
         boolean useGrad = textGradient.enabled();
         boolean atTop = atTopEdge() && !bottom;
+        float topNudge = (atTop && !showPlates) ? 6f : 0f;
         float reach = topReach();
         float rh = rowHeight.getFloat();
         float bw = barWidth.getFloat();
@@ -187,8 +188,8 @@ public final class ModuleListElement extends HudElement {
         float span = Math.max(WAVE_SPAN, height * 1.4f);
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
-        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.30f) : cStart;
-        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.65f) : cEnd;
+        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.14f) : cStart;
+        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.55f) : cEnd;
         float rad = Math.min(HudChrome.radius() * 0.78f, rh * 0.46f);
 
         for (int i = 0; i < order.size(); i++) {
@@ -200,7 +201,7 @@ public final class ModuleListElement extends HudElement {
             float w = entry.fullWidth(showBar, bw);
             float slide = (1f - p) * (right ? 12f : -12f);
             float rx = (right ? x + width - w : x) + slide;
-            float ry = bottom ? y + height - entry.offset.get() - rh : y + entry.offset.get();
+            float ry = (bottom ? y + height - entry.offset.get() - rh : y + entry.offset.get()) + topNudge;
             float cy = ry + rh * 0.5f;
 
             // Live cosine wave color matching beginGradientLoop at this exact row height
@@ -254,9 +255,13 @@ public final class ModuleListElement extends HudElement {
                 c.gradientV(spine, waveCol, waveCol2);
             }
 
-            // Crisp micro contact shadow so letters stay razor sharp over bright sky
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.5f, cy + 0.55f, SIZE,
-                    Colors.alpha(0xFF000000, Theme.DARK ? 0.58f : 0.20f));
+            // Strong crisp micro drop shadow so pure typography stays razor-sharp even on bright sky/clouds
+            int shStrong = Colors.alpha(0xFF000000, Theme.DARK ? (showPlates ? 0.58f : 0.78f) : 0.22f);
+            int shSoft = Colors.alpha(0xFF000000, Theme.DARK ? (showPlates ? 0.22f : 0.42f) : 0.10f);
+            if (!showPlates) {
+                c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.0f, cy + 0.9f, SIZE, shSoft);
+            }
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.75f, cy + 0.75f, SIZE, shStrong);
             if (useGrad) {
                 c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cTextEnd, phase);
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
@@ -265,12 +270,12 @@ public final class ModuleListElement extends HudElement {
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, Theme.TEXT);
             }
 
-            // Whisper-clean quiet suffix right beside the name
+            // Clean muted suffix right beside the name, crisp against bright skies
             if (!entry.suffix.isEmpty()) {
-                c.text(Fonts.TEXT, entry.suffix, sx + 0.45f, cy + 0.55f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? 0.42f : 0.14f));
+                c.text(Fonts.TEXT, entry.suffix, sx + 0.7f, cy + 0.75f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? (showPlates ? 0.42f : 0.66f) : 0.16f));
                 c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.1f, SUFFIX_SIZE,
-                        Colors.alpha(Theme.DARK ? 0xFFE2E8F0 : Theme.TEXT_DIM, 0.68f));
+                        Colors.alpha(Theme.DARK ? 0xFFF1F5F9 : Theme.TEXT_DIM, showPlates ? 0.68f : 0.80f));
             }
 
             c.popAlpha();
