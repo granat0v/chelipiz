@@ -15,14 +15,14 @@ Extended renderer info (GLX_MESA_query_renderer):
     Max GLES[23] profile version: 3.2
 Memory info (GL_ATI_meminfo):
     VBO free memory - total: 31 MB, largest block: 31 MB
-    VBO free aux. memory - total: 6622 MB, largest block: 6622 MB
+    VBO free aux. memory - total: 6621 MB, largest block: 6621 MB
     Texture free memory - total: 31 MB, largest block: 31 MB
-    Texture free aux. memory - total: 6622 MB, largest block: 6622 MB
+    Texture free aux. memory - total: 6621 MB, largest block: 6621 MB
     Renderbuffer free memory - total: 31 MB, largest block: 31 MB
-    Renderbuffer free aux. memory - total: 6622 MB, largest block: 6622 MB
+    Renderbuffer free aux. memory - total: 6621 MB, largest block: 6621 MB
 Memory info (GL_NVX_gpu_memory_info):
-    Dedicated video memory: 186598 MB
-    Total available memory: 194530 MB
+    Dedicated video memory: 960678 MB
+    Total available memory: 968610 MB
     Currently available dedicated video memory: 31 MB
 OpenGL vendor string: Mesa
 OpenGL renderer string: llvmpipe (LLVM 22.1.2, 256 bits)
