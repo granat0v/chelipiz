@@ -6,7 +6,7 @@ Extended renderer info (GLX_MESA_query_renderer):
     Device: llvmpipe (LLVM 22.1.2, 256 bits) (0xffffffff)
     Version: 26.2.4
     Accelerated: no
-    Video memory: 7930MB
+    Video memory: 7775MB
     Unified memory: yes
     Preferred profile: core (0x1)
     Max core profile version: 4.5
@@ -15,14 +15,14 @@ Extended renderer info (GLX_MESA_query_renderer):
     Max GLES[23] profile version: 3.2
 Memory info (GL_ATI_meminfo):
     VBO free memory - total: 31 MB, largest block: 31 MB
-    VBO free aux. memory - total: 6431 MB, largest block: 6431 MB
+    VBO free aux. memory - total: 6501 MB, largest block: 6501 MB
     Texture free memory - total: 31 MB, largest block: 31 MB
-    Texture free aux. memory - total: 6431 MB, largest block: 6431 MB
+    Texture free aux. memory - total: 6501 MB, largest block: 6501 MB
     Renderbuffer free memory - total: 31 MB, largest block: 31 MB
-    Renderbuffer free aux. memory - total: 6431 MB, largest block: 6431 MB
+    Renderbuffer free aux. memory - total: 6501 MB, largest block: 6501 MB
 Memory info (GL_NVX_gpu_memory_info):
-    Dedicated video memory: 4293920923 MB
-    Total available memory: 4293928854 MB
+    Dedicated video memory: 422722 MB
+    Total available memory: 430498 MB
     Currently available dedicated video memory: 31 MB
 OpenGL vendor string: Mesa
 OpenGL renderer string: llvmpipe (LLVM 22.1.2, 256 bits)
