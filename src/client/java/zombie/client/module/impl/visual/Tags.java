@@ -74,7 +74,7 @@ public final class Tags extends VisualModule {
             List.of("Prefix", "Head", "Health", "Health bar", "Armor", "Hands", "Offhand", "Totem pops", "Durability", "Distance", "Ping"),
             "Prefix", "Head", "Health", "Health bar", "Armor", "Hands", "Offhand", "Totem pops", "Durability")
             .describe("Elements displayed on player/mob tags"));
-    private final NumberSetting heightOffset = add(new NumberSetting("Height", 0.22, -0.30, 1.50, 0.02).suffix(" bl")
+    private final NumberSetting heightOffset = add(new NumberSetting("Height", 0.24, -0.30, 1.50, 0.02).suffix(" bl")
             .describe("Vertical offset above players' heads (useful with hats, halos or tall skins)"));
     private final NumberSetting armorGap = add(new NumberSetting("Armor gap", 2.8, 0.5, 8.0, 0.5).suffix(" px")
             .describe("Spacing between the name plate and the armor/item row"));
@@ -182,6 +182,31 @@ public final class Tags extends VisualModule {
                 ? Colors.withAlpha(accent | 0xFF000000, darkTheme ? 105 : 130)
                 : (darkTheme ? (rounded() ? 0x1FFFFFFF : 0x17FFFFFF) : 0x18000000);
         c.stroke(shape, 0.6f * Math.max(0.75f, k), rim);
+        c.popAlpha();
+    }
+
+    /** Slightly brighter, airier glass tile for Card gear slots so dark netherite armor pops clearly. */
+    private static void tilePlate(Canvas c, float x, float y, float w, float h, float r, float k, float alpha, Tags t) {
+        Shape shape = Shape.rect(x, y, w, h, r);
+        String mat = t == null ? STEALTH : t.material.get();
+        float dark = t == null ? 0.62f : t.opacity.getFloat() / 100f;
+        boolean darkTheme = Theme.DARK;
+        c.pushAlpha(alpha);
+        if (t == null || t.shadow.isEnabled()) {
+            c.shadow(shape, 5.0f * k, Colors.withAlpha(0xFF000000, Math.round((darkTheme ? 58f : 26f) * Math.min(1f, 0.35f + dark))), true);
+        }
+        if (GLASS.equals(mat)) {
+            int tint = Colors.withAlpha(darkTheme ? 0x161D28 : 0xF7F9FD, Math.round(255 * dark * 0.56f));
+            float bevel = Math.min(h * 0.42f, Material.bevel() * 0.38f);
+            c.glass(shape, tint, bevel, Material.refraction() * 0.42f,
+                    Colors.withAlpha(Material.highlight(), Math.round(((Material.highlight() >>> 24) & 0xFF) * 0.78f)));
+        } else if (BLUR.equals(mat)) {
+            c.backdrop(shape, Colors.withAlpha(darkTheme ? 0x131924 : 0xF5F8FC, Math.round(255 * dark * 0.74f)));
+        } else {
+            c.backdrop(shape, Colors.withAlpha(darkTheme ? 0x141B26 : 0xF7F9FC, Math.round(255 * Math.min(0.76f, dark * 0.66f))));
+            c.gradientV(shape, darkTheme ? 0x1CFFFFFF : 0x38FFFFFF, darkTheme ? 0x04FFFFFF : 0x00000000);
+        }
+        c.stroke(shape, 0.6f * Math.max(0.75f, k), darkTheme ? 0x2CFFFFFF : 0x22000000);
         c.popAlpha();
     }
 
@@ -311,14 +336,32 @@ public final class Tags extends VisualModule {
         }
 
         entries.sort((a, b) -> Float.compare(b.depth, a.depth));
-        for (Entry entry : entries) {
+        // Build closer-tag occlusion list so deferred Render2D.item() icons never bleed over nearer tags
+        occluders.clear();
+        for (int i = 0; i < entries.size(); i++) {
+            occluders.add(null);
+        }
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            Entry entry = entries.get(i);
             State st = states.get(entry.entity.getId());
             if (entry.entity instanceof ItemEntity item) {
-                drawItemTag(c, item, entry, st.alpha);
+                ItemStack stack = item.getStack();
+                if (!stack.isEmpty()) {
+                    occluders.set(i, itemRect(item, entry));
+                }
+            } else if (entry.entity instanceof LivingEntity living) {
+                occluders.set(i, nameRect(living, entry, st));
+            }
+        }
+        for (int i = 0; i < entries.size(); i++) {
+            Entry entry = entries.get(i);
+            State st = states.get(entry.entity.getId());
+            if (entry.entity instanceof ItemEntity item) {
+                drawItemTag(c, item, entry, st.alpha, i);
             } else if (entry.entity instanceof LivingEntity living) {
                 friendTint = Friends.colours(living, "Tags") ? Friends.colour() : 0;
                 try {
-                    drawNameTag(c, living, entry, st, dt);
+                    drawNameTag(c, living, entry, st, dt, i);
                 } finally {
                     friendTint = 0;
                 }
@@ -327,6 +370,98 @@ public final class Tags extends VisualModule {
         if (states.size() > 64) {
             states.values().removeIf(s -> now - s.seen > 3000L);
         }
+    }
+
+    /** True if the icon center or box significantly overlaps any nearer tag plate (index > myIdx). */
+    private boolean itemOccluded(int myIdx, float ix, float iy, float is) {
+        float cx = ix + is * 0.5f;
+        float cy = iy + is * 0.5f;
+        float pad = is * 0.28f;
+        for (int j = myIdx + 1; j < occluders.size(); j++) {
+            float[] r = occluders.get(j);
+            if (r == null) {
+                continue;
+            }
+            if (cx >= r[0] - pad && cx <= r[0] + r[2] + pad && cy >= r[1] - pad && cy <= r[1] + r[3] + pad) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private float[] itemRect(ItemEntity item, Entry at) {
+        boolean card = style.is(CARD);
+        ItemStack stack = item.getStack();
+        float k = at.k * 0.9f;
+        StyledText name = StyledText.of(stack.getFormattedName());
+        String count = stack.getCount() > 1 ? "x" + stack.getCount() : null;
+        float fs = (card ? 7.6f : 7.2f) * k;
+        float h = (card ? 14.5f : 12.5f) * k;
+        float pad = (card ? 5.0f : 4.2f) * k;
+        float is = card ? 9.5f * k : 0f;
+        float countW = count != null ? Fonts.TEXT_BOLD.width(count, 6.4f * k) + 3.5f * k : 0f;
+        float w = pad * 2f + (card ? is + 3.5f * k : 0f) + name.width(fs) + countW;
+        return new float[]{at.x - w * 0.5f, at.y - h, w, h};
+    }
+
+    private boolean showDist(LivingEntity e) {
+        return e != mc.player && shows.isEnabled("Distance");
+    }
+
+    private String pingText(LivingEntity e, int ping) {
+        if (!shows.isEnabled("Ping") || e == mc.player) {
+            return null;
+        }
+        if (ping > 0 || (ping == 0 && !mc.isInSingleplayer())) {
+            return ping + "ms";
+        }
+        return null;
+    }
+
+    private float[] nameRect(LivingEntity e, Entry at, State st) {
+        boolean card = style.is(CARD);
+        float k = at.k;
+        StyledText name = nameOf(e);
+        float totalHp = Math.max(0f, e.getHealth()) + Math.max(0f, e.getAbsorptionAmount());
+        boolean showHp = shows.isEnabled("Health");
+        boolean showBar = shows.isEnabled("Health bar");
+        boolean showHead = shows.isEnabled("Head") && e instanceof PlayerEntity && card;
+        int pops = shows.isEnabled("Totem pops") && e instanceof PlayerEntity ? TotemPops.count(e) : 0;
+        String dist = showDist(e) ? String.format(Locale.ROOT, "%.0fm", Math.sqrt(mc.player.squaredDistanceTo(e))) : null;
+        String pingStr = pingText(e, pingOf(e));
+        int accent = Friends.colours(e, "Tags") ? Friends.colour() : 0;
+
+        float fs = (card ? 8.2f : 7.6f) * k;
+        float small = (card ? 6.6f : 6.4f) * k;
+        float h = (card ? 17.5f : 13.5f) * k;
+        float padX = (card ? 6.5f : 5.0f) * k;
+        float gap = (card ? 5.0f : 4.2f) * k;
+        float headS = 11.5f * k;
+        float hpW = showHp ? Fonts.TEXT_BOLD.width(fmtHp(totalHp), fs) + (card ? Fonts.TEXT.width(" HP", 5.4f * k) : 0f) : 0f;
+        float sepW = card ? 1f * k : 2.5f * k;
+        float popsW = pops > 0 ? (card ? 9.8f * k + Fonts.TEXT_BOLD.width(String.valueOf(pops), small)
+                : Fonts.TEXT_BOLD.width("x" + pops, small)) : 0f;
+        float w = padX * 2f + name.width(fs);
+        if (accent != 0 && !card) {
+            w += 4.5f * k;
+        }
+        if (showHead) {
+            w += headS + gap - 2.0f * k;
+        }
+        if (showHp) {
+            w += gap + sepW + gap * 0.65f + hpW;
+        }
+        if (pops > 0) {
+            w += gap + popsW;
+        }
+        if (dist != null) {
+            w += gap + Fonts.TEXT.width(dist, small);
+        }
+        if (pingStr != null) {
+            w += gap + Fonts.TEXT.width(pingStr, small);
+        }
+        float extraBottom = card && showBar ? 3.5f * k : 0f;
+        return new float[]{at.x - w * 0.5f, at.y - h, w, h + extraBottom};
     }
 
     // ------------------------------------------------------------------ name tags
@@ -357,7 +492,7 @@ public final class Tags extends VisualModule {
                 : String.format(Locale.ROOT, "%.1f", hp);
     }
 
-    private void drawNameTag(Canvas c, LivingEntity e, Entry at, State st, float dt) {
+    private void drawNameTag(Canvas c, LivingEntity e, Entry at, State st, float dt, int entryIdx) {
         boolean card = style.is(CARD);
         float k = at.k;
         float a = st.alpha;
@@ -374,9 +509,9 @@ public final class Tags extends VisualModule {
         boolean showBar = shows.isEnabled("Health bar");
         boolean showHead = shows.isEnabled("Head") && e instanceof PlayerEntity && card;
         int pops = shows.isEnabled("Totem pops") && e instanceof PlayerEntity ? TotemPops.count(e) : 0;
-        String dist = shows.isEnabled("Distance") ? String.format(Locale.ROOT, "%.0fm", Math.sqrt(mc.player.squaredDistanceTo(e))) : null;
-        int ping = shows.isEnabled("Ping") ? pingOf(e) : -1;
-        String pingStr = ping >= 0 ? ping + "ms" : null;
+        String dist = showDist(e) ? String.format(Locale.ROOT, "%.0fm", Math.sqrt(mc.player.squaredDistanceTo(e))) : null;
+        int ping = pingOf(e);
+        String pingStr = pingText(e, ping);
         int accent = friendTint != 0 ? friendTint | 0xFF000000 : 0;
 
         float fs = (card ? 8.2f : 7.6f) * k;
@@ -459,7 +594,9 @@ public final class Tags extends VisualModule {
             }
             if (pops > 0) {
                 pen += gap;
-                Render2D.item(TOTEM, pen, mid - 4.2f * k, 8.4f * k);
+                if (!itemOccluded(entryIdx, pen, mid - 4.2f * k, 8.4f * k)) {
+                    Render2D.item(TOTEM, pen, mid - 4.2f * k, 8.4f * k);
+                }
                 pen += 9.8f * k;
                 c.text(Fonts.TEXT_BOLD, String.valueOf(pops), pen, mid + 0.05f, small, 0xFFFFD36B);
                 pen += popsNumW;
@@ -475,10 +612,10 @@ public final class Tags extends VisualModule {
                 c.text(Fonts.TEXT, pingStr, pen, mid + 0.05f, small, Colors.alpha(pCol, 0.90f));
             }
             if (showBar) {
-                float bw = Math.max(20f * k, w - 10f * k);
+                float bw = Math.max(20f * k, w - 12f * k);
                 float bx = at.x - bw * 0.5f;
-                float by = y + h + 2.1f * k;
-                float bh = 1.8f * k;
+                float by = y + h + 1.5f * k;
+                float bh = 1.6f * k;
                 c.rect(bx, by, bw, bh, bh * 0.5f, Theme.DARK ? 0x7A090D14 : 0x26000000);
                 if (frac > 0.005f) {
                     c.rect(bx, by, Math.max(bh, bw * frac), bh, bh * 0.5f, hpCol);
@@ -531,7 +668,7 @@ public final class Tags extends VisualModule {
 
         // 2) Armor & held items above the tag
         if (hasGear) {
-            drawGear(c, e, at.x, y - armorGap.getFloat() * k, k, card, a);
+            drawGear(c, e, at.x, y - armorGap.getFloat() * k, k, card, a, entryIdx);
         }
         VanillaText.mute(false);
     }
@@ -540,7 +677,7 @@ public final class Tags extends VisualModule {
      * Renders main hand · armor · offhand cleanly above the plate:
      * Card uses discrete square Stealth Matte glass tiles (mirroring TargetHud), Compact uses one unified slim bar.
      */
-    private void drawGear(Canvas c, LivingEntity e, float cx, float bottom, float k, boolean card, float a) {
+    private void drawGear(Canvas c, LivingEntity e, float cx, float bottom, float k, boolean card, float a, int entryIdx) {
         gearMain.clear();
         gearArmor.clear();
         gearOff.clear();
@@ -589,10 +726,10 @@ public final class Tags extends VisualModule {
                 firstGroup = false;
                 for (int i = 0; i < g.size(); i++) {
                     ItemStack stack = g.get(i);
-                    plateWithRadius(c, gx, ty, tile, tile, tileR, k * 0.72f, 0, a * 0.94f, look());
+                    tilePlate(c, gx, ty, tile, tile, tileR, k * 0.72f, a * 0.96f, look());
                     c.pushAlpha(a);
                     float iy = ty + (tile - is) * 0.5f - (showDur && stack.isDamageable() ? 0.55f * k : 0f);
-                    drawItem(c, stack, gx + (tile - is) * 0.5f, iy, is, tile, gx, ty, k, a, showDur);
+                    drawItem(c, stack, gx + (tile - is) * 0.5f, iy, is, tile, gx, ty, k, a, showDur, entryIdx);
                     c.popAlpha();
                     gx += tile + (i + 1 < g.size() ? innerGap : 0f);
                 }
@@ -623,7 +760,7 @@ public final class Tags extends VisualModule {
                 firstGroup = false;
                 for (int i = 0; i < g.size(); i++) {
                     ItemStack stack = g.get(i);
-                    drawItem(c, stack, pen, iy, is, is + 1.4f * k, pen - 0.7f * k, ty, k, a, showDur);
+                    drawItem(c, stack, pen, iy, is, is + 1.4f * k, pen - 0.7f * k, ty, k, a, showDur, entryIdx);
                     pen += step;
                 }
             }
@@ -631,9 +768,9 @@ public final class Tags extends VisualModule {
         }
     }
 
-    private static void drawItem(Canvas c, ItemStack stack, float ix, float iy, float is, float cellW,
-                                 float cellX, float cellY, float k, float a, boolean showDur) {
-        if (a > 0.45f) {
+    private void drawItem(Canvas c, ItemStack stack, float ix, float iy, float is, float cellW,
+                          float cellX, float cellY, float k, float a, boolean showDur, int entryIdx) {
+        if (a > 0.45f && !itemOccluded(entryIdx, ix, iy, is)) {
             Render2D.item(stack, ix, iy, is);
         }
         if (stack.getCount() > 1) {
@@ -705,7 +842,7 @@ public final class Tags extends VisualModule {
 
     // ------------------------------------------------------------------ item tags
 
-    private void drawItemTag(Canvas c, ItemEntity item, Entry at, float a) {
+    private void drawItemTag(Canvas c, ItemEntity item, Entry at, float a, int entryIdx) {
         boolean card = style.is(CARD);
         ItemStack stack = item.getStack();
         if (stack.isEmpty()) {
@@ -729,7 +866,7 @@ public final class Tags extends VisualModule {
         float mid = y + h * 0.5f;
         float pen = x + pad;
         if (card) {
-            if (a > 0.5f) {
+            if (a > 0.5f && !itemOccluded(entryIdx, pen - 0.8f * k, mid - is * 0.5f, is)) {
                 Render2D.item(stack, pen - 0.8f * k, mid - is * 0.5f, is);
             }
             pen += is + 3.5f * k - 0.8f * k;

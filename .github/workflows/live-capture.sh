@@ -245,34 +245,52 @@ shot hud_ingame
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     focus_window
-    # Walk forward and turn so Trails build a curved path behind the player
-    xdotool keydown w 2>/dev/null || true
-    sleep 1.8
-    xdotool key --clearmodifiers space 2>/dev/null || true
-    sleep 1.2
-    xdotool mousemove_relative -- 110 14 2>/dev/null || true
+    # Switch straight to third-person back (F5) and tilt camera down so ground FX are clearly framed
+    xdotool keydown F5 2>/dev/null || true
+    sleep 0.35
+    xdotool keyup F5 2>/dev/null || true
     sleep 1.4
-    fast_shot hud_motion
-    # Switch to third-person back (F5) to capture JumpCircles, Trails, Self Tags & FakePlayer
-    focus_window
-    xdotool key --clearmodifiers F5 2>/dev/null || true
-    sleep 1.8
-    xdotool mousemove_relative -- 0 28 2>/dev/null || true
-    xdotool key --clearmodifiers space 2>/dev/null || true
-    sleep 1.3
+    xdotool mousemove_relative -- 0 115 2>/dev/null || true
+    sleep 0.6
+    # Back up over the open spawn clearing while holding Space long enough for 4fps ticks to register a jump
+    xdotool keydown s 2>/dev/null || true
+    sleep 0.9
+    xdotool keydown space 2>/dev/null || true
+    sleep 0.6
+    xdotool keyup space 2>/dev/null || true
+    sleep 0.9
+    xdotool keyup s 2>/dev/null || true
+    sleep 0.5
     fast_shot hud_f5_jump
-    xdotool mousemove_relative -- -160 6 2>/dev/null || true
-    sleep 1.6
+    # Turn sideways and jump again to carve a curved Trail + a second JumpCircle
+    xdotool mousemove_relative -- 145 20 2>/dev/null || true
+    sleep 0.5
+    xdotool keydown s 2>/dev/null || true
+    sleep 0.8
+    xdotool keydown space 2>/dev/null || true
+    sleep 0.6
+    xdotool keyup space 2>/dev/null || true
+    sleep 0.7
+    xdotool keyup s 2>/dev/null || true
+    sleep 0.4
     fast_shot hud_f5_trail
-    xdotool keyup w 2>/dev/null || true
-    sleep 1.4
+    # Step back slightly without moving yaw for a clean third-person shot of Self + FakePlayer tags
+    xdotool mousemove_relative -- -30 -55 2>/dev/null || true
+    sleep 1.2
     fast_shot hud_f5_back
-    # Third-person front (F5 again) shows player + FakePlayer with NameTags
-    xdotool key --clearmodifiers F5 2>/dev/null || true
-    sleep 2.0
+    # Third-person front (F5 again) tests nearer-tag occlusion over FakePlayer
+    xdotool keydown F5 2>/dev/null || true
+    sleep 0.35
+    xdotool keyup F5 2>/dev/null || true
+    sleep 1.6
+    xdotool mousemove_relative -- 0 -45 2>/dev/null || true
+    sleep 0.8
     fast_shot hud_f5_front
-    xdotool key --clearmodifiers F5 2>/dev/null || true
-    sleep 1.5
+    # Return to first person
+    xdotool keydown F5 2>/dev/null || true
+    sleep 0.35
+    xdotool keyup F5 2>/dev/null || true
+    sleep 1.2
 fi
 
 focus_window
