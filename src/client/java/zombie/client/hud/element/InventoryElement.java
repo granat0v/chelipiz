@@ -34,7 +34,7 @@ public final class InventoryElement extends HudElement {
 
     private final BoolSetting includeHotbar = add(new BoolSetting("Включая хотбар", false));
     private final BoolSetting compact = add(new BoolSetting("Компактный вид", false));
-    private final BoolSetting hideEmpty = add(new BoolSetting("Скрывать пустой", false));
+    private final BoolSetting hideEmpty = add(new BoolSetting("Скрывать пустой", true));
     private final BoolSetting slotBg = add(new BoolSetting("Фон слотов", false));
     private final NumberSetting slotSize = add(new NumberSetting("Размер слотов", 18, 14, 24, 1, "px"));
     private final BoolSetting counts = add(new BoolSetting("Количество", true));
@@ -251,10 +251,10 @@ public final class InventoryElement extends HudElement {
             }
             if (counts.enabled() && stack.getCount() > 1) {
                 String txt = String.valueOf(stack.getCount());
-                float tx = sx + sz - 1.2f;
-                float ty = sy + sz - countFont * 0.45f - (durability.enabled() && stack.isItemBarVisible() ? 2.1f : 0.6f);
-                c.textRight(Fonts.TEXT_BOLD, txt, tx + 0.5f, ty + 0.5f, countFont, 0xA8000000);
-                c.textRight(Fonts.TEXT_BOLD, txt, tx, ty, countFont, Theme.DARK ? 0xFFF4F6FA : Theme.TEXT);
+                float tx = sx + sz - 0.8f;
+                float ty = sy + sz - countFont * 0.36f - (durability.enabled() && stack.isItemBarVisible() ? 2.1f : 0.4f);
+                c.textRight(Fonts.TEXT_BOLD, txt, tx + 0.55f, ty + 0.55f, countFont, 0xE0000000);
+                c.textRight(Fonts.TEXT_BOLD, txt, tx, ty, countFont, 0xFFFFFFFF);
             }
         }
     }
