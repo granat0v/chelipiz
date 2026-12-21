@@ -139,8 +139,7 @@ public final class ScoreboardElement extends HudElement {
         boolean head = headerOn();
         float bodyY = y;
         if (head) {
-            HudChrome.canopyHeader(c, x, y, width, 18.0f, Icons.TROPHY, title.plain(),
-                    scores.enabled() ? String.valueOf(lines.size()) : "", alignRight());
+            HudChrome.canopyHeader(c, x, y, width, 18.0f, Icons.TROPHY, title.plain(), "", alignRight());
             bodyY = y + HEADER;
         }
         HudChrome.frame(c, x, bodyY, width, Math.max(ROW + 6f, height - (bodyY - y)), 0, true);

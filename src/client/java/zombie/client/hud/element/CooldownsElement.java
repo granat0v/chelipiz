@@ -50,6 +50,7 @@ public final class CooldownsElement extends HudElement {
     private static final float TIME_SIZE = 7.4f;
 
     private final ModeSetting view = add(new ModeSetting("Вид", VIEW_MEDALS, VIEW_MEDALS, VIEW_LIST));
+    private final BoolSetting showCount = add(new BoolSetting("Счётчик", false));
     private final ModeSetting format = add(new ModeSetting("Время", "Секунды", "Секунды", "Полоской", "Оба"));
     private final BoolSetting names = add(new BoolSetting("Названия предметов", true));
 
@@ -192,7 +193,7 @@ public final class CooldownsElement extends HudElement {
             float bodyY = y;
             if (headerOn()) {
                 HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.CLOCK, "Cooldowns",
-                        String.valueOf(rows.size()), right);
+                        showCount.enabled() ? String.valueOf(rows.size()) : "", right);
                 bodyY = y + HEAD_H + HEAD_GAP;
             }
             float r = MEDAL_SZ * 0.5f;
@@ -219,7 +220,7 @@ public final class CooldownsElement extends HudElement {
         float bodyY = y;
         if (headerOn()) {
             HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.CLOCK, "Cooldowns",
-                    String.valueOf(rows.size()), right);
+                    showCount.enabled() ? String.valueOf(rows.size()) : "", right);
             bodyY = y + HEAD_H + HEAD_GAP;
         }
         HudChrome.frame(c, x, bodyY, width, Math.max(ROW_H, height - (bodyY - y)), 0, right);

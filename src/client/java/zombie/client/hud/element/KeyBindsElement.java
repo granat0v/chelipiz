@@ -53,6 +53,7 @@ public final class KeyBindsElement extends HudElement {
     private final ModeSetting shown = add(new ModeSetting("Показывать", "Все с клавишей", "Все с клавишей", "Только включённые"));
     private final ModeSetting layout = add(new ModeSetting("Вид списка", STYLE_PILLS, STYLE_PILLS, STYLE_CARD));
     private final BoolSetting sortOn = add(new BoolSetting("Включённые сверху", false));
+    private final BoolSetting showCount = add(new BoolSetting("Счётчик", false));
     private final BoolSetting showState = add(new BoolSetting("Статус ON/OFF", false));
     private final NumberSetting maxRows = add(new NumberSetting("Макс. строк", 8, 3, 16, 1));
 
@@ -214,7 +215,7 @@ public final class KeyBindsElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
-        String meta = activeCount + "/" + totalCount;
+        String meta = showCount.enabled() ? activeCount + "/" + totalCount : "";
         if (pills()) {
             float bodyY = y;
             if (headerOn()) {

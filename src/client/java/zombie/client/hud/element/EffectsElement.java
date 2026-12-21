@@ -53,6 +53,7 @@ public final class EffectsElement extends HudElement {
     private static final int CRIMSON = 0xFFFF6B7A;
 
     private final ModeSetting view = add(new ModeSetting("Вид", VIEW_MEDALS, VIEW_MEDALS, VIEW_LIST));
+    private final BoolSetting showCount = add(new BoolSetting("Счётчик", false));
     private final ModeSetting order = add(new ModeSetting("Порядок", "Как в игре", "Как в игре", "По времени", "По имени"));
     private final BoolSetting levels = add(new BoolSetting("Уровень эффекта", true));
     private final BoolSetting blink = add(new BoolSetting("Мигать перед концом", true));
@@ -217,7 +218,7 @@ public final class EffectsElement extends HudElement {
             float bodyY = y;
             if (headerOn()) {
                 HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.SPARKLES, "Effects",
-                        String.valueOf(rows.size()), right);
+                        showCount.enabled() ? String.valueOf(rows.size()) : "", right);
                 bodyY = y + HEAD_H + HEAD_GAP;
             }
             float r = MEDAL_SZ * 0.5f;
@@ -257,7 +258,7 @@ public final class EffectsElement extends HudElement {
         float bodyY = y;
         if (headerOn()) {
             HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.SPARKLES, "Effects",
-                    String.valueOf(rows.size()), right);
+                    showCount.enabled() ? String.valueOf(rows.size()) : "", right);
             bodyY = y + HEAD_H + HEAD_GAP;
         }
         HudChrome.frame(c, x, bodyY, width, Math.max(ROW_H, height - (bodyY - y)), 0, right);

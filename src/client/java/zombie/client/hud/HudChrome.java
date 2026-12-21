@@ -284,12 +284,63 @@ public final class HudChrome {
             c.gradientH(shape, Colors.alpha(Theme.accent, 0.045f), Colors.alpha(Theme.ACCENT_2, 0.045f));
         }
         HudStyle.lightSweep(c, shape);
+        bottomUnderglow(c, shape);
         if (edge) {
             float ba = borderOpacity();
             if (ba > 0.005f) {
                 c.stroke(shape, 0.65f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));
             }
         }
+    }
+
+    /**
+     * Soft animated ambient underglow gliding gently back and forth along the bottom rim of each
+     * panel while breathing in and out — independently phased per panel so the HUD feels alive.
+     */
+    private static void bottomUnderglow(Canvas c, Shape shape) {
+        HudModule m = cfg();
+        if (m != null && !m.bottomGlow.enabled()) {
+            return;
+        }
+        float w = shape.width();
+        float h = shape.height();
+        if (w < 26f || h < 14f) {
+            return;
+        }
+        float intensity = m == null ? 0.42f : m.glowIntensity.getFloat() / 100f;
+        float widthFrac = m == null ? 0.58f : m.glowWidth.getFloat() / 100f;
+        float speed = m == null ? 0.55f : m.glowSpeed.getFloat();
+        String mode = m == null ? "Тема" : m.glowColor.get();
+
+        double t = System.nanoTime() / 1.0e9;
+        // Per-panel phase derived from position so adjacent cards never pulse identically
+        double phase = shape.x() * 0.017 + shape.y() * 0.031;
+        double breathWave = 0.5 + 0.5 * Math.sin(t * Math.max(0.28, speed) * 1.35 + phase);
+        float breath = (float) (0.45 + 0.55 * breathWave);
+        float travel = speed <= 0.001f ? 0.5f : (float) (0.5 + 0.5 * Math.sin(t * speed * 0.85 + phase * 1.6));
+
+        int col = switch (mode) {
+            case "Белый" -> 0xFFFFFFFF;
+            case "Перелив" -> Colors.lerp(Theme.accent, Theme.ACCENT_2,
+                    (float) (0.5 + 0.5 * Math.sin(t * 0.7 + phase)));
+            default -> Theme.accent;
+        };
+
+        float inset = Math.min(w * 0.14f, Math.max(5f, radius() * 0.7f));
+        float span = Math.max(8f, w - inset * 2f);
+        float gw = Math.min(span, Math.max(12f, w * widthFrac));
+        float gx = shape.x() + inset + (span - gw) * travel;
+        float bottom = shape.y() + h;
+
+        // Soft ambient radial-like wash glowing upwards from the bottom edge
+        float washH = Math.min(h * 0.42f, 8f);
+        Shape wash = Shape.rect(gx + gw * 0.10f, bottom - washH * 0.7f, gw * 0.80f, washH * 0.75f, washH * 0.35f);
+        c.shadow(wash, Math.min(12f, Math.max(6f, h * 0.35f)),
+                Colors.alpha(col, Math.min(0.45f, intensity * 0.55f * breath)), false);
+
+        // Razor-clean fading rim highlight sitting right along the bottom edge
+        c.fadeLine(Shape.rect(gx, bottom - 1.25f, gw, 1.25f, 0.6f),
+                Colors.alpha(col, Math.min(0.95f, intensity * 1.45f * breath)));
     }
 
     public static void spine(Canvas c, float cx, float cy, float h, float thick, int c1, int c2) {

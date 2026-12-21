@@ -44,17 +44,17 @@ public final class ModuleListElement extends HudElement {
     private static final String BR_SQUARE = "[ ]";
     private static final String BR_PIPE = "|";
 
-    private static final float SIZE = 8.2f;
-    private static final float SUFFIX_SIZE = 7.0f;
-    private static final float PAD_L = 5.0f;
-    private static final float PAD_R = 8.0f;
-    private static final float SUFFIX_GAP = 3.5f;
-    private static final float WAVE_SPAN = 148f;
+    private static final float SIZE = 7.9f;
+    private static final float SUFFIX_SIZE = 6.6f;
+    private static final float PAD_L = 4.5f;
+    private static final float PAD_R = 7.5f;
+    private static final float SUFFIX_GAP = 3.0f;
+    private static final float WAVE_SPAN = 128f;
     private static final String[] SAMPLE = {"AutoTotem", "FullBright", "Crosshair", "Weather", "Sprint"};
 
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
     private final List<Entry> order = new ArrayList<>();
-    private final Anim boxW = new Anim(88f, 14f);
+    private final Anim boxW = new Anim(84f, 14f);
     private float phase;
 
     private final ModeSetting style = add(new ModeSetting("Стиль", STYLE_TEXT, STYLE_TEXT, STYLE_HAZE, STYLE_CAPSULE));
@@ -63,14 +63,14 @@ public final class ModuleListElement extends HudElement {
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
     private final BoolSetting textGradient = add(new BoolSetting("Градиент текста", true));
-    private final BoolSetting glow = add(new BoolSetting("Тонкое свечение текста", false));
-    private final NumberSetting glowStrength = add(new NumberSetting("Сила свечения", 0.45, 0.15, 1.2, 0.05));
-    private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.55, 0.1, 3.0, 0.1));
+    private final BoolSetting glow = add(new BoolSetting("Свечение текста", true));
+    private final NumberSetting glowStrength = add(new NumberSetting("Сила свечения", 0.85, 0.15, 1.5, 0.05));
+    private final NumberSetting waveSpeed = add(new NumberSetting("Скорость градиента", 0.65, 0.1, 3.0, 0.1));
     private final BoolSetting bar = add(new BoolSetting("Акцентная грань", false));
     private final NumberSetting barWidth = add(new NumberSetting("Толщина грани", 1.3, 1.0, 3.0, 0.2, " px"));
     private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
-    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 11.4, 9.5, 17.0, 0.2, " px"));
-    private final NumberSetting rowGap = add(new NumberSetting("Отступ строк", 1.0, 0.0, 4.0, 0.5, " px"));
+    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 10.6, 9.0, 17.0, 0.2, " px"));
+    private final NumberSetting rowGap = add(new NumberSetting("Отступ строк", 0.0, 0.0, 4.0, 0.5, " px"));
     private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
 
     private static List<String> categories() {
@@ -188,7 +188,7 @@ public final class ModuleListElement extends HudElement {
         boolean showBar = bar.enabled();
         boolean useGrad = textGradient.enabled();
         boolean atTop = atTopEdge() && !bottom;
-        float topNudge = (atTop && showTextOnly) ? 6f : 0f;
+        float topNudge = (atTop && showTextOnly) ? 5f : 0f;
         float rh = rowHeight.getFloat();
         float bw = barWidth.getFloat();
         float gStr = glowStrength.getFloat();
@@ -196,8 +196,8 @@ public final class ModuleListElement extends HudElement {
         float span = Math.max(WAVE_SPAN, height * 1.4f);
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
-        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.08f) : cStart;
-        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.42f) : cEnd;
+        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, showGlow ? 0.22f : 0.08f) : cStart;
+        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, showGlow ? 0.58f : 0.42f) : cEnd;
         float rad = Math.min(5.5f, Math.max(3.5f, HudChrome.radius() * 0.68f));
 
         for (int i = 0; i < order.size(); i++) {
@@ -217,6 +217,7 @@ public final class ModuleListElement extends HudElement {
             int waveCol2 = Colors.lerp(cEnd, cStart, tWave);
 
             float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
+            float sufSpan = entry.suffix.isEmpty() ? 0f : SUFFIX_GAP + Fonts.TEXT.width(entry.suffix, SUFFIX_SIZE);
             float barPad = showBar ? bw + 4f : 0f;
             float tx = right ? rx + PAD_L : rx + PAD_L + barPad;
             float sx = tx + nameW + SUFFIX_GAP;
@@ -224,8 +225,13 @@ public final class ModuleListElement extends HudElement {
             c.pushAlpha(Easing.clamp01((p - 0.08f) / 0.92f));
 
             if (showGlow) {
-                Shape outerBloom = Shape.rect(tx - 1f, cy - 3.2f, nameW + 2f, 6.4f, 3.2f);
-                c.shadow(outerBloom, 9f, Colors.alpha(waveCol, Math.min(0.40f, 0.26f * gStr)), false);
+                // Smooth dual-layer analytic Gaussian bloom directly behind the glowing text (zero glyph boxes)
+                float spanW = nameW + sufSpan;
+                Shape outerBloom = Shape.rect(tx - 2.5f, cy - 4.0f, spanW + 5f, 8.0f, 4.0f);
+                Shape innerCore = Shape.rect(tx - 0.5f, cy - 2.2f, nameW + 1f, 4.4f, 2.2f);
+                c.shadow(outerBloom, 14f, Colors.alpha(waveCol, Math.min(0.55f, 0.36f * gStr)), false);
+                c.shadow(innerCore, 5.5f, Colors.alpha(Colors.lerp(waveCol, 0xFFFFFFFF, 0.22f),
+                        Math.min(0.62f, 0.44f * gStr)), false);
             }
 
             if (haze) {

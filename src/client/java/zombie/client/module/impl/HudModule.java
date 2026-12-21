@@ -72,6 +72,16 @@ public final class HudModule extends Module {
     public final NumberSetting sweepEvery = add(
             new NumberSetting("Блик раз в", 12, 4, 30, 1).suffix(" с"));
 
+    // ------------------------------------------------------------------ dynamic bottom underglow
+
+    public final BoolSetting bottomGlow = add(new BoolSetting("Подсветка снизу", true)
+            .describe("Плавные дышащие просветы света вдоль нижней кромки каждой панели"));
+    public final NumberSetting glowIntensity = add(new NumberSetting("Яркость подсветки", 42, 10, 100, 2, "%"));
+    public final NumberSetting glowWidth = add(new NumberSetting("Ширина луча", 58, 25, 95, 5, "%"));
+    public final NumberSetting glowSpeed = add(new NumberSetting("Скорость движения", 0.55, 0.0, 2.0, 0.05, "x")
+            .describe("0x — спокойное дыхание на месте без хода вперёд-назад"));
+    public final ModeSetting glowColor = add(new ModeSetting("Цвет подсветки", "Тема", "Тема", "Перелив", "Белый"));
+
     private static HudModule instance;
 
     public static HudModule get() {
@@ -89,6 +99,10 @@ public final class HudModule extends Module {
         shadowStrength.visibleWhen(shadows::enabled);
         shadowBlur.visibleWhen(shadows::enabled);
         sweepEvery.visibleWhen(() -> !sweep.is("Выкл"));
+        glowIntensity.visibleWhen(bottomGlow::enabled);
+        glowWidth.visibleWhen(bottomGlow::enabled);
+        glowSpeed.visibleWhen(bottomGlow::enabled);
+        glowColor.visibleWhen(bottomGlow::enabled);
         setEnabled(true);
         instance = this;
         zombie.client.combat.TotemPops.listen(zombie.client.hud.HudEvents::onPop);
