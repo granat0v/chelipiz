@@ -66,7 +66,7 @@ public final class KeyBindsElement extends HudElement {
     private int totalCount;
 
     public KeyBindsElement() {
-        super("keybinds", "KeyBinds", Icons.KEY, 1f, 0.36f);
+        super("keybinds", "KeyBinds", Icons.KEY, 1f, 0.24f);
         headerSetting(true);
     }
 

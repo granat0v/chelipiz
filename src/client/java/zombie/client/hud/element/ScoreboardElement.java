@@ -54,7 +54,7 @@ public final class ScoreboardElement extends HudElement {
     }
 
     public ScoreboardElement() {
-        super("scoreboard", "Scoreboard", Icons.TROPHY, 1f, 0.5f);
+        super("scoreboard", "Scoreboard", Icons.TROPHY, 1f, 0.56f);
         headerSetting(true);
     }
 
