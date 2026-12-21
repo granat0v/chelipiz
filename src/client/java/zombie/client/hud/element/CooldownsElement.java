@@ -40,7 +40,9 @@ public final class CooldownsElement extends HudElement {
 
     private static final float MEDAL_SZ = 26f;
     private static final float MEDAL_GAP = 6f;
-    private static final float MICRO_H = 11.5f;
+    private static final float HEAD_H = 18.0f;
+    private static final float HEAD_GAP = 4.0f;
+    private static final float MIN_HEAD_W = 104f;
     private static final float ROW_H = 21f;
     private static final float PAD_X = 8f;
     private static final float ICON = 12f;
@@ -63,7 +65,7 @@ public final class CooldownsElement extends HudElement {
 
     public CooldownsElement() {
         super("cooldowns", "Cooldowns", Icons.CLOCK, 0f, 0.49f);
-        headerSetting(true).visibleWhen(() -> view.is(VIEW_LIST));
+        headerSetting(true);
         names.visibleWhen(() -> view.is(VIEW_LIST));
     }
 
@@ -101,8 +103,14 @@ public final class CooldownsElement extends HudElement {
         }
         maxProgress.keySet().retainAll(seen);
         if (result.isEmpty() && frame.editing) {
-            result.add(new Row(Identifier.ofVanilla("chorus_fruit"), new ItemStack(Items.CHORUS_FRUIT), "Плод хоруса", "0.3s", 0.34f));
             result.add(new Row(Identifier.ofVanilla("ender_pearl"), new ItemStack(Items.ENDER_PEARL), "Эндер-жемчуг", "0.6s", 0.64f));
+            result.add(new Row(Identifier.ofVanilla("chorus_fruit"), new ItemStack(Items.CHORUS_FRUIT), "Плод хоруса", "0.3s", 0.34f));
+        }
+        // Sort longest name first in list view so rows form a neat descending staircase
+        if (!medals()) {
+            result.sort((a, b) -> Float.compare(
+                    Fonts.TEXT_BOLD.width(b.name, NAME_SIZE),
+                    Fonts.TEXT_BOLD.width(a.name, NAME_SIZE)));
         }
         return result;
     }
@@ -148,8 +156,9 @@ public final class CooldownsElement extends HudElement {
         float th;
         if (medals()) {
             int n = Math.max(1, rows.size());
-            tw = n * MEDAL_SZ + (n - 1) * MEDAL_GAP;
-            th = MEDAL_SZ + (showTime() ? 12.0f : 0f);
+            float rowW = n * MEDAL_SZ + (n - 1) * MEDAL_GAP;
+            tw = headerOn() ? Math.max(MIN_HEAD_W, rowW + 14f) : rowW;
+            th = (headerOn() ? HEAD_H + HEAD_GAP : 0f) + MEDAL_SZ + (showTime() ? 12.0f : 0f);
         } else {
             float nameW = 0f;
             float timeW = 0f;
@@ -162,8 +171,8 @@ public final class CooldownsElement extends HudElement {
                 }
             }
             float bodyW = PAD_X * 2f + ICON + 9f + (names.enabled() ? nameW + 14f : 0f) + (showTime() ? Math.max(24f, timeW) : 28f);
-            tw = Math.max(96f, bodyW);
-            th = (headerOn() ? MICRO_H : 0f) + rows.size() * ROW_H + 5f;
+            tw = headerOn() ? Math.max(MIN_HEAD_W + 12f, bodyW + 12f) : Math.max(96f, bodyW);
+            th = (headerOn() ? HEAD_H + HEAD_GAP : 0f) + rows.size() * ROW_H + 5f;
         }
         if (panelW.get() < 0f) {
             panelW.snap(tw);
@@ -180,18 +189,26 @@ public final class CooldownsElement extends HudElement {
         }
         boolean right = alignRight();
         if (medals()) {
+            float bodyY = y;
+            if (headerOn()) {
+                HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.CLOCK, "Cooldowns",
+                        String.valueOf(rows.size()), right);
+                bodyY = y + HEAD_H + HEAD_GAP;
+            }
             float r = MEDAL_SZ * 0.5f;
+            float rowW = rows.size() * MEDAL_SZ + Math.max(0, rows.size() - 1) * MEDAL_GAP;
+            float startX = right ? x + width - rowW - 2f : x + 2f;
             for (int i = 0; i < rows.size(); i++) {
                 Row row = rows.get(i);
                 int col = row.share < 0.25f ? Theme.WARN : Theme.accent;
-                float mx = x + i * (MEDAL_SZ + MEDAL_GAP);
+                float mx = startX + i * (MEDAL_SZ + MEDAL_GAP);
                 float cx = mx + r;
-                float cy = y + r;
+                float cy = bodyY + r;
                 Shape pill = Shape.circle(cx, cy, r);
                 HudChrome.plate(c, pill, true);
                 HudChrome.gaugeRing(c, cx, cy, r - 3.0f, 1.8f, Math.min(1f, row.share), col);
                 if (showTime()) {
-                    float py = y + MEDAL_SZ + 5.8f;
+                    float py = bodyY + MEDAL_SZ + 5.8f;
                     HudChrome.badgeText(c, row.time, cx, py, 6.1f,
                             row.share < 0.25f ? Theme.WARN : Colors.alpha(Theme.TEXT, 0.92f));
                 }
@@ -201,8 +218,9 @@ public final class CooldownsElement extends HudElement {
 
         float bodyY = y;
         if (headerOn()) {
-            HudChrome.microHeader(c, x, y, width, "COOLDOWNS", String.valueOf(rows.size()), right);
-            bodyY = y + MICRO_H;
+            HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.CLOCK, "Cooldowns",
+                    String.valueOf(rows.size()), right);
+            bodyY = y + HEAD_H + HEAD_GAP;
         }
         HudChrome.frame(c, x, bodyY, width, Math.max(ROW_H, height - (bodyY - y)), 0, right);
         float rowY = bodyY + 2f;
@@ -241,15 +259,19 @@ public final class CooldownsElement extends HudElement {
             return;
         }
         if (medals()) {
+            boolean right = alignRight();
             float r = MEDAL_SZ * 0.5f;
+            float baseY = headerOn() ? HEAD_H + HEAD_GAP : 0f;
+            float rowW = rows.size() * MEDAL_SZ + Math.max(0, rows.size() - 1) * MEDAL_GAP;
+            float startX = right ? width - rowW - 2f : 2f;
             for (int i = 0; i < rows.size(); i++) {
-                float cx = i * (MEDAL_SZ + MEDAL_GAP) + r;
-                ItemIcons.draw(context, rows.get(i).stack, cx, r, 12.5f);
+                float cx = startX + i * (MEDAL_SZ + MEDAL_GAP) + r;
+                ItemIcons.draw(context, rows.get(i).stack, cx, baseY + r, 12.5f);
             }
             return;
         }
         boolean right = alignRight();
-        float rowY = (headerOn() ? MICRO_H : 0f) + 2f;
+        float rowY = (headerOn() ? HEAD_H + HEAD_GAP : 0f) + 2f;
         float ix = right ? width - PAD_X - ICON * 0.5f : PAD_X + ICON * 0.5f;
         for (Row row : rows) {
             float cy = rowY + ROW_H * 0.5f - (showFill() ? 1.2f : 0f);

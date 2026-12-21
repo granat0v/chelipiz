@@ -196,8 +196,8 @@ public final class ModuleListElement extends HudElement {
         float span = Math.max(WAVE_SPAN, height * 1.4f);
         int cStart = Theme.accent;
         int cEnd = Theme.ACCENT_2;
-        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.16f) : cStart;
-        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.48f) : cEnd;
+        int cTextStart = Theme.DARK ? Colors.lerp(0xFFFFFFFF, cStart, 0.08f) : cStart;
+        int cTextEnd = Theme.DARK ? Colors.lerp(cStart, cEnd, 0.42f) : cEnd;
         float rad = Math.min(5.5f, Math.max(3.5f, HudChrome.radius() * 0.68f));
 
         for (int i = 0; i < order.size(); i++) {
@@ -260,9 +260,9 @@ public final class ModuleListElement extends HudElement {
                 c.gradientV(spine, waveCol, waveCol2);
             }
 
-            // Single clean natural shadow — readable on bright sky with zero dirty outline or boxes
-            int sh = Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.56f : 0.30f) : 0.16f);
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.55f, cy + 0.65f, SIZE, sh);
+            // Single clean natural shadow — readable even across foliage/sky edges with zero boxes or outlining
+            int sh = Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.70f : 0.30f) : 0.18f);
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.6f, cy + 0.7f, SIZE, sh);
             if (useGrad) {
                 c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cTextEnd, phase);
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
@@ -272,10 +272,10 @@ public final class ModuleListElement extends HudElement {
             }
 
             if (!entry.suffix.isEmpty()) {
-                int sCol = Theme.DARK ? Colors.alpha(0xFFE6EEF6, showTextOnly ? 0.80f : 0.72f)
-                        : Colors.alpha(Theme.TEXT, 0.72f);
-                c.text(Fonts.TEXT, entry.suffix, sx + 0.5f, cy + 0.65f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.46f : 0.24f) : 0.10f));
+                int sCol = Theme.DARK ? Colors.alpha(0xFFEDF3F8, showTextOnly ? 0.86f : 0.76f)
+                        : Colors.alpha(Theme.TEXT, 0.74f);
+                c.text(Fonts.TEXT, entry.suffix, sx + 0.55f, cy + 0.7f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.58f : 0.24f) : 0.12f));
                 c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.15f, SUFFIX_SIZE, sCol);
             }
             c.popAlpha();

@@ -354,6 +354,49 @@ public final class HudChrome {
 
     // ------------------------------------------------------------------ headers & micro labels
 
+    /**
+     * Authoritative wide canopy header shared by list widgets (Keybinds, Cooldowns, Effects, Scoreboard):
+     * sleek Liquid Glass bar with a crisp small icon, bold title, and muted counter pill — designed to
+     * always anchor the top width above narrower cascading rows below.
+     */
+    public static void canopyHeader(Canvas c, float x, float y, float w, float h, int icon, String title,
+                                    String meta, boolean right) {
+        Shape bar = Shape.rect(x, y, w, h, Math.min(h * 0.42f, Math.max(5.5f, radius() - 1f)));
+        plate(c, bar, true);
+        float cy = y + h * 0.5f;
+        boolean hasMeta = meta != null && !meta.isEmpty();
+        if (right) {
+            float tx = x + w - 7.5f;
+            if (icon != 0) {
+                c.icon(icon, tx - 4.0f, cy, 7.8f, Colors.alpha(Theme.TEXT, 0.80f));
+                tx -= 12f;
+            }
+            c.textRight(Fonts.TEXT_BOLD, title, tx, cy + 0.05f, 7.5f, Colors.alpha(Theme.TEXT, 0.94f));
+            if (hasMeta) {
+                float mw = Fonts.TEXT_BOLD.width(meta, 6.1f) + 7.5f;
+                Shape pill = Shape.rect(x + 5.5f, cy - 4.8f, mw, 9.6f, 4.8f);
+                c.fill(pill, Theme.DARK ? 0x18FFFFFF : 0x12000000);
+                c.textCentered(Fonts.TEXT_BOLD, meta, x + 5.5f + mw * 0.5f, cy + 0.05f, 6.1f,
+                        Colors.alpha(Theme.TEXT_DIM, 0.92f));
+            }
+        } else {
+            float tx = x + 7.5f;
+            if (icon != 0) {
+                c.icon(icon, tx + 4.0f, cy, 7.8f, Colors.alpha(Theme.TEXT, 0.80f));
+                tx += 12f;
+            }
+            c.text(Fonts.TEXT_BOLD, title, tx, cy + 0.05f, 7.5f, Colors.alpha(Theme.TEXT, 0.94f));
+            if (hasMeta) {
+                float mw = Fonts.TEXT_BOLD.width(meta, 6.1f) + 7.5f;
+                float px = x + w - 5.5f - mw;
+                Shape pill = Shape.rect(px, cy - 4.8f, mw, 9.6f, 4.8f);
+                c.fill(pill, Theme.DARK ? 0x18FFFFFF : 0x12000000);
+                c.textCentered(Fonts.TEXT_BOLD, meta, px + mw * 0.5f, cy + 0.05f, 6.1f,
+                        Colors.alpha(Theme.TEXT_DIM, 0.92f));
+            }
+        }
+    }
+
     /** Quiet floating micro-label seated cleanly above a stack/row inside a translucent smoked pill so it stays legible over sky or birch. */
     public static void microHeader(Canvas c, float x, float y, float w, String title, String meta, boolean right) {
         boolean hasMeta = meta != null && !meta.isEmpty();

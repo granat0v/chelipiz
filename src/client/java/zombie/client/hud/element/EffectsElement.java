@@ -41,7 +41,9 @@ public final class EffectsElement extends HudElement {
 
     private static final float MEDAL_SZ = 26f;
     private static final float MEDAL_GAP = 5.5f;
-    private static final float MICRO_H = 11.5f;
+    private static final float HEAD_H = 18.0f;
+    private static final float HEAD_GAP = 4.0f;
+    private static final float MIN_HEAD_W = 104f;
     private static final float ROW_H = 21f;
     private static final float PAD_X = 8.5f;
     private static final float ICON = 12f;
@@ -74,7 +76,7 @@ public final class EffectsElement extends HudElement {
 
     public EffectsElement() {
         super("effects", "Effects", Icons.SPARKLES, 0f, 0.08f);
-        headerSetting(true).visibleWhen(() -> view.is(VIEW_LIST));
+        headerSetting(true);
     }
 
     private int warnTicks() {
@@ -137,8 +139,7 @@ public final class EffectsElement extends HudElement {
                 return Integer.compare(ta, tb);
             });
             case "По имени" -> rows.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
-            default -> {
-            }
+            default -> rows.sort((a, b) -> Float.compare(nameChipWidth(b), nameChipWidth(a)));
         }
     }
 
@@ -178,15 +179,17 @@ public final class EffectsElement extends HudElement {
         float th;
         if (medals()) {
             int n = Math.max(1, rows.size());
-            tw = n * MEDAL_SZ + (n - 1) * MEDAL_GAP;
-            th = MEDAL_SZ + 12.0f;
+            float rowW = n * MEDAL_SZ + (n - 1) * MEDAL_GAP;
+            tw = headerOn() ? Math.max(MIN_HEAD_W, rowW + 14f) : rowW;
+            th = (headerOn() ? HEAD_H + HEAD_GAP : 0f) + MEDAL_SZ + 12.0f;
         } else {
             float maxW = 0f;
             for (Row row : rows) {
                 maxW = Math.max(maxW, nameChipWidth(row) + 14f + Math.max(24f, timeWidth(row.time)));
             }
-            tw = Math.max(98f, PAD_X * 2f + ICON + 9f + maxW);
-            th = (headerOn() ? MICRO_H : 0f) + rows.size() * ROW_H + 5f;
+            float bodyW = PAD_X * 2f + ICON + 9f + maxW;
+            tw = headerOn() ? Math.max(MIN_HEAD_W + 12f, bodyW + 12f) : Math.max(98f, bodyW);
+            th = (headerOn() ? HEAD_H + HEAD_GAP : 0f) + rows.size() * ROW_H + 5f;
         }
         if (panelW.get() < 0f) {
             panelW.snap(tw);
@@ -211,7 +214,15 @@ public final class EffectsElement extends HudElement {
         boolean right = alignRight();
         SpriteAtlasTexture atlas = Canvas.spriteAtlas();
         if (medals()) {
+            float bodyY = y;
+            if (headerOn()) {
+                HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.SPARKLES, "Effects",
+                        String.valueOf(rows.size()), right);
+                bodyY = y + HEAD_H + HEAD_GAP;
+            }
             float r = MEDAL_SZ * 0.5f;
+            float rowW = rows.size() * MEDAL_SZ + Math.max(0, rows.size() - 1) * MEDAL_GAP;
+            float startX = right ? x + width - rowW - 2f : x + 2f;
             for (int i = 0; i < rows.size(); i++) {
                 Row row = rows.get(i);
                 boolean bad = harmful.enabled() && row.type.value().getCategory() == StatusEffectCategory.HARMFUL;
@@ -219,9 +230,9 @@ public final class EffectsElement extends HudElement {
                 int accentCol = ending ? Theme.WARN : bad ? CRIMSON : Theme.accent;
                 float share = row.ticks < 0 ? 1f
                         : Math.min(1f, row.ticks / (float) Math.max(1, longest.getOrDefault(row.key, row.ticks)));
-                float mx = x + i * (MEDAL_SZ + MEDAL_GAP);
+                float mx = startX + i * (MEDAL_SZ + MEDAL_GAP);
                 float cx = mx + r;
-                float cy = y + r;
+                float cy = bodyY + r;
                 Shape pill = Shape.circle(cx, cy, r);
                 HudChrome.plate(c, pill, true);
                 HudChrome.gaugeRing(c, cx, cy, r - 3.0f, 1.8f, share, accentCol);
@@ -232,11 +243,11 @@ public final class EffectsElement extends HudElement {
                 }
                 if (!row.level.isEmpty()) {
                     float lw = Fonts.TEXT_BOLD.width(row.level, 5.4f) + 4.5f;
-                    Shape badge = Shape.rect(mx + MEDAL_SZ - lw + 2f, y - 1f, lw, 8.2f, 4.1f);
+                    Shape badge = Shape.rect(mx + MEDAL_SZ - lw + 2f, bodyY - 1f, lw, 8.2f, 4.1f);
                     c.fill(badge, Colors.alpha(Theme.DARK ? 0xFF0E1218 : 0xFFFFFFFF, 0.88f));
                     c.textCentered(Fonts.TEXT_BOLD, row.level, badge.x() + lw * 0.5f, badge.y() + 4.1f, 5.4f, accentCol);
                 }
-                float py = y + MEDAL_SZ + 5.8f;
+                float py = bodyY + MEDAL_SZ + 5.8f;
                 HudChrome.badgeText(c, row.time, cx, py, 6.1f,
                         ending ? Theme.WARN : bad ? CRIMSON : Colors.alpha(Theme.TEXT, 0.92f));
             }
@@ -245,8 +256,9 @@ public final class EffectsElement extends HudElement {
 
         float bodyY = y;
         if (headerOn()) {
-            HudChrome.microHeader(c, x, y, width, "EFFECTS", String.valueOf(rows.size()), right);
-            bodyY = y + MICRO_H;
+            HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.SPARKLES, "Effects",
+                    String.valueOf(rows.size()), right);
+            bodyY = y + HEAD_H + HEAD_GAP;
         }
         HudChrome.frame(c, x, bodyY, width, Math.max(ROW_H, height - (bodyY - y)), 0, right);
         float rowY = bodyY + 2f;

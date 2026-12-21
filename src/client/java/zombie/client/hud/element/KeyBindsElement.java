@@ -24,47 +24,48 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Clean, tight, zero-slop KeyBinds:
- * - "Строки" (default): cascading fit-content Liquid Glass key pills hugging each bind tightly
- *   (no glued-on header tag, no hollow empty gap between keycap and label, no decorative dots).
- *   Active binds shine crisp white with a tactile keycap; inactive binds sit calm and recessed.
- * - "Карточка": compact unified glass list with snug spacing.
- * - Clicking any live row in open chat immediately toggles that module.
+ * Canopy-header KeyBinds with descending-length cascading key pills:
+ * - Wide sleek Liquid Glass header bar ("Keybinds  2/4") anchoring the top width.
+ * - Individual compact fit-content pills strictly sorted longest-to-shortest underneath so they
+ *   form a crisp staircase against the screen edge (always narrower than the header).
+ * - Clicking any live row in open chat immediately toggles its module.
  */
 public final class KeyBindsElement extends HudElement {
     private static final String STYLE_PILLS = "Строки";
     private static final String STYLE_CARD = "Карточка";
 
-    private static final float HEAD_H = 17f;
-    private static final float ROW_H = 17.5f;
-    private static final float PILL_GAP = 3.0f;
+    private static final float HEAD_H = 18.0f;
+    private static final float HEAD_GAP = 3.0f;
+    private static final float MIN_HEAD_W = 118f;
+    private static final float ROW_H = 17.0f;
+    private static final float PILL_GAP = 2.5f;
     private static final float PAD_X = 6.5f;
     private static final float KEY_GAP = 6.0f;
     private static final float NAME_SIZE = 7.6f;
 
     private static final Sample[] SAMPLES = {
             new Sample("AutoTotem", "V", true),
+            new Sample("Scaffold", "B", false),
             new Sample("KillAura", "R", true),
-            new Sample("Flight", "G", false),
-            new Sample("Scaffold", "B", false)
+            new Sample("Flight", "G", false)
     };
 
     private final ModeSetting shown = add(new ModeSetting("Показывать", "Все с клавишей", "Все с клавишей", "Только включённые"));
     private final ModeSetting layout = add(new ModeSetting("Вид списка", STYLE_PILLS, STYLE_PILLS, STYLE_CARD));
-    private final BoolSetting sortOn = add(new BoolSetting("Включённые сверху", true));
+    private final BoolSetting sortOn = add(new BoolSetting("Включённые сверху", false));
     private final BoolSetting showState = add(new BoolSetting("Статус ON/OFF", false));
     private final NumberSetting maxRows = add(new NumberSetting("Макс. строк", 8, 3, 16, 1));
 
     private final Map<Object, Row> rows = new IdentityHashMap<>();
     private final List<Row> visible = new ArrayList<>();
-    private final Anim boxW = new Anim(86f, 14f);
-    private final Anim boxH = new Anim(ROW_H, 14f);
+    private final Anim boxW = new Anim(MIN_HEAD_W, 14f);
+    private final Anim boxH = new Anim(HEAD_H + HEAD_GAP + ROW_H, 14f);
     private int activeCount;
     private int totalCount;
 
     public KeyBindsElement() {
         super("keybinds", "KeyBinds", Icons.KEY, 1f, 0.36f);
-        headerSetting(false).visibleWhen(() -> layout.is(STYLE_CARD));
+        headerSetting(true);
     }
 
     @Override
@@ -77,7 +78,7 @@ public final class KeyBindsElement extends HudElement {
     }
 
     private float headOffset() {
-        return (!pills() && header.enabled()) ? HEAD_H : 0f;
+        return headerOn() ? HEAD_H + (pills() ? HEAD_GAP : 0f) : 0f;
     }
 
     private float rowWidth(Row row) {
@@ -176,20 +177,21 @@ public final class KeyBindsElement extends HudElement {
                 visible.add(row);
             }
         }
+        // Strictly longest-to-shortest cascade by default (forming a clean visual staircase under the wide header)
         if (sortOn.enabled()) {
             visible.sort((a, b) -> {
                 int c = Boolean.compare(b.on, a.on);
                 return c != 0 ? c : Float.compare(rowWidth(b), rowWidth(a));
             });
         } else {
-            visible.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+            visible.sort((a, b) -> Float.compare(rowWidth(b), rowWidth(a)));
         }
         while (visible.size() > cap) {
             visible.remove(visible.size() - 1);
         }
 
         float gap = pills() ? PILL_GAP : 0f;
-        float targetW = 54f;
+        float maxRowW = 0f;
         float offset = 0f;
         for (Row row : visible) {
             float p = Easing.outCubic(row.presence.get());
@@ -200,8 +202,10 @@ public final class KeyBindsElement extends HudElement {
             }
             row.offset.update(dt);
             offset += (ROW_H + gap) * p;
-            targetW = Math.max(targetW, rowWidth(row));
+            maxRowW = Math.max(maxRowW, rowWidth(row));
         }
+        // Header is always comfortably wider than the longest row underneath
+        float targetW = headerOn() ? Math.max(MIN_HEAD_W, maxRowW + 18f) : Math.max(54f, maxRowW);
         width = boxW.update(dt, targetW);
         float bodyH = pills() ? Math.max(ROW_H, offset - gap) : Math.max(ROW_H, offset + 4f);
         height = boxH.update(dt, headOffset() + bodyH);
@@ -210,7 +214,13 @@ public final class KeyBindsElement extends HudElement {
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         boolean right = alignRight();
+        String meta = activeCount + "/" + totalCount;
         if (pills()) {
+            float bodyY = y;
+            if (headerOn()) {
+                HudChrome.canopyHeader(c, x, y, width, HEAD_H, Icons.KEY, "Keybinds", meta, right);
+                bodyY = y + HEAD_H + HEAD_GAP;
+            }
             for (Row row : visible) {
                 float p = Easing.outCubic(row.presence.get());
                 if (p < 0.02f) {
@@ -218,13 +228,12 @@ public final class KeyBindsElement extends HudElement {
                 }
                 float rw = rowWidth(row);
                 float rx = (right ? x + width - rw : x) + (1f - p) * (right ? 10f : -10f);
-                float ry = y + row.offset.get();
+                float ry = bodyY + row.offset.get();
                 float on = row.lit.get();
                 c.pushAlpha(p * (0.76f + 0.24f * on));
-                Shape pill = Shape.rect(rx, ry, rw, ROW_H, Math.min(6.0f, ROW_H * 0.36f));
+                Shape pill = Shape.rect(rx, ry, rw, ROW_H, Math.min(5.8f, ROW_H * 0.35f));
                 HudChrome.plate(c, pill, true);
                 if (on > 0.08f && Theme.DARK) {
-                    // Subtle extra crisp top edge for enabled binds — no neon glow or dots
                     c.stroke(pill, 0.65f, Colors.alpha(0xFFFFFFFF, 0.14f * on));
                 }
                 drawTightRow(c, row, rx, ry, rw, right, on);
@@ -235,10 +244,10 @@ public final class KeyBindsElement extends HudElement {
 
         HudChrome.frame(c, x, y, width, height, 0, right);
         float bodyY = y + 2f;
-        if (header.enabled()) {
-            HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.KEY, "Keybinds",
-                    activeCount + "/" + totalCount, right);
-            bodyY = y + HEAD_H;
+        if (headerOn()) {
+            HudChrome.titleRow(c, x, y, width, HEAD_H, Icons.KEY, "Keybinds", meta, right);
+            HudChrome.softLine(c, x + 8f, y + HEAD_H, width - 16f, 0.65f);
+            bodyY = y + HEAD_H + 1f;
         }
         for (Row row : visible) {
             float p = Easing.outCubic(row.presence.get());
@@ -256,20 +265,16 @@ public final class KeyBindsElement extends HudElement {
         int nameCol = Colors.lerp(Colors.alpha(Theme.TEXT_DIM, 0.88f), Theme.TEXT, on);
         float kw = HudChrome.keycapWidth(row.key);
         if (right) {
-            // [Module]  [KEY] hugging right screen edge snugly
             float kx = x + w - PAD_X - kw;
             HudChrome.keycap(c, row.key, kx, cy, on);
-            float txRight = kx - KEY_GAP;
-            c.textRight(on > 0.4f ? Fonts.TEXT_BOLD : Fonts.TEXT, row.name, txRight, cy + 0.08f, NAME_SIZE, nameCol);
+            c.textRight(on > 0.4f ? Fonts.TEXT_BOLD : Fonts.TEXT, row.name, kx - KEY_GAP, cy + 0.08f, NAME_SIZE, nameCol);
             if (showState.enabled()) {
                 String tag = row.on ? "ON" : "OFF";
-                float tw = HudChrome.chipWidth(tag);
                 HudChrome.chip(c, tag, x + PAD_X, cy,
                         row.on ? Colors.alpha(Theme.accent, 0.22f) : (Theme.DARK ? 0x16FFFFFF : 0x12000000),
                         row.on ? Theme.accent : Theme.TEXT_DIM);
             }
         } else {
-            // [KEY]  [Module] hugging left edge snugly
             float kx = x + PAD_X;
             HudChrome.keycap(c, row.key, kx, cy, on);
             float tx = kx + kw + KEY_GAP;
