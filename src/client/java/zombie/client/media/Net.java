@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class Net {
     public static final String USER_AGENT = "Zombie/2 (Minecraft client mod; https://github.com/granat0v/aquamarine2)";
     private static final AtomicInteger THREADS = new AtomicInteger();
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(6, r -> {
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(16, r -> {
         Thread t = new Thread(r, "Zombie net " + THREADS.incrementAndGet());
         t.setDaemon(true);
         return t;

@@ -57,6 +57,8 @@ public final class MediaPlayerElement extends HudElement {
 
     private final ModeSetting mode = add(new ModeSetting("Режим", MODE_CARD, MODE_CARD, MODE_ISLAND, MODE_UNDER_ISLAND));
     private final BoolSetting lyricsOn = add(new BoolSetting("Текст песни", true));
+    private final BoolSetting plainLyrics = add(new BoolSetting("Текст без тайминга", true))
+            .visibleWhen(lyricsOn::enabled);
     private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 1, 1, 3, 1))
             .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
     private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 7.2, 6.5, 11, 0.5))
@@ -143,6 +145,7 @@ public final class MediaPlayerElement extends HudElement {
 
     public MediaPlayerElement() {
         super("media", "Media", Icons.MUSIC, 0f, 0.3f);
+        plainLyrics.describe("Показывать полный текст (в том числе с Genius), если синхронный не найден");
     }
 
     // ------------------------------------------------------------------ island bridge
@@ -196,7 +199,47 @@ public final class MediaPlayerElement extends HudElement {
     }
 
     public boolean byWord() {
-        return highlight.is(BY_WORD);
+        return highlight.is(BY_WORD) && (lyrics == null || lyrics.synced());
+    }
+
+    /** Active line index for both synced lyrics (timestamped) and plain lyrics (proportional to playback progress). */
+    private int activeLine(Lyrics l) {
+        if (l == null || l.empty()) {
+            return -1;
+        }
+        if (l.synced()) {
+            return l.lineAt(lyricTime());
+        }
+        long dur = shown.durationMs();
+        if (dur <= 0L) {
+            for (int i = 0; i < l.lines().size(); i++) {
+                if (!l.lines().get(i).gap()) {
+                    return i;
+                }
+            }
+            return 0;
+        }
+        int count = 0;
+        for (Lyrics.Line line : l.lines()) {
+            if (!line.gap()) {
+                count++;
+            }
+        }
+        if (count == 0) {
+            return -1;
+        }
+        double frac = Math.max(0.0, Math.min(0.9999, position / (double) dur));
+        int pick = (int) (frac * count);
+        int seen = 0;
+        for (int i = 0; i < l.lines().size(); i++) {
+            if (!l.lines().get(i).gap()) {
+                if (seen == pick) {
+                    return i;
+                }
+                seen++;
+            }
+        }
+        return l.lines().size() - 1;
     }
 
     public boolean coverShown() {
@@ -231,7 +274,7 @@ public final class MediaPlayerElement extends HudElement {
         if (visible() && HudManager.isActive()) {
             MediaSession.want();
         }
-        LyricsService.configure(lyricsOn.enabled() && visible(), false);
+        LyricsService.configure(lyricsOn.enabled() && (visible() || (inIslandMode() && HudManager.ISLAND.visible())), plainLyrics.enabled());
         MediaState now = MediaSession.state();
         sample = false;
         live = now.present();
@@ -273,7 +316,7 @@ public final class MediaPlayerElement extends HudElement {
         } else if (lyricsOn.enabled() && shown.present()) {
             LyricsService.Result r = LyricsService.current(shown);
             Lyrics next = r.status() == LyricsService.Status.FOUND ? r.lyrics() : null;
-            lyrics = next != null && next.synced() ? next : null;
+            lyrics = next != null && (next.synced() || plainLyrics.enabled()) ? next : null;
         } else {
             lyrics = null;
         }
@@ -352,7 +395,7 @@ public final class MediaPlayerElement extends HudElement {
         float rowH = s * 1.3f;
         float gap = s * 0.42f;
         int n = lyricLines.get().intValue();
-        int cur = lyrics.lineAt(lyricTime());
+        int cur = activeLine(lyrics);
         int first = Math.max(0, cur);
         float h = 0f;
         int counted = 0;
@@ -382,7 +425,7 @@ public final class MediaPlayerElement extends HudElement {
     }
 
     private boolean introGap() {
-        return lyrics != null && !lyrics.empty() && lyrics.lines().get(0).start() > 2500L && lyricTime() < lyrics.lines().get(0).start();
+        return lyrics != null && lyrics.synced() && !lyrics.empty() && lyrics.lines().get(0).start() > 2500L && lyricTime() < lyrics.lines().get(0).start();
     }
 
     private void layoutLyrics(float maxW, float s) {
@@ -424,7 +467,7 @@ public final class MediaPlayerElement extends HudElement {
             openness = new float[lines.size()];
             lineTop = new float[lines.size()];
             currentLine = -1;
-            int now = lyrics.lineAt(lyricTime());
+            int now = activeLine(lyrics);
             if (now >= 0) {
                 emphasis[now] = 1f;
                 openness[now] = 1f;
@@ -441,7 +484,7 @@ public final class MediaPlayerElement extends HudElement {
             layoutLyrics(paneW > 0f ? paneW : W - PAD * 2f, lyricSizeNow());
         }
         // long silences are break lines of their own (see LrcParser.withBreaks), so the playing line is simply the last one started
-        int cur = lyrics.lineAt(lyricTime());
+        int cur = activeLine(lyrics);
         currentLine = cur;
         float k = 1f - (float) Math.exp(-dt * 10f);
         for (int i = 0; i < emphasis.length; i++) {
@@ -528,7 +571,7 @@ public final class MediaPlayerElement extends HudElement {
             return true;
         }
         int line = lyricAt(lx, ly);
-        if (line >= 0) {
+        if (line >= 0 && lyrics != null && lyrics.synced()) {
             MediaSession.seek(Math.max(0L, lyrics.lines().get(line).start() - offset.get().longValue()));
             return true;
         }

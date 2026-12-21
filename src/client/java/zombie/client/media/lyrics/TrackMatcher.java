@@ -29,12 +29,19 @@ public final class TrackMatcher {
     public static final long DURATION_TOLERANCE_MS = 3500L;
 
     private static final Pattern BRACKETS = Pattern.compile("[(\\[{【（「](.*?)[)\\]}】）」]");
-    private static final Pattern FEAT_TAIL = Pattern.compile("\\s+(feat\\.?|ft\\.|featuring|prod\\.?|при уч\\.?)\\s+.*$", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DASH_TAIL = Pattern.compile("\\s+[-–—|/]\\s+(.*)$");
+    private static final Pattern FEAT_TAIL = Pattern.compile("\\s+(feat\\.?|ft\\.|featuring|prod\\.?|p\\.|w/|dir\\.?|при уч\\.?)\\s+.*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DASH_TAIL = Pattern.compile("\\s+[-–—|/•·~]\\s+(.*)$");
     private static final Pattern NOISE = Pattern.compile(
-            "(feat|ft\\.|featuring|with |prod|official|video|audio|lyric|visuali[sz]er|\\bhd\\b|\\bhq\\b|\\b4k\\b|remaster|explicit|\\bclean\\b|radio edit|"
-                    + "\\bmono\\b|\\bstereo\\b|bonus|\\bmv\\b|m/v|клип|премьера|official|from |\\bost\\b|soundtrack|single|version|ver\\.|\\bedit\\b|\\d{4})",
+            "(feat|ft\\.|featuring|with |w/|prod\\b|dir\\b|official|video|audio|lyric|visuali[sz]er|\\bhd\\b|\\bhq\\b|\\b4k\\b|remaster|explicit|\\bclean\\b|radio edit|"
+                    + "\\bmono\\b|\\bstereo\\b|bonus|\\bmv\\b|m/v|клип|премьера|from |\\bost\\b|soundtrack|single|version|ver\\.|\\bedit\\b|\\d{4}|"
+                    + "reupload|перезалив|слив|leak(?:ed)?|unreleased|snippet|сниппет|демка|free\\s*dl|free\\s*download|out\\s*now|"
+                    + "bass\\s*boosted|boosted|full\\s*(?:version|song|audio)|no\\s*tag|extended|type\\s*beat|soundcloud|youtube)",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern REUPLOAD_ARTIST = Pattern.compile(
+            "(?iu)(reupload|archive|vault|leak|plug|plugg|sound(?:s)?|audio|music|lyrics?|edits?|nightcore|slowed|sped\\s*up|speed\\s*up|"
+                    + "vibe(?:s)?|radio|channel|tv\\b|beats?|prod\\b|clips?|fan\\b|repost|mirror|upload|records|dump|stash|rare|"
+                    + "слив|архив|перезалив|музыка|песни|текст|треки|фан|канал|саунд|лейбл|залив)");
+    private static final Pattern MENTION = Pattern.compile("(^|\\s)@\\S+");
     private static final String[] MARKERS = {"live", "acoustic", "remix", "sped up", "speed up", "slowed", "reverb",
             "instrumental", "karaoke", "cover", "demo", "nightcore", "unplugged", "reprise", "orchestral", "piano",
             "8d", "mashup", "bootleg", "vip", "a cappella", "acapella", "концерт", "акустик", "ремикс",
@@ -219,10 +226,15 @@ public final class TrackMatcher {
                 }
             }
         }
-        // "The Beatles" / "Beatles"
+        // "The Beatles" / "Beatles" and spaced vs joined aliases ("Big Baby Tape" / "BigBabyTape")
         for (String x : la) {
+            String sx = translit(x).replace(" ", "");
             for (String y : lb) {
                 if (x.replaceFirst("^the ", "").equals(y.replaceFirst("^the ", ""))) {
+                    return true;
+                }
+                String sy = translit(y).replace(" ", "");
+                if (sx.length() >= 5 && sx.equals(sy)) {
                     return true;
                 }
             }
@@ -287,7 +299,7 @@ public final class TrackMatcher {
         return artistMatches(q.artist(), artist);
     }
 
-    private static final Pattern DASH_SPLIT = Pattern.compile("^(.+?)\\s+[-–—|]\\s+(.+)$");
+    private static final Pattern DASH_SPLIT = Pattern.compile("^(.+?)\\s+(?:[-–—|•·~]|//|:)\\s+(.+)$");
     private static final Pattern QUOTED = Pattern.compile("^(.+?)\\s*[«\"“„](.+?)[»\"”“]\\s*(.*)$");
     private static final Pattern NOISE_BRACKET = Pattern.compile("\\s*[(\\[{【（「]([^)\\]}】）」]*)[)\\]}】）」]");
     private static final Pattern PRIMARY_SPLIT = Pattern.compile(
@@ -300,7 +312,8 @@ public final class TrackMatcher {
             return "";
         }
         title = SYMBOLS.matcher(title).replaceAll(" ");
-        title = HASHTAGS.matcher(title).replaceAll(" ").replaceAll("\\s+", " ").trim();
+        title = HASHTAGS.matcher(title).replaceAll(" ");
+        title = MENTION.matcher(title).replaceAll(" ").replaceAll("\\s+", " ").trim();
         Matcher m = NOISE_BRACKET.matcher(title);
         StringBuilder b = new StringBuilder();
         while (m.find()) {
@@ -418,6 +431,15 @@ public final class TrackMatcher {
         return artist != null && EDIT_PHRASE.matcher(artist).find();
     }
 
+    /** True when the reported artist looks like a SoundCloud/YouTube reuploader, archive, or lyrics channel. */
+    public static boolean isReuploadArtist(String artist) {
+        if (artist == null || artist.isBlank()) {
+            return true;
+        }
+        return editChannel(artist) || REUPLOAD_ARTIST.matcher(artist).find()
+                || artist.trim().startsWith("@") || artist.contains("http");
+    }
+
     /** The first named artist, without the " - Topic" and "VEVO" of YouTube channels. */
     public static String primaryArtist(String artist) {
         if (artist == null) {
@@ -459,6 +481,10 @@ public final class TrackMatcher {
         if (dash && !editChannel(dashArtist)) {
             put(out, cleanTitle(dashTitle), dashArtist, "", durationMs, Variant.NONE, durationMs, false);
         }
+        // SoundCloud/YouTube sometimes invert "Title - Artist": add the flipped split as a loose reading
+        if (dash && !dashTitle.isBlank() && !editChannel(primaryArtist(dashTitle))) {
+            put(out, cleanTitle(m.group(1).trim()), primaryArtist(dashTitle), "", durationMs, Variant.NONE, durationMs, true);
+        }
         Matcher q = QUOTED.matcher(t);
         boolean quoted = q.matches() && !q.group(1).isBlank();
         String quotedArtist = quoted ? primaryArtist(q.group(1).replaceAll("[-–—:]\\s*$", "").trim()) : "";
@@ -470,8 +496,8 @@ public final class TrackMatcher {
             put(out, cleanTitle(t), "", "", durationMs, Variant.NONE, durationMs, false);
         }
         List<TrackQuery> list = new ArrayList<>(out.values());
-        if (list.size() > 4) {
-            list = new ArrayList<>(list.subList(0, 4));
+        if (list.size() > 5) {
+            list = new ArrayList<>(list.subList(0, 5));
         }
         if (v.edited()) {
             // the original: its length is the playing one undone by a stated speed, else unknown
@@ -495,13 +521,13 @@ public final class TrackMatcher {
             }
             put(base, stripEdit(dash ? dashTitle : t), "", "", original, v, durationMs, true);
             for (TrackQuery bq : base.values()) {
-                if (list.size() >= 9) {
+                if (list.size() >= 10) {
                     break;
                 }
                 list.add(bq);
             }
-        } else if (!a.isEmpty() && durationMs > 0L) {
-            // the artist may be a channel or spelled unlike any catalog: the title alone, with a close length
+        } else if (!a.isEmpty()) {
+            // Reuploads / wrong uploader (even without duration): keep title-alone reading so Genius & Catalog can resolve the true artist.
             String key = fold(cleanTitle(t)) + "|";
             boolean have = false;
             for (TrackQuery x : list) {

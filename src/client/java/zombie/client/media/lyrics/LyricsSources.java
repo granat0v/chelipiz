@@ -45,6 +45,7 @@ final class LyricsSources {
     static final String KUGOU = "Kugou";
     static final String QQ = "QQ Music";
     static final String MEGALOBIZ = "Megalobiz";
+    static final String GENIUS = "Genius";
     static final String LYRICS_OVH = "lyrics.ovh";
     /** Sites that serve pages to browsers only. */
     static final String[] BROWSER = {"User-Agent",
@@ -269,8 +270,8 @@ final class LyricsSources {
         if (matching.isEmpty()) {
             return plainFallback;
         }
-        if (q.durationMs() <= 0L && !q.edited() && !unambiguous(matching.stream().map(LrclibEntry::durationMs).toList())) {
-            // no length to tell versions apart and the catalog has several: not sure, show nothing
+        if (q.durationMs() <= 0L && !q.edited() && !unambiguous(matching)) {
+            // no length to tell different songs apart: not sure, show nothing
             return null;
         }
         matching.sort(Comparator.comparingLong(e -> distance(q, e.durationMs)));
@@ -327,17 +328,27 @@ final class LyricsSources {
         return b.toString();
     }
 
-    private static boolean unambiguous(List<Long> durations) {
+    private static boolean unambiguous(List<LrclibEntry> entries) {
+        if (entries.isEmpty()) {
+            return true;
+        }
+        String firstArtist = entries.get(0).artist;
+        String firstCore = TrackMatcher.core(entries.get(0).title);
         long min = Long.MAX_VALUE;
         long max = Long.MIN_VALUE;
-        for (long d : durations) {
-            if (d <= 0L) {
+        boolean sameSong = true;
+        for (LrclibEntry e : entries) {
+            if (!TrackMatcher.artistMatches(firstArtist, e.artist) || !TrackMatcher.sameCore(firstCore, e.title)) {
+                sameSong = false;
+            }
+            if (e.durationMs <= 0L) {
                 continue;
             }
-            min = Math.min(min, d);
-            max = Math.max(max, d);
+            min = Math.min(min, e.durationMs);
+            max = Math.max(max, e.durationMs);
         }
-        return min == Long.MAX_VALUE || max - min <= 3000L;
+        // Allow multiple releases (e.g. single vs album) of the exact same artist + title, or entries within 3s.
+        return sameSong || min == Long.MAX_VALUE || max - min <= 3000L;
     }
 
     // ------------------------------------------------------------------ NetEase
@@ -449,6 +460,13 @@ final class LyricsSources {
         RichParsers.Parsed p = RichParsers.ttml(ttml, source);
         if (p == null || !q.lengthFits(p.durationMs(), 4_000L)) {
             return null;
+        }
+        // If TTML omits its total duration, apply a stricter sanity check so a short wrong song cannot sneak through
+        if (p.durationMs() <= 0L && q.durationMs() >= 45_000L && p.lyrics() != null && p.lyrics().synced()) {
+            long last = LrcParser.lastStart(p.lyrics());
+            if (p.lyrics().lines().size() < 6 || last < (long) (q.durationMs() * 0.50)) {
+                return null;
+            }
         }
         Found f = new Found(source, Found.TTML, ttml).withLength(p.durationMs());
         return plausible(f, q.durationMs()) ? f : null;
@@ -914,6 +932,27 @@ final class LyricsSources {
             }
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------ Genius
+
+    /**
+     * Genius: massive coverage for mainstream, underground, SoundCloud, Russian and reuploaded tracks.
+     * Returns plain text (no timestamps) when found, used whenever no synced source covers the song.
+     */
+    static Found genius(TrackQuery q, String rawTitle, String rawArtist) throws Exception {
+        List<GeniusApi.Song> songs = GeniusApi.findBest(q, rawTitle, rawArtist, true);
+        for (int i = 0; i < Math.min(2, songs.size()); i++) {
+            GeniusApi.Song s = songs.get(i);
+            if (s.instrumental()) {
+                return new Found(GENIUS, Found.INSTRUMENTAL, "");
+            }
+            String text = GeniusApi.fetchLyrics(s.url());
+            if (text != null && !text.isBlank()) {
+                return new Found(GENIUS, Found.PLAIN, text);
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------------ lyrics.ovh

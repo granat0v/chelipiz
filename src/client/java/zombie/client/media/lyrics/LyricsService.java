@@ -44,7 +44,7 @@ public final class LyricsService {
     private static final long DEADLINE_MS = 22000L;
     /** How long a word-timed answer waits for better-ranked sources that are still working. */
     private static final long WORD_GRACE_MS = 1200L;
-    private static final long MISS_TTL_MS = 30L * 60 * 1000; // retry misses after 30 minutes
+    private static final long MISS_TTL_MS = 15L * 60 * 1000; // retry misses after 15 minutes
 
     public enum Status { IDLE, LOADING, FOUND, NOT_FOUND, INSTRUMENTAL, FAILED }
 
@@ -168,21 +168,22 @@ public final class LyricsService {
 
     @FunctionalInterface
     private interface Fetch {
-        LyricsSources.Found get(TrackQuery q, BooleanSupplier cancelled) throws Exception;
+        LyricsSources.Found get(TrackQuery q, String rawTitle, String rawArtist, BooleanSupplier cancelled) throws Exception;
     }
 
     private static final List<Provider> PROVIDERS = List.of(
-            new Provider(LyricsSources.BETTER_LYRICS, 0, (q, c) -> LyricsSources.betterLyrics(q)),
-            new Provider(LyricsSources.LYRICS_PLUS, 1, LyricsSources::lyricsPlus),
-            new Provider(LyricsSources.MUSIXMATCH, 2, (q, c) -> LyricsSources.musixmatch(q)),
-            new Provider(LyricsSources.LRC_RED, 3, (q, c) -> LyricsSources.lrcRed(q)),
-            new Provider(LyricsSources.LRCLIB, 4, (q, c) -> LyricsSources.lrclib(q)),
-            new Provider(LyricsSources.NETEASE, 5, (q, c) -> LyricsSources.netease(q)),
-            new Provider(LyricsSources.KUGOU, 6, (q, c) -> LyricsSources.kugou(q)),
-            new Provider(LyricsSources.QQ, 7, (q, c) -> LyricsSources.qq(q)),
-            new Provider(LyricsSources.UNISON, 8, (q, c) -> LyricsSources.unison(q)),
-            new Provider(LyricsSources.MEGALOBIZ, 9, (q, c) -> LyricsSources.megalobiz(q)),
-            new Provider(LyricsSources.LYRICS_OVH, 10, (q, c) -> LyricsSources.lyricsOvh(q)));
+            new Provider(LyricsSources.BETTER_LYRICS, 0, (q, rt, ra, c) -> LyricsSources.betterLyrics(q)),
+            new Provider(LyricsSources.LYRICS_PLUS, 1, (q, rt, ra, c) -> LyricsSources.lyricsPlus(q, c)),
+            new Provider(LyricsSources.MUSIXMATCH, 2, (q, rt, ra, c) -> LyricsSources.musixmatch(q)),
+            new Provider(LyricsSources.LRC_RED, 3, (q, rt, ra, c) -> LyricsSources.lrcRed(q)),
+            new Provider(LyricsSources.LRCLIB, 4, (q, rt, ra, c) -> LyricsSources.lrclib(q)),
+            new Provider(LyricsSources.NETEASE, 5, (q, rt, ra, c) -> LyricsSources.netease(q)),
+            new Provider(LyricsSources.KUGOU, 6, (q, rt, ra, c) -> LyricsSources.kugou(q)),
+            new Provider(LyricsSources.QQ, 7, (q, rt, ra, c) -> LyricsSources.qq(q)),
+            new Provider(LyricsSources.UNISON, 8, (q, rt, ra, c) -> LyricsSources.unison(q)),
+            new Provider(LyricsSources.MEGALOBIZ, 9, (q, rt, ra, c) -> LyricsSources.megalobiz(q)),
+            new Provider(LyricsSources.GENIUS, 10, (q, rt, ra, c) -> LyricsSources.genius(q, rt, ra)),
+            new Provider(LyricsSources.LYRICS_OVH, 11, (q, rt, ra, c) -> LyricsSources.lyricsOvh(q)));
 
     private record Answer(Provider provider, LyricsSources.Found found, int quality, boolean failed) {
     }
@@ -207,13 +208,13 @@ public final class LyricsService {
         if (found == null) {
             long deadline = started + DEADLINE_MS;
             BooleanSupplier cancelled = () -> stale(generation) || System.currentTimeMillis() > deadline;
-            // how the catalogs name the song (and the original's length, for edited uploads)
+            // how the catalogs & Genius name the song (including SoundCloud/reupload artist resolution)
             CompletableFuture<List<TrackQuery>> canonical = CompletableFuture.supplyAsync(
-                    () -> Catalog.resolve(readings, cancelled), FETCH);
+                    () -> Catalog.resolve(readings, s.title(), s.artist(), cancelled), FETCH);
             ExecutorCompletionService<Answer> done = new ExecutorCompletionService<>(FETCH);
             List<Future<Answer>> futures = new ArrayList<>();
             for (Provider p : PROVIDERS) {
-                futures.add(done.submit(() -> ask(p, readings, canonical, s.durationMs(), cancelled)));
+                futures.add(done.submit(() -> ask(p, readings, canonical, s.title(), s.artist(), s.durationMs(), cancelled)));
             }
             boolean[] finished = new boolean[PROVIDERS.size()];
             Answer best = null;
@@ -321,17 +322,25 @@ public final class LyricsService {
      * last resorts. The original's lyrics found for an edited upload are re-timed to it.
      */
     private static Answer ask(Provider p, List<TrackQuery> readings, CompletableFuture<List<TrackQuery>> canonical,
-                              long durationMs, BooleanSupplier cancelled) {
+                              String rawTitle, String rawArtist, long durationMs, BooleanSupplier cancelled) {
         boolean[] failed = {false};
         LyricsSources.Found[] plainOnly = {null};
         java.util.Set<String> tried = new java.util.HashSet<>();
         List<TrackQuery> loose = new ArrayList<>();
+        boolean isGenius = p.name.equals(LyricsSources.GENIUS);
+        boolean suspicious = TrackMatcher.isReuploadArtist(rawArtist);
+        // On reuploads / SoundCloud uploader channels, let synced providers wait for Genius+Deezer+iTunes canonical names first
+        // instead of wasting requests on the wrong uploader name (Genius itself searches immediately!).
         for (TrackQuery q : readings) {
             if (q.loose()) {
                 loose.add(q);
                 continue;
             }
-            Answer a = tryReading(p, q, durationMs, cancelled, tried, failed, plainOnly);
+            if (suspicious && !isGenius && TrackMatcher.artistMatches(q.artist(), rawArtist)) {
+                loose.add(q);
+                continue;
+            }
+            Answer a = tryReading(p, q, rawTitle, rawArtist, durationMs, cancelled, tried, failed, plainOnly);
             if (a != null) {
                 return a;
             }
@@ -351,13 +360,13 @@ public final class LyricsService {
             }
         }
         for (TrackQuery q : extra) {
-            Answer a = tryReading(p, q, durationMs, cancelled, tried, failed, plainOnly);
+            Answer a = tryReading(p, q, rawTitle, rawArtist, durationMs, cancelled, tried, failed, plainOnly);
             if (a != null) {
                 return a;
             }
         }
         for (TrackQuery q : loose) {
-            Answer a = tryReading(p, q, durationMs, cancelled, tried, failed, plainOnly);
+            Answer a = tryReading(p, q, rawTitle, rawArtist, durationMs, cancelled, tried, failed, plainOnly);
             if (a != null) {
                 return a;
             }
@@ -365,8 +374,9 @@ public final class LyricsService {
         return new Answer(p, plainOnly[0], plainOnly[0] == null ? 0 : 1, failed[0] && plainOnly[0] == null);
     }
 
-    private static Answer tryReading(Provider p, TrackQuery q, long durationMs, BooleanSupplier cancelled,
-                                     java.util.Set<String> tried, boolean[] failed, LyricsSources.Found[] plainOnly) {
+    private static Answer tryReading(Provider p, TrackQuery q, String rawTitle, String rawArtist, long durationMs,
+                                     BooleanSupplier cancelled, java.util.Set<String> tried, boolean[] failed,
+                                     LyricsSources.Found[] plainOnly) {
         if (cancelled.getAsBoolean() || Thread.currentThread().isInterrupted()) {
             return null;
         }
@@ -375,7 +385,7 @@ public final class LyricsService {
             return null;
         }
         try {
-            LyricsSources.Found f = p.fetch.get(q, cancelled);
+            LyricsSources.Found f = p.fetch.get(q, rawTitle, rawArtist, cancelled);
             if (f == null) {
                 return null;
             }
@@ -412,7 +422,7 @@ public final class LyricsService {
     private static Path cacheFile(TrackQuery q) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-1").digest(q.cacheKey().getBytes(StandardCharsets.UTF_8));
-            return FabricLoader.getInstance().getConfigDir().resolve("zombie").resolve("lyrics5")
+            return FabricLoader.getInstance().getConfigDir().resolve("zombie").resolve("lyrics6")
                     .resolve(HexFormat.of().formatHex(digest, 0, 10) + ".json");
         } catch (Exception e) {
             return null;
