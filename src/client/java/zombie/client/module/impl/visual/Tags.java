@@ -100,6 +100,7 @@ public final class Tags extends VisualModule {
     private final List<ItemStack> gearArmor = new ArrayList<>(4);
     private final List<ItemStack> gearOff = new ArrayList<>(1);
     private final List<List<ItemStack>> gearGroups = List.of(gearMain, gearArmor, gearOff);
+    private final List<float[]> occluders = new ArrayList<>();
     private net.minecraft.client.world.ClientWorld lastWorld;
     private long lastFrame;
 
