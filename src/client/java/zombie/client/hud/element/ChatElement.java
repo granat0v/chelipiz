@@ -412,12 +412,14 @@ public final class ChatElement extends HudElement {
             c.popAlpha();
         }
         if (frame.editing && items.isEmpty()) {
+            String msg = "Сообщения чата";
             float ph = lh + PAD * 2f + 2f;
             float py = bottom - ph;
-            Shape pill = Shape.rect(x, py, Math.min(width, 168f), ph, Math.min(ph * 0.5f, HudChrome.radius() + 2f));
+            float pw = Math.min(width, PAD + 15f + Fonts.TEXT.width(msg, size * 0.90f) + 12f);
+            Shape pill = Shape.rect(x, py, pw, ph, Math.min(ph * 0.5f, HudChrome.radius() + 2f));
             HudChrome.plate(c, pill, true);
-            c.icon(Icons.CHAT, x + PAD + 6f, py + ph * 0.5f, 7.6f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
-            c.text(Fonts.TEXT, "Сообщения чата", x + PAD + 15f, py + ph * 0.5f + 0.05f, size * 0.90f,
+            c.icon(Icons.CHAT, x + PAD + 5.5f, py + ph * 0.5f, 7.6f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
+            c.text(Fonts.TEXT, msg, x + PAD + 14.5f, py + ph * 0.5f + 0.05f, size * 0.90f,
                     Colors.alpha(Theme.TEXT_DIM, 0.88f));
             return;
         }

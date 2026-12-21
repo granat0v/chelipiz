@@ -44,10 +44,10 @@ public final class ModuleListElement extends HudElement {
     private static final String BR_SQUARE = "[ ]";
     private static final String BR_PIPE = "|";
 
-    private static final float SIZE = 8.1f;
+    private static final float SIZE = 8.2f;
     private static final float SUFFIX_SIZE = 7.0f;
-    private static final float PAD_L = 7.0f;
-    private static final float PAD_R = 8.5f;
+    private static final float PAD_L = 5.0f;
+    private static final float PAD_R = 8.0f;
     private static final float SUFFIX_GAP = 3.5f;
     private static final float WAVE_SPAN = 148f;
     private static final String[] SAMPLE = {"AutoTotem", "FullBright", "Crosshair", "Weather", "Sprint"};
@@ -57,7 +57,7 @@ public final class ModuleListElement extends HudElement {
     private final Anim boxW = new Anim(88f, 14f);
     private float phase;
 
-    private final ModeSetting style = add(new ModeSetting("Стиль", STYLE_HAZE, STYLE_HAZE, STYLE_TEXT, STYLE_CAPSULE));
+    private final ModeSetting style = add(new ModeSetting("Стиль", STYLE_TEXT, STYLE_TEXT, STYLE_HAZE, STYLE_CAPSULE));
     private final NumberSetting plateOpacity = add(new NumberSetting("Плотность дымки", 30, 6, 85, 2, "%"));
     private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
@@ -69,8 +69,8 @@ public final class ModuleListElement extends HudElement {
     private final BoolSetting bar = add(new BoolSetting("Акцентная грань", false));
     private final NumberSetting barWidth = add(new NumberSetting("Толщина грани", 1.3, 1.0, 3.0, 0.2, " px"));
     private final BoolSetting lower = add(new BoolSetting("Строчные буквы", false));
-    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 12.6, 10.0, 17.0, 0.2, " px"));
-    private final NumberSetting rowGap = add(new NumberSetting("Отступ строк", 0.5, 0.0, 4.0, 0.5, " px"));
+    private final NumberSetting rowHeight = add(new NumberSetting("Высота строки", 11.4, 9.5, 17.0, 0.2, " px"));
+    private final NumberSetting rowGap = add(new NumberSetting("Отступ строк", 1.0, 0.0, 4.0, 0.5, " px"));
     private final MultiSetting hidden = add(new MultiSetting("Скрыть категории", categories()));
 
     private static List<String> categories() {
@@ -260,9 +260,9 @@ public final class ModuleListElement extends HudElement {
                 c.gradientV(spine, waveCol, waveCol2);
             }
 
-            // Single silky micro-shadow (zero muddy WordArt double-outlining)
-            int sh = Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.50f : 0.30f) : 0.14f);
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.55f, cy + 0.6f, SIZE, sh);
+            // Single clean natural shadow — readable on bright sky with zero dirty outline or boxes
+            int sh = Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.56f : 0.30f) : 0.16f);
+            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.55f, cy + 0.65f, SIZE, sh);
             if (useGrad) {
                 c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cTextEnd, phase);
                 c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
@@ -272,9 +272,10 @@ public final class ModuleListElement extends HudElement {
             }
 
             if (!entry.suffix.isEmpty()) {
-                int sCol = Colors.alpha(Theme.TEXT, 0.72f);
-                c.text(Fonts.TEXT, entry.suffix, sx + 0.45f, cy + 0.6f, SUFFIX_SIZE,
-                        Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.38f : 0.24f) : 0.08f));
+                int sCol = Theme.DARK ? Colors.alpha(0xFFE6EEF6, showTextOnly ? 0.80f : 0.72f)
+                        : Colors.alpha(Theme.TEXT, 0.72f);
+                c.text(Fonts.TEXT, entry.suffix, sx + 0.5f, cy + 0.65f, SUFFIX_SIZE,
+                        Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.46f : 0.24f) : 0.10f));
                 c.text(Fonts.TEXT, entry.suffix, sx, cy + 0.15f, SUFFIX_SIZE, sCol);
             }
             c.popAlpha();

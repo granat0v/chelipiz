@@ -41,13 +41,13 @@ public final class NotificationsElement extends HudElement {
 
     public NotificationsElement() {
         super("notifications", "Уведомления", Icons.BELL, 1f, 0.84f);
-        sample.add(new Toast("KillAura", "Модуль включён", Icons.CHECK_CIRCLE, 0xFF4ADE80, 100f));
-        sample.add(new Toast("Config", "Профиль Stealth сохранён", Icons.CHECK, 0, 100f));
+        sample.add(new Toast("KillAura", "Модуль включён", Icons.CHECK_CIRCLE, 0xFF56C2A3, 100f));
+        sample.add(new Toast("Config", "Профиль сохранён", Icons.CHECK, 0, 100f));
     }
 
     public void push(String title, String body, int icon, Tone tone) {
         int col = switch (tone) {
-            case GOOD -> 0xFF4ADE80;
+            case GOOD -> 0xFF56C2A3;
             case BAD -> Theme.WARN;
             default -> Theme.accent;
         };
@@ -67,12 +67,12 @@ public final class NotificationsElement extends HudElement {
     }
 
     public void pushToggle(int icon, String title, boolean on) {
-        push(title, on ? "Включён" : "Выключен", icon, on ? 0xFF4ADE80 : Theme.TEXT_DIM);
+        push(title, on ? "Включён" : "Выключен", icon, on ? 0xFF56C2A3 : Theme.TEXT_DIM);
     }
 
     public void moduleToggle(String name, boolean enabled) {
         push(name, enabled ? "Включён" : "Выключен", enabled ? Icons.CHECK : Icons.CLOSE,
-                enabled ? 0xFF4ADE80 : Theme.TEXT_DIM);
+                enabled ? 0xFF56C2A3 : Theme.TEXT_DIM);
     }
 
     @Override
@@ -136,14 +136,14 @@ public final class NotificationsElement extends HudElement {
             int col = t.color != 0 ? t.color : Theme.accent;
 
             c.pushAlpha(p);
-            HudChrome.frame(c, rx, ry, cw, CARD_H, col, right);
+            HudChrome.frame(c, rx, ry, cw, CARD_H, 0, right);
 
             // Refined circular status medallion (iOS/macOS banner language)
             float badge = 18.5f;
             float bx = right ? rx + cw - PAD_X - badge : rx + PAD_X;
             Shape bs = Shape.circle(bx + badge * 0.5f, cy, badge * 0.5f);
-            c.fill(bs, Colors.alpha(col, Theme.DARK ? 0.18f : 0.12f));
-            c.stroke(bs, 0.55f, Colors.alpha(col, 0.32f));
+            c.fill(bs, Colors.alpha(col, Theme.DARK ? 0.16f : 0.12f));
+            c.stroke(bs, 0.55f, Colors.alpha(col, 0.28f));
             c.icon(t.icon, bx + badge * 0.5f, cy, 8.8f, col);
 
             if (right) {
@@ -158,7 +158,8 @@ public final class NotificationsElement extends HudElement {
 
             if (timeLine.enabled()) {
                 float rem = Easing.clamp01(1f - t.age / Math.max(0.05f, t.life));
-                HudChrome.bar(c, rx + PAD_X + 2f, ry + CARD_H - 3.3f, cw - PAD_X * 2f - 4f, 1.2f, rem, rem, col, right);
+                HudChrome.bar(c, rx + PAD_X + 2f, ry + CARD_H - 3.0f, cw - PAD_X * 2f - 4f, 1.0f, rem, rem,
+                        Colors.alpha(Theme.TEXT, 0.42f), right);
             }
             c.popAlpha();
         }

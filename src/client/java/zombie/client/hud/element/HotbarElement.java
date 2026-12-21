@@ -35,10 +35,10 @@ public final class HotbarElement extends HudElement {
     public static final String BARS_VANILLA = "Как в игре";
 
     private static final float SLOT = 24f;
-    private static final float PAD = 3f;
-    private static final float GAP = 3f;
-    private static final float ITEM = 17f;
-    private static final float OFF_GAP = 8.5f;
+    private static final float PAD = 4.0f;
+    private static final float GAP = 2.5f;
+    private static final float ITEM = 16.5f;
+    private static final float OFF_GAP = 6.5f;
 
     private final ModeSetting selection = add(new ModeSetting("Выделение", "Подсветка", "Подсветка", "Рамка", "Полоска"));
     private final NumberSetting speed = add(new NumberSetting("Скорость прокрутки", 6, 1, 10, 1));
@@ -150,7 +150,15 @@ public final class HotbarElement extends HudElement {
         boolean dock = dockStyle.is("Док macOS");
 
         if (dock) {
+            // Precision minimal dock: unified Liquid Glass tray with quiet recessed slot wells
             HudChrome.frame(c, x, y, width, height, 0, false);
+            float wellR = Math.max(4.5f, HudChrome.radius() - pd + 0.5f);
+            for (int i = 0; i < 9; i++) {
+                float sx = x + pd + i * step;
+                Shape well = Shape.rect(sx + 0.5f, y + pd + 0.5f, SLOT - 1f, SLOT - 1f, wellR);
+                c.fill(well, Theme.DARK ? 0x1E000000 : 0x0B000000);
+                c.stroke(well, 0.5f, Theme.DARK ? 0x0CFFFFFF : 0x12000000);
+            }
         } else {
             for (int i = 0; i < 9; i++) {
                 float sx = x + pd + i * step;
@@ -161,7 +169,7 @@ public final class HotbarElement extends HudElement {
             }
         }
 
-        // Smooth animated selection indicator riding across slots
+        // Smooth animated selection lens riding across slots
         float p = pos.get();
         float q = ((p % 9f) + 9f) % 9f;
         c.pushClip(x - 4f, y - 8f, width + 8f, height + 16f);
@@ -171,17 +179,22 @@ public final class HotbarElement extends HudElement {
         }
         c.popClip();
 
-        // Off-hand companion in a matching quiet Stealth Matte pill
+        // Off-hand companion matching exact dock height & concentric recessed slot well
         float o = Easing.outCubic(off.get());
         if (o > 0.01f) {
-            float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
-            float slide = (1f - o) * (SLOT * 0.5f) * (offLeft ? 1f : -1f);
-            float sz = SLOT + (dock ? pd * 2f - 2f : 0f);
-            float oy = dock ? y + 1f : y + pd;
+            float boxSz = height;
+            float ox = offLeft ? x - OFF_GAP - boxSz : x + width + OFF_GAP;
+            float slide = (1f - o) * (SLOT * 0.45f) * (offLeft ? 1f : -1f);
+            float mx = ox + slide;
             c.pushAlpha(o);
-            Shape medal = Shape.rect(ox + slide - (dock ? pd - 1f : 0f), oy, sz, sz,
-                    Math.max(5f, HudChrome.radius()));
-            HudChrome.plate(c, medal, true);
+            Shape outer = HudChrome.cardShape(mx, y, boxSz, boxSz);
+            HudChrome.plate(c, outer, true);
+            if (dock) {
+                float wellR = Math.max(4.5f, HudChrome.radius() - pd + 0.5f);
+                Shape well = Shape.rect(mx + pd + 0.5f, y + pd + 0.5f, SLOT - 1f, SLOT - 1f, wellR);
+                c.fill(well, Theme.DARK ? 0x1E000000 : 0x0B000000);
+                c.stroke(well, 0.5f, Theme.DARK ? 0x0CFFFFFF : 0x12000000);
+            }
             c.popAlpha();
         }
 
@@ -213,8 +226,8 @@ public final class HotbarElement extends HudElement {
         for (int i = 0; i < 9; i++) {
             float sx = slotX(x, i);
             if (numbers.enabled()) {
-                int color = i == selected ? Colors.alpha(Theme.TEXT, 0.92f) : Colors.alpha(Theme.TEXT, 0.28f);
-                c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.8f, y + pd + 4.6f, 5.2f, color);
+                int color = i == selected ? Colors.alpha(Theme.TEXT, 0.94f) : Colors.alpha(Theme.TEXT, 0.40f);
+                c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 3.2f, y + pd + 4.8f, 5.4f, color);
             }
             ItemStack stack = player.getInventory().getStack(i);
             if (!stack.isEmpty()) {
@@ -223,8 +236,8 @@ public final class HotbarElement extends HudElement {
         }
         float o = Easing.outCubic(off.get());
         if (o > 0.6f && !offStack.isEmpty()) {
-            float ox = offLeft ? x - OFF_GAP - SLOT : x + width + OFF_GAP;
-            float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
+            float ox = offLeft ? x - OFF_GAP - height + pd : x + width + OFF_GAP + pd;
+            float slide = (1f - o) * (SLOT * 0.45f) * (offLeft ? 1f : -1f);
             overlay(c, player, offStack, ox + slide, y + pd, tick);
         }
     }
@@ -256,22 +269,25 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
-        Shape box = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, Math.max(4f, HudChrome.cellRadius()));
+        float wellR = Math.max(4.5f, HudChrome.radius() - pad() + 0.5f);
+        Shape box = Shape.rect(sx + 0.5f, sy + 0.5f, SLOT - 1f, SLOT - 1f, wellR);
         switch (selection.get()) {
             case "Рамка" -> {
-                c.fill(box, Theme.DARK ? 0x12FFFFFF : 0x0C000000);
-                c.stroke(box, 0.75f, Theme.DARK ? 0x48FFFFFF : Colors.alpha(Theme.accent, 0.55f));
+                c.fill(box, Theme.DARK ? 0x16FFFFFF : 0x0C000000);
+                c.stroke(box, 0.85f, Theme.DARK ? 0x58FFFFFF : Colors.alpha(Theme.accent, 0.60f));
             }
             case "Полоска" -> {
-                c.fill(box, Theme.DARK ? 0x12FFFFFF : 0x0C000000);
-                c.rect(sx + 6f, sy + SLOT - 1.8f, SLOT - 12f, 1.5f, 0.75f,
-                        Theme.DARK ? 0xD8FFFFFF : Theme.accent);
+                c.fill(box, Theme.DARK ? 0x14FFFFFF : 0x0C000000);
+                c.rect(sx + 6.5f, sy + SLOT - 1.9f, SLOT - 13f, 1.6f, 0.8f,
+                        Theme.DARK ? 0xE6FFFFFF : Theme.accent);
             }
             default -> {
-                c.fill(box, Theme.DARK ? 0x16FFFFFF : 0x10000000);
-                c.stroke(box, 0.6f, Theme.DARK ? 0x26FFFFFF : 0x1A000000);
-                c.rect(sx + 7f, sy + SLOT - 1.8f, SLOT - 14f, 1.4f, 0.7f,
-                        Theme.DARK ? 0xC8FFFFFF : Theme.accent);
+                // Raised minimal glass lens with top specular catchlight & macOS dock indicator dash
+                c.fill(box, Theme.DARK ? 0x20FFFFFF : 0x16000000);
+                c.gradientV(box, Theme.DARK ? 0x18FFFFFF : 0x26FFFFFF, 0x00000000);
+                c.stroke(box, 0.75f, Theme.DARK ? 0x42FFFFFF : 0x24000000);
+                c.rect(sx + 7.5f, sy + SLOT - 2.2f, SLOT - 15f, 1.6f, 0.8f,
+                        Theme.DARK ? 0xE2FFFFFF : Theme.accent);
             }
         }
     }
@@ -311,8 +327,8 @@ public final class HotbarElement extends HudElement {
         }
         float o = Easing.outCubic(off.get());
         if (o > 0.6f && !offStack.isEmpty()) {
-            float ox = offLeft ? -OFF_GAP - SLOT : width + OFF_GAP;
-            float slide = (1f - o) * (SLOT * 0.6f) * (offLeft ? 1f : -1f);
+            float ox = offLeft ? -OFF_GAP - height + pad() : width + OFF_GAP + pad();
+            float slide = (1f - o) * (SLOT * 0.45f) * (offLeft ? 1f : -1f);
             item(context, frame, player, offStack, ox + slide + SLOT * 0.5f, y, 1f, tick, 10, vanilla);
         }
     }
