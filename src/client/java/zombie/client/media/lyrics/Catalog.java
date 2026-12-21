@@ -71,6 +71,13 @@ final class Catalog {
         }
 
         Map<String, TrackQuery> out = new LinkedHashMap<>();
+        // Stage 0: verified built-in catalog entries (exact title/artist/album/duration for underground & recent releases)
+        for (TrackQuery seed : seeds) {
+            for (TrackQuery bi : BuiltInCatalog.canonicalQueries(seed, rawTitle, rawArtist)) {
+                String key = TrackMatcher.fold(bi.title()) + '|' + TrackMatcher.fold(bi.artist()) + '|' + Math.round(bi.durationMs() / 2000.0);
+                out.putIfAbsent(key, bi);
+            }
+        }
         boolean suspiciousArtist = TrackMatcher.isReuploadArtist(rawArtist);
 
         // Stage 1: strict Deezer + iTunes lookup with both title and artist

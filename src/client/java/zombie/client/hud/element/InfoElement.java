@@ -192,21 +192,44 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         }
     }
 
-    private float drawBrand(Canvas c, float x, float cy) {
-        c.icon(Icons.LOGO, x + 5.2f, cy, 10.5f, Theme.accent);
+    private float drawBrand(Canvas c, float x, float cy, boolean right) {
         float adv = 10.5f;
-        if (wordmark.enabled()) {
-            adv += 4.5f;
-            c.text(Fonts.BRAND, "Zombie", x + adv, cy + 0.35f, 8.2f, Theme.TEXT);
-            adv += Fonts.BRAND.width("Zombie", 8.2f);
+        if (right) {
+            float tx = x;
+            if (wordmark.enabled()) {
+                float ww = Fonts.BRAND.width("Zombie", 8.2f);
+                c.text(Fonts.BRAND, "Zombie", tx, cy + 0.35f, 8.2f, Theme.TEXT);
+                tx += ww + 4.5f;
+                adv += 4.5f + ww;
+            }
+            c.icon(Icons.LOGO, tx + 5.2f, cy, 10.5f, Theme.accent);
+        } else {
+            c.icon(Icons.LOGO, x + 5.2f, cy, 10.5f, Theme.accent);
+            if (wordmark.enabled()) {
+                adv += 4.5f;
+                c.text(Fonts.BRAND, "Zombie", x + adv, cy + 0.35f, 8.2f, Theme.TEXT);
+                adv += Fonts.BRAND.width("Zombie", 8.2f);
+            }
         }
         return adv;
     }
 
-    /** -1 left, 0 center, 1 right — aligns chips, main bar and second tier to whichever screen edge Info sits on. */
+    /** Draws one telemetry item; mirrors the icon to the outer right side when Info sits on the right edge. */
+    private void drawItem(Canvas c, Readouts.Item item, float x, float midY, float dt, boolean right) {
+        if (right) {
+            float vw = readouts.valuesWidth(item);
+            readouts.drawValues(c, item, x, midY, dt);
+            readouts.drawIcon(c, item, x + vw + Readouts.ICON_GAP + Readouts.ICON * 0.5f, midY);
+        } else {
+            readouts.drawIcon(c, item, x + Readouts.ICON * 0.5f, midY);
+            readouts.drawValues(c, item, x + Readouts.ICON + Readouts.ICON_GAP, midY, dt);
+        }
+    }
+
+    /** -1 left, 0 center, 1 right — mirrors layout, order and icons like Notifications. */
     private int side(HudFrame frame, float x) {
         float cx = x + width * 0.5f;
-        return cx < frame.screenW * 0.35f ? -1 : cx > frame.screenW * 0.65f ? 1 : 0;
+        return cx < frame.screenW * 0.4f ? -1 : cx > frame.screenW * 0.6f ? 1 : 0;
     }
 
     private float alignX(float x, float itemW, int side) {
@@ -215,6 +238,58 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             case 0 -> x + (width - itemW) * 0.5f;
             default -> x;
         };
+    }
+
+    private void drawBar(Canvas c, HudFrame frame, List<Readouts.Item> list, boolean includeBrand,
+                         float bx, float by, float bh, boolean atTopRow, float reach, int align, float dt) {
+        boolean right = align == 1;
+        float bw = barWidth(list, includeBrand);
+        boolean flushLeft = atTopRow && bx <= 1.5f;
+        boolean flushRight = atTopRow && bx + bw >= frame.screenW - 1.5f;
+        if (flushLeft || flushRight) {
+            HudChrome.cornerWave(c, bx, by, bw, bh, reach, flushLeft);
+        } else if (atTopRow) {
+            HudChrome.wave(c, bx, by, bw, bh, reach, 0, right);
+        } else {
+            HudChrome.frame(c, bx, by, bw, bh, 0, right);
+        }
+        float qx = bx + PAD_X;
+        float midY = by + bh * 0.5f;
+        float step = sepSpan();
+        boolean any = false;
+        if (right) {
+            for (int i = list.size() - 1; i >= 0; i--) {
+                Readouts.Item item = list.get(i);
+                if (any) {
+                    drawSep(c, qx + step * 0.5f, midY);
+                    qx += step;
+                }
+                drawItem(c, item, qx, midY, dt, true);
+                qx += readouts.itemWidth(item);
+                any = true;
+            }
+            if (includeBrand) {
+                if (any) {
+                    drawSep(c, qx + step * 0.5f, midY);
+                    qx += step;
+                }
+                drawBrand(c, qx, midY, true);
+            }
+        } else {
+            if (includeBrand) {
+                qx += drawBrand(c, qx, midY, false);
+                any = true;
+            }
+            for (Readouts.Item item : list) {
+                if (any) {
+                    drawSep(c, qx + step * 0.5f, midY);
+                    qx += step;
+                }
+                drawItem(c, item, qx, midY, dt, false);
+                qx += readouts.itemWidth(item);
+                any = true;
+            }
+        }
     }
 
     @Override
@@ -229,92 +304,62 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         float subY = flipped ? y : y + BAR_H + GAP_Y;
         boolean mainAtTop = atTop && !flipped;
         int align = side(frame, x);
+        boolean right = align == 1;
 
         if (chips) {
             float totalW = chipsWidth(topItems, brand.enabled());
             float px = alignX(x, totalW, align);
-            if (brand.enabled()) {
-                float bw = CHIP_PAD * 2f + brandWidth();
-                if (mainAtTop) {
-                    HudChrome.wave(c, px, mainY, bw, BAR_H, reach, 0, false);
-                } else {
-                    HudChrome.frame(c, px, mainY, bw, BAR_H, 0, false);
+            if (right) {
+                for (int i = topItems.size() - 1; i >= 0; i--) {
+                    Readouts.Item item = topItems.get(i);
+                    float cw = CHIP_PAD * 2f + readouts.itemWidth(item);
+                    if (mainAtTop) {
+                        HudChrome.wave(c, px, mainY, cw, BAR_H, reach, 0, true);
+                    } else {
+                        HudChrome.frame(c, px, mainY, cw, BAR_H, 0, true);
+                    }
+                    drawItem(c, item, px + CHIP_PAD, mainY + BAR_H * 0.5f, dt, true);
+                    px += cw + GAP_X;
                 }
-                drawBrand(c, px + CHIP_PAD, mainY + BAR_H * 0.5f);
-                px += bw + GAP_X;
-            }
-            for (Readouts.Item item : topItems) {
-                float cw = CHIP_PAD * 2f + readouts.itemWidth(item);
-                if (mainAtTop) {
-                    HudChrome.wave(c, px, mainY, cw, BAR_H, reach, 0, false);
-                } else {
-                    HudChrome.frame(c, px, mainY, cw, BAR_H, 0, false);
+                if (brand.enabled()) {
+                    float bw = CHIP_PAD * 2f + brandWidth();
+                    if (mainAtTop) {
+                        HudChrome.wave(c, px, mainY, bw, BAR_H, reach, 0, true);
+                    } else {
+                        HudChrome.frame(c, px, mainY, bw, BAR_H, 0, true);
+                    }
+                    drawBrand(c, px + CHIP_PAD, mainY + BAR_H * 0.5f, true);
                 }
-                float midY = mainY + BAR_H * 0.5f;
-                readouts.drawIcon(c, item, px + CHIP_PAD + Readouts.ICON * 0.5f, midY);
-                readouts.drawValues(c, item, px + CHIP_PAD + Readouts.ICON + Readouts.ICON_GAP, midY, dt);
-                px += cw + GAP_X;
+            } else {
+                if (brand.enabled()) {
+                    float bw = CHIP_PAD * 2f + brandWidth();
+                    if (mainAtTop) {
+                        HudChrome.wave(c, px, mainY, bw, BAR_H, reach, 0, false);
+                    } else {
+                        HudChrome.frame(c, px, mainY, bw, BAR_H, 0, false);
+                    }
+                    drawBrand(c, px + CHIP_PAD, mainY + BAR_H * 0.5f, false);
+                    px += bw + GAP_X;
+                }
+                for (Readouts.Item item : topItems) {
+                    float cw = CHIP_PAD * 2f + readouts.itemWidth(item);
+                    if (mainAtTop) {
+                        HudChrome.wave(c, px, mainY, cw, BAR_H, reach, 0, false);
+                    } else {
+                        HudChrome.frame(c, px, mainY, cw, BAR_H, 0, false);
+                    }
+                    drawItem(c, item, px + CHIP_PAD, mainY + BAR_H * 0.5f, dt, false);
+                    px += cw + GAP_X;
+                }
             }
         } else {
             float bw = barWidth(topItems, brand.enabled());
-            float mx = alignX(x, bw, align);
-            boolean flushLeft = mainAtTop && mx <= 1.5f;
-            boolean flushRight = mainAtTop && mx + bw >= frame.screenW - 1.5f;
-            if (flushLeft || flushRight) {
-                HudChrome.cornerWave(c, mx, mainY, bw, BAR_H, reach, flushLeft);
-            } else if (mainAtTop) {
-                HudChrome.wave(c, mx, mainY, bw, BAR_H, reach, 0, false);
-            } else {
-                HudChrome.frame(c, mx, mainY, bw, BAR_H, 0, false);
-            }
-            float qx = mx + PAD_X;
-            float midY = mainY + BAR_H * 0.5f;
-            boolean any = false;
-            if (brand.enabled()) {
-                qx += drawBrand(c, qx, midY);
-                any = true;
-            }
-            float step = sepSpan();
-            for (Readouts.Item item : topItems) {
-                if (any) {
-                    drawSep(c, qx + step * 0.5f, midY);
-                    qx += step;
-                }
-                readouts.drawIcon(c, item, qx + Readouts.ICON * 0.5f, midY);
-                readouts.drawValues(c, item, qx + Readouts.ICON + Readouts.ICON_GAP, midY, dt);
-                qx += readouts.itemWidth(item);
-                any = true;
-            }
+            drawBar(c, frame, topItems, brand.enabled(), alignX(x, bw, align), mainY, BAR_H, mainAtTop, reach, align, dt);
         }
 
         if (twoTier) {
             float bw = barWidth(bottomItems, false);
-            float sx = alignX(x, bw, align);
-            if (flipped && atTop) {
-                boolean flushLeft = sx <= 1.5f;
-                boolean flushRight = sx + bw >= frame.screenW - 1.5f;
-                if (flushLeft || flushRight) {
-                    HudChrome.cornerWave(c, sx, subY, bw, SUB_H, reach, flushLeft);
-                } else {
-                    HudChrome.wave(c, sx, subY, bw, SUB_H, reach, 0, false);
-                }
-            } else {
-                Shape sub = HudChrome.cardShape(sx, subY, bw, SUB_H);
-                HudChrome.plate(c, sub, true);
-            }
-            float qx = sx + PAD_X;
-            float midY = subY + SUB_H * 0.5f;
-            float step = sepSpan();
-            for (int i = 0; i < bottomItems.size(); i++) {
-                Readouts.Item item = bottomItems.get(i);
-                if (i > 0) {
-                    drawSep(c, qx + step * 0.5f, midY);
-                    qx += step;
-                }
-                readouts.drawIcon(c, item, qx + Readouts.ICON * 0.5f, midY);
-                readouts.drawValues(c, item, qx + Readouts.ICON + Readouts.ICON_GAP, midY, dt);
-                qx += readouts.itemWidth(item);
-            }
+            drawBar(c, frame, bottomItems, false, alignX(x, bw, align), subY, SUB_H, flipped && atTop, reach, align, dt);
         }
     }
 }

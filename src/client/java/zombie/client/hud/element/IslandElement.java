@@ -11,6 +11,7 @@ import zombie.client.media.lyrics.Lyrics;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.setting.BoolSetting;
+import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
@@ -71,6 +72,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private static final float DIVIDER = 7f;
     private static final float FILLET = 8f;
     private static final float FILLET_ROOM = FILLET * 2f + 14f;
+    private static final float ROW2_GAP = 6.5f;
+    private static final String ROW2_WAVE = "Слияние волной";
+    private static final String ROW2_CARD = "Отдельная карточка";
     /** Media transport in the open chat: radii of the previous, play and next buttons. */
     private static final float[] MEDIA_BTN = {7.5f, 9.5f, 7.5f};
     private static final float MEDIA_BTN_GAP = 3f;
@@ -123,6 +127,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "Часы").keepOrder());
     private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS).keepOrder());
+    private final ModeSetting row2Style = add(new ModeSetting("Вторая строка", ROW2_WAVE, ROW2_WAVE, ROW2_CARD)
+            .describe("Слияние волной — одна плавная фигура; Отдельная карточка — отдельная панель с зазором"));
     private final BoolSetting wordmark = add(new BoolSetting("Надпись Zombie", true));
     private final BoolSetting bosses = add(new BoolSetting("Боссбары в острове", true));
     private final NumberSetting flow = add(new NumberSetting("Скорость перелива", 1, 0, 3, 0.25, "x"));
@@ -427,12 +433,13 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         boolean second = !shownRow(1).isEmpty() || dragKey != null;
         row2W = second ? rowWidth(shownRow(1), dragKey != null && dropRow == 1) : 0f;
 
+        boolean cardRow2 = row2Style.is(ROW2_CARD);
         float bar = second ? Math.max(row2W, dragKey != null ? 40f : 0f) + rowPad(false) * 2f : 0f;
         float content = contentWidth(kind);
         float tw = content;
         float bw = bar;
-        if (bar > 0f) {
-            // the narrower of the two rows gets a little room so the fillets between them fit
+        if (bar > 0f && !cardRow2) {
+            // In wave-merged mode the narrower row gets room so the concave fillets between them fit cleanly.
             if (content >= bar) {
                 tw = Math.max(content, bar + FILLET_ROOM);
             } else {
@@ -455,7 +462,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         h.target(th);
         pillW = Math.max(22f, w.update(dt));
         width = Math.max(pillW, rowPresence.get() > 0.01f ? rowW.get() : 0f);
-        height = Math.max(16f, h.update(dt)) + ROW_H * rowPresence.get();
+        height = Math.max(16f, h.update(dt)) + (ROW_H + (cardRow2 ? ROW2_GAP : 0f)) * rowPresence.get();
 
         mediaChat = frame.chatOpen && kind == Kind.MEDIA && HudManager.MEDIA.state().present();
         mediaCtl.update(dt, mediaChat ? 1f : 0f);
@@ -529,6 +536,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     }
 
     private float barX(float x, float bw) {
+        if (row2Style.is(ROW2_WAVE)) {
+            // Keep both sides symmetrical with room for concave fillets in wave-merged mode.
+            return x + (width - bw) * 0.5f;
+        }
         float l = lean.get();
         float px = pillX(x);
         if (bw <= pillW) {
@@ -538,7 +549,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     }
 
     private float row2Y() {
-        return h.get();
+        return h.get() + (row2Style.is(ROW2_CARD) ? ROW2_GAP * rowPresence.get() : 0f);
     }
 
     /** Places the cards of both rows; the gap for a dragged card opens at its drop index. */
@@ -814,22 +825,57 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         boolean atTop = atTopEdge();
         float reach = topReach();
         boolean hasShelf = vis > 0.01f && bw > 4f;
-        if (atTop && HudChrome.waveTop()) {
-            float br = Math.max(7f, Math.min(13f, HudChrome.radius() + 3f));
-            float er = HudChrome.waveEarRadius();
-            Shape hub = HudChrome.notchShape(px, y, pillW, topH, reach, br, er);
-            if (hasShelf) {
-                float sbr = Math.max(6f, Math.min(10f, HudChrome.radius() + 1.5f));
-                c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-                Shape shelf = Shape.rect(bx, y + topH - 2f, bw, rowH + 2f).radii(0f, 0f, sbr, sbr);
-                HudChrome.plate(c, shelf, true);
-                c.popAlpha();
+        boolean cardRow2 = row2Style.is(ROW2_CARD);
+        boolean waveAtTop = atTop && HudChrome.waveTop();
+        float br = Math.max(7f, Math.min(13f, HudChrome.radius() + 3f));
+        float er = HudChrome.waveEarRadius();
+
+        if (!cardRow2 && hasShelf && vis > 0.02f) {
+            // Mode 1: single unified glass silhouette fusing row 1 and row 2 with smooth concave fillets.
+            float sbr = Math.min(Math.max(6f, Math.min(10f, HudChrome.radius() + 1.5f)), Math.max(2f, rowH * 0.48f));
+            float effFillet = FILLET * Easing.outCubic(Math.min(1f, vis * 1.35f));
+            float edgeY = y - reach;
+            float topBoxY = waveAtTop ? edgeY - 2f : y;
+            float topBoxH = waveAtTop ? topH + reach + 2f : topH;
+            float topRadius = waveAtTop ? 0f : br;
+            Shape merged;
+            if (pillW >= bw) {
+                float overlap = Math.min(sbr, topH * 0.45f);
+                merged = Shape.rect(px, topBoxY, pillW, topBoxH)
+                        .radii(topRadius, topRadius, br, br)
+                        .fillet(bx, y + topH - overlap, bw, rowH + overlap, sbr, effFillet);
+            } else {
+                float overlap = Math.min(sbr, topH * 0.45f);
+                merged = Shape.rect(bx, y + topH, bw, rowH)
+                        .radii(sbr, sbr, sbr, sbr)
+                        .fillet(px, topBoxY, pillW, topBoxH + overlap, topRadius, effFillet);
             }
+            if (waveAtTop) {
+                Shape hub = HudChrome.notchShape(px, y, pillW, topH, reach, br, er);
+                float clipLeft = Math.min(px - er - 2f, bx);
+                float clipRight = Math.max(px + pillW + er + 2f, bx + bw);
+                HudChrome.fusedNotchPlate(c, merged, hub, px, pillW, edgeY, er, clipLeft, clipRight, y + topH + rowH);
+            } else {
+                HudChrome.notchPlate(c, merged);
+            }
+            if (kind != Kind.IDLE && !HudChrome.accentNone()) {
+                float beamW = Math.min(pillW - 24f, Math.max(20f, pillW * 0.34f));
+                Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.1f, beamW, 1.0f, 0.5f);
+                c.fadeLine(beam, Colors.alpha(deckAccent, 0.55f));
+            }
+        } else if (waveAtTop) {
+            Shape hub = HudChrome.notchShape(px, y, pillW, topH, reach, br, er);
             HudChrome.notchPlate(c, hub);
             if (kind != Kind.IDLE && !HudChrome.accentNone()) {
                 float beamW = Math.min(pillW - 24f, Math.max(20f, pillW * 0.34f));
                 Shape beam = Shape.rect(px + (pillW - beamW) * 0.5f, y + topH - 1.1f, beamW, 1.0f, 0.5f);
                 c.fadeLine(beam, Colors.alpha(deckAccent, 0.55f));
+            }
+            if (hasShelf && cardRow2) {
+                float rowTop = y + topH + ROW2_GAP * vis;
+                c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
+                HudChrome.frame(c, bx, rowTop, bw, rowH, 0, false);
+                c.popAlpha();
             }
         } else {
             if (atTop) {
@@ -837,10 +883,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             } else {
                 HudChrome.frame(c, px, y, pillW, topH, kind != Kind.IDLE ? deckAccent : 0, false);
             }
-            if (hasShelf) {
-                float rowTop = y + topH;
+            if (hasShelf && cardRow2) {
+                float rowTop = y + topH + ROW2_GAP * vis;
                 c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-                HudChrome.frame(c, bx, rowTop + 3f, bw, rowH - 3f, 0, false);
+                HudChrome.frame(c, bx, rowTop, bw, rowH, 0, false);
                 c.popAlpha();
             }
         }
@@ -859,12 +905,12 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.popClip();
 
         if (vis > 0.01f) {
-            float rowTop = y + topH + 2f;
+            float rowTop = y + (cardRow2 ? topH + ROW2_GAP * vis : topH);
             c.pushClip(Math.min(bx, px), rowTop, Math.max(bw, pillW), rowH + 1f);
             c.pushAlpha(Easing.clamp01(vis * 1.4f - 0.3f));
-            float rowCy = rowTop + (ROW_H - 2f) * 0.5f;
+            float rowCy = rowTop + ROW_H * 0.5f - (cardRow2 ? 0f : 0.5f);
             if (dragKey != null && shownRow(1).isEmpty()) {
-                c.dashed(Shape.rect(bx + 3f, rowTop + 2.5f, bw - 6f, ROW_H - 6.5f, HudChrome.R_CELL), 1f, 5f, time * 10f,
+                c.dashed(Shape.rect(bx + 3f, rowTop + 2.5f, bw - 6f, ROW_H - 5f, HudChrome.R_CELL), 1f, 5f, time * 10f,
                         Colors.alpha(Theme.accent, dropRow == 1 ? 0.85f : 0.4f));
             }
             drawCards(c, frame, 1, y, rowCy);

@@ -22,9 +22,11 @@ void main() {
                 continue;
             }
             if (uFirst == 1) {
-                bool on = texelFetch(uSource, c, 0).r > 0.01;
-                if (uUseFluid == 1) {
-                    on = on || texelFetch(uFluid, c, 0).r > 0.004;
+                float cov = texelFetch(uSource, c, 0).r;
+                bool on = (cov >= 0.0 && cov <= 10.0) && cov > 0.01;
+                if (uUseFluid == 1 && !on) {
+                    float fl = texelFetch(uFluid, c, 0).r;
+                    on = (fl >= 0.0 && fl <= 10.0) && fl > 0.004;
                 }
                 if (on) {
                     vec2 lo = vec2(c) / vec2(uSourceSize);
@@ -33,7 +35,9 @@ void main() {
                 }
             } else {
                 vec4 s = texelFetch(uSource, c, 0);
-                b = vec4(min(b.xy, s.xy), max(b.zw, s.zw));
+                if (s.x >= 0.0 && s.y >= 0.0 && s.z <= 1.0 && s.w <= 1.0 && s.z >= s.x && s.w >= s.y) {
+                    b = vec4(min(b.xy, s.xy), max(b.zw, s.zw));
+                }
             }
         }
     }

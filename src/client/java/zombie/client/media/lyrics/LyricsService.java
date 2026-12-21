@@ -198,6 +198,12 @@ public final class LyricsService {
             return;
         }
         Path cache = cacheFile(readings.get(0));
+        // Local user-supplied files (config/zombie/lyrics_local/*.lrc|.txt) always win instantly offline.
+        LyricsSources.Found local = BuiltInCatalog.readLocal(readings, s.title(), s.artist());
+        if (local != null) {
+            finish(generation, key, toResult(key, local, s, true, System.currentTimeMillis(), false));
+            return;
+        }
         LyricsSources.Found found = readCache(cache);
         boolean failedAny = false;
         if (found == null && cachedMiss(cache)) {
@@ -422,7 +428,7 @@ public final class LyricsService {
     private static Path cacheFile(TrackQuery q) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-1").digest(q.cacheKey().getBytes(StandardCharsets.UTF_8));
-            return FabricLoader.getInstance().getConfigDir().resolve("zombie").resolve("lyrics6")
+            return FabricLoader.getInstance().getConfigDir().resolve("zombie").resolve("lyrics7")
                     .resolve(HexFormat.of().formatHex(digest, 0, 10) + ".json");
         } catch (Exception e) {
             return null;

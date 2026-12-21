@@ -191,7 +191,7 @@ public final class HandChamsRenderer {
         lastNanos = now;
         time = (time + dt * module.speed()) % 3600f;
 
-        STATE.save(10, GlStateBackup.FLAG_BLEND);
+        STATE.save(10, GlStateBackup.FLAG_BLEND | GlStateBackup.FLAG_CLEAR_COLOR);
         try {
             GlStateBackup.neutral(false);
             glDisable(GL_BLEND);
@@ -272,6 +272,9 @@ public final class HandChamsRenderer {
             // composite into the main colour buffer
             glBindFramebuffer(GL_FRAMEBUFFER, mainFramebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color.getGlId(), 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                return;
+            }
             glViewport(0, 0, width, height);
             glBindVertexArray(vertexArray);
             bind(0, SCENE.texture(), linear);
@@ -280,7 +283,7 @@ public final class HandChamsRenderer {
             bind(3, PREP.texture(), linear);
             bind(4, blurTexture, linear);
             bind(5, fluidTexture, linear);
-            bind(6, needsNormal ? NORMAL.texture() : 0, linear);
+            bind(6, needsNormal ? NORMAL.texture() : PREP.texture(), linear);
             bind(7, centre, linear);
             bind(8, itemTexture, linear);
             bind(9, bounds, nearest);
@@ -306,7 +309,9 @@ public final class HandChamsRenderer {
             composite.setFloat("uAspect", aspect);
             composite.setFloat("uTime", time);
             composite.setVec2("uTanHalf", tanHalf * aspect, tanHalf);
-            composite.setInt("uMode", mode);
+            if (composite.uniform("uMode") >= 0) {
+                composite.setInt("uMode", mode);
+            }
             composite.setFloat("uOpacity", module.opacity());
             int a = module.colourA();
             int b = module.colourB();
@@ -342,6 +347,8 @@ public final class HandChamsRenderer {
             pad += 14f;
         } else if (mode == HandChams.HOLOGRAM) {
             pad += 0.04f * width;
+        } else if (mode == HandChams.FLAME || mode == HandChams.SMOKE) {
+            pad += 8f;
         }
         return pad;
     }
@@ -350,31 +357,43 @@ public final class HandChamsRenderer {
     private static final float PARAMS_OUTLINE_MAX = 12f;
 
     private static int bounds(int prep, int fluid, boolean useFluid, int lw, int lh) {
-        boundsProgram.bind();
-        boundsProgram.setInt("uSource", 0);
-        boundsProgram.setInt("uFluid", 1);
-        boundsProgram.setInt("uUseFluid", useFluid ? 1 : 0);
-        bind(1, fluid, nearest);
-        int source = prep;
+        // Ensure every reduction target is sized BEFORE binding uFluid on unit 1, so texture creation
+        // never clobbers unit 1 or triggers a self-sampling feedback loop on Flame / Smoke.
         int sw = lw;
         int sh = lh;
-        boolean first = true;
+        int levels = 0;
         for (RenderTarget target : BOUNDS) {
             int w = Math.max(1, (sw + 3) / 4);
             int h = Math.max(1, (sh + 3) / 4);
             target.ensureSize(w, h);
-            target.bindAsOutput();
-            bind(0, source, nearest);
-            boundsProgram.setInt("uFirst", first ? 1 : 0);
-            glUniform2i(boundsProgram.uniform("uSourceSize"), sw, sh);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-            first = false;
-            source = target.texture();
+            levels++;
             sw = w;
             sh = h;
             if (w == 1 && h == 1) {
                 break;
             }
+        }
+        boundsProgram.bind();
+        boundsProgram.setInt("uSource", 0);
+        boundsProgram.setInt("uFluid", 1);
+        boundsProgram.setInt("uUseFluid", useFluid ? 1 : 0);
+        glBindVertexArray(vertexArray);
+        bind(1, useFluid ? fluid : prep, nearest);
+        int source = prep;
+        sw = lw;
+        sh = lh;
+        for (int i = 0; i < levels; i++) {
+            RenderTarget target = BOUNDS[i];
+            int w = Math.max(1, (sw + 3) / 4);
+            int h = Math.max(1, (sh + 3) / 4);
+            target.bindAsOutput();
+            bind(0, source, nearest);
+            boundsProgram.setInt("uFirst", i == 0 ? 1 : 0);
+            glUniform2i(boundsProgram.uniform("uSourceSize"), sw, sh);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            source = target.texture();
+            sw = w;
+            sh = h;
         }
         return source;
     }
@@ -410,6 +429,7 @@ public final class HandChamsRenderer {
         if (resized || fluidMode != mode) {
             FLUID[0].clear();
             FLUID[1].clear();
+            fluidCurrent = 0;
             fluidMode = mode;
         }
         RenderTarget previous = FLUID[fluidCurrent];
@@ -497,6 +517,8 @@ public final class HandChamsRenderer {
         failures++;
         retryAt = System.nanoTime() + 3_000_000_000L * failures;
         active = false;
+        fluidMode = -1;
+        fluidCurrent = 0;
         drawArms = true;
         drawItems = true;
         LOGGER.error("HandChams failed (attempt {})", failures, t);

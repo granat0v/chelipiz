@@ -10,11 +10,9 @@ uniform vec2 uPad;     // padding in uv units
 
 void main() {
     vec4 b = texelFetch(uBounds, ivec2(0, 0), 0);
-    vec2 lo = clamp(b.xy - uPad, 0.0, 1.0);
-    vec2 hi = clamp(b.zw + uPad, 0.0, 1.0);
-    if (b.z < b.x || b.w < b.y) {
-        hi = lo;   // nothing on screen: a degenerate quad
-    }
+    bool valid = b.x >= 0.0 && b.y >= 0.0 && b.z <= 1.0 && b.w <= 1.0 && b.z >= b.x && b.w >= b.y;
+    vec2 lo = valid ? clamp(b.xy - uPad, 0.0, 1.0) : vec2(0.0);
+    vec2 hi = valid ? clamp(b.zw + uPad, 0.0, 1.0) : vec2(0.0);
     // two triangles: 0 1 2, 2 1 3 over the corners lo/hi
     int i = gl_VertexID;
     int corner = i < 3 ? i : (i == 3 ? 2 : (i == 4 ? 1 : 3));

@@ -193,6 +193,14 @@ final class GeniusApi {
 
     private static int score(TrackQuery q, String rawTitle, String rawArtist, String foldedRawAll, String translitRawAll,
                              Song s, int pos, boolean allowArtistMismatch) {
+        String lowArtist = s.artist.toLowerCase(Locale.ROOT);
+        String lowTitle = s.title.toLowerCase(Locale.ROOT);
+        // Never pick a community translation page unless the playing track itself asks for a translation.
+        String rawLow = (rawTitle + " " + q.title()).toLowerCase(Locale.ROOT);
+        if (!rawLow.contains("translation") && !rawLow.contains("перевод")
+                && (lowArtist.contains("translations") || lowTitle.contains("translation)") || lowTitle.contains("перевод)"))) {
+            return 0;
+        }
         if (!TrackMatcher.markers(s.title).equals(TrackMatcher.markers(q.title()))) {
             return 0;
         }
@@ -201,14 +209,14 @@ final class GeniusApi {
         if (qc.isEmpty() || sc.isEmpty()) {
             return 0;
         }
-        String tqc = TrackMatcher.translit(qc);
-        String tsc = TrackMatcher.translit(sc);
+        String tqc = TrackMatcher.translit(TrackMatcher.stylizedFold(qc));
+        String tsc = TrackMatcher.translit(TrackMatcher.stylizedFold(sc));
         boolean exactTitle = qc.equals(sc) || tqc.equals(tsc);
         boolean titleOk = exactTitle || TrackMatcher.titleMatches(q.title(), s.title);
         if (!titleOk) {
             // Also check raw title split fallback when caller stripped too much or vice versa
             String rc = TrackMatcher.core(rawTitle);
-            if (!rc.isEmpty() && (rc.equals(sc) || TrackMatcher.translit(rc).equals(tsc))) {
+            if (!rc.isEmpty() && (rc.equals(sc) || TrackMatcher.translit(TrackMatcher.stylizedFold(rc)).equals(tsc))) {
                 exactTitle = true;
                 titleOk = true;
             }

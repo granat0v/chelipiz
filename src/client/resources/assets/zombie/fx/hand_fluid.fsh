@@ -59,6 +59,11 @@ vec2 curl(vec2 p) {
     return vec2(n1 - n2, n4 - n3) / (2.0 * e);
 }
 
+float safeR(sampler2D tex, vec2 uv) {
+    float v = texture(tex, clamp(uv, 0.0, 1.0)).r;
+    return (v >= 0.0 && v <= 10.0) ? v : 0.0;
+}
+
 void main() {
     vec2 aspect = vec2(uAspect, 1.0);
     float slow = uMode == 1 ? 0.35 : 1.0;
@@ -68,14 +73,14 @@ void main() {
 
     vec2 from = vUv - velocity * uDt;
     vec2 r = uTexel * uSpread;
-    float carried = texture(uPrev, from).r * 0.4
-                  + texture(uPrev, from + vec2(r.x, 0.0)).r * 0.15
-                  + texture(uPrev, from - vec2(r.x, 0.0)).r * 0.15
-                  + texture(uPrev, from + vec2(0.0, r.y)).r * 0.1
-                  + texture(uPrev, from - vec2(0.0, r.y)).r * 0.2;
+    float carried = safeR(uPrev, from) * 0.4
+                  + safeR(uPrev, from + vec2(r.x, 0.0)) * 0.15
+                  + safeR(uPrev, from - vec2(r.x, 0.0)) * 0.15
+                  + safeR(uPrev, from + vec2(0.0, r.y)) * 0.1
+                  + safeR(uPrev, from - vec2(0.0, r.y)) * 0.2;
     carried *= exp(-uDt / max(uLife, 0.01));
 
-    float cover = texture(uPrep, vUv).r;
+    float cover = safeR(uPrep, vUv);
     float flicker = uMode == 1
             ? 0.55 + 0.45 * fbm(vUv * aspect * 7.0 + vec2(uTime * 0.3, -uTime * 0.5))
             : 0.45 + 0.75 * fbm(vUv * aspect * vec2(14.0, 8.0) + vec2(0.0, -uTime * 3.0));

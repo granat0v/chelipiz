@@ -79,6 +79,69 @@ public final class TrackMatcher {
         return b.toString().trim();
     }
 
+    /**
+     * Folds like {@link #fold}, and inside mixed Cyrillic/Latin words maps stylized Latin lookalikes
+     * (e.g. {@code стоuт} -> {@code стоит}, {@code лuцом} -> {@code лицом}) back to Cyrillic letters
+     * so stylized underground titles match standard spellings reliably. Pure Latin words are untouched.
+     */
+    public static String stylizedFold(String s) {
+        String f = fold(s);
+        if (f.isEmpty()) {
+            return f;
+        }
+        String[] words = f.split(" ");
+        StringBuilder out = new StringBuilder(f.length());
+        for (int i = 0; i < words.length; i++) {
+            if (i > 0) {
+                out.append(' ');
+            }
+            String w = words[i];
+            if (hasCyrillic(w) && hasLatin(w)) {
+                for (int j = 0; j < w.length(); j++) {
+                    out.append(switch (w.charAt(j)) {
+                        case 'u' -> 'и';
+                        case 'a' -> 'а';
+                        case 'e' -> 'е';
+                        case 'o' -> 'о';
+                        case 'c' -> 'с';
+                        case 'p' -> 'р';
+                        case 'x' -> 'х';
+                        case 'y' -> 'у';
+                        case 'k' -> 'к';
+                        case 'm' -> 'м';
+                        case 't' -> 'т';
+                        case 'h' -> 'н';
+                        case 'b' -> 'в';
+                        default -> w.charAt(j);
+                    });
+                }
+            } else {
+                out.append(w);
+            }
+        }
+        return out.toString();
+    }
+
+    private static boolean hasCyrillic(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= '\u0400' && ch <= '\u04FF') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasLatin(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch >= 'a' && ch <= 'z') {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Version markers present in a title (live, remix, ...). */
     public static Set<String> markers(String title) {
         String f = " " + fold(title) + " ";
@@ -120,11 +183,11 @@ public final class TrackMatcher {
         if (ca.isEmpty() || cb.isEmpty() || !markers(a).equals(markers(b))) {
             return false;
         }
-        if (ca.equals(cb) || translit(ca).equals(translit(cb))) {
+        String ta = translit(stylizedFold(ca));
+        String tb = translit(stylizedFold(cb));
+        if (ca.equals(cb) || translit(ca).equals(translit(cb)) || ta.equals(tb)) {
             return true;
         }
-        String ta = translit(ca);
-        String tb = translit(cb);
         int shorter = Math.min(ta.length(), tb.length());
         // "Song" / "Song Pt 2" stays apart, but a long title may lose a word or carry a typo
         return shorter >= 10 && similarity(ta, tb) >= 0.88;
@@ -186,20 +249,29 @@ public final class TrackMatcher {
         return 1.0 - prev[m] / (double) Math.max(n, m);
     }
 
-    /** Individual artist names, folded. */
+    /** Individual artist names, folded; bracketed romanizations ("потемкин окраин (potemkin okrain)") become separate aliases. */
     public static List<String> artists(String artist) {
         List<String> out = new ArrayList<>();
         if (artist == null) {
             return out;
         }
         String a = artist.replaceAll("(?i)\\s*-\\s*topic$", "").replaceAll("(?i)vevo$", "").replaceAll("(?i)\\s+official$", "");
-        for (String part : ARTIST_SPLIT.split(a)) {
+        // Extract parenthesized/bracketed aliases separately before splitting the main name
+        Matcher bm = BRACKETS.matcher(a);
+        while (bm.find()) {
+            String inner = fold(bm.group(1));
+            if (!inner.isEmpty() && !out.contains(inner)) {
+                out.add(inner);
+            }
+        }
+        String outside = BRACKETS.matcher(a).replaceAll(" ");
+        for (String part : ARTIST_SPLIT.split(outside)) {
             String f = fold(part);
-            if (!f.isEmpty()) {
+            if (!f.isEmpty() && !out.contains(f)) {
                 out.add(f);
             }
         }
-        String whole = fold(a);
+        String whole = fold(outside);
         if (!whole.isEmpty() && !out.contains(whole)) {
             out.add(whole);
         }
@@ -262,11 +334,12 @@ public final class TrackMatcher {
                 && (q.durationMs() > 0L ? durationMatches(q.durationMs(), durationMs) : q.lengthFits(durationMs, DURATION_TOLERANCE_MS));
     }
 
-    /** Equal core titles, in either script. */
+    /** Equal core titles, in either script (including stylized Cyrillic homoglyphs). */
     static boolean sameCore(String a, String b) {
         String ca = core(a);
         String cb = core(b);
-        return !ca.isEmpty() && (ca.equals(cb) || translit(ca).equals(translit(cb)));
+        return !ca.isEmpty() && (ca.equals(cb) || translit(ca).equals(translit(cb))
+                || translit(stylizedFold(ca)).equals(translit(stylizedFold(cb))));
     }
 
     /**
@@ -281,9 +354,9 @@ public final class TrackMatcher {
         if (a.isEmpty() || b.isEmpty()) {
             return false;
         }
-        String ta = translit(a);
-        String tb = translit(b);
-        boolean exact = a.equals(b) || ta.equals(tb);
+        String ta = translit(stylizedFold(a));
+        String tb = translit(stylizedFold(b));
+        boolean exact = a.equals(b) || translit(a).equals(translit(b)) || ta.equals(tb);
         if (q.artist().isBlank()) {
             return exact; // without an artist only the very same title is trusted
         }

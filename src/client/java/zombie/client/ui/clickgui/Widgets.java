@@ -14,7 +14,7 @@ final class Widgets {
     static final float LABEL = 9f;
     static final float SMALL = 8.5f;
 
-    static final float SWITCH_W = 26f;
+    static final float SWITCH_W = 28f;
     static final float SWITCH_H = 12f;
 
     private Widgets() {

@@ -941,6 +941,17 @@ final class LyricsSources {
      * Returns plain text (no timestamps) when found, used whenever no synced source covers the song.
      */
     static Found genius(TrackQuery q, String rawTitle, String rawArtist) throws Exception {
+        String directUrl = BuiltInCatalog.findGeniusUrl(q, rawTitle, rawArtist);
+        if (directUrl != null) {
+            try {
+                String text = GeniusApi.fetchLyrics(directUrl);
+                if (text != null && !text.isBlank()) {
+                    return new Found(GENIUS, Found.PLAIN, text);
+                }
+            } catch (Exception ignored) {
+                // Fall back to regular Genius search below if the direct page fails temporarily.
+            }
+        }
         List<GeniusApi.Song> songs = GeniusApi.findBest(q, rawTitle, rawArtist, true);
         for (int i = 0; i < Math.min(2, songs.size()); i++) {
             GeniusApi.Song s = songs.get(i);

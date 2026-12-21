@@ -44,6 +44,9 @@ public final class RenderTarget {
         width = newWidth;
         height = newHeight;
 
+        int prevActive = glGetInteger(GL_ACTIVE_TEXTURE);
+        glActiveTexture(GL_TEXTURE0);
+        int prevTex0 = glGetInteger(GL_TEXTURE_BINDING_2D);
         int levels = mipmaps ? 1 + (int) Math.floor(Math.log(Math.max(width, height)) / Math.log(2)) : 1;
         texture = glGenTextures();
         glBindTexture(GL_TEXTURE_2D, texture);
@@ -66,6 +69,8 @@ public final class RenderTarget {
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
         int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        glBindTexture(GL_TEXTURE_2D, prevTex0);
+        glActiveTexture(prevActive);
         if (status != GL_FRAMEBUFFER_COMPLETE) {
             throw new IllegalStateException("Zombie render target is incomplete: 0x" + Integer.toHexString(status));
         }

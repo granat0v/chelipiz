@@ -269,6 +269,59 @@ public final class HudChrome {
         plateInternal(c, shape, true, Theme.DARK ? 0.28f : 0.14f, true);
     }
 
+    /**
+     * Seamless fused notch plate for Dynamic Island + row 2: draws the merged body with one shadow,
+     * one blur, one smoke coat and one underglow, adds the top concave ceiling ears with zero double
+     * fill inside the pill, and splits the hairline border cleanly at {@code edgeY + earR} so no
+     * stray vertical seam appears inside the top ears.
+     */
+    public static void fusedNotchPlate(Canvas c, Shape merged, Shape topHub, float px, float pillW,
+                                       float edgeY, float earR, float clipLeft, float clipRight, float clipBottom) {
+        float extraSmoke = Theme.DARK ? 0.28f : 0.14f;
+        plateInternal(c, merged, false, extraSmoke, true);
+
+        float splitY = edgeY + earR;
+        float earW = earR + 4f;
+        float earH = earR + 0.5f;
+
+        // Top-left and top-right concave ceiling ears (strictly outside [px, px + pillW] — zero overlap).
+        c.pushClip(px - earW, edgeY, earW, earH);
+        plateSurfaceOnly(c, topHub, extraSmoke);
+        c.popClip();
+
+        c.pushClip(px + pillW, edgeY, earW, earH);
+        plateSurfaceOnly(c, topHub, extraSmoke);
+        c.popClip();
+
+        float ba = borderOpacity();
+        if (ba > 0.005f) {
+            int edgeCol = Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba);
+            c.pushClip(clipLeft - 2f, edgeY, (clipRight - clipLeft) + 4f, splitY - edgeY);
+            c.stroke(topHub, 0.65f, edgeCol);
+            c.popClip();
+
+            c.pushClip(clipLeft - 2f, splitY, (clipRight - clipLeft) + 4f, Math.max(1f, clipBottom - splitY + 4f));
+            c.stroke(merged, 0.65f, edgeCol);
+            c.popClip();
+        }
+    }
+
+    private static void plateSurfaceOnly(Canvas c, Shape shape, float extraSmoke) {
+        if (blurEnabled()) {
+            Material.hud(c, shape, Theme.PANEL_TINT);
+        }
+        float smoke = Math.min(0.92f, stealthAlpha() + extraSmoke);
+        if (smoke > 0.01f) {
+            int base = Theme.DARK ? Colors.alpha(0xFF0B0E14, smoke)
+                    : Colors.alpha(0xFFF6F8FB, Math.min(0.92f, smoke + 0.18f));
+            c.fill(shape, base);
+        }
+        c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.065f) : 0x36FFFFFF, 0x00000000);
+        if (hazeEnabled()) {
+            c.gradientH(shape, Colors.alpha(Theme.accent, 0.045f), Colors.alpha(Theme.ACCENT_2, 0.045f));
+        }
+    }
+
     private static void plateInternal(Canvas c, Shape shape, boolean edge, float extraSmoke, boolean allowGlow) {
         if (shadowsEnabled()) {
             float sa = shadowAlpha();
