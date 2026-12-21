@@ -246,7 +246,7 @@ public final class HudManager {
     public static boolean hasOver(MinecraftClient client) {
         return (overPending || lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client))
                 && (client.currentScreen == null || client.currentScreen instanceof ChatScreen
-                    || client.currentScreen instanceof zombie.client.ui.UiLayer);
+                    || client.currentScreen instanceof zombie.client.render.UiLayer);
     }
 
     /** Draws what goes over the vanilla items; called after the GUI pass. */

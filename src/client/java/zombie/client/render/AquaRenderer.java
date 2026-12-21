@@ -130,26 +130,30 @@ public final class AquaRenderer {
         double mx = client.mouse.getX() * fbWidth / Math.max(1, window.getWidth());
         double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
 
-        if (layer != null) {
+        if (over || layer != null) {
             CANVAS.begin(fbWidth, fbHeight);
             CANVAS.pushTransform(0f, 0f, uiScale);
-            layer.renderBackdrop(CANVAS, dt);
+            if (over) {
+                HudManager.renderOver(CANVAS);
+            }
+            if (layer != null) {
+                layer.renderBackdrop(CANVAS, dt);
+            }
             CANVAS.popTransform();
             flush(client, fbWidth, fbHeight);
         }
-        CANVAS.begin(fbWidth, fbHeight);
-        CANVAS.pushTransform(0f, 0f, uiScale);
-        if (over) {
-            HudManager.renderOver(CANVAS);
+        if (overlay || layer != null) {
+            CANVAS.begin(fbWidth, fbHeight);
+            CANVAS.pushTransform(0f, 0f, uiScale);
+            if (overlay) {
+                HudManager.renderOverlay(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
+            }
+            if (layer != null) {
+                layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
+            }
+            CANVAS.popTransform();
+            flush(client, fbWidth, fbHeight);
         }
-        if (overlay) {
-            HudManager.renderOverlay(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
-        }
-        if (layer != null) {
-            layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
-        }
-        CANVAS.popTransform();
-        flush(client, fbWidth, fbHeight);
     }
 
     private static void flush(MinecraftClient client, int fbWidth, int fbHeight) {

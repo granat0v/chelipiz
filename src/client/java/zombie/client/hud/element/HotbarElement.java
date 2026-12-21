@@ -184,7 +184,7 @@ public final class HotbarElement extends HudElement {
         // indices here (under the screen, never using Minecraft's TextRenderer).
         Screen screen = frame.client.currentScreen;
         boolean drawSdfUnderVanilla = numbers.enabled() && screen != null
-                && !(screen instanceof ChatScreen) && !(screen instanceof zombie.client.ui.UiLayer);
+                && !(screen instanceof ChatScreen) && !(screen instanceof zombie.client.render.UiLayer);
         if (drawSdfUnderVanilla) {
             int selected = frame.player.getInventory().getSelectedSlot();
             for (int i = 0; i < 9; i++) {
@@ -325,7 +325,7 @@ public final class HotbarElement extends HudElement {
         // On our own UiLayer screens (ClickGui etc.) and chat, renderOver draws SDF numbers/counts directly.
         // On vanilla screens (Inventory, Pause, etc.), numbers are drawn with our SDF font in render(); never use MC drawText.
         boolean vanillaBarOnly = screen != null && !(screen instanceof ChatScreen)
-                && !(screen instanceof zombie.client.ui.UiLayer);
+                && !(screen instanceof zombie.client.render.UiLayer);
         float y = pad() + SLOT * 0.5f;
         for (int i = 0; i < 9; i++) {
             ItemStack stack = player.getInventory().getStack(i);
