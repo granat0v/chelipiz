@@ -62,10 +62,15 @@ public final class WetGroundRenderer {
     private static int copyTexture;
     private static int copyFramebuffer;
     private static int sourceFramebuffer;
-    private static int attachedColorId;
+    private static GlTexture validatedColorRef;
+    private static int validatedColorId;
+    private static int validatedWidth;
+    private static int validatedHeight;
     private static int copyWidth;
     private static int copyHeight;
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
     /** Half-resolution screen-space reflections (premultiplied colour, confidence). */
     private static final zombie.client.render.gl.RenderTarget SSR =
             new zombie.client.render.gl.RenderTarget();
@@ -75,6 +80,9 @@ public final class WetGroundRenderer {
 
     public static void render() {
         WetGround module = WetGround.active();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || module == null || !WorldProjection.isReady() || module.wetness() <= 0.001f) {
             return;
         }
@@ -86,10 +94,10 @@ public final class WetGroundRenderer {
         }
         int width = framebuffer.textureWidth;
         int height = framebuffer.textureHeight;
-        if (width <= 0 || height <= 0) {
+        int colorId = color.getGlId();
+        if (width <= 0 || height <= 0 || colorId == 0) {
             return;
         }
-        int colorId = color.getGlId();
         STATE.save(4, GlStateBackup.FLAG_CLEAR_COLOR);
         try {
             GlStateBackup.neutral(false);
@@ -102,9 +110,18 @@ public final class WetGroundRenderer {
 
             // 1) copy the finished world aside (we read it while writing the main colour buffer)
             glBindFramebuffer(GL_READ_FRAMEBUFFER, sourceFramebuffer);
-            if (attachedColorId != colorId) {
-                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-                attachedColorId = colorId;
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            glReadBuffer(GL_COLOR_ATTACHMENT0);
+            if (color != validatedColorRef || colorId != validatedColorId
+                    || width != validatedWidth || height != validatedHeight) {
+                if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    validatedColorRef = null;
+                    return;
+                }
+                validatedColorRef = color;
+                validatedColorId = colorId;
+                validatedWidth = width;
+                validatedHeight = height;
             }
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFramebuffer);
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
@@ -162,6 +179,7 @@ public final class WetGroundRenderer {
 
             // 3) redraw it wet into the main colour buffer (units 0..2 are still bound from step 2)
             glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glViewport(0, 0, width, height);
 
             program = variant(reflMode, steps, glossy, halfSsr ? 2 : 0);
@@ -170,8 +188,15 @@ public final class WetGroundRenderer {
             glDrawArrays(GL_TRIANGLES, 0, 3);
         } catch (Throwable t) {
             broken = true;
-            LOGGER.error("Wet ground is not available on this system", t);
+            failures++;
+            retryAt = System.nanoTime() + 3_000_000_000L * failures;
+            validatedColorRef = null;
+            LOGGER.error("Wet ground failed (attempt {})", failures, t);
         } finally {
+            if (sourceFramebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, sourceFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -233,6 +258,8 @@ public final class WetGroundRenderer {
             return;
         }
         if (copyTexture != 0) {
+            glBindFramebuffer(GL_FRAMEBUFFER, copyFramebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
             glDeleteTextures(copyTexture);
         }
         copyTexture = glGenTextures();
@@ -243,6 +270,10 @@ public final class WetGroundRenderer {
         glBindFramebuffer(GL_FRAMEBUFFER, copyFramebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, copyTexture, 0);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            glDeleteTextures(copyTexture);
+            copyTexture = 0;
+            copyWidth = 0;
+            copyHeight = 0;
             throw new IllegalStateException("wet ground copy target is incomplete");
         }
         copyWidth = width;

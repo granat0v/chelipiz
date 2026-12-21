@@ -36,6 +36,8 @@ public final class HandChamsRenderer {
     private static boolean active;
     private static boolean nested;
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
 
     private static ShaderProgram composite;
     /** The composite compiled once per mode (lazily), see {@link ShaderProgram#inject}. */
@@ -104,12 +106,16 @@ public final class HandChamsRenderer {
         drawItems = true;
         HandChams module = HandChams.active();
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || module == null || mc.player == null || !mc.options.getPerspective().isFirstPerson()
                 || mc.options.hudHidden) {
             return;
         }
         Framebuffer framebuffer = mc.getFramebuffer();
-        if (!(framebuffer.getColorAttachment() instanceof GlTexture color)) {
+        if (!(framebuffer.getColorAttachment() instanceof GlTexture color)
+                || framebuffer.textureWidth <= 0 || framebuffer.textureHeight <= 0) {
             return;
         }
         STATE.save(1, 0);
@@ -123,6 +129,10 @@ public final class HandChamsRenderer {
         } catch (Throwable t) {
             fail(t);
         } finally {
+            if (mainFramebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, mainFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -173,6 +183,9 @@ public final class HandChamsRenderer {
         }
         int width = framebuffer.textureWidth;
         int height = framebuffer.textureHeight;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 1f / 60f : Math.min(0.1f, Math.max(0f, (now - lastNanos) / 1.0e9f));
         lastNanos = now;
@@ -306,6 +319,10 @@ public final class HandChamsRenderer {
         } catch (Throwable t) {
             fail(t);
         } finally {
+            if (mainFramebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, mainFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -477,9 +494,11 @@ public final class HandChamsRenderer {
 
     private static void fail(Throwable t) {
         broken = true;
+        failures++;
+        retryAt = System.nanoTime() + 3_000_000_000L * failures;
         active = false;
         drawArms = true;
         drawItems = true;
-        LOGGER.error("HandChams is not available on this system", t);
+        LOGGER.error("HandChams failed (attempt {})", failures, t);
     }
 }

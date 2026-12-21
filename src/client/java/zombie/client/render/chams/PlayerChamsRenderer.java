@@ -41,6 +41,8 @@ public final class PlayerChamsRenderer {
     private static final GlStateBackup STATE = new GlStateBackup();
 
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
     private static boolean rendering;
     private static SimpleFramebuffer mask;
     private static ShaderProgram composite;
@@ -99,12 +101,16 @@ public final class PlayerChamsRenderer {
         haveBefore = false;
         Chams module = Chams.active();
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || module == null || rendering || mc.world == null || !needsBack(module.mode())
                 || !hasPlayers(state, module)) {
             return;
         }
         Framebuffer main = mc.getFramebuffer();
-        if (!(main.getColorAttachment() instanceof GlTexture colour)) {
+        if (!(main.getColorAttachment() instanceof GlTexture colour)
+                || main.textureWidth <= 0 || main.textureHeight <= 0) {
             return;
         }
         STATE.save(1, 0);
@@ -116,6 +122,10 @@ public final class PlayerChamsRenderer {
         } catch (Throwable t) {
             fail(t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -149,6 +159,9 @@ public final class PlayerChamsRenderer {
                                      VertexConsumerProvider.Immediate immediate) {
         Chams module = Chams.active();
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || module == null || rendering || mc.world == null || !WorldProjection.isReady()) {
             return;
         }
@@ -201,6 +214,9 @@ public final class PlayerChamsRenderer {
         Framebuffer main = mc.getFramebuffer();
         int width = main.textureWidth;
         int height = main.textureHeight;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         try {
             // whatever vanilla still has buffered goes to the screen now, not into our mask
             immediate.draw(net.minecraft.client.render.RenderLayers.waterMask());
@@ -436,6 +452,10 @@ public final class PlayerChamsRenderer {
         } catch (Throwable t) {
             fail(t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -502,9 +522,19 @@ public final class PlayerChamsRenderer {
 
     private static void fail(Throwable t) {
         broken = true;
+        failures++;
+        retryAt = System.nanoTime() + 3_000_000_000L * failures;
         rendering = false;
+        haveBefore = false;
+        if (mask != null) {
+            try {
+                mask.delete();
+            } catch (Throwable ignored) {
+            }
+            mask = null;
+        }
         RenderSystem.outputColorTextureOverride = null;
         RenderSystem.outputDepthTextureOverride = null;
-        LOGGER.error("Chams are not available on this system", t);
+        LOGGER.error("Chams failed (attempt {})", failures, t);
     }
 }

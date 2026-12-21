@@ -52,7 +52,7 @@ public final class MotionBlurPass {
     }
     private static final FloatBuffer MAT_BUF = org.lwjgl.system.MemoryUtil.memAllocFloat(16);
     private static int framebuffer;
-    private static int attachedColorId;
+    private static GlTexture validatedColorRef;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
@@ -60,11 +60,15 @@ public final class MotionBlurPass {
     private static int linear;
     private static int nearest;
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
     private static boolean havePrev;
     private static int warmupFrames;
     private static net.minecraft.client.world.ClientWorld lastWorld;
     private static int lastWidth;
     private static int lastHeight;
+    private static GlTexture lastColorRef;
+    private static GlTexture lastDepthRef;
     private static int lastColorId;
     private static int lastDepthId;
     private static double prevX;
@@ -82,9 +86,11 @@ public final class MotionBlurPass {
         lastWorld = null;
         lastWidth = 0;
         lastHeight = 0;
+        lastColorRef = null;
+        lastDepthRef = null;
         lastColorId = 0;
         lastDepthId = 0;
-        attachedColorId = 0;
+        validatedColorRef = null;
         validatedColorId = 0;
         validatedWidth = 0;
         validatedHeight = 0;
@@ -105,6 +111,9 @@ public final class MotionBlurPass {
     public static void render() {
         MotionBlur module = MotionBlur.active();
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || module == null || mc.world == null || !WorldProjection.isReady()) {
             reset();
             return;
@@ -128,6 +137,7 @@ public final class MotionBlurPass {
             return;
         }
         if (mc.world != lastWorld || width != lastWidth || height != lastHeight
+                || color != lastColorRef || depth != lastDepthRef
                 || colorId != lastColorId || depthId != lastDepthId) {
             havePrev = false;
             warmupFrames = 2;
@@ -135,6 +145,8 @@ public final class MotionBlurPass {
             lastWorld = mc.world;
             lastWidth = width;
             lastHeight = height;
+            lastColorRef = color;
+            lastDepthRef = depth;
             lastColorId = colorId;
             lastDepthId = depthId;
         }
@@ -203,17 +215,16 @@ public final class MotionBlurPass {
             glDepthMask(false);
             SCENE.ensureSize(width, height);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-            if (attachedColorId != colorId) {
-                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-                glReadBuffer(GL_COLOR_ATTACHMENT0);
-                attachedColorId = colorId;
-                validatedColorId = 0;
-            }
-            if (validatedColorId != colorId || validatedWidth != width || validatedHeight != height) {
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            glReadBuffer(GL_COLOR_ATTACHMENT0);
+            if (color != validatedColorRef || colorId != validatedColorId
+                    || width != validatedWidth || height != validatedHeight) {
                 if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    validatedColorRef = null;
                     havePrev = false;
                     return;
                 }
+                validatedColorRef = color;
                 validatedColorId = colorId;
                 validatedWidth = width;
                 validatedHeight = height;
@@ -253,8 +264,15 @@ public final class MotionBlurPass {
             glBindTexture(GL_TEXTURE_2D, 0);
         } catch (Throwable t) {
             broken = true;
-            LOGGER.error("Motion blur is not available on this system", t);
+            failures++;
+            retryAt = System.nanoTime() + 3_000_000_000L * failures;
+            reset();
+            LOGGER.error("Motion blur failed (attempt {})", failures, t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
         // ease the remembered camera toward the current one: quaternion slerp keeps fast turns orthonormal

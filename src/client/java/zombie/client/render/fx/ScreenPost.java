@@ -24,11 +24,16 @@ public final class ScreenPost {
     private static final GlStateBackup STATE = new GlStateBackup();
     private static final RenderTarget SCENE = new RenderTarget();
     private static int framebuffer;
-    private static int attachedColorId;
+    private static GlTexture validatedColorRef;
+    private static int validatedColorId;
+    private static int validatedWidth;
+    private static int validatedHeight;
     private static int vertexArray;
     private static int sampler;
     private static boolean uSceneBound;
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
 
     private ScreenPost() {
     }
@@ -36,6 +41,9 @@ public final class ScreenPost {
     /** Runs the pass when the module asks for it; a no-op otherwise. */
     public static void render() {
         BetterMinecraft bm = BetterMinecraft.active();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || bm == null || !bm.postActive()) {
             return;
         }
@@ -46,10 +54,10 @@ public final class ScreenPost {
         }
         int width = target.textureWidth;
         int height = target.textureHeight;
-        if (width <= 0 || height <= 0) {
+        int colorId = color.getGlId();
+        if (width <= 0 || height <= 0 || colorId == 0) {
             return;
         }
-        int colorId = color.getGlId();
         STATE.save(1, 0);
         try {
             GlStateBackup.neutral(false);
@@ -57,15 +65,25 @@ public final class ScreenPost {
             SCENE.ensureSize(width, height);
             // read the colour attachment into the scratch target
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-            if (attachedColorId != colorId) {
-                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-                attachedColorId = colorId;
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            glReadBuffer(GL_COLOR_ATTACHMENT0);
+            if (color != validatedColorRef || colorId != validatedColorId
+                    || width != validatedWidth || height != validatedHeight) {
+                if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    validatedColorRef = null;
+                    return;
+                }
+                validatedColorRef = color;
+                validatedColorId = colorId;
+                validatedWidth = width;
+                validatedHeight = height;
             }
             SCENE.bindAsOutput();
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             // process it back over the framebuffer
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glViewport(0, 0, width, height);
             glDisable(GL_BLEND);
             glDepthMask(false);
@@ -87,8 +105,15 @@ public final class ScreenPost {
             glDrawArrays(GL_TRIANGLES, 0, 3);
         } catch (Throwable t) {
             broken = true;
-            LOGGER.error("Screen post-processing is not available on this system", t);
+            failures++;
+            retryAt = System.nanoTime() + 3_000_000_000L * failures;
+            validatedColorRef = null;
+            LOGGER.error("Screen post-processing failed (attempt {})", failures, t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }

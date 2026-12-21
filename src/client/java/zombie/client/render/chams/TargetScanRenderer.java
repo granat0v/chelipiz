@@ -48,6 +48,8 @@ public final class TargetScanRenderer {
             new zombie.client.render.gl.ScreenRect();
 
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
     private static long lastDrawn;
     private static SimpleFramebuffer mask;
     private static ShaderProgram program;
@@ -75,6 +77,9 @@ public final class TargetScanRenderer {
         TargetEsp.ScanRequest req = TargetEsp.SCAN;
         MinecraftClient mc = MinecraftClient.getInstance();
         Entity target = req.entity;
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || target == null || System.nanoTime() - req.nanos > 150_000_000L || req.alpha < 0.005f
                 || mc.world == null || !WorldProjection.isReady()) {
             return;
@@ -86,6 +91,9 @@ public final class TargetScanRenderer {
         Framebuffer main = mc.getFramebuffer();
         int width = main.textureWidth;
         int height = main.textureHeight;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         try {
             immediate.draw();
             if (mask == null) {
@@ -258,6 +266,10 @@ public final class TargetScanRenderer {
         } catch (Throwable t) {
             fail(t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -319,8 +331,17 @@ public final class TargetScanRenderer {
 
     private static void fail(Throwable t) {
         broken = true;
+        failures++;
+        retryAt = System.nanoTime() + 3_000_000_000L * failures;
+        if (mask != null) {
+            try {
+                mask.delete();
+            } catch (Throwable ignored) {
+            }
+            mask = null;
+        }
         RenderSystem.outputColorTextureOverride = null;
         RenderSystem.outputDepthTextureOverride = null;
-        LOGGER.error("Target scan disabled", t);
+        LOGGER.error("Target scan failed (attempt {})", failures, t);
     }
 }

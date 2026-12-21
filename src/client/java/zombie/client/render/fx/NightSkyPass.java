@@ -25,10 +25,15 @@ public final class NightSkyPass {
 
     private static ShaderProgram program;
     private static int framebuffer;
-    private static int attachedColorId;
+    private static GlTexture validatedColorRef;
+    private static int validatedColorId;
+    private static int validatedWidth;
+    private static int validatedHeight;
     private static int vertexArray;
     private static int nearest;
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
     private static long start = System.nanoTime();
     /** End of the environmental fog (water, blindness, weather haze) of this frame; huge when there is none. */
     private static float environmentalEnd = 1.0e9f;
@@ -43,6 +48,9 @@ public final class NightSkyPass {
     public static void render() {
         NightSky module = NightSky.active();
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || module == null || !WorldProjection.isReady()) {
             return;
         }
@@ -58,6 +66,9 @@ public final class NightSkyPass {
         int width = target.textureWidth;
         int height = target.textureHeight;
         int colorId = color.getGlId();
+        if (width <= 0 || height <= 0 || colorId == 0) {
+            return;
+        }
         STATE.save(1, GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
@@ -75,9 +86,17 @@ public final class NightSkyPass {
                 glSamplerParameteri(nearest, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             }
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-            if (attachedColorId != colorId) {
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-                attachedColorId = colorId;
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            if (color != validatedColorRef || colorId != validatedColorId
+                    || width != validatedWidth || height != validatedHeight) {
+                if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    validatedColorRef = null;
+                    return;
+                }
+                validatedColorRef = color;
+                validatedColorId = colorId;
+                validatedWidth = width;
+                validatedHeight = height;
             }
             glViewport(0, 0, width, height);
             glDepthMask(false);
@@ -110,8 +129,15 @@ public final class NightSkyPass {
             glBindTexture(GL_TEXTURE_2D, 0);
         } catch (Throwable t) {
             broken = true;
-            LOGGER.error("Night sky is not available on this system", t);
+            failures++;
+            retryAt = System.nanoTime() + 3_000_000_000L * failures;
+            validatedColorRef = null;
+            LOGGER.error("Night sky failed (attempt {})", failures, t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }

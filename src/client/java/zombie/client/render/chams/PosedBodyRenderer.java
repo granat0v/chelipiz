@@ -49,6 +49,8 @@ public final class PosedBodyRenderer {
     private static final BlockPos.Mutable CURSOR = new BlockPos.Mutable();
 
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
     private static SimpleFramebuffer mask;
     /** Pixels the composite can change (see {@link zombie.client.render.gl.ScreenRect}). */
     private static final zombie.client.render.gl.ScreenRect RECT =
@@ -89,6 +91,9 @@ public final class PosedBodyRenderer {
                                      VertexConsumerProvider.Immediate immediate) {
         List<KillPoses.Body> bodies = KillEffect.posedBodies();
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || bodies.isEmpty() || mc.world == null || !WorldProjection.isReady()) {
             return;
         }
@@ -152,6 +157,9 @@ public final class PosedBodyRenderer {
         Framebuffer main = mc.getFramebuffer();
         int width = main.textureWidth;
         int height = main.textureHeight;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         immediate.draw(net.minecraft.client.render.RenderLayers.waterMask());
         immediate.draw();
         if (mask == null) {
@@ -279,6 +287,10 @@ public final class PosedBodyRenderer {
         } catch (Throwable t) {
             fail(t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -324,8 +336,17 @@ public final class PosedBodyRenderer {
 
     private static void fail(Throwable t) {
         broken = true;
+        failures++;
+        retryAt = System.nanoTime() + 3_000_000_000L * failures;
+        if (mask != null) {
+            try {
+                mask.delete();
+            } catch (Throwable ignored) {
+            }
+            mask = null;
+        }
         RenderSystem.outputColorTextureOverride = null;
         RenderSystem.outputDepthTextureOverride = null;
-        LOGGER.error("Posed kill effects are not available on this system", t);
+        LOGGER.error("Posed kill effects failed (attempt {})", failures, t);
     }
 }

@@ -280,8 +280,12 @@ public final class WorldFx {
     private static int vertexArray;
     private static int vertexBuffer;
     private static int framebuffer;
-    private static int boundColor = -1;
-    private static int boundDepth = -1;
+    private static GlTexture boundColorRef;
+    private static GlTexture boundDepthRef;
+    private static int boundColorId = -1;
+    private static int boundDepthId = -1;
+    private static int boundWidth;
+    private static int boundHeight;
     private static boolean depthOk;
     private static FloatBuffer upload;
     /**
@@ -435,23 +439,46 @@ public final class WorldFx {
         if (width <= 0 || height <= 0) {
             return;
         }
-        int depthId = target.getDepthAttachment() instanceof GlTexture depth ? depth.getGlId() : 0;
+        GlTexture depthTex = target.getDepthAttachment() instanceof GlTexture depth ? depth : null;
+        int colorId = color.getGlId();
+        int depthId = depthTex != null ? depthTex.getGlId() : 0;
+        if (colorId == 0) {
+            return;
+        }
         STATE.save(2, GlStateBackup.FLAG_BLEND | GlStateBackup.FLAG_ARRAY_BUFFER
                 | GlStateBackup.FLAG_CLEAR_COLOR | GlStateBackup.FLAG_RENDERBUFFER);
         try {
             GlStateBackup.neutral(false);
             init();
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-            if (color.getGlId() != boundColor || depthId != boundDepth) {
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, color.getGlId(), 0);
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthId, 0);
-                depthOk = depthId != 0 && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-                if (!depthOk) {
-                    // some drivers / shader mods: draw without the world depth rather than not at all
+            // Always attach the live vanilla textures (and detach them in finally): after F11/resize OpenGL may
+            // delete the old textures and reuse their integer IDs, leaving an unbound FBO pointed at dead storage.
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthId, 0);
+            if (color != boundColorRef || depthTex != boundDepthRef
+                    || colorId != boundColorId || depthId != boundDepthId
+                    || width != boundWidth || height != boundHeight) {
+                if (depthId != 0 && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+                    depthOk = true;
+                } else {
+                    depthOk = false;
                     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+                    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                        boundColorRef = null;
+                        boundDepthRef = null;
+                        boundColorId = -1;
+                        boundDepthId = -1;
+                        return;
+                    }
                 }
-                boundColor = color.getGlId();
-                boundDepth = depthId;
+                boundColorRef = color;
+                boundDepthRef = depthTex;
+                boundColorId = colorId;
+                boundDepthId = depthId;
+                boundWidth = width;
+                boundHeight = height;
+            } else if (!depthOk) {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
             }
             glViewport(0, 0, width, height);
             if (depthOk) {
@@ -533,12 +560,17 @@ public final class WorldFx {
             }
             zombie.client.dev.FxProfiler.lap("w.draw");
             if (BLOOM.count > 0 || XRAY_BLOOM.count > 0) {
-                bloom(width, height, depthId);
+                bloom(width, height, depthTex, depthId);
                 zombie.client.dev.FxProfiler.lap("w.bloom");
             }
         } catch (Throwable t) {
             fail("draw", t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -562,8 +594,12 @@ public final class WorldFx {
             bloomComposite = null;
         }
         current = null;
-        boundColor = -1;
-        boundDepth = -1;
+        boundColorRef = null;
+        boundDepthRef = null;
+        boundColorId = -1;
+        boundDepthId = -1;
+        boundWidth = 0;
+        boundHeight = 0;
         depthOk = false;
         if (vertexArray != 0) {
             glDeleteVertexArrays(vertexArray);
@@ -621,6 +657,7 @@ public final class WorldFx {
         halfDepthWidth = 0;
         halfDepthHeight = 0;
         halfDepthBroken = false;
+        lastHalfDepthRef = null;
         lastHalfDepthId = -1;
         lastHalfDepthSrcW = 0;
         lastHalfDepthSrcH = 0;
@@ -641,7 +678,7 @@ public final class WorldFx {
      * The glow pass: bloom sources go into their own target (sharing the world depth, so walls still hide them),
      * which is blurred twice — a tight and a wide halo — and added over the frame.
      */
-    private static void bloom(int width, int height, int depthId) {
+    private static void bloom(int width, int height, GlTexture depthRef, int depthId) {
         if (bloomFramebuffer == 0) {
             bloomFramebuffer = glGenFramebuffers();
             bloomTight = new zombie.client.render.gl.KawaseBlur(true);
@@ -658,7 +695,9 @@ public final class WorldFx {
         int bw = Math.max(2, width >> 1);
         int bh = Math.max(2, height >> 1);
         if (bloomTexture == 0 || bloomWidth != bw || bloomHeight != bh) {
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
             if (bloomTexture != 0) {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
                 glDeleteTextures(bloomTexture);
             }
             bloomTexture = glGenTextures();
@@ -671,7 +710,6 @@ public final class WorldFx {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, bw, bh, 0, GL_RGBA, GL_FLOAT, 0L);
-            glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, bloomTexture, 0);
             bloomWidth = bw;
             bloomHeight = bh;
@@ -679,7 +717,7 @@ public final class WorldFx {
         glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
         // the glow target is half size, so it needs a half-size copy of the world depth: attaching the full-size
         // depth would test every glow pixel against the depth of a different place on screen
-        boolean bloomDepth = depthOk && halfDepth(depthId, width, height, bw, bh);
+        boolean bloomDepth = depthOk && halfDepth(depthRef, depthId, width, height, bw, bh);
         glViewport(0, 0, bw, bh);
         glColorMask(true, true, true, true);
         glClearColor(0f, 0f, 0f, 0f);
@@ -739,6 +777,7 @@ public final class WorldFx {
     private static int halfDepthHeight;
     private static int depthReadFramebuffer;
     private static boolean halfDepthBroken;
+    private static GlTexture lastHalfDepthRef;
     private static int lastHalfDepthId = -1;
     private static int lastHalfDepthSrcW;
     private static int lastHalfDepthSrcH;
@@ -748,16 +787,21 @@ public final class WorldFx {
      * Copies the world depth, halved (nearest), into a renderbuffer attached to the bloom framebuffer (bound on
      * entry and on return). False when the driver refuses it — the glow is then drawn without depth.
      */
-    private static boolean halfDepth(int depthId, int width, int height, int bw, int bh) {
-        if (halfDepthBroken) {
+    private static boolean halfDepth(GlTexture depthRef, int depthId, int width, int height, int bw, int bh) {
+        boolean sourceChanged = depthRef != lastHalfDepthRef || depthId != lastHalfDepthId
+                || width != lastHalfDepthSrcW || height != lastHalfDepthSrcH;
+        if (sourceChanged) {
+            halfDepthBroken = false;
+        }
+        if (halfDepthBroken || depthId == 0) {
             return false;
         }
-        boolean sourceChanged = depthId != lastHalfDepthId || width != lastHalfDepthSrcW || height != lastHalfDepthSrcH;
         int format = halfDepthFormat;
         if (sourceChanged || halfDepthBuffer == 0 || bw != halfDepthWidth || bh != halfDepthHeight) {
             glBindTexture(GL_TEXTURE_2D, depthId);
             format = glGetTexLevelParameteri(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT);
             glBindTexture(GL_TEXTURE_2D, 0);
+            lastHalfDepthRef = depthRef;
             lastHalfDepthId = depthId;
             lastHalfDepthSrcW = width;
             lastHalfDepthSrcH = height;
@@ -791,6 +835,8 @@ public final class WorldFx {
         glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthId, 0);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, bloomFramebuffer);
         glBlitFramebuffer(0, 0, width, height, 0, 0, bw, bh, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFramebuffer);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
         glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
         if (!halfDepthVerified) {
             if (glGetError() != GL_NO_ERROR) {
@@ -814,11 +860,13 @@ public final class WorldFx {
     /** Copies the current colour target aside for the refraction batch (blit, no shader). */
     private static boolean copyScene(int width, int height) {
         if (sceneTexture == 0 || sceneWidth != width || sceneHeight != height) {
-            if (sceneTexture != 0) {
-                glDeleteTextures(sceneTexture);
-            }
             if (sceneFramebuffer == 0) {
                 sceneFramebuffer = glGenFramebuffers();
+            }
+            glBindFramebuffer(GL_FRAMEBUFFER, sceneFramebuffer);
+            if (sceneTexture != 0) {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+                glDeleteTextures(sceneTexture);
             }
             sceneTexture = glGenTextures();
             glActiveTexture(GL_TEXTURE0);
@@ -830,11 +878,13 @@ public final class WorldFx {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0L);
-            glBindFramebuffer(GL_FRAMEBUFFER, sceneFramebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTexture, 0);
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
                 glDeleteTextures(sceneTexture);
                 sceneTexture = 0;
+                sceneWidth = 0;
+                sceneHeight = 0;
                 return false;
             }
             sceneWidth = width;

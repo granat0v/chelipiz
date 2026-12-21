@@ -45,6 +45,8 @@ public final class EspModelRenderer {
     private static final Matrix4f INV_PROJ = new Matrix4f();
 
     private static boolean broken;
+    private static long retryAt;
+    private static int failures;
     private static SimpleFramebuffer mask;
     private static ShaderProgram composite;
     /** Pixels the composite can change (see {@link zombie.client.render.gl.ScreenRect}). */
@@ -117,6 +119,9 @@ public final class EspModelRenderer {
                                     VertexConsumerProvider.Immediate immediate, List<EntityRenderState> list,
                                     Look look) {
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || list.isEmpty() || mc.world == null || !WorldProjection.isReady()) {
             return;
         }
@@ -129,6 +134,9 @@ public final class EspModelRenderer {
                                      VertexConsumerProvider.Immediate immediate) {
         Esp module = Esp.models();
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (broken && failures < 6 && System.nanoTime() > retryAt) {
+            broken = false;
+        }
         if (broken || module == null || mc.world == null || !WorldProjection.isReady()) {
             return;
         }
@@ -174,6 +182,9 @@ public final class EspModelRenderer {
         Framebuffer main = mc.getFramebuffer();
         int width = main.textureWidth;
         int height = main.textureHeight;
+        if (width <= 0 || height <= 0) {
+            return;
+        }
         try {
             immediate.draw(net.minecraft.client.render.RenderLayers.waterMask());
             immediate.draw();
@@ -351,6 +362,10 @@ public final class EspModelRenderer {
         } catch (Throwable t) {
             fail(t);
         } finally {
+            if (framebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             STATE.restore();
         }
     }
@@ -397,8 +412,17 @@ public final class EspModelRenderer {
 
     private static void fail(Throwable t) {
         broken = true;
+        failures++;
+        retryAt = System.nanoTime() + 3_000_000_000L * failures;
+        if (mask != null) {
+            try {
+                mask.delete();
+            } catch (Throwable ignored) {
+            }
+            mask = null;
+        }
         RenderSystem.outputColorTextureOverride = null;
         RenderSystem.outputDepthTextureOverride = null;
-        LOGGER.error("ESP models are not available on this system", t);
+        LOGGER.error("ESP models failed (attempt {})", failures, t);
     }
 }
