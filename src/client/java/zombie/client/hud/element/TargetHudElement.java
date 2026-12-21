@@ -310,23 +310,24 @@ public final class TargetHudElement extends HudElement {
         float right = infoX + infoW - 10f;
         boolean hasDist = lower.get() > 0.05f && bottom.is(DISTANCE) && frame.player != null;
 
-        // Line 1: Name and HP readout tucked neatly closer to the health bar
-        float nameCy = cardY + (hasDist ? 12.2f : 19.2f);
+        // Line 1: Name kept in its classic upper position; HP readout tucked lower, closer to the health bar
+        float nameCy = cardY + (hasDist ? 10.6f : 14.0f);
+        float hpCy = cardY + (hasDist ? 12.6f : 19.6f);
         String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
         String hpUnit = " HP";
         float unitW = Fonts.TEXT.width(hpUnit, 5.7f);
         float hpNumW = Fonts.TEXT_BOLD.width(hpStr, 9.0f);
         float hpRight = right - unitW;
         int hpColor = ratio < 0.3f ? Theme.WARN : (Theme.DARK ? 0xFFF2F5F8 : Theme.TEXT);
-        c.textRight(Fonts.TEXT_BOLD, hpStr, hpRight, nameCy + 0.05f, 9.0f, hpColor);
-        c.text(Fonts.TEXT, hpUnit, hpRight, nameCy + 0.8f, 5.7f, Colors.alpha(Theme.TEXT_DIM, 0.72f));
+        c.textRight(Fonts.TEXT_BOLD, hpStr, hpRight, hpCy + 0.05f, 9.0f, hpColor);
+        c.text(Fonts.TEXT, hpUnit, hpRight, hpCy + 0.8f, 5.7f, Colors.alpha(Theme.TEXT_DIM, 0.72f));
 
         float nameRightLimit = hpRight - hpNumW - 6f;
         float abVal = e.getAbsorptionAmount();
         if (abVal > 0.05f) {
             String abTxt = "+" + String.format(Locale.ROOT, "%.0f", abVal);
             float abw = Fonts.TEXT.width(abTxt, 6.4f);
-            c.textRight(Fonts.TEXT, abTxt, nameRightLimit, nameCy + 0.4f, 6.4f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
+            c.textRight(Fonts.TEXT, abTxt, nameRightLimit, hpCy + 0.4f, 6.4f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
             nameRightLimit -= abw + 5f;
         }
         String shownName = Fonts.TEXT_BOLD.trim(name, 8.7f, Math.max(24f, nameRightLimit - textLeft));

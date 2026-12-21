@@ -242,10 +242,11 @@ public final class HudManager {
 
     private static boolean overPending;
 
-    /** Whether blocks have pieces to draw over the vanilla items this frame (no screen but the chat covers them). */
+    /** Whether blocks have pieces to draw over the vanilla items this frame (also on our own UI layers such as ClickGui). */
     public static boolean hasOver(MinecraftClient client) {
         return (overPending || lastUpdate >= 0L && FRAME.player == client.player && shouldRender(client))
-                && (client.currentScreen == null || client.currentScreen instanceof ChatScreen);
+                && (client.currentScreen == null || client.currentScreen instanceof ChatScreen
+                    || client.currentScreen instanceof zombie.client.ui.UiLayer);
     }
 
     /** Draws what goes over the vanilla items; called after the GUI pass. */

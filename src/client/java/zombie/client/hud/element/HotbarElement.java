@@ -180,6 +180,18 @@ public final class HotbarElement extends HudElement {
         }
         c.popClip();
 
+        // When a non-chat, non-UiLayer vanilla screen covers the HUD, renderOver is skipped: draw our own SDF slot
+        // indices here (under the screen, never using Minecraft's TextRenderer).
+        Screen screen = frame.client.currentScreen;
+        boolean drawSdfUnderVanilla = numbers.enabled() && screen != null
+                && !(screen instanceof ChatScreen) && !(screen instanceof zombie.client.ui.UiLayer);
+        if (drawSdfUnderVanilla) {
+            int selected = frame.player.getInventory().getSelectedSlot();
+            for (int i = 0; i < 9; i++) {
+                drawSlotIndex(c, frame.player, i, selected, slotX(x, i), y + pd);
+            }
+        }
+
         // Matching airy off-hand squircle companion at exact dock height
         float o = Easing.outCubic(off.get());
         if (o > 0.01f) {
@@ -227,17 +239,7 @@ public final class HotbarElement extends HudElement {
             float sx = slotX(x, i);
             ItemStack stack = player.getInventory().getStack(i);
             if (numbers.enabled()) {
-                boolean sel = i == selected;
-                if (stack.isEmpty()) {
-                    int color = sel ? Colors.alpha(0xFFFFFFFF, 0.92f)
-                            : Colors.alpha(Theme.TEXT, Theme.DARK ? 0.38f : 0.44f);
-                    c.textCentered(sel ? Fonts.TEXT_BOLD : Fonts.TEXT, String.valueOf(i + 1),
-                            sx + SLOT * 0.5f, y + pd + SLOT * 0.5f,
-                            sel ? 8.0f : 7.0f, color);
-                } else {
-                    int color = sel ? Colors.alpha(Theme.TEXT, 0.90f) : Colors.alpha(Theme.TEXT, 0.44f);
-                    c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.8f, y + pd + 4.4f, 4.9f, color);
-                }
+                drawSlotIndex(c, player, i, selected, sx, y + pd);
             }
             if (!stack.isEmpty()) {
                 overlay(c, player, stack, sx, y + pd, tick);
@@ -248,6 +250,21 @@ public final class HotbarElement extends HudElement {
             float ox = offLeft ? x - OFF_GAP - height + pd : x + width + OFF_GAP + pd;
             float slide = (1f - o) * (SLOT * 0.45f) * (offLeft ? 1f : -1f);
             overlay(c, player, offStack, ox + slide, y + pd, tick);
+        }
+    }
+
+    private static void drawSlotIndex(Canvas c, ClientPlayerEntity player, int i, int selected, float sx, float sy) {
+        ItemStack stack = player.getInventory().getStack(i);
+        boolean sel = i == selected;
+        if (stack.isEmpty()) {
+            int color = sel ? Colors.alpha(0xFFFFFFFF, 0.92f)
+                    : Colors.alpha(Theme.TEXT, Theme.DARK ? 0.38f : 0.44f);
+            c.textCentered(sel ? Fonts.TEXT_BOLD : Fonts.TEXT, String.valueOf(i + 1),
+                    sx + SLOT * 0.5f, sy + SLOT * 0.5f,
+                    sel ? 8.0f : 7.0f, color);
+        } else {
+            int color = sel ? Colors.alpha(Theme.TEXT, 0.90f) : Colors.alpha(Theme.TEXT, 0.44f);
+            c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.8f, sy + 4.4f, 4.9f, color);
         }
     }
 
@@ -305,52 +322,28 @@ public final class HotbarElement extends HudElement {
         }
         float tick = frame.client.getRenderTickCounter().getTickProgress(false);
         Screen screen = frame.client.currentScreen;
-        // When a non-chat screen covers the HUD, renderOver is skipped so draw clean centered indices here
-        boolean vanilla = screen != null && !(screen instanceof ChatScreen);
+        // On our own UiLayer screens (ClickGui etc.) and chat, renderOver draws SDF numbers/counts directly.
+        // On vanilla screens (Inventory, Pause, etc.), numbers are drawn with our SDF font in render(); never use MC drawText.
+        boolean vanillaBarOnly = screen != null && !(screen instanceof ChatScreen)
+                && !(screen instanceof zombie.client.ui.UiLayer);
         float y = pad() + SLOT * 0.5f;
-        if (vanilla && numbers.enabled()) {
-            int selected = player.getInventory().getSelectedSlot();
-            var m = context.getMatrices();
-            for (int i = 0; i < 9; i++) {
-                ItemStack stack = player.getInventory().getStack(i);
-                boolean sel = i == selected;
-                net.minecraft.text.Text digit = net.minecraft.text.Text.literal(String.valueOf(i + 1)).setStyle(DIGITS);
-                int tw = frame.client.textRenderer.getWidth(digit);
-                m.pushMatrix();
-                if (stack.isEmpty()) {
-                    float s = sel ? 0.92f : 0.80f;
-                    int color = sel ? Colors.alpha(0xFFFFFFFF, 0.90f)
-                            : Colors.alpha(Theme.TEXT, Theme.DARK ? 0.42f : 0.48f);
-                    m.translate(slotX(0f, i) + (SLOT - tw * s) * 0.5f, pad() + (SLOT - 7.5f * s) * 0.5f);
-                    m.scale(s, s);
-                    context.drawText(frame.client.textRenderer, digit, 0, 0, color, false);
-                } else {
-                    float s = 0.58f;
-                    int color = sel ? Colors.alpha(Theme.TEXT, 0.88f) : Colors.alpha(Theme.TEXT, 0.46f);
-                    m.translate(slotX(0f, i) + 2.6f, pad() + 2.0f);
-                    m.scale(s, s);
-                    context.drawText(frame.client.textRenderer, digit, 0, 0, color, false);
-                }
-                m.popMatrix();
-            }
-        }
         for (int i = 0; i < 9; i++) {
             ItemStack stack = player.getInventory().getStack(i);
             if (!stack.isEmpty()) {
                 float k = 1f + 0.12f * Easing.outCubic(grow[i].get());
-                item(context, frame, player, stack, slotX(0f, i) + SLOT * 0.5f, y, k, tick, i + 1, vanilla);
+                item(context, player, stack, slotX(0f, i) + SLOT * 0.5f, y, k, tick, i + 1, vanillaBarOnly);
             }
         }
         float o = Easing.outCubic(off.get());
         if (o > 0.6f && !offStack.isEmpty()) {
             float ox = offLeft ? -OFF_GAP - height + pad() : width + OFF_GAP + pad();
             float slide = (1f - o) * (SLOT * 0.45f) * (offLeft ? 1f : -1f);
-            item(context, frame, player, offStack, ox + slide + SLOT * 0.5f, y, 1f, tick, 10, vanilla);
+            item(context, player, offStack, ox + slide + SLOT * 0.5f, y, 1f, tick, 10, vanillaBarOnly);
         }
     }
 
-    private static void item(DrawContext context, HudFrame frame, ClientPlayerEntity player, ItemStack stack,
-                             float cx, float cy, float k, float tick, int seed, boolean vanilla) {
+    private static void item(DrawContext context, ClientPlayerEntity player, ItemStack stack,
+                             float cx, float cy, float k, float tick, int seed, boolean vanillaBars) {
         var m = context.getMatrices();
         m.pushMatrix();
         m.translate(cx, cy);
@@ -367,21 +360,14 @@ public final class HotbarElement extends HudElement {
         } else {
             context.drawItem(player, stack, -8, -8, seed);
         }
-        if (vanilla) {
-            stackOverlay(context, frame, player, stack, tick);
+        if (vanillaBars) {
+            stackBarsOnly(context, player, stack, tick);
         }
         m.popMatrix();
     }
 
-    private static final net.minecraft.text.Style DIGITS = net.minecraft.text.Style.EMPTY.withFont(
-            new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("zombie", "hud")));
-
-    /**
-     * The overlay of an item while a screen is open: drawn in the game's own pass (so it stays under the screen), but
-     * with the client's typeface (a vanilla font made of our digits) and the same shapes as the themed overlay.
-     */
-    private static void stackOverlay(DrawContext context, HudFrame frame, ClientPlayerEntity player, ItemStack stack,
-                                     float tick) {
+    /** Cooldown veil and durability bar only while a vanilla screen covers the HUD (no Minecraft TextRenderer digits). */
+    private static void stackBarsOnly(DrawContext context, ClientPlayerEntity player, ItemStack stack, float tick) {
         float cool = player.getItemCooldownManager().getCooldownProgress(stack, tick);
         if (cool > 0f) {
             int top = -8 + Math.round(16f * (1f - cool));
@@ -392,14 +378,6 @@ public final class HotbarElement extends HudElement {
             int color = Colors.lerp(0xFF000000 | stack.getItemBarColor(), Theme.TEXT, 0.15f);
             context.fill(-6, 5, 7, 6, Colors.alpha(Theme.SHADOW, 0.7f));
             context.fill(-6, 5, -6 + w, 6, color);
-        }
-        int count = stack.getCount();
-        if (count > 1) {
-            net.minecraft.text.Text text = net.minecraft.text.Text.literal(String.valueOf(count)).setStyle(DIGITS);
-            int w = frame.client.textRenderer.getWidth(text);
-            int ty = stack.isItemBarVisible() ? -1 : 1;
-            context.drawText(frame.client.textRenderer, text, 8 - w + 1, ty + 1, Colors.alpha(0xFF000000, 0.55f), false);
-            context.drawText(frame.client.textRenderer, text, 8 - w, ty, Theme.TEXT, false);
         }
     }
 }
