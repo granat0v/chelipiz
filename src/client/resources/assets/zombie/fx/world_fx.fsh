@@ -575,19 +575,35 @@ void main() {
         a = edge * (uRefract == 1 ? 1.0 : rim * 0.7 + spot * 0.5);
         rgb = col;
     } else if (shape == 18) {
-        // flame: noise climbing a tapering tongue, white core, the colour at the edges
+        // Realistic flame tongue: varied silhouette per seed (vParam.y) and width style (vParam.z: narrow lick .. broad campfire puff),
+        // multi-octave turbulent sway, detached licking tip wisp, and physically inspired blackbody colour ramp.
+        float styleK = clamp(vParam.z, 0.35, 1.8);
         vec2 q = vec2((uv.x - 0.5) * 2.0, uv.y);
-        float n = fbm(vec2(q.x * 2.2 + seed * 13.0, q.y * 2.6 - t * 2.4 - seed * 5.0));
-        float n2 = vnoise(vec2(q.x * 5.0 + seed, q.y * 6.0 - t * 4.0));
-        float width = mix(0.95, 0.06, pow(q.y, 0.85));
-        float d = abs(q.x + (n - 0.5) * 0.5 * q.y) / max(width, 0.02);
-        float body = 1.0 - smoothstep(0.55, 1.0, d + (n2 - 0.5) * 0.35);
-        body *= smoothstep(0.0, 0.07, uv.y) * (1.0 - smoothstep(0.75, 1.0, q.y + (n - 0.5) * 0.3));
-        float heat = body * (1.0 - q.y * 0.75);
-        vec3 c1 = rgb * 0.55;
-        vec3 c3 = mix(rgb, vec3(1.0, 0.97, 0.82), 0.8);
-        rgb = mix(mix(c1, rgb, smoothstep(0.1, 0.5, heat)), c3, smoothstep(0.55, 0.95, heat));
-        a = body * vParam.x;
+        float speed = 2.0 + hash1(seed * 7.3) * 1.9;
+        float sway = (fbm(vec2(seed * 19.1, q.y * 2.1 - t * speed)) - 0.5) * (0.45 + 0.35 * q.y) * q.y;
+        float warp = (vnoise(vec2(q.x * 3.8 + seed * 11.0, q.y * 4.5 - t * (speed * 1.55))) - 0.5) * 0.42;
+        float detail = (fbm(vec2(q.x * 5.2 - seed * 5.7, q.y * 6.2 - t * (speed * 1.9))) - 0.5) * 0.48;
+        float curve = mix(0.92, 0.04, pow(clamp(q.y, 0.0, 1.0), mix(0.55, 1.15, clamp(styleK * 0.55, 0.0, 1.0))));
+        float bulge = 1.0 + 0.25 * sin(q.y * 3.4 + seed * 6.0) * (1.0 - q.y);
+        float w = max(curve * bulge * (0.72 + 0.28 * styleK), 0.03);
+        float d = abs(q.x + sway + warp * q.y) / w;
+        float edge = 1.0 - smoothstep(0.32, 1.0, d + detail * 0.65);
+        float baseSoft = smoothstep(0.0, 0.14, uv.y);
+        float tipCut = 1.0 - smoothstep(0.55, 1.0, q.y + detail * 0.52);
+        // Detached curling tip wisp on taller tongues
+        float wisp = exp(-dot2(vec2((q.x + sway * 1.35) * 3.2, (q.y - 0.84 - 0.08 * sin(t * 4.0 + seed * 13.0)) * 5.5)))
+                * smoothstep(0.45, 0.85, hash1(seed * 31.7 + floor(t * 3.5)));
+        float body = clamp(edge * baseSoft * tipCut + wisp * 0.45, 0.0, 1.0);
+        float heat = clamp(body * (1.08 - q.y * 0.88) + smoothstep(0.55, 0.0, length(vec2(q.x * 1.2, (q.y - 0.16) * 2.2))) * 0.35, 0.0, 1.0);
+        vec3 deep = rgb * vec3(0.38, 0.12, 0.06);
+        vec3 mid = rgb * 1.05;
+        vec3 hot = mix(rgb, vec3(1.0, 0.92, 0.56), 0.68);
+        vec3 core = mix(rgb, vec3(1.0, 0.98, 0.90), 0.90);
+        vec3 col = mix(deep, mid, smoothstep(0.05, 0.38, heat));
+        col = mix(col, hot, smoothstep(0.38, 0.72, heat));
+        col = mix(col, core, smoothstep(0.72, 0.98, heat));
+        rgb = col;
+        a = body * vParam.x * (0.85 + 0.15 * sin(t * 9.0 + seed * 29.0));
     } else if (shape == 19) {
         // glitch hole: a jagged opening into a tunnel of rings, torn by sliding scanline blocks and colour split
         float slice = floor((p.y + 1.0) * 10.0);
@@ -669,35 +685,50 @@ void main() {
         rgb = r.rgb;
         a = r.a;
     } else if (shape == 31) {
-        // shock ripple: a travelling wavelet (crest, then trough) that pushes the picture behind it outwards and
-        // pulls it back, like a drop hitting still water. The push is done in screen space along the on-screen
-        // direction of the radius, and measured in this ring's own pixel thickness, so it reads the same near
-        // and far and never tears. A crest highlight and a faint chromatic split sell it as liquid glass.
+        // Liquid-glass shock wave: volumetric dome distortion INSIDE the ring as well as a crisp crest/trough
+        // ripple travelling along and outside the ring, animated faint caustics, chromatic split, and glossy specular rim.
         float r = length(p);
-        float ringR = vParam.x;
-        float th = max(vParam.y, 0.015);
+        float ringR = max(vParam.x, 0.06);
+        float th = max(vParam.y, 0.02);
+        float strength = vParam.z;
         float x = (r - ringR) / th;
-        float env = exp(-x * x * 0.9);
-        float wavelet = sin(x * 2.4) * env;
+        float outerEnv = exp(-x * x * 0.55);
+        float outerWave = sin(x * 2.3) * outerEnv;
+
+        // Volumetric liquid-glass body inside and right under the glowing ring
+        float inside = 1.0 - smoothstep(ringR - th * 0.15, ringR + th * 1.15, r);
+        float rn = clamp(r / ringR, 0.0, 1.0);
+        float dome = rn * (1.0 - rn * rn) * 1.45; // smooth convex lens gradient from center to ring
+        float innerRip = sin((r - ringR) * 15.0 - t * 3.5) * exp(-max(0.0, ringR - r) * 3.6) * inside;
+        float nShift = (fbm(p * 4.5 + vec2(t * 0.35, -t * 0.28)) - 0.5) * 0.45;
+        float refractAmt = outerWave * 1.15 + (dome * 0.72 + innerRip * 0.42 + nShift * (0.28 * inside + 0.22 * outerEnv)) * inside;
+
         vec2 gr = vec2(dFdx(r), dFdy(r));
         float gLen = max(length(gr), 1e-6);
         vec2 sdir = gr / gLen;
         float pxPerUnit = 1.0 / gLen;
-        float push = clamp(wavelet * vParam.z * th * pxPerUnit * 0.55, -48.0, 48.0);
-        float outer = 1.0 - smoothstep(0.9, 1.0, r);
-        float crest = exp(-pow((x + 0.55) * 2.2, 2.0));
+        float push = clamp(refractAmt * strength * th * pxPerUnit * 0.95, -56.0, 56.0);
+        float outerClip = 1.0 - smoothstep(0.86, 1.0, r);
+        float crest = exp(-pow((x + 0.3) * 1.85, 2.0));
+        float caust = pow(max(0.0, fbm(p * 6.5 + sdir * 0.25 + vec2(t * 0.45, -t * 0.35))), 2.2) * (inside * 0.75 + outerEnv * 0.35);
+
         if (uRefract == 1) {
             vec2 off = -sdir * push;
+            // Subtle swirl perturbation inside the liquid glass pool
+            vec2 swirl = vec2(-sdir.y, sdir.x) * (nShift * strength * th * pxPerUnit * 0.42 * inside);
             vec3 sc;
-            sc.r = sceneAt(off * 1.18).r;
-            sc.g = sceneAt(off).g;
-            sc.b = sceneAt(off * 0.84).b;
-            // light gathers on the crest and thins in the trough
-            sc *= 1.0 + wavelet * 0.10 * vParam.z;
-            rgb = sc + mix(vec3(1.0), rgb, 0.55) * crest * 0.22 * vParam.z;
-            a = smoothstep(0.02, 0.18, env) * outer;
+            sc.r = sceneAt((off + swirl) * 1.22).r;
+            sc.g = sceneAt(off + swirl).g;
+            sc.b = sceneAt((off + swirl) * 0.80).b;
+            // Subtle liquid glass depth shading + specular crest & moving caustics
+            sc *= 1.0 + (outerWave * 0.14 + dome * 0.08) * strength;
+            vec3 glassTint = mix(vec3(0.92, 0.97, 1.0), rgb, 0.45);
+            sc += glassTint * (crest * 0.32 + caust * 0.28) * strength;
+            rgb = sc;
+            float cov = max(smoothstep(0.02, 0.18, outerEnv), inside * 0.92);
+            a = cov * outerClip;
         } else {
-            a = crest * 0.32 * outer;
+            a = (crest * 0.38 + caust * 0.18) * outerClip;
         }
     } else if (shape == 32) {
         // five lines of a music staff, fading at the ends
@@ -863,6 +894,143 @@ void main() {
         float inner = 1.0 - smoothstep(0.0, 0.85, m);
         rgb = mix(rgb, vec3(1.0), clamp(core * 1.4 + inner * 0.35, 0.0, 1.0));
         a = max(body * (0.75 + 0.25 * inner), glowK * 0.42) + core * 0.6;
+    } else if (shape == 52) {
+        // Scorched / charred ground decal beneath Fire jump circles: organic soot ring + fading embers.
+        // vParam.x = life progress (0..1), vParam.y = seed.
+        float p0 = clamp(vParam.x, 0.0, 1.0);
+        float r = length(p);
+        float ang = atan(p.y, p.x);
+        float warp = fbm(p * 3.4 + seed * 17.0);
+        float fine = vnoise(p * 11.0 - seed * 9.0);
+        float raggedR = r + (warp - 0.5) * 0.26;
+        float sootRing = exp(-pow((raggedR - 0.52) / 0.26, 2.0));
+        float innerChar = (1.0 - smoothstep(0.0, 0.68, raggedR)) * 0.48 * (0.65 + 0.35 * fine);
+        float scorch = clamp((sootRing * 0.85 + innerChar) * (0.55 + 0.65 * warp), 0.0, 1.0) * win(r);
+        // Glowing ember cracks cooling smoothly from bright orange to ash
+        float cool = 1.0 - smoothstep(0.18, 0.92, p0);
+        float crack = smoothstep(0.68, 0.84, fbm(vec2(ang * 3.2 + seed * 5.0, r * 5.5 + warp * 1.6)))
+                * sootRing * cool * (0.65 + 0.35 * sin(t * 6.0 + warp * 15.0));
+        vec3 ash = vec3(0.05, 0.04, 0.035) * (0.75 + 0.5 * fine);
+        vec3 ember = mix(rgb * vec3(1.1, 0.42, 0.08), vec3(1.0, 0.72, 0.25), clamp(crack * 1.1, 0.0, 1.0));
+        rgb = mix(ash, ember, clamp(crack * 1.15, 0.0, 1.0));
+        float fadeIn = smoothstep(0.0, 0.14, p0);
+        float fadeOut = 1.0 - smoothstep(0.55, 1.0, p0);
+        a = clamp(scorch * 0.72 + crack * 0.6, 0.0, 0.88) * fadeIn * fadeOut;
+    } else if (shape == 53) {
+        // Volumetric bullet-in-glass fracture: parallax layers, jagged random radial cracks, secondary forks,
+        // concentric spiderweb rings, bright impact crater. vParam.x = expand progress (0..1), vParam.y = seed, vParam.z = ray count.
+        float prog = clamp(vParam.x, 0.0, 1.0);
+        float spread = smoothstep(0.0, 1.0, min(1.0, prog * 4.5)); // cracks burst outward quickly
+        float raysF = clamp(floor(vParam.z + 0.5), 5.0, 16.0);
+        int rays = int(raysF);
+        float r0 = length(p);
+        float outerClip = 1.0 - smoothstep(0.84, 1.0, r0);
+        float crackSum = 0.0;
+        float coreGlow = 0.0;
+        vec2 refractDir = vec2(0.0);
+        float parallaxAccum = 0.0;
+
+        // 2-layer volumetric depth stack (top glass lip + deeper inner fracture reflection)
+        for (int layer = 0; layer < 2; layer++) {
+            float lf = float(layer);
+            vec2 q = p * (1.0 + lf * 0.11) + (lf * 0.032) * vec2(sin(seed * 7.0), cos(seed * 5.0));
+            float r = length(q);
+            float ang = atan(q.y, q.x);
+            float layerW = layer == 0 ? 1.0 : 0.42;
+            float layerCrack = 0.0;
+
+            for (int i = 0; i < 16; i++) {
+                if (i >= rays) {
+                    break;
+                }
+                float fi = float(i);
+                float baseAng = -PI + (fi + 0.15 + 0.7 * hash1(seed * 19.3 + fi * 4.17)) * (TAU / raysF);
+                float rayLen = (0.42 + 0.50 * hash1(seed * 31.1 + fi * 7.73)) * spread;
+                float da = mod(ang - baseAng + PI, TAU) - PI;
+                // Multi-segment jagged bend along the crack
+                float seg1 = (hash1(seed * 13.7 + fi * 9.31 + floor(r * 6.5)) - 0.5) * 0.18;
+                float bend = (vnoise(vec2(r * 9.0 + fi * 3.1, seed * 23.0)) - 0.5) * 0.16 + seg1 * smoothstep(0.05, 0.28, r);
+                float dist = abs(da - bend) * max(r, 0.02);
+                float widthR = mix(0.020, 0.005, clamp(r / max(rayLen, 0.05), 0.0, 1.0));
+                float inRay = smoothstep(0.0, 0.04, r) * (1.0 - smoothstep(rayLen - 0.05, rayLen, r));
+                float mainLine = exp(-pow(dist / widthR, 2.0)) * inRay;
+                float lip = exp(-pow(dist / (widthR * 2.6), 2.0)) * inRay;
+                layerCrack = max(layerCrack, mainLine * 1.1 + lip * 0.35);
+
+                // Side fork branching off halfway along selected rays
+                if (hash1(seed * 53.3 + fi * 2.91) > 0.35) {
+                    float forkR = 0.22 + 0.24 * hash1(seed * 17.9 + fi * 5.1);
+                    float forkSide = hash1(seed * 7.1 + fi * 11.3) > 0.5 ? 1.0 : -1.0;
+                    float forkAng = baseAng + bend + forkSide * (0.35 + 0.25 * hash1(seed * 29.0 + fi));
+                    float fd = sdSeg(q, vec2(cos(baseAng + bend), sin(baseAng + bend)) * forkR,
+                            vec2(cos(forkAng), sin(forkAng)) * (forkR + 0.22 * spread));
+                    layerCrack = max(layerCrack, exp(-pow(fd / 0.009, 2.0)) * step(forkR, rayLen));
+                }
+                if (layer == 0 && mainLine > 0.15) {
+                    refractDir += vec2(-sin(baseAng), cos(baseAng)) * (da - bend >= 0.0 ? 1.0 : -1.0) * mainLine;
+                }
+            }
+
+            // Concentric spiderweb rings linking neighbouring rays
+            for (int ri = 0; ri < 3; ri++) {
+                float fr = float(ri);
+                float ringR = (0.16 + fr * 0.18 + (hash1(seed * 41.0 + fr * 6.3) - 0.5) * 0.06) * spread;
+                float sectorHash = hash1(seed * 67.0 + floor((ang + PI) / TAU * raysF) * 3.7 + fr * 13.0);
+                if (sectorHash > 0.24) {
+                    float jitter = (sectorHash - 0.5) * 0.045;
+                    float rd = abs(r - (ringR + jitter));
+                    layerCrack = max(layerCrack, exp(-pow(rd / 0.0095, 2.0)) * smoothstep(0.06, 0.1, ringR) * 0.9);
+                }
+            }
+
+            crackSum = max(crackSum, layerCrack * layerW);
+            parallaxAccum += layerCrack * layerW;
+        }
+
+        // Bullet impact crater in the middle: hot shattered core + faceted rim
+        float craterR = 0.095 * spread;
+        float crater = exp(-dot2(p / max(craterR * 1.15, 0.02)) * 2.2);
+        float craterRim = exp(-pow((r0 - craterR) / 0.022, 2.0)) * smoothstep(0.02, 0.08, craterR);
+        coreGlow = crater * 0.95 + craterRim * 0.85;
+
+        if (uRefract == 1) {
+            float px = max(fwidth(uv.x) * uScreen.x, 1.0);
+            float sectorTilt = (hash1(floor((atan(p.y, p.x) + PI) / TAU * raysF) + seed * 11.0) - 0.5) * 2.0;
+            vec2 glassOff = (refractDir * 0.26 + normalize(p + vec2(1e-4)) * (crater * 0.35 + sectorTilt * 0.09 * smoothstep(0.05, 0.65, r0) * spread)) * px * 0.16;
+            vec3 sc;
+            sc.r = sceneAt(glassOff * 1.24).r;
+            sc.g = sceneAt(glassOff).g;
+            sc.b = sceneAt(glassOff * 0.78).b;
+            float shard = smoothstep(0.02, 0.16, crackSum + crater * 0.7 + smoothstep(0.55 * spread, 0.0, r0) * 0.55);
+            rgb = sc + mix(vec3(0.95, 0.98, 1.0), rgb, 0.45) * (crackSum * 0.28 + craterRim * 0.35);
+            a = shard * outerClip;
+        } else {
+            float energy = clamp(crackSum * 1.05 + coreGlow + parallaxAccum * 0.25, 0.0, 1.5);
+            vec3 hotCol = mix(rgb, vec3(0.96, 0.99, 1.0), clamp(coreGlow * 0.75 + crackSum * 0.55, 0.0, 0.95));
+            rgb = hotCol;
+            a = energy * outerClip;
+        }
+    } else if (shape == 54) {
+        // Soft volumetric vapour/mist trail (U = arc length in blocks, V = 0..1 across). Zero sharp edges, no seams.
+        float v = clamp(uv.y, 0.0, 1.0);
+        float across = sin(PI * v);
+        float softBand = pow(across, 2.1);
+        float n1 = fbm(vec2(uv.x * 1.15 + t * 0.85, v * 2.6 + seed * 9.0));
+        float n2 = fbm(vec2(uv.x * 2.25 + t * 1.35 + 4.3, v * 3.8 - t * 0.45 + n1 * 0.9));
+        float wisps = smoothstep(0.22, 0.88, mix(n1, n2, 0.5));
+        float core = exp(-pow((v - 0.5) * 3.4, 2.0)) * (0.45 + 0.55 * n1);
+        float edgeErode = smoothstep(0.0, 0.55, across - (1.0 - n1) * 0.22);
+        a = (softBand * (0.35 + 0.65 * wisps) * 0.78 + core * 0.28) * edgeErode;
+        rgb = mix(rgb, vec3(1.0), clamp(core * 0.42 + wisps * 0.16, 0.0, 0.6));
+    } else if (shape == 55) {
+        // Unified single-pass neon beam ribbon: bright crisp filament + smooth saturated tube + wide soft halo.
+        float v = abs(uv.y - 0.5) * 2.0;
+        float core = exp(-v * v * 95.0);
+        float body = exp(-v * v * 15.0);
+        float haloV = exp(-v * v * 3.2) * 0.42;
+        float wv = win(v);
+        a = (core * 0.95 + body * 0.72 + haloV) * wv;
+        rgb = mix(rgb, vec3(1.0), clamp(core * 0.62, 0.0, 0.85));
     }
     a = clamp(a, 0.0, 1.0) * vColor.a;
     if (a < 0.002) {

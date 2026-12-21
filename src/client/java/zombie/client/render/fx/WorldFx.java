@@ -121,6 +121,14 @@ public final class WorldFx {
     public static final int MOTE = 47;
     /** Pillar of light for streaks (U up): white thread, banded shaft, haze, fades up and into the ground. */
     public static final int PILLAR = 48;
+    /** Scorched / charred ground ring under JumpCircles fire (non-bloom alpha pass). */
+    public static final int SCORCH = 52;
+    /** Volumetric bullet-in-glass fracture crack decal with parallax depth (refract + additive glow). */
+    public static final int FRACTURE = 53;
+    /** Soft procedural vapour/mist ribbon flowing along arc length U, seamless on turns. */
+    public static final int WIND_MIST = 54;
+    /** Unified single-pass neon beam ribbon (core + inner glow + outer halo) with zero seam overlap. */
+    public static final int NEON_LINE = 55;
 
     private static final int FLOATS = 13;
     /** Opaque solids (cubes, swords, spikes, drifts): drawn first, with depth writes, so they hide each other. */
@@ -1663,6 +1671,248 @@ public final class WorldFx {
             psx = sx;
             psy = sy;
             psz = sz;
+            pc = c;
+        }
+    }
+
+    /**
+     * Smooth camera-facing ribbon along points (xyz triples) with arc-length U (in world blocks) so procedural
+     * noise never stretches, stable side alignment on sharp turns (never twists to edge-on or flips 180 deg),
+     * and exact shared edge vertices between neighbouring quads so zero seams or double-blended overlaps appear.
+     */
+    public static void ribbonSmooth(boolean additive, int shape, double[] points, int count, float width,
+                                    Gradient color, Gradient widthMul) {
+        if (count < 2) {
+            return;
+        }
+        double px = 0, py = 0, pz = 0;
+        double psx = 0, psy = 0, psz = 0;
+        double prevNx = 0, prevNy = 0, prevNz = 0;
+        boolean haveN = false;
+        double arc = 0.0;
+        float prevU = 0f;
+        int pc = 0;
+        for (int i = 0; i < count; i++) {
+            double x = points[i * 3];
+            double y = points[i * 3 + 1];
+            double z = points[i * 3 + 2];
+            if (i > 0) {
+                double sx = x - px;
+                double sy = y - py;
+                double sz = z - pz;
+                arc += Math.sqrt(sx * sx + sy * sy + sz * sz);
+            }
+            int a = Math.max(0, i - 1);
+            int b = Math.min(count - 1, i + 1);
+            double dx = points[b * 3] - points[a * 3];
+            double dy = points[b * 3 + 1] - points[a * 3 + 1];
+            double dz = points[b * 3 + 2] - points[a * 3 + 2];
+            double tlen = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            double tx, ty, tz;
+            if (tlen < 1.0e-7) {
+                tx = 1;
+                ty = 0;
+                tz = 0;
+            } else {
+                tx = dx / tlen;
+                ty = dy / tlen;
+                tz = dz / tlen;
+            }
+            // Vector from the ribbon point toward the camera
+            double vx = camX - x;
+            double vy = camY - y;
+            double vz = camZ - z;
+            double vlen = Math.sqrt(vx * vx + vy * vy + vz * vz);
+            if (vlen > 1.0e-7) {
+                vx /= vlen;
+                vy /= vlen;
+                vz /= vlen;
+            } else {
+                vx = 0;
+                vy = 1;
+                vz = 0;
+            }
+            double align = Math.abs(tx * vx + ty * vy + tz * vz);
+            double rx = ty * vz - tz * vy;
+            double ry = tz * vx - tx * vz;
+            double rz = tx * vy - ty * vx;
+            double rlen = Math.sqrt(rx * rx + ry * ry + rz * rz);
+            double nx, ny, nz;
+            if (rlen < 1.0e-5) {
+                if (haveN) {
+                    double d = prevNx * tx + prevNy * ty + prevNz * tz;
+                    nx = prevNx - d * tx;
+                    ny = prevNy - d * ty;
+                    nz = prevNz - d * tz;
+                    double nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                    if (nl > 1.0e-5) {
+                        nx /= nl;
+                        ny /= nl;
+                        nz /= nl;
+                    } else {
+                        nx = prevNx;
+                        ny = prevNy;
+                        nz = prevNz;
+                    }
+                } else {
+                    nx = Math.abs(ty) < 0.9 ? 1 : 0;
+                    ny = Math.abs(ty) < 0.9 ? 0 : 1;
+                    nz = 0;
+                }
+            } else {
+                nx = rx / rlen;
+                ny = ry / rlen;
+                nz = rz / rlen;
+                if (haveN) {
+                    // Keep the ribbon side coherent with the previous segment so turns never bow-tie or flip.
+                    double dot = nx * prevNx + ny * prevNy + nz * prevNz;
+                    if (dot < 0.0) {
+                        nx = -nx;
+                        ny = -ny;
+                        nz = -nz;
+                        dot = -dot;
+                    }
+                    // When viewing almost straight down the tangent, ease toward the previous normal to kill popping.
+                    if (align > 0.85 || dot < 0.2) {
+                        double d = prevNx * tx + prevNy * ty + prevNz * tz;
+                        double pxn = prevNx - d * tx;
+                        double pyn = prevNy - d * ty;
+                        double pzn = prevNz - d * tz;
+                        double pl = Math.sqrt(pxn * pxn + pyn * pyn + pzn * pzn);
+                        if (pl > 1.0e-5) {
+                            double blend = align > 0.85 ? Math.min(1.0, (align - 0.85) / 0.14) : 0.65;
+                            nx = nx * (1.0 - blend) + (pxn / pl) * blend;
+                            ny = ny * (1.0 - blend) + (pyn / pl) * blend;
+                            nz = nz * (1.0 - blend) + (pzn / pl) * blend;
+                            double nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+                            if (nl > 1.0e-5) {
+                                nx /= nl;
+                                ny /= nl;
+                                nz /= nl;
+                            }
+                        }
+                    }
+                }
+            }
+            prevNx = nx;
+            prevNy = ny;
+            prevNz = nz;
+            haveN = true;
+
+            float k = i / (float) (count - 1);
+            float w = width * (widthMul == null ? 1f : Float.intBitsToFloat(widthMul.at(k)));
+            double sx = nx * (w * 0.5);
+            double sy = ny * (w * 0.5);
+            double sz = nz * (w * 0.5);
+            int c = color.at(k);
+            float u = (float) arc;
+            if (i > 0) {
+                quadUv(additive, shape,
+                        px - psx, py - psy, pz - psz, pc, prevU, 0f,
+                        x - sx, y - sy, z - sz, c, u, 0f,
+                        x + sx, y + sy, z + sz, c, u, 1f,
+                        px + psx, py + psy, pz + psz, pc, prevU, 1f);
+            }
+            px = x;
+            py = y;
+            pz = z;
+            psx = sx;
+            psy = sy;
+            psz = sz;
+            prevU = u;
+            pc = c;
+        }
+    }
+
+    /**
+     * Volumetric non-flat 3D gust/streak ribbon: two orthogonal tapered strips sharing the curve spine so the
+     * line reads with true 3D thickness from every viewing angle (zero flat billboard pop, zero bloom required).
+     */
+    public static void ribbonCross(boolean additive, int shape, double[] points, int count, float[] halfWidths,
+                                   Gradient color) {
+        if (count < 2) {
+            return;
+        }
+        double n1x = 0, n1y = 1, n1z = 0;
+        double n2x = 1, n2y = 0, n2z = 0;
+        double px = 0, py = 0, pz = 0;
+        double p1x = 0, p1y = 0, p1z = 0;
+        double p2x = 0, p2y = 0, p2z = 0;
+        int pc = 0;
+        boolean init = false;
+        for (int i = 0; i < count; i++) {
+            double x = points[i * 3];
+            double y = points[i * 3 + 1];
+            double z = points[i * 3 + 2];
+            int a = Math.max(0, i - 1);
+            int b = Math.min(count - 1, i + 1);
+            double tx = points[b * 3] - points[a * 3];
+            double ty = points[b * 3 + 1] - points[a * 3 + 1];
+            double tz = points[b * 3 + 2] - points[a * 3 + 2];
+            double tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+            if (tl < 1.0e-7) {
+                tx = 1;
+                ty = 0;
+                tz = 0;
+            } else {
+                tx /= tl;
+                ty /= tl;
+                tz /= tl;
+            }
+            if (!init) {
+                double ux = Math.abs(ty) < 0.9 ? 0 : 1;
+                double uy = Math.abs(ty) < 0.9 ? 1 : 0;
+                double uz = 0;
+                n1x = ty * uz - tz * uy;
+                n1y = tz * ux - tx * uz;
+                n1z = tx * uy - ty * ux;
+                double l1 = Math.sqrt(n1x * n1x + n1y * n1y + n1z * n1z);
+                n1x /= l1;
+                n1y /= l1;
+                n1z /= l1;
+                init = true;
+            } else {
+                double d = n1x * tx + n1y * ty + n1z * tz;
+                n1x -= d * tx;
+                n1y -= d * ty;
+                n1z -= d * tz;
+                double l1 = Math.sqrt(n1x * n1x + n1y * n1y + n1z * n1z);
+                if (l1 > 1.0e-6) {
+                    n1x /= l1;
+                    n1y /= l1;
+                    n1z /= l1;
+                }
+            }
+            n2x = ty * n1z - tz * n1y;
+            n2y = tz * n1x - tx * n1z;
+            n2z = tx * n1y - ty * n1x;
+            float hw = halfWidths[i];
+            double s1x = n1x * hw, s1y = n1y * hw, s1z = n1z * hw;
+            double s2x = n2x * hw, s2y = n2y * hw, s2z = n2z * hw;
+            float k = i / (float) (count - 1);
+            int c = color.at(k);
+            if (i > 0) {
+                float u0 = (i - 1f) / (count - 1);
+                quadUv(additive, shape,
+                        px - p1x, py - p1y, pz - p1z, pc, u0, 0f,
+                        x - s1x, y - s1y, z - s1z, c, k, 0f,
+                        x + s1x, y + s1y, z + s1z, c, k, 1f,
+                        px + p1x, py + p1y, pz + p1z, pc, u0, 1f);
+                quadUv(additive, shape,
+                        px - p2x, py - p2y, pz - p2z, pc, u0, 0f,
+                        x - s2x, y - s2y, z - s2z, c, k, 0f,
+                        x + s2x, y + s2y, z + s2z, c, k, 1f,
+                        px + p2x, py + p2y, pz + p2z, pc, u0, 1f);
+            }
+            px = x;
+            py = y;
+            pz = z;
+            p1x = s1x;
+            p1y = s1y;
+            p1z = s1z;
+            p2x = s2x;
+            p2y = s2y;
+            p2z = s2z;
             pc = c;
         }
     }

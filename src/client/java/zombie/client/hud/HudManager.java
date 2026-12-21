@@ -5,6 +5,7 @@ import zombie.client.hud.element.ChatElement;
 import zombie.client.hud.element.CooldownsElement;
 import zombie.client.hud.element.EffectsElement;
 import zombie.client.hud.element.HotbarElement;
+import zombie.client.hud.element.InventoryElement;
 import zombie.client.hud.element.TargetHudElement;
 import zombie.client.hud.element.InfoElement;
 import zombie.client.hud.element.IslandElement;
@@ -52,11 +53,12 @@ public final class HudManager {
     public static final TargetHudElement TARGET = new TargetHudElement();
     public static final CooldownsElement COOLDOWNS = new CooldownsElement();
     public static final ArmorElement ARMOR = new ArmorElement();
+    public static final InventoryElement INVENTORY = new InventoryElement();
     public static final MediaPlayerElement MEDIA = new MediaPlayerElement();
     public static final KeyBindsElement KEYBINDS = new KeyBindsElement();
 
     private static final List<HudElement> ELEMENTS = List.of(CHAT, HOTBAR, ISLAND, MODULES, EFFECTS, SCOREBOARD, INFO,
-            TARGET, COOLDOWNS, ARMOR, MEDIA, KEYBINDS, NOTIFICATIONS);
+            TARGET, COOLDOWNS, ARMOR, INVENTORY, MEDIA, KEYBINDS, NOTIFICATIONS);
 
     /** Top edge and width of our hotbar in GUI-scaled units, or -1 while it is not drawn. */
     private static float hotbarTop = -1f;

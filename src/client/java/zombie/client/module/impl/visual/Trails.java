@@ -40,6 +40,7 @@ public final class Trails extends VisualModule {
     private final NumberSetting bubbles = add(new NumberSetting("Bubble amount", 50, 10, 100, 1).suffix("%")
             .visibleWhen(() -> style.isEnabled("Bubbles")));
     private final NumberSetting streams = add(new NumberSetting("Streams", 3, 1, 5, 1)
+            .describe("Density of volumetric wind gust lines around the mist trail")
             .visibleWhen(() -> style.isEnabled("Wind")));
     private final NumberSetting pathGlow = add(new NumberSetting("Border glow", 0.25, 0.05, 0.8, 0.05).suffix(" bl")
             .visibleWhen(() -> style.isEnabled("Path")));
@@ -62,8 +63,35 @@ public final class Trails extends VisualModule {
         boolean stepInit;
         boolean left;
         double bubbleDist;
+        double gustDist;
         double lastX;
         double lastZ;
+        double velX;
+        double velY;
+        double velZ;
+        long lastMove;
+    }
+
+    /** Volumetric 3D wind gust line drifting individually inside and around the player's mist trail. */
+    private static final class Gust {
+        double x;
+        double y;
+        double z;
+        double vx;
+        double vy;
+        double vz;
+        double dirX;
+        double dirY;
+        double dirZ;
+        double curveX;
+        double curveY;
+        double curveZ;
+        float curveAmp;
+        float length;
+        float thickness;
+        float tintMix; // 0 = pure white, ~0.78 = light accent tint
+        long born;
+        float life;
     }
 
     private static final class Step {
@@ -89,6 +117,7 @@ public final class Trails extends VisualModule {
     private final Map<Entity, Trail> trails = new WeakHashMap<>();
     private final List<Step> steps = new ArrayList<>();
     private final List<Bubble> bubbleList = new ArrayList<>();
+    private final List<Gust> gustList = new ArrayList<>();
     /** Path: block (packed) -> last time it was walked on. */
     private final Map<Long, Long> lit = new HashMap<>();
     private final Map<Long, Integer> litY = new HashMap<>();
@@ -98,6 +127,9 @@ public final class Trails extends VisualModule {
     private net.minecraft.client.world.ClientWorld lastWorld;
     private Sample[] sampleBuf = new Sample[64];
     private double[] points = new double[256 * 3];
+    private float[] pointAges = new float[256];
+    private final double[] gustPts = new double[8 * 3];
+    private final float[] gustW = new float[8];
 
     public Trails() {
         super("Trails", "A trail behind you: footprints, a beam, bubbles, wind or glowing blocks");
@@ -113,6 +145,7 @@ public final class Trails extends VisualModule {
         trails.clear();
         steps.clear();
         bubbleList.clear();
+        gustList.clear();
         lit.clear();
         litY.clear();
     }
@@ -131,6 +164,7 @@ public final class Trails extends VisualModule {
             trails.clear();
             steps.clear();
             bubbleList.clear();
+            gustList.clear();
             lit.clear();
             litY.clear();
             lastWorld = mc.world;
@@ -188,6 +222,9 @@ public final class Trails extends VisualModule {
         if (style.isEnabled("Path")) {
             drawPath(now, life, a);
         }
+        if (style.isEnabled("Wind")) {
+            drawGusts(now, a);
+        }
     }
 
     /** Our own trail is still drawn in first person (it is behind us), it only starts a little back. */
@@ -201,13 +238,25 @@ public final class Trails extends VisualModule {
             double dx = x - last.x;
             double dy = y - last.y;
             double dz = z - last.z;
-            if (dx * dx + dy * dy + dz * dz < 0.06 * 0.06) {
+            double dSq = dx * dx + dy * dy + dz * dz;
+            if (dSq < 0.08 * 0.08) {
                 return;
             }
-            if (dx * dx + dy * dy + dz * dz > 16) {
+            if (dSq > 16) {
                 // teleported: start over instead of a long line across the world
                 t.samples.clear();
+                t.velX = t.velY = t.velZ = 0;
+                t.lastMove = now;
+            } else {
+                long dtMs = Math.max(1L, now - t.lastMove);
+                double inv = 1000.0 / dtMs;
+                t.velX = t.velX * 0.55 + dx * inv * 0.45;
+                t.velY = t.velY * 0.55 + dy * inv * 0.45;
+                t.velZ = t.velZ * 0.55 + dz * inv * 0.45;
+                t.lastMove = now;
             }
+        } else {
+            t.lastMove = now;
         }
         Sample s = new Sample();
         s.x = x;
@@ -215,13 +264,16 @@ public final class Trails extends VisualModule {
         s.z = z;
         s.time = now;
         t.samples.addLast(s);
-        if (t.samples.size() > 400) {
+        if (t.samples.size() > 260) {
             t.samples.pollFirst();
         }
     }
 
-    /** Catmull-Rom subdivision of the samples into {@link #points}; returns the number of points. */
-    private int smooth(Trail t, double yOffset, int sub) {
+    /**
+     * Centripetal Catmull-Rom subdivision (alpha = 0.5) into {@link #points} + {@link #pointAges}.
+     * Centripetal parameterization eliminates cusps, overshoots and self-intersecting loops on tight turns.
+     */
+    private int smooth(Trail t, double yOffset, int sub, long now, long life) {
         int n = t.samples.size();
         if (n < 2) {
             return 0;
@@ -238,17 +290,37 @@ public final class Trails extends VisualModule {
         if (points.length < total * 3) {
             points = new double[total * 3 * 2];
         }
+        if (pointAges.length < total) {
+            pointAges = new float[total * 2];
+        }
+        double invLife = 1.0 / Math.max(1L, life);
         int k = 0;
         for (int i = 0; i < n - 1; i++) {
-            Sample p0 = s[Math.max(0, i - 1)];
             Sample p1 = s[i];
             Sample p2 = s[i + 1];
-            Sample p3 = s[Math.min(n - 1, i + 2)];
+            Sample p0 = i > 0 ? s[i - 1] : null;
+            Sample p3 = i + 2 < n ? s[i + 2] : null;
+            double p0x = p0 != null ? p0.x : p1.x + (p1.x - p2.x);
+            double p0y = p0 != null ? p0.y : p1.y + (p1.y - p2.y);
+            double p0z = p0 != null ? p0.z : p1.z + (p1.z - p2.z);
+            double p3x = p3 != null ? p3.x : p2.x + (p2.x - p1.x);
+            double p3y = p3 != null ? p3.y : p2.y + (p2.y - p1.y);
+            double p3z = p3 != null ? p3.z : p2.z + (p2.z - p1.z);
+
+            double t0 = 0.0;
+            double t1 = tj(t0, p0x, p0y, p0z, p1.x, p1.y, p1.z);
+            double t2 = tj(t1, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+            double t3 = tj(t2, p2.x, p2.y, p2.z, p3x, p3y, p3z);
+            double span = Math.max(1.0e-5, t2 - t1);
+
             for (int j = 0; j < sub; j++) {
                 double u = j / (double) sub;
-                points[k * 3] = cr(p0.x, p1.x, p2.x, p3.x, u);
-                points[k * 3 + 1] = cr(p0.y, p1.y, p2.y, p3.y, u) + yOffset;
-                points[k * 3 + 2] = cr(p0.z, p1.z, p2.z, p3.z, u);
+                double tt = t1 + span * u;
+                points[k * 3] = ccr(t0, t1, t2, t3, tt, p0x, p1.x, p2.x, p3x);
+                points[k * 3 + 1] = ccr(t0, t1, t2, t3, tt, p0y, p1.y, p2.y, p3y) + yOffset;
+                points[k * 3 + 2] = ccr(t0, t1, t2, t3, tt, p0z, p1.z, p2.z, p3z);
+                double st = p1.time + (p2.time - p1.time) * u;
+                pointAges[k] = (float) Math.max(0.0, Math.min(1.0, 1.0 - (now - st) * invLife));
                 k++;
             }
         }
@@ -256,72 +328,207 @@ public final class Trails extends VisualModule {
         points[k * 3] = lastS.x;
         points[k * 3 + 1] = lastS.y + yOffset;
         points[k * 3 + 2] = lastS.z;
+        pointAges[k] = (float) Math.max(0.0, Math.min(1.0, 1.0 - (now - lastS.time) * invLife));
         return k + 1;
     }
 
-    private static double cr(double p0, double p1, double p2, double p3, double t) {
-        double t2 = t * t;
-        double t3 = t2 * t;
-        return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+    private static double tj(double ti, double ax, double ay, double az, double bx, double by, double bz) {
+        double dx = bx - ax;
+        double dy = by - ay;
+        double dz = bz - az;
+        return ti + Math.max(1.0e-4, Math.pow(dx * dx + dy * dy + dz * dz, 0.25));
+    }
+
+    private static double ccr(double t0, double t1, double t2, double t3, double t,
+                              double p0, double p1, double p2, double p3) {
+        double a1 = ((t1 - t) * p0 + (t - t0) * p1) / Math.max(1.0e-5, t1 - t0);
+        double a2 = ((t2 - t) * p1 + (t - t1) * p2) / Math.max(1.0e-5, t2 - t1);
+        double a3 = ((t3 - t) * p2 + (t - t2) * p3) / Math.max(1.0e-5, t3 - t2);
+        double b1 = ((t2 - t) * a1 + (t - t0) * a2) / Math.max(1.0e-5, t2 - t0);
+        double b2 = ((t3 - t) * a2 + (t - t1) * a3) / Math.max(1.0e-5, t3 - t1);
+        return ((t2 - t) * b1 + (t - t1) * b2) / Math.max(1.0e-5, t2 - t1);
+    }
+
+    private float sampleAge(float k, int count) {
+        int idx = Math.max(0, Math.min(count - 1, Math.round(k * (count - 1))));
+        return pointAges[idx];
     }
 
     // ------------------------------------------------------------------ beam
 
     private void beam(Trail t, long now, long life, float a) {
-        int n = smooth(t, beamHeight.getFloat(), 4);
+        int n = smooth(t, beamHeight.getFloat(), 4, now, life);
         if (n < 2) {
             return;
         }
         float w = width.getFloat();
-        WorldFx.ribbon(true, WorldFx.BEAM, points, n, w * 0.45f,
-                k -> alpha(gradient(k * 0.8f), a * k * k));
-        WorldFx.ribbon(true, WorldFx.STRIP, points, n, w * 2.2f,
-                k -> alpha(gradient(k * 0.8f + 0.1f), a * 0.35f * k));
+        float prevGlow = WorldFx.glowStrength();
+        WorldFx.glow(0.85f);
+        // Single unified camera-facing neon ribbon (zero seam overlap, zero corner twist, smooth age-based fade)
+        WorldFx.ribbonSmooth(true, WorldFx.NEON_LINE, points, n, w * 1.9f,
+                k -> {
+                    float age = sampleAge(k, n);
+                    float headSoft = Math.min(1f, (1f - k) * 14f + 0.15f);
+                    float tailFade = age * age * (3f - 2f * age);
+                    return alpha(gradient(age * 0.85f), a * tailFade * headSoft);
+                },
+                k -> {
+                    float age = sampleAge(k, n);
+                    return Float.floatToRawIntBits(0.45f + 0.55f * (float) Math.sqrt(Math.max(0f, age)));
+                });
+        WorldFx.glow(prevGlow);
     }
 
-    // ------------------------------------------------------------------ wind
+    // ------------------------------------------------------------------ wind (mist + 3D gust lines)
 
     private void wind(Trail t, long now, long life, float a, Entity e) {
-        int count = streams.getInt();
-        float w = width.getFloat();
-        float time = WorldFx.time();
         float h = e.getHeight();
-        // each stream is a soft 3D ribbon that flows along the path, swaying sideways and undulating up and down
-        for (int sIdx = 0; sIdx < count; sIdx++) {
-            float lane = count == 1 ? 0.5f : sIdx / (float) (count - 1);
-            int n = smooth(t, h * (0.25f + 0.5f * lane), 5);
-            if (n < 2) {
+        int n = smooth(t, h * 0.48, 4, now, life);
+        if (n >= 2) {
+            float w = Math.max(0.28f, width.getFloat() * 4.4f);
+            float prevGlow = WorldFx.glowStrength();
+            WorldFx.glow(0.32f);
+            WorldFx.param(1f, (System.identityHashCode(e) & 255) / 255f, 1f);
+            // Single seamless vapour/mist band behind the player that widens and dissipates naturally at the tail.
+            WorldFx.ribbonSmooth(true, WorldFx.WIND_MIST, points, n, w,
+                    k -> {
+                        float age = sampleAge(k, n);
+                        // Smooth start behind player + long organic dissolve into thin air (never ends like a cut tail)
+                        float near = smoothstep(0.0f, 0.08f, 1f - k);
+                        float fade = age * age * (3f - 2f * age) * near;
+                        int col = ColorUtil.lerp(0xFFF6F9FF, gradient(age * 0.45f), 0.35f + 0.35f * (1f - age));
+                        return alpha(col, a * 0.52f * fade);
+                    },
+                    k -> {
+                        float age = sampleAge(k, n);
+                        // Slightly narrow right behind shoulders, expanding gently as vapour disperses backward
+                        return Float.floatToRawIntBits(0.68f + (1f - age) * 1.15f);
+                    });
+            WorldFx.resetParam();
+            WorldFx.glow(prevGlow);
+        }
+        spawnGusts(t, e, now);
+    }
+
+    private static float smoothstep(float e0, float e1, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - e0) / Math.max(1e-5f, e1 - e0)));
+        return t * t * (3f - 2f * t);
+    }
+
+    private void spawnGusts(Trail t, Entity e, long now) {
+        double speed = Math.sqrt(t.velX * t.velX + t.velZ * t.velZ);
+        if (speed < 0.35 || t.samples.isEmpty()) {
+            return;
+        }
+        int density = streams.getInt();
+        double dtDist = speed * Math.min(0.05, Math.max(0.001, WorldFx.frameSeconds()));
+        t.gustDist += dtDist;
+        double every = 0.42 - density * 0.055; // sparse and realistic, light on FPS
+        int maxActive = 18 + density * 6;
+        while (t.gustDist >= every && gustList.size() < maxActive) {
+            t.gustDist -= every;
+            spawnGust(t, e, speed, now);
+        }
+    }
+
+    private void spawnGust(Trail t, Entity e, double speed, long now) {
+        // Pick a random point near the player or inside the recent mist wake
+        double h = e.getHeight();
+        double dirX = t.velX / speed;
+        double dirZ = t.velZ / speed;
+        double sideX = -dirZ;
+        double sideZ = dirX;
+        double back = random.nextDouble() * 1.8;
+        double lateral = (random.nextDouble() - 0.5) * (0.95 + back * 0.55);
+        double vert = (0.14 + random.nextDouble() * 0.92) * h + (random.nextDouble() - 0.5) * 0.35;
+
+        Gust g = new Gust();
+        g.x = e.getX() - dirX * back + sideX * lateral;
+        g.y = e.getY() + vert;
+        g.z = e.getZ() - dirZ * back + sideZ * lateral;
+        // Align roughly along the player's airflow with slight organic tilt
+        double pitch = (random.nextDouble() - 0.5) * 0.24;
+        double yawJit = (random.nextDouble() - 0.5) * 0.32;
+        double cs = Math.cos(yawJit);
+        double sn = Math.sin(yawJit);
+        g.dirX = dirX * cs - dirZ * sn;
+        g.dirY = pitch;
+        g.dirZ = dirX * sn + dirZ * cs;
+        double dl = Math.sqrt(g.dirX * g.dirX + g.dirY * g.dirY + g.dirZ * g.dirZ);
+        g.dirX /= dl;
+        g.dirY /= dl;
+        g.dirZ /= dl;
+        // Gentle backward/sideways drift like real displaced air
+        double drift = 0.25 + random.nextDouble() * 0.75;
+        g.vx = -g.dirX * drift + (random.nextDouble() - 0.5) * 0.18;
+        g.vy = (random.nextDouble() - 0.5) * 0.16;
+        g.vz = -g.dirZ * drift + (random.nextDouble() - 0.5) * 0.18;
+
+        // Subtle curved arc axis perpendicular to the flow direction
+        g.curveX = -g.dirZ + (random.nextDouble() - 0.5) * 0.35;
+        g.curveY = (random.nextDouble() - 0.5) * 0.9;
+        g.curveZ = g.dirX + (random.nextDouble() - 0.5) * 0.35;
+        double cl = Math.sqrt(g.curveX * g.curveX + g.curveY * g.curveY + g.curveZ * g.curveZ);
+        if (cl > 1e-4) {
+            g.curveX /= cl;
+            g.curveY /= cl;
+            g.curveZ /= cl;
+        }
+        g.curveAmp = (0.04f + random.nextFloat() * 0.14f) * (random.nextBoolean() ? 1f : -1f);
+        g.length = 0.45f + random.nextFloat() * 1.25f;
+        g.thickness = 0.007f + random.nextFloat() * 0.015f;
+        // Mostly pure white / bright airy silver-white, occasionally tinted lightly toward the client accent
+        g.tintMix = (float) Math.pow(random.nextFloat(), 1.65) * 0.78f;
+        g.born = now;
+        g.life = 0.45f + random.nextFloat() * 0.75f;
+        gustList.add(g);
+    }
+
+    private void drawGusts(long now, float a) {
+        if (gustList.isEmpty()) {
+            return;
+        }
+        // Strictly NO bloom / NO neon glow on the gust lines: crisp volumetric translucent airflow streaks.
+        float prevGlow = WorldFx.glowStrength();
+        WorldFx.glow(0f);
+        Iterator<Gust> it = gustList.iterator();
+        final int segs = gustW.length;
+        while (it.hasNext()) {
+            Gust g = it.next();
+            float ageS = (now - g.born) / 1000f;
+            float p = ageS / g.life;
+            if (p >= 1f) {
+                it.remove();
                 continue;
             }
-            double[] p = points;
-            // offset each stream to its own lane around the path, then sway and undulate
-            for (int i = 0; i < n; i++) {
-                float k = i / (float) (n - 1);
-                float sway = (float) Math.sin(k * 9f - time * 3f + sIdx * 2.1f) * 0.2f * (1f - k);
-                int a0 = Math.max(0, i - 1);
-                int b0 = Math.min(n - 1, i + 1);
-                double dx = p[b0 * 3] - p[a0 * 3];
-                double dz = p[b0 * 3 + 2] - p[a0 * 3 + 2];
-                double len = Math.sqrt(dx * dx + dz * dz);
-                if (len > 1e-6) {
-                    // push out to the lane, then sway perpendicular to the path
-                    double laneOff = (sIdx - (count - 1) * 0.5) * 0.18f;
-                    p[i * 3] += -dz / len * (laneOff + sway);
-                    p[i * 3 + 2] += dx / len * (laneOff + sway);
-                }
-                p[i * 3 + 1] += Math.sin(k * 7f - time * 2.4f + sIdx) * 0.08 * (1f - k);
+            float fadeIn = smoothstep(0f, 0.18f, p);
+            float fadeOut = 1f - smoothstep(0.42f, 1f, p);
+            float fade = a * 0.62f * fadeIn * fadeOut;
+            if (fade < 0.01f) {
+                continue;
             }
-            final int fs = sIdx;
-            // a wide soft glow ribbon (seamless: the ribbon builds a parallel-transported frame)
-            WorldFx.ribbon(true, WorldFx.STRIP, p, n, w * 1.8f, k -> {
-                float gust = 0.6f + 0.4f * (float) Math.max(0, Math.sin(k * 14f - time * 6f + fs * 1.7f));
-                int col = ColorUtil.lerp(gradient(k * 0.5f), 0xFFFFFFFF, k * 0.7f);
-                return alpha(col, a * 0.5f * k * gust);
+            double cx = g.x + g.vx * ageS;
+            double cy = g.y + g.vy * ageS;
+            double cz = g.z + g.vz * ageS;
+            float len = g.length * (0.72f + 0.38f * p);
+            int baseCol = ColorUtil.lerp(0xFFFFFFFF, gradient(g.tintMix), g.tintMix);
+            for (int i = 0; i < segs; i++) {
+                float u = i / (float) (segs - 1);
+                float along = (u - 0.5f) * len;
+                float bend = (float) Math.sin(u * Math.PI) * g.curveAmp;
+                gustPts[i * 3] = cx + g.dirX * along + g.curveX * bend;
+                gustPts[i * 3 + 1] = cy + g.dirY * along + g.curveY * bend;
+                gustPts[i * 3 + 2] = cz + g.dirZ * along + g.curveZ * bend;
+                // Taper smoothly to fine points at both ends
+                float taper = (float) Math.pow(Math.sin(u * Math.PI), 0.85);
+                gustW[i] = g.thickness * (0.12f + 0.88f * taper);
+            }
+            WorldFx.ribbonCross(false, WorldFx.SOLID, gustPts, segs, gustW, k -> {
+                float endA = (float) Math.sin(k * Math.PI);
+                return alpha(ColorUtil.lerp(baseCol, 0xFFFFFFFF, (1f - endA) * 0.3f), fade * endA);
             });
-            // a brighter core ribbon on top
-            WorldFx.ribbon(true, WorldFx.BEAM, p, n, w * 0.4f, k -> alpha(ColorUtil.lerp(gradient(k * 0.5f),
-                    0xFFFFFFFF, k), a * 0.55f * k * k));
         }
+        WorldFx.glow(prevGlow);
     }
 
     // ------------------------------------------------------------------ footprints

@@ -25,10 +25,11 @@ import java.util.WeakHashMap;
  * of a block it falls down to the lower ground with gravity, segment by segment, instead of hanging in the air.
  */
 public final class JumpCircles extends VisualModule {
-    private final MultiSetting style = add(new MultiSetting("Types", List.of("Wave", "Aquarium", "Glow", "Spikes", "Fire", "Light", "Glitch", "Notes", "Pulse"), "Wave")
-            .describe("Any mix at once. Wave: a ripple that bends the ground like water after a drop. Aquarium: a ring "
+    private final MultiSetting style = add(new MultiSetting("Types", List.of("Wave", "Aquarium", "Glow", "Spikes", "Fire", "Fracture", "Light", "Glitch", "Notes", "Pulse"), "Wave")
+            .describe("Any mix at once. Wave: glowing ring over volumetric liquid-glass distortion. Aquarium: a ring "
                     + "with a wall of light whose wave rises up. Glow: a clean glowing ring. Spikes: crystals grow "
-                    + "out of the ground. Fire: flames around the circle. Light: a pool of light without a ring. "
+                    + "out of the ground. Fire: organic multi-layered flames with scorched ground and embers. "
+                    + "Fracture: volumetric bullet-in-glass crack glowing outward with shards. Light: a pool of light. "
                     + "Glitch: a glitching hole into the ground. Notes: notes running along staff lines. "
                     + "Pulse: a wave runs over the blocks, they light up and hop"));
     private final MultiSetting targets = add(new MultiSetting("Targets", List.of("Self", "Players"), "Self"));
@@ -53,6 +54,8 @@ public final class JumpCircles extends VisualModule {
             .visibleWhen(() -> style.isEnabled("Fire") && fireColour.is("Custom")));
     private final NumberSetting flameHeight = add(new NumberSetting("Flame height", 0.5, 0.2, 1.2, 0.05).suffix(" bl")
             .visibleWhen(() -> style.isEnabled("Fire")));
+    private final NumberSetting cracks = add(new NumberSetting("Cracks", 10, 5, 16, 1)
+            .visibleWhen(() -> style.isEnabled("Fracture")));
     private final NumberSetting glitch = add(new NumberSetting("Glitch strength", 70, 10, 100, 1).suffix("%")
             .visibleWhen(() -> style.isEnabled("Glitch")));
     private final NumberSetting notes = add(new NumberSetting("Notes", 6, 2, 12, 1)
@@ -73,6 +76,7 @@ public final class JumpCircles extends VisualModule {
         long seed;
         final float[] segY = new float[SEG + 1];
         final float[] segV = new float[SEG + 1];
+        final float[] segG = new float[SEG + 1];
         long lastFrame;
     }
 
@@ -165,6 +169,7 @@ public final class JumpCircles extends VisualModule {
         c.seed = random.nextLong();
         for (int i = 0; i <= SEG; i++) {
             c.segY[i] = (float) y;
+            c.segG[i] = (float) y;
         }
         circles.add(c);
     }
@@ -209,6 +214,9 @@ public final class JumpCircles extends VisualModule {
             if (style.isEnabled("Fire") && pl <= 1f) {
                 fire(c, pl, max, a, dt);
             }
+            if (style.isEnabled("Fracture") && pl <= 1f) {
+                fracture(c, pl, max, a, dt);
+            }
             if (style.isEnabled("Light") && pl <= 1f) {
                 light(c, pl, max, a);
             }
@@ -226,57 +234,91 @@ public final class JumpCircles extends VisualModule {
 
     // ------------------------------------------------------------------ terrain
 
-    /** Top of the ground under (x, z), searching down from just above {@code fromY}. */
+    /** Top of the ground under (x, z), searching down from just above {@code fromY}, capped smoothly to avoid cliff drops. */
     private float groundAt(double x, double z, double fromY) {
         if (mc.world == null) {
             return (float) fromY;
         }
-        int top = (int) Math.floor(fromY + 0.3);
+        int top = (int) Math.floor(fromY + 0.35);
         int bx = (int) Math.floor(x);
         int bz = (int) Math.floor(z);
-        for (int y = top; y >= top - 6; y--) {
+        for (int y = top; y >= top - 4; y--) {
             pos.set(bx, y, bz);
             BlockState st = mc.world.getBlockState(pos);
             VoxelShape shape = st.getCollisionShape(mc.world, pos);
             if (!shape.isEmpty()) {
                 double maxY = y + shape.getMax(Direction.Axis.Y);
-                if (maxY <= fromY + 0.3) {
+                if (maxY <= fromY + 0.35) {
                     return (float) maxY;
                 }
             }
         }
-        return (float) (fromY - 6);
+        return (float) (fromY - 2.6);
     }
 
     /**
-     * Moves every ring segment towards the ground under it: up at once onto higher ground, down with gravity off an
-     * edge (it accelerates, so it reads as a real fall).
+     * Smooth silky terrain drape: segments glide down off block edges with gentle damped gravity, ease softly
+     * onto higher steps instead of snapping, and relax against their neighbours around the ring so the drop
+     * flows gracefully like liquid/cloth instead of breaking into jagged stairs.
      */
     private void settle(Circle c, float r, float dt) {
         if (settledThisFrame) {
             return;
         }
         settledThisFrame = true;
-        for (int i = 0; i <= SEG; i++) {
+        float step = Math.min(dt, 0.05f);
+        float riseLerp = 1f - (float) Math.exp(-15f * step);
+        float drag = (float) Math.pow(0.88, step * 60f);
+        for (int i = 0; i < SEG; i++) {
             double ang = c.rotation + i * Math.PI * 2 / SEG;
             double x = c.x + Math.cos(ang) * r;
             double z = c.z + Math.sin(ang) * r;
             float g = groundAt(x, z, c.y);
-            if (g >= c.segY[i]) {
-                // land on higher ground immediately, with a little bounce damping
-                c.segY[i] = g;
+            c.segG[i] = g;
+            float diff = g - c.segY[i];
+            if (diff >= 0f) {
+                // Smoothly lift up onto higher ground without popping
+                c.segY[i] += diff * riseLerp;
                 c.segV[i] = 0f;
             } else {
-                // fall off the edge: gravity plus a little drag so it slides down naturally, not a hard drop
-                c.segV[i] += 26f * dt;
-                c.segV[i] *= (float) Math.pow(0.92, dt * 60f);
-                c.segY[i] = Math.max(g, c.segY[i] - c.segV[i] * dt);
-                // a small settling bounce when it reaches the lower ground
-                if (c.segY[i] <= g + 0.02f) {
-                    c.segV[i] *= 0.3f;
+                // Graceful viscous fall down off block edges (no harsh snap or bounce)
+                float dist = -diff;
+                float spring = Math.min(1f, dist * 2.2f);
+                c.segV[i] += (9.5f * spring + 2.8f) * step;
+                c.segV[i] *= drag;
+                float maxSpeed = Math.min(4.2f, dist * 5.2f + 0.35f);
+                if (c.segV[i] > maxSpeed) {
+                    c.segV[i] = maxSpeed;
+                }
+                c.segY[i] = Math.max(g, c.segY[i] - c.segV[i] * step);
+                if (c.segY[i] - g < 0.01f) {
+                    c.segY[i] = g;
+                    c.segV[i] *= 0.25f;
                 }
             }
         }
+        // Circular neighbour relaxation: drapes the circle smoothly across block corners and ledges
+        float smoothK = Math.min(0.42f, 0.22f + step * 3.5f);
+        for (int pass = 0; pass < 3; pass++) {
+            for (int i = 0; i < SEG; i++) {
+                float prev = c.segY[(i - 1 + SEG) % SEG];
+                float next = c.segY[(i + 1) % SEG];
+                float avg = (prev + next) * 0.5f;
+                float blended = c.segY[i] + (avg - c.segY[i]) * smoothK;
+                c.segY[i] = Math.max(c.segG[i], blended);
+            }
+        }
+        c.segY[SEG] = c.segY[0];
+        c.segG[SEG] = c.segG[0];
+        c.segV[SEG] = c.segV[0];
+    }
+
+    private float avgY(Circle c) {
+        float sum = 0f;
+        for (int i = 0; i < SEG; i++) {
+            sum += c.segY[i];
+        }
+        return sum / SEG;
     }
 
     /** A ring of width {@code w} at radius {@code r}, lying on the settled segment heights. */
@@ -313,40 +355,37 @@ public final class JumpCircles extends VisualModule {
     // ------------------------------------------------------------------ styles
 
     /**
-     * Wave: a ripple running out over the ground like a drop on still water. The picture behind it is pushed out on
-     * the crest and pulled back in the trough (the screen copy, chromatic split), a second weaker ripple follows,
-     * and only a hair-thin crest line glows so the distortion stays the star.
+     * Wave: a crisp, lush glowing ring riding OVER a volumetric liquid-glass distortion disc that bends the
+     * world both around the ripple front AND smoothly inside under the glow ring.
      */
     private void wave(Circle c, float p, float max, float a, float dt) {
         if (p >= 1f) {
             return;
         }
         float e = Easing.outQuart(p);
-        float r = Math.max(0.05f, max * e);
+        float r = Math.max(0.08f, max * e);
         settle(c, r, dt);
-        float fade = a * (1f - Easing.clamp01((p - 0.25f) / 0.75f));
-        float strength = distortion.getFloat() / 100f * 1.6f;
-        float th = 0.07f * ringWidth.getFloat() / 100f * (0.7f + e * 0.8f);
-        ripple(c, r, th, strength * fade, fade);
-        float p2 = (p - 0.16f) / 0.84f;
-        if (p2 > 0f) {
-            float r2 = Math.max(0.05f, max * 0.78f * Easing.outQuart(p2));
-            ripple(c, r2, th * 0.75f, strength * fade * 0.55f, fade * 0.5f);
+        float fade = a * (1f - Easing.clamp01((p - 0.28f) / 0.72f));
+        float rw = ringWidth.getFloat() / 100f;
+        float strength = distortion.getFloat() / 100f * 2.0f;
+        float th = 0.095f * rw * (0.72f + e * 0.75f);
+        float glassY = avgY(c) * 0.45f + (float) c.y * 0.55f + 0.011f;
+        // 1) Volumetric liquid-glass lens UNDER the glow ring (covering both inside and around the front)
+        if (strength > 0.02f && fade > 0.01f) {
+            float half = r + th * 3.8f + 0.14f;
+            WorldFx.refract(true);
+            WorldFx.param(r / half, th / half, strength * fade);
+            WorldFx.ground(false, WorldFx.LENS_RING, c.x, glassY, c.z, half * 2f, 0f, alpha(colorB(), fade));
+            WorldFx.refract(false);
+            WorldFx.resetParam();
         }
-        // the crest: a fine glowing line riding the front of the ripple, lying on the settled terrain
-        ring(c, r + th * 0.4f, 0.012f + th * 0.12f, fade * 0.75f, true, WorldFx.STRIP, 0.012f);
-    }
-
-    private void ripple(Circle c, float r, float th, float strength, float fade) {
-        if (strength < 0.02f && fade < 0.02f) {
-            return;
-        }
-        float half = r + th * 3.2f + 0.05f;
-        WorldFx.refract(true);
-        WorldFx.param(r / half, th / half, strength);
-        WorldFx.ground(false, WorldFx.LENS_RING, c.x, c.y + 0.014, c.z, half * 2f, 0f, alpha(colorB(), fade));
-        WorldFx.refract(false);
-        WorldFx.resetParam();
+        // 2) Full multi-layered glow circle riding smoothly over the draped terrain
+        float prevGlow = WorldFx.glowStrength();
+        WorldFx.glow(0.95f);
+        ring(c, r, 0.085f * rw, fade * 0.42f, true, WorldFx.STRIP, 0.016f);
+        ring(c, r, 0.045f * rw, fade * 0.92f, true, WorldFx.NEON_LINE, 0.017f);
+        ring(c, r, 0.014f * rw, fade * 0.85f, true, WorldFx.BEAM, 0.018f);
+        WorldFx.glow(prevGlow);
     }
 
     private void glow(Circle c, float p, float max, float a, float dt) {
@@ -485,25 +524,53 @@ public final class JumpCircles extends VisualModule {
         if (p >= 1f) {
             return;
         }
-        float e = Easing.outCubic(Math.min(1f, p * 1.5f));
-        float r = Math.max(0.05f, max * 0.75f * e);
+        float e = Easing.outCubic(Math.min(1f, p * 1.45f));
+        float r = Math.max(0.05f, max * 0.78f * e);
         settle(c, r, dt);
         float fade = a * fadeOut(p);
         float time = WorldFx.time();
-        int flames = 28;
         double camX = WorldFx.cameraX();
         double camZ = WorldFx.cameraZ();
+
+        // 1) Slightly scorched / charred ground ring with cooling embers (non-bloom alpha pass)
+        float prevGlow = WorldFx.glowStrength();
+        WorldFx.glow(0f);
+        WorldFx.param(p, (c.seed & 255) / 255f, 1f);
+        WorldFx.ground(false, WorldFx.SCORCH, c.x, avgY(c) * 0.35f + (float) c.y * 0.65f + 0.011f, c.z,
+                Math.max(0.6f, max * 1.95f * (0.45f + 0.55f * e)), c.rotation, alpha(flameColour(0.25f), a * 0.85f));
+        WorldFx.glow(prevGlow);
+
+        // 2) Organic clustered flames with varied shapes, heights, widths, radial jitter, and swaying licks
+        long[] rnd = {c.seed ^ 0x51A7F3B91E2D4C6BL};
+        int clusterCount = 5 + (int) (nextFloat(rnd) * 3f);
+        float[] clusterAng = new float[clusterCount];
+        float[] clusterStr = new float[clusterCount];
+        for (int ci = 0; ci < clusterCount; ci++) {
+            clusterAng[ci] = (float) (c.rotation + (ci + nextFloat(rnd) * 0.75f) * Math.PI * 2 / clusterCount);
+            clusterStr[ci] = 0.55f + nextFloat(rnd) * 0.75f;
+        }
+
+        int flames = 42;
+        float baseH = flameHeight.getFloat();
         for (int i = 0; i < flames; i++) {
-            float k = i / (float) flames;
-            int seg = Math.round(k * SEG);
-            double ang = c.rotation + k * Math.PI * 2;
-            double x = c.x + Math.cos(ang) * r;
-            double z = c.z + Math.sin(ang) * r;
+            float fSeed = nextFloat(rnd);
+            int ci = i % clusterCount;
+            // Cluster tongues organically around hot spots instead of an even fence of identical triangles
+            float spread = (nextFloat(rnd) + nextFloat(rnd) - 1f) * 0.48f;
+            double ang = clusterAng[ci] + spread;
+            float rJit = r * (0.82f + nextFloat(rnd) * 0.30f);
+            double x = c.x + Math.cos(ang) * rJit;
+            double z = c.z + Math.sin(ang) * rJit;
+            int seg = Math.floorMod(Math.round((float) ((ang - c.rotation) / (Math.PI * 2) * SEG)), SEG);
             double y = c.segY[seg];
-            // each flame flickers with its own phase and a random height, tapering upward
-            float flick = 0.6f + 0.4f * (float) Math.sin(time * 7f + i * 2.3f + c.seed);
-            float h = flameHeight.getFloat() * flick * (0.3f + 0.7f * e) * (0.7f + 0.6f * (1f - k));
-            float w = h * 0.5f * (0.8f + 0.4f * flick);
+
+            float phase = nextFloat(rnd) * 12f;
+            float flick = 0.62f + 0.38f * (float) Math.sin(time * (5.5f + fSeed * 4.5f) + phase);
+            float styleW = 0.45f + nextFloat(rnd) * 1.15f; // narrow tall licks .. wide broad campfire tongues
+            float tall = (0.38f + nextFloat(rnd) * 0.96f) * clusterStr[ci] * (1.2f - Math.abs(spread) * 0.9f);
+            float h = Math.max(0.08f, baseH * tall * flick * (0.28f + 0.72f * e));
+            float w = h * (0.36f + 0.34f * styleW * 0.5f) * (0.85f + 0.3f * flick);
+
             double fx = camX - x;
             double fz = camZ - z;
             double len = Math.sqrt(fx * fx + fz * fz);
@@ -512,15 +579,102 @@ public final class JumpCircles extends VisualModule {
             }
             double sx = -fz / len * w * 0.5;
             double sz = fx / len * w * 0.5;
-            // a hot core at the base, the flame colour rising into the tip
-            int col = alpha(flameColour(k * (0.4f + 0.6f * flick)), fade * (0.7f + 0.3f * flick));
-            WorldFx.param(flick, i * 0.37f, 1f);
-            WorldFx.quadUv(true, WorldFx.FLAME, x - sx, y, z - sz, col, 0f, 0f, x + sx, y, z + sz, col, 1f, 0f,
-                    x + sx, y + h, z + sz, col, 1f, 1f, x - sx, y + h, z - sz, col, 0f, 1f);
+            // Slight outward/wind tilt so flames lean naturally instead of standing like vertical pickets
+            double leanX = Math.cos(ang) * (0.04 + nextFloat(rnd) * 0.08) * h + Math.sin(time * 3f + phase) * 0.04 * h;
+            double leanZ = Math.sin(ang) * (0.04 + nextFloat(rnd) * 0.08) * h + Math.cos(time * 2.7f + phase) * 0.04 * h;
+
+            int col = alpha(flameColour(nextFloat(rnd) * 0.75f + flick * 0.25f),
+                    fade * (0.55f + 0.45f * Math.min(1f, tall)));
+            WorldFx.param(0.85f + 0.15f * flick, fSeed, styleW);
+            WorldFx.quadUv(true, WorldFx.FLAME,
+                    x - sx, y - 0.01, z - sz, col, 0f, 0f,
+                    x + sx, y - 0.01, z + sz, col, 1f, 0f,
+                    x + sx + leanX, y + h, z + sz + leanZ, col, 1f, 1f,
+                    x - sx + leanX, y + h, z - sz + leanZ, col, 0f, 1f);
+        }
+
+        // 3) Rising drifting embers spun off from the hot clusters
+        for (int i = 0; i < 14; i++) {
+            float es = nextFloat(rnd);
+            double ang = clusterAng[i % clusterCount] + (nextFloat(rnd) - 0.5f) * 0.6f + p * (0.6f + es);
+            float er = r * (0.78f + nextFloat(rnd) * 0.35f) + p * 0.18f;
+            float eh = (0.12f + p * (0.65f + es * 0.85f));
+            double ex = c.x + Math.cos(ang) * er;
+            double ez = c.z + Math.sin(ang) * er;
+            int seg = Math.floorMod(Math.round((float) ((ang - c.rotation) / (Math.PI * 2) * SEG)), SEG);
+            double ey = c.segY[seg] + eh;
+            WorldFx.param(1f, es, 1f);
+            WorldFx.billboard(true, WorldFx.EMBER, ex, ey, ez, 0.055f + es * 0.045f, 0f,
+                    alpha(flameColour(0.75f + es * 0.25f), fade * (1f - es * 0.35f)));
         }
         WorldFx.resetParam();
-        ring(c, r, 0.08f, fade * 0.6f, true, WorldFx.STRIP, 0.012f);
-        WorldFx.ground(true, WorldFx.GLOW, c.x, c.y + 0.02, c.z, r * 3.0f, 0f, alpha(flameColour(0.5f), fade * 0.35f));
+        ring(c, r, 0.065f, fade * 0.42f, true, WorldFx.STRIP, 0.013f);
+        WorldFx.ground(true, WorldFx.GLOW, c.x, avgY(c) * 0.35f + (float) c.y * 0.65f + 0.018f, c.z,
+                r * 2.8f, 0f, alpha(flameColour(0.45f), fade * 0.28f));
+    }
+
+    /**
+     * Fracture: volumetric glowing bullet-in-glass crack shattering outward across the ground. Combines a
+     * refractive glass pass (bending the blocks underneath), a bright additive parallax crack layer with bloom,
+     * and terrain-draped crack filaments spilling smoothly off adjacent block edges.
+     */
+    private void fracture(Circle c, float p, float max, float a, float dt) {
+        if (p >= 1f) {
+            return;
+        }
+        float spread = Easing.outExpo(Math.min(1f, p * 3.8f));
+        float r = Math.max(0.08f, max * spread);
+        settle(c, r, dt);
+        float fadeIn = Math.min(1f, p * 16f);
+        float fadeOut = 1f - Easing.clamp01((p - 0.38f) / 0.62f);
+        float fade = a * fadeIn * fadeOut;
+        float seedNorm = ((c.seed & 0xFFFFL) / 65535f);
+        float rayCount = cracks.getInt();
+        float size = Math.max(0.4f, max * 2.35f);
+        float gy = avgY(c) * 0.4f + (float) c.y * 0.6f + 0.013f;
+
+        // 1) Refractive shattered glass shards bending the terrain underneath
+        WorldFx.refract(true);
+        WorldFx.param(p, seedNorm, rayCount);
+        WorldFx.ground(false, WorldFx.FRACTURE, c.x, gy, c.z, size, c.rotation, alpha(colorB(), fade));
+        WorldFx.refract(false);
+
+        // 2) Luminous volumetric cracks radiating outward with bloom glow
+        float prevGlow = WorldFx.glowStrength();
+        WorldFx.glow(0.95f);
+        WorldFx.param(p, seedNorm, rayCount);
+        WorldFx.ground(true, WorldFx.FRACTURE, c.x, gy + 0.003f, c.z, size, c.rotation, alpha(colorA(), fade));
+        WorldFx.ground(true, WorldFx.GLOW, c.x, gy + 0.004f, c.z, size * 0.55f * (0.4f + 0.6f * spread),
+                0f, alpha(ColorUtil.lerp(colorA(), 0xFFFFFFFF, 0.45f), fade * 0.52f * (1f - p * 0.45f)));
+
+        // 3) Subtle terrain-following crack glow lines spilling smoothly down edges of nearby blocks
+        WorldFx.resetParam();
+        int spillRays = Math.min(8, Math.max(4, cracks.getInt() / 2));
+        long[] rnd = {c.seed ^ 0x3F8A21C5D79B40E1L};
+        double[] rp = new double[5 * 3];
+        for (int i = 0; i < spillRays; i++) {
+            float baseAng = (float) (c.rotation + (i + 0.2f + 0.6f * nextFloat(rnd)) * Math.PI * 2 / spillRays);
+            float rayR = max * (0.62f + 0.42f * nextFloat(rnd)) * spread;
+            int seg = Math.floorMod(Math.round((float) ((baseAng - c.rotation) / (Math.PI * 2) * SEG)), SEG);
+            float edgeY = c.segY[seg];
+            if (Math.abs(edgeY - c.y) < 0.06f) {
+                continue;
+            }
+            for (int k = 0; k < 5; k++) {
+                float u = k / 4f;
+                float rk = rayR * (0.25f + 0.75f * u);
+                float jig = (nextFloat(rnd) - 0.5f) * 0.07f * u;
+                double px = c.x + Math.cos(baseAng + jig) * rk;
+                double pz = c.z + Math.sin(baseAng + jig) * rk;
+                float py = (float) (c.y * (1f - u) + edgeY * u) + 0.015f;
+                rp[k * 3] = px;
+                rp[k * 3 + 1] = py;
+                rp[k * 3 + 2] = pz;
+            }
+            int col = alpha(ColorUtil.lerp(colorA(), colorB(), i / (float) spillRays), fade * 0.85f);
+            WorldFx.ribbonSmooth(true, WorldFx.NEON_LINE, rp, 5, 0.036f, u -> col, null);
+        }
+        WorldFx.glow(prevGlow);
     }
 
     private void light(Circle c, float p, float max, float a) {

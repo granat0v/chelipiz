@@ -310,8 +310,8 @@ public final class TargetHudElement extends HudElement {
         float right = infoX + infoW - 10f;
         boolean hasDist = lower.get() > 0.05f && bottom.is(DISTANCE) && frame.player != null;
 
-        // Line 1: Name kept in its classic upper position; HP readout tucked lower, closer to the health bar
-        float nameCy = cardY + (hasDist ? 10.6f : 14.0f);
+        // Line 1: Name lifted slightly higher; HP readout tucked lower, closer to the health bar
+        float nameCy = cardY + (hasDist ? 8.6f : 11.4f);
         float hpCy = cardY + (hasDist ? 12.6f : 19.6f);
         String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
         String hpUnit = " HP";
