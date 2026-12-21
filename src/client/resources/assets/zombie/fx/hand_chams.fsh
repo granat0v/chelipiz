@@ -200,6 +200,11 @@ vec2 clampUv(vec2 uv) {
     return clamp(uv, uTexel, 1.0 - uTexel);
 }
 
+float fluidAt(vec2 uv) {
+    float v = texture(uFluid, clamp(uv, 0.0, 1.0)).r;
+    return (v >= 0.0 && v <= 10.0) ? v : 0.0;
+}
+
 // ------------------------------------------------------------------ main
 
 vec3 itemColour() {
@@ -277,7 +282,11 @@ void main() {
     float NdotV = max(dot(N, V), 0.0);
 #endif
 
-    if (uMode == 0) {
+#if !defined(MODE) || (MODE == 0)
+#ifndef MODE
+    if (uMode == 0)
+#endif
+    {
         // ---------------------------------------------------------- gradient with borders
         const vec2 dir = vec2(0.8499027, 0.5269397);
         float g = dot(ap, dir) * uP[4] * 2.2 - t * 0.35;
@@ -307,7 +316,13 @@ void main() {
         }
         float halo = texture(uBlur, uv).r * (1.0 - mask);
         add += grad * halo * uP[2] * 1.1;
-    } else if (uMode == 1) {
+    }
+#endif
+#if !defined(MODE) || (MODE == 1)
+#ifndef MODE
+    else if (uMode == 1)
+#endif
+    {
         // ---------------------------------------------------------- glow
         float wide = texture(uBlur, uv).r;
         float tight = texture(uPrep, uv).r;
@@ -325,9 +340,15 @@ void main() {
             float rim = rimIn + pow(1.0 - NdotV, 2.0) * 0.7;
             handFx = body + mix(gcol, vec3(1.0), 0.25) * rim * uP[2] * 1.2 * pulse;
         }
-    } else if (uMode == 2) {
+    }
+#endif
+#if !defined(MODE) || (MODE == 2)
+#ifndef MODE
+    else if (uMode == 2)
+#endif
+    {
         // ---------------------------------------------------------- flame
-        float heat = texture(uFluid, uv).r;
+        float heat = fluidAt(uv);
         int palette = int(uP[2] + 0.5);
         vec2 fp = uv * aspect * vec2(7.0, 4.5) + vec2(0.0, -t * 2.2);
         float n1 = fbm(fp);
@@ -354,7 +375,13 @@ void main() {
             vec3 dark = firePalette(0.12, palette) * 0.5;
             handFx = mix(dark, body, 0.35 + 0.65 * uP[1]);
         }
-    } else if (uMode == 3) {
+    }
+#endif
+#if !defined(MODE) || (MODE == 3)
+#ifndef MODE
+    else if (uMode == 3)
+#endif
+    {
         // ---------------------------------------------------------- liquid glass
         if (mask > 0.5) {
             vec2 q = ap * 6.0;
@@ -386,7 +413,13 @@ void main() {
             glass += (handLuma - 0.45) * 0.06;
             handFx = glass;
         }
-    } else if (uMode == 4) {
+    }
+#endif
+#if !defined(MODE) || (MODE == 4)
+#ifndef MODE
+    else if (uMode == 4)
+#endif
+    {
         // ---------------------------------------------------------- shattered crystal, raised shards
         if (mask > 0.5) {
             vec2 cp = ap * (9.0 / max(uP[0], 0.2));
@@ -452,7 +485,13 @@ void main() {
             col += vec3(rimIn * 0.25);
             handFx = col;
         }
-    } else if (uMode == 5) {
+    }
+#endif
+#if !defined(MODE) || (MODE == 5)
+#ifndef MODE
+    else if (uMode == 5)
+#endif
+    {
         // ---------------------------------------------------------- hologram: a window into deep space
         if (mask > 0.5) {
             vec3 col = vec3(0.004, 0.004, 0.012);
@@ -484,14 +523,20 @@ void main() {
             handFx = col;
         }
         add += colA * texture(uBlur, uv).r * (1.0 - mask) * uP[3] * 0.22;
-    } else {
+    }
+#endif
+#if !defined(MODE) || (MODE == 6)
+#ifndef MODE
+    else
+#endif
+    {
         // ---------------------------------------------------------- smoke
-        float dens = texture(uFluid, uv).r;
+        float dens = fluidAt(uv);
         vec2 sp = uv * aspect * 4.0 + vec2(0.0, -t * 0.35);
         float n = fbm(sp + 0.7 * vec2(fbm(sp * 1.7 + t * 0.1), fbm(sp * 1.7 - t * 0.1)));
         vec2 o = uTexel * 4.0;
-        float dx = texture(uFluid, uv + vec2(o.x, 0.0)).r - texture(uFluid, uv - vec2(o.x, 0.0)).r;
-        float dy = texture(uFluid, uv + vec2(0.0, o.y)).r - texture(uFluid, uv - vec2(0.0, o.y)).r;
+        float dx = fluidAt(uv + vec2(o.x, 0.0)) - fluidAt(uv - vec2(o.x, 0.0));
+        float dy = fluidAt(uv + vec2(0.0, o.y)) - fluidAt(uv - vec2(0.0, o.y));
         float light = clamp(0.8 + (-dx * 0.6 + dy * 1.2) * uP[2] * 3.0 + (n - 0.5) * 0.45, 0.3, 1.3);
         vec3 tone = uP[3] < 0.5 ? vec3(0.78, 0.8, 0.83) : mix(colA, colB, n) * 0.85 + 0.12;
         vec3 smoke = tone * light;
@@ -507,6 +552,7 @@ void main() {
             add += smoke * band * uP[1] * 0.7;
         }
     }
+#endif
 
     float handA = mask * uOpacity * keep;
     vec3 col = mix(scene, handFx, handA);
