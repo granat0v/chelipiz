@@ -1,23 +1,23 @@
 === run ===
-ref=refs/heads/arena/10f419a8-aquamarine2 sha=1a9ad66fdcbcf57f6718e81e8b1ea1c0601e31e3
+ref=refs/heads/arena/10f419a8-aquamarine2 sha=902d82d2e6657a3dc9e21ff500b6021ebed7f364
 === files ===
-clickgui.png 602888 bytes
+clickgui.png 654357 bytes
 glxinfo.txt 1738 bytes
-gradle.log 83683 bytes
-hud_editor.png 492139 bytes
-hud_ingame.png 414131 bytes
+gradle.log 83728 bytes
+hud_editor.png 674826 bytes
+hud_ingame.png 590461 bytes
 openbox.log 85 bytes
-pause_menu_vanilla.png 469066 bytes
+pause_menu_vanilla.png 395054 bytes
 report.txt 113 bytes
-script.log 32392 bytes
+script.log 31203 bytes
 server.log 11346 bytes
 splash_vanilla.png 8211 bytes
 window_titles.txt 115 bytes
 === png identify ===
-captures/clickgui.png PNG 1280x720 1280x720+0+0 8-bit sRGB 602888B 0.000u 0:00.000
-captures/hud_editor.png PNG 1280x720 1280x720+0+0 8-bit sRGB 492139B 0.000u 0:00.000
-captures/hud_ingame.png PNG 1280x720 1280x720+0+0 8-bit sRGB 414131B 0.000u 0:00.000
-captures/pause_menu_vanilla.png PNG 1280x720 1280x720+0+0 8-bit sRGB 469066B 0.000u 0:00.000
+captures/clickgui.png PNG 1280x720 1280x720+0+0 8-bit sRGB 654357B 0.000u 0:00.000
+captures/hud_editor.png PNG 1280x720 1280x720+0+0 8-bit sRGB 674826B 0.000u 0:00.000
+captures/hud_ingame.png PNG 1280x720 1280x720+0+0 8-bit sRGB 590461B 0.000u 0:00.000
+captures/pause_menu_vanilla.png PNG 1280x720 1280x720+0+0 8-bit sRGB 395054B 0.000u 0:00.000
 captures/splash_vanilla.png PNG 1280x720 1280x720+0+0 8-bit sRGB 205c 8211B 0.000u 0:00.000
 === glxinfo ===
 name of display: :99
@@ -37,14 +37,14 @@ Extended renderer info (GLX_MESA_query_renderer):
     Max GLES[23] profile version: 3.2
 Memory info (GL_ATI_meminfo):
     VBO free memory - total: 31 MB, largest block: 31 MB
-    VBO free aux. memory - total: 6542 MB, largest block: 6542 MB
+    VBO free aux. memory - total: 6669 MB, largest block: 6669 MB
     Texture free memory - total: 31 MB, largest block: 31 MB
-    Texture free aux. memory - total: 6542 MB, largest block: 6542 MB
+    Texture free aux. memory - total: 6669 MB, largest block: 6669 MB
     Renderbuffer free memory - total: 31 MB, largest block: 31 MB
-    Renderbuffer free aux. memory - total: 6542 MB, largest block: 6542 MB
+    Renderbuffer free aux. memory - total: 6669 MB, largest block: 6669 MB
 Memory info (GL_NVX_gpu_memory_info):
-    Dedicated video memory: 4294517591 MB
-    Total available memory: 4294525523 MB
+    Dedicated video memory: 4293110495 MB
+    Total available memory: 4293118427 MB
     Currently available dedicated video memory: 31 MB
 OpenGL vendor string: Mesa
 OpenGL renderer string: llvmpipe (LLVM 22.1.2, 256 bits)
@@ -77,10 +77,10 @@ OpenGL ES profile shading language version string: OpenGL ES GLSL ES 3.20
 		at knot//com.sun.jna.Native.extractFromResourcePath(Native.java:1141)
 		at knot//com.sun.jna.NativeLibrary.loadLibrary(NativeLibrary.java:297)
 		... 12 more
-[21:07:46] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-view-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v1, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-item-group-api-v1, fabric-key-binding-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v2, fabric-loot-api-v3, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-screen-handler-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader, zombie
-[21:07:49] [Worker-Main-1/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
-[21:07:49] [Worker-Main-1/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
-[21:07:49] [Worker-Main-1/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
+[21:38:07] [Render thread/INFO] (Minecraft) Reloading ResourceManager: vanilla, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabric-block-view-api-v2, fabric-client-gametest-api-v1, fabric-command-api-v2, fabric-content-registries-v0, fabric-convention-tags-v1, fabric-convention-tags-v2, fabric-crash-report-info-v1, fabric-data-attachment-api-v1, fabric-data-generation-api-v1, fabric-dimensions-v1, fabric-entity-events-v1, fabric-events-interaction-v0, fabric-game-rule-api-v1, fabric-gametest-api-v1, fabric-item-api-v1, fabric-item-group-api-v1, fabric-key-binding-api-v1, fabric-lifecycle-events-v1, fabric-loot-api-v2, fabric-loot-api-v3, fabric-message-api-v1, fabric-model-loading-api-v1, fabric-networking-api-v1, fabric-object-builder-api-v1, fabric-particles-v1, fabric-recipe-api-v1, fabric-registry-sync-v0, fabric-renderer-api-v1, fabric-renderer-indigo, fabric-rendering-fluids-v1, fabric-rendering-v1, fabric-resource-conditions-api-v1, fabric-resource-loader-v0, fabric-resource-loader-v1, fabric-screen-api-v1, fabric-screen-handler-api-v1, fabric-serialization-api-v1, fabric-sound-api-v1, fabric-tag-api-v1, fabric-transfer-api-v1, fabric-transitive-access-wideners-v1, fabricloader, zombie
+[21:38:10] [Worker-Main-1/INFO] (Minecraft) Found unifont_all_no_pua-17.0.01.hex, loading
+[21:38:11] [Worker-Main-1/INFO] (Minecraft) Found unifont_jp_patch-17.0.01.hex, loading
+[21:38:11] [Worker-Main-1/INFO] (Minecraft) Found unifont_pua-17.0.01.hex, loading
 ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
 ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
 ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
@@ -90,14 +90,7 @@ ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer
 ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
 ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
 ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
-ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
-ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
-ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
-ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
-ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
-[21:07:56] [Render thread/ERROR] (Minecraft) Error starting SoundSystem. Turning off sounds & music
+[21:38:16] [Render thread/ERROR] (Minecraft) Error starting SoundSystem. Turning off sounds & music
 
 java.lang.IllegalStateException: Failed to open OpenAL device
 	at knot//net.minecraft.client.sound.SoundEngine.openDeviceOrFallback(SoundEngine.java:292)
@@ -121,147 +114,154 @@ java.lang.IllegalStateException: Failed to open OpenAL device
 	at net.fabricmc.loader.impl.launch.knot.Knot.launch(Knot.java:72)
 	at net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
 	at net.fabricmc.devlaunchinjector.Main.main(Main.java:86)
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/beds.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/signs.png-atlas
-[21:07:56] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
-[21:07:57] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
-[21:07:57] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
-[21:08:00] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
-[21:08:00] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
-[21:08:01] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 2.076 ms
-[21:08:01] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
-[21:08:01] [Server thread/INFO] (Minecraft) Generating keypair
-[21:08:02] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
-[21:08:02] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[21:08:31] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:31] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:32] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:33] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:34] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:35] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:36] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:37] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:37] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:38] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:38] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:39] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:39] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:40] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:40] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:41] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:41] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:42] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:42] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:43] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:43] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:44] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:44] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:45] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:45] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:46] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:46] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:47] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:47] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
-[21:08:48] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 34%
-[21:08:48] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 70%
-[21:08:48] [Server thread/INFO] (Minecraft) Time elapsed: 46720 ms
-[21:08:49] [Server thread/INFO] (Minecraft) Player977[local:E:fd4fbb8b] logged in with entity id 11 at (54.5, 66.0, -48.5)
-[21:08:49] [Server thread/INFO] (Minecraft) Player977 присоединился к игре
-[21:08:49] [Server thread/INFO] (Minecraft) Changing view distance to 4, from 10
-[21:08:49] [Render thread/INFO] (Minecraft) Loaded 2 advancements
-[21:08:49] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
-[21:08:50] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
-[21:08:53] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
-[21:08:59] [Render thread/INFO] (zombie/media) Starting media backend MPRIS (playerctl)
-[21:08:59] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
-[21:09:00] [Zombie media (MPRIS)/INFO] (zombie/media) playerctl not available: Cannot run program "playerctl": Exec failed, error: 2 (No such file or directory) 
-[21:09:02] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
-[21:09:03] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
-[21:09:10] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
-[21:09:14] [Render thread/ERROR] (Minecraft) ########## GL ERROR ##########
-[21:09:14] [Render thread/ERROR] (Minecraft) @ Render
-[21:09:14] [Render thread/ERROR] (Minecraft) 65547: X11: Standard cursor shape unavailable
-[21:09:20] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 32 reached during a single frame. New capacity will be 64.
-[21:09:27] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 64 reached during a single frame. New capacity will be 128.
-[21:09:38] [Server thread/INFO] (Minecraft) Saving and pausing game...
-[21:09:38] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
-[21:09:38] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
-[21:09:38] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/particles.png-atlas
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 128x128x0 minecraft:textures/atlas/decorated_pot.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 2048x1024x0 minecraft:textures/atlas/armor_trims.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/paintings.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/shield_patterns.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 2048x2048x4 minecraft:textures/atlas/blocks.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/chest.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 256x128x0 minecraft:textures/atlas/celestials.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/banner_patterns.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/beds.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 1024x512x0 minecraft:textures/atlas/items.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 1024x1024x0 minecraft:textures/atlas/gui.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 128x64x0 minecraft:textures/atlas/map_decorations.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 512x256x0 minecraft:textures/atlas/signs.png-atlas
+[21:38:16] [Render thread/INFO] (Minecraft) Created: 512x512x0 minecraft:textures/atlas/shulker_boxes.png-atlas
+[21:38:17] [Render thread/INFO] (Minecraft) Found new data pack fabric-convention-tags-v2, loading it automatically
+[21:38:17] [Render thread/INFO] (Minecraft) Found new data pack fabric-gametest-api-v1, loading it automatically
+[21:38:20] [Render thread/INFO] (Minecraft) Loaded 1470 recipes
+[21:38:20] [Render thread/INFO] (Minecraft) Loaded 1584 advancements
+[21:38:20] [Render thread/INFO] (BiomeModificationImpl) Applied 0 biome modifications to 0 of 65 new biomes in 4.314 ms
+[21:38:20] [Server thread/INFO] (Minecraft) Starting integrated minecraft server version 1.21.11
+[21:38:20] [Server thread/INFO] (Minecraft) Generating keypair
+[21:38:21] [Server thread/INFO] (Minecraft) Loading 0 persistent chunks...
+[21:38:21] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[21:38:49] [Server thread/INFO] (Minecraft) Loading 48 chunks for player spawn...
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 16%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:49] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:50] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:51] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:52] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:52] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:52] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:52] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:52] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:52] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:53] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:53] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:54] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:54] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:55] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:55] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:56] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:56] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:57] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:57] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:58] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:58] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:59] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:38:59] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:00] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:00] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:01] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:01] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:02] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:02] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:03] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:03] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:04] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:04] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:05] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:05] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:06] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:06] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 18%
+[21:39:07] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 20%
+[21:39:07] [Server thread/INFO] (Minecraft) Подготовка области возрождения: 58%
+[21:39:08] [Server thread/INFO] (Minecraft) Time elapsed: 46446 ms
+[21:39:08] [Server thread/INFO] (Minecraft) Player921[local:E:1b299575] logged in with entity id 11 at (56.5, 68.0, -37.5)
+[21:39:08] [Server thread/INFO] (Minecraft) Player921 присоединился к игре
+[21:39:09] [Server thread/INFO] (Minecraft) Changing view distance to 4, from 10
+[21:39:09] [Server thread/INFO] (Minecraft) Changing simulation distance to 5, from 0
+[21:39:09] [Render thread/INFO] (Minecraft) Loaded 2 advancements
+[21:39:09] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[21:39:13] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[21:39:17] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 2 reached during a single frame. New capacity will be 4.
+[21:39:17] [Render thread/INFO] (zombie/media) Starting media backend MPRIS (playerctl)
+[21:39:18] [Zombie media (MPRIS)/INFO] (zombie/media) playerctl not available: Cannot run program "playerctl": Exec failed, error: 2 (No such file or directory) 
+[21:39:20] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 4 reached during a single frame. New capacity will be 8.
+[21:39:26] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[21:39:32] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 16 reached during a single frame. New capacity will be 32.
+[21:39:34] [Render thread/ERROR] (Minecraft) ########## GL ERROR ##########
+[21:39:34] [Render thread/ERROR] (Minecraft) @ Render
+[21:39:34] [Render thread/ERROR] (Minecraft) 65547: X11: Standard cursor shape unavailable
+[21:39:35] [Render thread/INFO] (Minecraft) Resizing Dynamic Transforms UBO, capacity limit of 8 reached during a single frame. New capacity will be 16.
+[21:39:38] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 32 reached during a single frame. New capacity will be 64.
+[21:39:42] [Render thread/INFO] (Minecraft) Resizing Chunk Sections UBO, capacity limit of 64 reached during a single frame. New capacity will be 128.
+[21:39:58] [Server thread/INFO] (Minecraft) Saving and pausing game...
+[21:39:58] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
+[21:39:58] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
+[21:39:58] [Server thread/INFO] (Minecraft) Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
 === server tail ===
 Unpacking net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar (libraries:net.java.dev.jna:jna:5.17.0) to libraries/net/java/dev/jna/jna/5.17.0/jna-5.17.0.jar
 Unpacking net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar (libraries:net.java.dev.jna:jna-platform:5.17.0) to libraries/net/java/dev/jna/jna-platform/5.17.0/jna-platform-5.17.0.jar
@@ -283,36 +283,36 @@ WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by org.joml.MemUtil$MemUtilUnsafe (file:/tmp/aqua-worldgen/libraries/org/joml/joml/1.10.8/joml-1.10.8.jar)
 WARNING: Please consider reporting this to the maintainers of class org.joml.MemUtil$MemUtilUnsafe
 WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
-[21:04:21] [ServerMain/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
-[21:04:23] [ServerMain/INFO]: No existing world data, creating new world
-[21:04:24] [ServerMain/INFO]: Loaded 1470 recipes
-[21:04:24] [ServerMain/INFO]: Loaded 1584 advancements
-[21:04:24] [Server thread/INFO]: Starting minecraft server version 1.21.11
-[21:04:24] [Server thread/INFO]: Loading properties
-[21:04:24] [Server thread/INFO]: Default game type: CREATIVE
-[21:04:24] [Server thread/INFO]: Generating keypair
-[21:04:25] [Server thread/INFO]: Starting Minecraft server on *:25565
-[21:04:25] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
-[21:04:25] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
-[21:04:25] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
-[21:04:25] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
-[21:04:25] [Server thread/INFO]: Preparing level "AquaWorld"
-[21:04:25] [Server thread/INFO]: Selecting global world spawn...
-[21:04:38] [Server thread/INFO]: Loading 0 persistent chunks...
-[21:04:38] [Server thread/INFO]: Preparing spawn area: 100%
-[21:04:38] [Server thread/INFO]: Time elapsed: 12812 ms
-[21:04:38] [Server thread/INFO]: Done (13.346s)! For help, type "help"
-[21:04:46] [Server thread/INFO]: Stopping the server
-[21:04:46] [Server thread/INFO]: Stopping server
-[21:04:46] [Server thread/INFO]: Saving players
-[21:04:46] [Server thread/INFO]: Saving worlds
-[21:04:46] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
-[21:04:46] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
-[21:04:46] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
-[21:04:46] [Server thread/INFO]: ThreadedAnvilChunkStorage (AquaWorld): All chunks are saved
-[21:04:46] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
-[21:04:46] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
-[21:04:46] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
+[21:34:53] [ServerMain/INFO]: Environment: Environment[sessionHost=https://sessionserver.mojang.com, servicesHost=https://api.minecraftservices.com, profilesHost=https://api.mojang.com, name=PROD]
+[21:34:55] [ServerMain/INFO]: No existing world data, creating new world
+[21:34:56] [ServerMain/INFO]: Loaded 1470 recipes
+[21:34:56] [ServerMain/INFO]: Loaded 1584 advancements
+[21:34:56] [Server thread/INFO]: Starting minecraft server version 1.21.11
+[21:34:56] [Server thread/INFO]: Loading properties
+[21:34:56] [Server thread/INFO]: Default game type: CREATIVE
+[21:34:56] [Server thread/INFO]: Generating keypair
+[21:34:56] [Server thread/INFO]: Starting Minecraft server on *:25565
+[21:34:56] [Server thread/WARN]: **** SERVER IS RUNNING IN OFFLINE/INSECURE MODE!
+[21:34:56] [Server thread/WARN]: The server will make no attempt to authenticate usernames. Beware.
+[21:34:56] [Server thread/WARN]: While this makes the game possible to play without internet access, it also opens up the ability for hackers to connect with any username they choose.
+[21:34:56] [Server thread/WARN]: To change this, set "online-mode" to "true" in the server.properties file.
+[21:34:56] [Server thread/INFO]: Preparing level "AquaWorld"
+[21:34:57] [Server thread/INFO]: Selecting global world spawn...
+[21:35:08] [Server thread/INFO]: Loading 0 persistent chunks...
+[21:35:08] [Server thread/INFO]: Preparing spawn area: 100%
+[21:35:08] [Server thread/INFO]: Time elapsed: 11535 ms
+[21:35:08] [Server thread/INFO]: Done (11.946s)! For help, type "help"
+[21:35:16] [Server thread/INFO]: Stopping the server
+[21:35:16] [Server thread/INFO]: Stopping server
+[21:35:16] [Server thread/INFO]: Saving players
+[21:35:16] [Server thread/INFO]: Saving worlds
+[21:35:16] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:overworld
+[21:35:16] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_nether
+[21:35:16] [Server thread/INFO]: Saving chunks for level 'ServerLevel[AquaWorld]'/minecraft:the_end
+[21:35:16] [Server thread/INFO]: ThreadedAnvilChunkStorage (AquaWorld): All chunks are saved
+[21:35:16] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM-1): All chunks are saved
+[21:35:16] [Server thread/INFO]: ThreadedAnvilChunkStorage (DIM1): All chunks are saved
+[21:35:16] [Server thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved
 === script tail ===
 + xdotool mousemove 1279 719
 + sleep 2
@@ -323,7 +323,7 @@ shot hud_ingame WID=0x00400008
 + '[' -n 0x00400008 ']'
 + import -display :99 -window 0x00400008 -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
 + ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
--rw-r--r-- 1 runner runner 414131 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
+-rw-r--r-- 1 runner runner 590461 Dec 21 21:39 /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
 + '[' -n '' ']'
 + focus_window
 + '[' -z 0x00400008 ']'
@@ -344,7 +344,7 @@ shot hud_editor WID=0x00400008
 + '[' -n 0x00400008 ']'
 + import -display :99 -window 0x00400008 -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor.png
 + ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor.png
--rw-r--r-- 1 runner runner 492139 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor.png
+-rw-r--r-- 1 runner runner 674826 Dec 21 21:39 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor.png
 + xdotool key --clearmodifiers Escape
 + sleep 2
 + focus_window
@@ -366,7 +366,7 @@ shot clickgui WID=0x00400008
 + '[' -n 0x00400008 ']'
 + import -display :99 -window 0x00400008 -silent /home/runner/work/aquamarine2/aquamarine2/captures/clickgui.png
 + ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui.png
--rw-r--r-- 1 runner runner 602888 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui.png
+-rw-r--r-- 1 runner runner 654357 Dec 21 21:39 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui.png
 + xdotool key --clearmodifiers Escape
 + sleep 4
 + focus_window
@@ -390,27 +390,27 @@ shot pause_menu_vanilla WID=0x00400008
 + '[' -n 0x00400008 ']'
 + import -display :99 -window 0x00400008 -silent /home/runner/work/aquamarine2/aquamarine2/captures/pause_menu_vanilla.png
 + ls -l /home/runner/work/aquamarine2/aquamarine2/captures/pause_menu_vanilla.png
--rw-r--r-- 1 runner runner 469066 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/pause_menu_vanilla.png
+-rw-r--r-- 1 runner runner 395054 Dec 21 21:40 /home/runner/work/aquamarine2/aquamarine2/captures/pause_menu_vanilla.png
 + ls -l /home/runner/work/aquamarine2/aquamarine2/captures/clickgui.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor.png /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png /home/runner/work/aquamarine2/aquamarine2/captures/pause_menu_vanilla.png /home/runner/work/aquamarine2/aquamarine2/captures/splash_vanilla.png
--rw-r--r-- 1 runner runner 602888 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui.png
--rw-r--r-- 1 runner runner 492139 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor.png
--rw-r--r-- 1 runner runner 414131 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
--rw-r--r-- 1 runner runner 469066 Dec 21 21:09 /home/runner/work/aquamarine2/aquamarine2/captures/pause_menu_vanilla.png
--rw-r--r-- 1 runner runner   8211 Dec 21 21:07 /home/runner/work/aquamarine2/aquamarine2/captures/splash_vanilla.png
+-rw-r--r-- 1 runner runner 654357 Dec 21 21:39 /home/runner/work/aquamarine2/aquamarine2/captures/clickgui.png
+-rw-r--r-- 1 runner runner 674826 Dec 21 21:39 /home/runner/work/aquamarine2/aquamarine2/captures/hud_editor.png
+-rw-r--r-- 1 runner runner 590461 Dec 21 21:39 /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
+-rw-r--r-- 1 runner runner 395054 Dec 21 21:40 /home/runner/work/aquamarine2/aquamarine2/captures/pause_menu_vanilla.png
+-rw-r--r-- 1 runner runner   8211 Dec 21 21:38 /home/runner/work/aquamarine2/aquamarine2/captures/splash_vanilla.png
 + cleanup
 ++ date -u
-+ echo '=== cleanup Mon Dec 21 21:09:46 UTC 2026 ==='
-=== cleanup Mon Dec 21 21:09:46 UTC 2026 ===
++ echo '=== cleanup Mon Dec 21 21:40:05 UTC 2026 ==='
+=== cleanup Mon Dec 21 21:40:05 UTC 2026 ===
 + pkill -f net.fabricmc.devlaunchinjector.Main
 + pkill -f net.minecraft.client.main.Main
 + true
-+ '[' -n 3212 ']'
-+ kill 3212
-+ wait 3212
++ '[' -n 3285 ']'
++ kill 3285
++ wait 3285
 + true
-+ '[' -n 3103 ']'
-+ kill 3103
++ '[' -n 3182 ']'
++ kill 3182
 + gradle --stop
 ++ date -u
-+ echo '=== capture end Mon Dec 21 21:09:49 UTC 2026 ==='
-=== capture end Mon Dec 21 21:09:49 UTC 2026 ===
++ echo '=== capture end Mon Dec 21 21:40:09 UTC 2026 ==='
+=== capture end Mon Dec 21 21:40:09 UTC 2026 ===
