@@ -66,7 +66,7 @@ public final class TargetHudElement extends HudElement {
     private final ModeSetting view = add(new ModeSetting("Стиль", STYLE_COMPACT, STYLE_COMPACT, STYLE_RING, STYLE_MINI));
     private final ModeSetting place = add(new ModeSetting("Расположение", SEPARATE, SEPARATE, ISLAND));
     private final ModeSetting portrait = add(new ModeSetting("Портрет", MODEL, MODEL, FACE, NONE));
-    private final ModeSetting framing = add(new ModeSetting("Кадр модели", "По пояс", "Целиком", "По пояс"));
+    private final ModeSetting framing = add(new ModeSetting("Кадр модели", "Целиком", "Целиком", "По пояс"));
     private final NumberSetting turn = add(new NumberSetting("Поворот модели", 15, -30, 30, 5, "°"));
     private final ModeSetting bottom = add(new ModeSetting("Нижняя строка", EQUIPMENT, EQUIPMENT, DISTANCE, NONE));
     private final BoolSetting aim = add(new BoolSetting("Показывать при наведении", true));
@@ -376,7 +376,7 @@ public final class TargetHudElement extends HudElement {
         boolean ring = view.is(STYLE_RING);
         boolean mini = view.is(STYLE_MINI);
         if (hasPortrait()) {
-            float ps = mini ? 14f : (ring ? 26f : 38f);
+            float ps = mini ? 14f : (ring ? 26f : 40f);
             float px = jx + (mini ? 5f : (PORTRAIT_PANEL - ps) * 0.5f);
             float py = (height - ps) * 0.5f;
             boolean face = portrait.is(FACE) && e instanceof PlayerEntity;
@@ -446,8 +446,9 @@ public final class TargetHudElement extends HudElement {
         }
         float tall = Math.max(e.getHeight(), e.getWidth() * 1.1f);
         boolean half = framing.is("По пояс");
-        float fit = (y1 - y0) * (half ? 1.55f : 0.86f) / Math.max(0.3f, tall);
-        float offset = half ? -e.getHeight() * 0.24f : 0.0625f;
+        // Positive offset shifts the entity downward so the head and shoulders stay centred instead of clipped above y0
+        float fit = (y1 - y0) * (half ? 1.45f : 0.90f) / Math.max(0.3f, tall);
+        float offset = half ? e.getHeight() * 0.26f : 0.0625f;
         float cx = (x0 + x1) * 0.5f;
         float cy = (y0 + y1) * 0.5f;
         float deg = turn.get().floatValue();
