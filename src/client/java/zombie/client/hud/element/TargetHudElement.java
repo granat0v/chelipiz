@@ -9,7 +9,6 @@ import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
-import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
 import zombie.client.ui.Odometer;
 import zombie.client.ui.Theme;
@@ -61,7 +60,7 @@ public final class TargetHudElement extends HudElement {
             EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
 
     private static final float SPLIT_GAP = 5f;
-    private static final float PORTRAIT_PANEL = 46f;
+    private static final float PORTRAIT_PANEL = 38f;
 
     private final ModeSetting view = add(new ModeSetting("Стиль", STYLE_COMPACT, STYLE_COMPACT, STYLE_RING, STYLE_MINI));
     private final ModeSetting place = add(new ModeSetting("Расположение", SEPARATE, SEPARATE, ISLAND));
@@ -195,20 +194,20 @@ public final class TargetHudElement extends HudElement {
 
         boolean ring = view.is(STYLE_RING);
         boolean mini = view.is(STYLE_MINI);
-        float nameW = Math.min(Fonts.TEXT_BOLD.width(name, mini ? 7.6f : 8.8f), 106f);
+        float nameW = Math.min(Fonts.TEXT_BOLD.width(name, mini ? 7.6f : 8.7f), 104f);
         float tw;
         if (mini) {
             tw = (hasPortrait() ? 24f : 8f) + nameW + 34f;
         } else {
-            // Split silhouette: generous squircle portrait + air gap + balanced editorial card
-            float infoW = Math.max(128f, Math.min(154f, nameW + 56f));
+            // Minimalist split silhouette: crisp portrait square + air gap + restrained info card
+            float infoW = Math.max(122f, Math.min(148f, nameW + 58f));
             tw = hasPortrait() ? PORTRAIT_PANEL + SPLIT_GAP + infoW : infoW;
         }
         if (panelW.get() < 0f) {
             panelW.snap(tw);
         }
         width = panelW.update(dt, mini ? Math.max(92f, Math.min(148f, tw))
-                : Math.max(hasPortrait() ? 179f : 128f, Math.min(205f, tw)));
+                : Math.max(hasPortrait() ? 165f : 122f, Math.min(191f, tw)));
         height = mini ? 24f : PORTRAIT_PANEL;
     }
 
@@ -290,23 +289,19 @@ public final class TargetHudElement extends HudElement {
             return;
         }
 
-        // Split silhouette: studio-lit squircle portrait tile + air gap + luminous editorial card
+        // Minimalist split layout: clean glass portrait tile + air gap + restrained typographic card
         float infoX = x;
-        float rCard = Math.max(11f, HudChrome.radius() + 3f);
+        float rCard = Math.min(9.0f, Math.max(6.5f, HudChrome.radius()));
         float hurtFlash = e.hurtTime > 0 ? Math.min(1f, e.hurtTime / 10f) : 0f;
         if (hasPortrait()) {
             Shape tile = Shape.rect(x, y, PORTRAIT_PANEL, height, rCard);
             HudChrome.plate(c, tile, true);
-            // Soft studio backlight behind the player tinted by health (warns subtly on low HP)
-            float pcx = x + PORTRAIT_PANEL * 0.5f;
-            float pcy = y + height * 0.52f;
-            c.shadow(Shape.circle(pcx, pcy, 9f), 14f, Colors.alpha(color, 0.24f), false);
-            c.gradientV(tile, Theme.DARK ? 0x16FFFFFF : 0x24FFFFFF, 0x00000000);
+            c.gradientV(tile, Theme.DARK ? 0x0CFFFFFF : 0x18FFFFFF, 0x00000000);
             if (hurtFlash > 0.05f) {
-                c.fill(tile, Colors.alpha(0xFFFF4D5A, 0.20f * hurtFlash));
+                c.fill(tile, Colors.alpha(0xFFD94A54, 0.14f * hurtFlash));
             }
             if (ratio < 0.3f) {
-                c.stroke(tile, 0.9f, Colors.alpha(Theme.WARN, 0.55f));
+                c.stroke(tile, 0.65f, Colors.alpha(Theme.WARN, 0.42f));
             }
             infoX = x + PORTRAIT_PANEL + SPLIT_GAP;
         }
@@ -314,72 +309,62 @@ public final class TargetHudElement extends HudElement {
         Shape card = Shape.rect(infoX, y, infoW, height, rCard);
         HudChrome.plate(c, card, true);
 
-        float textLeft = infoX + 11f;
-        float right = infoX + infoW - 11f;
+        float textLeft = infoX + 10f;
+        float right = infoX + infoW - 10f;
+        boolean hasGear = lower.get() > 0.05f && bottom.is(EQUIPMENT) && !gear.isEmpty();
+        boolean hasDist = lower.get() > 0.05f && bottom.is(DISTANCE) && frame.player != null;
+        boolean hasSub = hasGear || hasDist;
 
-        // Line 1: Bold target name + compact status chip on the right (no hollow top-right void)
-        float nameCy = y + 12.6f;
-        float nameRightLimit = right;
+        // Line 1: Crisp name on the left, clean tabular "20.0 HP" readout on the right (no heart icon)
+        float nameCy = y + (hasSub ? 10.6f : 14.0f);
+        String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
+        String hpUnit = " HP";
+        float unitW = Fonts.TEXT.width(hpUnit, 5.7f);
+        float hpNumW = Fonts.TEXT_BOLD.width(hpStr, 9.0f);
+        float hpRight = right - unitW;
+        int hpColor = ratio < 0.3f ? Theme.WARN : (Theme.DARK ? 0xFFF2F5F8 : Theme.TEXT);
+        health.draw(c, Fonts.TEXT_BOLD, hpStr, hpRight, nameCy + 0.05f, 9.0f, hpColor, frame.dt);
+        c.text(Fonts.TEXT, hpUnit, hpRight, nameCy + 0.8f, 5.7f, Colors.alpha(Theme.TEXT_DIM, 0.72f));
+
+        float nameRightLimit = hpRight - hpNumW - 6f;
         float abVal = e.getAbsorptionAmount();
         if (abVal > 0.05f) {
             String abTxt = "+" + String.format(Locale.ROOT, "%.0f", abVal);
-            float abw = Fonts.TEXT_BOLD.width(abTxt, 6.2f) + 6f;
-            c.rect(nameRightLimit - abw, nameCy - 4.4f, abw, 8.8f, 4.4f, Colors.alpha(Theme.ACCENT_2, 0.22f));
-            c.textCentered(Fonts.TEXT_BOLD, abTxt, nameRightLimit - abw * 0.5f, nameCy + 0.05f, 6.2f, Theme.ACCENT_2);
-            nameRightLimit -= abw + 4f;
-        } else if (lower.get() > 0.05f && bottom.is(DISTANCE) && frame.player != null) {
-            float dist = frame.player == e ? 0f : frame.player.distanceTo(e);
-            String dTxt = String.format(Locale.ROOT, "%.1f m", dist);
-            c.textRight(Fonts.TEXT, dTxt, nameRightLimit, nameCy + 0.05f, 6.6f, Colors.alpha(Theme.TEXT_DIM, 0.92f));
-            nameRightLimit -= Fonts.TEXT.width(dTxt, 6.6f) + 6f;
-        } else {
-            // Subtle living status beacon on the right instead of a noisy "20/20" stamp
-            int dotCol = ratio < 0.3f ? Theme.WARN : color;
-            float dx = nameRightLimit - 2.6f;
-            c.shadow(Shape.circle(dx, nameCy, 2.2f), 5.5f, Colors.alpha(dotCol, 0.55f), false);
-            c.circle(dx, nameCy, 1.9f, dotCol);
-            nameRightLimit -= 9f;
+            float abw = Fonts.TEXT.width(abTxt, 6.4f);
+            c.textRight(Fonts.TEXT, abTxt, nameRightLimit, nameCy + 0.4f, 6.4f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
+            nameRightLimit -= abw + 5f;
         }
-        String shownName = Fonts.TEXT_BOLD.trim(name, 9.2f, Math.max(24f, nameRightLimit - textLeft));
-        c.text(Fonts.TEXT_BOLD, shownName, textLeft, nameCy + 0.05f, 9.2f, Theme.TEXT);
+        String shownName = Fonts.TEXT_BOLD.trim(name, 8.7f, Math.max(24f, nameRightLimit - textLeft));
+        c.text(Fonts.TEXT_BOLD, shownName, textLeft, nameCy + 0.05f, 8.7f, Theme.TEXT);
 
-        // Line 2: Editorial health readout — tiny heart + big crisp tabular HP + subtle unit
-        float hpCy = y + 25.8f;
-        int colEnd = ratio < 0.3f ? Theme.WARN : Theme.ACCENT_2;
-        c.icon(Icons.HEART, textLeft + 3.6f, hpCy, 7.6f, color);
-        String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
-        float hpStart = textLeft + 11.0f;
-        float hpNumW = Fonts.TEXT_BOLD.width(hpStr, 11.2f);
-        health.draw(c, Fonts.TEXT_BOLD, hpStr, hpStart + hpNumW, hpCy + 0.05f, 11.2f,
-                Theme.DARK ? 0xFFFFFFFF : Theme.TEXT, frame.dt);
-        c.text(Fonts.TEXT, "hp", hpStart + hpNumW + 3.0f, hpCy + 1.2f, 6.6f, Colors.alpha(Theme.TEXT_DIM, 0.85f));
-        if (lower.get() > 0.05f && bottom.is(DISTANCE) && frame.player != null) {
+        // Optional restrained sub-row (only shown when distance or worn gear exists)
+        if (hasDist) {
+            c.pushAlpha(lower.get());
+            float subCy = y + 20.6f;
+            float dist = frame.player == e ? 0f : frame.player.distanceTo(e);
+            c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f m", dist), textLeft, subCy, 6.3f,
+                    Colors.alpha(Theme.TEXT_DIM, 0.80f));
             float adv = frame.player.getHealth() + frame.player.getAbsorptionAmount() - e.getHealth() - e.getAbsorptionAmount();
             String diff = (adv >= 0f ? "+" : "\u2212") + String.format(Locale.ROOT, "%.1f", Math.abs(adv));
-            c.textRight(Fonts.TEXT_BOLD, diff, right, hpCy + 0.6f, 6.9f, adv >= 0f ? Theme.accent : Theme.WARN);
+            c.textRight(Fonts.TEXT, diff, right, subCy, 6.3f,
+                    adv >= 0f ? Colors.alpha(Theme.TEXT_DIM, 0.88f) : Theme.WARN);
+            c.popAlpha();
         }
 
-        // Line 3: Luminous 5.4px glass HP tube with soft glow underneath, ghost trail & top catchlight
+        // Bottom: flat, single-tone 2.8px health bar — zero gradient, zero glow, zero glossy highlight
         float barX = textLeft;
         float barW = right - barX;
-        float barY = y + height - 9.8f;
-        float barH = 5.4f;
+        float barH = 2.8f;
         float barR = barH * 0.5f;
-        c.rect(barX, barY, barW, barH, barR, Theme.DARK ? 0x1EFFFFFF : 0x14000000);
+        float barY = y + height - (hasSub ? 7.6f : 10.6f);
+        c.rect(barX, barY, barW, barH, barR, Theme.DARK ? 0x1AFFFFFF : 0x12000000);
         float v = Math.max(0f, Math.min(1f, ratio));
         float tr = Math.max(v, Math.min(1f, trail.get()));
         if (tr > v + 0.002f) {
-            c.rect(barX, barY, Math.max(barH, barW * tr), barH, barR, Colors.alpha(0xFFFFFFFF, 0.34f));
+            c.rect(barX, barY, Math.max(barH, barW * tr), barH, barR, Colors.alpha(0xFFFFFFFF, 0.28f));
         }
         if (v > 0.002f) {
-            float fw = Math.max(barH, barW * v);
-            Shape filled = Shape.rect(barX, barY, fw, barH, barR);
-            c.shadow(filled, 7.5f, Colors.alpha(color, 0.42f), false);
-            c.gradientH(filled, color, colEnd);
-            // Delicate specular glass catchlight along the top half of the bar
-            if (fw > 8f) {
-                c.rect(barX + 2.5f, barY + 0.9f, fw - 5f, 1.0f, 0.5f, Colors.alpha(0xFFFFFFFF, 0.32f));
-            }
+            c.rect(barX, barY, Math.max(barH, barW * v), barH, barR, color);
         }
     }
 
@@ -393,7 +378,7 @@ public final class TargetHudElement extends HudElement {
         boolean ring = view.is(STYLE_RING);
         boolean mini = view.is(STYLE_MINI);
         if (hasPortrait()) {
-            float ps = mini ? 14f : (ring ? 26f : 42f);
+            float ps = mini ? 14f : (ring ? 24f : 34f);
             float px = jx + (mini ? 5f : (PORTRAIT_PANEL - ps) * 0.5f);
             float py = (height - ps) * 0.5f;
             boolean face = portrait.is(FACE) && e instanceof PlayerEntity;
@@ -404,13 +389,13 @@ public final class TargetHudElement extends HudElement {
             }
         }
         if (!mini && lower.get() > 0.6f && bottom.is(EQUIPMENT) && !gear.isEmpty()) {
-            float right = width - 11f;
-            float gy = 25.8f;
+            float infoLeft = jx + (hasPortrait() ? PORTRAIT_PANEL + SPLIT_GAP : 0f) + 10f;
+            float gy = 20.6f;
             int maxShow = Math.min(gear.size(), 4);
-            float gx = right - maxShow * (GEAR_BOX - 0.5f);
+            float gx = infoLeft;
             for (int i = 0; i < maxShow; i++) {
-                ItemIcons.draw(context, gear.get(i), gx + GEAR_BOX * 0.5f, gy, GEAR - 1f);
-                gx += GEAR_BOX - 0.5f;
+                ItemIcons.draw(context, gear.get(i), gx + 4.5f, gy, GEAR - 2f);
+                gx += 10.5f;
             }
         }
     }
