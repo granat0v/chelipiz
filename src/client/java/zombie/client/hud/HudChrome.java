@@ -175,13 +175,14 @@ public final class HudChrome {
         float safeTop = Math.max(0f, topReach);
         float edgeY = y - safeTop;
         float br = Math.min(bottomR, Math.min(w * 0.48f, h * 0.85f));
+        float outerBr = Math.min(br * 0.55f, 5.0f);
         float er = Math.max(2f, earR);
         float bodyX = leftAnchored ? x - 2f : x;
         float bodyW = w + 2f;
         float shX = leftAnchored ? bodyX : x - er - 4f;
         float shW = bodyW + er + 4f;
         return Shape.rect(bodyX, edgeY - 2f, bodyW, h + safeTop + 2f)
-                .radii(0f, 0f, leftAnchored ? br : 0f, leftAnchored ? 0f : br)
+                .radii(0f, 0f, leftAnchored ? br : outerBr, leftAnchored ? outerBr : br)
                 .fillet(shX, edgeY - 6f, shW, 6f, 0f, er);
     }
 
@@ -255,15 +256,20 @@ public final class HudChrome {
     }
 
     public static void plate(Canvas c, Shape shape, boolean edge) {
-        plateInternal(c, shape, edge, 0f);
+        plateInternal(c, shape, edge, 0f, true);
+    }
+
+    /** Clean Liquid Glass surface without the dynamic bottom underglow (used on small round medallions). */
+    public static void plateNoGlow(Canvas c, Shape shape, boolean edge) {
+        plateInternal(c, shape, edge, 0f, false);
     }
 
     /** Slightly denser hardware-notch variant for the central Dynamic Island. */
     public static void notchPlate(Canvas c, Shape shape) {
-        plateInternal(c, shape, true, Theme.DARK ? 0.28f : 0.14f);
+        plateInternal(c, shape, true, Theme.DARK ? 0.28f : 0.14f, true);
     }
 
-    private static void plateInternal(Canvas c, Shape shape, boolean edge, float extraSmoke) {
+    private static void plateInternal(Canvas c, Shape shape, boolean edge, float extraSmoke, boolean allowGlow) {
         if (shadowsEnabled()) {
             float sa = shadowAlpha();
             float sb = shadowBlur();
@@ -284,7 +290,9 @@ public final class HudChrome {
             c.gradientH(shape, Colors.alpha(Theme.accent, 0.045f), Colors.alpha(Theme.ACCENT_2, 0.045f));
         }
         HudStyle.lightSweep(c, shape);
-        bottomUnderglow(c, shape);
+        if (allowGlow) {
+            bottomUnderglow(c, shape);
+        }
         if (edge) {
             float ba = borderOpacity();
             if (ba > 0.005f) {
@@ -294,8 +302,9 @@ public final class HudChrome {
     }
 
     /**
-     * Soft animated ambient underglow gliding gently back and forth along the bottom rim of each
-     * panel while breathing in and out — independently phased per panel so the HUD feels alive.
+     * Realistic multi-harmonic undulating caustic sheen running along the bottom rim of glass panels:
+     * three out-of-phase ribbons shimmer in width, drift, vertical wave height, and subtle spectral
+     * hue shift — never reading as a static round dot.
      */
     private static void bottomUnderglow(Canvas c, Shape shape) {
         HudModule m = cfg();
@@ -304,7 +313,7 @@ public final class HudChrome {
         }
         float w = shape.width();
         float h = shape.height();
-        if (w < 26f || h < 14f) {
+        if (w < 30f || h < 14f) {
             return;
         }
         float intensity = m == null ? 0.42f : m.glowIntensity.getFloat() / 100f;
@@ -313,34 +322,58 @@ public final class HudChrome {
         String mode = m == null ? "Тема" : m.glowColor.get();
 
         double t = System.nanoTime() / 1.0e9;
-        // Per-panel phase derived from position so adjacent cards never pulse identically
-        double phase = shape.x() * 0.017 + shape.y() * 0.031;
-        double breathWave = 0.5 + 0.5 * Math.sin(t * Math.max(0.28, speed) * 1.35 + phase);
-        float breath = (float) (0.45 + 0.55 * breathWave);
-        float travel = speed <= 0.001f ? 0.5f : (float) (0.5 + 0.5 * Math.sin(t * speed * 0.85 + phase * 1.6));
+        double s = Math.max(0.18, speed);
+        double phase = shape.x() * 0.013 + shape.y() * 0.027;
 
-        int col = switch (mode) {
+        // Three incommensurate harmonics for organic flowing motion + undulating wave thickness
+        double wA = 0.5 + 0.5 * Math.sin(t * s * 0.68 + phase);
+        double wB = 0.5 + 0.5 * Math.sin(t * s * 1.19 + phase * 1.7 + 1.3);
+        double wC = 0.5 + 0.5 * Math.cos(t * s * 1.63 - phase * 0.9 + 2.4);
+
+        int cPrimary = switch (mode) {
             case "Белый" -> 0xFFFFFFFF;
-            case "Перелив" -> Colors.lerp(Theme.accent, Theme.ACCENT_2,
-                    (float) (0.5 + 0.5 * Math.sin(t * 0.7 + phase)));
-            default -> Theme.accent;
+            case "Перелив" -> Colors.lerp(Theme.accent, Theme.ACCENT_2, (float) (0.5 + 0.5 * Math.sin(t * 0.65 + phase)));
+            default -> Colors.lerp(Theme.accent, Theme.ACCENT_2, (float) (wB * 0.42));
         };
+        int cSecondary = switch (mode) {
+            case "Белый" -> 0xFFDDEEFF;
+            default -> Colors.lerp(Theme.ACCENT_2, Theme.accent, (float) (wA * 0.45));
+        };
+        int cCore = Colors.lerp(cPrimary, 0xFFFFFFFF, mode.equals("Белый") ? 0.35f : 0.46f);
 
-        float inset = Math.min(w * 0.14f, Math.max(5f, radius() * 0.7f));
-        float span = Math.max(8f, w - inset * 2f);
-        float gw = Math.min(span, Math.max(12f, w * widthFrac));
-        float gx = shape.x() + inset + (span - gw) * travel;
+        float inset = Math.min(w * 0.12f, Math.max(5f, radius() * 0.65f));
+        float span = Math.max(10f, w - inset * 2f);
         float bottom = shape.y() + h;
 
-        // Soft ambient radial-like wash glowing upwards from the bottom edge
-        float washH = Math.min(h * 0.42f, 8f);
-        Shape wash = Shape.rect(gx + gw * 0.10f, bottom - washH * 0.7f, gw * 0.80f, washH * 0.75f, washH * 0.35f);
-        c.shadow(wash, Math.min(12f, Math.max(6f, h * 0.35f)),
-                Colors.alpha(col, Math.min(0.45f, intensity * 0.55f * breath)), false);
+        // Layer 1: wide breathing ambient caustic ribbon gently shifting across the bottom edge
+        float baseW = Math.min(span, Math.max(16f, w * Math.min(0.95f, widthFrac * (0.95f + 0.28f * (float) wB))));
+        float baseTravel = speed <= 0.001f ? 0.5f : (float) (0.5 + 0.5 * Math.sin(t * speed * 0.52 + phase * 1.4));
+        float baseX = shape.x() + inset + (span - baseW) * baseTravel;
+        float baseBreath = (float) (0.34 + 0.42 * wA);
+        float stripH1 = Math.min(2.6f, 1.3f + 1.1f * (float) wC);
+        c.shadow(Shape.rect(baseX, bottom - stripH1 * 0.7f, baseW, stripH1 * 0.7f, stripH1 * 0.35f),
+                Math.min(11f, Math.max(6f, h * 0.32f)),
+                Colors.alpha(cPrimary, Math.min(0.32f, intensity * 0.38f * baseBreath)), false);
 
-        // Razor-clean fading rim highlight sitting right along the bottom edge
-        c.fadeLine(Shape.rect(gx, bottom - 1.25f, gw, 1.25f, 0.6f),
-                Colors.alpha(col, Math.min(0.95f, intensity * 1.45f * breath)));
+        // Layer 2: counter-drifting undulating secondary ribbon (creates wavy liquid shimmer)
+        float secW = Math.min(span, Math.max(14f, w * Math.min(0.88f, widthFrac * (0.58f + 0.36f * (float) wC))));
+        float secTravel = speed <= 0.001f ? 0.5f : (float) (0.5 + 0.5 * Math.sin(t * speed * 0.87 + phase * 2.1 + 2.2));
+        float secX = shape.x() + inset + (span - secW) * secTravel;
+        float secBreath = (float) (0.28 + 0.48 * wB);
+        float waveY = 0.6f + 0.9f * (float) wA;
+        c.shadow(Shape.rect(secX, bottom - waveY - 0.8f, secW, 0.9f, 0.45f), 5.5f,
+                Colors.alpha(cSecondary, Math.min(0.36f, intensity * 0.44f * secBreath)), false);
+
+        // Layer 3: undulating razor-thin edge filaments (soft tinted shoulder + shimmering bright core)
+        float rimW1 = Math.min(span, Math.max(14f, w * widthFrac * (0.85f + 0.25f * (float) wA)));
+        float rimX1 = shape.x() + inset + (span - rimW1) * (float) (speed <= 0.001f ? 0.5 : (0.5 + 0.5 * Math.sin(t * speed * 0.74 + phase * 1.6)));
+        c.fadeLine(Shape.rect(rimX1, bottom - 1.35f, rimW1, 1.35f, 0.65f),
+                Colors.alpha(cPrimary, Math.min(0.75f, intensity * 1.05f * baseBreath)));
+
+        float rimW2 = Math.min(rimW1 * 0.72f, Math.max(8f, rimW1 * (0.40f + 0.26f * (float) wC)));
+        float rimX2 = rimX1 + (rimW1 - rimW2) * (float) wB;
+        c.fadeLine(Shape.rect(rimX2, bottom - 0.95f, rimW2, 0.95f, 0.45f),
+                Colors.alpha(cCore, Math.min(0.92f, intensity * 1.25f * secBreath)));
     }
 
     public static void spine(Canvas c, float cx, float cy, float h, float thick, int c1, int c2) {
@@ -392,14 +425,14 @@ public final class HudChrome {
 
     // ------------------------------------------------------------------ Apple Watch radial gauge
 
-    /** Crisp circular complication gauge: subtle track ring + clockwise arc from 12 o'clock. */
+    /** Crisp circular complication gauge: subtle track ring + clockwise arc from 12 o'clock on the exact same radius. */
     public static void gaugeRing(Canvas c, float cx, float cy, float radius, float strokeW, float ratio, int color) {
         float start = (float) (-Math.PI * 0.5);
         float full = (float) (Math.PI * 2.0);
         c.ring(cx, cy, radius, strokeW, Theme.DARK ? 0x22FFFFFF : 0x18000000);
         float v = Math.max(0f, Math.min(1f, ratio));
         if (v > 0.01f) {
-            c.arc(cx, cy, radius + strokeW * 0.5f, start, start + full * v, strokeW, color);
+            c.arc(cx, cy, radius, start, start + full * v, strokeW, color);
         }
     }
 

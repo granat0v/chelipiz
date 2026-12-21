@@ -170,13 +170,13 @@ public final class HotbarElement extends HudElement {
             }
         }
 
-        // Floating spring-animated glass lens slightly raised above the active slot
+        // Clean spring-animated active slot highlight (no shadows, no bottom pip bar)
         float p = pos.get();
         float q = ((p % 9f) + 9f) % 9f;
-        c.pushClip(x - 6f, y - 10f, width + 12f, height + 20f);
-        drawSelection(c, x + pd + q * step, y + pd - (dock ? 1.5f : 1.8f));
+        c.pushClip(x - 2f, y - 2f, width + 4f, height + 4f);
+        drawSelection(c, x + pd + q * step, y + pd);
         if (q > 8f) {
-            drawSelection(c, x + pd + (q - 9f) * step, y + pd - (dock ? 1.5f : 1.8f));
+            drawSelection(c, x + pd + (q - 9f) * step, y + pd);
         }
         c.popClip();
 
@@ -229,14 +229,13 @@ public final class HotbarElement extends HudElement {
             if (numbers.enabled()) {
                 boolean sel = i == selected;
                 if (stack.isEmpty()) {
-                    // Keyboard-style centered slot index when empty (clean, crisp, distinctive!)
-                    int color = sel ? Colors.alpha(0xFFFFFFFF, 0.94f)
-                            : Colors.alpha(Theme.TEXT, Theme.DARK ? 0.36f : 0.42f);
+                    int color = sel ? Colors.alpha(0xFFFFFFFF, 0.92f)
+                            : Colors.alpha(Theme.TEXT, Theme.DARK ? 0.38f : 0.44f);
                     c.textCentered(sel ? Fonts.TEXT_BOLD : Fonts.TEXT, String.valueOf(i + 1),
-                            sx + SLOT * 0.5f, y + pd + SLOT * 0.5f - (sel ? 2.0f : 0.1f),
-                            sel ? 8.2f : 7.0f, color);
+                            sx + SLOT * 0.5f, y + pd + SLOT * 0.5f,
+                            sel ? 8.0f : 7.0f, color);
                 } else {
-                    int color = sel ? Colors.alpha(Theme.TEXT, 0.92f) : Colors.alpha(Theme.TEXT, 0.42f);
+                    int color = sel ? Colors.alpha(Theme.TEXT, 0.90f) : Colors.alpha(Theme.TEXT, 0.44f);
                     c.text(Fonts.TEXT_BOLD, String.valueOf(i + 1), sx + 2.8f, y + pd + 4.4f, 4.9f, color);
                 }
             }
@@ -279,27 +278,21 @@ public final class HotbarElement extends HudElement {
     }
 
     private void drawSelection(Canvas c, float sx, float sy) {
-        float wellR = DOCK_R - pad() + 0.5f;
-        Shape box = Shape.rect(sx + 0.5f, sy, SLOT - 1f, SLOT + 1.0f, wellR);
+        float wellR = DOCK_R - pad();
+        Shape box = Shape.rect(sx + 1.0f, sy + 1.0f, SLOT - 2f, SLOT - 2f, wellR);
         switch (selection.get()) {
             case "Рамка" -> {
-                c.fill(box, Theme.DARK ? 0x18FFFFFF : 0x0C000000);
-                c.stroke(box, 0.9f, Theme.DARK ? 0x62FFFFFF : Colors.alpha(Theme.accent, 0.60f));
+                c.fill(box, Theme.DARK ? 0x14FFFFFF : 0x0A000000);
+                c.stroke(box, 0.85f, Theme.DARK ? 0x62FFFFFF : Colors.alpha(Theme.accent, 0.60f));
             }
             case "Полоска" -> {
-                c.fill(box, Theme.DARK ? 0x14FFFFFF : 0x0C000000);
-                c.rect(sx + 7f, sy + SLOT - 1.5f, SLOT - 14f, 2.0f, 1.0f, Theme.accent);
+                c.fill(box, Theme.DARK ? 0x12FFFFFF : 0x0A000000);
+                c.rect(sx + 7f, sy + SLOT - 3.0f, SLOT - 14f, 1.5f, 0.75f, Theme.accent);
             }
             default -> {
-                // Raised tactile floating glass puck with soft shadow, subtle accent tint & macOS dock pip
-                if (HudChrome.shadowsEnabled()) {
-                    c.shadow(box, 7f, Colors.alpha(0xFF000000, Theme.DARK ? 0.36f : 0.16f), true);
-                }
-                c.gradientV(box,
-                        Theme.DARK ? Colors.lerp(0x2EFFFFFF, Colors.alpha(Theme.accent, 0.28f), 0.35f) : 0x36FFFFFF,
-                        Theme.DARK ? Colors.alpha(Theme.accent, 0.14f) : Colors.alpha(Theme.accent, 0.10f));
-                c.stroke(box, 0.8f, Theme.DARK ? 0x52FFFFFF : Colors.alpha(Theme.accent, 0.36f));
-                c.rect(sx + (SLOT - 8f) * 0.5f, sy + SLOT - 1.6f, 8f, 2.0f, 1.0f, Theme.accent);
+                // Clean, quiet frosted highlight matching the slot geometry — zero drop shadows or extra pip bars
+                c.fill(box, Theme.DARK ? Colors.lerp(0x1EFFFFFF, Colors.alpha(Theme.accent, 0.18f), 0.30f) : 0x26FFFFFF);
+                c.stroke(box, 0.75f, Theme.DARK ? 0x42FFFFFF : Colors.alpha(Theme.accent, 0.34f));
             }
         }
     }
@@ -311,22 +304,33 @@ public final class HotbarElement extends HudElement {
             return;
         }
         float tick = frame.client.getRenderTickCounter().getTickProgress(false);
-        // The themed counts/durability are drawn in the post-GUI pass, which is skipped while a
-        // screen (not the chat) is open, so they would not end up on top of it. Fall back to the
-        // vanilla overlay then: it is drawn in this pass and stays under the screen.
         Screen screen = frame.client.currentScreen;
+        // When a non-chat screen covers the HUD, renderOver is skipped so draw clean centered indices here
         boolean vanilla = screen != null && !(screen instanceof ChatScreen);
         float y = pad() + SLOT * 0.5f;
         if (vanilla && numbers.enabled()) {
             int selected = player.getInventory().getSelectedSlot();
             var m = context.getMatrices();
             for (int i = 0; i < 9; i++) {
-                int color = i == selected ? Colors.alpha(Theme.accent, 0.95f) : Colors.alpha(Theme.TEXT, 0.42f);
+                ItemStack stack = player.getInventory().getStack(i);
+                boolean sel = i == selected;
+                net.minecraft.text.Text digit = net.minecraft.text.Text.literal(String.valueOf(i + 1)).setStyle(DIGITS);
+                int tw = frame.client.textRenderer.getWidth(digit);
                 m.pushMatrix();
-                m.translate(slotX(0f, i) + 2.5f, pad() + 1.6f);
-                m.scale(0.75f, 0.75f);
-                context.drawText(frame.client.textRenderer,
-                        net.minecraft.text.Text.literal(String.valueOf(i + 1)).setStyle(DIGITS), 0, 0, color, false);
+                if (stack.isEmpty()) {
+                    float s = sel ? 0.92f : 0.80f;
+                    int color = sel ? Colors.alpha(0xFFFFFFFF, 0.90f)
+                            : Colors.alpha(Theme.TEXT, Theme.DARK ? 0.42f : 0.48f);
+                    m.translate(slotX(0f, i) + (SLOT - tw * s) * 0.5f, pad() + (SLOT - 7.5f * s) * 0.5f);
+                    m.scale(s, s);
+                    context.drawText(frame.client.textRenderer, digit, 0, 0, color, false);
+                } else {
+                    float s = 0.58f;
+                    int color = sel ? Colors.alpha(Theme.TEXT, 0.88f) : Colors.alpha(Theme.TEXT, 0.46f);
+                    m.translate(slotX(0f, i) + 2.6f, pad() + 2.0f);
+                    m.scale(s, s);
+                    context.drawText(frame.client.textRenderer, digit, 0, 0, color, false);
+                }
                 m.popMatrix();
             }
         }

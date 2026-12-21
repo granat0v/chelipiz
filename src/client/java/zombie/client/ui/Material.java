@@ -73,7 +73,11 @@ public final class Material {
     /** A HUD surface in the HUD material. */
     public static void hud(Canvas c, Shape shape, int tint) {
         if (hudGlass()) {
-            c.glass(shape, glassTint(tint, Theme.DARK ? 0.50f : 0.54f), bevel() * 0.85f, refraction() * 0.85f, highlight());
+            float minDim = Math.min(shape.width(), shape.height());
+            // Cap bevel/refraction relative to panel thickness so slim top bars never form diagonal 45-degree corner seams
+            float b = Math.min(bevel() * 0.55f, Math.max(2.0f, minDim * 0.30f));
+            float r = Math.min(refraction() * 0.48f, Math.max(2.0f, minDim * 0.24f));
+            c.glass(shape, glassTint(tint, Theme.DARK ? 0.50f : 0.54f), b, r, highlight());
         } else if (Theme.BLUR > 0.02f && module().blur.get() > 0.0) {
             c.backdrop(shape, tint);
         } else {

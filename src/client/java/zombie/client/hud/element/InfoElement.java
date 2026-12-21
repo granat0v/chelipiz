@@ -53,11 +53,49 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private final BoolSetting brand = add(new BoolSetting("Знак клиента", false));
     private final BoolSetting wordmark = add(new BoolSetting("Надпись Zombie", false));
     private final BoolSetting splitRows = add(new BoolSetting("Два яруса", false));
+    private final BoolSetting flipRows = add(new BoolSetting("Вторая строка сверху", false));
+
+    private boolean reordering;
+    private float dragStartY;
 
     public InfoElement() {
         super("info", "Info", Icons.GAUGE, 0f, 0f);
         wordmark.visibleWhen(brand::enabled);
         separator.visibleWhen(() -> viewStyle.is(STYLE_BAR));
+        flipRows.visibleWhen(splitRows::enabled);
+    }
+
+    @Override
+    protected boolean hold(float lx, float ly) {
+        if (!splitRows.enabled() || bottomItems.isEmpty()) {
+            return false;
+        }
+        reordering = true;
+        dragStartY = ly;
+        return true;
+    }
+
+    @Override
+    protected void clickDrag(float lx, float ly) {
+        if (!reordering) {
+            return;
+        }
+        float dy = ly - dragStartY;
+        if (dy < -7f && !flipRows.enabled()) {
+            flipRows.set(true);
+            dragStartY = ly;
+        } else if (dy > 7f && flipRows.enabled()) {
+            flipRows.set(false);
+            dragStartY = ly;
+        }
+    }
+
+    @Override
+    protected void clickRelease(float lx, float ly) {
+        if (reordering) {
+            reordering = false;
+            zombie.client.hud.HudManager.save();
+        }
     }
 
     @Override
@@ -67,7 +105,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
 
     @Override
     protected boolean hasContent(HudFrame frame) {
-        return !shownItems.get().isEmpty() || brand.enabled();
+        return frame.editing || !shownItems.get().isEmpty() || brand.enabled();
     }
 
     private static boolean isBottomKey(String key) {
@@ -172,44 +210,48 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         boolean atTop = atTopEdge();
         float reach = topReach();
         boolean twoTier = !bottomItems.isEmpty();
+        boolean flipped = twoTier && flipRows.enabled();
+        float mainY = flipped ? y + SUB_H + GAP_Y : y;
+        float subY = flipped ? y : y + BAR_H + GAP_Y;
+        boolean mainAtTop = atTop && !flipped;
 
         if (chips) {
             float px = x;
             if (brand.enabled()) {
                 float bw = CHIP_PAD * 2f + brandWidth();
-                if (atTop) {
-                    HudChrome.wave(c, px, y, bw, BAR_H, reach, 0, false);
+                if (mainAtTop) {
+                    HudChrome.wave(c, px, mainY, bw, BAR_H, reach, 0, false);
                 } else {
-                    HudChrome.frame(c, px, y, bw, BAR_H, 0, false);
+                    HudChrome.frame(c, px, mainY, bw, BAR_H, 0, false);
                 }
-                drawBrand(c, px + CHIP_PAD, y + BAR_H * 0.5f);
+                drawBrand(c, px + CHIP_PAD, mainY + BAR_H * 0.5f);
                 px += bw + GAP_X;
             }
             for (Readouts.Item item : topItems) {
                 float cw = CHIP_PAD * 2f + readouts.itemWidth(item);
-                if (atTop) {
-                    HudChrome.wave(c, px, y, cw, BAR_H, reach, 0, false);
+                if (mainAtTop) {
+                    HudChrome.wave(c, px, mainY, cw, BAR_H, reach, 0, false);
                 } else {
-                    HudChrome.frame(c, px, y, cw, BAR_H, 0, false);
+                    HudChrome.frame(c, px, mainY, cw, BAR_H, 0, false);
                 }
-                float midY = y + BAR_H * 0.5f;
+                float midY = mainY + BAR_H * 0.5f;
                 readouts.drawIcon(c, item, px + CHIP_PAD + Readouts.ICON * 0.5f, midY);
                 readouts.drawValues(c, item, px + CHIP_PAD + Readouts.ICON + Readouts.ICON_GAP, midY, dt);
                 px += cw + GAP_X;
             }
         } else {
             float bw = barWidth(topItems, brand.enabled());
-            boolean flushLeft = atTop && x <= 1.5f;
-            boolean flushRight = atTop && x + bw >= frame.screenW - 1.5f;
+            boolean flushLeft = mainAtTop && x <= 1.5f;
+            boolean flushRight = mainAtTop && x + bw >= frame.screenW - 1.5f;
             if (flushLeft || flushRight) {
-                HudChrome.cornerWave(c, x, y, bw, BAR_H, reach, flushLeft);
-            } else if (atTop) {
-                HudChrome.wave(c, x, y, bw, BAR_H, reach, 0, false);
+                HudChrome.cornerWave(c, x, mainY, bw, BAR_H, reach, flushLeft);
+            } else if (mainAtTop) {
+                HudChrome.wave(c, x, mainY, bw, BAR_H, reach, 0, false);
             } else {
-                HudChrome.frame(c, x, y, bw, BAR_H, 0, false);
+                HudChrome.frame(c, x, mainY, bw, BAR_H, 0, false);
             }
             float qx = x + PAD_X;
-            float midY = y + BAR_H * 0.5f;
+            float midY = mainY + BAR_H * 0.5f;
             boolean any = false;
             if (brand.enabled()) {
                 qx += drawBrand(c, qx, midY);
@@ -229,13 +271,21 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         }
 
         if (twoTier) {
-            float by = y + BAR_H + GAP_Y;
             float bw = barWidth(bottomItems, false);
-            Shape sub = HudChrome.cardShape(x, by, bw, SUB_H);
-            HudChrome.plate(c, sub, true);
-            HudChrome.spine(c, x + 1.2f, by + SUB_H * 0.5f, SUB_H - 7f, 1.5f, Theme.accent, Theme.ACCENT_2);
+            if (flipped && atTop) {
+                boolean flushLeft = x <= 1.5f;
+                boolean flushRight = x + bw >= frame.screenW - 1.5f;
+                if (flushLeft || flushRight) {
+                    HudChrome.cornerWave(c, x, subY, bw, SUB_H, reach, flushLeft);
+                } else {
+                    HudChrome.wave(c, x, subY, bw, SUB_H, reach, 0, false);
+                }
+            } else {
+                Shape sub = HudChrome.cardShape(x, subY, bw, SUB_H);
+                HudChrome.plate(c, sub, true);
+            }
             float qx = x + PAD_X;
-            float midY = by + SUB_H * 0.5f;
+            float midY = subY + SUB_H * 0.5f;
             float step = sepSpan();
             for (int i = 0; i < bottomItems.size(); i++) {
                 Readouts.Item item = bottomItems.get(i);

@@ -78,7 +78,7 @@ public final class ScoreboardElement extends HudElement {
 
     @Override
     protected boolean hasContent(HudFrame frame) {
-        return objective(frame) != null;
+        return frame.editing || objective(frame) != null;
     }
 
     private void collect(HudFrame frame) {

@@ -184,8 +184,12 @@ final class LyricsSources {
         if (!parsed.synced()) {
             return true;
         }
-        // all-zero stamps are unsynced uploads dressed as synced
-        return LrcParser.lastStart(parsed) > 0L && LrcParser.lastStart(parsed) <= durationMs + 3000L;
+        // all-zero stamps are unsynced uploads dressed as synced; reject truncated/wrong-length lyrics too
+        long last = LrcParser.lastStart(parsed);
+        if (last <= 0L || last > durationMs + 3000L) {
+            return false;
+        }
+        return durationMs < 45_000L || last >= (long) (durationMs * 0.35);
     }
 
     /** How far a catalog length is from the one wanted, for picking among versions. */
@@ -443,7 +447,7 @@ final class LyricsSources {
     /** TTML whose stated length fits the track and whose lines stay inside it. */
     private static Found checkedTtml(String source, String ttml, TrackQuery q) {
         RichParsers.Parsed p = RichParsers.ttml(ttml, source);
-        if (p == null || !q.lengthFits(p.durationMs(), 10_000L)) {
+        if (p == null || !q.lengthFits(p.durationMs(), 4_000L)) {
             return null;
         }
         Found f = new Found(source, Found.TTML, ttml).withLength(p.durationMs());
@@ -474,13 +478,13 @@ final class LyricsSources {
             }
             String[] meta = new String[2];
             RichParsers.Parsed p = RichParsers.lyricsPlus(body, LYRICS_PLUS, meta);
-            if (p == null) {
+            if (p == null || !q.lengthFits(p.durationMs(), 4_000L)) {
                 return null;
             }
             if (!meta[0].isEmpty() && !TrackMatcher.looselyMatches(q, meta[0], meta[1])) {
                 return null;
             }
-            Found f = new Found(LYRICS_PLUS, Found.LYRICS_PLUS, body);
+            Found f = new Found(LYRICS_PLUS, Found.LYRICS_PLUS, body).withLength(p.durationMs());
             return plausible(f, q.durationMs()) ? f : null;
         }
         if (last != null) {

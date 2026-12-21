@@ -304,6 +304,16 @@ final class RichParsers {
             return null;
         }
         long total = num(md, "totalDuration");
+        if (total <= 0L) {
+            total = num(md, "songDuration");
+        }
+        if (total <= 0L) {
+            total = num(md, "durationMs");
+        }
+        if (total <= 0L) {
+            long sec = num(md, "duration");
+            total = sec > 0L && sec < 10_000L ? sec * 1000L : sec;
+        }
         if (!anyTime) {
             List<Lyrics.Line> plain = new ArrayList<>();
             for (Lyrics.Line l : lines) {

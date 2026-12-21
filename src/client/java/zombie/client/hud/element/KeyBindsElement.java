@@ -17,6 +17,7 @@ import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
 import zombie.client.ui.anim.Spring;
+import zombie.client.ui.clickgui.KeyNames;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -153,7 +154,7 @@ public final class KeyBindsElement extends HudElement {
                 rows.put(module, row);
             }
             row.name = module.name();
-            row.key = has ? module.bind().label() : "";
+            row.key = has ? KeyNames.name(module.bind().key()) : "";
             row.on = module.isEnabled();
             row.wanted = want;
         }

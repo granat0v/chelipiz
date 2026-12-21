@@ -4,6 +4,7 @@ import zombie.client.hud.HudChrome;
 import zombie.client.hud.HudElement;
 import zombie.client.hud.HudFrame;
 import zombie.client.module.setting.BoolSetting;
+import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
@@ -31,6 +32,10 @@ public final class NotificationsElement extends HudElement {
 
     public enum Tone { INFO, GOOD, BAD }
 
+    public static final String SEPARATE = "Отдельно";
+    public static final String ISLAND = "В острове";
+
+    private final ModeSetting place = add(new ModeSetting("Где показывать", SEPARATE, SEPARATE, ISLAND));
     private final NumberSetting duration = add(new NumberSetting("Длительность", 3.8, 1.5, 8.0, 0.1, " с"));
     private final NumberSetting limit = add(new NumberSetting("Максимум сразу", 4, 1, 8, 1));
     private final BoolSetting timeLine = add(new BoolSetting("Полоса времени", true));
@@ -40,9 +45,20 @@ public final class NotificationsElement extends HudElement {
     private float clock;
 
     public NotificationsElement() {
-        super("notifications", "Уведомления", Icons.BELL, 1f, 0.84f);
+        super("notifications", "Notifications", Icons.BELL, 1f, 0.84f);
+        duration.visibleWhen(() -> !inIsland());
+        limit.visibleWhen(() -> !inIsland());
+        timeLine.visibleWhen(() -> !inIsland());
         sample.add(new Toast("KillAura", "Модуль включён", Icons.CHECK_CIRCLE, 0xFF56C2A3, 100f));
         sample.add(new Toast("Config", "Профиль сохранён", Icons.CHECK, 0, 100f));
+    }
+
+    public boolean inIsland() {
+        return place.is(ISLAND);
+    }
+
+    public List<zombie.client.module.setting.Setting<?>> islandSettings() {
+        return List.of(place);
     }
 
     public void push(String title, String body, int icon, Tone tone) {
@@ -55,6 +71,10 @@ public final class NotificationsElement extends HudElement {
     }
 
     public void push(String title, String body, int icon, int color) {
+        if (inIsland()) {
+            zombie.client.hud.HudManager.ISLAND.showEvent(icon, title, body, color != 0 ? color : Theme.accent);
+            return;
+        }
         int max = Math.max(1, (int) Math.round(limit.get()));
         toasts.add(0, new Toast(title, body, icon, color, duration.getFloat()));
         while (toasts.size() > max) {
@@ -77,6 +97,9 @@ public final class NotificationsElement extends HudElement {
 
     @Override
     protected boolean hasContent(HudFrame frame) {
+        if (inIsland()) {
+            return false;
+        }
         return !toasts.isEmpty() || frame.editing;
     }
 

@@ -276,12 +276,15 @@ public final class TrackMatcher {
             return exact; // without an artist only the very same title is trusted
         }
         boolean titleOk = exact
-                || (Math.min(a.length(), b.length()) >= 4 && (ta.startsWith(tb) || tb.startsWith(ta)))
-                || (Math.min(ta.length(), tb.length()) >= 10 && similarity(ta, tb) >= 0.88);
+                || (Math.min(ta.length(), tb.length()) >= 8 && similarity(ta, tb) >= 0.92);
         if (!titleOk) {
             return false;
         }
-        return artist == null || artist.isBlank() || q.artist().isBlank() || artistMatches(q.artist(), artist);
+        // Require a matching artist whenever the catalog reports one; if the catalog omits artist, require an exact title.
+        if (artist == null || artist.isBlank()) {
+            return exact;
+        }
+        return artistMatches(q.artist(), artist);
     }
 
     private static final Pattern DASH_SPLIT = Pattern.compile("^(.+?)\\s+[-–—|]\\s+(.+)$");

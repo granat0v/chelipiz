@@ -43,6 +43,7 @@ import java.util.Locale;
 public final class MediaPlayerElement extends HudElement {
     public static final String MODE_CARD = "Карточка";
     public static final String MODE_ISLAND = "В островке";
+    public static final String MODE_UNDER_ISLAND = "Под островком";
     private static final String BY_WORD = "По словам";
 
     private static final float PAD = 5.5f;
@@ -54,7 +55,7 @@ public final class MediaPlayerElement extends HudElement {
     private static final float BAR = 1.9f;
     private static final float MARQUEE_GAP = 22f;
 
-    private final ModeSetting mode = add(new ModeSetting("Режим", MODE_CARD, MODE_CARD, MODE_ISLAND));
+    private final ModeSetting mode = add(new ModeSetting("Режим", MODE_CARD, MODE_CARD, MODE_ISLAND, MODE_UNDER_ISLAND));
     private final BoolSetting lyricsOn = add(new BoolSetting("Текст песни", true));
     private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 1, 1, 3, 1))
             .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
@@ -103,6 +104,7 @@ public final class MediaPlayerElement extends HudElement {
     private float seekFrac;
 
     // geometry of the current frame, local units
+    private float cardW = W;
     private float art;
     private float textX;
     private float textRight;
@@ -148,6 +150,16 @@ public final class MediaPlayerElement extends HudElement {
     /** Whether the track is shown in the island instead of the card. */
     public boolean inIslandMode() {
         return mode.is(MODE_ISLAND);
+    }
+
+    /** Whether the player card docks right beneath the island and matches its width. */
+    public boolean underIsland() {
+        return mode.is(MODE_UNDER_ISLAND);
+    }
+
+    @Override
+    protected boolean fixedPosition() {
+        return underIsland();
     }
 
     /** True when the island should show the track now: island mode, a live session, not hidden for the pause. */
@@ -284,28 +296,31 @@ public final class MediaPlayerElement extends HudElement {
             return;
         }
         float ctl = controlsIn.update(frame.dt, chat ? 1f : 0f);
+        cardW = underIsland() && HudManager.ISLAND.visible()
+                ? Math.max(138f, Math.min(228f, HudManager.ISLAND.bounds()[2] / Math.max(0.01f, scale())))
+                : W;
         art = cover.enabled() ? ART : 0f;
         textX = art > 0f ? PAD + art + 9f : PAD + 3f;
         rowCy = PAD + Math.max(art, 24f) * 0.5f;
         float buttonsW = btnR[0] * 2f + btnR[1] * 2f + btnR[2] * 2f + 6f;
         float levelsW = MediaDraw.Levels.width();
         rightW = levelsW + (buttonsW - levelsW) * Easing.inOutCubic(ctl);
-        btnX[2] = W - PAD - btnR[2];
+        btnX[2] = cardW - PAD - btnR[2];
         btnX[1] = btnX[2] - btnR[2] - 3f - btnR[1];
         btnX[0] = btnX[1] - btnR[1] - 3f - btnR[0];
-        textRight = W - PAD - rightW - 6f;
+        textRight = cardW - PAD - rightW - 6f;
 
         float y = PAD + Math.max(art, 24f);
         boolean bar = progress.enabled() && shown.durationMs() > 0L;
         if (bar) {
             float tw = times.enabled() ? Fonts.TEXT.width(clock(Math.max(shown.durationMs(), 60_000L)), TIME) + 6f : 0f;
             barX = PAD + 2f + tw;
-            barW = W - PAD * 2f - 4f - tw * 2f;
+            barW = cardW - PAD * 2f - 4f - tw * 2f;
             barY = y + 4.5f;
             y = barY + BAR;
         }
         float ch = y + PAD - 0.5f;
-        paneW = W - PAD * 2f;
+        paneW = cardW - PAD * 2f;
         lyricsTop = y + (bar ? 10f : 7.5f);
         float lyricTarget = lyricsTarget();
         lyricsH.update(frame.dt, lyricTarget);
@@ -313,7 +328,7 @@ public final class MediaPlayerElement extends HudElement {
             cardH.snap(ch);
         }
         float base = cardH.update(frame.dt, ch);
-        width = W;
+        width = cardW;
         float lh = lyricsH.get();
         height = lh > 0.5f ? Math.max(base, lyricsTop + lh + PAD + 0.5f) : base;
         updateLyrics(frame.dt);
@@ -462,7 +477,7 @@ public final class MediaPlayerElement extends HudElement {
     /** Index of the lyric line under a point, or -1. */
     private int lyricAt(float lx, float ly) {
         if (!chat || lyrics == null || !MediaSession.canSeek() || lyricsH.get() < 4f
-                || lx < PAD || lx > W - PAD || ly < lyricsTop || ly > lyricsTop + lyricsH.get()) {
+                || lx < PAD || lx > cardW - PAD || ly < lyricsTop || ly > lyricsTop + lyricsH.get()) {
             return -1;
         }
         float rowH = rowH();
@@ -674,7 +689,7 @@ public final class MediaPlayerElement extends HudElement {
         float cy = y + rowCy;
         if (ctl < 0.999f) {
             c.pushAlpha(1f - ctl);
-            levels.draw(c, x + W - PAD - MediaDraw.Levels.width(), cy, 12f, Colors.alpha(accent, 0.9f));
+            levels.draw(c, x + cardW - PAD - MediaDraw.Levels.width(), cy, 12f, Colors.alpha(accent, 0.9f));
             c.popAlpha();
         }
         if (ctl <= 0.001f) {

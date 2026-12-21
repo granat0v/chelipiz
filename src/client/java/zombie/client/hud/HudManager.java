@@ -286,12 +286,20 @@ public final class HudManager {
     static void place(HudElement element, HudFrame frame, List<float[]> areas) {
         float tx = element.targetX(frame.screenW);
         float ty = element.targetY(frame.screenH);
-        if (!areas.isEmpty()) {
-            ty -= ChatArea.lift(areas, tx, ty, element.boxW(), element.boxH());
+        if (element == MEDIA && MEDIA.underIsland() && ISLAND.visible()) {
+            float[] ib = ISLAND.bounds();
+            tx = Math.max(HudElement.MARGIN, Math.min(frame.screenW - HudElement.MARGIN - element.boxW(),
+                    ib[0] + (ib[2] - element.boxW()) * 0.5f));
+            ty = Math.max(HudElement.MARGIN, Math.min(frame.screenH - HudElement.MARGIN - element.boxH(),
+                    ib[1] + ib[3] + 4f));
+        } else {
+            if (!areas.isEmpty()) {
+                ty -= ChatArea.lift(areas, tx, ty, element.boxW(), element.boxH());
+            }
+            float[] spot = avoid(element, frame, tx, ty);
+            tx = spot[0];
+            ty = spot[1];
         }
-        float[] spot = avoid(element, frame, tx, ty);
-        tx = spot[0];
-        ty = spot[1];
         if (!element.placed) {
             element.placed = true;
             element.drawX.snap(tx);

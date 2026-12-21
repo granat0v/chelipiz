@@ -38,8 +38,9 @@ public final class HudEvents {
             return;
         }
         HudModule hud = ModuleManager.get(HudModule.class);
-        boolean island = HudManager.ISLAND.visible() && !hud.toggles.is("Уведомления");
-        boolean notify = !HudManager.ISLAND.visible() || !hud.toggles.is("Остров");
+        boolean forceIsland = HudManager.NOTIFICATIONS.inIsland();
+        boolean island = HudManager.ISLAND.visible() && (forceIsland || !hud.toggles.is("Уведомления"));
+        boolean notify = !forceIsland && (!HudManager.ISLAND.visible() || !hud.toggles.is("Остров"));
         if (island) {
             HudManager.ISLAND.showToggle(module, enabled);
         }
@@ -61,8 +62,9 @@ public final class HudEvents {
         if (!hud.isEnabled() || !hud.events.has(kind)) {
             return;
         }
-        boolean island = HudManager.ISLAND.visible() && !hud.toggles.is("Уведомления");
-        boolean notify = !HudManager.ISLAND.visible() || !hud.toggles.is("Остров");
+        boolean forceIsland = HudManager.NOTIFICATIONS.inIsland();
+        boolean island = HudManager.ISLAND.visible() && (forceIsland || !hud.toggles.is("Уведомления"));
+        boolean notify = !forceIsland && (!HudManager.ISLAND.visible() || !hud.toggles.is("Остров"));
         if (island) {
             HudManager.ISLAND.showEvent(icon, title, detail, color);
         }

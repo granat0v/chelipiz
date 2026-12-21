@@ -102,7 +102,7 @@ public final class EffectsElement extends HudElement {
 
     @Override
     protected boolean hasContent(HudFrame frame) {
-        return hasLive(frame);
+        return frame.editing || hasLive(frame);
     }
 
     private void collect(HudFrame frame) {

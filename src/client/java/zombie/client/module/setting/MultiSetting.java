@@ -8,10 +8,17 @@ import java.util.Set;
 /** Several options that can be enabled independently, e.g. target types. */
 public final class MultiSetting extends Setting<Set<String>> {
     private final List<String> options;
+    private boolean preserveOrder;
 
     public MultiSetting(String name, List<String> options, String... enabled) {
         super(name, Collections.unmodifiableSet(new LinkedHashSet<>(List.of(enabled))));
         this.options = List.copyOf(options);
+    }
+
+    /** Preserves custom user insertion order (e.g. drag-reordered Island cards) instead of re-sorting by {@code options}. */
+    public MultiSetting keepOrder() {
+        this.preserveOrder = true;
+        return this;
     }
 
     public List<String> options() {
@@ -54,9 +61,17 @@ public final class MultiSetting extends Setting<Set<String>> {
             return defaultValue();
         }
         Set<String> ordered = new LinkedHashSet<>();
-        for (String option : options) {
-            if (newValue.contains(option)) {
-                ordered.add(option);
+        if (preserveOrder) {
+            for (String option : newValue) {
+                if (options.contains(option)) {
+                    ordered.add(option);
+                }
+            }
+        } else {
+            for (String option : options) {
+                if (newValue.contains(option)) {
+                    ordered.add(option);
+                }
             }
         }
         return Collections.unmodifiableSet(ordered);

@@ -59,7 +59,8 @@ public final class ModuleListElement extends HudElement {
 
     private final ModeSetting style = add(new ModeSetting("Стиль", STYLE_TEXT, STYLE_TEXT, STYLE_HAZE, STYLE_CAPSULE));
     private final NumberSetting plateOpacity = add(new NumberSetting("Плотность дымки", 30, 6, 85, 2, "%"));
-    private final BoolSetting suffix = add(new BoolSetting("Режим рядом с модулем", true));
+    private final BoolSetting suffix = add(new BoolSetting("Настройка рядом", true)
+            .describe("Показывать режим или настройку функции рядом с её названием"));
     private final ModeSetting suffixStyle = add(new ModeSetting("Скобки режима", BR_NONE, BR_NONE, BR_ROUND, BR_SQUARE, BR_PIPE));
     private final ModeSetting sortMode = add(new ModeSetting("Порядок", "По ширине", "По ширине", "По алфавиту"));
     private final BoolSetting textGradient = add(new BoolSetting("Градиент текста", true));

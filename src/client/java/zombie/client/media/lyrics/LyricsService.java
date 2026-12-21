@@ -44,7 +44,7 @@ public final class LyricsService {
     private static final long DEADLINE_MS = 22000L;
     /** How long a word-timed answer waits for better-ranked sources that are still working. */
     private static final long WORD_GRACE_MS = 1200L;
-    private static final long MISS_TTL_MS = 6L * 3600 * 1000; // a miss is retried after six hours
+    private static final long MISS_TTL_MS = 30L * 60 * 1000; // retry misses after 30 minutes
 
     public enum Status { IDLE, LOADING, FOUND, NOT_FOUND, INSTRUMENTAL, FAILED }
 
@@ -412,7 +412,7 @@ public final class LyricsService {
     private static Path cacheFile(TrackQuery q) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-1").digest(q.cacheKey().getBytes(StandardCharsets.UTF_8));
-            return FabricLoader.getInstance().getConfigDir().resolve("zombie").resolve("lyrics4")
+            return FabricLoader.getInstance().getConfigDir().resolve("zombie").resolve("lyrics5")
                     .resolve(HexFormat.of().formatHex(digest, 0, 10) + ".json");
         } catch (Exception e) {
             return null;

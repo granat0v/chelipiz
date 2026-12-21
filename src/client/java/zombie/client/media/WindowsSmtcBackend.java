@@ -320,6 +320,7 @@ final class WindowsSmtcBackend implements MediaBackend {
         String lastKey = "";
         int lastArtHash = 0;
         long lastPos = -1L;
+        long lastSec = -1L;
         long lastAt = 0L;
         boolean lastPlaying = false;
         while (running) {
@@ -330,6 +331,7 @@ final class WindowsSmtcBackend implements MediaBackend {
                 if (!lastKey.isEmpty()) {
                     MediaSession.clear();
                     lastKey = "";
+                    lastSec = -1L;
                 }
                 Thread.sleep(600L);
                 continue;
@@ -338,14 +340,20 @@ final class WindowsSmtcBackend implements MediaBackend {
             MediaState state = new MediaState(pick.owner(), pick.title(), pick.artist(), "", pick.durationS() * 1000L,
                     pick.positionS() * 1000L, now, pick.playing(), 1.0);
             boolean changed = !state.trackKey().equals(lastKey);
-            // whole seconds: only resync when the walked position is clearly off, so the bar never stutters
+            // Whole seconds from SMTC: lock onto the exact second edge as it ticks up (+120ms midpoint of 250ms poll)
+            // instead of letting the walked clock drift by up to 1.6s or adding a blind +500ms jump.
+            long sec = pick.positionS();
             long expected = lastPos + (lastPlaying ? (now - lastAt) / 1_000_000L : 0L);
-            if (changed || pick.playing() != lastPlaying || Math.abs(state.positionMs() - expected) > 1600L) {
-                MediaSession.publish(changed ? state : state.withPosition(state.positionMs() + 500L, now));
-                lastPos = state.positionMs() + (changed ? 0L : 500L);
+            boolean ticked = !changed && pick.playing() && lastPlaying && sec == lastSec + 1L;
+            boolean drifted = !changed && Math.abs(state.positionMs() - expected) > 950L;
+            if (changed || pick.playing() != lastPlaying || ticked || drifted) {
+                long syncedPos = ticked ? sec * 1000L + 120L : (changed ? state.positionMs() : state.positionMs() + (pick.playing() ? 250L : 0L));
+                MediaSession.publish(state.withPosition(syncedPos, now));
+                lastPos = syncedPos;
                 lastAt = now;
                 lastPlaying = pick.playing();
             }
+            lastSec = sec;
             if (changed) {
                 lastKey = state.trackKey();
                 lastArtHash = 0;

@@ -121,8 +121,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private String mediaTrack = "";
     private Lyrics mediaLyrics;
 
-    private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "Часы"));
-    private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS));
+    private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "Часы").keepOrder());
+    private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS).keepOrder());
     private final BoolSetting wordmark = add(new BoolSetting("Надпись Zombie", true));
     private final BoolSetting bosses = add(new BoolSetting("Боссбары в острове", true));
     private final NumberSetting flow = add(new NumberSetting("Скорость перелива", 1, 0, 3, 0.25, "x"));

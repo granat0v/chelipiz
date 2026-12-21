@@ -206,8 +206,8 @@ public final class CooldownsElement extends HudElement {
                 float cx = mx + r;
                 float cy = bodyY + r;
                 Shape pill = Shape.circle(cx, cy, r);
-                HudChrome.plate(c, pill, true);
-                HudChrome.gaugeRing(c, cx, cy, r - 3.0f, 1.8f, Math.min(1f, row.share), col);
+                HudChrome.plateNoGlow(c, pill, true);
+                HudChrome.gaugeRing(c, cx, cy, r - 2.6f, 1.8f, Math.min(1f, row.share), col);
                 if (showTime()) {
                     float py = bodyY + MEDAL_SZ + 5.8f;
                     HudChrome.badgeText(c, row.time, cx, py, 6.1f,
