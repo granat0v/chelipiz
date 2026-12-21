@@ -15,7 +15,6 @@ import zombie.client.ui.Odometer;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
-import zombie.client.ui.anim.Spring;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.PlayerSkinDrawer;
@@ -57,11 +56,14 @@ public final class TargetHudElement extends HudElement {
     private static final float BAR_H = 5f;
     private static final float GEAR = 10.5f;
     private static final float GEAR_BOX = 13.5f;
-    private static final EquipmentSlot[] GEAR_SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
-            EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND};
+    private static final EquipmentSlot[] GEAR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND};
 
     private static final float SPLIT_GAP = 5f;
     private static final float PORTRAIT_PANEL = 38f;
+    private static final float ARMOR_TILE = 15.5f;
+    private static final float ARMOR_GAP = 1.5f;
+    private static final float ARMOR_OFFSET = 18.0f;
 
     private final ModeSetting view = add(new ModeSetting("Стиль", STYLE_COMPACT, STYLE_COMPACT, STYLE_RING, STYLE_MINI));
     private final ModeSetting place = add(new ModeSetting("Расположение", SEPARATE, SEPARATE, ISLAND));
@@ -71,21 +73,17 @@ public final class TargetHudElement extends HudElement {
     private final ModeSetting bottom = add(new ModeSetting("Нижняя строка", EQUIPMENT, EQUIPMENT, DISTANCE, NONE));
     private final BoolSetting aim = add(new BoolSetting("Показывать при наведении", true));
     private final NumberSetting hold = add(new NumberSetting("Время показа", 5, 2, 15, 1, " с"));
-    private final BoolSetting shake = add(new BoolSetting("Встряска при ударе", false));
 
     private LivingEntity target;
     private float until = -1f;
     private float time;
     private String name = "";
-    private final Anim bar = new Anim(1f, 12f);
-    private final Anim trail = new Anim(1f, 2.6f);
+    private final Anim bar = new Anim(1f, 7.5f);
     private final Anim absorb = new Anim(0f, 10f);
     private final Anim lower = new Anim(1f, 12f);
     private final Anim panelW = new Anim(-1f, 12f);
-    private final Spring jolt = new Spring(0f, 520f, 16f);
     private final Odometer health = new Odometer();
     private final List<ItemStack> gear = new ArrayList<>();
-    private int lastHurt;
     private boolean active;
 
     public TargetHudElement() {
@@ -114,8 +112,6 @@ public final class TargetHudElement extends HudElement {
             target = entity;
             float r = ratio(entity);
             bar.snap(r);
-            trail.snap(r);
-            lastHurt = entity.hurtTime;
         }
         until = time + hold.get().floatValue();
     }
@@ -171,15 +167,9 @@ public final class TargetHudElement extends HudElement {
         if (shown != null) {
             name = shown.getName().getString();
             float r = ratio(shown);
-            // Snap cleanly without trailing bounce/lag animations in minimalist mode
-            bar.snap(r);
-            trail.snap(r);
+            // Smoothly animate HP bar up and down (healing and damage), with zero hit-shake/hurt animation
+            bar.update(dt, r);
             absorb.snap(Easing.clamp01(shown.getAbsorptionAmount() / Math.max(1f, shown.getMaxHealth())));
-            if (shown.hurtTime > lastHurt && shake.enabled()) {
-                jolt.snap(2.4f);
-                jolt.target(0f);
-            }
-            lastHurt = shown.hurtTime;
             if (bottom.is(EQUIPMENT)) {
                 for (EquipmentSlot slot : GEAR_SLOTS) {
                     ItemStack stack = shown.getEquippedStack(slot);
@@ -189,7 +179,6 @@ public final class TargetHudElement extends HudElement {
                 }
             }
         }
-        jolt.update(dt);
 
         boolean ring = view.is(STYLE_RING);
         boolean mini = view.is(STYLE_MINI);
@@ -207,7 +196,7 @@ public final class TargetHudElement extends HudElement {
         panelW.snap(targetW);
         width = targetW;
         boolean armorAbove = !mini && !ring && bottom.is(EQUIPMENT) && !gear.isEmpty();
-        height = mini ? 24f : (PORTRAIT_PANEL + (armorAbove ? 20.5f : 0f));
+        height = mini ? 24f : (PORTRAIT_PANEL + (armorAbove ? ARMOR_OFFSET : 0f));
     }
 
     private static final float POP = 0f;
@@ -230,7 +219,6 @@ public final class TargetHudElement extends HudElement {
         if (e == null) {
             return;
         }
-        x += jolt.get();
         boolean ring = view.is(STYLE_RING);
         boolean mini = view.is(STYLE_MINI);
         float ratio = bar.get();
@@ -288,10 +276,10 @@ public final class TargetHudElement extends HudElement {
             return;
         }
 
-        // Minimalist split layout: armor tiles floating cleanly above + static portrait square + restrained card
+        // Minimalist split layout: tight armor/equipment tiles above + static portrait square + restrained card
         float infoX = x;
         boolean armorAbove = bottom.is(EQUIPMENT) && !gear.isEmpty();
-        float armorOff = armorAbove ? 20.5f : 0f;
+        float armorOff = armorAbove ? ARMOR_OFFSET : 0f;
         float cardY = y + armorOff;
         float cardH = PORTRAIT_PANEL;
         float rCard = Math.min(9.0f, Math.max(6.5f, HudChrome.radius()));
@@ -305,16 +293,13 @@ public final class TargetHudElement extends HudElement {
         }
         float infoW = x + width - infoX;
 
-        // Armor pieces each in their own quiet square glass tile above the main card
+        // Show all equipped armor pieces + held items tightly spaced in their own quiet square glass tiles above the card
         if (armorAbove) {
-            int maxShow = Math.min(gear.size(), 4);
-            float tileSz = 17f;
-            float tileGap = 3.5f;
             float ax = infoX;
             float ay = y;
-            for (int i = 0; i < maxShow; i++) {
-                HudChrome.plateNoGlow(c, Shape.rect(ax, ay, tileSz, tileSz, Math.min(5.0f, rCard * 0.65f)), true);
-                ax += tileSz + tileGap;
+            for (int i = 0; i < gear.size(); i++) {
+                HudChrome.plateNoGlow(c, Shape.rect(ax, ay, ARMOR_TILE, ARMOR_TILE, Math.min(4.5f, rCard * 0.6f)), true);
+                ax += ARMOR_TILE + ARMOR_GAP;
             }
         }
 
@@ -325,8 +310,8 @@ public final class TargetHudElement extends HudElement {
         float right = infoX + infoW - 10f;
         boolean hasDist = lower.get() > 0.05f && bottom.is(DISTANCE) && frame.player != null;
 
-        // Line 1: Crisp static name on the left, plain tabular "20.0 HP" readout on the right (no odometer, no heart)
-        float nameCy = cardY + (hasDist ? 10.6f : 14.0f);
+        // Line 1: Name and HP readout tucked neatly closer to the health bar
+        float nameCy = cardY + (hasDist ? 12.2f : 19.2f);
         String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
         String hpUnit = " HP";
         float unitW = Fonts.TEXT.width(hpUnit, 5.7f);
@@ -348,7 +333,7 @@ public final class TargetHudElement extends HudElement {
         c.text(Fonts.TEXT_BOLD, shownName, textLeft, nameCy + 0.05f, 8.7f, Theme.TEXT);
 
         if (hasDist) {
-            float subCy = cardY + 20.6f;
+            float subCy = cardY + 21.6f;
             float dist = frame.player == e ? 0f : frame.player.distanceTo(e);
             c.text(Fonts.TEXT, String.format(Locale.ROOT, "%.1f m", dist), textLeft, subCy, 6.3f,
                     Colors.alpha(Theme.TEXT_DIM, 0.80f));
@@ -358,12 +343,12 @@ public final class TargetHudElement extends HudElement {
                     adv >= 0f ? Colors.alpha(Theme.TEXT_DIM, 0.88f) : Theme.WARN);
         }
 
-        // Bottom: flat, single-tone 2.8px health bar — zero gradient, zero trail, zero glow, zero highlight
+        // Bottom: flat, single-tone 2.8px health bar smoothly gliding up/down on heal & damage
         float barX = textLeft;
         float barW = right - barX;
         float barH = 2.8f;
         float barR = barH * 0.5f;
-        float barY = cardY + cardH - (hasDist ? 7.6f : 10.6f);
+        float barY = cardY + cardH - (hasDist ? 8.2f : 10.0f);
         c.rect(barX, barY, barW, barH, barR, Theme.DARK ? 0x1AFFFFFF : 0x12000000);
         float v = Math.max(0f, Math.min(1f, ratio));
         if (v > 0.002f) {
@@ -377,14 +362,13 @@ public final class TargetHudElement extends HudElement {
         if (e == null) {
             return;
         }
-        float jx = shake.enabled() ? jolt.get() : 0f;
         boolean ring = view.is(STYLE_RING);
         boolean mini = view.is(STYLE_MINI);
         boolean armorAbove = !mini && !ring && bottom.is(EQUIPMENT) && !gear.isEmpty();
-        float armorOff = armorAbove ? 20.5f : 0f;
+        float armorOff = armorAbove ? ARMOR_OFFSET : 0f;
         if (hasPortrait()) {
             float ps = mini ? 14f : (ring ? 24f : 34f);
-            float px = jx + (mini ? 5f : (PORTRAIT_PANEL - ps) * 0.5f);
+            float px = mini ? 5f : (PORTRAIT_PANEL - ps) * 0.5f;
             float py = armorOff + ((mini ? height : PORTRAIT_PANEL) - ps) * 0.5f;
             boolean face = portrait.is(FACE) && e instanceof PlayerEntity;
             if (face) {
@@ -394,13 +378,10 @@ public final class TargetHudElement extends HudElement {
             }
         }
         if (armorAbove) {
-            float infoLeft = jx + (hasPortrait() ? PORTRAIT_PANEL + SPLIT_GAP : 0f);
-            float tileSz = 17f;
-            float tileGap = 3.5f;
-            int maxShow = Math.min(gear.size(), 4);
-            for (int i = 0; i < maxShow; i++) {
-                float cx = infoLeft + i * (tileSz + tileGap) + tileSz * 0.5f;
-                ItemIcons.draw(context, gear.get(i), cx, tileSz * 0.5f, 11.5f);
+            float infoLeft = hasPortrait() ? PORTRAIT_PANEL + SPLIT_GAP : 0f;
+            for (int i = 0; i < gear.size(); i++) {
+                float cx = infoLeft + i * (ARMOR_TILE + ARMOR_GAP) + ARMOR_TILE * 0.5f;
+                ItemIcons.draw(context, gear.get(i), cx, ARMOR_TILE * 0.5f, 11.0f);
             }
         }
     }
@@ -423,10 +404,6 @@ public final class TargetHudElement extends HudElement {
         m.translate(x + inset, y + inset);
         m.scale(s / 16f, s / 16f);
         PlayerSkinDrawer.draw(context, skin, 0, 0, 16);
-        if (player.hurtTime > 0) {
-            int a = (int) (110f * player.hurtTime / Math.max(1, player.maxHurtTime));
-            context.fill(0, 0, 16, 16, (a << 24) | 0xFF3030);
-        }
         m.popMatrix();
     }
 

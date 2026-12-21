@@ -21,6 +21,27 @@ public final class MultiSetting extends Setting<Set<String>> {
         return this;
     }
 
+    @Override
+    protected boolean same(Set<String> a, Set<String> b) {
+        if (!preserveOrder) {
+            return super.same(a, b);
+        }
+        if (a == b) {
+            return true;
+        }
+        if (a == null || b == null || a.size() != b.size()) {
+            return false;
+        }
+        java.util.Iterator<String> ia = a.iterator();
+        java.util.Iterator<String> ib = b.iterator();
+        while (ia.hasNext()) {
+            if (!java.util.Objects.equals(ia.next(), ib.next())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public List<String> options() {
         return options;
     }

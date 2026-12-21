@@ -203,6 +203,20 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         return adv;
     }
 
+    /** -1 left, 0 center, 1 right — aligns chips, main bar and second tier to whichever screen edge Info sits on. */
+    private int side(HudFrame frame, float x) {
+        float cx = x + width * 0.5f;
+        return cx < frame.screenW * 0.35f ? -1 : cx > frame.screenW * 0.65f ? 1 : 0;
+    }
+
+    private float alignX(float x, float itemW, int side) {
+        return switch (side) {
+            case 1 -> x + (width - itemW);
+            case 0 -> x + (width - itemW) * 0.5f;
+            default -> x;
+        };
+    }
+
     @Override
     protected void render(Canvas c, HudFrame frame, float x, float y) {
         float dt = frame.dt;
@@ -214,9 +228,11 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         float mainY = flipped ? y + SUB_H + GAP_Y : y;
         float subY = flipped ? y : y + BAR_H + GAP_Y;
         boolean mainAtTop = atTop && !flipped;
+        int align = side(frame, x);
 
         if (chips) {
-            float px = x;
+            float totalW = chipsWidth(topItems, brand.enabled());
+            float px = alignX(x, totalW, align);
             if (brand.enabled()) {
                 float bw = CHIP_PAD * 2f + brandWidth();
                 if (mainAtTop) {
@@ -241,16 +257,17 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             }
         } else {
             float bw = barWidth(topItems, brand.enabled());
-            boolean flushLeft = mainAtTop && x <= 1.5f;
-            boolean flushRight = mainAtTop && x + bw >= frame.screenW - 1.5f;
+            float mx = alignX(x, bw, align);
+            boolean flushLeft = mainAtTop && mx <= 1.5f;
+            boolean flushRight = mainAtTop && mx + bw >= frame.screenW - 1.5f;
             if (flushLeft || flushRight) {
-                HudChrome.cornerWave(c, x, mainY, bw, BAR_H, reach, flushLeft);
+                HudChrome.cornerWave(c, mx, mainY, bw, BAR_H, reach, flushLeft);
             } else if (mainAtTop) {
-                HudChrome.wave(c, x, mainY, bw, BAR_H, reach, 0, false);
+                HudChrome.wave(c, mx, mainY, bw, BAR_H, reach, 0, false);
             } else {
-                HudChrome.frame(c, x, mainY, bw, BAR_H, 0, false);
+                HudChrome.frame(c, mx, mainY, bw, BAR_H, 0, false);
             }
-            float qx = x + PAD_X;
+            float qx = mx + PAD_X;
             float midY = mainY + BAR_H * 0.5f;
             boolean any = false;
             if (brand.enabled()) {
@@ -272,19 +289,20 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
 
         if (twoTier) {
             float bw = barWidth(bottomItems, false);
+            float sx = alignX(x, bw, align);
             if (flipped && atTop) {
-                boolean flushLeft = x <= 1.5f;
-                boolean flushRight = x + bw >= frame.screenW - 1.5f;
+                boolean flushLeft = sx <= 1.5f;
+                boolean flushRight = sx + bw >= frame.screenW - 1.5f;
                 if (flushLeft || flushRight) {
-                    HudChrome.cornerWave(c, x, subY, bw, SUB_H, reach, flushLeft);
+                    HudChrome.cornerWave(c, sx, subY, bw, SUB_H, reach, flushLeft);
                 } else {
-                    HudChrome.wave(c, x, subY, bw, SUB_H, reach, 0, false);
+                    HudChrome.wave(c, sx, subY, bw, SUB_H, reach, 0, false);
                 }
             } else {
-                Shape sub = HudChrome.cardShape(x, subY, bw, SUB_H);
+                Shape sub = HudChrome.cardShape(sx, subY, bw, SUB_H);
                 HudChrome.plate(c, sub, true);
             }
-            float qx = x + PAD_X;
+            float qx = sx + PAD_X;
             float midY = subY + SUB_H * 0.5f;
             float step = sepSpan();
             for (int i = 0; i < bottomItems.size(); i++) {

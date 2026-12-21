@@ -39,7 +39,7 @@ public final class HudEditor {
     private static final float SNAP = 5f;
     private static final float DRAG_START = 3f;
     /** Holding a block still this long hands the gesture to the block (e.g. to move a card inside it). */
-    private static final float HOLD_TIME = 0.32f;
+    private static final float HOLD_TIME = 0.22f;
     private static final float HANDLE = 9f;
     private static final float OUTLINE = 4f;
 
@@ -147,11 +147,18 @@ public final class HudEditor {
         screenH = frame.screenH;
         if (chat) {
             pollChatMouse(mx, my);
+        } else if (pressed != null && dragging == null && System.nanoTime() / 1.0e9 - pressTime >= HOLD_TIME
+                && Math.hypot(mx - pressX, my - pressY) <= DRAG_START
+                && pressed.hold(pressed.localX(mx), pressed.localY(my))) {
+            // Trigger hold-drag (e.g. reordering Island cards or Info rows) even when the mouse stays perfectly still
+            interacting = pressed;
+            pressed = null;
+            interacting.clickDrag(interacting.localX(mx), interacting.localY(my));
         }
         hovered = dragging != null ? dragging : resizing != null ? resizing : panel.contains(mx, my) ? null : pick(mx, my);
         cursor = StandardCursors.ARROW;
-        if (chat && dragging == null && resizing == null && (interacting != null
-                || hovered != null && hovered.overControl(hovered.localX(mx), hovered.localY(my)))) {
+        if (dragging == null && resizing == null && (interacting != null
+                || (chat && hovered != null && hovered.overControl(hovered.localX(mx), hovered.localY(my))))) {
             // over a block's own control: it behaves like a button, not like something to move
             hovered = null;
             cursor = StandardCursors.POINTING_HAND;
@@ -376,7 +383,7 @@ public final class HudEditor {
             resizing.setFromPosition(resizeLeft, resizeTop, screenW, screenH);
             return;
         }
-        if (chat && pressed != null && dragging == null && System.nanoTime() / 1.0e9 - pressTime >= HOLD_TIME
+        if (pressed != null && dragging == null && System.nanoTime() / 1.0e9 - pressTime >= HOLD_TIME
                 && Math.hypot(mx - pressX, my - pressY) <= DRAG_START && pressed.hold(pressed.localX(mx), pressed.localY(my))) {
             interacting = pressed;
             pressed = null;

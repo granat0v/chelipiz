@@ -46,7 +46,7 @@ public abstract class Setting<T> {
 
     public void set(T value) {
         T sanitized = sanitize(value);
-        if (Objects.equals(sanitized, this.value)) {
+        if (same(sanitized, this.value)) {
             return;
         }
         T before = this.value;
@@ -57,6 +57,11 @@ public abstract class Setting<T> {
         for (Watcher watcher : WATCHERS) {
             watcher.changed(this, before, this.value);
         }
+    }
+
+    /** Equality check used to skip no-op updates; overridden by order-preserving collections. */
+    protected boolean same(T a, T b) {
+        return Objects.equals(a, b);
     }
 
     /** Hears every change of every setting (the undo history and the interface sounds). */
