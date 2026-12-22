@@ -122,8 +122,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private String toastText = "";
     private float toastAge = 10f;
 
-    private float wallTime = (float) (System.nanoTime() % 100_000_000_000L / 1.0e9);
-
     public ClickGuiScreen() {
         super(Text.literal("Zombie"));
         for (Category category : Category.values()) {
@@ -353,24 +351,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.popAlpha();
     }
 
-    // ------------------------------------------------------------------ wallpaper
+    // ------------------------------------------------------------------ backdrop
 
     @Override
     public void renderBackdrop(Canvas c, float dt) {
-        ClickGuiModule gui = ModuleManager.get(ClickGuiModule.class);
-        int mode = gui.wallpaperMode();
-        wallTime += dt * gui.wallpaperSpeed.getFloat() / 100f;
-        if (mode == 0) {
-            return;
-        }
-        float o = Easing.outCubic(open.get());
-        float k = o * (1f - Easing.inOutCubic(peekShown.get())) * gui.wallpaperStrength.getFloat() / 100f;
-        if (k <= 0.003f) {
-            return;
-        }
-        float w = c.width() / AquaRenderer.uiScale();
-        float h = c.height() / AquaRenderer.uiScale();
-        c.wallpaper(0f, 0f, w, h, mode, wallTime, Colors.withAlpha(Theme.accent, Math.round(k * 255f)), Theme.ACCENT_2);
+        // Backdrops intentionally removed for a clean view of the game world behind the glass menu.
     }
 
     // ------------------------------------------------------------------ rendering

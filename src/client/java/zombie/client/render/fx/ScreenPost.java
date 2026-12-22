@@ -13,14 +13,18 @@ import org.slf4j.LoggerFactory;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * The screen post-processing of the BetterMinecraft module: saturation, contrast and a light unsharp-mask
- * sharpen, applied in one fullscreen pass over the framebuffer. The current colour attachment is read back
- * (blit, no shader), processed through {@code screen_post.fsh} and blitted back over the frame, so the
- * world, the HUD and the menus all get the same, steady treatment without disturbing the render order.
- * The pass is skipped entirely when every amount is zero or the module is off, so it costs nothing by default.
+ * Fullscreen post-processing pass for BetterMinecraft: saturation, contrast and a gentle unsharp
+ * mask. Copies the live framebuffer colour attachment into a scratch target with a direct blit,
+ * then renders back over the colour attachment via {@code screen_post.fsh}. Fully restores GL
+ * texture/sampler/buffer/framebuffer state (including {@code GL_FRAMEBUFFER_SRGB}) so nothing
+ * downstream breaks or turns black.
  */
 public final class ScreenPost {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/ScreenPost");
+    private static final int SAVE_FLAGS = GlStateBackup.FLAG_ARRAY_BUFFER
+            | GlStateBackup.FLAG_BLEND
+            | GlStateBackup.FLAG_CULL
+            | GlStateBackup.FLAG_STENCIL;
     private static final GlStateBackup STATE = new GlStateBackup();
     private static final RenderTarget SCENE = new RenderTarget();
     private static int framebuffer;
@@ -30,8 +34,8 @@ public final class ScreenPost {
     private static int validatedHeight;
     private static int vertexArray;
     private static int sampler;
-    private static boolean uSceneBound;
     private static boolean broken;
+    private static boolean loggedError;
     private static long retryAt;
     private static int failures;
 
@@ -58,18 +62,35 @@ public final class ScreenPost {
         if (width <= 0 || height <= 0 || colorId == 0) {
             return;
         }
-        STATE.save(1, 0);
+
+        // Clear any stale GL error before diagnosing our pass
+        while (glGetError() != GL_NO_ERROR) {
+        }
+
+        STATE.save(2, SAVE_FLAGS);
+        boolean srgbWasOn = glIsEnabled(GL_FRAMEBUFFER_SRGB);
         try {
             GlStateBackup.neutral(false);
+            glDisable(GL_FRAMEBUFFER_SRGB);
+            glDisable(GL_SCISSOR_TEST);
+            glDisable(GL_STENCIL_TEST);
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_CULL_FACE);
+            glDisable(GL_BLEND);
+
             init();
             SCENE.ensureSize(width, height);
-            // read the colour attachment into the scratch target
+
+            // Attach Minecraft's colour texture to our helper FBO and copy it into SCENE
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
             glReadBuffer(GL_COLOR_ATTACHMENT0);
             if (color != validatedColorRef || colorId != validatedColorId
                     || width != validatedWidth || height != validatedHeight) {
-                if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                int status = glCheckFramebufferStatus(GL_READ_FRAMEBUFFER);
+                if (status != GL_FRAMEBUFFER_COMPLETE) {
+                    LOGGER.error("ScreenPost read FBO incomplete: 0x{} (colorId={}, {}x{})",
+                            Integer.toHexString(status), colorId, width, height);
                     validatedColorRef = null;
                     return;
                 }
@@ -78,31 +99,51 @@ public final class ScreenPost {
                 validatedWidth = width;
                 validatedHeight = height;
             }
+
             SCENE.bindAsOutput();
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+            glReadBuffer(GL_COLOR_ATTACHMENT0);
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-            // process it back over the framebuffer
+
+            int blitErr = glGetError();
+            if (blitErr != GL_NO_ERROR) {
+                if (!loggedError) {
+                    loggedError = true;
+                    LOGGER.error("ScreenPost blit failed: GL error 0x{} (colorId={}, {}x{})",
+                            Integer.toHexString(blitErr), colorId, width, height);
+                }
+                return;
+            }
+
+            // Draw the processed image back over Minecraft's colour attachment
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glViewport(0, 0, width, height);
-            glDisable(GL_BLEND);
             glDepthMask(false);
             glColorMask(true, true, true, false);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
             glBindVertexArray(vertexArray);
+
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, SCENE.texture());
             glBindSampler(0, sampler);
+
             ShaderProgram program = BetterMinecraft.program();
             program.bind();
-            if (!uSceneBound) {
-                program.setInt("uScene", 0);
-                uSceneBound = true;
-            }
+            program.setInt("uScene", 0);
             program.setFloat("uSaturation", bm.saturation());
             program.setFloat("uContrast", bm.contrast());
             program.setFloat("uSharpen", bm.sharpen());
             program.setVec2("uTexel", 1f / width, 1f / height);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+
+            int drawErr = glGetError();
+            if (drawErr != GL_NO_ERROR && !loggedError) {
+                loggedError = true;
+                LOGGER.error("ScreenPost draw failed: GL error 0x{} (colorId={}, {}x{})",
+                        Integer.toHexString(drawErr), colorId, width, height);
+            }
         } catch (Throwable t) {
             broken = true;
             failures++;
@@ -110,9 +151,20 @@ public final class ScreenPost {
             validatedColorRef = null;
             LOGGER.error("Screen post-processing failed (attempt {})", failures, t);
         } finally {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glBindSampler(1, 0);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glBindSampler(0, 0);
             if (framebuffer != 0) {
                 glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
+            if (srgbWasOn) {
+                glEnable(GL_FRAMEBUFFER_SRGB);
+            } else {
+                glDisable(GL_FRAMEBUFFER_SRGB);
             }
             STATE.restore();
         }

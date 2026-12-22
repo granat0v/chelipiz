@@ -10,8 +10,8 @@ out vec4 outColor;
 
 uniform sampler2D uScene;
 uniform vec2 uTexel;        // 1 / framebuffer size, for the sharpen
-uniform float uSaturation;  // 0..1+ (1 = unchanged)
-uniform float uContrast;    // 0..1 (0 = unchanged)
+uniform float uSaturation;  // 0..2+ (1 = unchanged, 0 = grayscale)
+uniform float uContrast;    // -0.5..0.8 (0 = unchanged)
 uniform float uSharpen;     // 0..1
 
 // luma weights (Rec. 601)
@@ -23,11 +23,10 @@ vec3 sat(vec3 c, float s) {
 }
 
 void main() {
-    vec3 c = texture(uScene, vUv).rgb;
+    vec3 raw = texture(uScene, vUv).rgb;
+    vec3 c = sat(raw, uSaturation);
 
-    c = sat(c, uSaturation);
-
-    if (uContrast > 0.001) {
+    if (abs(uContrast) > 0.001) {
         float k = 1.0 + uContrast * 0.9;
         c = (c - 0.5) * k + 0.5;
     }
@@ -40,12 +39,15 @@ void main() {
         vec3 e = texture(uScene, vUv + vec2(uTexel.x, 0.0)).rgb;
         vec3 w = texture(uScene, vUv - vec2(uTexel.x, 0.0)).rgb;
         vec3 blur = sat((n + s + e + w) * 0.25, uSaturation);
-        if (uContrast > 0.001) {
+        if (abs(uContrast) > 0.001) {
             float k = 1.0 + uContrast * 0.9;
             blur = (blur - 0.5) * k + 0.5;
         }
         c += (c - blur) * uSharpen * 0.5;
     }
 
+    if (any(isnan(c)) || any(isinf(c))) {
+        c = raw;
+    }
     outColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }

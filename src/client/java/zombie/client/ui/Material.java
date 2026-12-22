@@ -30,9 +30,9 @@ public final class Material {
         return module().hud.is(InterfaceModule.GLASS);
     }
 
-    /** Strength of the backdrop blur for this frame, in [0, 2] (1 = the theme's own blur at 100%). */
+    /** Strength of the backdrop blur for this frame, in [0, 2] (100% = balanced default). */
     public static float blurStrength() {
-        return Math.max(0f, Math.min(2f, Theme.BLUR * (float) (module().blur.get() / 100.0)));
+        return Math.max(0f, Math.min(2f, 0.55f * (float) (module().blur.get() / 100.0)));
     }
 
     /** Whether surfaces should sample the blurred backdrop at all. */
@@ -40,13 +40,28 @@ public final class Material {
         return blurStrength() > 0.02f || menuGlass() || hudGlass();
     }
 
+    /** Whether HUD backdrop blur / glass sampling is active. */
+    public static boolean blurEnabled() {
+        return blurStrength() > 0.02f || hudGlass();
+    }
+
+    /** Additional smoked tint shared by ClickGui and HUD glass surfaces. */
+    public static float smoke() {
+        return Math.max(0f, Math.min(0.88f, module().smoke.getFloat() / 100f));
+    }
+
+    /** Subtle light edge rim opacity shared by ClickGui and HUD glass surfaces. */
+    public static float borderAlpha() {
+        return Math.max(0f, Math.min(0.32f, module().borderAlpha.getFloat() / 100f));
+    }
+
     /** Width of the curved edge band of a glass pane. */
     public static float bevel() {
-        return (10f + 10f * Theme.GLASS) * (float) (module().bevel.get() / 100.0);
+        return 18.5f * (float) (module().bevel.get() / 100.0);
     }
 
     public static float refraction() {
-        return (7f + 15f * Theme.GLASS) * (float) (module().refraction.get() / 100.0);
+        return 19.75f * (float) (module().refraction.get() / 100.0);
     }
 
     public static int highlight() {
@@ -65,8 +80,10 @@ public final class Material {
     public static void menu(Canvas c, Shape shape, int tint) {
         if (menuGlass()) {
             c.glass(shape, glassTint(tint, Theme.DARK ? 0.62f : 0.64f), bevel(), refraction(), highlight());
-        } else {
+        } else if (module().blur.get() > 0.0) {
             c.backdrop(shape, tint);
+        } else {
+            c.fill(shape, Theme.solidPanel());
         }
     }
 
@@ -78,7 +95,7 @@ public final class Material {
             float b = Math.min(bevel() * 0.55f, Math.max(2.0f, minDim * 0.30f));
             float r = Math.min(refraction() * 0.48f, Math.max(2.0f, minDim * 0.24f));
             c.glass(shape, glassTint(tint, Theme.DARK ? 0.50f : 0.54f), b, r, highlight());
-        } else if (Theme.BLUR > 0.02f && module().blur.get() > 0.0) {
+        } else if (module().blur.get() > 0.0) {
             c.backdrop(shape, tint);
         } else {
             c.fill(shape, Theme.solidPanel());

@@ -24,10 +24,9 @@ import java.util.WeakHashMap;
  * everything fades out softly instead of being cut off.
  */
 public final class Trails extends VisualModule {
-    private final MultiSetting style = add(new MultiSetting("Types", List.of("Footprints", "Beam", "Bubbles", "Wind", "Path"), "Beam")
-            .describe("Any mix at once. Footprints: glowing steps of your feet. Beam: a glowing line follows you. Bubbles: bubbles "
-                    + "that bend the light and pop. Wind: soft streams of light with gusts. Path: the blocks you "
-                    + "walked over light up"));
+    private final MultiSetting style = add(new MultiSetting("Types", List.of("Footprints", "Beam", "Wind", "Path"), "Beam")
+            .describe("Any mix at once. Footprints: glowing steps of your feet. Beam: a glowing line follows you. "
+                    + "Wind: soft streams of light with gusts. Path: the blocks you walked over light up"));
     private final MultiSetting targets = add(new MultiSetting("Targets", List.of("Self", "Players"), "Self"));
     private final NumberSetting length = add(new NumberSetting("Length", 1.5, 0.3, 6.0, 0.1).suffix(" s")
             .describe("How long the trail stays"));
@@ -37,8 +36,6 @@ public final class Trails extends VisualModule {
             .visibleWhen(() -> style.isEnabled("Beam")));
     private final NumberSetting stepSize = add(new NumberSetting("Footprint size", 1.0, 0.5, 2.0, 0.05).suffix("x")
             .visibleWhen(() -> style.isEnabled("Footprints")));
-    private final NumberSetting bubbles = add(new NumberSetting("Bubble amount", 50, 10, 100, 1).suffix("%")
-            .visibleWhen(() -> style.isEnabled("Bubbles")));
     private final NumberSetting streams = add(new NumberSetting("Streams", 3, 1, 5, 1)
             .describe("Density of volumetric wind gust lines around the mist trail")
             .visibleWhen(() -> style.isEnabled("Wind")));
@@ -62,10 +59,7 @@ public final class Trails extends VisualModule {
         double stepZ;
         boolean stepInit;
         boolean left;
-        double bubbleDist;
         double gustDist;
-        double lastX;
-        double lastZ;
         double velX;
         double velY;
         double velZ;
@@ -104,19 +98,8 @@ public final class Trails extends VisualModule {
         float size;
     }
 
-    private static final class Bubble {
-        double x;
-        double y;
-        double z;
-        float size;
-        float seed;
-        long born;
-        float life;
-    }
-
     private final Map<Entity, Trail> trails = new WeakHashMap<>();
     private final List<Step> steps = new ArrayList<>();
-    private final List<Bubble> bubbleList = new ArrayList<>();
     private final List<Gust> gustList = new ArrayList<>();
     /** Path: block (packed) -> last time it was walked on. */
     private final Map<Long, Long> lit = new HashMap<>();
@@ -132,7 +115,7 @@ public final class Trails extends VisualModule {
     private final float[] gustW = new float[8];
 
     public Trails() {
-        super("Trails", "A trail behind you: footprints, a beam, bubbles, wind or glowing blocks");
+        super("Trails", "A trail behind you: footprints, a beam, wind or glowing blocks");
     }
 
     @Override
@@ -144,7 +127,6 @@ public final class Trails extends VisualModule {
     protected void onDisable() {
         trails.clear();
         steps.clear();
-        bubbleList.clear();
         gustList.clear();
         lit.clear();
         litY.clear();
@@ -163,7 +145,6 @@ public final class Trails extends VisualModule {
         if (mc.world != lastWorld) {
             trails.clear();
             steps.clear();
-            bubbleList.clear();
             gustList.clear();
             lit.clear();
             litY.clear();
@@ -200,9 +181,6 @@ public final class Trails extends VisualModule {
             if (style.isEnabled("Footprints")) {
                 footstep(t, e, x, y, z, now);
             }
-            if (style.isEnabled("Bubbles")) {
-                spawnBubbles(t, e, x, y, z, now);
-            }
             if (style.isEnabled("Path")) {
                 walkPath(e, now);
             }
@@ -215,9 +193,6 @@ public final class Trails extends VisualModule {
         }
         if (style.isEnabled("Footprints")) {
             drawSteps(now, life, a);
-        }
-        if (style.isEnabled("Bubbles")) {
-            drawBubbles(now, a);
         }
         if (style.isEnabled("Path")) {
             drawPath(now, life, a);
@@ -594,65 +569,6 @@ public final class Trails extends VisualModule {
                     s.x + ax + bx, s.y, s.z + az + bz, col,
                     s.x - ax + bx, s.y, s.z - az + bz, col);
         }
-        WorldFx.resetParam();
-    }
-
-    // ------------------------------------------------------------------ bubbles
-
-    private void spawnBubbles(Trail t, Entity e, double x, double y, double z, long now) {
-        double dx = x - t.lastX;
-        double dz = z - t.lastZ;
-        t.lastX = x;
-        t.lastZ = z;
-        double d = Math.sqrt(dx * dx + dz * dz);
-        if (d > 4) {
-            return;
-        }
-        t.bubbleDist += d;
-        double every = 0.5 - 0.42 * bubbles.getFloat() / 100f;
-        while (t.bubbleDist > every) {
-            t.bubbleDist -= every;
-            Bubble b = new Bubble();
-            b.x = x + (random.nextDouble() - 0.5) * 0.7;
-            b.y = y + 0.2 + random.nextDouble() * e.getHeight() * 0.8;
-            b.z = z + (random.nextDouble() - 0.5) * 0.7;
-            b.size = 0.08f + random.nextFloat() * 0.18f;
-            b.seed = random.nextFloat();
-            b.born = now;
-            b.life = (0.6f + random.nextFloat() * 0.6f) * length.getFloat();
-            bubbleList.add(b);
-        }
-        if (bubbleList.size() > 240) {
-            bubbleList.subList(0, bubbleList.size() - 240).clear();
-        }
-    }
-
-    private void drawBubbles(long now, float a) {
-        float time = WorldFx.time();
-        Iterator<Bubble> it = bubbleList.iterator();
-        WorldFx.refract(true);
-        float[] sun = mc.world != null ? WorldFx.sunDir(mc.world.getTimeOfDay()) : new float[]{0.3f, 0.85f, 0.42f};
-        while (it.hasNext()) {
-            Bubble b = it.next();
-            float age = (now - b.born) / 1000f;
-            float k = age / b.life;
-            if (k >= 1f) {
-                it.remove();
-                continue;
-            }
-            // rise slowly and wobble; pop at the end
-            double y = b.y + age * 0.35;
-            double x = b.x + Math.sin(time * 2.2 + b.seed * 20) * 0.05;
-            double z = b.z + Math.cos(time * 1.9 + b.seed * 13) * 0.05;
-            float pop = k > 0.88f ? (k - 0.88f) / 0.12f : 0f;
-            float grow = Math.min(1f, age / 0.25f);
-            WorldFx.param(pop, b.seed, 1f);
-            float sz = b.size * (0.6f + 0.4f * grow) * (1f + pop * 0.3f);
-            // a real 3D sphere that refracts the scene behind it, lit by the sun - not a flat billboard
-            WorldFx.sphere3D(false, WorldFx.BUBBLE_3D, x, y, z, sz, 7, 4, sun,
-                    alpha(ColorUtil.lerp(gradient(b.seed), 0xFFFFFFFF, 0.4f), a * grow));
-        }
-        WorldFx.refract(false);
         WorldFx.resetParam();
     }
 

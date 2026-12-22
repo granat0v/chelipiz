@@ -1,10 +1,8 @@
 package zombie.client.ui.theme;
 
-/** Numeric theme parameters: how dense, blurred and glassy the surfaces are and how round. */
+/** Numeric theme parameters: surface opacity and corner rounding. Shader blur/glass live in InterfaceModule. */
 public enum ThemeParam {
     OPACITY("opacity", "Плотность фона", 0.2f, 1f, 0.01f, true),
-    BLUR("blur", "Размытие", 0f, 1f, 0.01f, true),
-    GLASS("glass", "Преломление стекла", 0f, 1f, 0.01f, true),
     RADIUS("radius", "Скругление панели", 6f, 26f, 1f, false),
     CARD_RADIUS("cardRadius", "Скругление карточек", 2f, 18f, 1f, false);
 

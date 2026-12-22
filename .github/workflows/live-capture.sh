@@ -329,12 +329,25 @@ sleep 1.0
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
+# ClickGui (no backdrop wallpaper, HUD effects minus bottom underglow line)
 focus_window
 xdotool key --clearmodifiers Shift_R 2>/dev/null || true
-sleep 6
-shot clickgui
+sleep 5
+fast_shot clickgui_main
+# Open Settings page (last dock tab) to verify Liquid Glass & Blur shader separation + no dupes
+xdotool mousemove --sync 765 566 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.5
+fast_shot clickgui_settings
+# Open Themes page (second-to-last dock group) to verify Cover Accent card + custom theme naming
+xdotool mousemove --sync 660 566 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.5
+fast_shot clickgui_themes
 xdotool key --clearmodifiers Escape 2>/dev/null || true
-sleep 4
+sleep 2
 
 focus_window
 xdotool key --clearmodifiers Escape 2>/dev/null || true

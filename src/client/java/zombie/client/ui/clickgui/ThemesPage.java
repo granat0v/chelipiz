@@ -1,5 +1,7 @@
 package zombie.client.ui.clickgui;
 
+import zombie.client.module.ModuleManager;
+import zombie.client.module.impl.InterfaceModule;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ColorSetting;
 import zombie.client.module.setting.NumberSetting;
@@ -45,11 +47,24 @@ final class ThemesPage extends Page {
     private final List<Object[]> tiles = new ArrayList<>();
     private final List<Button> buttons = new ArrayList<>();
     private final Map<String, Anim> buttonHover = new HashMap<>();
+    private final SettingsCard accentCard = new SettingsCard("Акцент по обложке трека",
+            ModuleManager.get(InterfaceModule.class).accentSettings());
 
     private Editor editor;
     private boolean scrollReset;
     private String status = "";
     private float statusTime = STATUS_TIME;
+
+    // custom-name prompt when creating a user theme (replaces silent "Theme 2" auto-naming)
+    private ThemeData dialogSource;
+    private final StringBuilder dialogName = new StringBuilder();
+    private String dialogError = "";
+    private float dialogCaret;
+    private float dialogCreateX, dialogCreateY, dialogCreateW;
+    private float dialogCancelX, dialogCancelY, dialogCancelW;
+    private float dialogBoxX, dialogBoxY, dialogBoxW, dialogBoxH;
+    private final Anim dialogCreateHover = new Anim(0f, 16f);
+    private final Anim dialogCancelHover = new Anim(0f, 16f);
 
     /** Clickable text button laid out during the last frame. */
     private record Button(String label, float x, float y, float w, Runnable action) {
@@ -96,6 +111,39 @@ final class ThemesPage extends Page {
         statusTime = 0f;
     }
 
+    private void openNameDialog(ThemeData source) {
+        dialogSource = source;
+        dialogName.setLength(0);
+        dialogError = "";
+        dialogCaret = 0f;
+        scrollReset = true;
+    }
+
+    private void closeNameDialog() {
+        dialogSource = null;
+        dialogError = "";
+    }
+
+    private void submitNameDialog() {
+        if (dialogSource == null) {
+            return;
+        }
+        String n = dialogName.toString().trim();
+        if (n.isEmpty()) {
+            dialogError = "Введите название темы";
+            return;
+        }
+        ThemeData copy = ThemeManager.duplicate(dialogSource, n);
+        if (copy == null) {
+            dialogError = "Имя «" + n + "» уже занято";
+            return;
+        }
+        dialogSource = null;
+        dialogError = "";
+        open(copy);
+        say("Создана тема «" + copy.name + "»");
+    }
+
     // ------------------------------------------------------------------ render
 
     @Override
@@ -103,11 +151,84 @@ final class ThemesPage extends Page {
         tiles.clear();
         buttons.clear();
         statusTime += dt;
+        dialogCaret += dt;
         if (editor != null && (ThemeManager.current() != editor.theme || !ThemeManager.custom().contains(editor.theme))) {
             editor = null;
             scrollReset = true;
         }
-        return editor != null ? editor.render(c, x, y, w, mx, my, dt) : gallery(c, x, y, w, mx, my, dt);
+        boolean blocked = dialogSource != null;
+        float pmx = blocked ? -1.0e4f : mx;
+        float pmy = blocked ? -1.0e4f : my;
+        float contentH = editor != null ? editor.render(c, x, y, w, pmx, pmy, dt) : gallery(c, x, y, w, pmx, pmy, dt);
+        if (blocked) {
+            renderNameDialog(c, x, y, w, viewH, mx, my, dt);
+            return Math.max(contentH, Math.min(viewH, 260f));
+        }
+        return contentH;
+    }
+
+    private void renderNameDialog(Canvas c, float x, float y, float w, float viewH, float mx, float my, float dt) {
+        float boxW = Math.min(Math.max(220f, w - 32f), 320f);
+        float boxH = dialogError.isEmpty() ? 132f : 148f;
+        float bx = x + (w - boxW) * 0.5f;
+        float by = y + Math.max(16f, (Math.min(viewH, 320f) - boxH) * 0.5f);
+        dialogBoxX = bx;
+        dialogBoxY = by;
+        dialogBoxW = boxW;
+        dialogBoxH = boxH;
+
+        c.fill(Shape.rect(x, y, w, Math.max(viewH, boxH + 40f), Theme.CARD_RADIUS),
+                Colors.alpha(0xFF000000, Theme.DARK ? 0.36f : 0.18f));
+        Shape box = Shape.rect(bx, by, boxW, boxH, Theme.CARD_RADIUS + 2f);
+        c.shadow(box, 20f, Theme.SHADOW, true);
+        c.fill(box, Theme.solidPanel());
+        c.stroke(box, 1f, Theme.HAIRLINE);
+
+        float pad = 16f;
+        c.text(Fonts.TEXT_BOLD, "Новая тема", bx + pad, by + 20f, Widgets.NAME, Theme.TEXT);
+        String based = Fonts.TEXT.trim("На основе «" + dialogSource.name + "»", Widgets.SMALL, boxW - pad * 2f);
+        c.text(Fonts.TEXT, based, bx + pad, by + 36f, Widgets.SMALL, Theme.TEXT_DIM);
+
+        float fx = bx + pad;
+        float fy = by + 50f;
+        float fw = boxW - pad * 2f;
+        float fh = 28f;
+        Shape field = Shape.rect(fx, fy, fw, fh, 8f);
+        c.fill(field, Theme.WELL);
+        c.stroke(field, 1f, dialogError.isEmpty() ? Colors.alpha(Theme.accent, 0.72f) : Theme.WARN);
+
+        String typed = dialogName.toString();
+        float cy = fy + fh * 0.5f;
+        if (typed.isEmpty()) {
+            c.text(Fonts.TEXT, "Название темы", fx + 10f, cy, Widgets.LABEL, Theme.TEXT_FAINT);
+            if ((dialogCaret % 1.0f) < 0.55f) {
+                c.rect(fx + 10f, cy - 6f, 1f, 12f, 0.5f, Theme.accent);
+            }
+        } else {
+            String shown = Fonts.TEXT.trim(typed, Widgets.LABEL, fw - 22f);
+            float adv = c.text(Fonts.TEXT, shown, fx + 10f, cy, Widgets.LABEL, Theme.TEXT);
+            if ((dialogCaret % 1.0f) < 0.55f) {
+                c.rect(fx + 10f + adv + 1f, cy - 6f, 1f, 12f, 0.5f, Theme.accent);
+            }
+        }
+
+        if (!dialogError.isEmpty()) {
+            String err = Fonts.TEXT.trim(dialogError, Widgets.SMALL, fw);
+            c.text(Fonts.TEXT, err, fx + 2f, fy + fh + 11f, Widgets.SMALL, Theme.WARN);
+        }
+
+        float byBtn = by + boxH - pad - BAR_H;
+        dialogCreateW = Widgets.buttonWidth("Создать") + 4f;
+        dialogCancelW = Widgets.buttonWidth("Отмена") + 4f;
+        dialogCreateX = bx + boxW - pad - dialogCreateW;
+        dialogCreateY = byBtn;
+        dialogCancelX = dialogCreateX - 6f - dialogCancelW;
+        dialogCancelY = byBtn;
+
+        float ch = dialogCreateHover.update(dt, Widgets.inside(mx, my, dialogCreateX, dialogCreateY, dialogCreateW, BAR_H) ? 1f : 0f);
+        float xh = dialogCancelHover.update(dt, Widgets.inside(mx, my, dialogCancelX, dialogCancelY, dialogCancelW, BAR_H) ? 1f : 0f);
+        Widgets.button(c, "Отмена", dialogCancelX, dialogCancelY, dialogCancelW, BAR_H, false, xh);
+        Widgets.button(c, "Создать", dialogCreateX, dialogCreateY, dialogCreateW, BAR_H, true, ch);
     }
 
     private float gallery(Canvas c, float x, float y, float w, float mx, float my, float dt) {
@@ -116,8 +237,11 @@ final class ThemesPage extends Page {
         c.text(Fonts.TEXT_BOLD, current.name, x + 2f, cy, Widgets.NAME, Theme.TEXT);
         float right = x + w;
         right = button(c, current.builtin ? "Изменить копию" : "Изменить", right, y, true, mx, my, dt, () -> {
-            ThemeData target = current.builtin ? ThemeManager.duplicate(current) : current;
-            open(target);
+            if (current.builtin) {
+                openNameDialog(current);
+            } else {
+                open(current);
+            }
         });
         right = button(c, "Импорт", right - 6f, y, false, mx, my, dt, () -> {
             String clip = MinecraftClient.getInstance().keyboard.getClipboard();
@@ -139,7 +263,9 @@ final class ThemesPage extends Page {
         }
         top = section(c, "Тёмные", dark, x, top, tileW, columns, mx, my, dt);
         top = section(c, "Светлые", light, x, top, tileW, columns, mx, my, dt);
-        return top - y - 14f;
+        float cardH = accentCard.layout(w, dt);
+        accentCard.render(c, x, top, w, mx, my, dt);
+        return top + cardH - y;
     }
 
     private void drawStatus(Canvas c, float x, float cy, float maxRight) {
@@ -245,6 +371,17 @@ final class ThemesPage extends Page {
 
     @Override
     boolean mouseClicked(float mx, float my, int button) {
+        if (dialogSource != null) {
+            if (button == 0) {
+                if (Widgets.inside(mx, my, dialogCreateX, dialogCreateY, dialogCreateW, BAR_H)) {
+                    submitNameDialog();
+                } else if (Widgets.inside(mx, my, dialogCancelX, dialogCancelY, dialogCancelW, BAR_H)
+                        || !Widgets.inside(mx, my, dialogBoxX, dialogBoxY, dialogBoxW, dialogBoxH)) {
+                    closeNameDialog();
+                }
+            }
+            return true;
+        }
         if (editor != null) {
             return editor.mouseClicked(mx, my, button);
         }
@@ -260,7 +397,7 @@ final class ThemesPage extends Page {
                 return true;
             }
         }
-        return false;
+        return accentCard.mouseClicked(mx, my, button);
     }
 
     private boolean clickButtons(float mx, float my) {
@@ -275,9 +412,14 @@ final class ThemesPage extends Page {
 
     @Override
     void mouseDragged(float mx, float my) {
+        if (dialogSource != null) {
+            return;
+        }
         if (editor != null) {
             editor.params.mouseDragged(mx, my);
             editor.colors.mouseDragged(mx, my);
+        } else {
+            accentCard.mouseDragged(mx, my);
         }
     }
 
@@ -286,11 +428,31 @@ final class ThemesPage extends Page {
         if (editor != null) {
             editor.params.mouseReleased();
             editor.colors.mouseReleased();
+        } else {
+            accentCard.mouseReleased();
         }
     }
 
     @Override
     boolean keyPressed(int key, boolean ctrl) {
+        if (dialogSource != null) {
+            dialogCaret = 0f;
+            switch (key) {
+                case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> submitNameDialog();
+                case GLFW.GLFW_KEY_ESCAPE -> closeNameDialog();
+                case GLFW.GLFW_KEY_BACKSPACE -> {
+                    if (ctrl) {
+                        dialogName.setLength(0);
+                    } else if (dialogName.length() > 0) {
+                        dialogName.setLength(dialogName.offsetByCodePoints(dialogName.length(), -1));
+                    }
+                    dialogError = "";
+                }
+                default -> {
+                }
+            }
+            return true;
+        }
         if (editor == null) {
             return false;
         }
@@ -307,6 +469,14 @@ final class ThemesPage extends Page {
 
     @Override
     boolean charTyped(String text) {
+        if (dialogSource != null) {
+            if (dialogName.length() < 28) {
+                dialogName.append(text);
+                dialogError = "";
+            }
+            dialogCaret = 0f;
+            return true;
+        }
         if (editor != null && editor.naming) {
             if (editor.name.length() < 28) {
                 editor.name.append(text);
@@ -319,7 +489,7 @@ final class ThemesPage extends Page {
 
     @Override
     boolean capturesKeys() {
-        return editor != null && editor.naming;
+        return dialogSource != null || (editor != null && editor.naming);
     }
 
     @Override
@@ -456,9 +626,7 @@ final class ThemesPage extends Page {
             });
             right = button(c, "Копия", right - 6f, y, false, mx, my, dt, () -> {
                 commitName();
-                ThemeData copy = ThemeManager.duplicate(theme);
-                open(copy);
-                say("Создана " + copy.name);
+                openNameDialog(theme);
             });
 
             // name field

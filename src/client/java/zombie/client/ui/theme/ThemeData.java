@@ -75,8 +75,6 @@ public final class ThemeData {
         t.color(ThemeColor.HIGHLIGHT, dark ? 0x99FFFFFF : 0xD9FFFFFF);
         t.color(ThemeColor.WARN, ensureContrast(dark ? 0xFFF2B35B : 0xFFC2700E, text, bg, 3.0));
         t.param(ThemeParam.OPACITY, dark ? 0.74f : 0.78f);
-        t.param(ThemeParam.BLUR, 0.55f);
-        t.param(ThemeParam.GLASS, 0.85f);
         t.param(ThemeParam.RADIUS, 16f);
         t.param(ThemeParam.CARD_RADIUS, 12f);
         return t;

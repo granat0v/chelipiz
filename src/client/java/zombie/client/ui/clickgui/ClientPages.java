@@ -313,10 +313,7 @@ final class ClientPages {
             menu.add(0, key);
             cards.add(new SettingsCard("Меню", menu));
             InterfaceModule ui = ModuleManager.get(InterfaceModule.class);
-            List<Setting<?>> material = new ArrayList<>(ui.settings());
-            material.removeAll(ui.accentSettings());
-            cards.add(new SettingsCard("Материал", material));
-            cards.add(new SettingsCard("Цвет", ui.accentSettings()));
+            cards.add(new SettingsCard("Шейдеры · Жидкое стекло и блюр", ui.materialSettings()));
             cards.add(new SettingsCard("Команды",
                     new ArrayList<>(ModuleManager.get(zombie.client.module.impl.Commands.class).settings())));
         }

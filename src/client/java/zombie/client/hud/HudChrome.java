@@ -57,32 +57,17 @@ public final class HudChrome {
         return Math.max(1.5f, Math.min(8f, radius() * 0.65f));
     }
 
-    /** Additional smoked tint over the Liquid Glass surface (preset-aware). */
+    /** Additional smoked tint over the Liquid Glass surface (sourced from InterfaceModule shaders). */
     public static float stealthAlpha() {
-        HudModule m = cfg();
-        if (m == null) {
-            return 0.22f;
-        }
-        return switch (m.stylePreset.get()) {
-            case HudModule.PRESET_STEALTH -> 0.56f;
-            case HudModule.PRESET_CRYSTAL -> 0.08f;
-            default -> Math.max(0f, Math.min(0.88f, m.bgOpacity.getFloat() / 100f));
-        };
+        return Material.smoke();
     }
 
     public static float borderOpacity() {
-        HudModule m = cfg();
-        if (m == null) {
-            return 0.12f;
-        }
-        float raw = m.borderAlpha.getFloat() / 100f;
-        return m.stylePreset.is(HudModule.PRESET_CRYSTAL) ? Math.min(0.24f, raw * 1.15f)
-                : m.stylePreset.is(HudModule.PRESET_STEALTH) ? raw * 0.72f : raw;
+        return Material.borderAlpha();
     }
 
     public static boolean blurEnabled() {
-        HudModule m = cfg();
-        return m == null || m.glassBlur.enabled();
+        return Material.blurEnabled();
     }
 
     public static boolean shadowsEnabled() {

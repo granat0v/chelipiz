@@ -38,8 +38,6 @@ public final class Theme {
     public static int WARN;
 
     public static float OPACITY;
-    public static float BLUR;
-    public static float GLASS;
     public static float RADIUS;
     public static float CARD_RADIUS;
     public static boolean DARK = true;
@@ -51,8 +49,6 @@ public final class Theme {
         accent = color.applyAsInt(ThemeColor.ACCENT);
         ACCENT_2 = color.applyAsInt(ThemeColor.ACCENT_2);
         OPACITY = (float) param.applyAsDouble(ThemeParam.OPACITY);
-        BLUR = (float) param.applyAsDouble(ThemeParam.BLUR);
-        GLASS = (float) param.applyAsDouble(ThemeParam.GLASS);
         RADIUS = (float) param.applyAsDouble(ThemeParam.RADIUS);
         CARD_RADIUS = (float) param.applyAsDouble(ThemeParam.CARD_RADIUS);
         PANEL_TINT = Colors.withAlpha(color.applyAsInt(ThemeColor.BACKGROUND), Math.round(OPACITY * 255f));

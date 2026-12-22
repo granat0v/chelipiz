@@ -647,9 +647,10 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
                             pos[j] - vx / l * len, pos[j + 1] - vy / l * len, pos[j + 2] - vz / l * len,
                             sz, alpha(c, 0.75f * fade), 0);
                 } else if (kd == WorldFx.BUBBLE) {
+                    float pop = t > 0.90f ? (t - 0.90f) / 0.10f : 0f;
                     WorldFx.refract(true);
-                    WorldFx.param(0f, age[i * 3 + 2] * 37f, 1f);
-                    WorldFx.billboard(false, kd, pos[j], pos[j + 1], pos[j + 2], sz, 0f, c);
+                    WorldFx.param(pop, age[i * 3 + 2] * 37f, 1f);
+                    WorldFx.billboard(false, kd, pos[j], pos[j + 1], pos[j + 2], sz * 1.18f, 0f, c);
                     WorldFx.resetParam();
                     WorldFx.refract(false);
                 } else {
@@ -724,10 +725,11 @@ public final class Particles extends VisualModule implements FxEvents.Listener {
                 double ez = pos[j + 2] - vz / l * len;
                 WorldFx.streak(true, WorldFx.SPARK, ex, ey, ez, pos[j], pos[j + 1], pos[j + 2], s * 0.6f, c, c);
             } else if (kd == WorldFx.BUBBLE) {
-                // a round glass bubble: the sphere lens bends the real frame behind it (refraction pass)
+                // Single-quad raytraced 3D liquid-glass sphere (2 tris, refracts the scene behind it)
+                float pop = t > 0.90f ? (t - 0.90f) / 0.10f : 0f;
                 WorldFx.refract(true);
-                WorldFx.param(0f, age[i * 3 + 2] * 37f, 1f);
-                WorldFx.billboard(false, kd, pos[j], pos[j + 1], pos[j + 2], s, 0f, c);
+                WorldFx.param(pop, age[i * 3 + 2] * 37f, 1f);
+                WorldFx.billboard(false, kd, pos[j], pos[j + 1], pos[j + 2], s * 1.18f, 0f, c);
                 WorldFx.resetParam();
                 WorldFx.refract(false);
             } else {

@@ -170,7 +170,16 @@ public final class ThemeManager {
 
     /** Copies the theme into a new user theme with a free name and selects it. */
     public static ThemeData duplicate(ThemeData source) {
-        ThemeData copy = source.copy(freeName(source.name));
+        return duplicate(source, freeName(source.name));
+    }
+
+    /** Copies the theme into a new user theme with the requested custom name; returns null if empty or taken. */
+    public static ThemeData duplicate(ThemeData source, String customName) {
+        String n = customName == null ? "" : customName.trim();
+        if (n.isEmpty() || exists(n)) {
+            return null;
+        }
+        ThemeData copy = source.copy(n);
         copy.builtin = false;
         CUSTOM.add(copy);
         select(copy);
