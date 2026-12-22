@@ -36,7 +36,7 @@ public final class AimAssist extends Module {
         if (clickingOnly.enabled() && !client.options.attackKey.isPressed()) {
             return;
         }
-        float cap = ServerProfile.turnPerTick() * (float) speed.get();
+        float cap = ServerProfile.turnPerTick() * speed.getFloat();
         double reach = range.get();
         double halfFov = fov.get() / 2.0;
         Vec3d eyes = player.getEyePos();
