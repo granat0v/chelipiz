@@ -133,7 +133,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .describe("Pick any sky shader independently of the active preset"));
     private final NumberSetting skyOpacity = add(new NumberSetting("Sky opacity", 100, 0, 100, 5).suffix("%")
             .visibleWhen(skyDome::isEnabled));
-    private final NumberSetting skyYaw = add(new NumberSetting("Sky yaw", 180, 0, 360, 5).suffix("°")
+    private final NumberSetting skyYaw = add(new NumberSetting("Sky yaw", 180, 0, 360, 5).suffix(" град")
             .visibleWhen(skyDome::isEnabled));
     private final BoolSetting nightSky = add(new BoolSetting("Night sky", true)
             .describe("Twinkling 3D stars, nebula band and meteors when no opaque sky dome replaces the sky"));
