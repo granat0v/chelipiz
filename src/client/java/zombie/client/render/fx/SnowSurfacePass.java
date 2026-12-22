@@ -8,7 +8,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
@@ -108,22 +107,24 @@ public final class SnowSurfacePass {
 
     private static void recordEntityStep(MinecraftClient mc, Entity e, Ambience amb, long now, boolean isPlayer) {
         TrackState st = TRACKS.computeIfAbsent(e, k -> new TrackState());
-        Vec3d p = e.getPos();
+        double px = e.getX();
+        double py = e.getY();
+        double pz = e.getZ();
         if (!st.init) {
-            st.lastX = p.x;
-            st.lastZ = p.z;
+            st.lastX = px;
+            st.lastZ = pz;
             st.wasOnGround = e.isOnGround();
             st.init = true;
             return;
         }
         boolean onGround = e.isOnGround();
-        double dx = p.x - st.lastX;
-        double dz = p.z - st.lastZ;
+        double dx = px - st.lastX;
+        double dz = pz - st.lastZ;
         double step = Math.hypot(dx, dz);
-        st.lastX = p.x;
-        st.lastZ = p.z;
+        st.lastX = px;
+        st.lastZ = pz;
 
-        BlockPos below = BlockPos.ofFloored(p.x, p.y - 0.12, p.z);
+        BlockPos below = BlockPos.ofFloored(px, py - 0.12, pz);
         BlockState bs = mc.world.getBlockState(below);
         boolean solid = bs.isOpaque() || bs.isSolidBlock(mc.world, below);
         if (!solid) {
@@ -135,8 +136,8 @@ public final class SnowSurfacePass {
             float scale = isPlayer ? 1.0f : Math.max(0.72f, Math.min(1.25f, e.getWidth() * 1.4f));
             double rx = Math.cos(yaw) * 0.125;
             double rz = -Math.sin(yaw) * 0.125;
-            pushPrint(p.x - rx, below.getY() + 1.0, p.z - rz, yaw, 1.32f, -1f, scale, now);
-            pushPrint(p.x + rx, below.getY() + 1.0, p.z + rz, yaw, 1.32f, 1f, scale, now);
+            pushPrint(px - rx, below.getY() + 1.0, pz - rz, yaw, 1.32f, -1f, scale, now);
+            pushPrint(px + rx, below.getY() + 1.0, pz + rz, yaw, 1.32f, 1f, scale, now);
             st.accumDist = 0.0;
         } else if (onGround && step > 0.002 && step < 3.5) {
             st.accumDist += step;
@@ -151,9 +152,9 @@ public final class SnowSurfacePass {
                 double oz = -Math.sin(yaw) * lateral;
                 float depth = e.isSprinting() ? 1.05f : e.isSneaking() ? 0.58f : 0.82f;
                 float scale = isPlayer ? 1.0f : Math.max(0.72f, Math.min(1.25f, e.getWidth() * 1.4f));
-                pushPrint(p.x + ox, below.getY() + 1.0, p.z + oz, yaw, depth, side, scale, now);
+                pushPrint(px + ox, below.getY() + 1.0, pz + oz, yaw, depth, side, scale, now);
                 if (isPlayer) {
-                    amb.spawnSnowKick(p.x + ox, below.getY() + 1.02, p.z + oz, e.isSprinting());
+                    amb.spawnSnowKick(px + ox, below.getY() + 1.02, pz + oz, e.isSprinting());
                 }
             }
         }
@@ -276,10 +277,10 @@ public final class SnowSurfacePass {
             program.bind();
             WorldProjection.projection().invert(INV_PROJ);
             WorldProjection.view().invert(INV_VIEW);
-            Vec3d cam = mc.gameRenderer.getCamera().getPos();
             glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(MAT_BUF));
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
-            program.setVec3("uCamPos", (float) cam.x, (float) cam.y, (float) cam.z);
+            program.setVec3("uCamPos", (float) WorldProjection.cameraX(),
+                    (float) WorldProjection.cameraY(), (float) WorldProjection.cameraZ());
             program.setFloat("uTime", WorldFx.time());
             program.setFloat("uCover", amb.snowCoverStrength());
             program.setFloat("uSparkle", amb.snowSparkle());

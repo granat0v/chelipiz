@@ -150,7 +150,7 @@ public final class GlStateBackup {
             blendDstAlpha = glGetInteger(GL_BLEND_DST_ALPHA);
             blendEquationRgb = glGetInteger(GL_BLEND_EQUATION_RGB);
             blendEquationAlpha = glGetInteger(GL_BLEND_EQUATION_ALPHA);
-            glGetFloatv(GL_BLEND_COLOR, blendColor);
+            glGetFloatv(0x8005 /* GL_BLEND_COLOR */, blendColor);
         }
 
         if ((flags & FLAG_CULL) != 0) {

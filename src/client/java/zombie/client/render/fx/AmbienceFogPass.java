@@ -3,7 +3,6 @@ package zombie.client.render.fx;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.texture.GlTexture;
-import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
@@ -112,10 +111,10 @@ public final class AmbienceFogPass {
             program.bind();
             WorldProjection.projection().invert(INV_PROJ);
             WorldProjection.view().invert(INV_VIEW);
-            Vec3d cam = mc.gameRenderer.getCamera().getPos();
             glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(MAT_BUF));
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
-            program.setVec3("uCamPos", (float) cam.x, (float) cam.y, (float) cam.z);
+            program.setVec3("uCamPos", (float) WorldProjection.cameraX(),
+                    (float) WorldProjection.cameraY(), (float) WorldProjection.cameraZ());
             program.setFloat("uTime", WorldFx.time());
             program.setFloat("uStrength", amb.volumetricFogStrength());
             program.setFloat("uFogStart", amb.fogStartDist());
