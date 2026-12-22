@@ -1,2 +1,2 @@
 === Window title in singleplayer ===
-0x00400008  0 ip-10-0-143-89 Zombie Client 1.21.11 - Одиночный мир
+0x00400008  0 runnervmee2he Zombie Client 1.21.11 - Одиночный мир
