@@ -18,17 +18,14 @@ import zombie.client.module.impl.visual.ArrowTrails;
 import zombie.client.module.impl.visual.BlockOutline;
 import zombie.client.module.impl.visual.Drops;
 import zombie.client.module.impl.visual.Glint;
-import zombie.client.module.impl.visual.NightSky;
 import zombie.client.module.impl.visual.Breadcrumbs;
 import zombie.client.module.impl.visual.Crosshair;
-import zombie.client.module.impl.visual.CustomFog;
 import zombie.client.module.impl.visual.DamageNumbers;
 import zombie.client.module.impl.visual.Tags;
 import zombie.client.module.impl.visual.Esp;
 import zombie.client.module.impl.visual.Halo;
 import zombie.client.module.impl.visual.JumpCircles;
 import zombie.client.module.impl.visual.KillEffect;
-import zombie.client.module.impl.visual.Particles;
 import zombie.client.module.impl.visual.TargetEsp;
 import zombie.client.module.impl.visual.TotemPopChams;
 import zombie.client.module.impl.visual.Trails;
@@ -48,8 +45,8 @@ public final class Modules {
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(), new Tags(),
                 new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),
-                new Particles(), new Trails(), new JumpCircles(), new Halo(), new BlockOutline(),
-                new CustomFog(), new Ambience(), new NightSky(), new Glint(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
+                new Trails(), new JumpCircles(), new Halo(), new BlockOutline(),
+                new Ambience(), new Glint(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
                 new BetterMinecraft(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
                 new AutoTool(), new FastPlace(), new NoFall(),

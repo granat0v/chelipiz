@@ -83,7 +83,8 @@ public final class AmbienceSkyPass {
             return;
         }
 
-        STATE.save(1, GlStateBackup.FLAG_BLEND);
+        STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
+                | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
         try {
             GlStateBackup.neutral(false);
             if (program == null) {
@@ -131,6 +132,7 @@ public final class AmbienceSkyPass {
             program.setInt("uMode", mode);
             program.setFloat("uStrength", strength);
             program.setFloat("uYaw", amb.skyYawRad());
+            program.setFloat("uFlash", amb.flashStrength());
             program.setVec3("uFogColor", fogR, fogG, fogB);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 

@@ -1,42 +1,49 @@
 package zombie.client.module.impl.visual;
 
+import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.CameraSubmersionType;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.CloudRenderMode;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.shape.VoxelShape;
+import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
 import org.joml.Vector4f;
 import zombie.client.combat.TotemPops;
 import zombie.client.module.impl.Optimazer;
-import zombie.client.module.setting.BoolSetting;
-import zombie.client.module.setting.ModeSetting;
-import zombie.client.module.setting.NumberSetting;
+import zombie.client.module.setting.*;
 import zombie.client.render.fx.FxEvents;
+import zombie.client.render.fx.SnowSurfacePass;
+import zombie.client.render.fx.Tubes;
 import zombie.client.render.fx.WorldFx;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.Random;
+import java.util.*;
 
 /**
- * Ambience: photorealistic world atmosphere, procedural 3D sky dome, weather storms,
- * single-pass cinema post-processing and zero-GC 3D world particles.
+ * Unified atmosphere engine combining sky domes, night sky (stars/nebula/meteors),
+ * depth-aware volumetric height fog, dynamic seasons (autumn falling/fallen leaves &amp; winter
+ * procedural snow with true 3D footprints), 3D rain, dynamic wind, sky-to-ground branching
+ * lightning, cinema color grading and event burst particles (formerly Particles, CustomFog &amp; NightSky).
  *
- * <p>Sky scenes rendered by {@code AmbienceSkyPass} ({@code ambience_sky.fsh}):
- * Black Hole (relativistic Gargantua), Sandstorm, Blizzard, Morning Dawn, Aurora Borealis,
- * Blood Eclipse, Sakura Dawn, Tokyo Rain, Amber Sunset and Supernova.
- * Classic film presets (VHS 2004, B&amp;W Cinema) grade the vanilla sky directly.
+ * <p>Settings are organized into 6 clean groups rendered solely on the dedicated {@code AmbiencePage}
+ * ClickGUI tab — zero duplicated sliders on the {@code VISUALS} module card.
  */
 public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static Ambience instance;
 
-    private static final int MAX_PARTICLES = 620;
+    /** Callback registered by {@code ClickGuiScreen} to jump directly to the Ambience dock tab. */
+    public static Runnable openPageAction = () -> {
+    };
 
     // Sky shader modes (must match ambience_sky.fsh)
     public static final int SKY_NONE = 0;
@@ -50,8 +57,24 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int SKY_TOKYO_RAIN = 8;
     public static final int SKY_AMBER_SUNSET = 9;
     public static final int SKY_SUPERNOVA = 10;
+    public static final int SKY_THUNDERSTORM = 11;
+    public static final int SKY_DEEP_SPACE = 12;
+    public static final int SKY_GOLDEN_AUTUMN = 13;
+    public static final int SKY_WINTER_FROST = 14;
+    public static final int SKY_SYNTHWAVE = 15;
+    public static final int SKY_TOXIC_HAZE = 16;
+    public static final int SKY_EMERALD_MIST = 17;
 
-    // Particle simulation modes
+    // Preset names (shared with AmbiencePage quick-picker tiles)
+    public static final String[] PRESETS = {
+            "Auto", "Black Hole", "Thunderstorm", "Deep Space",
+            "Morning Dawn", "Aurora Borealis", "Blood Eclipse", "Sakura Dawn",
+            "Tokyo Rain", "Amber Sunset", "Supernova", "Golden Autumn",
+            "Winter Frost", "Blizzard", "Sandstorm", "Synthwave Sunset",
+            "Toxic Haze", "Emerald Mist", "Clear Night", "VHS 2004", "B&W Cinema"
+    };
+
+    // Atmospheric particle modes
     private static final int MODE_FIREFLIES = 0;
     private static final int MODE_PETALS = 1;
     private static final int MODE_SNOW = 2;
@@ -63,51 +86,232 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static final int MODE_SANDSTORM = 8;
     private static final int MODE_BLIZZARD = 9;
 
-    private final ModeSetting preset = add(new ModeSetting("Preset", "Auto",
-            "Auto", "Black Hole", "Sandstorm", "Blizzard", "Morning Dawn",
-            "Aurora Borealis", "Blood Eclipse", "Sakura Dawn", "Tokyo Rain",
-            "Amber Sunset", "Supernova", "VHS 2004", "B&W Cinema")
-            .describe("Auto shifts smoothly with your biome, dimension, weather and time of day"));
-    private final BoolSetting skyDome = add(new BoolSetting("Sky dome", true)
-            .describe("Draws procedural 3D skies (Black Hole, Dawn, Aurora, Eclipse, Storms) behind terrain"));
-    private final NumberSetting skyYaw = add(new NumberSetting("Sky yaw", 180, 0, 360, 5).suffix("°")
-            .visibleWhen(skyDome::isEnabled)
-            .describe("Rotates the hero sky feature (black hole, sun, eclipse) around the horizon"));
-    private final NumberSetting intensity = add(new NumberSetting("Intensity", 100, 0, 150, 5).suffix("%")
-            .describe("Overall strength of the atmosphere color grading"));
-    private final BoolSetting fogEnabled = add(new BoolSetting("Atmosphere fog", true)
-            .describe("Tints and softens distance fog to match the chosen mood"));
-    private final NumberSetting fogDensity = add(new NumberSetting("Fog density", 50, 0, 100, 5).suffix("%")
-            .visibleWhen(fogEnabled::isEnabled)
-            .describe("How strongly the fog blends toward the atmosphere"));
+    // Season IDs
+    public static final int SEASON_OFF = 0;
+    public static final int SEASON_SPRING = 1;
+    public static final int SEASON_SUMMER = 2;
+    public static final int SEASON_AUTUMN = 3;
+    public static final int SEASON_WINTER = 4;
 
-    private final BoolSetting worldParticles = add(new BoolSetting("World particles", true)
-            .describe("Atmospheric 3D particles drifting or storming around you in the world"));
+    private static final int MAX_PARTICLES = 620;
+    private static final int MAX_FALLEN_LEAVES = 160;
+    private static final int MAX_EVENTS = 1400;
+
+    private static final List<String> EVENT_TYPES = List.of(
+            "Stars", "Hearts", "Sparks", "Orbs", "Snowflakes", "Embers",
+            "Petals", "Shards", "Bubbles", "Crosses", "Spikes");
+
+    // ------------------------------------------------------------------ card button (shown in VISUALS)
+    private final ActionSetting openTab = add(new ActionSetting("Open Ambience tab",
+            zombie.client.render.font.Icons.SPARKLES,
+            () -> openPageAction.run())
+            .describe("Sky presets, volumetric fog, seasons, 3D snow footprints, rain, lightning & particles"));
+
+    // ------------------------------------------------------------------ Group 1: Sky & Night Sky
+    private final ModeSetting preset = add(new ModeSetting("Preset", "Auto", PRESETS)
+            .describe("Auto adapts smoothly to biome, season, weather and time of day"));
+    private final BoolSetting skyDome = add(new BoolSetting("Sky dome", true)
+            .describe("Draws procedural 3D skies (Black Hole, Storm, Frost Halo, Aurora, etc.) behind terrain"));
+    private final NumberSetting skyYaw = add(new NumberSetting("Sky yaw", 180, 0, 360, 5).suffix("°")
+            .visibleWhen(skyDome::isEnabled));
+    private final BoolSetting nightSky = add(new BoolSetting("Night sky", true)
+            .describe("Twinkling 3D stars, nebula band and meteors when no opaque sky dome replaces the sky"));
+    private final NumberSetting nsStars = add(new NumberSetting("Stars", 100, 0, 250, 5).suffix("%")
+            .visibleWhen(nightSky::isEnabled));
+    private final NumberSetting nsDensity = add(new NumberSetting("Star density", 65, 10, 100, 5).suffix("%")
+            .visibleWhen(nightSky::isEnabled));
+    private final BoolSetting nsTwinkle = add(new BoolSetting("Twinkle", true)
+            .visibleWhen(nightSky::isEnabled));
+    private final NumberSetting nsNebula = add(new NumberSetting("Nebula", 65, 0, 150, 5).suffix("%")
+            .visibleWhen(nightSky::isEnabled));
+    private final NumberSetting nsMeteors = add(new NumberSetting("Meteors", 5, 0, 20, 1).suffix("/min")
+            .visibleWhen(nightSky::isEnabled));
+    private final ModeSetting nsWhen = add(new ModeSetting("Stars when", "Night", "Night", "Always")
+            .visibleWhen(nightSky::isEnabled));
+
+    // ------------------------------------------------------------------ Group 2: Volumetric Fog
+    private final BoolSetting fogEnabled = add(new BoolSetting("Atmosphere fog", true)
+            .describe("Replaces old flat CustomFog with mood-synced vanilla fog & optional volumetric shader fog"));
+    private final BoolSetting fogShader = add(new BoolSetting("Volumetric shader fog", true)
+            .visibleWhen(fogEnabled::isEnabled)
+            .describe("Height-based Beer-Lambert mist with drifting 3D fBM banks, Mie sun scatter and lightning glow"));
+    private final NumberSetting fogHeight = add(new NumberSetting("Fog height", 70, -40, 220, 2).suffix(" Y")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
+    private final NumberSetting fogFalloff = add(new NumberSetting("Fog thickness", 26, 6, 90, 2).suffix(" бл")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
+    private final NumberSetting fogDensity = add(new NumberSetting("Fog density", 50, 0, 100, 5).suffix("%")
+            .visibleWhen(fogEnabled::isEnabled));
+    private final NumberSetting fogDistance = add(new NumberSetting("Fog distance", 75, 15, 100, 1).suffix("%")
+            .visibleWhen(fogEnabled::isEnabled));
+    private final NumberSetting fogSoftness = add(new NumberSetting("Fog softness", 60, 5, 100, 1).suffix("%")
+            .visibleWhen(fogEnabled::isEnabled));
+    private final NumberSetting fogDrift = add(new NumberSetting("Fog drift", 65, 0, 100, 5).suffix("%")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
+    private final NumberSetting fogRays = add(new NumberSetting("Fog scatter rays", 55, 0, 100, 5).suffix("%")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
+    private final ModeSetting fogColorMode = add(new ModeSetting("Fog color mode", "Preset", "Preset", "Theme", "Custom")
+            .visibleWhen(fogEnabled::isEnabled));
+    private final ColorSetting fogCustomColor = add(new ColorSetting("Fog custom color", 0xFF93C5FD)
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogColorMode.is("Custom")));
+    private final NumberSetting fogMix = add(new NumberSetting("Fog color mix", 65, 0, 100, 5).suffix("%")
+            .visibleWhen(fogEnabled::isEnabled));
+
+    // ------------------------------------------------------------------ Group 3: Seasons, Snow & Autumn
+    private final ModeSetting season = add(new ModeSetting("Season", "Auto",
+            "Off", "Auto", "Spring", "Summer", "Autumn", "Winter")
+            .describe("Drives autumn falling/fallen leaves, winter snow blanket & 3D footprints, spring blossoms"));
+    private final BoolSetting snowCover = add(new BoolSetting("Shader snow cover", true)
+            .describe("Procedural wind-carved snow blanket with crystal glints on block tops (Winter/Blizzard/Frost)"));
+    private final NumberSetting snowAmount = add(new NumberSetting("Snow amount", 75, 0, 100, 5).suffix("%")
+            .visibleWhen(snowCover::isEnabled));
+    private final BoolSetting snowFootprints = add(new BoolSetting("3D snow footprints", true)
+            .describe("True parallax/normal-mapped 3D boot prints left by you and nearby entities on snow"));
+    private final NumberSetting footprintDepth = add(new NumberSetting("Footprint depth", 1.0, 0.3, 1.8, 0.05).suffix("x")
+            .visibleWhen(snowFootprints::isEnabled));
+    private final NumberSetting footprintFade = add(new NumberSetting("Footprint fade", 22, 6, 60, 2).suffix(" s")
+            .visibleWhen(snowFootprints::isEnabled));
+    private final NumberSetting snowSparkle = add(new NumberSetting("Snow sparkle", 65, 0, 100, 5).suffix("%")
+            .visibleWhen(snowCover::isEnabled));
+    private final BoolSetting autumnLeaves = add(new BoolSetting("Autumn leaves", true)
+            .describe("Tumbling 3D maple, oak & birch leaves plus wind-drifted piles on ground blocks"));
+    private final NumberSetting leafAmount = add(new NumberSetting("Leaf amount", 70, 10, 150, 5).suffix("%")
+            .visibleWhen(autumnLeaves::isEnabled));
+    private final BoolSetting fallenLeaves = add(new BoolSetting("Fallen ground leaves", true)
+            .visibleWhen(autumnLeaves::isEnabled));
+
+    // ------------------------------------------------------------------ Group 4: Rain, Wind & Lightning
+    private final NumberSetting wind = add(new NumberSetting("Wind", 40, 0, 100, 5).suffix("%"));
+    private final BoolSetting dynamicWind = add(new BoolSetting("Dynamic wind gusts", true)
+            .describe("Continuously shifts wind direction and gusts during storms and autumns"));
+    private final BoolSetting worldParticles = add(new BoolSetting("World particles", true));
     private final ModeSetting particleMode = add(new ModeSetting("Particle mode", "Auto",
             "Auto", "Fireflies", "Petals", "Snow", "Blizzard snow", "Sandstorm dust",
             "Embers & Ash", "Leaves", "Dust & Orbs", "Sparks")
-            .visibleWhen(worldParticles::isEnabled)
-            .describe("Auto picks particles matching the active preset, biome and weather"));
+            .visibleWhen(worldParticles::isEnabled));
     private final NumberSetting particleAmount = add(new NumberSetting("Particle amount", 80, 10, 150, 5).suffix("%")
             .visibleWhen(worldParticles::isEnabled));
     private final NumberSetting particleRadius = add(new NumberSetting("Particle radius", 19, 8, 32, 1).suffix(" бл")
             .visibleWhen(worldParticles::isEnabled));
-    private final NumberSetting wind = add(new NumberSetting("Wind", 40, 0, 100, 5).suffix("%")
-            .visibleWhen(worldParticles::isEnabled)
-            .describe("Gentle swirling drift across all atmospheric particles"));
+    private final BoolSetting rain3d = add(new BoolSetting("3D rain", false)
+            .describe("Refractive 3D raindrops & splashes replacing flat vanilla rain (also auto-on in Thunderstorm/Tokyo Rain)"));
+    private final NumberSetting rainAmount = add(new NumberSetting("Rain amount", 65, 5, 100, 5).suffix("%")
+            .visibleWhen(rain3d::isEnabled));
+    private final NumberSetting dropLength = add(new NumberSetting("Drop length", 1.0, 0.4, 2.0, 0.05).suffix("x")
+            .visibleWhen(rain3d::isEnabled));
+    private final BoolSetting splashes = add(new BoolSetting("Splashes", true)
+            .visibleWhen(rain3d::isEnabled));
+    private final ModeSetting lightningMode = add(new ModeSetting("Lightning", "Storm",
+            "Off", "Storm", "Often", "Constant")
+            .describe("Sky-to-ground branching volumetric bolts with re-strike flashes & ground light pool"));
+    private final NumberSetting lightningRate = add(new NumberSetting("Lightning rate", 60, 10, 150, 5).suffix("%")
+            .visibleWhen(() -> !lightningMode.is("Off")));
+    private final BoolSetting lightningFlash = add(new BoolSetting("Lightning flash", true)
+            .visibleWhen(() -> !lightningMode.is("Off"))
+            .describe("Illuminates clouds, volumetric fog, snow and world exposure during a strike"));
+    private final NumberSetting boltThickness = add(new NumberSetting("Bolt thickness", 1.0, 0.4, 2.2, 0.05).suffix("x")
+            .visibleWhen(() -> !lightningMode.is("Off")));
 
-    private final BoolSetting lightShafts = add(new BoolSetting("Light shafts", true)
-            .describe("Soft diagonal atmospheric glow rays in the upper frame"));
-    private final NumberSetting vignette = add(new NumberSetting("Vignette", 28, 0, 100, 5).suffix("%")
-            .describe("Gentle tinted framing around screen edges"));
-    private final NumberSetting grain = add(new NumberSetting("Film grain", 10, 0, 100, 2).suffix("%")
-            .describe("Ultra-fine cinema grain that prevents sky and fog banding"));
-    private final NumberSetting chromatic = add(new NumberSetting("Chromatic", 0, 0, 100, 5).suffix("%")
-            .describe("Edge-only RGB fringe; the center crosshair stays razor sharp"));
-    private final BoolSetting impactPulse = add(new BoolSetting("Impact pulse", true)
-            .describe("Subtle edge vignette and chromatic kick on big hits, kills and totem pops"));
+    // ------------------------------------------------------------------ Group 5: Cinema Grading
+    private final NumberSetting intensity = add(new NumberSetting("Intensity", 100, 0, 150, 5).suffix("%"));
+    private final BoolSetting lightShafts = add(new BoolSetting("Light shafts", true));
+    private final NumberSetting vignette = add(new NumberSetting("Vignette", 28, 0, 100, 5).suffix("%"));
+    private final NumberSetting grain = add(new NumberSetting("Film grain", 10, 0, 100, 2).suffix("%"));
+    private final NumberSetting chromatic = add(new NumberSetting("Chromatic", 0, 0, 100, 5).suffix("%"));
+    private final BoolSetting impactPulse = add(new BoolSetting("Impact pulse", true));
 
-    /** Mood palette definition (pure primitive data — zero GC while blending). */
+    // ------------------------------------------------------------------ Group 6: Event Particles (migrated from Particles)
+    private final BoolSetting eventParticles = add(new BoolSetting("Event particles", false)
+            .describe("Bursts on hits, walking steps, jumps and totem pops (formerly standalone Particles module)"));
+    private final MultiSetting eventTypes = add(new MultiSetting("Event types", EVENT_TYPES, "Stars", "Sparks")
+            .visibleWhen(eventParticles::isEnabled));
+    private final MultiSetting eventTriggers = add(new MultiSetting("Event triggers",
+            List.of("Hits", "Walking", "Jumps"), "Hits")
+            .visibleWhen(eventParticles::isEnabled));
+    private final ModeSetting hitSource = add(new ModeSetting("Hit source", "My hits", "My hits", "Any damage")
+            .visibleWhen(() -> eventParticles.isEnabled() && eventTriggers.isEnabled("Hits")));
+    private final NumberSetting hitAmount = add(new NumberSetting("Hit amount", 14, 2, 40, 1)
+            .visibleWhen(() -> eventParticles.isEnabled() && eventTriggers.isEnabled("Hits")));
+    private final NumberSetting stepAmount = add(new NumberSetting("Step amount", 3, 1, 12, 1)
+            .visibleWhen(() -> eventParticles.isEnabled() && eventTriggers.isEnabled("Walking")));
+    private final NumberSetting jumpAmount = add(new NumberSetting("Jump amount", 16, 4, 40, 1)
+            .visibleWhen(() -> eventParticles.isEnabled() && eventTriggers.isEnabled("Jumps")));
+    private final NumberSetting eventSize = add(new NumberSetting("Event size", 0.22, 0.08, 0.6, 0.01).suffix(" bl")
+            .visibleWhen(eventParticles::isEnabled));
+    private final NumberSetting eventRandom = add(new NumberSetting("Randomness", 60, 0, 100, 5).suffix("%")
+            .visibleWhen(eventParticles::isEnabled));
+    private final NumberSetting eventSpeed = add(new NumberSetting("Event speed", 1.0, 0.3, 2.5, 0.05).suffix("x")
+            .visibleWhen(eventParticles::isEnabled));
+    private final NumberSetting eventLife = add(new NumberSetting("Event life", 1.4, 0.4, 4.0, 0.1).suffix(" s")
+            .visibleWhen(eventParticles::isEnabled));
+    private final BoolSetting eventGravity = add(new BoolSetting("Gravity", true)
+            .visibleWhen(eventParticles::isEnabled));
+    private final BoolSetting eventGlow = add(new BoolSetting("Glow", true)
+            .visibleWhen(eventParticles::isEnabled));
+    private final BoolSetting fromTotem = add(new BoolSetting("From totem", true)
+            .describe("Replaces vanilla totem particles with green/gold glowing crosses and spikes"));
+
+    // ------------------------------------------------------------------ Group accessors for AmbiencePage
+    public Setting<?>[] skySettings() {
+        return new Setting<?>[]{preset, skyDome, skyYaw, nightSky, nsStars, nsDensity, nsTwinkle, nsNebula, nsMeteors, nsWhen};
+    }
+
+    public Setting<?>[] fogSettings() {
+        return new Setting<?>[]{fogEnabled, fogShader, fogHeight, fogFalloff, fogDensity, fogDistance,
+                fogSoftness, fogDrift, fogRays, fogColorMode, fogCustomColor, fogMix};
+    }
+
+    public Setting<?>[] seasonSettings() {
+        return new Setting<?>[]{season, snowCover, snowAmount, snowFootprints, footprintDepth,
+                footprintFade, snowSparkle, autumnLeaves, leafAmount, fallenLeaves};
+    }
+
+    public Setting<?>[] weatherSettings() {
+        return new Setting<?>[]{wind, dynamicWind, worldParticles, particleMode, particleAmount, particleRadius,
+                rain3d, rainAmount, dropLength, splashes, lightningMode, lightningRate, lightningFlash, boltThickness};
+    }
+
+    public Setting<?>[] cinemaSettings() {
+        return new Setting<?>[]{intensity, lightShafts, vignette, grain, chromatic, impactPulse};
+    }
+
+    public Setting<?>[] eventSettings() {
+        return new Setting<?>[]{eventParticles, eventTypes, eventTriggers, hitSource, hitAmount,
+                stepAmount, jumpAmount, eventSize, eventRandom, eventSpeed, eventLife, eventGravity, eventGlow, fromTotem};
+    }
+
+    public Setting<?>[] cardOnlySettings() {
+        return new Setting<?>[]{openTab};
+    }
+
+    public String currentPreset() {
+        return preset.get();
+    }
+
+    public void selectPreset(String name) {
+        if (name != null) {
+            preset.set(name);
+            moodInit = false;
+        }
+    }
+
+    public int activeSeasonId() {
+        return activeSeason;
+    }
+
+    public String statusSummary() {
+        String s = switch (activeSeason) {
+            case SEASON_SPRING -> "Весна";
+            case SEASON_SUMMER -> "Лето";
+            case SEASON_AUTUMN -> "Осень";
+            case SEASON_WINTER -> "Зима";
+            default -> "Без сезона";
+        };
+        String w = rainActive() ? " · Дождь" : "";
+        String f = flashStrength > 0.05f ? " · Молния!" : "";
+        return preset.get() + " · " + s + w + f + " · Ветер " + Math.round(windStrengthNow * 100f) + "%";
+    }
+
+    // ------------------------------------------------------------------ Mood table
     private static final class Mood {
         final int skyMode;
         final float sat, contrast, fade;
@@ -118,20 +322,18 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         final float vigR, vigG, vigB;
         final float fogR, fogG, fogB, fogPush;
         final float hazeAmt, hazeR, hazeG, hazeB;
-        final int colA, colB;
-        final int particleMode;
+        final int pColA, pColB;
+        final int pMode;
         final float grainHint, chromaHint;
 
         Mood(int skyMode, float sat, float contrast, float fade,
-             float shR, float shG, float shB,
-             float hiR, float hiG, float hiB,
+             float shR, float shG, float shB, float hiR, float hiG, float hiB,
              float tintR, float tintG, float tintB, float tintAmt,
              float shaftR, float shaftG, float shaftB, float shaftMul,
              float vigR, float vigG, float vigB,
              float fogR, float fogG, float fogB, float fogPush,
              float hazeAmt, float hazeR, float hazeG, float hazeB,
-             int colA, int colB, int particleMode,
-             float grainHint, float chromaHint) {
+             int pColA, int pColB, int pMode, float grainHint, float chromaHint) {
             this.skyMode = skyMode;
             this.sat = sat; this.contrast = contrast; this.fade = fade;
             this.shR = shR; this.shG = shG; this.shB = shB;
@@ -141,218 +343,179 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             this.vigR = vigR; this.vigG = vigG; this.vigB = vigB;
             this.fogR = fogR; this.fogG = fogG; this.fogB = fogB; this.fogPush = fogPush;
             this.hazeAmt = hazeAmt; this.hazeR = hazeR; this.hazeG = hazeG; this.hazeB = hazeB;
-            this.colA = colA; this.colB = colB;
-            this.particleMode = particleMode;
+            this.pColA = pColA; this.pColB = pColB; this.pMode = pMode;
             this.grainHint = grainHint; this.chromaHint = chromaHint;
         }
     }
 
-    private static final Mood MOOD_FOREST = new Mood(
-            SKY_MORNING_DAWN, 1.06f, 1.05f, 0.015f,
-            -0.015f, 0.01f, 0.02f, 0.03f, 0.025f, -0.015f,
-            0.46f, 0.62f, 0.50f, 0.07f,
-            0.98f, 0.88f, 0.62f, 0.72f,
-            0.03f, 0.05f, 0.04f,
-            0.55f, 0.65f, 0.62f, 0.35f,
-            0f, 0f, 0f, 0f,
-            0xFFD9F99D, 0xFF5EEAD4, MODE_FIREFLIES, 0f, 0f);
+    private static final Mood MOOD_FOREST = new Mood(SKY_MORNING_DAWN, 1.06f, 1.05f, 0.015f, -0.015f, 0.01f, 0.02f, 0.03f, 0.025f, -0.015f, 0.46f, 0.62f, 0.50f, 0.07f, 0.98f, 0.88f, 0.62f, 0.72f, 0.03f, 0.05f, 0.04f, 0.55f, 0.65f, 0.62f, 0.35f, 0f, 0f, 0f, 0f, 0xFFD9F99D, 0xFF5EEAD4, MODE_FIREFLIES, 0f, 0f);
+    private static final Mood MOOD_BLACK_HOLE = new Mood(SKY_BLACK_HOLE, 1.06f, 1.15f, 0.01f, -0.02f, -0.015f, 0.03f, 0.075f, 0.032f, -0.02f, 0.22f, 0.16f, 0.28f, 0.12f, 1.00f, 0.68f, 0.30f, 0.36f, 0.015f, 0.01f, 0.025f, 0.045f, 0.038f, 0.068f, 0.92f, 0f, 0f, 0f, 0f, 0xFFFDBA74, 0xFFFEF3C7, MODE_EMBERS, 0.05f, 0.08f);
+    private static final Mood MOOD_THUNDERSTORM = new Mood(SKY_THUNDERSTORM, 0.88f, 1.14f, 0.02f, -0.03f, -0.01f, 0.045f, 0.02f, 0.035f, 0.06f, 0.22f, 0.28f, 0.42f, 0.22f, 0.66f, 0.78f, 1.0f, 0.45f, 0.03f, 0.04f, 0.08f, 0.15f, 0.18f, 0.25f, 0.76f, 0.22f, 0.16f, 0.20f, 0.28f, 0xFFB8CEFF, 0xFF64748B, MODE_SPARKS, 0.08f, 0.06f);
+    private static final Mood MOOD_DEEP_SPACE = new Mood(SKY_DEEP_SPACE, 1.12f, 1.18f, 0.01f, -0.025f, -0.01f, 0.055f, 0.04f, 0.03f, 0.06f, 0.14f, 0.18f, 0.38f, 0.18f, 0.54f, 0.76f, 1.0f, 0.35f, 0.01f, 0.01f, 0.03f, 0.04f, 0.05f, 0.11f, 0.82f, 0f, 0f, 0f, 0f, 0xFF93C5FD, 0xFFC084FC, MODE_DUST, 0.04f, 0.05f);
+    private static final Mood MOOD_SANDSTORM = new Mood(SKY_SANDSTORM, 1.12f, 0.96f, 0.055f, 0.06f, 0.01f, -0.045f, 0.07f, 0.03f, -0.045f, 0.84f, 0.52f, 0.24f, 0.28f, 1.00f, 0.68f, 0.30f, 0.62f, 0.22f, 0.10f, 0.03f, 0.78f, 0.48f, 0.24f, 0.95f, 0.72f, 0.78f, 0.49f, 0.26f, 0xFFF59E0B, 0xFFB45309, MODE_SANDSTORM, 0.12f, 0f);
+    private static final Mood MOOD_BLIZZARD = new Mood(SKY_BLIZZARD, 0.72f, 0.97f, 0.055f, -0.025f, 0.005f, 0.055f, 0.01f, 0.025f, 0.045f, 0.76f, 0.84f, 0.94f, 0.26f, 0.84f, 0.92f, 1.00f, 0.40f, 0.20f, 0.27f, 0.36f, 0.78f, 0.85f, 0.93f, 0.95f, 0.68f, 0.82f, 0.89f, 0.96f, 0xFFFFFFFF, 0xFFBFDBFE, MODE_BLIZZARD, 0.08f, 0f);
+    private static final Mood MOOD_MORNING_DAWN = new Mood(SKY_MORNING_DAWN, 1.12f, 1.06f, 0.025f, -0.01f, 0.005f, 0.035f, 0.075f, 0.04f, -0.025f, 0.96f, 0.74f, 0.56f, 0.15f, 1.00f, 0.82f, 0.52f, 1.15f, 0.09f, 0.06f, 0.08f, 0.90f, 0.72f, 0.58f, 0.42f, 0f, 0f, 0f, 0f, 0xFFFEF08A, 0xFFFDBA74, MODE_DUST, 0.03f, 0f);
+    private static final Mood MOOD_AURORA = new Mood(SKY_AURORA, 1.14f, 1.12f, 0.02f, -0.03f, 0.02f, 0.055f, 0.01f, 0.06f, 0.055f, 0.16f, 0.48f, 0.52f, 0.15f, 0.28f, 0.96f, 0.72f, 0.75f, 0.01f, 0.05f, 0.07f, 0.08f, 0.22f, 0.28f, 0.42f, 0f, 0f, 0f, 0f, 0xFF6EE7B7, 0xFFA78BFA, MODE_SNOW, 0.06f, 0f);
+    private static final Mood MOOD_BLOOD_ECLIPSE = new Mood(SKY_BLOOD_ECLIPSE, 1.16f, 1.18f, 0.02f, 0.07f, -0.02f, -0.025f, 0.085f, 0.01f, -0.035f, 0.78f, 0.16f, 0.14f, 0.20f, 1.00f, 0.26f, 0.14f, 0.68f, 0.11f, 0.01f, 0.01f, 0.36f, 0.08f, 0.07f, 0.62f, 0.14f, 0.45f, 0.09f, 0.07f, 0xFFEF4444, 0xFFFB923C, MODE_EMBERS, 0.09f, 0.12f);
+    private static final Mood MOOD_SAKURA_DAWN = new Mood(SKY_SAKURA_DAWN, 1.10f, 1.04f, 0.03f, 0.025f, -0.01f, 0.03f, 0.065f, 0.025f, 0.045f, 0.98f, 0.74f, 0.84f, 0.15f, 1.00f, 0.84f, 0.90f, 0.95f, 0.11f, 0.05f, 0.09f, 0.92f, 0.76f, 0.82f, 0.36f, 0f, 0f, 0f, 0f, 0xFFF9A8D4, 0xFFFDE68A, MODE_PETALS, 0.03f, 0f);
+    private static final Mood MOOD_TOKYO_RAIN = new Mood(SKY_TOKYO_RAIN, 1.18f, 1.13f, 0.02f, -0.025f, -0.01f, 0.085f, 0.06f, -0.005f, 0.065f, 0.36f, 0.26f, 0.76f, 0.18f, 0.28f, 0.86f, 1.00f, 0.80f, 0.03f, 0.02f, 0.10f, 0.16f, 0.16f, 0.36f, 0.56f, 0f, 0f, 0f, 0f, 0xFF38BDF8, 0xFFE879F9, MODE_SPARKS, 0.08f, 0.20f);
+    private static final Mood MOOD_AMBER_SUNSET = new Mood(SKY_AMBER_SUNSET, 1.15f, 1.09f, 0.025f, 0.05f, -0.008f, -0.03f, 0.08f, 0.03f, -0.04f, 0.96f, 0.56f, 0.26f, 0.17f, 1.00f, 0.68f, 0.32f, 1.15f, 0.12f, 0.04f, 0.02f, 0.88f, 0.46f, 0.24f, 0.46f, 0f, 0f, 0f, 0f, 0xFFFBBF24, 0xFFFB7185, MODE_DUST, 0.04f, 0f);
+    private static final Mood MOOD_SUPERNOVA = new Mood(SKY_SUPERNOVA, 1.22f, 1.14f, 0.015f, -0.02f, 0.01f, 0.065f, 0.05f, 0.03f, 0.075f, 0.34f, 0.62f, 0.86f, 0.15f, 0.50f, 0.90f, 1.00f, 0.85f, 0.03f, 0.02f, 0.08f, 0.14f, 0.12f, 0.28f, 0.40f, 0f, 0f, 0f, 0f, 0xFF22D3EE, 0xFFE879F9, MODE_SPARKS, 0.06f, 0.16f);
+    private static final Mood MOOD_GOLDEN_AUTUMN = new Mood(SKY_GOLDEN_AUTUMN, 1.14f, 1.08f, 0.02f, 0.04f, 0.01f, -0.035f, 0.07f, 0.038f, -0.03f, 0.92f, 0.62f, 0.30f, 0.16f, 1.0f, 0.78f, 0.40f, 0.98f, 0.10f, 0.05f, 0.02f, 0.84f, 0.58f, 0.34f, 0.45f, 0f, 0f, 0f, 0f, 0xFFEA580C, 0xFFFACC15, MODE_LEAVES, 0.03f, 0f);
+    private static final Mood MOOD_WINTER_FROST = new Mood(SKY_WINTER_FROST, 0.86f, 1.06f, 0.025f, -0.02f, 0.01f, 0.045f, 0.02f, 0.03f, 0.04f, 0.74f, 0.86f, 0.96f, 0.14f, 0.88f, 0.94f, 1.0f, 0.82f, 0.12f, 0.18f, 0.28f, 0.74f, 0.84f, 0.94f, 0.55f, 0f, 0f, 0f, 0f, 0xFFF8FAFC, 0xFFBAE6FD, MODE_SNOW, 0.03f, 0f);
+    private static final Mood MOOD_SYNTHWAVE = new Mood(SKY_SYNTHWAVE, 1.24f, 1.16f, 0.018f, 0.03f, -0.02f, 0.08f, 0.08f, -0.01f, 0.06f, 0.82f, 0.24f, 0.62f, 0.18f, 1.0f, 0.32f, 0.72f, 0.90f, 0.08f, 0.02f, 0.10f, 0.46f, 0.14f, 0.44f, 0.52f, 0f, 0f, 0f, 0f, 0xFFF472B6, 0xFF22D3EE, MODE_SPARKS, 0.06f, 0.22f);
+    private static final Mood MOOD_TOXIC_HAZE = new Mood(SKY_TOXIC_HAZE, 1.10f, 1.12f, 0.035f, -0.03f, 0.05f, -0.03f, 0.02f, 0.06f, -0.025f, 0.30f, 0.68f, 0.26f, 0.22f, 0.55f, 1.0f, 0.32f, 0.72f, 0.04f, 0.10f, 0.03f, 0.24f, 0.48f, 0.22f, 0.68f, 0.28f, 0.28f, 0.54f, 0.20f, 0xFF84CC16, 0xFF22C55E, MODE_EMBERS, 0.08f, 0.10f);
+    private static final Mood MOOD_EMERALD_MIST = new Mood(SKY_EMERALD_MIST, 1.08f, 1.06f, 0.02f, -0.025f, 0.03f, 0.03f, 0.02f, 0.055f, 0.035f, 0.32f, 0.68f, 0.60f, 0.14f, 0.62f, 0.96f, 0.84f, 0.86f, 0.03f, 0.09f, 0.08f, 0.36f, 0.62f, 0.56f, 0.48f, 0f, 0f, 0f, 0f, 0xFF34D399, 0xFF5EEAD4, MODE_FIREFLIES, 0.03f, 0f);
+    private static final Mood MOOD_CLEAR_NIGHT = new Mood(SKY_NONE, 1.02f, 1.08f, 0.015f, -0.02f, 0.005f, 0.04f, 0.02f, 0.025f, 0.04f, 0.18f, 0.26f, 0.44f, 0.10f, 0.68f, 0.80f, 1.0f, 0.35f, 0.01f, 0.02f, 0.05f, 0.06f, 0.09f, 0.18f, 0.36f, 0f, 0f, 0f, 0f, 0xFFBFDBFE, 0xFFE0E7FF, MODE_FIREFLIES, 0.02f, 0f);
+    private static final Mood MOOD_VHS = new Mood(SKY_NONE, 0.90f, 1.02f, 0.085f, -0.015f, 0.02f, 0.035f, 0.055f, 0.02f, -0.02f, 0.80f, 0.74f, 0.62f, 0.12f, 0.98f, 0.88f, 0.72f, 0.50f, 0.07f, 0.05f, 0.06f, 0.56f, 0.52f, 0.48f, 0.25f, 0f, 0f, 0f, 0f, 0xFFFDE68A, 0xFF93C5FD, MODE_DUST, 0.36f, 0.48f);
+    private static final Mood MOOD_BW = new Mood(SKY_NONE, 0.0f, 1.24f, 0.035f, 0f, 0f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 0.5f, 0f, 0.92f, 0.92f, 0.92f, 0.65f, 0.01f, 0.01f, 0.01f, 0.52f, 0.52f, 0.52f, 0.28f, 0f, 0f, 0f, 0f, 0xFFF8FAFC, 0xFF94A3B8, MODE_DUST, 0.28f, 0f);
 
-    private static final Mood MOOD_BLACK_HOLE = new Mood(
-            SKY_BLACK_HOLE, 1.06f, 1.15f, 0.01f,
-            -0.02f, -0.015f, 0.03f, 0.075f, 0.032f, -0.02f,
-            0.22f, 0.16f, 0.28f, 0.12f,
-            1.00f, 0.68f, 0.30f, 0.36f,
-            0.015f, 0.01f, 0.025f,
-            0.045f, 0.038f, 0.068f, 0.92f,
-            0f, 0f, 0f, 0f,
-            0xFFFDBA74, 0xFFFEF3C7, MODE_EMBERS, 0.05f, 0.08f);
+    // ------------------------------------------------------------------ blended live mood state
+    private boolean moodInit;
+    private Mood targetMood = MOOD_FOREST;
+    private long lastMoodNs;
+    private long lastShotPollNs;
+    private String shotOverride;
+    private int activeSeason = SEASON_SUMMER;
 
-    private static final Mood MOOD_SANDSTORM = new Mood(
-            SKY_SANDSTORM, 1.12f, 0.96f, 0.055f,
-            0.06f, 0.01f, -0.045f, 0.07f, 0.03f, -0.045f,
-            0.84f, 0.52f, 0.24f, 0.28f,
-            1.00f, 0.68f, 0.30f, 0.62f,
-            0.22f, 0.10f, 0.03f,
-            0.78f, 0.48f, 0.24f, 0.95f,
-            0.72f, 0.78f, 0.49f, 0.26f,
-            0xFFF59E0B, 0xFFB45309, MODE_SANDSTORM, 0.12f, 0f);
-
-    private static final Mood MOOD_BLIZZARD = new Mood(
-            SKY_BLIZZARD, 0.72f, 0.97f, 0.055f,
-            -0.025f, 0.005f, 0.055f, 0.01f, 0.025f, 0.045f,
-            0.76f, 0.84f, 0.94f, 0.26f,
-            0.84f, 0.92f, 1.00f, 0.40f,
-            0.20f, 0.27f, 0.36f,
-            0.78f, 0.85f, 0.93f, 0.95f,
-            0.68f, 0.82f, 0.89f, 0.96f,
-            0xFFFFFFFF, 0xFFBFDBFE, MODE_BLIZZARD, 0.08f, 0f);
-
-    private static final Mood MOOD_MORNING_DAWN = new Mood(
-            SKY_MORNING_DAWN, 1.12f, 1.06f, 0.025f,
-            -0.01f, 0.005f, 0.035f, 0.075f, 0.04f, -0.025f,
-            0.96f, 0.74f, 0.56f, 0.15f,
-            1.00f, 0.82f, 0.52f, 1.15f,
-            0.09f, 0.06f, 0.08f,
-            0.90f, 0.72f, 0.58f, 0.42f,
-            0f, 0f, 0f, 0f,
-            0xFFFEF08A, 0xFFFDBA74, MODE_DUST, 0.03f, 0f);
-
-    private static final Mood MOOD_AURORA = new Mood(
-            SKY_AURORA, 1.14f, 1.12f, 0.02f,
-            -0.03f, 0.02f, 0.055f, 0.01f, 0.06f, 0.055f,
-            0.16f, 0.48f, 0.52f, 0.15f,
-            0.28f, 0.96f, 0.72f, 0.75f,
-            0.01f, 0.05f, 0.07f,
-            0.08f, 0.22f, 0.28f, 0.42f,
-            0f, 0f, 0f, 0f,
-            0xFF6EE7B7, 0xFFA78BFA, MODE_SNOW, 0.06f, 0f);
-
-    private static final Mood MOOD_BLOOD_ECLIPSE = new Mood(
-            SKY_BLOOD_ECLIPSE, 1.16f, 1.18f, 0.02f,
-            0.07f, -0.02f, -0.025f, 0.085f, 0.01f, -0.035f,
-            0.78f, 0.16f, 0.14f, 0.20f,
-            1.00f, 0.26f, 0.14f, 0.68f,
-            0.11f, 0.01f, 0.01f,
-            0.36f, 0.08f, 0.07f, 0.62f,
-            0.14f, 0.45f, 0.09f, 0.07f,
-            0xFFEF4444, 0xFFFB923C, MODE_EMBERS, 0.09f, 0.12f);
-
-    private static final Mood MOOD_SAKURA_DAWN = new Mood(
-            SKY_SAKURA_DAWN, 1.10f, 1.04f, 0.03f,
-            0.025f, -0.01f, 0.03f, 0.065f, 0.025f, 0.045f,
-            0.98f, 0.74f, 0.84f, 0.15f,
-            1.00f, 0.84f, 0.90f, 0.95f,
-            0.11f, 0.05f, 0.09f,
-            0.92f, 0.76f, 0.82f, 0.36f,
-            0f, 0f, 0f, 0f,
-            0xFFF9A8D4, 0xFFFDE68A, MODE_PETALS, 0.03f, 0f);
-
-    private static final Mood MOOD_TOKYO_RAIN = new Mood(
-            SKY_TOKYO_RAIN, 1.18f, 1.13f, 0.02f,
-            -0.025f, -0.01f, 0.085f, 0.06f, -0.005f, 0.065f,
-            0.36f, 0.26f, 0.76f, 0.18f,
-            0.28f, 0.86f, 1.00f, 0.80f,
-            0.03f, 0.02f, 0.10f,
-            0.16f, 0.16f, 0.36f, 0.56f,
-            0f, 0f, 0f, 0f,
-            0xFF38BDF8, 0xFFE879F9, MODE_SPARKS, 0.08f, 0.20f);
-
-    private static final Mood MOOD_AMBER_SUNSET = new Mood(
-            SKY_AMBER_SUNSET, 1.15f, 1.09f, 0.025f,
-            0.05f, -0.008f, -0.03f, 0.08f, 0.03f, -0.04f,
-            0.96f, 0.56f, 0.26f, 0.17f,
-            1.00f, 0.68f, 0.32f, 1.15f,
-            0.12f, 0.04f, 0.02f,
-            0.88f, 0.46f, 0.24f, 0.46f,
-            0f, 0f, 0f, 0f,
-            0xFFFBBF24, 0xFFFB7185, MODE_DUST, 0.04f, 0f);
-
-    private static final Mood MOOD_SUPERNOVA = new Mood(
-            SKY_SUPERNOVA, 1.22f, 1.14f, 0.015f,
-            -0.02f, 0.01f, 0.065f, 0.05f, 0.03f, 0.075f,
-            0.34f, 0.62f, 0.86f, 0.15f,
-            0.50f, 0.90f, 1.00f, 0.85f,
-            0.03f, 0.02f, 0.08f,
-            0.14f, 0.12f, 0.28f, 0.40f,
-            0f, 0f, 0f, 0f,
-            0xFF22D3EE, 0xFFE879F9, MODE_SPARKS, 0.06f, 0.16f);
-
-    private static final Mood MOOD_VHS = new Mood(
-            SKY_NONE, 0.90f, 1.02f, 0.085f,
-            -0.015f, 0.02f, 0.035f, 0.055f, 0.02f, -0.02f,
-            0.80f, 0.74f, 0.62f, 0.12f,
-            0.98f, 0.88f, 0.72f, 0.50f,
-            0.07f, 0.05f, 0.06f,
-            0.56f, 0.52f, 0.48f, 0.25f,
-            0f, 0f, 0f, 0f,
-            0xFFFDE68A, 0xFF93C5FD, MODE_DUST, 0.36f, 0.48f);
-
-    private static final Mood MOOD_BW = new Mood(
-            SKY_NONE, 0.0f, 1.24f, 0.035f,
-            0f, 0f, 0f, 0f, 0f, 0f,
-            0.5f, 0.5f, 0.5f, 0f,
-            0.92f, 0.92f, 0.92f, 0.65f,
-            0.01f, 0.01f, 0.01f,
-            0.52f, 0.52f, 0.52f, 0.28f,
-            0f, 0f, 0f, 0f,
-            0xFFF8FAFC, 0xFF94A3B8, MODE_DUST, 0.28f, 0f);
-
-    // Smoothly interpolated live mood state (zero allocations per frame)
     private float curSat = 1f, curContrast = 1f, curFade;
-    private float curShR, curShG, curShB;
-    private float curHiR, curHiG, curHiB;
+    private float curShR, curShG, curShB, curHiR, curHiG, curHiB;
     private float curTintR, curTintG, curTintB, curTintAmt;
-    private float curShaftR, curShaftG, curShaftB, curShaftMul;
+    private float curShaftR = 1f, curShaftG = 0.9f, curShaftB = 0.7f, curShaftMul = 0.5f;
     private float curVigR, curVigG, curVigB;
-    private float curFogR, curFogG, curFogB, curFogPush;
+    private float curFogR = 0.5f, curFogG = 0.6f, curFogB = 0.7f, curFogPush = 0.35f;
     private float curHaze, curHazeR, curHazeG, curHazeB;
     private float curGrainHint, curChromaHint;
-    private Mood targetMood = MOOD_FOREST;
-    private boolean moodInit;
-    private long lastBiomeCheckNs;
-    private long lastFrameNs;
-    private long lastShotPollNs;
-    private String lastShotToken = "";
+    private int curPColA = 0xFFD9F99D, curPColB = 0xFF5EEAD4;
+    private int curPMode = MODE_FIREFLIES;
     private float pulse;
-    private int activeParticleMode = MODE_FIREFLIES;
-    private int lastBuiltMode = -1;
-    private net.minecraft.client.world.ClientWorld lastWorld;
-    private CloudRenderMode savedClouds;
 
-    // Zero-GC particle pool (fixed primitive arrays)
+    // Vanilla cloud sync
+    private boolean savedClouds;
+    private CloudRenderMode prevCloudMode = CloudRenderMode.FANCY;
+
+    // Wind & Lightning state
+    private float windAngle = 0.6f;
+    private float windDirX = 0.82f;
+    private float windDirZ = 0.56f;
+    private float windStrengthNow = 0.4f;
+    private float flashStrength;
+    private float nextBoltTimer = 3.5f;
+    private final List<Bolt> bolts = new ArrayList<>();
+
+    private static final class Bolt {
+        final List<double[]> channels = new ArrayList<>();
+        final List<Integer> counts = new ArrayList<>();
+        final double x, y, z;
+        final float seed, life;
+        float age;
+
+        Bolt(double x, double y, double z, float seed, float life) {
+            this.x = x; this.y = y; this.z = z; this.seed = seed; this.life = life;
+        }
+    }
+
+    // Atmospheric world particles pool (zero GC)
     private final double[] px = new double[MAX_PARTICLES];
     private final double[] py = new double[MAX_PARTICLES];
     private final double[] pz = new double[MAX_PARTICLES];
-    private final float[] vx = new float[MAX_PARTICLES];
-    private final float[] vy = new float[MAX_PARTICLES];
-    private final float[] vz = new float[MAX_PARTICLES];
+    private final float[] pvx = new float[MAX_PARTICLES];
+    private final float[] pvy = new float[MAX_PARTICLES];
+    private final float[] pvz = new float[MAX_PARTICLES];
     private final float[] pSize = new float[MAX_PARTICLES];
+    private final float[] pAge = new float[MAX_PARTICLES];
+    private final float[] pLife = new float[MAX_PARTICLES];
     private final float[] pRot = new float[MAX_PARTICLES];
     private final float[] pSpin = new float[MAX_PARTICLES];
     private final float[] pPhase = new float[MAX_PARTICLES];
-    private final float[] pSpeed = new float[MAX_PARTICLES];
-    private final float[] pLife = new float[MAX_PARTICLES];
-    private final float[] pMaxLife = new float[MAX_PARTICLES];
-    private final byte[] pShape = new byte[MAX_PARTICLES];
+    private final int[] pShape = new int[MAX_PARTICLES];
     private final int[] pColor = new int[MAX_PARTICLES];
-    private final Random rng = new Random();
     private boolean poolInit;
+    private int lastPoolMode = -1;
+    private long lastFrameNs;
+    private ClientWorld lastWorld;
+
+    // Fallen autumn leaves on top of ground blocks
+    private final double[] fx = new double[MAX_FALLEN_LEAVES];
+    private final double[] fy = new double[MAX_FALLEN_LEAVES];
+    private final double[] fz = new double[MAX_FALLEN_LEAVES];
+    private final float[] fRot = new float[MAX_FALLEN_LEAVES];
+    private final float[] fSize = new float[MAX_FALLEN_LEAVES];
+    private final int[] fShape = new int[MAX_FALLEN_LEAVES];
+    private final int[] fColor = new int[MAX_FALLEN_LEAVES];
+    private int fallenHead;
+    private int fallenCount;
+
+    // Event particles pool (migrated from Particles)
+    private final double[] epos = new double[MAX_EVENTS * 3];
+    private final double[] evel = new double[MAX_EVENTS * 3];
+    private final double[] efloor = new double[MAX_EVENTS];
+    private final float[] erot = new float[MAX_EVENTS * 2];
+    private final float[] eage = new float[MAX_EVENTS * 3];
+    private final int[] ekind = new int[MAX_EVENTS];
+    private final int[] ecolor = new int[MAX_EVENTS];
+    private final boolean[] eheavy = new boolean[MAX_EVENTS];
+    private final long[] ecell = new long[MAX_EVENTS];
+    private final float[] ebox = new float[MAX_EVENTS * 6];
+    private int ecount;
+    private int[] activeShapes = new int[0];
+    private int activeShapeCount;
+    private int activeShapeMask = -1;
+    private double stepX, stepZ;
+    private boolean wasOnGround = true;
+    private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+    private final Random random = new Random();
 
     public Ambience() {
-        super("Ambience", "Photorealistic sky dome, storms, color grading, fog mood and 3D world particles", false);
+        super("Ambience", "Unified sky, night sky, volumetric fog, seasons, 3D snow prints, rain, lightning & FX");
         instance = this;
         FxEvents.register(this);
         TotemPops.listen(this::onTotem);
+        WorldFx.register(WeatherFx.INSTANCE);
     }
 
     public static Ambience active() {
         Ambience self = instance;
-        return self != null && self.isEnabled() && mc.world != null ? self : null;
+        return self != null && self.isEnabled() ? self : null;
+    }
+
+    public static boolean hidesVanillaTotem() {
+        Ambience self = instance;
+        return self != null && self.isEnabled() && self.fromTotem.isEnabled();
     }
 
     @Override
     public String getSuffix() {
-        return isEnabled() ? preset.get() : "";
+        return preset.get();
     }
 
     @Override
     public boolean wantsEvents() {
-        return isEnabled() && impactPulse.isEnabled();
+        return isEnabled();
     }
 
     @Override
     protected void onEnable() {
         moodInit = false;
         poolInit = false;
+        lastMoodNs = 0L;
         lastFrameNs = 0L;
-        lastBiomeCheckNs = 0L;
+        fallenCount = 0;
+        ecount = 0;
+        bolts.clear();
+        SnowSurfacePass.clear();
+        syncVanillaClouds();
     }
 
     @Override
     protected void onDisable() {
         poolInit = false;
+        fallenCount = 0;
+        ecount = 0;
+        bolts.clear();
         pulse = 0f;
-        lastBuiltMode = -1;
+        flashStrength = 0f;
+        SnowSurfacePass.clear();
         restoreVanillaClouds();
     }
 
@@ -360,13 +523,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (mc.options == null) {
             return;
         }
-        boolean wantHidden = skyDome.isEnabled() && skyMode() != SKY_NONE && skyStrength() > 0.25f;
-        if (wantHidden) {
-            CloudRenderMode current = mc.options.getCloudRenderMode().getValue();
-            if (current != CloudRenderMode.OFF) {
-                if (savedClouds == null) {
-                    savedClouds = current;
-                }
+        boolean replacing = isEnabled() && skyDome.isEnabled() && targetMood != null && targetMood.skyMode != SKY_NONE;
+        if (replacing) {
+            if (!savedClouds) {
+                prevCloudMode = mc.options.getCloudRenderMode().getValue();
+                savedClouds = true;
+            }
+            if (mc.options.getCloudRenderMode().getValue() != CloudRenderMode.OFF) {
                 mc.options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
             }
         } else {
@@ -375,153 +538,210 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     private void restoreVanillaClouds() {
-        if (savedClouds != null && mc.options != null) {
-            mc.options.getCloudRenderMode().setValue(savedClouds);
+        if (savedClouds && mc.options != null) {
+            mc.options.getCloudRenderMode().setValue(prevCloudMode);
+            savedClouds = false;
         }
-        savedClouds = null;
     }
 
-    // ------------------------------------------------------------------ combat pulse hooks
+    // ------------------------------------------------------------------ Combat & totem events
 
     @Override
     public void onDamage(LivingEntity entity, float amount, boolean ours) {
-        if (!impactPulse.isEnabled() || amount < 2f) {
+        if (!isEnabled() || entity == null || mc.player == null) {
             return;
         }
-        if (entity == mc.player) {
-            pulse = Math.min(1f, Math.max(pulse, 0.35f + Math.min(0.45f, amount / 14f)));
-        } else if (ours && amount >= 6f) {
-            pulse = Math.min(1f, Math.max(pulse, 0.42f));
+        if (impactPulse.isEnabled() && (ours || entity == mc.player)) {
+            pulse = Math.min(1f, pulse + (ours ? 0.35f : 0.48f));
+        }
+        if (eventParticles.isEnabled() && eventTriggers.isEnabled("Hits") && entity != mc.player
+                && (!hitSource.is("My hits") || ours)) {
+            burstEvent(entity);
         }
     }
 
     @Override
     public void onDeath(LivingEntity entity, boolean ours) {
         if (impactPulse.isEnabled() && ours) {
-            pulse = 1f;
+            pulse = Math.min(1f, pulse + 0.7f);
         }
     }
 
     private void onTotem(Entity entity) {
-        if (isEnabled() && impactPulse.isEnabled()) {
-            pulse = Math.max(pulse, entity == mc.player ? 1f : 0.72f);
+        if (!isEnabled() || entity == null || mc.world == null) {
+            return;
+        }
+        if (impactPulse.isEnabled() && (entity == mc.player || mc.player != null && entity.squaredDistanceTo(mc.player) < 196.0)) {
+            pulse = Math.min(1f, pulse + 0.85f);
+        }
+        if (fromTotem.isEnabled() && entity != mc.player && WorldFx.worldVisible() && !mc.getWindow().isMinimized()) {
+            double cx = entity.getX();
+            double cy = entity.getY() + entity.getHeight() * 0.55;
+            double cz = entity.getZ();
+            for (int i = 0; i < 64; i++) {
+                int p = eslot();
+                double u = random.nextDouble() * 2 - 1;
+                double a = random.nextDouble() * Math.PI * 2;
+                double ring = Math.sqrt(1 - u * u);
+                double dx = Math.cos(a) * ring;
+                double dz = Math.sin(a) * ring;
+                double v = 0.14 + random.nextDouble() * 0.26;
+                eset(p, cx + dx * 0.25, cy + u * entity.getHeight() * 0.3, cz + dz * 0.25,
+                        dx * v, u * v, dz * v, entity.getY() + 0.05);
+                eage[p * 3 + 1] = 1.0f + random.nextFloat() * 1.2f;
+                eage[p * 3 + 2] = 0.4f + random.nextFloat() * 0.5f;
+                ekind[p] = random.nextBoolean() ? WorldFx.CROSS : WorldFx.SPIKE;
+                erot[p * 2] = random.nextFloat() * 6.28f;
+                erot[p * 2 + 1] = (random.nextFloat() - 0.5f) * 2.4f;
+                float k = random.nextFloat();
+                int r, g, b;
+                if (random.nextInt(4) == 0) {
+                    r = (int) ((0.6f + k * 0.2f) * 255f);
+                    g = (int) ((0.6f + k * 0.3f) * 255f);
+                    b = (int) (k * 0.2f * 255f);
+                } else {
+                    r = (int) ((0.1f + k * 0.2f) * 255f);
+                    g = (int) ((0.4f + k * 0.3f) * 255f);
+                    b = (int) (k * 0.2f * 255f);
+                }
+                ecolor[p] = 0xFF000000 | (r << 16) | (g << 8) | b;
+                eheavy[p] = true;
+            }
         }
     }
 
-    // ------------------------------------------------------------------ optional shot-switch hook (inert unless file exists)
+    @Override
+    public void onTick() {
+        ClientPlayerEntity player = mc.player;
+        if (player == null || mc.world == null) {
+            ecount = 0;
+            bolts.clear();
+            SnowSurfacePass.clear();
+            lastWorld = null;
+            return;
+        }
+        if (mc.world != lastWorld) {
+            ecount = 0;
+            fallenCount = 0;
+            bolts.clear();
+            SnowSurfacePass.clear();
+            poolInit = false;
+            moodInit = false;
+            lastWorld = mc.world;
+        }
+        SnowSurfacePass.tick(mc, this);
+
+        if (eventParticles.isEnabled() && WorldFx.worldVisible() && !mc.getWindow().isMinimized()) {
+            boolean onGround = player.isOnGround();
+            if (eventTriggers.isEnabled("Walking") && onGround && !player.isSneaking()) {
+                double dx = player.getX() - stepX;
+                double dz = player.getZ() - stepZ;
+                if (dx * dx + dz * dz > 0.85 * 0.85) {
+                    stepX = player.getX();
+                    stepZ = player.getZ();
+                    spawnSteps(player);
+                }
+            } else if (!onGround) {
+                stepX = player.getX();
+                stepZ = player.getZ();
+            }
+            if (eventTriggers.isEnabled("Jumps") && wasOnGround && !onGround && player.getVelocity().y > 0.2) {
+                spawnJumpRing(player);
+            }
+            wasOnGround = onGround;
+        }
+    }
+
+    // ------------------------------------------------------------------ Mood, Season & CI preset override
 
     private void pollShotPreset(long now) {
-        if (now - lastShotPollNs < 750_000_000L) {
+        if (now - lastShotPollNs < 250_000_000L) {
             return;
         }
         lastShotPollNs = now;
         try {
-            Path p = mc.runDirectory.toPath().resolve("config/zombie/ambience_shot.txt");
-            if (!Files.isRegularFile(p)) {
-                return;
+            Path p = Path.of("ambience_preset.txt");
+            if (Files.isRegularFile(p)) {
+                String s = Files.readString(p, StandardCharsets.UTF_8).trim();
+                shotOverride = s.isEmpty() ? null : s;
+            } else {
+                shotOverride = null;
             }
-            String token = Files.readString(p, StandardCharsets.UTF_8).trim();
-            if (token.isEmpty() || token.equals(lastShotToken)) {
-                return;
-            }
-            lastShotToken = token;
-            String[] parts = token.split("\\|");
-            preset.set(parts[0].trim());
-            if (parts.length > 1) {
-                String yawToken = parts[1].trim();
-                if ("cam".equalsIgnoreCase(yawToken) && mc.player != null) {
-                    double yaw = ((mc.player.getYaw() + 180.0) % 360.0 + 360.0) % 360.0;
-                    skyYaw.set(yaw);
-                } else {
-                    try {
-                        skyYaw.set(Double.parseDouble(yawToken));
-                    } catch (NumberFormatException ignored) {
-                    }
-                }
-            }
-            targetMood = resolveMood();
-            moodInit = false;
-            poolInit = false;
-            lastBuiltMode = -1;
         } catch (Throwable ignored) {
+            shotOverride = null;
         }
     }
-
-    // ------------------------------------------------------------------ mood resolution & smoothing
 
     private void updateMood(long now) {
-        if (mc.world == null || mc.player == null) {
-            return;
-        }
         pollShotPreset(now);
-        if (now - lastBiomeCheckNs > 1_200_000_000L || !moodInit) {
-            lastBiomeCheckNs = now;
-            targetMood = resolveMood();
+        float dt = lastMoodNs == 0L ? 0.016f : Math.min(0.15f, Math.max(0.001f, (now - lastMoodNs) / 1.0e9f));
+        lastMoodNs = now;
+
+        // Dynamic wind gusts & rotating direction
+        float baseWind = wind.getFloat() / 100f;
+        if (dynamicWind.isEnabled()) {
+            float t = WorldFx.time();
+            windAngle += (float) Math.sin(t * 0.09) * 0.06f * dt;
+            float gust = 0.72f + 0.28f * (float) (Math.sin(t * 0.37) * 0.6 + Math.sin(t * 0.91) * 0.4);
+            float stormBoost = (targetMood == MOOD_THUNDERSTORM || targetMood == MOOD_BLIZZARD || targetMood == MOOD_SANDSTORM) ? 1.45f : 1f;
+            windStrengthNow = Math.max(0f, Math.min(1.5f, baseWind * gust * stormBoost));
+        } else {
+            windStrengthNow = baseWind;
         }
-        float dt = lastFrameNs == 0L ? 0.016f : Math.min(0.1f, Math.max(0.001f, (now - lastFrameNs) / 1.0e9f));
-        lastFrameNs = now;
-        float k = moodInit ? (1f - (float) Math.exp(-dt * 2.6f)) : 1f;
-        moodInit = true;
+        windDirX = (float) Math.cos(windAngle);
+        windDirZ = (float) Math.sin(windAngle);
 
-        Mood m = targetMood;
-        curSat += (m.sat - curSat) * k;
-        curContrast += (m.contrast - curContrast) * k;
-        curFade += (m.fade - curFade) * k;
-        curShR += (m.shR - curShR) * k;
-        curShG += (m.shG - curShG) * k;
-        curShB += (m.shB - curShB) * k;
-        curHiR += (m.hiR - curHiR) * k;
-        curHiG += (m.hiG - curHiG) * k;
-        curHiB += (m.hiB - curHiB) * k;
-        curTintR += (m.tintR - curTintR) * k;
-        curTintG += (m.tintG - curTintG) * k;
-        curTintB += (m.tintB - curTintB) * k;
-        curTintAmt += (m.tintAmt - curTintAmt) * k;
-        curShaftR += (m.shaftR - curShaftR) * k;
-        curShaftG += (m.shaftG - curShaftG) * k;
-        curShaftB += (m.shaftB - curShaftB) * k;
-        curShaftMul += (m.shaftMul - curShaftMul) * k;
-        curVigR += (m.vigR - curVigR) * k;
-        curVigG += (m.vigG - curVigG) * k;
-        curVigB += (m.vigB - curVigB) * k;
-        curFogR += (m.fogR - curFogR) * k;
-        curFogG += (m.fogG - curFogG) * k;
-        curFogB += (m.fogB - curFogB) * k;
-        curFogPush += (m.fogPush - curFogPush) * k;
-        curHaze += (m.hazeAmt - curHaze) * k;
-        curHazeR += (m.hazeR - curHazeR) * k;
-        curHazeG += (m.hazeG - curHazeG) * k;
-        curHazeB += (m.hazeB - curHazeB) * k;
-        curGrainHint += (m.grainHint - curGrainHint) * k;
-        curChromaHint += (m.chromaHint - curChromaHint) * k;
-
-        if (pulse > 0f) {
-            pulse = Math.max(0f, pulse - dt * 3.4f);
-        }
-
+        String choice = shotOverride != null ? shotOverride : preset.get();
+        Mood next = pickMood(choice);
+        targetMood = next;
+        activeSeason = resolveSeason(choice);
         syncVanillaClouds();
 
-        int wantedMode = switch (particleMode.get()) {
-            case "Fireflies" -> MODE_FIREFLIES;
-            case "Petals" -> MODE_PETALS;
-            case "Snow" -> MODE_SNOW;
-            case "Blizzard snow" -> MODE_BLIZZARD;
-            case "Sandstorm dust" -> MODE_SANDSTORM;
-            case "Embers & Ash" -> MODE_EMBERS;
-            case "Leaves" -> MODE_LEAVES;
-            case "Dust & Orbs" -> MODE_DUST;
-            case "Sparks" -> MODE_SPARKS;
-            default -> m.particleMode;
-        };
-        if (mc.gameRenderer != null && mc.gameRenderer.getCamera().getSubmersionType() == CameraSubmersionType.WATER) {
-            wantedMode = MODE_UNDERWATER;
-        }
-        activeParticleMode = wantedMode;
+        float k = moodInit ? Math.min(1f, dt * 3.5f) : 1f;
+        moodInit = true;
+        curSat += (next.sat - curSat) * k;
+        curContrast += (next.contrast - curContrast) * k;
+        curFade += (next.fade - curFade) * k;
+        curShR += (next.shR - curShR) * k;
+        curShG += (next.shG - curShG) * k;
+        curShB += (next.shB - curShB) * k;
+        curHiR += (next.hiR - curHiR) * k;
+        curHiG += (next.hiG - curHiG) * k;
+        curHiB += (next.hiB - curHiB) * k;
+        curTintR += (next.tintR - curTintR) * k;
+        curTintG += (next.tintG - curTintG) * k;
+        curTintB += (next.tintB - curTintB) * k;
+        curTintAmt += (next.tintAmt - curTintAmt) * k;
+        curShaftR += (next.shaftR - curShaftR) * k;
+        curShaftG += (next.shaftG - curShaftG) * k;
+        curShaftB += (next.shaftB - curShaftB) * k;
+        curShaftMul += (next.shaftMul - curShaftMul) * k;
+        curVigR += (next.vigR - curVigR) * k;
+        curVigG += (next.vigG - curVigG) * k;
+        curVigB += (next.vigB - curVigB) * k;
+        curFogR += (next.fogR - curFogR) * k;
+        curFogG += (next.fogG - curFogG) * k;
+        curFogB += (next.fogB - curFogB) * k;
+        curFogPush += (next.fogPush - curFogPush) * k;
+        curHaze += (next.hazeAmt - curHaze) * k;
+        curHazeR += (next.hazeR - curHazeR) * k;
+        curHazeG += (next.hazeG - curHazeG) * k;
+        curHazeB += (next.hazeB - curHazeB) * k;
+        curGrainHint += (next.grainHint - curGrainHint) * k;
+        curChromaHint += (next.chromaHint - curChromaHint) * k;
+        curPColA = next.pColA;
+        curPColB = next.pColB;
+        curPMode = next.pMode;
+
+        pulse = Math.max(0f, pulse - dt * 2.1f);
+        flashStrength = Math.max(0f, flashStrength - dt * 2.8f);
     }
 
-    private Mood resolveMood() {
-        return switch (preset.get()) {
+    private Mood pickMood(String choice) {
+        return switch (choice) {
             case "Black Hole" -> MOOD_BLACK_HOLE;
+            case "Thunderstorm" -> MOOD_THUNDERSTORM;
+            case "Deep Space" -> MOOD_DEEP_SPACE;
             case "Sandstorm" -> MOOD_SANDSTORM;
             case "Blizzard" -> MOOD_BLIZZARD;
             case "Morning Dawn" -> MOOD_MORNING_DAWN;
@@ -531,18 +751,23 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Tokyo Rain" -> MOOD_TOKYO_RAIN;
             case "Amber Sunset" -> MOOD_AMBER_SUNSET;
             case "Supernova" -> MOOD_SUPERNOVA;
+            case "Golden Autumn" -> MOOD_GOLDEN_AUTUMN;
+            case "Winter Frost" -> MOOD_WINTER_FROST;
+            case "Synthwave Sunset" -> MOOD_SYNTHWAVE;
+            case "Toxic Haze" -> MOOD_TOXIC_HAZE;
+            case "Emerald Mist" -> MOOD_EMERALD_MIST;
+            case "Clear Night" -> MOOD_CLEAR_NIGHT;
             case "VHS 2004" -> MOOD_VHS;
             case "B&W Cinema" -> MOOD_BW;
-            default -> detectBiomeMood();
+            default -> autoMood();
         };
     }
 
-    private Mood detectBiomeMood() {
-        World world = mc.world;
-        if (world == null || mc.player == null) {
+    private Mood autoMood() {
+        if (mc.world == null || mc.player == null) {
             return MOOD_FOREST;
         }
-        RegistryKey<World> dim = world.getRegistryKey();
+        RegistryKey<World> dim = mc.world.getRegistryKey();
         if (dim == World.NETHER) {
             return MOOD_BLOOD_ECLIPSE;
         }
@@ -550,32 +775,25 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return MOOD_BLACK_HOLE;
         }
         BlockPos pos = mc.player.getBlockPos();
-        String biome = "";
-        try {
-            Optional<RegistryKey<Biome>> key = world.getBiome(pos).getKey();
-            if (key.isPresent()) {
-                biome = key.get().getValue().getPath().toLowerCase(Locale.ROOT);
-            }
-        } catch (Throwable ignored) {
+        Biome biome = mc.world.getBiome(pos).value();
+        float temp = biome.getTemperature();
+        String bName = mc.world.getBiome(pos).getIdAsString().toLowerCase(Locale.ROOT);
+        long tod = Math.floorMod(mc.world.getTimeOfDay(), 24000L);
+        boolean night = tod >= 13200L && tod <= 22500L;
+        if (mc.world.isThundering()) {
+            return MOOD_THUNDERSTORM;
         }
-        boolean raining = world.getRainGradient(1f) > 0.35f;
-        long tod = Math.floorMod(world.getTimeOfDay(), 24000L);
-        boolean night = tod > 12900L && tod < 22800L;
-
-        if (biome.contains("cherry")) {
+        if (mc.world.isRaining()) {
+            return temp <= 0.15f ? MOOD_BLIZZARD : MOOD_TOKYO_RAIN;
+        }
+        if (bName.contains("cherry")) {
             return MOOD_SAKURA_DAWN;
         }
-        boolean snowy = biome.contains("snow") || biome.contains("ice") || biome.contains("frozen")
-                || biome.contains("peaks") && !biome.contains("stony") || biome.contains("grove");
-        if (snowy) {
-            if (raining) return MOOD_BLIZZARD;
-            return night ? MOOD_AURORA : MOOD_BLIZZARD;
+        if (bName.contains("desert") || bName.contains("badlands")) {
+            return MOOD_SANDSTORM;
         }
-        if (biome.contains("desert") || biome.contains("badlands") || biome.contains("savanna")) {
-            return raining ? MOOD_SANDSTORM : MOOD_AMBER_SUNSET;
-        }
-        if (raining) {
-            return MOOD_TOKYO_RAIN;
+        if (temp <= 0.15f || bName.contains("snow") || bName.contains("ice")) {
+            return night ? MOOD_AURORA : MOOD_WINTER_FROST;
         }
         if (tod >= 22500L || tod <= 2600L) {
             return MOOD_MORNING_DAWN;
@@ -584,12 +802,43 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return MOOD_AMBER_SUNSET;
         }
         if (night) {
-            return MOOD_AURORA;
+            return MOOD_CLEAR_NIGHT;
         }
         return MOOD_FOREST;
     }
 
-    // ------------------------------------------------------------------ Sky dome API
+    private int resolveSeason(String choice) {
+        String s = season.get();
+        if (s.equals("Off")) return SEASON_OFF;
+        if (s.equals("Spring")) return SEASON_SPRING;
+        if (s.equals("Summer")) return SEASON_SUMMER;
+        if (s.equals("Autumn")) return SEASON_AUTUMN;
+        if (s.equals("Winter")) return SEASON_WINTER;
+        // Auto season from active preset + world day cycle
+        if (choice.equals("Blizzard") || choice.equals("Winter Frost") || choice.equals("Aurora Borealis")) {
+            return SEASON_WINTER;
+        }
+        if (choice.equals("Golden Autumn") || choice.equals("Amber Sunset")) {
+            return SEASON_AUTUMN;
+        }
+        if (choice.equals("Sakura Dawn")) {
+            return SEASON_SPRING;
+        }
+        if (mc.world != null && mc.player != null) {
+            float temp = mc.world.getBiome(mc.player.getBlockPos()).value().getTemperature();
+            if (temp <= 0.2f) return SEASON_WINTER;
+            String b = mc.world.getBiome(mc.player.getBlockPos()).getIdAsString().toLowerCase(Locale.ROOT);
+            if (b.contains("cherry")) return SEASON_SPRING;
+            long dayCycle = Math.floorMod(mc.world.getTimeOfDay() / 24000L, 12L);
+            if (dayCycle < 3) return SEASON_SPRING;
+            if (dayCycle < 6) return SEASON_SUMMER;
+            if (dayCycle < 9) return SEASON_AUTUMN;
+            return SEASON_WINTER;
+        }
+        return SEASON_SUMMER;
+    }
+
+    // ------------------------------------------------------------------ Sky Dome & Night Sky API
 
     public int skyMode() {
         if (!skyDome.isEnabled()) {
@@ -599,32 +848,235 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public float skyStrength() {
-        if (!skyDome.isEnabled()) {
-            return 0f;
-        }
-        return Math.min(1f, Math.max(0f, intensity.getFloat() / 100f));
+        return skyDome.isEnabled() ? Math.min(1f, Math.max(0f, intensity.getFloat() / 100f)) : 0f;
     }
 
     public float skyYawRad() {
         return (float) Math.toRadians(skyYaw.getFloat());
     }
 
-    // ------------------------------------------------------------------ ScreenPost API (single pass)
+    public boolean nightSkyActive() {
+        return nightSky.isEnabled() && mc.world != null && mc.world.getRegistryKey() == World.OVERWORLD;
+    }
+
+    public float nightSkyFactor(float tickDelta, float envFogEnd) {
+        if (!nightSkyActive()) {
+            return 0f;
+        }
+        long tod = Math.floorMod(mc.world.getTimeOfDay(), 24000L);
+        float k = smooth(12300f, 13600f, tod) * (1f - smooth(22300f, 23600f, tod));
+        if (nsWhen.is("Always") || preset.is("Clear Night")) {
+            k = Math.max(k, preset.is("Clear Night") ? 0.92f : 0.35f);
+        }
+        k *= 1f - mc.world.getRainGradient(tickDelta) * 0.85f;
+        k *= smooth(12f, 80f, envFogEnd);
+        return k;
+    }
+
+    public float nsStars() { return nsStars.getFloat() / 100f; }
+    public float nsDensity() { return nsDensity.getFloat() / 100f; }
+    public float nsTwinkle() { return nsTwinkle.isEnabled() ? 1f : 0f; }
+    public float nsNebula() { return nsNebula.getFloat() / 100f; }
+    public float nsMeteors() { return nsMeteors.getFloat(); }
+    public float nsRotation() {
+        return mc.world == null ? 0f : (float) (Math.floorMod(mc.world.getTimeOfDay(), 24000L) / 24000.0 * Math.PI * 2.0);
+    }
+    public int nsColorA() { return curPColA; }
+    public int nsColorB() { return curPColB; }
+
+    // ------------------------------------------------------------------ Volumetric Fog API
+
+    public boolean volumetricFogActive() {
+        return fogEnabled.isEnabled() && fogShader.isEnabled() && fogDensity.getFloat() > 1f;
+    }
+
+    public float volumetricFogStrength() {
+        return Math.min(1f, (fogDensity.getFloat() / 100f) * Math.min(1f, postStrength() + 0.15f));
+    }
+
+    public float fogStartDist() {
+        float far = fogEndDist();
+        return far * Math.max(0.05f, 1f - fogSoftness.getFloat() / 100f);
+    }
+
+    public float fogEndDist() {
+        if (mc.options == null) return 120f;
+        return mc.options.getClampedViewDistance() * 16f * (fogDistance.getFloat() / 100f);
+    }
+
+    public float fogBaseHeight() { return fogHeight.getFloat(); }
+    public float fogThickness() { return fogFalloff.getFloat(); }
+    public float fogDensity() { return Math.max(0.05f, (fogDensity.getFloat() / 100f) * (0.65f + curFogPush * 0.9f)); }
+    public float fogDrift() { return fogDrift.getFloat() / 100f; }
+    public float fogRays() { return fogRays.getFloat() / 100f; }
+    public float windDirX() { return windDirX; }
+    public float windDirZ() { return windDirZ; }
+
+    private int resolveFogHex() {
+        if (fogColorMode.is("Theme")) {
+            return colorA();
+        }
+        if (fogColorMode.is("Custom")) {
+            return fogCustomColor.get();
+        }
+        return (Math.round(curFogR * 255f) << 16) | (Math.round(curFogG * 255f) << 8) | Math.round(curFogB * 255f);
+    }
+
+    public float fogR() {
+        return fogColorMode.is("Preset") ? curFogR : ((resolveFogHex() >> 16) & 0xFF) / 255f;
+    }
+
+    public float fogG() {
+        return fogColorMode.is("Preset") ? curFogG : ((resolveFogHex() >> 8) & 0xFF) / 255f;
+    }
+
+    public float fogB() {
+        return fogColorMode.is("Preset") ? curFogB : (resolveFogHex() & 0xFF) / 255f;
+    }
+
+    public float scatterR() { return curShaftR; }
+    public float scatterG() { return curShaftG; }
+    public float scatterB() { return curShaftB; }
+
+    public void tintFog(Vector4f color) {
+        if (!fogEnabled.isEnabled() || !moodInit) {
+            return;
+        }
+        float k = (fogMix.getFloat() / 100f) * Math.min(1f, postStrength() + 0.1f)
+                * (fogColorMode.is("Preset") ? Math.min(0.95f, 0.58f + curFogPush * 0.38f) : 0.85f);
+        if (k <= 0.005f) {
+            return;
+        }
+        float r = fogR(), g = fogG(), b = fogB();
+        if (!fogColorMode.is("Preset")) {
+            float lum = 0.2126f * color.x + 0.7152f * color.y + 0.0722f * color.z;
+            float cl = Math.max(0.05f, 0.2126f * r + 0.7152f * g + 0.0722f * b);
+            float sc = Math.min(2.5f, (0.25f + lum) / cl * 0.8f);
+            r = Math.min(1f, r * sc);
+            g = Math.min(1f, g * sc);
+            b = Math.min(1f, b * sc);
+        }
+        color.x += (r - color.x) * k;
+        color.y += (g - color.y) * k;
+        color.z += (b - color.z) * k;
+    }
+
+    public float fogStart(float value) {
+        if (!fogEnabled.isEnabled() || value > 1.0e30f) {
+            return value;
+        }
+        if (fogShader.isEnabled()) {
+            // Leave vanilla fog gentle & wide so volumetric shader fog owns height/scatter detail
+            return value * 0.92f;
+        }
+        return fogStartDist();
+    }
+
+    public float fogEnd(float value) {
+        if (!fogEnabled.isEnabled() || value > 1.0e30f) {
+            return value;
+        }
+        if (fogShader.isEnabled()) {
+            return Math.max(value, fogEndDist() * 1.15f);
+        }
+        return fogEndDist();
+    }
+
+    // ------------------------------------------------------------------ Snow cover & 3D footprints API
+
+    public boolean snowCoverActive() {
+        return snowCover.isEnabled() && (activeSeason == SEASON_WINTER
+                || targetMood == MOOD_BLIZZARD || targetMood == MOOD_WINTER_FROST);
+    }
+
+    public boolean snowFootprintsActive() {
+        return snowFootprints.isEnabled() && snowCoverActive();
+    }
+
+    public float snowCoverStrength() {
+        if (!snowCoverActive()) return 0f;
+        return Math.max(0f, Math.min(1f, snowAmount.getFloat() / 100f));
+    }
+
+    public float footprintDepth() { return footprintDepth.getFloat(); }
+    public float footprintFadeSeconds() { return footprintFade.getFloat(); }
+    public float snowSparkle() { return snowSparkle.getFloat() / 100f; }
+
+    public float[] sunDirection(ClientWorld world, float tickDelta) {
+        return WorldFx.sunDir(world.getTimeOfDay());
+    }
+
+    public float daylightFactor(ClientWorld world, float tickDelta) {
+        long tod = Math.floorMod(world.getTimeOfDay(), 24000L);
+        float night = smooth(12300f, 13800f, tod) * (1f - smooth(22200f, 23700f, tod));
+        return Math.max(0.28f, 1.0f - night * 0.62f);
+    }
+
+    /** Spawns crisp powder snow puff kicked out of a 3D footprint. */
+    public void spawnSnowKick(double x, double y, double z, boolean sprint) {
+        if (!WorldFx.worldVisible()) return;
+        int n = sprint ? 6 : 3;
+        for (int i = 0; i < n; i++) {
+            int p = eslot();
+            double a = random.nextDouble() * Math.PI * 2;
+            double v = (sprint ? 0.045 : 0.02) + random.nextDouble() * 0.03;
+            eset(p, x, y, z, Math.cos(a) * v, 0.04 + random.nextDouble() * 0.05, Math.sin(a) * v, y - 0.02);
+            ekind[p] = WorldFx.FLAKE;
+            ecolor[p] = 0xFFEAF4FF;
+            eage[p * 3 + 1] = 0.35f + random.nextFloat() * 0.3f;
+            eage[p * 3 + 2] = 0.35f + random.nextFloat() * 0.25f;
+            eheavy[p] = true;
+        }
+    }
+
+    // ------------------------------------------------------------------ WeatherFx bridge (3D rain & snow)
+
+    boolean rainActive() {
+        return rain3d.isEnabled() || targetMood == MOOD_THUNDERSTORM || targetMood == MOOD_TOKYO_RAIN
+                || (mc.world != null && mc.world.isRaining());
+    }
+
+    boolean snowfallForced() {
+        return activeSeason == SEASON_WINTER || targetMood == MOOD_BLIZZARD || targetMood == MOOD_WINTER_FROST;
+    }
+
+    float rainAmount() {
+        if (targetMood == MOOD_THUNDERSTORM) return Math.max(0.75f, rainAmount.getFloat() / 100f);
+        if (targetMood == MOOD_TOKYO_RAIN) return Math.max(0.60f, rainAmount.getFloat() / 100f);
+        return rainAmount.getFloat() / 100f;
+    }
+
+    float dropLength() { return dropLength.getFloat(); }
+    float rainWind() { return windStrengthNow; }
+    boolean splashesOn() { return splashes.isEnabled(); }
+
+    void splashDroplet(double x, double y, double z) {
+        int p = eslot();
+        double a = random.nextDouble() * Math.PI * 2;
+        double v = 0.015 + random.nextDouble() * 0.03;
+        eset(p, x, y + 0.02, z, Math.cos(a) * v, 0.06 + random.nextDouble() * 0.06, Math.sin(a) * v, y);
+        erot[p * 2] = 0f;
+        erot[p * 2 + 1] = 0f;
+        eage[p * 3 + 1] = 0.3f + random.nextFloat() * 0.2f;
+        eage[p * 3 + 2] = 0.12f + random.nextFloat() * 0.1f;
+        ekind[p] = WorldFx.DROP;
+        ecolor[p] = 0xFFCFE0F5;
+        eheavy[p] = true;
+    }
+
+    // ------------------------------------------------------------------ ScreenPost API
 
     public boolean postActive() {
         return intensity.getFloat() > 0.5f || vignette.getFloat() > 0.5f
                 || grain.getFloat() > 0.5f || chromatic.getFloat() > 0.5f
-                || lightShafts.isEnabled() || pulse > 0.01f;
+                || lightShafts.isEnabled() || pulse > 0.01f || flashStrength > 0.01f;
     }
 
     public void tickPost() {
         updateMood(System.nanoTime());
     }
 
-    public float postStrength() {
-        return Math.max(0f, Math.min(1.5f, intensity.getFloat() / 100f));
-    }
-
+    public float postStrength() { return Math.max(0f, Math.min(1.5f, intensity.getFloat() / 100f)); }
     public float sat() { return curSat; }
     public float contrast() { return curContrast; }
     public float fade() { return curFade; }
@@ -638,76 +1090,29 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float tintG() { return curTintG; }
     public float tintB() { return curTintB; }
     public float tintAmount() { return curTintAmt; }
-
-    public float shafts() {
-        return lightShafts.isEnabled() ? curShaftMul * (0.6f + 0.4f * postStrength()) : 0f;
-    }
-
+    public float shafts() { return lightShafts.isEnabled() ? curShaftMul * (0.6f + 0.4f * postStrength()) : 0f; }
     public float shaftR() { return curShaftR; }
     public float shaftG() { return curShaftG; }
     public float shaftB() { return curShaftB; }
-
-    public float vignette() {
-        return Math.min(1.5f, vignette.getFloat() / 100f + pulse * 0.55f);
-    }
-
+    public float vignette() { return Math.min(1.5f, vignette.getFloat() / 100f + pulse * 0.55f); }
     public float vigR() { return curVigR; }
     public float vigG() { return curVigG; }
     public float vigB() { return curVigB; }
-
-    public float grain() {
-        return Math.min(1f, grain.getFloat() / 100f + curGrainHint * postStrength());
-    }
-
+    public float grain() { return Math.min(1f, grain.getFloat() / 100f + curGrainHint * postStrength()); }
     public float chromatic() {
         return Math.min(1f, chromatic.getFloat() / 100f + curChromaHint * 0.55f * postStrength() + pulse * 0.6f);
     }
-
-    public float haze() {
-        return Math.min(1f, curHaze * Math.min(1f, postStrength()));
-    }
-
+    public float haze() { return Math.min(1f, curHaze * Math.min(1f, postStrength())); }
     public float hazeR() { return curHazeR; }
     public float hazeG() { return curHazeG; }
     public float hazeB() { return curHazeB; }
+    public float flashStrength() { return lightningFlash.isEnabled() ? flashStrength : 0f; }
 
-    // ------------------------------------------------------------------ Fog hook
-
-    public void tintFog(Vector4f color, boolean customFogActive) {
-        if (!fogEnabled.isEnabled() || !moodInit) {
-            return;
-        }
-        float k = (fogDensity.getFloat() / 100f) * Math.min(1f, postStrength())
-                * (customFogActive ? 0.35f : Math.min(0.95f, 0.58f + curFogPush * 0.38f));
-        if (k <= 0.005f) {
-            return;
-        }
-        color.x += (curFogR - color.x) * k;
-        color.y += (curFogG - color.y) * k;
-        color.z += (curFogB - color.z) * k;
-    }
-
-    public float fogStart(float value) {
-        if (!fogEnabled.isEnabled() || value > 1.0e30f) {
-            return value;
-        }
-        float d = (fogDensity.getFloat() / 100f) * (0.4f + curFogPush * 0.6f);
-        return value * Math.max(0.08f, 1f - d * 0.80f);
-    }
-
-    public float fogEnd(float value) {
-        if (!fogEnabled.isEnabled() || value > 1.0e30f) {
-            return value;
-        }
-        float d = (fogDensity.getFloat() / 100f) * (0.35f + curFogPush * 0.65f);
-        return value * Math.max(0.28f, 1f - d * 0.58f);
-    }
-
-    // ------------------------------------------------------------------ WorldFx 3D ambient & storm particles
+    // ------------------------------------------------------------------ WorldFx render loop
 
     @Override
     public boolean fxActive() {
-        return super.fxActive() && worldParticles.isEnabled() && mc.player != null && !mc.getWindow().isMinimized();
+        return super.fxActive() && mc.player != null && !mc.getWindow().isMinimized();
     }
 
     @Override
@@ -716,360 +1121,564 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             poolInit = false;
             return;
         }
-        if (mc.world != lastWorld) {
-            lastWorld = mc.world;
-            poolInit = false;
-            moodInit = false;
-        }
         long now = System.nanoTime();
         float dt = lastFrameNs == 0L ? 0.016f : Math.min(0.08f, Math.max(0.001f, (now - lastFrameNs) / 1.0e9f));
+        lastFrameNs = now;
         updateMood(now);
 
-        float radius = particleRadius.getFloat();
-        float height = Math.max(8f, radius * 0.62f);
-        float windAmt = wind.getFloat() / 100f;
-        int mode = activeParticleMode;
-
-        // Higher density for true storm feel (Sandstorm / Blizzard), scaled down automatically by Optimazer
-        boolean isStorm = mode == MODE_SANDSTORM || mode == MODE_BLIZZARD;
-        float baseBudget = isStorm ? MAX_PARTICLES : 320f;
         float scale = Optimazer.fxScale();
-        int activeCount = Math.max(16, Math.min(MAX_PARTICLES,
-                Math.round(baseBudget * (particleAmount.getFloat() / 110f) * scale)));
-
         double cx = WorldFx.cameraX();
         double cy = WorldFx.cameraY();
         double cz = WorldFx.cameraZ();
-        float time = WorldFx.time();
 
-        if (!poolInit || lastBuiltMode != mode) {
-            for (int i = 0; i < MAX_PARTICLES; i++) {
-                respawnParticle(i, mode, cx, cy, cz, radius, height, true);
+        // 1) Sky-to-ground branching volumetric lightning bolts
+        tickAndRenderLightning(dt, cx, cy, cz);
+
+        // 2) Atmospheric & seasonal world particles (incl. autumn 3D leaves!)
+        if (worldParticles.isEnabled() || (autumnLeaves.isEnabled() && activeSeason == SEASON_AUTUMN)) {
+            int pMode = pickParticleMode();
+            float radius = particleRadius.getFloat();
+            float height = Math.max(8f, radius * 0.62f);
+            float amountK = (autumnLeaves.isEnabled() && activeSeason == SEASON_AUTUMN ? leafAmount.getFloat() : particleAmount.getFloat()) / 100f;
+            int target = Math.max(24, Math.min(MAX_PARTICLES, Math.round(MAX_PARTICLES * 0.55f * amountK * scale)));
+
+            if (!poolInit || lastPoolMode != pMode) {
+                lastPoolMode = pMode;
+                poolInit = true;
+                for (int i = 0; i < MAX_PARTICLES; i++) {
+                    respawnParticle(i, pMode, cx, cy, cz, radius, height, true);
+                }
             }
-            poolInit = true;
-            lastBuiltMode = mode;
+
+            float wx = windDirX * windStrengthNow * (pMode == MODE_SANDSTORM || pMode == MODE_BLIZZARD ? 9.5f : 2.1f);
+            float wz = windDirZ * windStrengthNow * (pMode == MODE_SANDSTORM || pMode == MODE_BLIZZARD ? 9.5f : 2.1f);
+            float time = WorldFx.time();
+            for (int i = 0; i < target; i++) {
+                pAge[i] += dt;
+                double swirl = Math.sin(time * 0.9f + pPhase[i]) * 0.65;
+                px[i] += (pvx[i] + wx + swirl * 0.45) * dt;
+                py[i] += pvy[i] * dt;
+                pz[i] += (pvz[i] + wz + Math.cos(time * 0.8f + pPhase[i]) * 0.45) * dt;
+                pRot[i] += pSpin[i] * dt;
+
+                double dx = px[i] - cx;
+                double dz = pz[i] - cz;
+                boolean out = pAge[i] >= pLife[i] || dx * dx + dz * dz > (radius + 3f) * (radius + 3f)
+                        || py[i] < cy - height || py[i] > cy + height * 1.3;
+                if (pMode == MODE_LEAVES && fallenLeaves.isEnabled() && !out) {
+                    int top = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING,
+                            (int) Math.floor(px[i]), (int) Math.floor(pz[i]));
+                    if (py[i] <= top + 0.04) {
+                        addFallenLeaf(px[i], top + 0.025, pz[i], pRot[i], pSize[i], pShape[i], pColor[i]);
+                        out = true;
+                    }
+                }
+                if (out) {
+                    respawnParticle(i, pMode, cx, cy, cz, radius, height, false);
+                }
+                float t = Math.max(0f, Math.min(1f, pAge[i] / Math.max(0.1f, pLife[i])));
+                float fade = Math.min(t / 0.12f, (1f - t) / 0.2f);
+                fade = Math.max(0f, Math.min(1f, fade));
+                if (pMode == MODE_FIREFLIES) {
+                    fade *= 0.45f + 0.55f * (float) Math.abs(Math.sin(time * 2.2f + pPhase[i]));
+                }
+                int col = alpha(pColor[i], fade);
+                boolean add = pMode == MODE_FIREFLIES || pMode == MODE_EMBERS || pMode == MODE_SPARKS;
+                WorldFx.billboard(add, pShape[i], px[i], py[i], pz[i], pSize[i], pRot[i], col);
+            }
         }
 
-        // Dynamic wind vector (howling crosswind in Sandstorm & Blizzard!)
-        float gust = 0.65f + 0.35f * (float) Math.sin(time * (isStorm ? 0.9f : 0.27f));
-        float windMul = isStorm ? 7.5f : 1.45f;
-        float windX = (isStorm ? 1.0f : (float) Math.cos(time * 0.09f)) * (0.4f + windAmt) * windMul * gust;
-        float windZ = (isStorm ? 0.35f : (float) Math.sin(time * 0.09f)) * (0.4f + windAmt) * windMul * gust;
-
-        long tod = Math.floorMod(mc.world.getTimeOfDay(), 24000L);
-        float nightBoost = (tod > 12500L && tod < 23200L) ? 1.25f : 0.92f;
-
-        boolean useGlow = mode == MODE_FIREFLIES || mode == MODE_EMBERS || mode == MODE_SPARKS || mode == MODE_DUST;
-        if (useGlow) {
-            WorldFx.glow(mode == MODE_FIREFLIES ? 1.15f : mode == MODE_SPARKS ? 1.0f : 0.65f);
+        // 3) Fallen autumn leaves lying flat on ground blocks (gently jittering in wind)
+        if (autumnLeaves.isEnabled() && fallenLeaves.isEnabled() && activeSeason == SEASON_AUTUMN && fallenCount > 0) {
+            for (int i = 0; i < fallenCount; i++) {
+                double d2 = (fx[i] - cx) * (fx[i] - cx) + (fz[i] - cz) * (fz[i] - cz);
+                if (d2 > 28.0 * 28.0) continue;
+                float fade = (float) Math.max(0.0, Math.min(1.0, (28.0 - Math.sqrt(d2)) / 6.0));
+                WorldFx.ground(false, fShape[i], fx[i], fy[i], fz[i], fSize[i], fRot[i], alpha(fColor[i], fade * 0.92f));
+            }
         }
 
-        double maxR2 = (radius + 3.0) * (radius + 3.0);
-        double minFadeR = isStorm ? 0.9 : 1.25;
-        double outerFade = radius * 0.72;
-        double spanX = radius * 2.0;
-        double spanY = height * 2.0;
+        // 4) Event particles (hits, steps, jumps, totem pops, snow kicks, splash droplets)
+        renderEventParticles(dt);
+        WorldFx.glow(0f);
+    }
 
-        for (int i = 0; i < activeCount; i++) {
-            pLife[i] += dt;
-            if (pLife[i] >= pMaxLife[i]) {
-                respawnParticle(i, mode, cx, cy, cz, radius, height, false);
+    private void addFallenLeaf(double x, double y, double z, float rot, float size, int shape, int color) {
+        int i = fallenHead;
+        fx[i] = x;
+        fy[i] = y;
+        fz[i] = z;
+        fRot[i] = rot;
+        fSize[i] = size * 0.95f;
+        fShape[i] = shape;
+        fColor[i] = color;
+        fallenHead = (fallenHead + 1) % MAX_FALLEN_LEAVES;
+        if (fallenCount < MAX_FALLEN_LEAVES) {
+            fallenCount++;
+        }
+    }
+
+    private int pickParticleMode() {
+        String pm = particleMode.get();
+        if (!pm.equals("Auto")) {
+            return switch (pm) {
+                case "Fireflies" -> MODE_FIREFLIES;
+                case "Petals" -> MODE_PETALS;
+                case "Snow" -> MODE_SNOW;
+                case "Blizzard snow" -> MODE_BLIZZARD;
+                case "Sandstorm dust" -> MODE_SANDSTORM;
+                case "Embers & Ash" -> MODE_EMBERS;
+                case "Leaves" -> MODE_LEAVES;
+                case "Sparks" -> MODE_SPARKS;
+                default -> MODE_DUST;
+            };
+        }
+        if (mc.player != null && mc.gameRenderer != null
+                && mc.gameRenderer.getCamera().getSubmersionType() == CameraSubmersionType.WATER) {
+            return MODE_UNDERWATER;
+        }
+        if (autumnLeaves.isEnabled() && activeSeason == SEASON_AUTUMN) {
+            return MODE_LEAVES;
+        }
+        if (activeSeason == SEASON_WINTER && targetMood == MOOD_FOREST) {
+            return MODE_SNOW;
+        }
+        if (activeSeason == SEASON_SPRING && targetMood == MOOD_FOREST) {
+            return MODE_PETALS;
+        }
+        return curPMode;
+    }
+
+    private void respawnParticle(int i, int mode, double cx, double cy, double cz, float r, float h, boolean spread) {
+        double ang = random.nextDouble() * Math.PI * 2;
+        double rad = Math.sqrt(random.nextDouble()) * r;
+        px[i] = cx + Math.cos(ang) * rad;
+        pz[i] = cz + Math.sin(ang) * rad;
+        py[i] = spread ? cy + (random.nextDouble() * 2 - 1) * h : cy + h * (mode == MODE_EMBERS ? -0.7 : 0.85);
+        pPhase[i] = random.nextFloat() * 6.283f;
+        pAge[i] = spread ? random.nextFloat() * 4f : 0f;
+        pRot[i] = random.nextFloat() * 6.283f;
+        pSpin[i] = (random.nextFloat() - 0.5f) * (mode == MODE_LEAVES ? 4.2f : 1.6f);
+        switch (mode) {
+            case MODE_LEAVES -> {
+                pShape[i] = switch (random.nextInt(3)) {
+                    case 0 -> WorldFx.MAPLE;
+                    case 1 -> WorldFx.OAK;
+                    default -> WorldFx.BIRCH;
+                };
+                pColor[i] = switch (random.nextInt(4)) {
+                    case 0 -> 0xFFEA580C;
+                    case 1 -> 0xFFDC2626;
+                    case 2 -> 0xFFF59E0B;
+                    default -> 0xFFFACC15;
+                };
+                pSize[i] = 0.16f + random.nextFloat() * 0.12f;
+                pvy[i] = -0.85f - random.nextFloat() * 0.55f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.7f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.7f;
+                pLife[i] = 8f + random.nextFloat() * 5f;
+            }
+            case MODE_PETALS -> {
+                pShape[i] = random.nextBoolean() ? WorldFx.PETAL : WorldFx.BLOSSOM;
+                pColor[i] = lerpColor(0xFFFBCFE8, 0xFFFDE68A, random.nextFloat() * 0.5f);
+                pSize[i] = 0.12f + random.nextFloat() * 0.08f;
+                pvy[i] = -0.65f - random.nextFloat() * 0.4f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.5f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.5f;
+                pLife[i] = 7f + random.nextFloat() * 4f;
+            }
+            case MODE_SNOW, MODE_BLIZZARD -> {
+                pShape[i] = WorldFx.FLAKE;
+                pColor[i] = lerpColor(0xFFFFFFFF, 0xFFDBEAFE, random.nextFloat());
+                pSize[i] = 0.06f + random.nextFloat() * 0.07f;
+                pvy[i] = mode == MODE_BLIZZARD ? -2.4f - random.nextFloat() * 1.4f : -1.0f - random.nextFloat() * 0.6f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.4f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.4f;
+                pLife[i] = 6f + random.nextFloat() * 4f;
+            }
+            case MODE_EMBERS -> {
+                pShape[i] = WorldFx.EMBER;
+                pColor[i] = lerpColor(curPColA, curPColB, random.nextFloat());
+                pSize[i] = 0.07f + random.nextFloat() * 0.06f;
+                pvy[i] = 0.65f + random.nextFloat() * 0.9f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.4f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.4f;
+                pLife[i] = 4f + random.nextFloat() * 3.5f;
+            }
+            case MODE_SANDSTORM -> {
+                pShape[i] = WorldFx.MOTE;
+                pColor[i] = lerpColor(0xFFF59E0B, 0xFFD97706, random.nextFloat());
+                pSize[i] = 0.08f + random.nextFloat() * 0.14f;
+                pvy[i] = -0.35f - random.nextFloat() * 0.35f;
+                pvx[i] = 1.6f;
+                pvz[i] = 0.4f;
+                pLife[i] = 3.5f + random.nextFloat() * 2.5f;
+            }
+            case MODE_SPARKS -> {
+                pShape[i] = WorldFx.SPARKLE;
+                pColor[i] = lerpColor(curPColA, curPColB, random.nextFloat());
+                pSize[i] = 0.07f + random.nextFloat() * 0.06f;
+                pvy[i] = -0.3f + random.nextFloat() * 0.6f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.5f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.5f;
+                pLife[i] = 4.5f + random.nextFloat() * 3f;
+            }
+            case MODE_UNDERWATER -> {
+                pShape[i] = WorldFx.BUBBLE;
+                pColor[i] = 0xFFA5F3FC;
+                pSize[i] = 0.08f + random.nextFloat() * 0.07f;
+                pvy[i] = 0.45f + random.nextFloat() * 0.5f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.2f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.2f;
+                pLife[i] = 5f + random.nextFloat() * 4f;
+            }
+            default -> {
+                pShape[i] = mode == MODE_FIREFLIES ? WorldFx.ORB : WorldFx.MOTE;
+                pColor[i] = lerpColor(curPColA, curPColB, random.nextFloat());
+                pSize[i] = 0.06f + random.nextFloat() * 0.06f;
+                pvy[i] = (random.nextFloat() - 0.5f) * 0.22f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.25f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.25f;
+                pLife[i] = 6f + random.nextFloat() * 4f;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Sky-to-ground branching lightning
+
+    private void tickAndRenderLightning(float dt, double cx, double cy, double cz) {
+        String mode = lightningMode.get();
+        boolean activeWeather = !mode.equals("Off") && (mode.equals("Constant") || mode.equals("Often")
+                || targetMood == MOOD_THUNDERSTORM || (mc.world != null && mc.world.isThundering()));
+        if (activeWeather && mc.world != null) {
+            nextBoltTimer -= dt;
+            if (nextBoltTimer <= 0f) {
+                float rate = Math.max(0.15f, lightningRate.getFloat() / 100f);
+                float baseGap = switch (mode) {
+                    case "Constant" -> 1.8f;
+                    case "Often" -> 3.6f;
+                    default -> 6.2f;
+                };
+                nextBoltTimer = (baseGap + random.nextFloat() * baseGap * 0.75f) / rate;
+                double a = random.nextDouble() * Math.PI * 2;
+                double dist = 22.0 + random.nextDouble() * 54.0;
+                double tx = cx + Math.cos(a) * dist;
+                double tz = cz + Math.sin(a) * dist;
+                int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, (int) Math.floor(tx), (int) Math.floor(tz));
+                spawnSkyBolt(tx, Math.max(cy - 12, topY), tz);
+            }
+        }
+
+        float thick = boltThickness.getFloat();
+        for (int b = bolts.size() - 1; b >= 0; b--) {
+            Bolt bolt = bolts.get(b);
+            bolt.age += dt;
+            if (bolt.age >= bolt.life) {
+                bolts.remove(b);
                 continue;
             }
+            float t = bolt.age;
+            float bright;
+            if (t < 0.06f) bright = 1f;
+            else if (t < 0.11f) bright = 0.22f;
+            else if (t < 0.19f) bright = 0.96f;
+            else {
+                float k = (t - 0.19f) / Math.max(0.05f, bolt.life - 0.19f);
+                bright = (1f - k) * (1f - k) * (0.78f + 0.22f * (float) Math.sin(t * 95f + bolt.seed * 18f));
+            }
+            final float a = Math.max(0f, Math.min(1f, bright));
+            for (int ch = 0; ch < bolt.channels.size(); ch++) {
+                double[] pts = bolt.channels.get(ch);
+                int n = bolt.counts.get(ch);
+                float w = (ch == 0 ? 0.14f : ch <= 3 ? 0.075f : 0.04f) * thick;
+                WorldFx.glow(2.4f);
+                Tubes.tube(pts, n, false, w, 6, k -> alpha(0xFFF6F9FF, a * (ch == 0 ? 1f : 0.85f - 0.4f * k)), false);
+                WorldFx.glow(1.5f);
+                Tubes.tube(pts, n, false, w * 3.0f, 8, k -> alpha(0xFF8CA8FF, a * 0.30f * (ch == 0 ? 1f : 0.7f - 0.4f * k)), false);
+            }
+            WorldFx.glow(0f);
+            WorldFx.ground(true, WorldFx.LIGHT_POOL, bolt.x, bolt.y + 0.05, bolt.z, 9.5f, 0f, alpha(0xFFB9CEFF, 0.72f * a));
+        }
+    }
 
-            float ph = pPhase[i];
-            float swirlAmp = mode == MODE_FIREFLIES ? 0.55f : isStorm ? 0.95f : 0.28f;
-            float swirlX = (float) Math.sin(time * pSpeed[i] + ph) * swirlAmp;
-            float swirlY = (float) Math.cos(time * pSpeed[i] * 0.8f + ph * 1.3f) * (mode == MODE_FIREFLIES ? 0.34f : 0.24f);
-            float swirlZ = (float) Math.cos(time * pSpeed[i] * 0.9f + ph * 0.7f) * swirlAmp;
+    private void spawnSkyBolt(double tx, double ty, double tz) {
+        double topY = ty + 68.0 + random.nextDouble() * 24.0;
+        double sx = tx + (random.nextDouble() - 0.5) * 18.0;
+        double sz = tz + (random.nextDouble() - 0.5) * 18.0;
+        Bolt bolt = new Bolt(tx, ty, tz, random.nextFloat(), 0.46f + random.nextFloat() * 0.22f);
+        double[] trunk = channel(sx, topY, sz, tx, ty, tz, 5, 1.35);
+        int trunkCount = trunk.length / 3;
+        bolt.channels.add(trunk);
+        bolt.counts.add(trunkCount);
 
-            float wx = (mode == MODE_FIREFLIES) ? windX * 0.20f : windX;
-            float wz = (mode == MODE_FIREFLIES) ? windZ * 0.20f : windZ;
+        // 2..3 primary forked branches + secondary sub-twigs
+        int branches = 2 + random.nextInt(2);
+        for (int i = 0; i < branches; i++) {
+            int idx = 6 + random.nextInt(Math.max(1, trunkCount - 14));
+            double bx = trunk[idx * 3];
+            double by = trunk[idx * 3 + 1];
+            double bz = trunk[idx * 3 + 2];
+            double ex = bx + (random.nextDouble() - 0.5) * 18.0;
+            double ey = by - 14.0 - random.nextDouble() * 18.0;
+            double ez = bz + (random.nextDouble() - 0.5) * 18.0;
+            double[] br = channel(bx, by, bz, ex, ey, ez, 4, 1.25);
+            bolt.channels.add(br);
+            bolt.counts.add(br.length / 3);
+        }
+        bolts.add(bolt);
+        if (lightningFlash.isEnabled()) {
+            flashStrength = Math.min(1f, flashStrength + 0.85f);
+        }
+        // Impact sparks where the bolt hits ground
+        for (int i = 0; i < 16; i++) {
+            int p = eslot();
+            double a = random.nextDouble() * Math.PI * 2;
+            double v = 0.1 + random.nextDouble() * 0.22;
+            eset(p, tx, ty + 0.25, tz, Math.cos(a) * v, 0.12 + random.nextDouble() * 0.25, Math.sin(a) * v, ty + 0.05);
+            ekind[p] = random.nextInt(3) == 0 ? WorldFx.CROSS : WorldFx.SPARK;
+            ecolor[p] = random.nextBoolean() ? 0xFFF4F8FF : 0xFF93B4FF;
+            eage[p * 3 + 1] = 0.45f + random.nextFloat() * 0.5f;
+            eheavy[p] = true;
+        }
+    }
 
-            px[i] += (vx[i] + wx + swirlX) * dt;
-            py[i] += (vy[i] + swirlY) * dt;
-            pz[i] += (vz[i] + wz + swirlZ) * dt;
-            pRot[i] += pSpin[i] * dt;
+    private double[] channel(double x0, double y0, double z0, double x1, double y1, double z1, int levels, double rough) {
+        int n = (1 << levels) + 1;
+        double[] p = new double[n * 3];
+        p[0] = x0; p[1] = y0; p[2] = z0;
+        p[(n - 1) * 3] = x1; p[(n - 1) * 3 + 1] = y1; p[(n - 1) * 3 + 2] = z1;
+        double len = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
+        double offset = len * 0.11 * rough;
+        for (int step = n - 1; step > 1; step /= 2) {
+            for (int i = 0; i + step < n; i += step) {
+                int m = i + step / 2;
+                for (int k = 0; k < 3; k++) {
+                    p[m * 3 + k] = (p[i * 3 + k] + p[(i + step) * 3 + k]) * 0.5
+                            + (random.nextDouble() - 0.5) * offset * (k == 1 ? 0.5 : 1.0);
+                }
+            }
+            offset *= 0.55;
+        }
+        return p;
+    }
 
-            // Smooth wrap around the camera
-            double dx = px[i] - cx;
-            double dy = py[i] - cy;
-            double dz = pz[i] - cz;
-            if (dx > radius) px[i] -= spanX;
-            else if (dx < -radius) px[i] += spanX;
-            if (dz > radius) pz[i] -= spanX;
-            else if (dz < -radius) pz[i] += spanX;
-            if (dy > height) py[i] -= spanY;
-            else if (dy < -height) py[i] += spanY;
+    // ------------------------------------------------------------------ Event particles simulation & rendering
 
-            dx = px[i] - cx;
-            dy = py[i] - cy;
-            dz = pz[i] - cz;
-            double d2 = dx * dx + dy * dy + dz * dz;
-            if (d2 > maxR2) {
+    private void burstEvent(Entity entity) {
+        int n = hitAmount.getInt();
+        double cx = entity.getX();
+        double cy = entity.getY() + entity.getHeight() * 0.6;
+        double cz = entity.getZ();
+        float sp = eventSpeed.getFloat();
+        for (int i = 0; i < n; i++) {
+            int p = eslot();
+            double yaw = random.nextDouble() * Math.PI * 2;
+            double up = 0.15 + random.nextDouble() * 0.8;
+            double v = (0.05 + random.nextDouble() * 0.12) * sp * jitter(0.5f);
+            eset(p, cx + (random.nextDouble() - 0.5) * entity.getWidth(),
+                    cy + (random.nextDouble() - 0.5) * entity.getHeight() * 0.5,
+                    cz + (random.nextDouble() - 0.5) * entity.getWidth(),
+                    Math.cos(yaw) * v, up * v * 1.6, Math.sin(yaw) * v, entity.getY() + 0.05);
+        }
+    }
+
+    private void spawnSteps(Entity player) {
+        int n = stepAmount.getInt();
+        float sp = eventSpeed.getFloat();
+        for (int i = 0; i < n; i++) {
+            int p = eslot();
+            double a = random.nextDouble() * Math.PI * 2;
+            double v = (0.01 + random.nextDouble() * 0.03) * sp;
+            eset(p, player.getX() + Math.cos(a) * 0.25, player.getY() + 0.05, player.getZ() + Math.sin(a) * 0.25,
+                    Math.cos(a) * v, 0.04 + random.nextDouble() * 0.06 * sp, Math.sin(a) * v, player.getY() + 0.02);
+            eage[p * 3 + 1] *= 0.6f;
+            eage[p * 3 + 2] *= 0.6f;
+        }
+    }
+
+    private void spawnJumpRing(Entity player) {
+        int n = jumpAmount.getInt();
+        float sp = eventSpeed.getFloat();
+        double phase = random.nextDouble() * Math.PI * 2;
+        for (int i = 0; i < n; i++) {
+            int p = eslot();
+            double a = phase + i * Math.PI * 2 / n + (random.nextDouble() - 0.5) * 0.3;
+            double v = (0.07 + random.nextDouble() * 0.04) * sp;
+            eset(p, player.getX() + Math.cos(a) * 0.3, player.getY() + 0.05, player.getZ() + Math.sin(a) * 0.3,
+                    Math.cos(a) * v, 0.02 + random.nextDouble() * 0.04, Math.sin(a) * v, player.getY() + 0.02);
+            eage[p * 3 + 1] *= 0.7f;
+            eage[p * 3 + 2] *= 0.75f;
+        }
+    }
+
+    private void renderEventParticles(float dt) {
+        if (ecount == 0) return;
+        float k = dt * 20f;
+        double drag = Math.pow(0.94, k);
+        boolean gravOn = eventGravity.isEnabled();
+        float base = eventSize.getFloat();
+        boolean addGlow = eventGlow.isEnabled();
+        if (addGlow) WorldFx.glow(0.8f);
+        for (int i = 0; i < ecount; i++) {
+            eage[i * 3] += dt;
+            if (eage[i * 3] >= eage[i * 3 + 1]) {
+                ecount--;
+                ecopy(ecount, i);
+                i--;
                 continue;
             }
-            double dist = Math.sqrt(d2);
-            if (dist < 0.75) {
-                continue;
+            int j = i * 3;
+            if (gravOn || eheavy[i]) {
+                evel[j + 1] -= 0.012 * k;
             }
-
-            float lifeT = pLife[i] / pMaxLife[i];
-            float lifeFade = lifeT < 0.12f ? lifeT / 0.12f : (lifeT > 0.82f ? (1f - lifeT) / 0.18f : 1f);
-            float nearFade = (float) Math.max(0.0, Math.min(1.0, (dist - minFadeR) / 1.6));
-            float farFade = (float) Math.max(0.0, Math.min(1.0, 1.0 - (dist - outerFade) / Math.max(1.0, radius - outerFade)));
-            float a = lifeFade * nearFade * farFade;
-            if (a <= 0.015f) {
-                continue;
+            evel[j] *= drag;
+            evel[j + 1] *= drag;
+            evel[j + 2] *= drag;
+            double nx = epos[j] + evel[j] * k;
+            double ny = epos[j + 1] + evel[j + 1] * k;
+            double nz = epos[j + 2] + evel[j + 2] * k;
+            if (blockSolid(i, nx, ny, nz)) {
+                evel[j + 1] = Math.abs(evel[j + 1]) * 0.42;
+                evel[j] *= 0.65;
+                evel[j + 2] *= 0.65;
+                ny = epos[j + 1];
+            } else {
+                epos[j] = nx;
+                epos[j + 1] = ny;
+                epos[j + 2] = nz;
             }
-
-            int shape = pShape[i];
-            float sz = pSize[i];
-            int col = pColor[i];
-
-            switch (mode) {
-                case MODE_FIREFLIES -> {
-                    float blink = 0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(time * (1.8f + pSpeed[i]) + ph * 3.1f));
-                    float fa = a * blink * nightBoost;
-                    WorldFx.billboard(true, WorldFx.GLOW, px[i], py[i], pz[i], sz * 3.4f, 0f, alpha(col, fa * 0.42f));
-                    WorldFx.billboard(true, WorldFx.ORB, px[i], py[i], pz[i], sz * 0.85f, 0f, alpha(col, Math.min(1f, fa * 0.92f)));
-                }
-                case MODE_SANDSTORM -> {
-                    WorldFx.glow(0f);
-                    if (shape == WorldFx.SMOKE) {
-                        WorldFx.billboard(false, WorldFx.SMOKE, px[i], py[i], pz[i], sz * 4.4f, pRot[i], alpha(col, a * 0.42f));
-                    } else if (shape == WorldFx.SPARK) {
-                        double len = sz * 11.5;
-                        double mvx = vx[i] + wx + swirlX;
-                        double mvy = vy[i] + swirlY;
-                        double mvz = vz[i] + wz + swirlZ;
-                        double l = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) + 1e-4;
-                        WorldFx.streak(false, WorldFx.SPARK,
-                                px[i] - mvx / l * len, py[i] - mvy / l * len, pz[i] - mvz / l * len,
-                                px[i], py[i], pz[i], sz * 0.72f, alpha(col, a * 0.88f), alpha(col, 0.06f));
-                    } else {
-                        WorldFx.billboard(false, WorldFx.ORB, px[i], py[i], pz[i], sz * 0.42f, 0f, alpha(col, a * 0.48f));
-                    }
-                }
-                case MODE_BLIZZARD -> {
-                    WorldFx.glow(0f);
-                    if (shape == WorldFx.SMOKE) {
-                        WorldFx.billboard(false, WorldFx.SMOKE, px[i], py[i], pz[i], sz * 4.0f, pRot[i], alpha(col, a * 0.34f));
-                    } else if (shape == WorldFx.SPARK) {
-                        double len = sz * 9.5;
-                        double mvx = vx[i] + wx + swirlX;
-                        double mvy = vy[i] + swirlY;
-                        double mvz = vz[i] + wz + swirlZ;
-                        double l = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) + 1e-4;
-                        WorldFx.streak(false, WorldFx.SPARK,
-                                px[i] - mvx / l * len, py[i] - mvy / l * len, pz[i] - mvz / l * len,
-                                px[i], py[i], pz[i], sz * 0.75f, alpha(col, a * 0.94f), alpha(col, 0.14f));
-                    } else {
-                        float flutter = 0.72f + 0.28f * Math.abs((float) Math.cos(pRot[i] * 0.55f + ph));
-                        WorldFx.billboard(false, WorldFx.FLAKE, px[i], py[i], pz[i], sz * 1.45f * flutter, sz * 1.45f, pRot[i], alpha(col, a * 0.96f));
-                    }
-                }
-                case MODE_EMBERS -> {
-                    if (shape == WorldFx.SMOKE) {
-                        WorldFx.glow(0f);
-                        WorldFx.billboard(false, WorldFx.SMOKE, px[i], py[i], pz[i], sz * 2.2f, pRot[i], alpha(col, a * 0.24f));
-                    } else if (shape == WorldFx.SPARK) {
-                        WorldFx.glow(0.95f);
-                        double len = sz * 2.8;
-                        double mvx = vx[i] + wx + swirlX;
-                        double mvy = vy[i] + swirlY;
-                        double mvz = vz[i] + wz + swirlZ;
-                        double l = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) + 1e-4;
-                        WorldFx.streak(true, WorldFx.SPARK,
-                                px[i] - mvx / l * len, py[i] - mvy / l * len, pz[i] - mvz / l * len,
-                                px[i], py[i], pz[i], sz * 0.65f, alpha(col, a * 0.85f), alpha(col, a * 0.1f));
-                    } else {
-                        WorldFx.glow(0.85f);
-                        WorldFx.billboard(true, WorldFx.GLOW, px[i], py[i], pz[i], sz * 2.2f, 0f, alpha(col, a * 0.35f));
-                        WorldFx.billboard(true, WorldFx.EMBER, px[i], py[i], pz[i], sz * 0.9f, pRot[i], alpha(col, a * 0.9f));
-                    }
-                }
-                case MODE_SPARKS -> {
-                    double len = sz * 3.2;
-                    double mvx = vx[i] + wx + swirlX;
-                    double mvy = vy[i] + swirlY;
-                    double mvz = vz[i] + wz + swirlZ;
-                    double l = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) + 1e-4;
-                    WorldFx.streak(true, WorldFx.SPARK,
-                            px[i] - mvx / l * len, py[i] - mvy / l * len, pz[i] - mvz / l * len,
-                            px[i], py[i], pz[i], sz * 0.6f, alpha(col, a * 0.82f), alpha(col, 0f));
-                    if ((i & 3) == 0) {
-                        WorldFx.billboard(true, WorldFx.SPARKLE, px[i], py[i], pz[i], sz * 1.1f, pRot[i], alpha(col, a * 0.65f));
-                    }
-                }
-                case MODE_DUST -> {
-                    float twinkle = 0.55f + 0.45f * (float) Math.sin(time * 1.5f + ph * 2.3f);
-                    WorldFx.billboard(true, shape, px[i], py[i], pz[i], sz, pRot[i], alpha(col, a * 0.62f * twinkle));
-                }
-                case MODE_SNOW -> {
-                    float flutter = 0.72f + 0.28f * Math.abs((float) Math.cos(pRot[i] * 0.55f + ph));
-                    WorldFx.billboard(false, shape, px[i], py[i], pz[i], sz * flutter, sz, pRot[i], alpha(col, a * 0.78f));
-                }
-                case MODE_UNDERWATER -> WorldFx.billboard(true, shape, px[i], py[i], pz[i], sz * 0.9f, 0f, alpha(col, a * 0.45f));
-                default -> { // Petals & Leaves — real 3D tumbling flutter via varying width
-                    float flutter = 0.40f + 0.60f * Math.abs((float) Math.cos(pRot[i] * 0.68f + ph));
-                    WorldFx.billboard(false, shape, px[i], py[i], pz[i], sz * flutter, sz, pRot[i], alpha(col, a * 0.88f));
-                }
+            erot[i * 2] += erot[i * 2 + 1] * dt;
+            float t = eage[i * 3] / Math.max(0.05f, eage[i * 3 + 1]);
+            float fade = t < 0.08f ? t / 0.08f : 1f - Math.max(0f, (t - 0.55f) / 0.45f);
+            float s = base * eage[i * 3 + 2] * (1f - 0.35f * t);
+            int c = alpha(ecolor[i], fade);
+            int kd = ekind[i];
+            if (kd == WorldFx.SPARK) {
+                double len = 2.4 * s;
+                double vx = evel[j], vy = evel[j + 1], vz = evel[j + 2];
+                double l = Math.max(1e-4, Math.sqrt(vx * vx + vy * vy + vz * vz));
+                WorldFx.streak(true, WorldFx.SPARK,
+                        epos[j] - vx / l * len, epos[j + 1] - vy / l * len, epos[j + 2] - vz / l * len,
+                        epos[j], epos[j + 1], epos[j + 2], s * 0.6f, c, c);
+            } else if (kd == WorldFx.BUBBLE) {
+                WorldFx.refract(true);
+                WorldFx.param(t > 0.9f ? (t - 0.9f) / 0.1f : 0f, eage[i * 3 + 2] * 37f, 1f);
+                WorldFx.billboard(false, kd, epos[j], epos[j + 1], epos[j + 2], s * 1.15f, 0f, c);
+                WorldFx.resetParam();
+                WorldFx.refract(false);
+            } else {
+                boolean add = addGlow || kd == WorldFx.ORB || kd == WorldFx.EMBER || kd == WorldFx.CROSS || kd == WorldFx.SPIKE;
+                WorldFx.billboard(add, kd, epos[j], epos[j + 1], epos[j + 2], s, erot[i * 2], c);
             }
         }
         WorldFx.glow(0f);
     }
 
-    private void respawnParticle(int i, int mode, double cx, double cy, double cz,
-                                 float radius, float height, boolean scatter) {
-        px[i] = cx + (rng.nextDouble() * 2.0 - 1.0) * radius;
-        pz[i] = cz + (rng.nextDouble() * 2.0 - 1.0) * radius;
-        py[i] = cy + (rng.nextDouble() * 2.0 - 1.0) * height;
-        pPhase[i] = rng.nextFloat() * 6.283f;
-        pSpeed[i] = 0.55f + rng.nextFloat() * 1.15f;
-        pRot[i] = rng.nextFloat() * 6.283f;
-        pMaxLife[i] = 4.5f + rng.nextFloat() * 8.5f;
-        pLife[i] = scatter ? rng.nextFloat() * pMaxLife[i] : 0f;
-
-        Mood m = targetMood != null ? targetMood : MOOD_FOREST;
-        float t = rng.nextFloat();
-
-        switch (mode) {
-            case MODE_SANDSTORM -> {
-                vx[i] = 2.0f + rng.nextFloat() * 3.8f;
-                vy[i] = -0.35f + (rng.nextFloat() - 0.5f) * 0.85f;
-                vz[i] = (rng.nextFloat() - 0.5f) * 1.8f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 2.2f;
-                int r = rng.nextInt(5);
-                if (r == 0) {
-                    pShape[i] = (byte) WorldFx.SMOKE;
-                    pSize[i] = 0.45f + rng.nextFloat() * 0.55f;
-                    pColor[i] = lerpRgb(0xFFC27A40, 0xFF9C5425, t);
-                } else if (r <= 2) {
-                    pShape[i] = (byte) WorldFx.SPARK;
-                    pSize[i] = 0.14f + rng.nextFloat() * 0.12f;
-                    pColor[i] = lerpRgb(0xFFF3BA76, 0xFFD07A39, t);
-                } else {
-                    pShape[i] = (byte) WorldFx.ORB;
-                    pSize[i] = 0.08f + rng.nextFloat() * 0.09f;
-                    pColor[i] = lerpRgb(0xFFE7A960, 0xFFBA6A30, t);
-                }
-            }
-            case MODE_BLIZZARD -> {
-                vx[i] = 1.6f + rng.nextFloat() * 3.4f;
-                vy[i] = -(2.2f + rng.nextFloat() * 2.1f);
-                vz[i] = (rng.nextFloat() - 0.5f) * 1.6f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 3.8f;
-                int r = rng.nextInt(6);
-                if (r == 0) {
-                    pShape[i] = (byte) WorldFx.SMOKE;
-                    pSize[i] = 0.55f + rng.nextFloat() * 0.55f;
-                    pColor[i] = 0xFFDCE7F2;
-                } else if (r == 1 || r == 2) {
-                    pShape[i] = (byte) WorldFx.SPARK;
-                    pSize[i] = 0.12f + rng.nextFloat() * 0.10f;
-                    pColor[i] = lerpRgb(0xFFFFFFFF, 0xFFCBD5E1, t);
-                } else {
-                    pShape[i] = (byte) WorldFx.FLAKE;
-                    pSize[i] = 0.10f + rng.nextFloat() * 0.14f;
-                    pColor[i] = lerpRgb(0xFFFFFFFF, 0xFFDBEAFE, t);
-                }
-            }
-            case MODE_FIREFLIES -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.25f;
-                vy[i] = (rng.nextFloat() - 0.5f) * 0.14f;
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.25f;
-                pSize[i] = 0.08f + rng.nextFloat() * 0.08f;
-                pSpin[i] = 0f;
-                pShape[i] = (byte) WorldFx.ORB;
-                pColor[i] = lerpRgb(m.colA, m.colB, t);
-            }
-            case MODE_PETALS -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.42f;
-                vy[i] = -(0.55f + rng.nextFloat() * 0.55f);
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.42f;
-                pSize[i] = 0.22f + rng.nextFloat() * 0.18f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 2.6f;
-                pShape[i] = (byte) (rng.nextInt(3) == 0 ? WorldFx.BLOSSOM : WorldFx.PETAL);
-                pColor[i] = lerpRgb(0xFFFCE7F3, 0xFFF472B6, t);
-            }
-            case MODE_SNOW -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.22f;
-                vy[i] = -(0.70f + rng.nextFloat() * 0.65f);
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.22f;
-                pSize[i] = 0.08f + rng.nextFloat() * 0.11f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 1.8f;
-                pShape[i] = (byte) (rng.nextInt(4) == 0 ? WorldFx.ORB : WorldFx.FLAKE);
-                pColor[i] = lerpRgb(0xFFFFFFFF, 0xFFDBEAFE, t);
-            }
-            case MODE_EMBERS -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.35f;
-                vy[i] = 0.45f + rng.nextFloat() * 1.15f;
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.35f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 3.0f;
-                int r = rng.nextInt(6);
-                if (r == 0) {
-                    pShape[i] = (byte) WorldFx.SMOKE;
-                    pSize[i] = 0.16f + rng.nextFloat() * 0.18f;
-                    pColor[i] = 0xFF4B3A36;
-                } else if (r == 1) {
-                    pShape[i] = (byte) WorldFx.SPARK;
-                    pSize[i] = 0.09f + rng.nextFloat() * 0.08f;
-                    pColor[i] = lerpRgb(0xFFFDE047, 0xFFFB923C, t);
-                } else {
-                    pShape[i] = (byte) WorldFx.EMBER;
-                    pSize[i] = 0.08f + rng.nextFloat() * 0.09f;
-                    pColor[i] = lerpRgb(0xFFF97316, 0xFFEF4444, t);
-                }
-            }
-            case MODE_LEAVES -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.4f;
-                vy[i] = -(0.50f + rng.nextFloat() * 0.55f);
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.4f;
-                pSize[i] = 0.15f + rng.nextFloat() * 0.14f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 3.2f;
-                int pick = rng.nextInt(3);
-                pShape[i] = (byte) (pick == 0 ? WorldFx.MAPLE : pick == 1 ? WorldFx.OAK : WorldFx.BIRCH);
-                pColor[i] = pick == 0 ? lerpRgb(0xFFEA580C, 0xFFF59E0B, t)
-                        : pick == 1 ? lerpRgb(0xFF65A30D, 0xFFA3E635, t)
-                        : lerpRgb(0xFFFACC15, 0xFFD97706, t);
-            }
-            case MODE_SPARKS -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.7f;
-                vy[i] = 0.25f + (rng.nextFloat() - 0.35f) * 0.8f;
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.7f;
-                pSize[i] = 0.08f + rng.nextFloat() * 0.07f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 2.5f;
-                pShape[i] = (byte) WorldFx.SPARK;
-                pColor[i] = lerpRgb(m.colA, m.colB, t);
-            }
-            case MODE_UNDERWATER -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.15f;
-                vy[i] = 0.18f + rng.nextFloat() * 0.35f;
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.15f;
-                pSize[i] = 0.07f + rng.nextFloat() * 0.07f;
-                pSpin[i] = 0f;
-                pShape[i] = (byte) WorldFx.ORB;
-                pColor[i] = lerpRgb(0xFF7DD3FC, 0xFFCCFBF1, t);
-            }
-            default -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.18f;
-                vy[i] = (rng.nextFloat() - 0.5f) * 0.12f;
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.18f;
-                pSize[i] = 0.07f + rng.nextFloat() * 0.09f;
-                pSpin[i] = (rng.nextFloat() - 0.5f) * 1.4f;
-                pShape[i] = (byte) (rng.nextInt(4) == 0 ? WorldFx.SPARKLE : WorldFx.ORB);
-                pColor[i] = lerpRgb(m.colA, m.colB, t);
-            }
-        }
+    private float jitter(float range) {
+        return 1f + (random.nextFloat() * 2f - 1f) * (eventRandom.getFloat() / 100f * range);
     }
 
-    private static int lerpRgb(int a, int b, float t) {
+    private int eslot() {
+        int p = ecount < MAX_EVENTS ? ecount++ : random.nextInt(MAX_EVENTS);
+        ecell[p] = Long.MIN_VALUE;
+        return p;
+    }
+
+    private void eset(int p, double x, double y, double z, double vx, double vy, double vz, double floorY) {
+        epos[p * 3] = x; epos[p * 3 + 1] = y; epos[p * 3 + 2] = z;
+        evel[p * 3] = vx; evel[p * 3 + 1] = vy; evel[p * 3 + 2] = vz;
+        efloor[p] = floorY;
+        erot[p * 2] = random.nextFloat() * 6.283f;
+        erot[p * 2 + 1] = (random.nextFloat() - 0.5f) * 8f * jitter(0.9f);
+        eage[p * 3] = 0f;
+        eage[p * 3 + 1] = eventLife.getFloat() * jitter(0.45f);
+        eage[p * 3 + 2] = Math.max(0.25f, jitter(0.6f));
+        ekind[p] = pickEventShape();
+        ecolor[p] = gradient(random.nextFloat());
+        eheavy[p] = false;
+    }
+
+    private int pickEventShape() {
+        int mask = 0;
+        for (int i = 0; i < EVENT_TYPES.size(); i++) {
+            if (eventTypes.isEnabled(EVENT_TYPES.get(i))) mask |= 1 << i;
+        }
+        if (mask != activeShapeMask) {
+            activeShapeMask = mask;
+            if (activeShapes.length < EVENT_TYPES.size()) activeShapes = new int[EVENT_TYPES.size()];
+            activeShapeCount = 0;
+            for (int i = 0; i < EVENT_TYPES.size(); i++) {
+                if ((mask & (1 << i)) == 0) continue;
+                activeShapes[activeShapeCount++] = switch (EVENT_TYPES.get(i)) {
+                    case "Hearts" -> WorldFx.HEART;
+                    case "Sparks" -> WorldFx.SPARK;
+                    case "Orbs" -> WorldFx.ORB;
+                    case "Snowflakes" -> WorldFx.FLAKE;
+                    case "Embers" -> WorldFx.EMBER;
+                    case "Petals" -> WorldFx.PETAL;
+                    case "Shards" -> WorldFx.DIAMOND;
+                    case "Bubbles" -> WorldFx.BUBBLE;
+                    case "Crosses" -> WorldFx.CROSS;
+                    case "Spikes" -> WorldFx.SPIKE;
+                    default -> WorldFx.STAR;
+                };
+            }
+        }
+        return activeShapeCount == 0 ? WorldFx.SPARK : activeShapes[random.nextInt(activeShapeCount)];
+    }
+
+    private boolean blockSolid(int i, double x, double y, double z) {
+        int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+        long key = BlockPos.asLong(bx, by, bz);
+        int b = i * 6;
+        if (ecell[i] != key) {
+            ecell[i] = key;
+            ebox[b] = 1f;
+            ebox[b + 3] = 0f;
+            cursor.set(bx, by, bz);
+            BlockState state = mc.world.getBlockState(cursor);
+            if (!state.isAir()) {
+                VoxelShape shape = state.getCollisionShape(mc.world, cursor);
+                if (!shape.isEmpty()) {
+                    ebox[b] = (float) shape.getMin(Direction.Axis.X);
+                    ebox[b + 1] = (float) shape.getMin(Direction.Axis.Y);
+                    ebox[b + 2] = (float) shape.getMin(Direction.Axis.Z);
+                    ebox[b + 3] = (float) shape.getMax(Direction.Axis.X);
+                    ebox[b + 4] = (float) shape.getMax(Direction.Axis.Y);
+                    ebox[b + 5] = (float) shape.getMax(Direction.Axis.Z);
+                }
+            }
+        }
+        if (ebox[b] > ebox[b + 3]) return false;
+        double lx = x - bx, ly = y - by, lz = z - bz;
+        return lx >= ebox[b] && lx <= ebox[b + 3] && ly >= ebox[b + 1] && ly <= ebox[b + 4]
+                && lz >= ebox[b + 2] && lz <= ebox[b + 5];
+    }
+
+    private void ecopy(int from, int to) {
+        if (from == to) return;
+        System.arraycopy(epos, from * 3, epos, to * 3, 3);
+        System.arraycopy(evel, from * 3, evel, to * 3, 3);
+        System.arraycopy(eage, from * 3, eage, to * 3, 3);
+        System.arraycopy(erot, from * 2, erot, to * 2, 2);
+        efloor[to] = efloor[from];
+        ekind[to] = ekind[from];
+        ecolor[to] = ecolor[from];
+        eheavy[to] = eheavy[from];
+        ecell[to] = ecell[from];
+        System.arraycopy(ebox, from * 6, ebox, to * 6, 6);
+    }
+
+    private static float smooth(float a, float b, float x) {
+        float t = Math.max(0f, Math.min(1f, (x - a) / (b - a)));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static int lerpColor(int a, int b, float t) {
+        t = Math.max(0f, Math.min(1f, t));
         int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
         int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
-        return 0xFF000000
-                | ((int) (ar + (br - ar) * t) << 16)
-                | ((int) (ag + (bg - ag) * t) << 8)
-                | (int) (ab + (bb - ab) * t);
+        return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16)
+                | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
     }
 }

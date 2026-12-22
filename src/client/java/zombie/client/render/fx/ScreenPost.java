@@ -75,10 +75,8 @@ public final class ScreenPost {
         }
 
         STATE.save(2, SAVE_FLAGS);
-        boolean srgbWasOn = glIsEnabled(GL_FRAMEBUFFER_SRGB);
         try {
             GlStateBackup.neutral(false);
-            glDisable(GL_FRAMEBUFFER_SRGB);
             glDisable(GL_SCISSOR_TEST);
             glDisable(GL_STENCIL_TEST);
             glDisable(GL_DEPTH_TEST);
@@ -158,10 +156,12 @@ public final class ScreenPost {
                 program.setFloat("uChromatic", amb.chromatic());
                 program.setFloat("uHaze", amb.haze());
                 program.setVec3("uHazeColor", amb.hazeR(), amb.hazeG(), amb.hazeB());
+                program.setFloat("uFlash", amb.flashStrength());
             } else {
                 program.setFloat("uAmbStrength", 0f);
                 program.setFloat("uChromatic", 0f);
                 program.setFloat("uHaze", 0f);
+                program.setFloat("uFlash", 0f);
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
@@ -187,11 +187,6 @@ public final class ScreenPost {
             if (framebuffer != 0) {
                 glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
-            }
-            if (srgbWasOn) {
-                glEnable(GL_FRAMEBUFFER_SRGB);
-            } else {
-                glDisable(GL_FRAMEBUFFER_SRGB);
             }
             STATE.restore();
         }

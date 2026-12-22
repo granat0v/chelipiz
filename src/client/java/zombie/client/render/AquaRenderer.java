@@ -28,8 +28,9 @@ public final class AquaRenderer {
     private static final BackdropBlur BLUR = new BackdropBlur();
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static final zombie.client.render.gl.BufferRing UNIFORMS =
-            new zombie.client.render.gl.BufferRing("Zombie frame uniforms", GpuBuffer.USAGE_UNIFORM, 16);
+            new zombie.client.render.gl.BufferRing("Zombie frame uniforms", GpuBuffer.USAGE_UNIFORM, 32);
     private static long lastFrame = -1L;
+    private static long frameId;
     private static float uiScale = 2f;
 
     private AquaRenderer() {
@@ -59,10 +60,13 @@ public final class AquaRenderer {
     }
 
     public static void renderUnderGui() {
+        frameId++;
         MinecraftClient client = MinecraftClient.getInstance();
-        renderWorldLayers(client);
-        // BetterMinecraft screen post (saturation, contrast, sharpen) over the world and the HUD, before the menus
+        // Run ScreenPost over the finished world BEFORE HUD/GUI layers so HUD text and glass never flicker
+        // or sit between a Blaze3D pass and raw-GL framebuffer manipulation.
         zombie.client.render.fx.ScreenPost.render();
+        BLUR.beginStage(frameId, BackdropBlur.Stage.UNDER_GUI);
+        renderWorldLayers(client);
     }
 
     private static void renderWorldLayers(MinecraftClient client) {
@@ -130,6 +134,7 @@ public final class AquaRenderer {
         double mx = client.mouse.getX() * fbWidth / Math.max(1, window.getWidth());
         double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
 
+        BLUR.beginStage(frameId, BackdropBlur.Stage.OVER_GUI);
         if (over || layer != null) {
             CANVAS.begin(fbWidth, fbHeight);
             CANVAS.pushTransform(0f, 0f, uiScale);

@@ -2,6 +2,7 @@ package zombie.client.module.impl;
 
 import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.util.Window;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.ExperienceOrbEntity;
 import net.minecraft.entity.ItemEntity;
@@ -26,56 +27,70 @@ import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.setting.BoolSetting;
-import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
+import zombie.client.render.fx.AmbienceSkyPass;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryMXBean;
+import java.lang.management.MemoryUsage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Built-in performance optimizer without external mods:
+ * Single unified adaptive performance engine — zero manual mode presets.
+ * <p>
+ * Profiles the user's PC or laptop once (CPU threads, heap/RAM, GPU vendor &amp; renderer, software GL,
+ * integrated vs dedicated, battery status on Linux laptops, display refresh rate and framebuffer resolution),
+ * then tracks a 120-frame rolling frametime ring (EMA, P95, spike jitter) alongside live game context
+ * (PvP combat, fast movement, open GUI, minimized window, heap pressure) to smoothly steer:
  * <ul>
- *   <li>Inspects CPU threads, JVM memory, GPU renderer and monitor refresh rate to pick the best
- *       vanilla {@link GameOptions} automatically (fully restored when disabled).</li>
- *   <li>Tracks real frame times and combat state (PvP anti-freeze) to smoothly adjust entity culling,
- *       vanilla particle throttling and HUD blur reuse on the fly — never rebuilding chunks mid-fight.</li>
- *   <li>Runs preventive GC strictly outside combat when heap pressure is high, avoiding stop-the-world
- *       stutters in duels.</li>
+ *   <li>Vanilla {@link GameOptions} tuned to hardware &amp; battery (restored cleanly on disable; view distance
+ *       is never changed mid-fight).</li>
+ *   <li>Continuous {@code qualityFactor} (0.22..1.0) driving Ambience volumetric fog octaves, snow footprints
+ *       budget, weather/ambient particle density, and flicker-free Dual Kawase blur depth.</li>
+ *   <li>Smart entity culling (never hides players, bosses, crystals or projectiles) &amp; particle throttling.</li>
+ *   <li>Safe preventive GC strictly outside combat when JVM heap pressure climbs high.</li>
  * </ul>
  */
 public final class Optimazer extends Module {
     private static final Logger LOG = LoggerFactory.getLogger("Zombie/Optimazer");
+    private static final int RING_SIZE = 120;
     private static Optimazer instance;
 
-    private final ModeSetting profile = add(new ModeSetting("Profile", "Auto",
-            "Auto", "PvP", "Balanced", "Max FPS", "Quality")
-            .describe("Hardware-aware preset for game options and dynamic tuning"));
     private final NumberSetting targetFps = add(new NumberSetting("Target FPS", 0, 0, 360, 15).suffix(" FPS")
-            .describe("0 follows your monitor refresh rate"));
+            .describe("0 follows your monitor refresh rate automatically"));
     private final BoolSetting applyOptions = add(new BoolSetting("Apply game options", true)
-            .describe("Applies the best Minecraft video settings for this PC and restores them on disable"));
-    private final BoolSetting dynamicPvp = add(new BoolSetting("Dynamic PvP", true)
-            .describe("Silently adjusts lightweight limits on FPS drops and protects duels from freezes"));
+            .describe("Continuously picks optimal Minecraft video settings for this PC/laptop and restores them on disable"));
+    private final BoolSetting adaptiveEngine = add(new BoolSetting("Adaptive engine", true)
+            .describe("Dynamically adjusts limits using frametime EMA, P95 spikes, combat and battery state"));
     private final BoolSetting smartCulling = add(new BoolSetting("Smart culling", true)
-            .describe("Skips distant clutter entities; never hides players, crystals or projectiles"));
+            .describe("Skips distant clutter entities; never hides players, crystals, bosses or projectiles"));
     private final BoolSetting particleLimiter = add(new BoolSetting("Particle limiter", true)
-            .describe("Thins out vanilla particles automatically when frame rate dips"));
-    private final BoolSetting blurOpt = add(new BoolSetting("Blur optimization", true)
-            .describe("Reuses the glass HUD blur buffer across frames during heavy load or combat"));
+            .describe("Smoothly thins vanilla particles when frame pressure rises"));
+    private final BoolSetting blurScaling = add(new BoolSetting("Blur scaling", true)
+            .describe("Lowers glass blur pyramid depth under heavy GPU load without ever skipping frames or flickering"));
     private final BoolSetting memoryGuard = add(new BoolSetting("Memory guard", true)
-            .describe("Prevents heap-full GC pauses mid-fight by collecting only when safe outside PvP"));
+            .describe("Monitors heap pressure and runs preventive GC strictly outside combat"));
 
-    // Hardware inspection (populated once on the render thread)
+    // Hardware profile (filled once on render thread)
     private volatile boolean profiled;
     private int cpuThreads = 4;
     private long maxRamMb = 2048L;
     private int refreshHz = 60;
     private String gpuName = "";
+    private String gpuVendor = "";
+    private boolean softwareGl;
     private boolean integratedGpu;
-    private int hardwareScore = 2; // 0 weak, 1 medium, 2 high, 3 ultra
-    private String lastAppliedProfile = "";
+    private boolean dedicatedGpu;
+    private boolean laptopHint;
+    private boolean onBattery;
+    private long lastBatteryCheckNs;
+    private float hwPower = 0.5f; // continuous 0.0 (weak/software/low-power) .. 1.0 (flagship desktop)
 
-    // Saved vanilla options for full restore on disable
+    // Saved vanilla options for complete restore on disable
     private boolean optionsSaved;
     private int origViewDistance;
     private int origSimDistance;
@@ -91,24 +106,41 @@ public final class Optimazer extends Module {
     private int origMaxFps;
     private boolean origVsync;
 
-    // Frame timing & adaptive tier (0 = full, 1 = light, 2 = medium, 3 = rescue)
+    // Frame telemetry ring (120 frames, zero allocations)
+    private static final float[] FRAME_RING = new float[RING_SIZE];
+    private static final float[] SORT_SCRATCH = new float[RING_SIZE];
+    private static int ringIndex;
+    private static int ringFill;
     private static long lastFrameNs;
+    private static float emaMs = 16.67f;
+    private static float p95Ms = 16.67f;
     private static float smoothFps = 60f;
-    private static float worstFrameMs;
     private static int spikeCount;
+    private long lastStatsNs;
+
+    // Adaptive state: continuous pressure 0..1, quality 0.22..1.0, discrete tier 0..4
+    private float pressure;
+    private float qualityFactor = 1f;
     private int tier;
+    private boolean optionsAppliedOnce;
     private long lastTierChangeNs;
     private long lastChunkAdjustNs;
     private long lastCombatNs;
     private long lastGcNs;
-    private long lastOptionsApplyNs;
-    private boolean lastCombatState;
+    private long lastJoinNs;
+    private net.minecraft.client.world.ClientWorld lastWorld;
+    private boolean inCombat;
+    private boolean movingFast;
     private int lastHurtTime;
     private int baseViewDistance = 10;
     private int baseSimDistance = 8;
+    private int appliedView = -1;
+    private int appliedSim = -1;
+    private float heapRatio;
+    private MemoryMXBean memoryBean;
 
     public Optimazer() {
-        super("Optimazer", "Hardware-aware FPS boost and dynamic PvP anti-freeze without external mods",
+        super("Optimazer", "Unified self-adapting FPS engine tuned to your PC/laptop and live load",
                 Category.PLAYER);
         instance = this;
     }
@@ -123,18 +155,36 @@ public final class Optimazer extends Module {
         if (!isEnabled()) {
             return "";
         }
-        String tierTag = tier > 0 ? " T" + tier : "";
-        return Math.round(smoothFps) + " FPS" + tierTag;
+        int fps = Math.round(smoothFps);
+        if (onBattery) {
+            return fps + " FPS · Eco";
+        }
+        return switch (tier) {
+            case 4, 3 -> fps + " FPS · Boost";
+            case 2, 1 -> fps + " FPS · Auto";
+            default -> fps + " FPS";
+        };
     }
 
     @Override
     protected void onEnable() {
         tier = 0;
+        pressure = 0f;
+        qualityFactor = 1f;
         spikeCount = 0;
-        worstFrameMs = 0f;
-        lastAppliedProfile = "";
-        lastTierChangeNs = System.nanoTime();
-        lastChunkAdjustNs = System.nanoTime();
+        optionsAppliedOnce = false;
+        appliedView = -1;
+        appliedSim = -1;
+        long now = System.nanoTime();
+        lastTierChangeNs = now;
+        lastChunkAdjustNs = now;
+        lastJoinNs = now;
+        if (memoryBean == null) {
+            try {
+                memoryBean = ManagementFactory.getMemoryMXBean();
+            } catch (Throwable ignored) {
+            }
+        }
         if (mc.options != null) {
             saveOriginalOptions(mc.options);
         }
@@ -143,8 +193,10 @@ public final class Optimazer extends Module {
     @Override
     protected void onDisable() {
         tier = 0;
+        pressure = 0f;
+        qualityFactor = 1f;
         restoreOriginalOptions();
-        lastAppliedProfile = "";
+        optionsAppliedOnce = false;
     }
 
     // ------------------------------------------------------------------ per-frame hook
@@ -155,16 +207,16 @@ public final class Optimazer extends Module {
         if (lastFrameNs != 0L) {
             float dtMs = (now - lastFrameNs) / 1_000_000f;
             if (dtMs > 0.25f && dtMs < 500f) {
-                float instFps = 1000f / dtMs;
-                smoothFps += (instFps - smoothFps) * 0.08f;
-                if (dtMs > worstFrameMs) {
-                    worstFrameMs = dtMs;
-                } else {
-                    worstFrameMs *= 0.985f;
+                FRAME_RING[ringIndex] = dtMs;
+                ringIndex = (ringIndex + 1) % RING_SIZE;
+                if (ringFill < RING_SIZE) {
+                    ringFill++;
                 }
-                if (dtMs > 38f) {
-                    spikeCount = Math.min(20, spikeCount + 1);
-                } else if (spikeCount > 0 && dtMs < 22f) {
+                emaMs += (dtMs - emaMs) * 0.085f;
+                smoothFps = emaMs > 0.1f ? Math.min(999f, 1000f / emaMs) : smoothFps;
+                if (dtMs > emaMs * 1.65f && dtMs > 24f) {
+                    spikeCount = Math.min(24, spikeCount + 1);
+                } else if (spikeCount > 0 && dtMs < Math.max(18f, emaMs * 1.15f)) {
                     spikeCount--;
                 }
             }
@@ -178,18 +230,50 @@ public final class Optimazer extends Module {
         if (!self.profiled) {
             self.inspectHardware();
         }
+        if (now - self.lastBatteryCheckNs > 10_000_000_000L) {
+            self.lastBatteryCheckNs = now;
+            self.pollBattery();
+        }
+        if (now - self.lastStatsNs > 250_000_000L && ringFill >= 8) {
+            self.lastStatsNs = now;
+            self.recomputeP95();
+            self.updateHeapRatio();
+        }
         if (self.applyOptions.isEnabled()) {
-            String wanted = self.profile.get();
-            if (!wanted.equals(self.lastAppliedProfile) && now - self.lastOptionsApplyNs > 400_000_000L) {
-                self.applyBestOptions(wanted);
-                self.lastAppliedProfile = wanted;
-                self.lastOptionsApplyNs = now;
+            if (!self.optionsAppliedOnce) {
+                self.computeBaseDistances();
+                self.applyUnifiedOptions();
+                self.optionsAppliedOnce = true;
             }
         } else if (self.optionsSaved) {
             self.restoreOriginalOptions();
-            self.lastAppliedProfile = "";
+            self.optionsAppliedOnce = false;
         }
-        self.updateAdaptiveTier(now);
+        self.updateAdaptiveState(now);
+    }
+
+    private void recomputeP95() {
+        int n = ringFill;
+        System.arraycopy(FRAME_RING, 0, SORT_SCRATCH, 0, n);
+        Arrays.sort(SORT_SCRATCH, 0, n);
+        int idx = Math.min(n - 1, Math.max(0, (int) Math.floor(n * 0.95)));
+        p95Ms = SORT_SCRATCH[idx];
+    }
+
+    private void updateHeapRatio() {
+        try {
+            if (memoryBean != null) {
+                MemoryUsage u = memoryBean.getHeapMemoryUsage();
+                if (u.getMax() > 0L) {
+                    heapRatio = (float) (u.getUsed() / (double) u.getMax());
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        Runtime rt = Runtime.getRuntime();
+        long max = rt.maxMemory();
+        heapRatio = max > 0L ? (float) ((rt.totalMemory() - rt.freeMemory()) / (double) max) : 0f;
     }
 
     // ------------------------------------------------------------------ tick hook
@@ -197,33 +281,37 @@ public final class Optimazer extends Module {
     @Override
     public void onTick() {
         if (mc.player == null || mc.world == null) {
+            lastWorld = null;
             return;
         }
         long now = System.nanoTime();
-        boolean inCombat = detectCombat();
-        if (inCombat) {
+        if (mc.world != lastWorld) {
+            lastWorld = mc.world;
+            lastJoinNs = now;
+        }
+        if (detectCombat()) {
             lastCombatNs = now;
         }
-        lastCombatState = now - lastCombatNs < 5_000_000_000L;
+        inCombat = now - lastCombatNs < 5_000_000_000L;
+        Vec3d vel = mc.player.getVelocity();
+        double hSpeedSq = vel.x * vel.x + vel.z * vel.z;
+        movingFast = mc.player.isGliding() || hSpeedSq > 0.095;
 
-        // Safe chunk/view distance adjustment ONLY outside combat with long cooldown (never mid-fight!)
-        if (dynamicPvp.isEnabled() && applyOptions.isEnabled() && !lastCombatState
-                && mc.currentScreen == null && now - lastChunkAdjustNs > 10_000_000_000L) {
+        // Safe view/simulation distance tuning strictly outside combat & after world warmup
+        if (adaptiveEngine.isEnabled() && applyOptions.isEnabled()
+                && !inCombat && mc.currentScreen == null && !mc.getWindow().isMinimized()
+                && now - lastJoinNs > 6_000_000_000L
+                && now - lastChunkAdjustNs > 9_000_000_000L) {
             adjustDistancesCalmly(now);
         }
 
-        // Preventive GC strictly outside combat when heap is nearly full
-        if (memoryGuard.isEnabled() && (now - lastCombatNs > 8_000_000_000L || mc.currentScreen != null)
-                && now - lastGcNs > 45_000_000_000L) {
-            Runtime rt = Runtime.getRuntime();
-            long max = rt.maxMemory();
-            if (max > 0L) {
-                long used = rt.totalMemory() - rt.freeMemory();
-                if (used / (double) max > 0.82) {
-                    lastGcNs = now;
-                    System.gc();
-                }
-            }
+        // Preventive GC strictly outside combat when heap gets tight
+        if (memoryGuard.isEnabled()
+                && (now - lastCombatNs > 8_000_000_000L || mc.currentScreen != null)
+                && now - lastGcNs > 40_000_000_000L
+                && heapRatio > (maxRamMb <= 3072L ? 0.78f : 0.84f)) {
+            lastGcNs = now;
+            System.gc();
         }
     }
 
@@ -234,75 +322,142 @@ public final class Optimazer extends Module {
         int hurt = mc.player.hurtTime;
         boolean hit = hurt > lastHurtTime;
         lastHurtTime = hurt;
-        if (hit || hurt > 0 || mc.player.handSwinging && mc.targetedEntity instanceof PlayerEntity) {
+        if (hit || hurt > 0 || (mc.player.handSwinging && mc.targetedEntity instanceof PlayerEntity)) {
             return true;
         }
         if (mc.options.attackKey.isPressed() && mc.targetedEntity != null) {
             return true;
         }
         for (PlayerEntity other : mc.world.getPlayers()) {
-            if (other != mc.player && !other.isSpectator() && other.squaredDistanceTo(mc.player) < 14.0 * 14.0) {
+            if (other != mc.player && !other.isSpectator() && other.squaredDistanceTo(mc.player) < 15.0 * 15.0) {
                 return true;
             }
         }
         return false;
     }
 
-    private void updateAdaptiveTier(long now) {
-        if (!dynamicPvp.isEnabled()) {
+    private void updateAdaptiveState(long now) {
+        if (!adaptiveEngine.isEnabled()) {
+            pressure = 0f;
+            qualityFactor = 1f;
             tier = 0;
             return;
         }
-        float goal = effectiveTargetFps();
-        float fps = smoothFps;
-        boolean severeSpike = spikeCount >= 4 || worstFrameMs > (lastCombatState ? 42f : 55f);
-        int wanted = tier;
-
-        if (fps < goal * 0.45f || fps < 28f) {
-            wanted = 3;
-        } else if (fps < goal * 0.68f || (lastCombatState && severeSpike)) {
-            wanted = 2;
-        } else if (fps < goal * 0.88f || severeSpike) {
-            wanted = 1;
-        } else if (fps > goal * 0.96f && !severeSpike) {
-            wanted = Math.max(0, tier - 1);
+        Window win = mc.getWindow();
+        if (win != null && win.isMinimized()) {
+            pressure = 1f;
+            qualityFactor = 0.2f;
+            tier = 4;
+            return;
         }
 
-        long cooldown = wanted > tier ? 700_000_000L : 2_500_000_000L;
+        float goalFps = effectiveTargetFps();
+        float goalMs = 1000f / Math.max(30f, goalFps);
+        float avgRatio = emaMs / goalMs;
+        float p95Ratio = p95Ms / (goalMs * 1.35f);
+        float spikeTerm = Math.min(0.45f, spikeCount * 0.032f);
+        float ramTerm = Math.max(0f, (heapRatio - 0.72f) * 1.4f);
+        float contextTerm = (inCombat ? 0.14f : 0f) + (onBattery ? 0.16f : 0f)
+                + (movingFast ? 0.07f : 0f) + (softwareGl ? 0.28f : 0f);
+        float resScale = resolutionPressure();
+
+        float rawPressure = Math.max(0f, Math.min(1f,
+                Math.max(0f, (avgRatio - 0.85f) * 0.85f)
+                        + Math.max(0f, (p95Ratio - 0.9f) * 0.45f)
+                        + spikeTerm + ramTerm + contextTerm + resScale));
+
+        // Fast attack on drops, slow smooth release on recovery (prevents oscillation)
+        float alpha = rawPressure > pressure ? 0.22f : 0.035f;
+        pressure += (rawPressure - pressure) * alpha;
+
+        float baseCap = softwareGl ? 0.65f : onBattery ? 0.78f : (0.58f + 0.42f * hwPower);
+        float targetQuality = Math.max(0.22f, Math.min(1f, baseCap * (1f - pressure * 0.68f)));
+        qualityFactor += (targetQuality - qualityFactor) * (targetQuality < qualityFactor ? 0.16f : 0.04f);
+
+        int wanted;
+        if (pressure > 0.80f || smoothFps < 26f) {
+            wanted = 4;
+        } else if (pressure > 0.60f || smoothFps < goalFps * 0.52f) {
+            wanted = 3;
+        } else if (pressure > 0.40f || smoothFps < goalFps * 0.72f) {
+            wanted = 2;
+        } else if (pressure > 0.20f || smoothFps < goalFps * 0.90f) {
+            wanted = 1;
+        } else {
+            wanted = 0;
+        }
+
+        long cooldown = wanted > tier ? 550_000_000L : 3_200_000_000L;
         if (wanted != tier && now - lastTierChangeNs > cooldown) {
             tier = wanted;
             lastTierChangeNs = now;
-            // Apply instant, stall-free toggles (never touching viewDistance here!)
-            if (mc.options != null) {
-                if (tier >= 2) {
-                    mc.options.getEntityShadows().setValue(false);
-                } else if (tier == 0 && applyOptions.isEnabled() && hardwareScore >= 2
-                        && !profile.is("Max FPS") && !profile.is("PvP")) {
-                    mc.options.getEntityShadows().setValue(origEntityShadows);
-                }
-            }
+            applyInstantToggles();
+        }
+    }
+
+    private float resolutionPressure() {
+        Window win = mc.getWindow();
+        if (win == null) {
+            return 0f;
+        }
+        long pixels = (long) win.getFramebufferWidth() * win.getFramebufferHeight();
+        if (dedicatedGpu) {
+            return pixels > 3_800_000L ? 0.08f : 0f;
+        }
+        if (pixels > 3_800_000L) return 0.22f;
+        if (pixels > 2_200_000L) return 0.10f;
+        return 0f;
+    }
+
+    private void applyInstantToggles() {
+        GameOptions o = mc.options;
+        if (o == null) {
+            return;
+        }
+        // Instant zero-stall toggles (never modifying viewDistance here)
+        if (tier >= 2 || onBattery || softwareGl) {
+            setIfDiff(o.getEntityShadows(), false);
+        } else if (applyOptions.isEnabled() && hwPower >= 0.72f && !inCombat) {
+            setIfDiff(o.getEntityShadows(), origEntityShadows);
+        }
+        if (applyOptions.isEnabled() && !AmbienceSkyPass.replacesSky()) {
+            CloudRenderMode wantCloud = (tier >= 2 || onBattery || hwPower < 0.65f)
+                    ? CloudRenderMode.OFF : CloudRenderMode.FAST;
+            setIfDiff(o.getCloudRenderMode(), wantCloud);
+        }
+        if (applyOptions.isEnabled()) {
+            double scale = Math.max(0.5, Math.min(1.0,
+                    (0.58 + 0.42 * hwPower) - tier * 0.08 - (inCombat ? 0.06 : 0.0)));
+            double snapped = Math.round(scale * 20.0) / 20.0;
+            setIfDiff(o.getEntityDistanceScaling(), snapped);
         }
     }
 
     private void adjustDistancesCalmly(long now) {
-        GameOptions opt = mc.options;
-        if (opt == null) {
+        GameOptions o = mc.options;
+        if (o == null) {
             return;
         }
-        float goal = effectiveTargetFps();
-        int curView = opt.getViewDistance().getValue();
-        int curSim = opt.getSimulationDistance().getValue();
-        if (tier >= 2 && curView > Math.max(6, baseViewDistance - 3)) {
-            opt.getViewDistance().setValue(curView - 1);
-            if (curSim > Math.max(5, baseSimDistance - 2)) {
-                opt.getSimulationDistance().setValue(curSim - 1);
-            }
+        int curView = o.getViewDistance().getValue();
+        int curSim = o.getSimulationDistance().getValue();
+        int minView = Math.max(5, Math.min(baseViewDistance, Math.round(baseViewDistance * 0.62f)));
+        int minSim = Math.max(4, Math.min(baseSimDistance, Math.round(baseSimDistance * 0.65f)));
+
+        if (tier >= 2 && curView > minView) {
+            int nextView = curView - 1;
+            int nextSim = Math.max(minSim, curSim - (curSim > minSim ? 1 : 0));
+            setIfDiff(o.getViewDistance(), nextView);
+            setIfDiff(o.getSimulationDistance(), nextSim);
+            appliedView = nextView;
+            appliedSim = nextSim;
             lastChunkAdjustNs = now;
-        } else if (tier == 0 && smoothFps > goal * 1.05f && curView < baseViewDistance) {
-            opt.getViewDistance().setValue(curView + 1);
-            if (curSim < baseSimDistance) {
-                opt.getSimulationDistance().setValue(curSim + 1);
-            }
+        } else if (tier == 0 && pressure < 0.14f && !onBattery && curView < baseViewDistance) {
+            int nextView = curView + 1;
+            int nextSim = Math.min(baseSimDistance, curSim + (curSim < baseSimDistance ? 1 : 0));
+            setIfDiff(o.getViewDistance(), nextView);
+            setIfDiff(o.getSimulationDistance(), nextSim);
+            appliedView = nextView;
+            appliedSim = nextSim;
             lastChunkAdjustNs = now;
         }
     }
@@ -311,6 +466,12 @@ public final class Optimazer extends Module {
         int custom = targetFps.getInt();
         if (custom > 0) {
             return custom;
+        }
+        if (onBattery) {
+            return Math.max(45f, Math.min(60f, refreshHz));
+        }
+        if (softwareGl) {
+            return 30f;
         }
         return Math.max(60f, Math.min(240f, refreshHz));
     }
@@ -334,30 +495,74 @@ public final class Optimazer extends Module {
         }
         try {
             String r = GL11.glGetString(GL11.GL_RENDERER);
+            String v = GL11.glGetString(GL11.GL_VENDOR);
             gpuName = r == null ? "" : r.trim();
+            gpuVendor = v == null ? "" : v.trim();
         } catch (Throwable ignored) {
             gpuName = "";
+            gpuVendor = "";
         }
-        String g = gpuName.toLowerCase(Locale.ROOT);
-        integratedGpu = g.contains("intel") || g.contains("uhd") || g.contains("iris")
-                || g.contains("hd graphics") || g.contains("radeon(tm) graphics")
-                || g.contains("llvmpipe") || g.contains("swiftshader") || g.contains("software")
-                || (g.contains("vega") && !g.contains("rx vega"));
-        boolean dedicated = g.contains("rtx") || g.contains("gtx") || g.contains("geforce")
-                || g.contains("radeon rx") || g.contains("arc a") || g.contains("arc b")
-                || g.contains("apple m");
+        String g = (gpuVendor + " " + gpuName).toLowerCase(Locale.ROOT);
+        softwareGl = g.contains("llvmpipe") || g.contains("swiftshader") || g.contains("softpipe")
+                || g.contains("software") || g.contains("microsoft basic");
+        integratedGpu = softwareGl || g.contains("intel") && !g.contains("arc a") && !g.contains("arc b")
+                || g.contains("uhd") || g.contains("iris") || g.contains("hd graphics")
+                || g.contains("radeon(tm) graphics")
+                || (g.contains("vega") && !g.contains("rx vega"))
+                || g.contains("adreno") || g.contains("mali");
+        dedicatedGpu = !softwareGl && (g.contains("rtx") || g.contains("gtx") || g.contains("geforce")
+                || g.contains("radeon rx") || g.contains("rx vega") || g.contains("arc a")
+                || g.contains("arc b") || g.contains("apple m"));
 
-        int score = 1;
-        if (cpuThreads >= 12 && maxRamMb >= 6000L && dedicated) {
-            score = 3;
-        } else if (cpuThreads >= 8 && maxRamMb >= 4000L && (dedicated || g.contains("apple"))) {
-            score = 2;
-        } else if (cpuThreads <= 4 || maxRamMb < 2600L || integratedGpu) {
-            score = 0;
+        laptopHint = g.contains("laptop") || g.contains("mobile") || g.contains("max-q")
+                || (integratedGpu && !softwareGl && cpuThreads <= 12)
+                || hasBatterySysfs();
+        pollBattery();
+
+        float cpuScore = Math.max(0f, Math.min(1f, (cpuThreads - 2f) / 14f));
+        float ramScore = Math.max(0f, Math.min(1f, (maxRamMb - 1536f) / 6656f));
+        float gpuScore = softwareGl ? 0.0f : dedicatedGpu ? 0.92f : g.contains("apple") ? 0.85f : 0.35f;
+        if (g.contains("rtx 40") || g.contains("rtx 50") || g.contains("rx 79") || g.contains("rx 8")) {
+            gpuScore = 1.0f;
         }
-        hardwareScore = score;
-        LOG.info("Optimazer profile: {} threads, {} MB RAM, {} Hz, GPU='{}' (score {})",
-                cpuThreads, maxRamMb, refreshHz, gpuName, hardwareScore);
+        hwPower = Math.max(0.05f, Math.min(1f, gpuScore * 0.55f + cpuScore * 0.25f + ramScore * 0.20f));
+        computeBaseDistances();
+        LOG.info("Optimazer hardware: {} ({}), {} thr, {} MB, {} Hz, laptop={}, battery={}, hwPower={}",
+                gpuName, gpuVendor, cpuThreads, maxRamMb, refreshHz, laptopHint, onBattery,
+                String.format(Locale.ROOT, "%.2f", hwPower));
+    }
+
+    private static boolean hasBatterySysfs() {
+        try {
+            return Files.exists(Path.of("/sys/class/power_supply/BAT0/status"))
+                    || Files.exists(Path.of("/sys/class/power_supply/BAT1/status"));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private void pollBattery() {
+        boolean bat = false;
+        try {
+            for (String name : new String[]{"BAT0", "BAT1"}) {
+                Path p = Path.of("/sys/class/power_supply/" + name + "/status");
+                if (Files.isReadable(p)) {
+                    String s = Files.readString(p).trim().toLowerCase(Locale.ROOT);
+                    if (s.contains("discharging")) {
+                        bat = true;
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        onBattery = bat;
+    }
+
+    private void computeBaseDistances() {
+        float eff = onBattery ? hwPower * 0.72f : hwPower;
+        baseViewDistance = Math.max(6, Math.min(16, Math.round(6f + eff * 10f)));
+        baseSimDistance = Math.max(5, Math.min(10, Math.round(5f + eff * 5f)));
     }
 
     private void saveOriginalOptions(GameOptions o) {
@@ -380,144 +585,35 @@ public final class Optimazer extends Module {
         optionsSaved = true;
     }
 
-    private void applyBestOptions(String mode) {
+    private void applyUnifiedOptions() {
         GameOptions o = mc.options;
         if (o == null) {
             return;
         }
         saveOriginalOptions(o);
 
-        int view;
-        int sim;
-        double entityScale;
-        ParticlesMode particles;
-        CloudRenderMode clouds;
-        int cloudDist;
-        boolean shadows;
-        boolean ao;
-        int blend;
-        boolean cutout;
-        boolean vignette;
-        int fpsCap;
-        boolean vsync;
+        boolean high = hwPower >= 0.72f && !onBattery;
+        boolean mid = hwPower >= 0.42f && !softwareGl;
 
-        switch (mode) {
-            case "Max FPS" -> {
-                view = hardwareScore >= 2 ? 8 : 6;
-                sim = 5;
-                entityScale = 0.6;
-                particles = ParticlesMode.MINIMAL;
-                clouds = CloudRenderMode.OFF;
-                cloudDist = 2;
-                shadows = false;
-                ao = false;
-                blend = 0;
-                cutout = false;
-                vignette = false;
-                fpsCap = 260;
-                vsync = false;
-            }
-            case "PvP" -> {
-                view = hardwareScore >= 2 ? 10 : 8;
-                sim = 6;
-                entityScale = 0.8;
-                particles = ParticlesMode.DECREASED;
-                clouds = CloudRenderMode.OFF;
-                cloudDist = 4;
-                shadows = false;
-                ao = hardwareScore >= 2;
-                blend = 0;
-                cutout = false;
-                vignette = false;
-                fpsCap = Math.min(260, Math.max(120, refreshHz * 2));
-                vsync = false;
-            }
-            case "Quality" -> {
-                view = Math.min(18, 10 + hardwareScore * 2);
-                sim = Math.min(12, 6 + hardwareScore * 2);
-                entityScale = hardwareScore >= 2 ? 1.0 : 0.85;
-                particles = hardwareScore >= 1 ? ParticlesMode.ALL : ParticlesMode.DECREASED;
-                clouds = hardwareScore >= 2 ? CloudRenderMode.FANCY : CloudRenderMode.FAST;
-                cloudDist = hardwareScore >= 2 ? 64 : 24;
-                shadows = hardwareScore >= 2;
-                ao = true;
-                blend = hardwareScore >= 2 ? 2 : 1;
-                cutout = hardwareScore >= 2;
-                vignette = true;
-                fpsCap = Math.min(260, Math.max(60, refreshHz * 2));
-                vsync = false;
-            }
-            case "Balanced" -> {
-                view = switch (hardwareScore) {
-                    case 3 -> 14;
-                    case 2 -> 12;
-                    case 1 -> 9;
-                    default -> 7;
-                };
-                sim = switch (hardwareScore) {
-                    case 3 -> 10;
-                    case 2 -> 8;
-                    default -> 6;
-                };
-                entityScale = hardwareScore >= 2 ? 0.9 : 0.75;
-                particles = hardwareScore >= 2 ? ParticlesMode.ALL : ParticlesMode.DECREASED;
-                clouds = hardwareScore >= 2 ? CloudRenderMode.FAST : CloudRenderMode.OFF;
-                cloudDist = hardwareScore >= 2 ? 24 : 8;
-                shadows = hardwareScore >= 2;
-                ao = hardwareScore >= 1;
-                blend = hardwareScore >= 2 ? 1 : 0;
-                cutout = hardwareScore >= 2;
-                vignette = false;
-                fpsCap = Math.min(260, Math.max(90, refreshHz * 2));
-                vsync = false;
-            }
-            default -> { // "Auto"
-                view = switch (hardwareScore) {
-                    case 3 -> 14;
-                    case 2 -> 11;
-                    case 1 -> 8;
-                    default -> 6;
-                };
-                sim = switch (hardwareScore) {
-                    case 3 -> 9;
-                    case 2 -> 7;
-                    case 1 -> 6;
-                    default -> 5;
-                };
-                entityScale = switch (hardwareScore) {
-                    case 3 -> 1.0;
-                    case 2 -> 0.85;
-                    case 1 -> 0.75;
-                    default -> 0.6;
-                };
-                particles = hardwareScore >= 2 ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL;
-                clouds = hardwareScore >= 3 ? CloudRenderMode.FAST : CloudRenderMode.OFF;
-                cloudDist = hardwareScore >= 3 ? 24 : 4;
-                shadows = hardwareScore >= 3;
-                ao = hardwareScore >= 1;
-                blend = hardwareScore >= 2 ? 1 : 0;
-                cutout = hardwareScore >= 3;
-                vignette = false;
-                fpsCap = Math.min(260, Math.max(120, refreshHz * 2));
-                vsync = false;
-            }
+        setIfDiff(o.getViewDistance(), baseViewDistance);
+        setIfDiff(o.getSimulationDistance(), baseSimDistance);
+        setIfDiff(o.getEntityDistanceScaling(), high ? 0.9 : mid ? 0.75 : 0.6);
+        setIfDiff(o.getParticles(), high ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL);
+        if (!AmbienceSkyPass.replacesSky()) {
+            setIfDiff(o.getCloudRenderMode(), high ? CloudRenderMode.FAST : CloudRenderMode.OFF);
         }
-
-        baseViewDistance = view;
-        baseSimDistance = sim;
-        setIfDiff(o.getViewDistance(), view);
-        setIfDiff(o.getSimulationDistance(), sim);
-        setIfDiff(o.getEntityDistanceScaling(), entityScale);
-        setIfDiff(o.getParticles(), particles);
-        setIfDiff(o.getCloudRenderMode(), clouds);
-        setIfDiff(o.getCloudRenderDistance(), cloudDist);
-        setIfDiff(o.getEntityShadows(), shadows);
-        setIfDiff(o.getAo(), ao);
-        setIfDiff(o.getBiomeBlendRadius(), blend);
-        setIfDiff(o.getCutoutLeaves(), cutout);
-        setIfDiff(o.getVignette(), vignette);
-        setIfDiff(o.getMaxFps(), fpsCap);
-        setIfDiff(o.getEnableVsync(), vsync);
+        setIfDiff(o.getCloudRenderDistance(), high ? 24 : 6);
+        setIfDiff(o.getEntityShadows(), high && hwPower >= 0.85f);
+        setIfDiff(o.getAo(), mid);
+        setIfDiff(o.getBiomeBlendRadius(), high ? 1 : 0);
+        setIfDiff(o.getCutoutLeaves(), high && hwPower >= 0.85f);
+        setIfDiff(o.getVignette(), false);
+        int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
+                : Math.min(260, Math.max(120, refreshHz * 2));
+        setIfDiff(o.getMaxFps(), cap);
+        setIfDiff(o.getEnableVsync(), false);
+        appliedView = baseViewDistance;
+        appliedSim = baseSimDistance;
     }
 
     private void restoreOriginalOptions() {
@@ -549,10 +645,7 @@ public final class Optimazer extends Module {
 
     // ------------------------------------------------------------------ live hooks
 
-    /**
-     * Smart entity culling called from {@code FxEntityRenderManagerMixin}.
-     * Never hides players, bosses, end crystals or projectiles.
-     */
+    /** Smart entity culling called from {@code FxEntityRenderManagerMixin}. */
     public static boolean cullEntity(Entity entity) {
         Optimazer self = active();
         if (self == null || !self.smartCulling.isEnabled() || entity == null || mc.player == null) {
@@ -564,32 +657,35 @@ public final class Optimazer extends Module {
             return false;
         }
         double d2 = entity.squaredDistanceTo(mc.player);
-        if (d2 < 144.0) {
+        if (d2 < 121.0) {
             return false;
         }
-        int t = self.tier;
-        boolean pvp = self.lastCombatState;
+        float q = self.qualityFactor;
+        boolean pvp = self.inCombat;
 
         if (entity instanceof ArmorStandEntity || entity instanceof ItemFrameEntity || entity instanceof AmbientEntity) {
-            double max = t >= 2 || pvp ? 18.0 : t == 1 ? 26.0 : 38.0;
+            double max = (pvp ? 16.0 : 14.0 + 28.0 * q);
             return d2 > max * max;
         }
         if (entity instanceof ExperienceOrbEntity) {
-            double max = t >= 2 || pvp ? 14.0 : 28.0;
+            double max = pvp ? 12.0 : 10.0 + 20.0 * q;
             return d2 > max * max;
         }
         if (entity instanceof ItemEntity) {
-            double max = t >= 3 ? 16.0 : t >= 2 || pvp ? 24.0 : 40.0;
+            double max = pvp ? 20.0 : 14.0 + 28.0 * q;
             return d2 > max * max;
         }
         if (entity instanceof PassiveEntity) {
-            double max = t >= 3 ? 20.0 : t >= 2 || pvp ? 28.0 : t == 1 ? 40.0 : 56.0;
+            double max = 16.0 + 44.0 * q;
             if (d2 > max * max) {
                 return true;
             }
+            if (d2 > 22.0 * 22.0 && self.tier >= 2 && !inFront(entity)) {
+                return true;
+            }
         }
-        if (entity instanceof Monster && t >= 2) {
-            double max = t >= 3 ? 26.0 : 38.0;
+        if (entity instanceof Monster && self.tier >= 2) {
+            double max = 22.0 + 28.0 * q;
             if (d2 > max * max && !inFront(entity)) {
                 return true;
             }
@@ -601,7 +697,7 @@ public final class Optimazer extends Module {
         Vec3d look = mc.player.getRotationVec(1f);
         Vec3d delta = entity.getBoundingBox().getCenter().subtract(mc.player.getEyePos());
         double len = delta.length();
-        return len < 0.001 || look.dotProduct(delta) / len > 0.15;
+        return len < 0.001 || look.dotProduct(delta) / len > 0.12;
     }
 
     /** Vanilla particle throttling called from {@code FxFuckTrashParticleMixin}. */
@@ -610,55 +706,81 @@ public final class Optimazer extends Module {
         if (self == null || !self.particleLimiter.isEnabled()) {
             return false;
         }
-        int t = self.tier;
-        float dropChance = switch (t) {
-            case 3 -> 0.90f;
-            case 2 -> 0.70f;
-            case 1 -> self.lastCombatState ? 0.55f : 0.35f;
-            default -> self.lastCombatState ? 0.20f : 0.0f;
-        };
-        return dropChance > 0f && ThreadLocalRandom.current().nextFloat() < dropChance;
+        float dropChance = Math.max(0f, Math.min(0.92f,
+                self.pressure * 0.88f + (self.inCombat ? 0.16f : 0f) - (self.hwPower >= 0.8f ? 0.12f : 0f)));
+        return dropChance > 0.02f && ThreadLocalRandom.current().nextFloat() < dropChance;
     }
 
-    /** Particle / ambience FX multiplier driven by the current adaptive tier (1.0 = full quality). */
+    /** Continuous FX budget scale (0.22..1.0) for Ambience particles, leaves, rain and snow. */
     public static float fxScale() {
         Optimazer self = active();
-        if (self == null || !self.dynamicPvp.isEnabled()) {
+        if (self == null || !self.adaptiveEngine.isEnabled()) {
             return 1f;
         }
-        return switch (self.tier) {
-            case 3 -> 0.22f;
-            case 2 -> 0.45f;
-            case 1 -> 0.72f;
-            default -> 1f;
-        };
+        return self.qualityFactor;
     }
 
-    /** How many frames the HUD Dual Kawase blur result may be reused before recomputing (1 = every frame). */
-    public static int blurReuseInterval() {
+    /** Shader fog octave/quality level (0 = low/fast, 1 = balanced, 2 = ultra). */
+    public static int fogQuality() {
         Optimazer self = active();
-        if (self == null || !self.blurOpt.isEnabled()) {
+        if (self == null || !self.adaptiveEngine.isEnabled()) {
+            return 2;
+        }
+        if (self.softwareGl || self.tier >= 3 || self.qualityFactor < 0.42f) {
+            return 0;
+        }
+        return self.tier >= 1 || self.qualityFactor < 0.75f ? 1 : 2;
+    }
+
+    /** Max active 3D snow footprints evaluated per pixel (16..64). */
+    public static int maxSnowFootprints() {
+        Optimazer self = active();
+        if (self == null || !self.adaptiveEngine.isEnabled()) {
+            return 48;
+        }
+        if (self.softwareGl || self.tier >= 3) {
+            return 16;
+        }
+        if (self.tier >= 1 || self.onBattery || self.qualityFactor < 0.72f) {
+            return 32;
+        }
+        return 64;
+    }
+
+    /**
+     * Blur quality reduction shift (0 = full pyramid, 1 = skip full-res up-sample, 2 = light pyramid).
+     * Never skips frames, eliminating the old glass strobing/flicker completely.
+     */
+    public static int blurQualityShift() {
+        Optimazer self = active();
+        if (self == null || !self.blurScaling.isEnabled()) {
+            return 0;
+        }
+        if (self.tier >= 3 || self.softwareGl) {
+            return 2;
+        }
+        if (self.tier >= 1 || self.onBattery || self.integratedGpu || self.inCombat) {
             return 1;
         }
-        return switch (self.tier) {
-            case 3 -> 4;
-            case 2 -> 3;
-            case 1 -> 2;
-            default -> self.lastCombatState || self.integratedGpu ? 2 : 1;
-        };
+        return 0;
     }
 
-    /** Current hardware summary for tooltips / status. */
+    public static boolean isLowPower() {
+        Optimazer self = active();
+        return self != null && (self.onBattery || self.softwareGl || self.hwPower < 0.35f);
+    }
+
+    /** Current hardware &amp; live telemetry summary. */
     public String summary() {
         if (!profiled) {
             return "Определение железа…";
         }
-        String cls = switch (hardwareScore) {
-            case 3 -> "Топ ПК";
-            case 2 -> "Мощный ПК";
-            case 1 -> "Средний ПК";
-            default -> "Слабый ПК";
-        };
-        return cls + " · " + cpuThreads + " потоков · " + maxRamMb + " МБ · " + refreshHz + " Hz";
+        String kind = softwareGl ? "Software GL"
+                : laptopHint ? (onBattery ? "Ноутбук (батарея)" : "Ноутбук (сеть)")
+                : hwPower >= 0.78f ? "Мощный ПК"
+                : hwPower >= 0.45f ? "Средний ПК" : "Эконом ПК";
+        return kind + " · " + cpuThreads + " пот. · " + maxRamMb + " МБ · " + refreshHz + " Hz"
+                + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс"
+                + " · Q " + Math.round(qualityFactor * 100f) + "%";
     }
 }

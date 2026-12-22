@@ -28,6 +28,7 @@ uniform float uGrain;          // 0..1
 uniform float uChromatic;      // 0..1 edge-only RGB shift (center stays razor sharp)
 uniform float uHaze;           // 0..1 animated blowing storm haze (sandstorm / blizzard)
 uniform vec3 uHazeColor;       // storm haze color
+uniform float uFlash;          // 0..1 transient lightning illumination flash
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
@@ -119,6 +120,12 @@ void main() {
         if (uVignette > 0.001) {
             float vig = smoothstep(0.18, 0.72, distSq * 1.42) * min(1.0, uVignette * 0.62);
             c = mix(c, uVignetteColor, vig);
+        }
+
+        // Physical lightning sky-exposure flash (cool blue-white, short decay)
+        if (uFlash > 0.001) {
+            float f = clamp(uFlash, 0.0, 1.0);
+            c = mix(c, vec3(0.90, 0.94, 1.0), f * 0.28) + vec3(0.55, 0.68, 1.0) * f * 0.16;
         }
 
         // Anti-banding organic film grain

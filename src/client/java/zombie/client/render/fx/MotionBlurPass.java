@@ -207,7 +207,8 @@ public final class MotionBlurPass {
             prevZ = cz;
             return;
         }
-        STATE.save(2, 0);
+        STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
+                | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
         try {
             GlStateBackup.neutral(false);
             init();

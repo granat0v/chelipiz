@@ -28,6 +28,7 @@ uniform int uMode;
 uniform float uStrength;
 uniform float uYaw;
 uniform vec3 uFogColor;
+uniform float uFlash;
 
 // ------------------------------------------------------------------ utilities
 
@@ -669,6 +670,162 @@ vec3 renderSupernova(vec3 dir) {
     return aces(col);
 }
 
+// ------------------------------------------------------------------ 11: Thunderstorm
+vec3 renderThunderstorm(vec3 dir) {
+    float up = clamp(dir.y, 0.0, 1.0);
+    vec3 col = mix(vec3(0.08, 0.10, 0.15), vec3(0.025, 0.035, 0.065), pow(up, 0.72));
+    if (dir.y > -0.04) {
+        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.14);
+        float c1 = fbm2(uv * 1.15 + vec2(uTime * 0.035, -uTime * 0.018));
+        float c2 = fbm2(uv * 2.45 + vec2(uTime * 0.065, uTime * 0.025));
+        float anvil = smoothstep(0.28, 0.80, c1 * 0.65 + c2 * 0.35);
+        vec3 cloudBase = mix(vec3(0.11, 0.13, 0.19), vec3(0.03, 0.035, 0.055), c2);
+        col = mix(col, cloudBase, anvil * smoothstep(-0.04, 0.16, dir.y));
+        // Internal lightning sheet glow illuminating cloud bellies!
+        float flashCell = smoothstep(0.42, 0.82, fbm2(uv * 0.75 + vec2(floor(uTime * 2.3) * 1.7, 3.1)));
+        float belly = (1.0 - smoothstep(0.35, 0.85, c2)) * anvil;
+        col += vec3(0.62, 0.74, 1.0) * (belly * flashCell * 1.35 + 0.25) * uFlash;
+        // Faint distant rain curtains near horizon
+        float rainCurt = smoothstep(0.18, 0.0, dir.y) * smoothstep(-0.05, 0.06, dir.y) * (0.6 + 0.4 * c1);
+        col = mix(col, vec3(0.14, 0.17, 0.24), rainCurt * 0.55);
+    }
+    col += vec3(0.45, 0.58, 0.92) * uFlash * 0.24;
+    return aces(col);
+}
+
+// ------------------------------------------------------------------ 12: Deep Space (Milky Way & Nebulae)
+vec3 renderDeepSpace(vec3 dir) {
+    vec3 col = vec3(0.008, 0.010, 0.024);
+    col += starField(dir, 1.0, 1.25);
+    vec3 mwN = normalize(vec3(0.34, 0.26, 0.90));
+    float band = exp(-pow(dot(dir, mwN) * 2.9, 2.0));
+    if (band > 0.004) {
+        float n1 = fbm3(dir * 3.6 + vec3(0.0, 0.0, uTime * 0.004));
+        float n2 = ridged2(dir.xy * 4.5 + dir.z * 2.2);
+        vec3 dust = mix(vec3(0.14, 0.28, 0.62), vec3(0.56, 0.24, 0.58), smoothstep(0.25, 0.78, n1));
+        dust = mix(dust, vec3(0.88, 0.62, 0.42), pow(n2, 2.0) * 0.42);
+        col += dust * band * (0.28 + 0.62 * n1) * 0.52;
+        col *= 1.0 - 0.48 * band * smoothstep(0.52, 0.78, n2);
+    }
+    vec3 nebDir = normalize(vec3(0.48, 0.42, -0.77));
+    float nr = max(0.0, dot(dir, nebDir));
+    if (nr > 0.55) {
+        float nf = fbm3(dir * 6.0 + vec3(uTime * 0.006, 1.2, 0.0));
+        float glow = smoothstep(0.55, 0.96, nr) * smoothstep(0.28, 0.78, nf);
+        col += mix(vec3(0.12, 0.68, 0.92), vec3(0.88, 0.28, 0.62), nf) * glow * 0.58;
+    }
+    return aces(col);
+}
+
+// ------------------------------------------------------------------ 13: Golden Autumn
+vec3 renderGoldenAutumn(vec3 dir) {
+    float up = clamp(dir.y, 0.0, 1.0);
+    vec3 zenith = vec3(0.18, 0.30, 0.56);
+    vec3 horizon = vec3(0.95, 0.66, 0.38);
+    vec3 col = mix(horizon, zenith, pow(up, 0.55));
+    vec3 sunDir = normalize(vec3(0.0, 0.22, -0.975));
+    float sun = max(0.0, dot(dir, sunDir));
+    col += vec3(1.0, 0.72, 0.34) * pow(sun, 6.0) * 0.62;
+    col += vec3(1.0, 0.92, 0.76) * smoothstep(0.996, 0.9994, sun) * 2.2;
+    if (dir.y > 0.01) {
+        vec2 uv = dir.xz / (dir.y + 0.16);
+        float c = fbm2(uv * 0.85 + vec2(uTime * 0.012, 0.0));
+        float wisps = smoothstep(0.45, 0.82, c);
+        vec3 cloudCol = mix(vec3(0.88, 0.68, 0.54), vec3(1.0, 0.84, 0.58), pow(sun, 2.0) * 0.75 + 0.25);
+        col = mix(col, cloudCol, wisps * 0.52 * smoothstep(0.01, 0.16, dir.y));
+    }
+    return aces(col);
+}
+
+// ------------------------------------------------------------------ 14: Winter Frost (22° ice halo & sun dogs)
+vec3 renderWinterFrost(vec3 dir) {
+    float up = clamp(dir.y, 0.0, 1.0);
+    vec3 col = mix(vec3(0.76, 0.86, 0.96), vec3(0.18, 0.38, 0.72), pow(up, 0.58));
+    vec3 sunDir = normalize(vec3(0.0, 0.34, -0.94));
+    float sd = dot(dir, sunDir);
+    float ang = acos(clamp(sd, -1.0, 1.0));
+    col += vec3(1.0, 0.97, 0.94) * smoothstep(0.997, 0.9995, sd) * 2.4;
+    col += vec3(0.82, 0.92, 1.0) * exp(-pow(ang * 3.2, 2.0)) * 0.35;
+    // Physical 22-degree ice-crystal halo (0.384 rad)
+    float halo = exp(-pow((ang - 0.384) / 0.026, 2.0));
+    vec3 haloCol = mix(vec3(1.0, 0.72, 0.52), vec3(0.66, 0.86, 1.0), smoothstep(0.365, 0.405, ang));
+    col += haloCol * halo * 0.42;
+    // Parhelia (sun dogs) on left/right of halo
+    float dy = abs(dir.y - sunDir.y);
+    float dog = exp(-pow((ang - 0.384) / 0.032, 2.0)) * exp(-dy * dy * 140.0);
+    col += vec3(1.0, 0.86, 0.70) * dog * 0.75;
+    if (dir.y > 0.02) {
+        vec2 uv = dir.xz / (dir.y + 0.2);
+        float cirrus = smoothstep(0.50, 0.85, fbm2(uv * 1.4 + vec2(uTime * 0.008, 1.3)));
+        col = mix(col, vec3(0.92, 0.96, 1.0), cirrus * 0.32 * smoothstep(0.02, 0.2, dir.y));
+    }
+    return aces(col);
+}
+
+// ------------------------------------------------------------------ 15: Synthwave Sunset
+vec3 renderSynthwave(vec3 dir) {
+    float up = clamp(dir.y, 0.0, 1.0);
+    vec3 col = mix(vec3(0.98, 0.24, 0.56), vec3(0.18, 0.06, 0.36), smoothstep(0.0, 0.35, up));
+    col = mix(col, vec3(0.04, 0.02, 0.14), smoothstep(0.28, 0.85, up));
+    if (up > 0.22) {
+        col += starField(dir, 0.75, 0.9) * smoothstep(0.22, 0.58, up);
+    }
+    vec3 sunDir = normalize(vec3(0.0, 0.14, -0.99));
+    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir));
+    vec3 upA = cross(sunDir, right);
+    float sx = dot(dir, right);
+    float sy = dot(dir, upA);
+    if (dot(dir, sunDir) > 0.0) {
+        float sr = length(vec2(sx, sy));
+        float disc = smoothstep(0.195, 0.188, sr);
+        float grad = clamp((sy + 0.19) / 0.38, 0.0, 1.0);
+        // Classic retro horizontal cutout stripes on lower half of sun
+        float stripes = 1.0;
+        if (sy < 0.04) {
+            float wave = fract((sy + 0.2) * 28.0);
+            float cut = mix(0.58, 0.12, clamp((sy + 0.19) / 0.23, 0.0, 1.0));
+            stripes = smoothstep(cut, cut + 0.06, wave);
+        }
+        vec3 sunCol = mix(vec3(1.0, 0.18, 0.58), vec3(1.0, 0.94, 0.28), grad);
+        col = mix(col, sunCol * 1.45, disc * stripes);
+        col += vec3(1.0, 0.24, 0.64) * exp(-sr * 4.5) * 0.45;
+    }
+    float cyanRim = exp(-abs(dir.y) * 22.0) * 0.45;
+    col += vec3(0.12, 0.88, 1.0) * cyanRim;
+    return aces(col);
+}
+
+// ------------------------------------------------------------------ 16: Toxic Haze
+vec3 renderToxicHaze(vec3 dir) {
+    float up = clamp(dir.y, 0.0, 1.0);
+    vec3 col = mix(vec3(0.20, 0.46, 0.20), vec3(0.03, 0.09, 0.05), pow(up, 0.62));
+    if (dir.y > -0.02) {
+        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.16);
+        float c1 = fbm2(uv * 1.2 + vec2(uTime * 0.022, -uTime * 0.015));
+        float c2 = ridged2(uv * 1.9 - vec2(uTime * 0.018, uTime * 0.01));
+        col += mix(vec3(0.18, 0.72, 0.26), vec3(0.68, 0.96, 0.24), c2) * smoothstep(0.26, 0.82, c1) * 0.52;
+    }
+    vec3 glowDir = normalize(vec3(0.0, 0.24, -0.97));
+    col += vec3(0.55, 1.0, 0.22) * pow(max(0.0, dot(dir, glowDir)), 7.0) * 0.58;
+    return aces(col);
+}
+
+// ------------------------------------------------------------------ 17: Emerald Mist
+vec3 renderEmeraldMist(vec3 dir) {
+    float up = clamp(dir.y, 0.0, 1.0);
+    vec3 col = mix(vec3(0.32, 0.66, 0.58), vec3(0.06, 0.18, 0.24), pow(up, 0.58));
+    vec3 sunDir = normalize(vec3(0.0, 0.20, -0.98));
+    float s = max(0.0, dot(dir, sunDir));
+    col += vec3(0.68, 0.98, 0.84) * pow(s, 6.0) * 0.48;
+    col += vec3(0.92, 1.0, 0.96) * smoothstep(0.996, 0.9994, s) * 1.9;
+    if (dir.y > 0.01) {
+        vec2 uv = dir.xz / (dir.y + 0.18);
+        float c = fbm2(uv * 1.05 + vec2(uTime * 0.014, 0.0));
+        col = mix(col, vec3(0.58, 0.86, 0.78), smoothstep(0.42, 0.82, c) * 0.42 * smoothstep(0.01, 0.18, dir.y));
+    }
+    return aces(col);
+}
+
 void main() {
     if (uMode == 0 || uStrength <= 0.001) {
         discard;
@@ -683,19 +840,29 @@ void main() {
     vec3 dir = rotY(rawDir, uYaw);
 
     vec3 col;
-    if (uMode == 1)      col = renderBlackHole(dir);
-    else if (uMode == 2) col = renderSandstorm(dir);
-    else if (uMode == 3) col = renderBlizzard(dir);
-    else if (uMode == 4) col = renderMorningDawn(dir);
-    else if (uMode == 5) col = renderAurora(dir);
-    else if (uMode == 6) col = renderBloodEclipse(dir);
-    else if (uMode == 7) col = renderSakuraDawn(dir);
-    else if (uMode == 8) col = renderTokyoRain(dir);
-    else if (uMode == 9) col = renderAmberSunset(dir);
-    else                 col = renderSupernova(dir);
+    if (uMode == 1)       col = renderBlackHole(dir);
+    else if (uMode == 2)  col = renderSandstorm(dir);
+    else if (uMode == 3)  col = renderBlizzard(dir);
+    else if (uMode == 4)  col = renderMorningDawn(dir);
+    else if (uMode == 5)  col = renderAurora(dir);
+    else if (uMode == 6)  col = renderBloodEclipse(dir);
+    else if (uMode == 7)  col = renderSakuraDawn(dir);
+    else if (uMode == 8)  col = renderTokyoRain(dir);
+    else if (uMode == 9)  col = renderAmberSunset(dir);
+    else if (uMode == 10) col = renderSupernova(dir);
+    else if (uMode == 11) col = renderThunderstorm(dir);
+    else if (uMode == 12) col = renderDeepSpace(dir);
+    else if (uMode == 13) col = renderGoldenAutumn(dir);
+    else if (uMode == 14) col = renderWinterFrost(dir);
+    else if (uMode == 15) col = renderSynthwave(dir);
+    else if (uMode == 16) col = renderToxicHaze(dir);
+    else                  col = renderEmeraldMist(dir);
 
     if (any(isnan(col)) || any(isinf(col))) {
         col = uFogColor;
+    }
+    if (uFlash > 0.001 && uMode != 1 && uMode != 11) {
+        col += vec3(0.55, 0.70, 1.0) * uFlash * 0.35;
     }
     float horizonFade = smoothstep(-0.14, 0.06, rawDir.y);
     if (uMode == 1) {

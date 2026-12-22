@@ -47,12 +47,13 @@ public final class WeatherFx implements WorldFx.Source {
 
     /** Whether our drops replace the vanilla rain and snow right now. */
     public static boolean replacesVanilla() {
-        Particles particles = Particles.instance();
-        return particles != null && particles.rainOn() && MinecraftClient.getInstance().world != null;
+        Ambience amb = Ambience.active();
+        return amb != null && amb.rainActive() && MinecraftClient.getInstance().world != null;
     }
 
     private static boolean snowfall() {
-        return false; // the sky shader (Ambience) is not part of this client
+        Ambience amb = Ambience.active();
+        return amb != null && amb.snowfallForced() && MinecraftClient.getInstance().world != null;
     }
 
     @Override
@@ -75,30 +76,27 @@ public final class WeatherFx implements WorldFx.Source {
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 0f : Math.min(0.1f, (now - lastNanos) / 1.0e9f);
         lastNanos = now;
-        Particles particles = Particles.instance();
+        Ambience amb = Ambience.active();
         boolean rainOn = replacesVanilla();
-        // "3D rain" falls whenever the feature is on - at any moment, not only during vanilla rain weather. The
-        // configured amount sets the density; the actual weather only adds to it (a real storm packs them tighter).
-        float rainK = rainOn ? Math.max(1.0f - (1.0f - world.getRainGradient(tickDelta)) * 0.35f, particles != null ? particles.rainAmount() : 0.6f) : 0f;
+        float rainK = rainOn ? Math.max(1.0f - (1.0f - world.getRainGradient(tickDelta)) * 0.35f,
+                amb != null ? amb.rainAmount() : 0.6f) : 0f;
         boolean snowOn = snowfall();
         double cx = WorldFx.cameraX();
         double cy = WorldFx.cameraY();
         double cz = WorldFx.cameraZ();
 
-        // what falls here: rain, or snow in a cold biome (or the realism snowfall). With 3D rain on, drops fall
-        // at any moment - the biome's precipitation only decides rain vs snow, it never kills the rain.
         BlockPos camPos = BlockPos.ofFloored(cx, cy, cz);
         boolean cold = false;
         if (rainK > 0f) {
             Biome.Precipitation p = world.getBiome(camPos).value().getPrecipitation(camPos, world.getSeaLevel());
-            cold = p == Biome.Precipitation.SNOW;
+            cold = p == Biome.Precipitation.SNOW || snowOn;
         }
-        float amount = particles != null ? particles.rainAmount() : 0.6f;
-        float wind = particles != null ? particles.rainWind() : 0.25f;
-        float lengthK = particles != null ? particles.dropLength() : 1f;
+        float amount = (amb != null ? amb.rainAmount() : 0.6f) * zombie.client.module.impl.Optimazer.fxScale();
+        float wind = amb != null ? amb.rainWind() : 0.25f;
+        float lengthK = amb != null ? amb.dropLength() : 1f;
         windAngle += (random.nextFloat() - 0.5f) * 0.01f;
-        double wx = Math.cos(windAngle) * wind;
-        double wz = Math.sin(windAngle) * wind;
+        double wx = (amb != null ? amb.windDirX() : Math.cos(windAngle)) * wind;
+        double wz = (amb != null ? amb.windDirZ() : Math.sin(windAngle)) * wind;
 
         int target = 0;
         boolean spawnSnow = false;
@@ -110,7 +108,6 @@ public final class WeatherFx implements WorldFx.Source {
             target = Math.round(MAX * 0.35f * Math.max(amount, 0.5f));
             spawnSnow = true;
         }
-        // spawn to keep the column filled (a drop lives ~ fall height / speed)
         if (count < target) {
             float lifetime = spawnSnow ? 5f : 1.0f;
             spawnDebt += dt * target / lifetime;
@@ -123,7 +120,7 @@ public final class WeatherFx implements WorldFx.Source {
             spawnDebt = 0f;
         }
 
-        boolean splash = particles != null && particles.splashesOn() && particles.isEnabled();
+        boolean splash = amb != null && amb.splashesOn();
         WorldFx.refract(true);
         // one sun direction for the whole frame (baked into every drop's vertex colours)
         float[] sun = WorldFx.sunDir(world.getTimeOfDay());
@@ -142,8 +139,8 @@ public final class WeatherFx implements WorldFx.Source {
             double dz = z[i] - cz;
             boolean landed = y[i] <= ground[i];
             if (landed || dx * dx + dz * dz > RADIUS * RADIUS * 1.2 || y[i] < cy - 24) {
-                if (landed && !snow[i] && splash && random.nextInt(3) == 0) {
-                    particles.splashDroplet(x[i], ground[i], z[i]);
+                if (landed && !snow[i] && splash && amb != null && random.nextInt(3) == 0) {
+                    amb.splashDroplet(x[i], ground[i], z[i]);
                 }
                 count--;
                 copy(count, i);

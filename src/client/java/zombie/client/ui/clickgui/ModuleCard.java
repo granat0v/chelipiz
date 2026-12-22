@@ -54,8 +54,14 @@ final class ModuleCard {
         this.module = module;
         this.state = new Anim(module.isEnabled() ? 1f : 0f, 14f);
         this.capPresence = new Anim(module.bind().isBound() ? 1f : 0f, 14f);
-        for (Setting<?> setting : module.settings()) {
-            views.add(SettingView.of(setting));
+        if (module instanceof zombie.client.module.impl.visual.Ambience amb) {
+            for (Setting<?> setting : amb.cardOnlySettings()) {
+                views.add(SettingView.of(setting));
+            }
+        } else {
+            for (Setting<?> setting : module.settings()) {
+                views.add(SettingView.of(setting));
+            }
         }
     }
 

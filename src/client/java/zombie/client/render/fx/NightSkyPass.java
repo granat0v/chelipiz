@@ -1,6 +1,6 @@
 package zombie.client.render.fx;
 
-import zombie.client.module.impl.visual.NightSky;
+import zombie.client.module.impl.visual.Ambience;
 import zombie.client.render.gl.GlStateBackup;
 import zombie.client.render.gl.ShaderProgram;
 import zombie.client.render.world.WorldProjection;
@@ -46,15 +46,15 @@ public final class NightSkyPass {
     }
 
     public static void render() {
-        NightSky module = NightSky.active();
+        Ambience amb = Ambience.active();
         MinecraftClient mc = MinecraftClient.getInstance();
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
         }
-        if (broken || module == null || !WorldProjection.isReady() || AmbienceSkyPass.replacesSky()) {
+        if (broken || amb == null || !amb.nightSkyActive() || !WorldProjection.isReady() || AmbienceSkyPass.replacesSky()) {
             return;
         }
-        float night = module.night(WorldProjection.tickDelta(), environmentalEnd);
+        float night = amb.nightSkyFactor(WorldProjection.tickDelta(), environmentalEnd);
         if (night <= 0.002f) {
             return;
         }
@@ -69,7 +69,8 @@ public final class NightSkyPass {
         if (width <= 0 || height <= 0 || colorId == 0) {
             return;
         }
-        STATE.save(1, GlStateBackup.FLAG_BLEND);
+        STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
+                | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
         try {
             GlStateBackup.neutral(false);
             if (program == null) {
@@ -114,14 +115,14 @@ public final class NightSkyPass {
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
             program.setFloat("uTime", (float) ((System.nanoTime() - start) / 1.0e9 % 100000.0));
             program.setFloat("uNight", night);
-            program.setFloat("uStars", module.stars());
-            program.setFloat("uDensity", module.density());
-            program.setFloat("uNebula", module.nebula());
-            program.setFloat("uMeteors", module.meteors());
-            program.setFloat("uTwinkle", module.twinkle());
-            program.setFloat("uRotation", module.rotation());
-            int a = module.colorA();
-            int b = module.colorB();
+            program.setFloat("uStars", amb.nsStars());
+            program.setFloat("uDensity", amb.nsDensity());
+            program.setFloat("uNebula", amb.nsNebula());
+            program.setFloat("uMeteors", amb.nsMeteors());
+            program.setFloat("uTwinkle", amb.nsTwinkle());
+            program.setFloat("uRotation", amb.nsRotation());
+            int a = amb.nsColorA();
+            int b = amb.nsColorB();
             program.setVec3("uColA", ((a >> 16) & 0xFF) / 255f, ((a >> 8) & 0xFF) / 255f, (a & 0xFF) / 255f);
             program.setVec3("uColB", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f, (b & 0xFF) / 255f);
             glDrawArrays(GL_TRIANGLES, 0, 3);

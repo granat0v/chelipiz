@@ -23,13 +23,13 @@ public abstract class FxFuckTrashParticleMixin {
         }
     }
 
-    /** Particle effects "From totem": the vanilla totem fountain is replaced by ours. */
+    /** Ambience "From totem": the vanilla totem fountain is replaced by ours. */
     @Inject(method = "addEmitter(Lnet/minecraft/entity/Entity;Lnet/minecraft/particle/ParticleEffect;I)V",
             at = @At("HEAD"), cancellable = true)
     private void zombie$totem(net.minecraft.entity.Entity entity, ParticleEffect parameters, int maxAge,
-                                  CallbackInfo ci) {
+                              CallbackInfo ci) {
         if (parameters.getType() == net.minecraft.particle.ParticleTypes.TOTEM_OF_UNDYING
-                && zombie.client.module.impl.visual.Particles.hidesVanillaTotem()) {
+                && zombie.client.module.impl.visual.Ambience.hidesVanillaTotem()) {
             ci.cancel();
         }
     }

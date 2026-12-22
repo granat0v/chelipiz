@@ -130,6 +130,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
         }
         categoryCount = dock.size();
+        AmbiencePage ambiencePage = new AmbiencePage();
+        int ambienceIdx = dock.size();
+        dock.add(ambiencePage);
+        zombie.client.module.impl.visual.Ambience.openPageAction = () -> selectDock(ambienceIdx);
         dock.add(new ClientPages.HudPage(this));
         dock.add(new ThemesPage());
         dock.add(new ConfigsPage());

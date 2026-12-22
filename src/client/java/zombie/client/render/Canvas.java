@@ -52,7 +52,7 @@ public final class Canvas {
     private static final int STRIDE = 104;
     /** Every flush writes a buffer of its own (see {@link zombie.client.render.gl.BufferRing}). */
     private static final zombie.client.render.gl.BufferRing VERTICES =
-            new zombie.client.render.gl.BufferRing("Zombie UI vertices", GpuBuffer.USAGE_VERTEX, 16);
+            new zombie.client.render.gl.BufferRing("Zombie UI vertices", GpuBuffer.USAGE_VERTEX, 32);
     private static final int STACK = 64;
     private static final float NO_CLIP = 1.0e6f;
 
@@ -911,10 +911,11 @@ public final class Canvas {
                     art = segView[i] != null ? segView[i] : fallbackArt;
                 }
             }
+        } finally {
+            segCount = 0;
+            artNow = null;
+            quads = 0;
         }
-        segCount = 0;
-        artNow = null;
-        quads = 0;
     }
 
     public static int multiplyAlpha(int argb, float a) {

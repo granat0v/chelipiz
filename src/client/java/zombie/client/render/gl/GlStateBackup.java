@@ -39,10 +39,14 @@ public final class GlStateBackup {
     private final int[] samplers = new int[UNITS];
     private int drawFramebuffer;
     private int readFramebuffer;
+    private int drawBuffer;
+    private int readBuffer;
+    private boolean framebufferSrgb;
 
     private final int[] viewport = new int[4];
     private final int[] scissorBox = new int[4];
     private final int[] colorMask = new int[4];
+    private final float[] blendColor = new float[4];
 
     private boolean blend;
     private boolean cullFace;
@@ -123,6 +127,9 @@ public final class GlStateBackup {
 
         drawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
         readFramebuffer = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
+        drawBuffer = glGetInteger(GL_DRAW_BUFFER);
+        readBuffer = glGetInteger(GL_READ_BUFFER);
+        framebufferSrgb = glIsEnabled(GL_FRAMEBUFFER_SRGB);
 
         glGetIntegerv(GL_VIEWPORT, viewport);
         glGetIntegerv(GL_SCISSOR_BOX, scissorBox);
@@ -143,6 +150,7 @@ public final class GlStateBackup {
             blendDstAlpha = glGetInteger(GL_BLEND_DST_ALPHA);
             blendEquationRgb = glGetInteger(GL_BLEND_EQUATION_RGB);
             blendEquationAlpha = glGetInteger(GL_BLEND_EQUATION_ALPHA);
+            glGetFloatv(GL_BLEND_COLOR, blendColor);
         }
 
         if ((flags & FLAG_CULL) != 0) {
@@ -212,6 +220,21 @@ public final class GlStateBackup {
 
         glBindFramebuffer(GL_READ_FRAMEBUFFER, readFramebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, drawFramebuffer);
+        if (readFramebuffer == 0) {
+            if (readBuffer == GL_BACK || readBuffer == GL_FRONT || readBuffer == GL_NONE) {
+                glReadBuffer(readBuffer);
+            }
+        } else {
+            glReadBuffer(readBuffer);
+        }
+        if (drawFramebuffer == 0) {
+            if (drawBuffer == GL_BACK || drawBuffer == GL_FRONT || drawBuffer == GL_NONE) {
+                glDrawBuffer(drawBuffer);
+            }
+        } else {
+            glDrawBuffer(drawBuffer);
+        }
+        setCapability(GL_FRAMEBUFFER_SRGB, framebufferSrgb);
 
         glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
         glScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3]);
@@ -228,6 +251,7 @@ public final class GlStateBackup {
         if ((flags & FLAG_BLEND) != 0) {
             glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha);
             glBlendFuncSeparate(blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha);
+            glBlendColor(blendColor[0], blendColor[1], blendColor[2], blendColor[3]);
         }
 
         if ((flags & FLAG_CULL) != 0) {
@@ -275,6 +299,7 @@ public final class GlStateBackup {
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_STENCIL_TEST);
         glDisable(GL_CULL_FACE);
+        glDisable(GL_FRAMEBUFFER_SRGB);
         glColorMask(true, true, true, true);
         if (pixelStore) {
             glPixelStorei(GL_UNPACK_ALIGNMENT, 4);

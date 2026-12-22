@@ -98,7 +98,8 @@ public final class WetGroundRenderer {
         if (width <= 0 || height <= 0 || colorId == 0) {
             return;
         }
-        STATE.save(4, GlStateBackup.FLAG_CLEAR_COLOR);
+        STATE.save(4, GlStateBackup.FLAG_CLEAR_COLOR | GlStateBackup.FLAG_ARRAY_BUFFER
+                | GlStateBackup.FLAG_BLEND | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
         try {
             GlStateBackup.neutral(false);
             int heights = module.heightmap().texture();

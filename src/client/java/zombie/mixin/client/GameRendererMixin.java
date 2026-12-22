@@ -48,6 +48,8 @@ public abstract class GameRendererMixin {
         FxProfiler.begin(FxProfiler.WORLD_FX);
         zombie.client.render.fx.AmbienceSkyPass.render();
         zombie.client.render.fx.NightSkyPass.render();
+        zombie.client.render.fx.SnowSurfacePass.render();
+        zombie.client.render.fx.AmbienceFogPass.render();
         WorldFx.render();
         FxProfiler.end(FxProfiler.WORLD_FX);
         FxProfiler.begin(FxProfiler.MOTION_BLUR);

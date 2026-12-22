@@ -201,7 +201,6 @@ elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
   "Crosshair": {"enabled": false},
   "FullBright": {"enabled": false},
   "Weather": {"enabled": false},
-  "NightSky": {"enabled": false},
   "BetterMinecraft": {"enabled": true},
   "ClickGui": {"enabled": false},
   "Interface": {"enabled": true}

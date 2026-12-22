@@ -111,12 +111,12 @@ public final class FxBench {
         }
         add("TotemPops");
         add("Trajectories");
-        for (String t : new String[]{"Stars", "Hearts", "Sparks", "Orbs", "Snowflakes", "Embers", "Petals", "Shards",
-                "Bubbles", "Lightning", "Crosses"}) {
-            add("Particles", "Types", new String[]{t}, "Triggers", new String[]{"Hits", "Walking", "Jumps"});
-        }
-        add("Particles", "Triggers", new String[]{"In world"}, "World amount", 100);
-        add("Particles", "Triggers", new String[]{"Hits"}, "3D rain", true);
+        add("Ambience", "Preset", "Black Hole");
+        add("Ambience", "Preset", "Thunderstorm", "3D rain", true);
+        add("Ambience", "Preset", "Winter Frost", "Season", "Winter", "3D snow footprints", true);
+        add("Ambience", "Preset", "Golden Autumn", "Season", "Autumn", "Autumn leaves", true);
+        add("Ambience", "Event particles", true, "Event types", new String[]{"Stars", "Sparks"},
+                "Event triggers", new String[]{"Hits", "Walking", "Jumps"});
         for (String t : new String[]{"Footprints", "Beam", "Bubbles", "Wind", "Path"}) {
             add("Trails", "Types", new String[]{t});
         }
@@ -129,7 +129,7 @@ public final class FxBench {
         for (String m : new String[]{"Both", "Outline", "Fill", "Space", "Aurora", "Hologram"}) {
             add("BlockOutline", "Mode", m);
         }
-        add("CustomFog");
+        add("Ambience", "Atmosphere fog", true, "Volumetric shader fog", true);
         add("FullBright");
         for (String q : new String[]{"Low", "Medium", "High", "Ultra"}) {
             add("WetGround", "Quality", q);
