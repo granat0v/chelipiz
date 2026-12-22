@@ -259,21 +259,27 @@ focus_window
 shot hud_ingame
 
 if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
-    echo "=== Running Ambience photorealistic sky & weather showcase ==="
+    echo "=== Running Ambience v2 photorealistic sky & weather showcase ==="
     focus_window
-    # Pitch up gently so ~65% of the frame shows the procedural 3D sky dome and ~35% shows terrain/trees
-    # First move cursor inside the active MC window and pitch up smoothly in 3 steps
+    # Hide vanilla hand, crosshair and hotbar (F1) for pure cinematic frames
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    # Double-tap Space to engage creative flight, then climb above the forest canopy for an unobstructed vista
+    xdotool keydown space 2>/dev/null || true; sleep 0.25; xdotool keyup space 2>/dev/null || true
+    sleep 0.16
+    xdotool keydown space 2>/dev/null || true; sleep 3.8; xdotool keyup space 2>/dev/null || true
+    sleep 0.8
+    # Pitch up gently so ~68% of the frame shows the procedural 3D sky dome and ~32% shows the forest canopy
     for _ in 1 2 3; do
-        xdotool mousemove_relative -- 0 -46 2>/dev/null || true
+        xdotool mousemove_relative -- 0 -42 2>/dev/null || true
         sleep 0.25
     done
-    sleep 1.2
-    # Also switch to a small scenic angle and disable F1-independent HUD clutter if needed
+    sleep 1.4
     capture_ambience() {
         local preset_name="$1"
         local file_slug="$2"
         printf '%s|cam\n' "$preset_name" > "$RUN/config/zombie/ambience_shot.txt"
-        sleep 6.5
+        sleep 8.5
         fast_shot "ambience_${file_slug}"
     }
     capture_ambience "Black Hole"      "black_hole"
