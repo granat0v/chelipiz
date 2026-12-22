@@ -620,6 +620,20 @@ public final class Optimazer extends Module {
         return dropChance > 0f && ThreadLocalRandom.current().nextFloat() < dropChance;
     }
 
+    /** Particle / ambience FX multiplier driven by the current adaptive tier (1.0 = full quality). */
+    public static float fxScale() {
+        Optimazer self = active();
+        if (self == null || !self.dynamicPvp.isEnabled()) {
+            return 1f;
+        }
+        return switch (self.tier) {
+            case 3 -> 0.22f;
+            case 2 -> 0.45f;
+            case 1 -> 0.72f;
+            default -> 1f;
+        };
+    }
+
     /** How many frames the HUD Dual Kawase blur result may be reused before recomputing (1 = every frame). */
     public static int blurReuseInterval() {
         Optimazer self = active();

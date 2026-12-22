@@ -25,6 +25,10 @@ public abstract class FxFogRendererMixin {
         if (module != null && renderDistanceEnd < 1.0e30f) {
             module.tint(color);
         }
+        zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+        if (amb != null && renderDistanceEnd < 1.0e30f) {
+            amb.tintFog(color, module != null);
+        }
     }
 
     /** FuckTrash: weather / biome haze and the liquid fog pushed out of sight. */
@@ -41,12 +45,26 @@ public abstract class FxFogRendererMixin {
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 2)
     private float zombie$fogStart(float value) {
         CustomFog module = CustomFog.active();
-        return zombie.client.module.impl.render.FuckTrash.distanceFog(module == null ? value : module.start(value));
+        float v = module == null ? value : module.start(value);
+        if (module == null) {
+            zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+            if (amb != null) {
+                v = amb.fogStart(v);
+            }
+        }
+        return zombie.client.module.impl.render.FuckTrash.distanceFog(v);
     }
 
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 3)
     private float zombie$fogEnd(float value) {
         CustomFog module = CustomFog.active();
-        return zombie.client.module.impl.render.FuckTrash.distanceFog(module == null ? value : module.end(value));
+        float v = module == null ? value : module.end(value);
+        if (module == null) {
+            zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+            if (amb != null) {
+                v = amb.fogEnd(v);
+            }
+        }
+        return zombie.client.module.impl.render.FuckTrash.distanceFog(v);
     }
 }

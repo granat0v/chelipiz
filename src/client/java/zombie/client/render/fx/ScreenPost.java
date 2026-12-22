@@ -1,6 +1,7 @@
 package zombie.client.render.fx;
 
 import zombie.client.module.impl.render.BetterMinecraft;
+import zombie.client.module.impl.visual.Ambience;
 import zombie.client.render.gl.GlStateBackup;
 import zombie.client.render.gl.RenderTarget;
 import zombie.client.render.gl.ShaderProgram;
@@ -42,14 +43,20 @@ public final class ScreenPost {
     private ScreenPost() {
     }
 
-    /** Runs the pass when the module asks for it; a no-op otherwise. */
+    /** Runs the shared pass when BetterMinecraft or Ambience asks for it; a no-op otherwise. */
     public static void render() {
         BetterMinecraft bm = BetterMinecraft.active();
+        Ambience amb = Ambience.active();
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
         }
-        if (broken || bm == null || !bm.postActive()) {
+        boolean bmOn = bm != null && bm.postActive();
+        boolean ambOn = amb != null && amb.postActive();
+        if (broken || (!bmOn && !ambOn)) {
             return;
+        }
+        if (ambOn) {
+            amb.tickPost();
         }
         MinecraftClient mc = MinecraftClient.getInstance();
         Framebuffer target = mc.getFramebuffer();
@@ -132,7 +139,27 @@ public final class ScreenPost {
             ShaderProgram program = BetterMinecraft.program();
             program.bind();
             program.setInt("uScene", 0);
-            program.setFloat("uSaturation", bm.saturation());
+            program.setFloat("uSaturation", bmOn ? bm.saturation() : 1f);
+            if (ambOn) {
+                program.setFloat("uAmbStrength", amb.postStrength());
+                program.setFloat("uTime", WorldFx.time());
+                program.setFloat("uAmbSat", amb.sat());
+                program.setFloat("uContrast", amb.contrast());
+                program.setFloat("uFade", amb.fade());
+                program.setVec3("uShadowTint", amb.shR(), amb.shG(), amb.shB());
+                program.setVec3("uHighlightTint", amb.hiR(), amb.hiG(), amb.hiB());
+                program.setVec3("uTintColor", amb.tintR(), amb.tintG(), amb.tintB());
+                program.setFloat("uTintAmount", amb.tintAmount());
+                program.setFloat("uShafts", amb.shafts());
+                program.setVec3("uShaftColor", amb.shaftR(), amb.shaftG(), amb.shaftB());
+                program.setFloat("uVignette", amb.vignette());
+                program.setVec3("uVignetteColor", amb.vigR(), amb.vigG(), amb.vigB());
+                program.setFloat("uGrain", amb.grain());
+                program.setFloat("uChromatic", amb.chromatic());
+            } else {
+                program.setFloat("uAmbStrength", 0f);
+                program.setFloat("uChromatic", 0f);
+            }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
             int drawErr = glGetError();
