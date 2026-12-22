@@ -45,6 +45,11 @@ public final class BackdropBlur {
     private int uniformStagingSize;
     private GpuTexture fallback;
     private GpuTextureView fallbackView;
+    private GpuTextureView lastBlurView;
+    private float lastBlurStrength = -1f;
+    private int blurSkipCount;
+    private boolean sharpReady;
+    private int sharpSkipCount;
 
     /** Texture the shader samples when no blur was requested this frame. */
     public GpuTextureView fallback() {
@@ -69,6 +74,13 @@ public final class BackdropBlur {
             return source;
         }
         resize(frameWidth, frameHeight);
+        int reuse = zombie.client.module.impl.Optimazer.blurReuseInterval();
+        if (reuse > 1 && lastBlurView != null && Math.abs(strength - lastBlurStrength) < 0.08f
+                && blurSkipCount < reuse - 1) {
+            blurSkipCount++;
+            return lastBlurView;
+        }
+        blurSkipCount = 0;
         float k = Math.max(0f, Math.min(2f, strength));
         float radius = MIN_RADIUS * (float) Math.pow(MAX_RADIUS / MIN_RADIUS, Math.min(1f, k));
         if (k > 1f) {
@@ -98,7 +110,9 @@ public final class BackdropBlur {
             pass(encoder, Pipelines.BLUR_UP, input, views[i], sampler, slot++);
             input = views[i];
         }
-        return views[endLevel];
+        lastBlurView = views[endLevel];
+        lastBlurStrength = strength;
+        return lastBlurView;
     }
 
     /**
@@ -108,6 +122,12 @@ public final class BackdropBlur {
      */
     public GpuTextureView captureSharp(GpuTextureView source, int frameWidth, int frameHeight) {
         resize(frameWidth, frameHeight);
+        int reuse = zombie.client.module.impl.Optimazer.blurReuseInterval();
+        if (reuse >= 2 && sharpReady && sharpSkipCount < Math.min(2, reuse - 1)) {
+            sharpSkipCount++;
+            return sharpView;
+        }
+        sharpSkipCount = 0;
         stride = Math.max(16, RenderSystem.getDevice().getUniformOffsetAlignment());
         if (uniformStaging == null || uniformStagingSize < stride) {
             if (uniformStaging != null) {
@@ -130,6 +150,7 @@ public final class BackdropBlur {
             pass.bindTexture("InSampler", source, sampler);
             pass.draw(0, 3);
         }
+        sharpReady = true;
         return sharpView;
     }
 
@@ -206,6 +227,11 @@ public final class BackdropBlur {
     }
 
     public void close() {
+        lastBlurView = null;
+        lastBlurStrength = -1f;
+        blurSkipCount = 0;
+        sharpReady = false;
+        sharpSkipCount = 0;
         if (sharpView != null) {
             sharpView.close();
             sharpView = null;

@@ -13,9 +13,9 @@ import org.slf4j.LoggerFactory;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Fullscreen post-processing pass for BetterMinecraft: saturation, contrast and a gentle unsharp
- * mask. Copies the live framebuffer colour attachment into a scratch target with a direct blit,
- * then renders back over the colour attachment via {@code screen_post.fsh}. Fully restores GL
+ * Fullscreen post-processing pass for BetterMinecraft: saturation only. Copies the live
+ * framebuffer colour attachment into a scratch target with a direct blit, then renders back
+ * over the colour attachment via {@code screen_post.fsh}. Fully restores GL
  * texture/sampler/buffer/framebuffer state (including {@code GL_FRAMEBUFFER_SRGB}) so nothing
  * downstream breaks or turns black.
  */
@@ -133,9 +133,6 @@ public final class ScreenPost {
             program.bind();
             program.setInt("uScene", 0);
             program.setFloat("uSaturation", bm.saturation());
-            program.setFloat("uContrast", bm.contrast());
-            program.setFloat("uSharpen", bm.sharpen());
-            program.setVec2("uTexel", 1f / width, 1f / height);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
             int drawErr = glGetError();

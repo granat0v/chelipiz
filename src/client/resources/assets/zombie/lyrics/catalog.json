@@ -325,5 +325,107 @@
     "artist": "потемкин окраин",
     "aliases": ["slitherio worms"],
     "geniusUrl": "https://genius.com/Potemkin-okrain-slitherio-worms-lyrics"
+  },
+  {
+    "title": "cachalot",
+    "artist": "ONDA ANDAR",
+    "aliases": ["cachalot #2016", "кашалот"],
+    "geniusUrl": "https://genius.com/Onda-andar-cachalot-lyrics"
+  },
+  {
+    "title": "type london",
+    "artist": "ONDA ANDAR",
+    "aliases": ["ONDA ANDAR – type london", "type london [prod. UCV]"],
+    "geniusUrl": "https://genius.com/Onda-andar-type-london-lyrics"
+  },
+  {
+    "title": "Analog Angels",
+    "artist": "ONDA ANDAR",
+    "aliases": ["analog angels"],
+    "geniusUrl": "https://genius.com/Onda-andar-analog-angels-lyrics"
+  },
+  {
+    "title": "de_survivor",
+    "artist": "ONDA ANDAR",
+    "album": "KIDSCRY2DAY",
+    "aliases": ["de survivor"],
+    "geniusUrl": "https://genius.com/Onda-andar-de-survivor-lyrics"
+  },
+  {
+    "title": "MyNokia Tool 1",
+    "artist": "ONDA ANDAR",
+    "aliases": ["mynokia tool 1"],
+    "geniusUrl": "https://genius.com/Onda-andar-mynokia-tool-1-lyrics"
+  },
+  {
+    "title": "ThePolePositionClub",
+    "artist": "ONDA ANDAR, cowboyclicker",
+    "aliases": ["the pole position club", "thepolepositionclub", "+ cowboyclicker ThePolePositionClub"],
+    "geniusUrl": "https://genius.com/Onda-andar-thepolepositionclub-lyrics"
+  },
+  {
+    "title": "горный мёд",
+    "artist": "лампочка34",
+    "aliases": ["горный мед", "mountain honey", "горный мёд (mountain honey)"],
+    "geniusUrl": "https://genius.com/34-lampochka34-mountain-honey-lyrics"
+  },
+  {
+    "title": "страшный сон",
+    "artist": "лампочка34",
+    "aliases": ["nightmare", "страшный сон (nightmare)"],
+    "geniusUrl": "https://genius.com/34-lampochka34-nightmare-lyrics"
+  },
+  {
+    "title": "половинка меня",
+    "artist": "лампочка34",
+    "aliases": ["half of me", "половинка меня (half of me)"],
+    "geniusUrl": "https://genius.com/34-lampochka34-half-of-me-lyrics"
+  },
+  {
+    "title": "целуй меня",
+    "artist": "cardinparis",
+    "aliases": ["kiss me", "целуй меня (kiss me)"],
+    "geniusUrl": "https://genius.com/Cardinparis-kiss-me-lyrics"
+  },
+  {
+    "title": "pedobear›⩊‹",
+    "artist": "тёмный принц",
+    "album": "мрачные треды",
+    "aliases": ["pedobear", "pedobear>⩊<"],
+    "geniusUrl": "https://genius.com/Darkprinceee-pedobear-lyrics"
+  },
+  {
+    "title": "web 2.0",
+    "artist": "тёмный принц, silver gloria",
+    "album": "мрачные треды",
+    "aliases": ["web 2 0", "web20"],
+    "geniusUrl": "https://genius.com/Darkprinceee-and-silver-gloria-web-20-lyrics"
+  },
+  {
+    "title": "свалка",
+    "artist": "тёмный принц, ashleyrossmith",
+    "album": "мрачные треды",
+    "aliases": ["dump", "свалка (dump)"],
+    "geniusUrl": "https://genius.com/Darkprinceee-and-ashleyrossmith-dump-lyrics"
+  },
+  {
+    "title": "автозаправка",
+    "artist": "тёмный принц",
+    "album": "мрачные треды",
+    "aliases": ["gas station", "автозаправка (gas station)"],
+    "geniusUrl": "https://genius.com/Darkprinceee-gas-station-lyrics"
+  },
+  {
+    "title": "cabbage",
+    "artist": "урал гайсин",
+    "album": "саундклауд пак",
+    "aliases": ["cabbage feat ulysse", "cabbage ft ulysse"],
+    "geniusUrl": "https://genius.com/Ural-guysin-cabbage-lyrics"
+  },
+  {
+    "title": "Тупой",
+    "artist": "Юпи, boogshi",
+    "aliases": ["stupid", "тупой (stupid)"],
+    "geniusUrl": "https://genius.com/Jupi-and-boogshi-stupid-lyrics"
   }
 ]

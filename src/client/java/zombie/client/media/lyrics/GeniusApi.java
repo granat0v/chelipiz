@@ -132,7 +132,7 @@ final class GeniusApi {
                 || TrackMatcher.editChannel(q.artist());
 
         if (!badArtist && !cleanT.isBlank()) {
-            queries.add(q.artist() + " " + cleanT);
+            queries.add(TrackMatcher.primaryArtist(q.artist()) + " " + cleanT);
         }
         if (!cleanT.isBlank()) {
             queries.add(cleanT);
@@ -140,8 +140,12 @@ final class GeniusApi {
         if (!rawCleanT.isBlank() && !TrackMatcher.fold(rawCleanT).equals(TrackMatcher.fold(cleanT))) {
             queries.add(rawCleanT);
         }
+        String coreT = TrackMatcher.core(cleanT);
+        if (!coreT.isBlank() && !TrackMatcher.fold(coreT).equals(TrackMatcher.fold(cleanT))) {
+            queries.add(coreT);
+        }
         if (!rawArtist.isBlank() && !badArtist && !TrackMatcher.fold(rawArtist).equals(TrackMatcher.fold(q.artist()))) {
-            queries.add(rawArtist + " " + cleanT);
+            queries.add(TrackMatcher.primaryArtist(rawArtist) + " " + cleanT);
         }
 
         // Deduplicate queries
@@ -150,7 +154,7 @@ final class GeniusApi {
         String foldedRawAll = " " + TrackMatcher.fold(rawTitle + " " + rawArtist) + " ";
         String translitRawAll = " " + TrackMatcher.translit(TrackMatcher.fold(rawTitle + " " + rawArtist)) + " ";
 
-        int maxQueries = Math.min(3, queries.size());
+        int maxQueries = Math.min(4, queries.size());
         for (int qi = 0; qi < maxQueries; qi++) {
             String term = queries.get(qi);
             List<Song> hits;
@@ -229,7 +233,8 @@ final class GeniusApi {
                 || TrackMatcher.artistMatches(q.artist(), s.artistNames));
         boolean rawArtistHit = !rawArtist.isBlank() && (TrackMatcher.artistMatches(rawArtist, s.artist)
                 || TrackMatcher.artistMatches(rawArtist, s.artistNames));
-        boolean artistInTitle = containsArtist(foldedRawAll, translitRawAll, s.artist);
+        boolean artistInTitle = containsArtist(foldedRawAll, translitRawAll, s.artist)
+                || containsArtist(foldedRawAll, translitRawAll, s.artistNames);
 
         if (artistHit || rawArtistHit) {
             return (exactTitle ? 140 : 115) + Math.max(0, 10 - pos);

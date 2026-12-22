@@ -32,17 +32,24 @@ public final class TrackMatcher {
     private static final Pattern FEAT_TAIL = Pattern.compile("\\s+(feat\\.?|ft\\.|featuring|prod\\.?|p\\.|w/|dir\\.?|при уч\\.?)\\s+.*$", Pattern.CASE_INSENSITIVE);
     private static final Pattern DASH_TAIL = Pattern.compile("\\s+[-–—|/•·~]\\s+(.*)$");
     private static final Pattern NOISE = Pattern.compile(
-            "(feat|ft\\.|featuring|with |w/|prod\\b|dir\\b|official|video|audio|lyric|visuali[sz]er|\\bhd\\b|\\bhq\\b|\\b4k\\b|remaster|explicit|\\bclean\\b|radio edit|"
+            "(feat|ft\\.|featuring|with |w/|prod\\b|\\bp\\.\\s*\\S|\\bprod\\.\\s*by|dir\\b|official|video|audio|lyric|visuali[sz]er|\\bhd\\b|\\bhq\\b|\\b4k\\b|remaster|explicit|\\bclean\\b|radio edit|"
                     + "\\bmono\\b|\\bstereo\\b|bonus|\\bmv\\b|m/v|клип|премьера|from |\\bost\\b|soundtrack|single|version|ver\\.|\\bedit\\b|\\d{4}|"
                     + "reupload|перезалив|слив|leak(?:ed)?|unreleased|snippet|сниппет|демка|free\\s*dl|free\\s*download|out\\s*now|"
-                    + "bass\\s*boosted|boosted|full\\s*(?:version|song|audio)|no\\s*tag|extended|type\\s*beat|soundcloud|youtube)",
+                    + "bass\\s*boosted|boosted|full\\s*(?:version|song|audio)|no\\s*tag|extended|type\\s*beat|soundcloud|youtube|"
+                    + "\\bhexd\\b|\\bhexed\\b|tg\\s*@|тг\\s*@|t\\.me/)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern REUPLOAD_ARTIST = Pattern.compile(
             "(?iu)(reupload|archive|vault|leak|plug|plugg|sound(?:s)?|audio|music|lyrics?|edits?|nightcore|slowed|sped\\s*up|speed\\s*up|"
                     + "vibe(?:s)?|radio|channel|tv\\b|beats?|prod\\b|clips?|fan\\b|repost|mirror|upload|records|dump|stash|rare|"
+                    + "^user[-_\\s]*\\d+$|"
                     + "слив|архив|перезалив|музыка|песни|текст|треки|фан|канал|саунд|лейбл|залив)");
+    private static final Pattern PROMO_TAG = Pattern.compile("(?iu)(^|\\s)(?:tg|тг|telegram|телеграм|vk|вк|inst|ig)\\s*:?\\s*(?:@\\S+|t\\.me/\\S+|vk\\.com/\\S+)");
+    private static final Pattern URL_TAIL = Pattern.compile("(?iu)(^|\\s)(?:https?://\\S+|t\\.me/\\S+|vk\\.com/\\S+|soundcloud\\.com/\\S+)");
     private static final Pattern MENTION = Pattern.compile("(^|\\s)@\\S+");
-    private static final String[] MARKERS = {"live", "acoustic", "remix", "sped up", "speed up", "slowed", "reverb",
+    private static final Pattern PLUS_TAG = Pattern.compile("(?iu)\\s+\\+\\s*[@\\p{L}\\p{N}_.-]+(?:\\s*$)");
+    private static final Pattern LEADING_PLUS = Pattern.compile("^\\s*\\+\\s*([^\\s]+)\\s+");
+    private static final Pattern KAOMOJI = Pattern.compile("[›>][\\p{L}\\p{N}_⩊ωoO.-]{1,3}[‹<]|\\^_\\^");
+    private static final String[] MARKERS = {"live", "acoustic", "remix", "rmx", "sped up", "speed up", "slowed", "reverb",
             "instrumental", "karaoke", "cover", "demo", "nightcore", "unplugged", "reprise", "orchestral", "piano",
             "8d", "mashup", "bootleg", "vip", "a cappella", "acapella", "концерт", "акустик", "ремикс",
             "reversed", "reverse", "daycore", "spedup", "speedup", "ускоренная", "ускоренный", "замедленная", "замедленный",
@@ -152,6 +159,7 @@ public final class TrackMatcher {
                     case "speed up", "spedup", "speedup", "ускоренная", "ускоренный" -> "sped up";
                     case "замедленная", "замедленный" -> "slowed";
                     case "reverse", "реверс" -> "reversed";
+                    case "rmx" -> "remix";
                     default -> m;
                 });
             }
@@ -159,13 +167,15 @@ public final class TrackMatcher {
         return found;
     }
 
-    /** The title without brackets, featured artists and descriptive " - ..." tails. */
+    /** The title without brackets, featured artists, SoundCloud promo/collab tails and descriptive " - ..." tails. */
     public static String core(String title) {
         if (title == null) {
             return "";
         }
-        String t = BRACKETS.matcher(title).replaceAll(" ");
+        String t = stripSocialNoise(title);
+        t = BRACKETS.matcher(t).replaceAll(" ");
         t = FEAT_TAIL.matcher(t).replaceAll("");
+        t = stripCollabTails(t);
         Matcher dash = DASH_TAIL.matcher(t);
         if (dash.find()) {
             String tail = dash.group(1);
@@ -249,13 +259,13 @@ public final class TrackMatcher {
         return 1.0 - prev[m] / (double) Math.max(n, m);
     }
 
-    /** Individual artist names, folded; bracketed romanizations ("потемкин окраин (potemkin okrain)") become separate aliases. */
+    /** Individual artist names, folded; drops SoundCloud tags (#2016), @handles and kaomoji, keeps bracket aliases. */
     public static List<String> artists(String artist) {
         List<String> out = new ArrayList<>();
         if (artist == null) {
             return out;
         }
-        String a = artist.replaceAll("(?i)\\s*-\\s*topic$", "").replaceAll("(?i)vevo$", "").replaceAll("(?i)\\s+official$", "");
+        String a = stripArtistNoise(artist);
         // Extract parenthesized/bracketed aliases separately before splitting the main name
         Matcher bm = BRACKETS.matcher(a);
         while (bm.find()) {
@@ -274,6 +284,12 @@ public final class TrackMatcher {
         String whole = fold(outside);
         if (!whole.isEmpty() && !out.contains(whole)) {
             out.add(whole);
+        }
+        if (out.isEmpty()) {
+            String fallback = fold(artist);
+            if (!fallback.isEmpty()) {
+                out.add(fallback);
+            }
         }
         return out;
     }
@@ -379,15 +395,13 @@ public final class TrackMatcher {
             "\\s*(,|;|/|&|\\s+x\\s+|\\s+×\\s+|\\s+feat\\.?\\s+|\\s+ft\\.?\\s+|\\s+featuring\\s+|\\s+при уч\\.?\\s+)\\s*",
             Pattern.CASE_INSENSITIVE);
 
-    /** The title as written, without "(Official Video)", "[Lyrics]", "(feat. X)" and such; version markers stay. */
+    /** The title as written, without "(Official Video)", "[Lyrics]", "(feat. X)", promo tags and such; version markers stay. */
     public static String cleanTitle(String title) {
         if (title == null) {
             return "";
         }
-        title = SYMBOLS.matcher(title).replaceAll(" ");
-        title = HASHTAGS.matcher(title).replaceAll(" ");
-        title = MENTION.matcher(title).replaceAll(" ").replaceAll("\\s+", " ").trim();
-        Matcher m = NOISE_BRACKET.matcher(title);
+        String work = stripSocialNoise(title);
+        Matcher m = NOISE_BRACKET.matcher(work);
         StringBuilder b = new StringBuilder();
         while (m.find()) {
             String inner = m.group(1);
@@ -396,6 +410,7 @@ public final class TrackMatcher {
         }
         m.appendTail(b);
         String t = FEAT_TAIL.matcher(b.toString()).replaceAll("");
+        t = stripCollabTails(t);
         Matcher dash = DASH_TAIL.matcher(t);
         if (dash.find()) {
             String tail = dash.group(1);
@@ -403,8 +418,58 @@ public final class TrackMatcher {
                 t = t.substring(0, dash.start());
             }
         }
-        t = t.replaceAll("\\s+", " ").trim().replaceAll("^[\"'«“]+|[\"'»”]+$", "").trim();
+        t = t.replace('_', ' ').replaceAll("\\s+", " ").trim().replaceAll("^[\"'«“]+|[\"'»”]+$", "").trim();
         return t.isEmpty() ? title.trim() : t;
+    }
+
+    /** Strips SoundCloud/Telegram promo tags, hashtags, mentions, URLs and kaomoji/symbols. */
+    static String stripSocialNoise(String s) {
+        if (s == null || s.isEmpty()) {
+            return "";
+        }
+        String t = URL_TAIL.matcher(s).replaceAll(" ");
+        t = PROMO_TAG.matcher(t).replaceAll(" ");
+        t = HASHTAGS.matcher(t).replaceAll(" ");
+        t = MENTION.matcher(t).replaceAll(" ");
+        t = KAOMOJI.matcher(t).replaceAll(" ");
+        t = SYMBOLS.matcher(t).replaceAll(" ");
+        return t.replaceAll("\\s+", " ").trim();
+    }
+
+    /** Strips leading "+ collab " and trailing "+guest" SoundCloud suffixes while leaving ordinary titles intact. */
+    static String stripCollabTails(String s) {
+        if (s == null || s.isEmpty()) {
+            return "";
+        }
+        String t = s.trim();
+        for (int i = 0; i < 3; i++) {
+            Matcher pm = PLUS_TAG.matcher(t);
+            if (pm.find() && pm.start() > 2) {
+                t = t.substring(0, pm.start()).trim();
+            } else {
+                break;
+            }
+        }
+        Matcher lm = LEADING_PLUS.matcher(t);
+        if (lm.find()) {
+            String rest = t.substring(lm.end()).trim();
+            if (!rest.isEmpty()) {
+                t = rest;
+            }
+        }
+        return t.replaceAll("\\s*[+×]\\s*$", "").trim();
+    }
+
+    /** Cleans SoundCloud artist fields like "ONDA ANDAR #2016", "mlefi>_<", "Artist - Topic", keeping names usable. */
+    public static String stripArtistNoise(String artist) {
+        if (artist == null || artist.isBlank()) {
+            return "";
+        }
+        String a = artist.replaceAll("(?i)\\s*-\\s*topic$", "")
+                .replaceAll("(?i)vevo$", "")
+                .replaceAll("(?i)\\s+official$", "");
+        String cleaned = stripSocialNoise(a);
+        return cleaned.isBlank() ? a.replace('#', ' ').replaceAll("\\s+", " ").trim() : cleaned;
     }
 
     /** Emoji, pictographs, dingbats and their joiners: never part of a catalog title. */
@@ -513,12 +578,12 @@ public final class TrackMatcher {
                 || artist.trim().startsWith("@") || artist.contains("http");
     }
 
-    /** The first named artist, without the " - Topic" and "VEVO" of YouTube channels. */
+    /** The first named artist, without YouTube suffixes, SoundCloud hashtags (#2016), @handles or kaomoji. */
     public static String primaryArtist(String artist) {
         if (artist == null) {
             return "";
         }
-        String a = artist.replaceAll("(?i)\\s*-\\s*topic$", "").replaceAll("(?i)vevo$", "").replaceAll("(?i)\\s+official$", "").trim();
+        String a = stripArtistNoise(artist);
         String[] parts = PRIMARY_SPLIT.split(a);
         return parts.length > 0 && !parts[0].isBlank() ? parts[0].trim() : a;
     }
@@ -544,10 +609,12 @@ public final class TrackMatcher {
         Variant v = variantOf(t, a, al);
         boolean channel = editChannel(a);
         if (!a.isEmpty()) {
+            String cleanA = primaryArtist(a);
             put(out, t, a, al, durationMs, Variant.NONE, durationMs, false);
-            put(out, cleanTitle(t), primaryArtist(a), al, durationMs, Variant.NONE, durationMs, false);
+            put(out, cleanTitle(t), cleanA, al, durationMs, Variant.NONE, durationMs, false);
         }
-        Matcher m = DASH_SPLIT.matcher(t);
+        String strippedTitle = stripSocialNoise(t);
+        Matcher m = DASH_SPLIT.matcher(strippedTitle.isEmpty() ? t : strippedTitle);
         boolean dash = m.matches();
         String dashArtist = dash ? primaryArtist(m.group(1).trim()) : "";
         String dashTitle = dash ? m.group(2).trim() : "";

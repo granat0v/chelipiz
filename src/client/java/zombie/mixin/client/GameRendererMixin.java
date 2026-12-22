@@ -25,6 +25,7 @@ public abstract class GameRendererMixin {
     /** Camera animations (zoom, free-look return) advance once per frame, before the camera update. */
     @Inject(method = "render", at = @At("HEAD"))
     private void zombie$cameraFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
+        zombie.client.module.impl.Optimazer.onFrame();
         if (MinecraftClient.getInstance().world == null) {
             zombie.client.render.world.WorldProjection.reset();
             MotionBlurPass.reset();

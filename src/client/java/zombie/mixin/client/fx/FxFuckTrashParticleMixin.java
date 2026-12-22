@@ -18,7 +18,7 @@ public abstract class FxFuckTrashParticleMixin {
     private void zombie$thin(ParticleEffect parameters, double x, double y, double z,
                                  double velocityX, double velocityY, double velocityZ,
                                  CallbackInfoReturnable<Particle> cir) {
-        if (FuckTrash.dropParticle()) {
+        if (FuckTrash.dropParticle() || zombie.client.module.impl.Optimazer.dropParticle()) {
             cir.setReturnValue(null);
         }
     }
@@ -37,7 +37,7 @@ public abstract class FxFuckTrashParticleMixin {
     /** Block breaking / hit particles are added as ready particles. */
     @Inject(method = "addParticle(Lnet/minecraft/client/particle/Particle;)V", at = @At("HEAD"), cancellable = true)
     private void zombie$thinReady(Particle particle, CallbackInfo ci) {
-        if (FuckTrash.dropParticle()) {
+        if (FuckTrash.dropParticle() || zombie.client.module.impl.Optimazer.dropParticle()) {
             ci.cancel();
         }
     }

@@ -47,13 +47,9 @@ public final class BetterMinecraft extends Module {
 
     private final NumberSetting saturationAmount = add(new NumberSetting("Saturation", 100, 0, 200, 5).suffix("%")
             .describe("100% is unchanged, below 100% is muted, above 100% is punchier"));
-    private final NumberSetting contrastAmount = add(new NumberSetting("Contrast", 100, 50, 180, 5).suffix("%")
-            .describe("100% is unchanged"));
-    private final NumberSetting sharpenAmount = add(new NumberSetting("Sharpen", 0, 0, 100, 5).suffix("%")
-            .describe("0% is off; higher values add a light unsharp mask"));
 
     public BetterMinecraft() {
-        super("BetterMinecraft", "Smooth F5, smooth motion, screen colour and seeing through in F5",
+        super("BetterMinecraft", "Smooth F5, smooth motion, screen saturation and seeing through in F5",
                 Category.VISUALS);
         instance = this;
     }
@@ -83,21 +79,11 @@ public final class BetterMinecraft extends Module {
     // ------------------------------------------------------------------ post
 
     public boolean postActive() {
-        return Math.abs(saturationAmount.getFloat() - 100f) > 0.5f
-                || Math.abs(contrastAmount.getFloat() - 100f) > 0.5f
-                || sharpenAmount.getFloat() > 0.5f;
+        return Math.abs(saturationAmount.getFloat() - 100f) > 0.5f;
     }
 
     public float saturation() {
         return saturationAmount.getFloat() / 100f;
-    }
-
-    public float contrast() {
-        return (contrastAmount.getFloat() - 100f) / 100f;
-    }
-
-    public float sharpen() {
-        return sharpenAmount.getFloat() / 100f;
     }
 
     // ------------------------------------------------------------------ camera

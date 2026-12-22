@@ -15,7 +15,8 @@ public abstract class FxEntityRenderManagerMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void zombie$hideKilled(Entity entity, Frustum frustum, double x, double y, double z,
                                        CallbackInfoReturnable<Boolean> cir) {
-        if (KillEffect.hides(entity) || zombie.client.replay.ReplayRenderer.hides(entity)) {
+        if (KillEffect.hides(entity) || zombie.client.replay.ReplayRenderer.hides(entity)
+                || zombie.client.module.impl.Optimazer.cullEntity(entity)) {
             cir.setReturnValue(false);
         }
     }
