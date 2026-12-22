@@ -23,7 +23,18 @@ jobs:
           gradle-version: '9.2.1'
 
       - name: Build
-        run: gradle build --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle build --stacktrace 2>&1 | tee build.log
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "Build failed with exit code $status"
+            tail -c 24000 build.log | tr '\n' '~' | fold -w 3000 | head -8 | while IFS= read -r chunk; do
+              echo "::error::${chunk}"
+            done
+            exit $status
+          fi
 
       - name: Validate GLSL shaders
         run: |
