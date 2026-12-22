@@ -26,8 +26,21 @@ uniform float uVignette;       // 0..1.5
 uniform vec3 uVignetteColor;   // vignette edge tint
 uniform float uGrain;          // 0..1
 uniform float uChromatic;      // 0..1 edge-only RGB shift (center stays razor sharp)
+uniform float uHaze;           // 0..1 animated blowing storm haze (sandstorm / blizzard)
+uniform vec3 uHazeColor;       // storm haze color
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
+
+float vnoise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+    float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
+    float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -90,6 +103,16 @@ void main() {
         }
 
         c = mix(c, clamp(graded, 0.0, 1.0), min(1.0, uAmbStrength));
+
+        // Animated storm haze veil (sandstorm dust walls / blizzard whiteout gusts)
+        if (uHaze > 0.001) {
+            float gust1 = vnoise2(vec2(vUv.x * 3.8 + uTime * 1.15, vUv.y * 2.4 - uTime * 0.18));
+            float gust2 = vnoise2(vec2(vUv.x * 7.5 + uTime * 2.10, vUv.y * 4.5 + 3.7));
+            float veil = (0.35 + 0.65 * (gust1 * 0.65 + gust2 * 0.35))
+                       * (0.65 + 0.35 * smoothstep(0.0, 0.9, 1.0 - vUv.y));
+            float hazeA = clamp(uHaze * veil * 0.52, 0.0, 0.58);
+            c = mix(c, uHazeColor, hazeA);
+        }
 
         // Soft tinted vignette
         if (uVignette > 0.001) {

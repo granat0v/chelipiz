@@ -46,6 +46,7 @@ public abstract class GameRendererMixin {
         WetGroundRenderer.render();
         FxProfiler.end(FxProfiler.WET);
         FxProfiler.begin(FxProfiler.WORLD_FX);
+        zombie.client.render.fx.AmbienceSkyPass.render();
         zombie.client.render.fx.NightSkyPass.render();
         WorldFx.render();
         FxProfiler.end(FxProfiler.WORLD_FX);

@@ -29,6 +29,7 @@ public abstract class FxFogRendererMixin {
         if (amb != null && renderDistanceEnd < 1.0e30f) {
             amb.tintFog(color, module != null);
         }
+        zombie.client.render.fx.AmbienceSkyPass.captureFogColor(color.x, color.y, color.z);
     }
 
     /** FuckTrash: weather / biome haze and the liquid fog pushed out of sight. */

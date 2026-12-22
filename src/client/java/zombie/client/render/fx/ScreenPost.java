@@ -156,9 +156,12 @@ public final class ScreenPost {
                 program.setVec3("uVignetteColor", amb.vigR(), amb.vigG(), amb.vigB());
                 program.setFloat("uGrain", amb.grain());
                 program.setFloat("uChromatic", amb.chromatic());
+                program.setFloat("uHaze", amb.haze());
+                program.setVec3("uHazeColor", amb.hazeR(), amb.hazeG(), amb.hazeB());
             } else {
                 program.setFloat("uAmbStrength", 0f);
                 program.setFloat("uChromatic", 0f);
+                program.setFloat("uHaze", 0f);
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 

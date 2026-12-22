@@ -189,6 +189,20 @@ EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
+elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Ambience": {"enabled": true},
+  "Hud": {"enabled": false},
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": false},
+  "Weather": {"enabled": false},
+  "NightSky": {"enabled": false},
+  "BetterMinecraft": {"enabled": true},
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
 else
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
@@ -242,6 +256,39 @@ sleep 20
 
 focus_window
 shot hud_ingame
+
+if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
+    echo "=== Running Ambience photorealistic sky & weather showcase ==="
+    focus_window
+    # Pitch up gently so ~65% of the frame shows the procedural 3D sky dome and ~35% shows terrain/trees
+    # First move cursor inside the active MC window and pitch up smoothly in 3 steps
+    for _ in 1 2 3; do
+        xdotool mousemove_relative -- 0 -46 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.2
+    # Also switch to a small scenic angle and disable F1-independent HUD clutter if needed
+    capture_ambience() {
+        local preset_name="$1"
+        local file_slug="$2"
+        printf '%s|cam\n' "$preset_name" > "$RUN/config/zombie/ambience_shot.txt"
+        sleep 6.5
+        fast_shot "ambience_${file_slug}"
+    }
+    capture_ambience "Black Hole"      "black_hole"
+    capture_ambience "Sandstorm"       "sandstorm"
+    capture_ambience "Blizzard"        "blizzard"
+    capture_ambience "Morning Dawn"    "morning_dawn"
+    capture_ambience "Aurora Borealis" "aurora"
+    capture_ambience "Blood Eclipse"   "blood_eclipse"
+    capture_ambience "Sakura Dawn"     "sakura_dawn"
+    capture_ambience "Tokyo Rain"      "tokyo_rain"
+    capture_ambience "Amber Sunset"    "amber_sunset"
+    capture_ambience "Supernova"       "supernova"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
+    ls -l "$CAP"/ambience_*.png 2>&1 || true
+    exit 0
+fi
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     focus_window

@@ -2103,5 +2103,22 @@
   "Chromatic": "Хроматика",
   "Edge-only RGB fringe; the center crosshair stays razor sharp": "Лёгкий RGB-сдвиг только по краям; центр прицела остаётся кристально чётким",
   "Impact pulse": "Отклик ударов",
-  "Subtle edge vignette and chromatic kick on big hits, kills and totem pops": "Короткий импульс виньетки и хроматики при критах, киллах и сносе тотема"
+  "Subtle edge vignette and chromatic kick on big hits, kills and totem pops": "Короткий импульс виньетки и хроматики при критах, киллах и сносе тотема",
+  "Photorealistic sky dome, storms, color grading, fog mood and 3D world particles": "Фотореалистичный купол неба, бури, цветокоррекция, туман и 3D-частицы в мире",
+  "Black Hole": "Чёрная дыра",
+  "Sandstorm": "Песчаная буря",
+  "Morning Dawn": "Утренний рассвет",
+  "Aurora Borealis": "Северное сияние",
+  "Blood Eclipse": "Кровавое затмение",
+  "Sakura Dawn": "Сакура на рассвете",
+  "Tokyo Rain": "Токио (дождь)",
+  "Supernova": "Сверхновая",
+  "Sky dome": "Купол неба",
+  "Draws procedural 3D skies (Black Hole, Dawn, Aurora, Eclipse, Storms) behind terrain": "Рисует процедурное 3D-небо (Чёрная дыра, Рассвет, Сияние, Затмение, Бури) за рельефом",
+  "Sky yaw": "Поворот неба",
+  "Rotates the hero sky feature (black hole, sun, eclipse) around the horizon": "Поворачивает главный объект неба (чёрную дыру, солнце, затмение) вокруг горизонта",
+  "Atmospheric 3D particles drifting or storming around you in the world": "Объёмные 3D-частицы и бури, летающие вокруг вас в мире",
+  "Blizzard snow": "Метель",
+  "Sandstorm dust": "Песчаный вихрь",
+  "Auto picks particles matching the active preset, biome and weather": "Авто подбирает частицы под активный пресет, биом и погоду"
 }

@@ -51,7 +51,7 @@ public final class NightSkyPass {
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
         }
-        if (broken || module == null || !WorldProjection.isReady()) {
+        if (broken || module == null || !WorldProjection.isReady() || AmbienceSkyPass.replacesSky()) {
             return;
         }
         float night = module.night(WorldProjection.tickDelta(), environmentalEnd);
