@@ -1388,13 +1388,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             }
             final float a = Math.max(0f, Math.min(1f, bright));
             for (int ch = 0; ch < bolt.channels.size(); ch++) {
+                final int fch = ch;
                 double[] pts = bolt.channels.get(ch);
                 int n = bolt.counts.get(ch);
                 float w = (ch == 0 ? 0.14f : ch <= 3 ? 0.075f : 0.04f) * thick;
                 WorldFx.glow(2.4f);
-                Tubes.tube(pts, n, false, w, 6, k -> alpha(0xFFF6F9FF, a * (ch == 0 ? 1f : 0.85f - 0.4f * k)), false);
+                Tubes.tube(pts, n, false, w, 6, k -> alpha(0xFFF6F9FF, a * (fch == 0 ? 1f : 0.85f - 0.4f * k)), false);
                 WorldFx.glow(1.5f);
-                Tubes.tube(pts, n, false, w * 3.0f, 8, k -> alpha(0xFF8CA8FF, a * 0.30f * (ch == 0 ? 1f : 0.7f - 0.4f * k)), false);
+                Tubes.tube(pts, n, false, w * 3.0f, 8, k -> alpha(0xFF8CA8FF, a * 0.30f * (fch == 0 ? 1f : 0.7f - 0.4f * k)), false);
             }
             WorldFx.glow(0f);
             WorldFx.ground(true, WorldFx.LIGHT_POOL, bolt.x, bolt.y + 0.05, bolt.z, 9.5f, 0f, alpha(0xFFB9CEFF, 0.72f * a));
