@@ -505,18 +505,18 @@ void main() {
         // Gentle internal liquid-glass lensing swirl drifting slowly inside the sphere
         float w1 = sin(sp.x * 3.4 + t * 1.25 + seed * 11.7) * cos(sp.y * 3.1 - t * 1.05 + seed * 7.3);
         float w2 = cos(sp.x * 2.6 - t * 0.95 + seed * 5.9) * sin(sp.y * 3.8 + t * 1.15 + seed * 13.1);
-        vec2 swirlPx = vec2(w1, w2) * (radPx * 0.065 * z);
+        vec2 swirlPx = vec2(w1, w2) * (radPx * 0.04 * z);
 
-        // Thick liquid-glass sphere refraction (Snell bent rays + Abbe RGB dispersion)
+        // Thick liquid-glass sphere refraction (smooth Snell lens curve + Abbe RGB dispersion, zero radial tearing)
         vec3 V = vec3(0.0, 0.0, 1.0);
         vec3 rr = refract(-V, N, 1.0 / 1.38);
         vec3 rg = refract(-V, N, 1.0 / 1.44);
         vec3 rb = refract(-V, N, 1.0 / 1.51);
-        float depth = mix(0.95, 0.42, z);
-        float lensScale = radPx * 0.68 * depth;
-        vec2 offR = rr.xy * lensScale + swirlPx * 1.08;
+        float edgeFalloff = smoothstep(0.0, 0.35, z);
+        float lensScale = radPx * 0.34 * mix(0.28, 0.85, (1.0 - z) * edgeFalloff + 0.15 * z);
+        vec2 offR = rr.xy * lensScale + swirlPx * 1.06;
         vec2 offG = rg.xy * lensScale + swirlPx;
-        vec2 offB = rb.xy * lensScale + swirlPx * 0.92;
+        vec2 offB = rb.xy * lensScale + swirlPx * 0.94;
 
         vec3 tint = mix(vec3(0.86, 0.94, 1.0), rgb, 0.32);
         vec3 back;
