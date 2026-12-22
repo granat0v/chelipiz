@@ -11,6 +11,7 @@
     "ChatScreenAccessor",
     "ChatScreenMixin",
     "ClientPlayerEntityMixin",
+    "ClientPlayerRotMixin",
     "ClientPlayerInteractionManagerMixin",
     "ClientPlayNetworkHandlerMixin",
     "GameRendererMixin",

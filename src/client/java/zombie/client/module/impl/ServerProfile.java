@@ -13,6 +13,7 @@ public final class ServerProfile extends Module {
     private static ServerProfile instance;
 
     private final ModeSetting server = add(new ModeSetting("Server", "DonutSMP", "DonutSMP", "FunTime", "CrystalPvP"));
+    private final ModeSetting anticheat = add(new ModeSetting("Anticheat", "Grim", "Grim", "Polar", "Off"));
 
     public ServerProfile() {
         super("ServerProfile", "Tunes quiet combat modules to the anticheat strictness of the selected server", Category.COMBAT);
@@ -79,6 +80,43 @@ public final class ServerProfile extends Module {
 
     private static boolean limits() {
         return instance == null || instance.isEnabled();
+    }
+
+    /** Selected anticheat flavour: Grim, Polar or Off. */
+    public static String anticheatMode() {
+        return instance == null ? "Grim" : instance.anticheat.get();
+    }
+
+    /** Grim audits the mouse-quantum of rotations; snap steps to the sensitivity GCD. */
+    public static boolean gcdRotations() {
+        return "Grim".equals(anticheatMode());
+    }
+
+    /** Max silent-look divergence from the camera look (MoveFix safety cone), degrees. */
+    public static float moveFixConeDeg() {
+        return switch (anticheatMode()) {
+            case "Grim" -> 55f;
+            case "Polar" -> 80f;
+            default -> 180f;
+        };
+    }
+
+    /** Effective reach cap for the extended-reach module, blocks. */
+    public static double reachCap() {
+        return switch (anticheatMode()) {
+            case "Grim" -> 3.0;
+            case "Polar" -> 3.05;
+            default -> 3.2;
+        };
+    }
+
+    /** Extra randomness multiplier for click intervals (Polar models distributions). */
+    public static double clickChaos() {
+        return switch (anticheatMode()) {
+            case "Grim" -> 1.0;
+            case "Polar" -> 1.35;
+            default -> 0.6;
+        };
     }
 
     @Override
