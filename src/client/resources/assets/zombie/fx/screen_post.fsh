@@ -20,8 +20,10 @@ uniform vec3 uShadowTint;      // color multiplier offset for darks (centered ar
 uniform vec3 uHighlightTint;   // color multiplier offset for lights (centered around 0)
 uniform vec3 uTintColor;       // subtle atmospheric wash color
 uniform float uTintAmount;     // 0..0.35
-uniform float uShafts;         // 0..1 soft diagonal light sheen
+uniform float uShafts;         // 0..1 radial crepuscular sheen centered on real 3D sun
 uniform vec3 uShaftColor;      // sunlit/moonlit shaft tint
+uniform vec2 uSunUv;           // projected screen UV of active 3D sun/moon
+uniform float uSunFacing;      // 0..1 how directly camera faces sun outdoors (0 indoors/cave/away)
 uniform float uVignette;       // 0..1.5
 uniform vec3 uVignetteColor;   // vignette edge tint
 uniform float uGrain;          // 0..1
@@ -92,15 +94,15 @@ void main() {
         // Film lifted blacks
         graded = graded * (1.0 - uFade) + uFade * (0.85 + uShadowTint * 1.4);
 
-        // Subtle diagonal atmospheric light shafts in upper corners (100% ALU, 0 extra taps)
-        if (uShafts > 0.001) {
-            float diag = vUv.x * 0.72 + (1.0 - vUv.y) * 0.69;
-            float beam1 = pow(max(0.0, 1.0 - abs(vUv.x * 0.65 - (1.0 - vUv.y) * 0.55 - 0.12) * 1.7), 2.4);
-            float rays = 0.55 + 0.45 * sin((vUv.x * 11.0 - vUv.y * 7.5) + uTime * 0.18)
-                       * (0.6 + 0.4 * cos((vUv.x * 5.0 - vUv.y * 3.5) - uTime * 0.11));
-            float topMask = smoothstep(0.15, 0.98, vUv.y) * smoothstep(0.05, 0.95, 1.0 - distSq * 1.15);
-            float shaftAlpha = beam1 * rays * topMask * clamp(diag, 0.0, 1.0) * uShafts * 0.14;
-            graded += uShaftColor * shaftAlpha;
+        // Real 3D sun-projected radial glow shafts (0 underground, 0 looking away from sun — zero fake corner stripes!)
+        if (uShafts > 0.001 && uSunFacing > 0.005) {
+            vec2 toSun = vUv - uSunUv;
+            float rSun = length(toSun);
+            float ang = atan(toSun.y, toSun.x);
+            float rays = 0.55 + 0.45 * sin(ang * 10.0 + uTime * 0.14)
+                       * (0.65 + 0.35 * cos(ang * 17.0 - uTime * 0.09));
+            float radial = exp(-rSun * 2.4) * (0.35 + 0.65 * smoothstep(0.02, 0.25, rSun));
+            graded += uShaftColor * radial * rays * uShafts * uSunFacing * 0.20;
         }
 
         c = mix(c, clamp(graded, 0.0, 1.0), min(1.0, uAmbStrength));

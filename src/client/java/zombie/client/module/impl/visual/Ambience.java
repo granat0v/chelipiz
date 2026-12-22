@@ -102,10 +102,10 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Petals", "Shards", "Bubbles", "Crosses", "Spikes");
 
     // ------------------------------------------------------------------ card button (shown in VISUALS)
-    private final ActionSetting openTab = add(new ActionSetting("Open Ambience tab",
+    private final ActionSetting openTab = add(new ActionSetting("Открыть вкладку Атмосферы",
             zombie.client.render.font.Icons.SPARKLES,
             () -> openPageAction.run())
-            .describe("Sky presets, volumetric fog, seasons, 3D snow footprints, rain, lightning & particles"));
+            .describe("Галерея пресетов неба, объёмный туман, сезоны, 3D-следы на снегу, дождь и молнии"));
 
     // ------------------------------------------------------------------ Group 1: Sky & Night Sky
     private final ModeSetting preset = add(new ModeSetting("Preset", "Auto", PRESETS)
@@ -252,7 +252,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
     public Setting<?>[] skySettings() {
-        return new Setting<?>[]{preset, skyDome, skyYaw, nightSky, nsStars, nsDensity, nsTwinkle, nsNebula, nsMeteors, nsWhen};
+        return new Setting<?>[]{skyDome, skyYaw, nightSky, nsStars, nsDensity, nsTwinkle, nsNebula, nsMeteors, nsWhen};
     }
 
     public Setting<?>[] fogSettings() {
@@ -288,14 +288,103 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public void selectPreset(String name) {
-        if (name != null) {
-            preset.set(name);
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        String prev = preset.get();
+        preset.set(name);
+        if (!name.equals(prev)) {
             moodInit = false;
+            poolInit = false;
+            fallenCount = 0;
+            fallenHead = 0;
+            bolts.clear();
+            flashStrength = 0f;
+            if (!name.equals("Winter Frost") && !name.equals("Blizzard") && !name.equals("Aurora Borealis")
+                    && !season.is("Winter")) {
+                SnowSurfacePass.clear();
+            }
+            syncVanillaClouds();
         }
     }
 
+    public void resetDefaults() {
+        for (Setting<?> s : getSettings()) {
+            s.reset();
+        }
+        moodInit = false;
+        poolInit = false;
+        fallenCount = 0;
+        fallenHead = 0;
+        bolts.clear();
+        flashStrength = 0f;
+        SnowSurfacePass.clear();
+        syncVanillaClouds();
+    }
+
+    public boolean isSkyOn() { return skyDome.isEnabled() || nightSky.isEnabled(); }
+    public boolean isFogOn() { return fogEnabled.isEnabled(); }
+    public boolean isSeasonOn() { return !season.is("Off") || snowCover.isEnabled() || autumnLeaves.isEnabled(); }
+    public boolean isWeatherOn() { return worldParticles.isEnabled() || rainActive() || !lightningMode.is("Off"); }
+    public boolean isCinemaOn() { return intensity.getFloat() > 1f || vignette.getFloat() > 1f || grain.getFloat() > 1f || lightShafts.isEnabled(); }
+    public boolean isEventsOn() { return eventParticles.isEnabled() || fromTotem.isEnabled(); }
+
     public int activeSeasonId() {
         return activeSeason;
+    }
+
+    public static String presetDisplayName(String id) {
+        return switch (id) {
+            case "Auto" -> "Авто";
+            case "Black Hole" -> "Чёрная дыра";
+            case "Thunderstorm" -> "Гроза";
+            case "Deep Space" -> "Глубокий космос";
+            case "Morning Dawn" -> "Рассвет";
+            case "Aurora Borealis" -> "Сияние";
+            case "Blood Eclipse" -> "Затмение";
+            case "Sakura Dawn" -> "Сакура";
+            case "Tokyo Rain" -> "Неон-дождь";
+            case "Amber Sunset" -> "Янтарный закат";
+            case "Supernova" -> "Сверхновая";
+            case "Golden Autumn" -> "Золотая осень";
+            case "Winter Frost" -> "Зимний иней";
+            case "Blizzard" -> "Метель";
+            case "Sandstorm" -> "Песчаная буря";
+            case "Synthwave Sunset" -> "Синтвейв";
+            case "Toxic Haze" -> "Токсичная дымка";
+            case "Emerald Mist" -> "Изумрудный туман";
+            case "Clear Night" -> "Ясная ночь";
+            case "VHS 2004" -> "VHS 2004";
+            case "B&W Cinema" -> "Ч/Б кино";
+            default -> id;
+        };
+    }
+
+    public static String presetSubtitle(String id) {
+        return switch (id) {
+            case "Auto" -> "По биому и времени";
+            case "Black Hole" -> "Гаргантюа · Космос";
+            case "Thunderstorm" -> "Молнии · 3D-дождь";
+            case "Deep Space" -> "Млечный путь · Небулы";
+            case "Morning Dawn" -> "Коралловый восход";
+            case "Aurora Borealis" -> "Арктические ленты";
+            case "Blood Eclipse" -> "Огненная корона";
+            case "Sakura Dawn" -> "Розовые лепестки";
+            case "Tokyo Rain" -> "Неон · Дождь";
+            case "Amber Sunset" -> "Золотая кромка";
+            case "Supernova" -> "Пульсар · Джеты";
+            case "Golden Autumn" -> "Листопад · Янтарь";
+            case "Winter Frost" -> "Гало 22° · Снег";
+            case "Blizzard" -> "Пурга · Сугробы";
+            case "Sandstorm" -> "Пыльный фронт";
+            case "Synthwave Sunset" -> "Ретро-солнце · Неон";
+            case "Toxic Haze" -> "Кислотный смог";
+            case "Emerald Mist" -> "Горный нефрит";
+            case "Clear Night" -> "Звёзды · Метеоры";
+            case "VHS 2004" -> "Плёнка · Шум";
+            case "B&W Cinema" -> "Нуар · Контраст";
+            default -> "";
+        };
     }
 
     public String statusSummary() {
@@ -307,8 +396,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             default -> "Без сезона";
         };
         String w = rainActive() ? " · Дождь" : "";
-        String f = flashStrength > 0.05f ? " · Молния!" : "";
-        return preset.get() + " · " + s + w + f + " · Ветер " + Math.round(windStrengthNow * 100f) + "%";
+        String f = flashStrength > 0.05f ? " · Молния" : "";
+        return presetDisplayName(preset.get()) + " · " + s + w + f + " · Ветер " + Math.round(windStrengthNow * 100f) + "%";
     }
 
     // ------------------------------------------------------------------ Mood table
@@ -701,6 +790,17 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         activeSeason = resolveSeason(choice);
         if (next.skyMode != beforeMood || activeSeason != beforeSeason) {
             poolInit = false;
+            if (activeSeason != SEASON_AUTUMN) {
+                fallenCount = 0;
+                fallenHead = 0;
+            }
+            if (activeSeason != SEASON_WINTER && next != MOOD_BLIZZARD && next != MOOD_WINTER_FROST) {
+                SnowSurfacePass.clear();
+            }
+            if (next != MOOD_THUNDERSTORM && (mc.world == null || !mc.world.isThundering())) {
+                bolts.clear();
+                flashStrength = 0f;
+            }
         }
         syncVanillaClouds();
 
@@ -1012,8 +1112,96 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float footprintFadeSeconds() { return footprintFade.getFloat(); }
     public float snowSparkle() { return snowSparkle.getFloat() / 100f; }
 
+    private final float[] sunBuf = new float[3];
+    private final float[] sunProjBuf = new float[3];
+    private final org.joml.Vector4f tmpVec = new org.joml.Vector4f();
+
+    /** True on dark/space/night skies where volumetric fog must never wash a bright veil across the sky dome. */
+    public boolean keepsDarkSky() {
+        int m = skyMode();
+        return m == SKY_BLACK_HOLE || m == SKY_DEEP_SPACE || m == SKY_SUPERNOVA
+                || m == SKY_BLOOD_ECLIPSE || m == SKY_AURORA || m == SKY_THUNDERSTORM
+                || m == SKY_TOKYO_RAIN || m == SKY_SYNTHWAVE || preset.is("Clear Night");
+    }
+
+    /** Real direction toward the sun/celestial light source of the active sky preset (or vanilla sun). */
+    public float[] effectiveSunDirection(ClientWorld world, float tickDelta) {
+        int m = skyMode();
+        if (m == SKY_NONE) {
+            return WorldFx.sunDir(world.getTimeOfDay());
+        }
+        float sx = 0f, sy = 0.25f, sz = -0.97f;
+        switch (m) {
+            case SKY_BLACK_HOLE, SKY_SUPERNOVA -> { sx = 0f; sy = 0.34f; sz = -0.94f; }
+            case SKY_SANDSTORM -> { sx = 0.24f; sy = 0.24f; sz = -0.94f; }
+            case SKY_BLIZZARD -> { sx = -0.20f; sy = 0.38f; sz = -0.90f; }
+            case SKY_MORNING_DAWN -> { sx = 0.04f; sy = 0.175f; sz = -0.984f; }
+            case SKY_BLOOD_ECLIPSE -> { sx = 0f; sy = 0.32f; sz = -0.947f; }
+            case SKY_SAKURA_DAWN -> { sx = -0.10f; sy = 0.22f; sz = -0.97f; }
+            case SKY_AMBER_SUNSET -> { sx = 0f; sy = 0.115f; sz = -0.993f; }
+            case SKY_GOLDEN_AUTUMN -> { sx = 0.08f; sy = 0.21f; sz = -0.974f; }
+            case SKY_WINTER_FROST -> { sx = 0f; sy = 0.29f; sz = -0.957f; }
+            case SKY_SYNTHWAVE -> { sx = 0f; sy = 0.155f; sz = -0.988f; }
+            case SKY_TOXIC_HAZE -> { sx = 0.06f; sy = 0.22f; sz = -0.97f; }
+            case SKY_EMERALD_MIST -> { sx = -0.06f; sy = 0.23f; sz = -0.97f; }
+            default -> {
+                return WorldFx.sunDir(world.getTimeOfDay());
+            }
+        }
+        // Apply inverse yaw so world direction matches rotY(rawDir, uYaw) inside ambience_sky.fsh
+        float a = -skyYawRad();
+        float c = (float) Math.cos(a), s = (float) Math.sin(a);
+        sunBuf[0] = sx * c + sz * s;
+        sunBuf[1] = sy;
+        sunBuf[2] = -sx * s + sz * c;
+        float len = (float) Math.sqrt(sunBuf[0] * sunBuf[0] + sunBuf[1] * sunBuf[1] + sunBuf[2] * sunBuf[2]);
+        if (len > 1e-4f) {
+            sunBuf[0] /= len;
+            sunBuf[1] /= len;
+            sunBuf[2] /= len;
+        }
+        return sunBuf;
+    }
+
+    /** Screen UV (x,y) and facing/visibility gate (z) for real outdoor god-rays (0 in caves or facing away). */
+    public float[] projectedSun(ClientWorld world, float tickDelta) {
+        sunProjBuf[2] = 0f;
+        int m = skyMode();
+        if (world == null || mc.player == null || !zombie.client.render.world.WorldProjection.isReady()
+                || m == SKY_BLACK_HOLE || m == SKY_DEEP_SPACE || m == SKY_SUPERNOVA
+                || m == SKY_THUNDERSTORM || m == SKY_AURORA || m == SKY_TOKYO_RAIN
+                || targetMood == MOOD_BW || targetMood == MOOD_VHS) {
+            return sunProjBuf;
+        }
+        BlockPos eye = BlockPos.ofFloored(mc.player.getEyePos());
+        if (!world.isSkyVisible(eye)) {
+            return sunProjBuf;
+        }
+        float[] sd = effectiveSunDirection(world, tickDelta);
+        tmpVec.set(sd[0], sd[1], sd[2], 0f);
+        zombie.client.render.world.WorldProjection.view().transform(tmpVec);
+        // Camera looks down -Z in view space; zero shafts smoothly when sun is behind camera
+        float facing = smooth(0.10f, 0.55f, -tmpVec.z);
+        if (facing <= 0.005f) {
+            return sunProjBuf;
+        }
+        tmpVec.set(sd[0] * 100f, sd[1] * 100f, sd[2] * 100f, 1f);
+        zombie.client.render.world.WorldProjection.view().transform(tmpVec);
+        zombie.client.render.world.WorldProjection.projection().transform(tmpVec);
+        if (tmpVec.w <= 1e-4f) {
+            return sunProjBuf;
+        }
+        float ux = (tmpVec.x / tmpVec.w) * 0.5f + 0.5f;
+        float uy = (tmpVec.y / tmpVec.w) * 0.5f + 0.5f;
+        float offEdge = Math.max(Math.abs(ux - 0.5f), Math.abs(uy - 0.5f));
+        sunProjBuf[0] = ux;
+        sunProjBuf[1] = uy;
+        sunProjBuf[2] = facing * (1f - smooth(0.65f, 1.35f, offEdge));
+        return sunProjBuf;
+    }
+
     public float[] sunDirection(ClientWorld world, float tickDelta) {
-        return WorldFx.sunDir(world.getTimeOfDay());
+        return effectiveSunDirection(world, tickDelta);
     }
 
     public float daylightFactor(ClientWorld world, float tickDelta) {
@@ -1176,9 +1364,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 boolean out = pAge[i] >= pLife[i] || dx * dx + dz * dz > (radius + 3f) * (radius + 3f)
                         || py[i] < cy - height || py[i] > cy + height * 1.3;
                 if (pMode == MODE_LEAVES && fallenLeaves.isEnabled() && !out) {
-                    int top = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING,
-                            (int) Math.floor(px[i]), (int) Math.floor(pz[i]));
-                    if (py[i] <= top + 0.04) {
+                    int top = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 24);
+                    if (top > mc.world.getBottomY() && py[i] <= top + 0.04) {
                         addFallenLeaf(px[i], top + 0.025, pz[i], pRot[i], pSize[i], pShape[i], pColor[i]);
                         out = true;
                     }
@@ -1374,7 +1561,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 double dist = 22.0 + random.nextDouble() * 54.0;
                 double tx = cx + Math.cos(a) * dist;
                 double tz = cz + Math.sin(a) * dist;
-                int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, (int) Math.floor(tx), (int) Math.floor(tz));
+                int topY = groundY(mc.world, (int) Math.floor(tx), (int) Math.floor(tz), (int) Math.floor(cy) + 32);
                 spawnSkyBolt(tx, Math.max(cy - 12, topY), tz);
             }
         }
@@ -1678,6 +1865,20 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         eheavy[to] = eheavy[from];
         ecell[to] = ecell[from];
         System.arraycopy(ebox, from * 6, ebox, to * 6, 6);
+    }
+
+    /** Walks down past air, tree canopies, vines & plants so fallen leaves & lightning hit real terrain. */
+    private int groundY(ClientWorld world, int x, int z, int maxY) {
+        int start = Math.min(world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z), maxY);
+        int minY = Math.max(world.getBottomY(), start - 40);
+        for (int y = start; y >= minY; y--) {
+            cursor.set(x, y - 1, z);
+            BlockState st = world.getBlockState(cursor);
+            if (!st.isAir() && !st.getCollisionShape(world, cursor).isEmpty()) {
+                return y - 1 + (int) Math.round(st.getCollisionShape(world, cursor).getMax(Direction.Axis.Y));
+            }
+        }
+        return start;
     }
 
     private static float smooth(float a, float b, float x) {

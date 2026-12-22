@@ -125,10 +125,10 @@ public final class AmbienceFogPass {
             program.setFloat("uDrift", amb.fogDrift());
             program.setFloat("uRays", amb.fogRays());
             program.setFloat("uFlash", amb.flashStrength());
-            program.setFloat("uKeepSpace", amb.skyMode() == 1 ? 1f : 0f);
+            program.setFloat("uKeepSpace", amb.keepsDarkSky() ? 1f : 0f);
             program.setInt("uQuality", Optimazer.fogQuality());
             program.setVec2("uWindDir", amb.windDirX(), amb.windDirZ());
-            float[] sun = amb.sunDirection(mc.world, WorldProjection.tickDelta());
+            float[] sun = amb.effectiveSunDirection(mc.world, WorldProjection.tickDelta());
             program.setVec3("uSunDir", sun[0], sun[1], sun[2]);
             program.setVec3("uFogColor", amb.fogR(), amb.fogG(), amb.fogB());
             program.setVec3("uScatterColor", amb.scatterR(), amb.scatterG(), amb.scatterB());

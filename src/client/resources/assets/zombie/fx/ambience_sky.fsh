@@ -673,157 +673,287 @@ vec3 renderSupernova(vec3 dir) {
 // ------------------------------------------------------------------ 11: Thunderstorm
 vec3 renderThunderstorm(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    vec3 col = mix(vec3(0.08, 0.10, 0.15), vec3(0.025, 0.035, 0.065), pow(up, 0.72));
-    if (dir.y > -0.04) {
-        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.14);
-        float c1 = fbm2(uv * 1.15 + vec2(uTime * 0.035, -uTime * 0.018));
-        float c2 = fbm2(uv * 2.45 + vec2(uTime * 0.065, uTime * 0.025));
-        float anvil = smoothstep(0.28, 0.80, c1 * 0.65 + c2 * 0.35);
-        vec3 cloudBase = mix(vec3(0.11, 0.13, 0.19), vec3(0.03, 0.035, 0.055), c2);
-        col = mix(col, cloudBase, anvil * smoothstep(-0.04, 0.16, dir.y));
-        // Internal lightning sheet glow illuminating cloud bellies!
-        float flashCell = smoothstep(0.42, 0.82, fbm2(uv * 0.75 + vec2(floor(uTime * 2.3) * 1.7, 3.1)));
-        float belly = (1.0 - smoothstep(0.35, 0.85, c2)) * anvil;
-        col += vec3(0.62, 0.74, 1.0) * (belly * flashCell * 1.35 + 0.25) * uFlash;
-        // Faint distant rain curtains near horizon
-        float rainCurt = smoothstep(0.18, 0.0, dir.y) * smoothstep(-0.05, 0.06, dir.y) * (0.6 + 0.4 * c1);
-        col = mix(col, vec3(0.14, 0.17, 0.24), rainCurt * 0.55);
+    // Deep dramatic storm slate with a subtle silver-blue horizon break beneath heavy cloud decks
+    vec3 horizonBreak = vec3(0.18, 0.24, 0.34);
+    vec3 midStorm = vec3(0.055, 0.072, 0.118);
+    vec3 zenithCol = vec3(0.016, 0.022, 0.044);
+    vec3 col = mix(horizonBreak, midStorm, smoothstep(0.0, 0.18, up));
+    col = mix(col, zenithCol, smoothstep(0.14, 0.72, up));
+
+    if (dir.y > -0.05) {
+        vec2 uv = dir.xz / (max(0.06, dir.y) + 0.13);
+        // Primary towering cumulonimbus shelves & ridged convective edges
+        float d1 = fbm2(uv * 0.92 + vec2(uTime * 0.045, -uTime * 0.022));
+        float d2 = fbm2(uv * 2.15 + vec2(uTime * 0.085, uTime * 0.032) + d1 * 0.55);
+        float ridge = ridged2(uv * 1.65 - vec2(uTime * 0.04, 0.0));
+        float anvil = smoothstep(0.24, 0.78, d1 * 0.62 + d2 * 0.38);
+
+        // Dark heavy rain belly vs brighter blue-silver upper edges
+        vec3 cloudBelly = vec3(0.022, 0.028, 0.048);
+        vec3 cloudMid = vec3(0.085, 0.105, 0.160);
+        vec3 cloudSilver = vec3(0.24, 0.30, 0.42);
+        vec3 cCol = mix(cloudBelly, cloudMid, smoothstep(0.25, 0.75, ridge));
+        float horizonUnder = exp(-max(0.0, dir.y) * 6.0) * (1.0 - d2 * 0.55);
+        cCol += cloudSilver * horizonUnder * 0.42;
+
+        // Subtle ambient rolling sheet-lightning pockets deep inside the storm front
+        float pulseCycle = 0.5 + 0.5 * sin(uTime * 1.15 + d1 * 4.5);
+        float sheetGate = smoothstep(0.92, 0.99, pulseCycle) * 0.45 + uFlash * 1.25;
+        float pocket = smoothstep(0.38, 0.84, fbm2(uv * 0.82 + vec2(floor(uTime * 1.6) * 2.3, 1.9)));
+        float innerGlow = (1.0 - smoothstep(0.22, 0.72, d2)) * anvil;
+        cCol += vec3(0.56, 0.70, 1.0) * (innerGlow * pocket * 1.65 + 0.18 * anvil) * sheetGate;
+
+        col = mix(col, cCol, anvil * smoothstep(-0.05, 0.12, dir.y) * 0.94);
+
+        // Distant slanting rain shafts descending from cloud base to horizon
+        float shafts = ridged2(vec2(dir.x * 9.5 + dir.z * 4.2 + dir.y * 2.8 + uTime * 0.25, dir.y * 1.6));
+        float rainBand = smoothstep(0.24, -0.02, dir.y) * smoothstep(-0.08, 0.04, dir.y);
+        col = mix(col, vec3(0.11, 0.14, 0.21), rainBand * (0.35 + 0.50 * shafts) * 0.62);
     }
-    col += vec3(0.45, 0.58, 0.92) * uFlash * 0.24;
-    return aces(col);
+
+    col += vec3(0.38, 0.52, 0.88) * uFlash * 0.26;
+    return aces(col * 1.08);
 }
 
 // ------------------------------------------------------------------ 12: Deep Space (Milky Way & Nebulae)
 vec3 renderDeepSpace(vec3 dir) {
-    vec3 col = vec3(0.008, 0.010, 0.024);
-    col += starField(dir, 1.0, 1.25);
-    vec3 mwN = normalize(vec3(0.34, 0.26, 0.90));
-    float band = exp(-pow(dot(dir, mwN) * 2.9, 2.0));
-    if (band > 0.004) {
-        float n1 = fbm3(dir * 3.6 + vec3(0.0, 0.0, uTime * 0.004));
-        float n2 = ridged2(dir.xy * 4.5 + dir.z * 2.2);
-        vec3 dust = mix(vec3(0.14, 0.28, 0.62), vec3(0.56, 0.24, 0.58), smoothstep(0.25, 0.78, n1));
-        dust = mix(dust, vec3(0.88, 0.62, 0.42), pow(n2, 2.0) * 0.42);
-        col += dust * band * (0.28 + 0.62 * n1) * 0.52;
-        col *= 1.0 - 0.48 * band * smoothstep(0.52, 0.78, n2);
+    vec3 col = vec3(0.004, 0.006, 0.016);
+    // Dense multi-layer crisp starfield (blue giants, ivory, gold)
+    col += starField(dir, 1.65, 1.35);
+
+    // Rich inclined Milky Way galactic plane with warm golden core + dark dust rift
+    vec3 mwN = normalize(vec3(0.38, 0.30, 0.87));
+    float planeDist = dot(dir, mwN);
+    float band = exp(-planeDist * planeDist * 10.5);
+    if (band > 0.003) {
+        vec3 p = dir * 3.4 + vec3(0.0, 0.0, uTime * 0.003);
+        float n1 = fbm3(p);
+        float n2 = fbm3(p * 2.4 + vec3(2.3, -1.7, 4.1));
+        float dustRift = smoothstep(0.46, 0.78, fbm3(dir * 5.2 + vec3(1.1, 3.7, 0.4)))
+                       * exp(-planeDist * planeDist * 38.0);
+
+        // Galactic core glow looking toward (-Z)
+        vec3 coreDir = normalize(vec3(-0.22, 0.24, -0.94));
+        float coreGlow = pow(max(0.0, dot(dir, coreDir)), 5.5);
+
+        vec3 outerBlue = vec3(0.09, 0.20, 0.50);
+        vec3 magentaCloud = vec3(0.46, 0.16, 0.48);
+        vec3 warmCore = vec3(0.95, 0.68, 0.40);
+        vec3 mwCol = mix(outerBlue, magentaCloud, smoothstep(0.32, 0.76, n2));
+        mwCol = mix(mwCol, warmCore, clamp(coreGlow * (0.55 + 0.55 * n1), 0.0, 0.92));
+
+        col += mwCol * band * (0.28 + 0.78 * n1) * 0.62;
+        col += vec3(0.85, 0.62, 0.38) * coreGlow * band * 0.26;
+        // Dark cosmic dust lane carving real contrast into the Milky Way
+        col *= 1.0 - 0.62 * dustRift;
     }
-    vec3 nebDir = normalize(vec3(0.48, 0.42, -0.77));
+
+    // Secondary Orion/Carina-style emission nebula off-axis
+    vec3 nebDir = normalize(vec3(0.44, 0.40, -0.80));
     float nr = max(0.0, dot(dir, nebDir));
-    if (nr > 0.55) {
-        float nf = fbm3(dir * 6.0 + vec3(uTime * 0.006, 1.2, 0.0));
-        float glow = smoothstep(0.55, 0.96, nr) * smoothstep(0.28, 0.78, nf);
-        col += mix(vec3(0.12, 0.68, 0.92), vec3(0.88, 0.28, 0.62), nf) * glow * 0.58;
+    if (nr > 0.62) {
+        float fil = ridged2(vec2(dir.x * 6.8 + dir.z * 3.1, dir.y * 7.2 - uTime * 0.005));
+        float cloud = fbm3(dir * 6.2 + vec3(1.2, 2.7, uTime * 0.004));
+        float env = smoothstep(0.62, 0.96, nr) * smoothstep(0.24, 0.78, cloud);
+        vec3 eCol = mix(vec3(0.08, 0.70, 0.96), vec3(0.92, 0.24, 0.58), smoothstep(0.28, 0.78, fil));
+        col += eCol * env * (0.45 + 0.65 * fil) * 0.56;
     }
-    return aces(col);
+
+    return aces(col * 1.12);
 }
 
 // ------------------------------------------------------------------ 13: Golden Autumn
 vec3 renderGoldenAutumn(vec3 dir) {
+    vec3 sunDir = normalize(vec3(0.08, 0.21, -0.974));
+    float sunDot = max(0.0001, dot(dir, sunDir));
     float up = clamp(dir.y, 0.0, 1.0);
-    vec3 zenith = vec3(0.18, 0.30, 0.56);
-    vec3 horizon = vec3(0.95, 0.66, 0.38);
-    vec3 col = mix(horizon, zenith, pow(up, 0.55));
-    vec3 sunDir = normalize(vec3(0.0, 0.22, -0.975));
-    float sun = max(0.0, dot(dir, sunDir));
-    col += vec3(1.0, 0.72, 0.34) * pow(sun, 6.0) * 0.62;
-    col += vec3(1.0, 0.92, 0.76) * smoothstep(0.996, 0.9994, sun) * 2.2;
-    if (dir.y > 0.01) {
-        vec2 uv = dir.xz / (dir.y + 0.16);
-        float c = fbm2(uv * 0.85 + vec2(uTime * 0.012, 0.0));
-        float wisps = smoothstep(0.45, 0.82, c);
-        vec3 cloudCol = mix(vec3(0.88, 0.68, 0.54), vec3(1.0, 0.84, 0.58), pow(sun, 2.0) * 0.75 + 0.25);
-        col = mix(col, cloudCol, wisps * 0.52 * smoothstep(0.01, 0.16, dir.y));
+
+    // Crisp October cobalt zenith grading into rich honey-copper horizon
+    vec3 zenith = vec3(0.10, 0.22, 0.52);
+    vec3 midSky = vec3(0.38, 0.42, 0.56);
+    vec3 horizon = vec3(0.96, 0.58, 0.28);
+    vec3 col = mix(horizon, midSky, smoothstep(0.03, 0.34, up));
+    col = mix(col, zenith, smoothstep(0.28, 0.86, up));
+
+    float sunAz = pow(max(0.0001, dot(normalize(vec3(dir.x, 0.0, dir.z)),
+                                      normalize(vec3(sunDir.x, 0.0, sunDir.z)))), 2.4);
+    col = mix(col, vec3(1.0, 0.68, 0.30), exp(-up * 6.8) * (0.30 + 0.60 * sunAz));
+
+    // Cloud-occluded golden autumn crepuscular rays
+    float c1 = cloudPlane(dir, 1.15, vec2(uTime * 0.012, -uTime * 0.004), 0.58);
+    float cSun = cloudPlane(normalize(mix(dir, sunDir, 0.45)), 1.15, vec2(uTime * 0.012, -uTime * 0.004), 0.58);
+    float gap = 1.0 - smoothstep(0.25, 0.82, cSun);
+    col += vec3(1.0, 0.72, 0.36) * gap * pow(sunDot, 5.2) * smoothstep(-0.02, 0.16, up) * 0.46;
+
+    // Warm crisp low sun
+    col += vec3(1.0, 0.62, 0.22) * pow(sunDot, 12.0) * 0.56;
+    col += vec3(1.0, 0.86, 0.56) * pow(sunDot, 90.0) * 0.90;
+    col += vec3(1.0, 0.95, 0.82) * smoothstep(0.9984, 0.9994, sunDot) * 2.7;
+
+    // Sculpted copper-rimmed autumn clouds
+    if (c1 > 0.01 && dir.y > 0.01) {
+        vec3 shadowC = vec3(0.28, 0.22, 0.30);
+        vec3 rimC = mix(vec3(0.92, 0.50, 0.26), vec3(1.0, 0.84, 0.50), pow(sunDot, 2.0));
+        float silver = pow(sunDot, 6.0) * (1.0 - c1 * 0.55);
+        vec3 cloudCol = mix(shadowC, rimC, smoothstep(0.0, 0.85, 0.24 + pow(sunDot, 1.8) * 0.82 - c1 * 0.38))
+                      + vec3(1.0, 0.78, 0.42) * silver * 0.58;
+        col = mix(col, cloudCol, c1 * smoothstep(0.01, 0.12, dir.y) * 0.84);
     }
-    return aces(col);
+
+    return aces(col * 1.04);
 }
 
-// ------------------------------------------------------------------ 14: Winter Frost (22° ice halo & sun dogs)
+// ------------------------------------------------------------------ 14: Winter Frost (22° ice halo, sun dogs & pillar)
 vec3 renderWinterFrost(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    vec3 col = mix(vec3(0.76, 0.86, 0.96), vec3(0.18, 0.38, 0.72), pow(up, 0.58));
-    vec3 sunDir = normalize(vec3(0.0, 0.34, -0.94));
+    // Crisp high-altitude arctic blue sky with sharp diamond-dust warmth near horizon
+    vec3 horizonCol = vec3(0.76, 0.86, 0.96);
+    vec3 midCol = vec3(0.32, 0.52, 0.82);
+    vec3 zenithCol = vec3(0.09, 0.22, 0.54);
+    vec3 col = mix(horizonCol, midCol, smoothstep(0.04, 0.38, up));
+    col = mix(col, zenithCol, smoothstep(0.34, 0.90, up));
+
+    vec3 sunDir = normalize(vec3(0.0, 0.29, -0.957));
+    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir));
+    vec3 upA = cross(sunDir, right);
     float sd = dot(dir, sunDir);
     float ang = acos(clamp(sd, -1.0, 1.0));
-    col += vec3(1.0, 0.97, 0.94) * smoothstep(0.997, 0.9995, sd) * 2.4;
-    col += vec3(0.82, 0.92, 1.0) * exp(-pow(ang * 3.2, 2.0)) * 0.35;
-    // Physical 22-degree ice-crystal halo (0.384 rad)
-    float halo = exp(-pow((ang - 0.384) / 0.026, 2.0));
-    vec3 haloCol = mix(vec3(1.0, 0.72, 0.52), vec3(0.66, 0.86, 1.0), smoothstep(0.365, 0.405, ang));
-    col += haloCol * halo * 0.42;
-    // Parhelia (sun dogs) on left/right of halo
-    float dy = abs(dir.y - sunDir.y);
-    float dog = exp(-pow((ang - 0.384) / 0.032, 2.0)) * exp(-dy * dy * 140.0);
-    col += vec3(1.0, 0.86, 0.70) * dog * 0.75;
-    if (dir.y > 0.02) {
-        vec2 uv = dir.xz / (dir.y + 0.2);
-        float cirrus = smoothstep(0.50, 0.85, fbm2(uv * 1.4 + vec2(uTime * 0.008, 1.3)));
-        col = mix(col, vec3(0.92, 0.96, 1.0), cirrus * 0.32 * smoothstep(0.02, 0.2, dir.y));
+
+    // Vertical solar pillar from hexagonal ice plates
+    if (sd > 0.0) {
+        float px = dot(dir, right);
+        float py = dot(dir, upA);
+        float pillar = exp(-px * px * 950.0) * exp(-abs(py) * 4.2);
+        col += vec3(1.0, 0.88, 0.74) * pillar * 0.42;
     }
-    return aces(col);
+
+    // Crisp sun core & diamond corona
+    col += vec3(1.0, 0.97, 0.94) * smoothstep(0.9982, 0.9994, sd) * 2.8;
+    col += vec3(0.84, 0.93, 1.0) * exp(-pow(ang * 3.8, 2.0)) * 0.36;
+
+    // 22-degree spectral ice-crystal halo (red inner edge -> crisp cyan outer edge)
+    float halo = exp(-pow((ang - 0.384) / 0.022, 2.0));
+    vec3 haloCol = mix(vec3(1.0, 0.68, 0.44), vec3(0.56, 0.86, 1.0), smoothstep(0.366, 0.402, ang));
+    col += haloCol * halo * 0.56;
+
+    // Parhelia (bright left/right sun dogs) + delicate upper tangent arc
+    float dy = abs(dir.y - sunDir.y);
+    float dog = exp(-pow((ang - 0.384) / 0.030, 2.0)) * exp(-dy * dy * 175.0);
+    col += mix(vec3(1.0, 0.74, 0.48), vec3(0.92, 0.97, 1.0), smoothstep(0.37, 0.41, ang)) * dog * 0.95;
+    float topArc = exp(-pow((ang - 0.384) / 0.024, 2.0)) * smoothstep(sunDir.y + 0.25, sunDir.y + 0.38, dir.y);
+    col += vec3(0.96, 0.92, 1.0) * topArc * 0.45;
+
+    // Delicate sweeping ice cirrus clouds
+    if (dir.y > 0.02) {
+        vec2 uv = dir.xz / (dir.y + 0.18);
+        float c1 = fbm2(uv * 1.35 + vec2(uTime * 0.010, 1.3));
+        float c2 = ridged2(uv * 2.4 - vec2(uTime * 0.006, 0.4));
+        float cirrus = smoothstep(0.46, 0.86, c1 * 0.7 + c2 * 0.3);
+        col = mix(col, vec3(0.90, 0.95, 1.0), cirrus * 0.38 * smoothstep(0.02, 0.20, dir.y));
+    }
+    return aces(col * 1.03);
 }
 
 // ------------------------------------------------------------------ 15: Synthwave Sunset
 vec3 renderSynthwave(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    vec3 col = mix(vec3(0.98, 0.24, 0.56), vec3(0.18, 0.06, 0.36), smoothstep(0.0, 0.35, up));
-    col = mix(col, vec3(0.04, 0.02, 0.14), smoothstep(0.28, 0.85, up));
-    if (up > 0.22) {
-        col += starField(dir, 0.75, 0.9) * smoothstep(0.22, 0.58, up);
+    vec3 col = mix(vec3(0.98, 0.22, 0.56), vec3(0.24, 0.06, 0.40), smoothstep(0.0, 0.30, up));
+    col = mix(col, vec3(0.035, 0.015, 0.13), smoothstep(0.24, 0.78, up));
+    if (up > 0.18) {
+        col += starField(dir, 1.05, 1.0) * smoothstep(0.18, 0.52, up);
     }
-    vec3 sunDir = normalize(vec3(0.0, 0.14, -0.99));
+
+    vec3 sunDir = normalize(vec3(0.0, 0.155, -0.988));
     vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir));
     vec3 upA = cross(sunDir, right);
-    float sx = dot(dir, right);
-    float sy = dot(dir, upA);
-    if (dot(dir, sunDir) > 0.0) {
-        float sr = length(vec2(sx, sy));
-        float disc = smoothstep(0.195, 0.188, sr);
-        float grad = clamp((sy + 0.19) / 0.38, 0.0, 1.0);
-        // Classic retro horizontal cutout stripes on lower half of sun
+    float fwd = dot(dir, sunDir);
+    if (fwd > 0.05) {
+        vec2 sp = vec2(dot(dir, right), dot(dir, upA)) / max(0.32, fwd);
+        float sr = length(sp);
+        float disc = smoothstep(0.215, 0.206, sr);
+        float grad = clamp((sp.y + 0.21) / 0.42, 0.0, 1.0);
+        // Classic outrun horizontal slice cutouts on lower half of sun
         float stripes = 1.0;
-        if (sy < 0.04) {
-            float wave = fract((sy + 0.2) * 28.0);
-            float cut = mix(0.58, 0.12, clamp((sy + 0.19) / 0.23, 0.0, 1.0));
-            stripes = smoothstep(cut, cut + 0.06, wave);
+        if (sp.y < 0.05) {
+            float wave = fract((sp.y + 0.22) * 26.0);
+            float cut = mix(0.62, 0.10, clamp((sp.y + 0.21) / 0.26, 0.0, 1.0));
+            stripes = smoothstep(cut, cut + 0.07, wave);
         }
-        vec3 sunCol = mix(vec3(1.0, 0.18, 0.58), vec3(1.0, 0.94, 0.28), grad);
-        col = mix(col, sunCol * 1.45, disc * stripes);
-        col += vec3(1.0, 0.24, 0.64) * exp(-sr * 4.5) * 0.45;
+        vec3 sunCol = mix(vec3(1.0, 0.14, 0.58), vec3(1.0, 0.96, 0.32), grad);
+        col = mix(col, sunCol * 1.48, disc * stripes);
+        col += vec3(1.0, 0.22, 0.62) * exp(-sr * 4.2) * 0.52;
+        col += vec3(1.0, 0.72, 0.24) * exp(-sr * 8.5) * 0.25;
     }
-    float cyanRim = exp(-abs(dir.y) * 22.0) * 0.45;
-    col += vec3(0.12, 0.88, 1.0) * cyanRim;
-    return aces(col);
+
+    // Layered dark retro synth clouds rim-lit magenta & electric cyan from below
+    if (dir.y > 0.01) {
+        float c1 = cloudPlane(dir, 1.35, vec2(uTime * 0.018, 0.0), 0.54);
+        float lr = smoothstep(-0.6, 0.6, dir.x);
+        vec3 rimTint = mix(vec3(0.08, 0.88, 1.0), vec3(1.0, 0.16, 0.68), lr);
+        vec3 darkBand = vec3(0.05, 0.02, 0.14);
+        float edge = (1.0 - c1 * 0.62) * (0.35 + 0.65 * exp(-dir.y * 4.8));
+        col = mix(col, mix(darkBand, rimTint, clamp(edge, 0.0, 1.0)), c1 * smoothstep(0.01, 0.12, dir.y) * 0.76);
+    }
+
+    // Soft glowing horizon mist (cyan/magenta blend — no harsh thin line)
+    vec3 horGlow = mix(vec3(0.08, 0.82, 1.0), vec3(1.0, 0.20, 0.66), smoothstep(-0.5, 0.5, dir.x));
+    col += horGlow * exp(-max(0.0, dir.y) * 11.0) * 0.55;
+    return aces(col * 1.06);
 }
 
 // ------------------------------------------------------------------ 16: Toxic Haze
 vec3 renderToxicHaze(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    vec3 col = mix(vec3(0.20, 0.46, 0.20), vec3(0.03, 0.09, 0.05), pow(up, 0.62));
-    if (dir.y > -0.02) {
-        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.16);
-        float c1 = fbm2(uv * 1.2 + vec2(uTime * 0.022, -uTime * 0.015));
-        float c2 = ridged2(uv * 1.9 - vec2(uTime * 0.018, uTime * 0.01));
-        col += mix(vec3(0.18, 0.72, 0.26), vec3(0.68, 0.96, 0.24), c2) * smoothstep(0.26, 0.82, c1) * 0.52;
+    vec3 horizonCol = vec3(0.24, 0.44, 0.12);
+    vec3 midCol = vec3(0.08, 0.18, 0.07);
+    vec3 zenithCol = vec3(0.018, 0.048, 0.024);
+    vec3 col = mix(horizonCol, midCol, smoothstep(0.0, 0.28, up));
+    col = mix(col, zenithCol, smoothstep(0.24, 0.78, up));
+
+    vec3 sunDir = normalize(vec3(0.06, 0.22, -0.97));
+    float sd = max(0.0, dot(dir, sunDir));
+    // Sickly shrouded sulfur sun disc burning through fume layers
+    col += vec3(0.62, 1.0, 0.20) * pow(sd, 6.0) * 0.48;
+    col += vec3(0.88, 1.0, 0.48) * smoothstep(0.992, 0.9985, sd) * 1.5;
+
+    if (dir.y > -0.04) {
+        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.14);
+        float c1 = fbm2(uv * 1.12 + vec2(uTime * 0.032, -uTime * 0.018));
+        float c2 = ridged2(uv * 2.15 - vec2(uTime * 0.024, uTime * 0.014));
+        float smog = smoothstep(0.24, 0.78, c1 * 0.65 + c2 * 0.35);
+        vec3 darkFume = vec3(0.03, 0.07, 0.03);
+        vec3 acidRim = mix(vec3(0.22, 0.68, 0.18), vec3(0.76, 0.98, 0.20), pow(sd, 2.0) * 0.65 + c2 * 0.35);
+        col = mix(col, mix(darkFume, acidRim, 0.22 + 0.68 * (1.0 - c1 * 0.55) * (0.4 + 0.6 * pow(sd, 1.5))),
+                  smog * smoothstep(-0.04, 0.14, dir.y) * 0.88);
     }
-    vec3 glowDir = normalize(vec3(0.0, 0.24, -0.97));
-    col += vec3(0.55, 1.0, 0.22) * pow(max(0.0, dot(dir, glowDir)), 7.0) * 0.58;
-    return aces(col);
+    return aces(col * 1.06);
 }
 
 // ------------------------------------------------------------------ 17: Emerald Mist
 vec3 renderEmeraldMist(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    vec3 col = mix(vec3(0.32, 0.66, 0.58), vec3(0.06, 0.18, 0.24), pow(up, 0.58));
-    vec3 sunDir = normalize(vec3(0.0, 0.20, -0.98));
+    vec3 horizonCol = vec3(0.32, 0.64, 0.56);
+    vec3 midCol = vec3(0.11, 0.32, 0.34);
+    vec3 zenithCol = vec3(0.03, 0.10, 0.16);
+    vec3 col = mix(horizonCol, midCol, smoothstep(0.02, 0.32, up));
+    col = mix(col, zenithCol, smoothstep(0.28, 0.84, up));
+
+    vec3 sunDir = normalize(vec3(-0.06, 0.23, -0.97));
     float s = max(0.0, dot(dir, sunDir));
-    col += vec3(0.68, 0.98, 0.84) * pow(s, 6.0) * 0.48;
-    col += vec3(0.92, 1.0, 0.96) * smoothstep(0.996, 0.9994, s) * 1.9;
+    float c1 = cloudPlane(dir, 1.12, vec2(uTime * 0.016, -uTime * 0.006), 0.64);
+    float cSun = cloudPlane(normalize(mix(dir, sunDir, 0.42)), 1.12, vec2(uTime * 0.016, -uTime * 0.006), 0.64);
+    float gap = 1.0 - smoothstep(0.25, 0.80, cSun);
+
+    col += vec3(0.66, 0.98, 0.84) * gap * pow(s, 5.5) * 0.52;
+    col += vec3(0.92, 1.0, 0.96) * smoothstep(0.997, 0.9994, s) * 2.1;
+
     if (dir.y > 0.01) {
-        vec2 uv = dir.xz / (dir.y + 0.18);
-        float c = fbm2(uv * 1.05 + vec2(uTime * 0.014, 0.0));
-        col = mix(col, vec3(0.58, 0.86, 0.78), smoothstep(0.42, 0.82, c) * 0.42 * smoothstep(0.01, 0.18, dir.y));
+        vec3 baseC = vec3(0.06, 0.16, 0.19);
+        vec3 mintC = mix(vec3(0.42, 0.78, 0.70), vec3(0.84, 1.0, 0.92), pow(s, 2.2));
+        col = mix(col, mix(baseC, mintC, smoothstep(0.0, 0.85, 0.28 + pow(s, 1.8) * 0.72 - c1 * 0.35)),
+                  c1 * 0.76 * smoothstep(0.01, 0.16, dir.y));
     }
-    return aces(col);
+    return aces(col * 1.04);
 }
 
 void main() {
@@ -864,17 +994,36 @@ void main() {
     if (uFlash > 0.001 && uMode != 1 && uMode != 11) {
         col += vec3(0.55, 0.70, 1.0) * uFlash * 0.35;
     }
+    // Each sky blends naturally into its OWN horizon atmosphere — NEVER raw mismatched vanilla grey-blue fog!
+    vec3 naturalHor = uMode == 1  ? vec3(0.008, 0.010, 0.018)
+                    : uMode == 2  ? vec3(0.72, 0.40, 0.18)
+                    : uMode == 3  ? vec3(0.66, 0.75, 0.86)
+                    : uMode == 4  ? vec3(0.86, 0.56, 0.40)
+                    : uMode == 5  ? vec3(0.018, 0.068, 0.105)
+                    : uMode == 6  ? vec3(0.24, 0.032, 0.028)
+                    : uMode == 7  ? vec3(0.92, 0.62, 0.70)
+                    : uMode == 8  ? vec3(0.06, 0.08, 0.22)
+                    : uMode == 9  ? vec3(0.84, 0.34, 0.14)
+                    : uMode == 10 ? vec3(0.018, 0.014, 0.042)
+                    : uMode == 11 ? vec3(0.08, 0.11, 0.17)
+                    : uMode == 12 ? vec3(0.010, 0.014, 0.032)
+                    : uMode == 13 ? vec3(0.84, 0.52, 0.26)
+                    : uMode == 14 ? vec3(0.72, 0.84, 0.94)
+                    : uMode == 15 ? vec3(0.28, 0.08, 0.34)
+                    : uMode == 16 ? vec3(0.18, 0.36, 0.10)
+                    :               vec3(0.24, 0.52, 0.48);
+
     float horizonFade = smoothstep(-0.14, 0.06, rawDir.y);
     if (uMode == 1) {
         // Keep Black Hole deep cosmic sky solid black all the way to the horizon — zero pale vanilla sky bleed!
-        col = mix(vec3(0.010, 0.011, 0.020), col, smoothstep(-0.08, 0.05, rawDir.y));
+        col = mix(naturalHor, col, smoothstep(-0.08, 0.05, rawDir.y));
         col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
         fragColor = vec4(clamp(col, 0.0, 1.0), clamp(uStrength, 0.0, 1.0));
         return;
     }
-    col = mix(uFogColor, col, smoothstep(-0.08, 0.08, rawDir.y));
+    col = mix(naturalHor, col, smoothstep(-0.08, 0.07, rawDir.y));
     col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
 
-    float alpha = clamp(uStrength * (0.68 + 0.32 * horizonFade), 0.0, 1.0);
+    float alpha = clamp(uStrength * (0.86 + 0.14 * horizonFade), 0.0, 1.0);
     fragColor = vec4(clamp(col, 0.0, 1.0), alpha);
 }

@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -266,24 +266,12 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     # Hide vanilla hand, crosshair and hotbar (F1) for pure cinematic frames
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
-    # Ensure a reliable double-tap under ~3fps llvmpipe (skip long climb on flat Black Hole verification world)
-    if [ "${AQUA_ONLY_BH:-}" = "1" ]; then
-        for _ in 1 2 3; do
-            xdotool mousemove_relative -- 0 -38 2>/dev/null || true
-            sleep 0.25
-        done
-        sleep 1.2
-    else
-        xdotool keydown space 2>/dev/null || true; sleep 0.32; xdotool keyup space 2>/dev/null || true
-        sleep 0.28
-        xdotool keydown space 2>/dev/null || true; sleep 8.0; xdotool keyup space 2>/dev/null || true
-        sleep 1.2
-        for _ in 1 2 3 4; do
-            xdotool mousemove_relative -- 0 -55 2>/dev/null || true
-            sleep 0.30
-        done
-        sleep 1.6
-    fi
+    # Flat wide-open world: tilt gently up so full sky dome + clean horizon are unobstructed
+    for _ in 1 2 3; do
+        xdotool mousemove_relative -- 0 -38 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.2
     capture_ambience() {
         local preset_name="$1"
         local file_slug="$2"
@@ -303,47 +291,51 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         ls -l "$CAP"/ambience_black_hole*.png 2>&1 || true
         exit 0
     fi
+    capture_ambience "Black Hole"       "black_hole"
     capture_ambience "Thunderstorm"     "thunderstorm"
+    capture_ambience "Deep Space"       "deep_space"
+    capture_ambience "Golden Autumn"    "golden_autumn"
     capture_ambience "Synthwave Sunset" "synthwave"
+    capture_ambience "Toxic Haze"       "toxic_haze"
+    capture_ambience "Emerald Mist"     "emerald_mist"
     capture_ambience "Winter Frost"     "winter_frost"
-    # Land on the ground cleanly, walk forward leaving fresh 3D footprints, then look back at them!
+    # Grounded walk across flat open snow, then turn around & look down straight at fresh 3D footprints!
     printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
-    xdotool keydown space 2>/dev/null || true; sleep 0.28; xdotool keyup space 2>/dev/null || true
-    sleep 0.22
-    xdotool keydown space 2>/dev/null || true; sleep 0.28; xdotool keyup space 2>/dev/null || true
-    sleep 4.0
-    for _ in 1 2 3 4 5 6; do
-        xdotool mousemove_relative -- 0 56 2>/dev/null || true
-        sleep 0.22
+    for _ in 1 2 3; do
+        xdotool mousemove_relative -- 0 38 2>/dev/null || true
+        sleep 0.20
     done
     xdotool keydown w 2>/dev/null || true
     sleep 4.5
     xdotool keyup w 2>/dev/null || true
-    sleep 1.0
-    # Turn 180° around and tilt down slightly to frame our fresh 3D boot footprints in the snow!
+    sleep 1.2
+    # Turn 180° around and tilt down onto our trail of 3D boot footprints
     for _ in 1 2 3 4; do
         xdotool mousemove_relative -- 155 0 2>/dev/null || true
-        sleep 0.20
+        sleep 0.22
     done
-    xdotool mousemove_relative -- 0 40 2>/dev/null || true
+    for _ in 1 2 3; do
+        xdotool mousemove_relative -- 0 55 2>/dev/null || true
+        sleep 0.22
+    done
     sleep 2.2
     fast_shot "ambience_snow_footprints"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
-    # Open ClickGUI -> VISUALS (slot 2: 523, 596) -> Ambience dock tab (slot 5: 672, 596)
+    # Open ClickGUI -> Ambience dock tab (672, 596) -> Пресеты gallery + Сезоны settings card
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 4.0
-    xdotool mousemove --sync 523 596 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 2.0
-    fast_shot "clickgui_visuals_after"
     xdotool mousemove --sync 672 596 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
-    sleep 2.2
+    sleep 2.4
     fast_shot "clickgui_ambience_tab"
+    xdotool mousemove --sync 360 357 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "clickgui_ambience_seasons"
     ls -l "$CAP"/ambience_*.png "$CAP"/clickgui_*.png 2>&1 || true
     exit 0
 fi

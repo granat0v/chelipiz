@@ -150,6 +150,9 @@ public final class ScreenPost {
                 program.setFloat("uTintAmount", amb.tintAmount());
                 program.setFloat("uShafts", amb.shafts());
                 program.setVec3("uShaftColor", amb.shaftR(), amb.shaftG(), amb.shaftB());
+                float[] sProj = amb.projectedSun(mc.world, zombie.client.render.world.WorldProjection.tickDelta());
+                program.setVec2("uSunUv", sProj[0], sProj[1]);
+                program.setFloat("uSunFacing", sProj[2]);
                 program.setFloat("uVignette", amb.vignette());
                 program.setVec3("uVignetteColor", amb.vigR(), amb.vigG(), amb.vigB());
                 program.setFloat("uGrain", amb.grain());
@@ -162,6 +165,7 @@ public final class ScreenPost {
                 program.setFloat("uChromatic", 0f);
                 program.setFloat("uHaze", 0f);
                 program.setFloat("uFlash", 0f);
+                program.setFloat("uSunFacing", 0f);
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 

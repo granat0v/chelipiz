@@ -124,19 +124,22 @@ public final class SnowSurfacePass {
         st.lastX = px;
         st.lastZ = pz;
 
-        // Step stride & solid ground height (works smoothly on snow layers, slabs & grass)
-        BlockPos below = BlockPos.ofFloored(px, py - 0.12, pz);
+        // Exact collision-top height so footprints land precisely on snow layers (0.125), slabs (0.5), paths (0.9375) & full blocks (1.0)
+        BlockPos below = BlockPos.ofFloored(px, py - 0.08, pz);
         BlockState bs = mc.world.getBlockState(below);
-        boolean solid = bs.isOpaque() || bs.isSolidBlock(mc.world, below);
-        double surfaceY = below.getY() + 1.0;
-        if (!solid) {
+        net.minecraft.util.shape.VoxelShape shape = bs.getCollisionShape(mc.world, below);
+        double surfaceY;
+        if (!shape.isEmpty()) {
+            surfaceY = below.getY() + shape.getMax(net.minecraft.util.math.Direction.Axis.Y);
+        } else {
             BlockPos below2 = below.down();
             BlockState bs2 = mc.world.getBlockState(below2);
-            if (!bs2.isOpaque() && !bs2.isSolidBlock(mc.world, below2)) {
+            net.minecraft.util.shape.VoxelShape shape2 = bs2.getCollisionShape(mc.world, below2);
+            if (shape2.isEmpty()) {
                 st.wasOnGround = onGround;
                 return;
             }
-            surfaceY = below2.getY() + 1.0;
+            surfaceY = below2.getY() + shape2.getMax(net.minecraft.util.math.Direction.Axis.Y);
         }
         if (onGround && !st.wasOnGround) {
             float yaw = (float) Math.toRadians(-e.getYaw() + 180f);
@@ -295,7 +298,7 @@ public final class SnowSurfacePass {
             program.setFloat("uDepthScale", amb.footprintDepth());
             program.setFloat("uDaylight", amb.daylightFactor(mc.world, WorldProjection.tickDelta()));
             program.setFloat("uFlash", amb.flashStrength());
-            float[] sun = amb.sunDirection(mc.world, WorldProjection.tickDelta());
+            float[] sun = amb.effectiveSunDirection(mc.world, WorldProjection.tickDelta());
             program.setVec3("uSunDir", sun[0], sun[1], sun[2]);
             program.setInt("uPrintCount", count);
             if (count > 0) {

@@ -2171,5 +2171,21 @@
   "Event life": "Время жизни частиц",
   "Unified self-adapting FPS engine tuned to your PC/laptop and live load": "Единый самоадаптирующийся движок FPS под ваш ПК/ноутбук и текущую нагрузку",
   "Adaptive engine": "Адаптивный движок",
-  "Blur scaling": "Масштабирование размытия"
+  "Blur scaling": "Масштабирование размытия",
+  "Hit amount": "Частиц при ударе",
+  "Auto adapts smoothly to biome, season, weather and time of day": "Автоматически подстраивается под биом, сезон, погоду и время суток",
+  "Draws procedural 3D skies (Black Hole, Storm, Frost Halo, Aurora, etc.) behind terrain": "Рисует процедурное 3D-небо (Чёрная дыра, Гроза, Гало, Сияние и др.) позади ландшафта",
+  "Twinkling 3D stars, nebula band and meteors when no opaque sky dome replaces the sky": "Мерцающие 3D-звёзды, туманность и метеоры, когда небо не перекрыто куполом пресета",
+  "Replaces old flat CustomFog with mood-synced vanilla fog & optional volumetric shader fog": "Заменяет плоский туман на согласованный с пресетом и объёмный шейдерный туман",
+  "Height-based Beer-Lambert mist with drifting 3D fBM banks, Mie sun scatter and lightning glow": "Высотный туман по Беру–Ламберту с дрейфующими клубами, рассеянием света и отблеском молний",
+  "Drives autumn falling/fallen leaves, winter snow blanket & 3D footprints, spring blossoms": "Управляет осенним листопадом, зимним снегом с 3D-следами и весенним цветением",
+  "Procedural wind-carved snow blanket with crystal glints on block tops (Winter/Blizzard/Frost)": "Плотный процедурный снег с бликами кристаллов на верхних гранях блоков",
+  "True parallax/normal-mapped 3D boot prints left by you and nearby entities on snow": "Объёмные 3D-следы ботинок от вас и ближайших сущностей на снегу",
+  "Tumbling 3D maple, oak & birch leaves plus wind-drifted piles on ground blocks": "Листья клёна, дуба и берёзы в воздухе и опавшие листья на земле под деревьями",
+  "Continuously shifts wind direction and gusts during storms and autumns": "Плавно меняет направление и порывы ветра в грозу и осенью",
+  "Refractive 3D raindrops & splashes replacing flat vanilla rain (also auto-on in Thunderstorm/Tokyo Rain)": "Объёмные 3D-капли дождя и брызги вместо плоского ванильного дождя",
+  "Sky-to-ground branching volumetric bolts with re-strike flashes & ground light pool": "Ветвящиеся молнии от неба до земли с повторными вспышками и засветкой поверхности",
+  "Illuminates clouds, volumetric fog, snow and world exposure during a strike": "Освещает облака, объёмный туман, снег и мир во время удара молнии",
+  "Bursts on hits, walking steps, jumps and totem pops (formerly standalone Particles module)": "Вспышки частиц при ударах, шагах, прыжках и срабатывании тотемов",
+  "Replaces vanilla totem particles with green/gold glowing crosses and spikes": "Заменяет ванильные частицы тотема на светящиеся зелёно-золотые кресты и искры"
 }
