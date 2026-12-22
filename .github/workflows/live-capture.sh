@@ -318,7 +318,7 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     xdotool key --clearmodifiers F5 2>/dev/null || true
     sleep 0.4
     rm -f "$RUN/config/zombie/ambience_shot.txt"
-    # Open ClickGUI -> Ambience dock tab (672, 596) -> Пресеты gallery + Сезоны settings card
+    # Open ClickGUI -> Ambience dock tab (672, 596) -> Общие + Небо + Цветокор
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
@@ -328,11 +328,18 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     xdotool click 1 2>/dev/null || true
     sleep 2.4
     fast_shot "clickgui_ambience_tab"
-    xdotool mousemove --sync 360 357 2>/dev/null || true
+    # Row 1 (Небо): panel top 148 + inset 18 + header 33 + gap 8 + pad 8 + row0 28 + divider 5 = 248..276
+    xdotool mousemove --sync 360 262 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
-    fast_shot "clickgui_ambience_seasons"
+    fast_shot "clickgui_ambience_sky"
+    # Row 9 (Цветокор): 248 + 8 * 27.8 = 470..498
+    xdotool mousemove --sync 360 484 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "clickgui_ambience_grading"
     ls -l "$CAP"/ambience_*.png "$CAP"/clickgui_*.png 2>&1 || true
     exit 0
 fi

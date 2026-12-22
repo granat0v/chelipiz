@@ -101,17 +101,38 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Stars", "Hearts", "Sparks", "Orbs", "Snowflakes", "Embers",
             "Petals", "Shards", "Bubbles", "Crosses", "Spikes");
 
+    private static final List<String> PRESET_SCOPES = List.of(
+            "Sky", "Fog", "Season", "Weather", "Grading", "Particles");
+    private static final String[] SKY_OVERRIDES = {
+            "Preset", "Black Hole", "Sandstorm", "Blizzard", "Morning Dawn", "Aurora Borealis",
+            "Blood Eclipse", "Sakura Dawn", "Tokyo Rain", "Amber Sunset", "Supernova",
+            "Thunderstorm", "Deep Space", "Golden Autumn", "Winter Frost", "Synthwave Sunset",
+            "Toxic Haze", "Emerald Mist"
+    };
+
     // ------------------------------------------------------------------ card button (shown in VISUALS)
     private final ActionSetting openTab = add(new ActionSetting("Открыть вкладку Атмосферы",
             zombie.client.render.font.Icons.SPARKLES,
             () -> openPageAction.run())
-            .describe("Галерея пресетов неба, объёмный туман, сезоны, 3D-следы на снегу, дождь и молнии"));
+            .describe("Настройка пресетов, неба, тумана, сезонов, снега, дождя, молний и цветокора"));
 
-    // ------------------------------------------------------------------ Group 1: Sky & Night Sky
+    // ------------------------------------------------------------------ Group 0: Preset Control
     private final ModeSetting preset = add(new ModeSetting("Preset", "Auto", PRESETS)
             .describe("Auto adapts smoothly to biome, season, weather and time of day"));
+    private final MultiSetting presetApplies = add(new MultiSetting("Preset applies", PRESET_SCOPES,
+            "Sky", "Fog", "Season", "Weather", "Grading", "Particles")
+            .describe("Choose which layers follow the selected preset; unchecked layers stay strictly manual"));
+    private final BoolSetting hideVanillaClouds = add(new BoolSetting("Hide vanilla clouds", true)
+            .describe("Hides vanilla Minecraft clouds while a procedural sky shader is active"));
+
+    // ------------------------------------------------------------------ Group 1: Sky & Night Sky
     private final BoolSetting skyDome = add(new BoolSetting("Sky dome", true)
             .describe("Draws procedural 3D skies (Black Hole, Storm, Frost Halo, Aurora, etc.) behind terrain"));
+    private final ModeSetting skyOverride = add(new ModeSetting("Sky shader", "Preset", SKY_OVERRIDES)
+            .visibleWhen(skyDome::isEnabled)
+            .describe("Pick any sky shader independently of the active preset"));
+    private final NumberSetting skyOpacity = add(new NumberSetting("Sky opacity", 100, 0, 100, 5).suffix("%")
+            .visibleWhen(skyDome::isEnabled));
     private final NumberSetting skyYaw = add(new NumberSetting("Sky yaw", 180, 0, 360, 5).suffix("°")
             .visibleWhen(skyDome::isEnabled));
     private final BoolSetting nightSky = add(new BoolSetting("Night sky", true)
@@ -162,18 +183,25 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .describe("Drives autumn falling/fallen leaves, winter snow blanket & 3D footprints, spring blossoms"));
     private final BoolSetting snowCover = add(new BoolSetting("Shader snow cover", true)
             .describe("Procedural wind-carved snow blanket with crystal glints on block tops (Winter/Blizzard/Frost)"));
+    private final ModeSetting snowMode = add(new ModeSetting("Snow mode", "Season", "Season", "Always")
+            .visibleWhen(snowCover::isEnabled)
+            .describe("Season limits snow to winter/frost presets; Always lays snow everywhere"));
     private final NumberSetting snowAmount = add(new NumberSetting("Snow amount", 75, 0, 100, 5).suffix("%")
             .visibleWhen(snowCover::isEnabled));
     private final BoolSetting snowFootprints = add(new BoolSetting("3D snow footprints", true)
+            .visibleWhen(snowCover::isEnabled)
             .describe("True parallax/normal-mapped 3D boot prints left by you and nearby entities on snow"));
     private final NumberSetting footprintDepth = add(new NumberSetting("Footprint depth", 1.0, 0.3, 1.8, 0.05).suffix("x")
-            .visibleWhen(snowFootprints::isEnabled));
+            .visibleWhen(() -> snowCover.isEnabled() && snowFootprints.isEnabled()));
     private final NumberSetting footprintFade = add(new NumberSetting("Footprint fade", 22, 6, 60, 2).suffix(" s")
-            .visibleWhen(snowFootprints::isEnabled));
+            .visibleWhen(() -> snowCover.isEnabled() && snowFootprints.isEnabled()));
     private final NumberSetting snowSparkle = add(new NumberSetting("Snow sparkle", 65, 0, 100, 5).suffix("%")
             .visibleWhen(snowCover::isEnabled));
     private final BoolSetting autumnLeaves = add(new BoolSetting("Autumn leaves", true)
             .describe("Tumbling 3D maple, oak & birch leaves plus wind-drifted piles on ground blocks"));
+    private final ModeSetting leafMode = add(new ModeSetting("Leaf mode", "Season", "Season", "Always")
+            .visibleWhen(autumnLeaves::isEnabled)
+            .describe("Season spawns leaves in autumn; Always spawns falling leaves in any season or preset"));
     private final NumberSetting leafAmount = add(new NumberSetting("Leaf amount", 70, 10, 150, 5).suffix("%")
             .visibleWhen(autumnLeaves::isEnabled));
     private final BoolSetting fallenLeaves = add(new BoolSetting("Fallen ground leaves", true)
@@ -192,32 +220,56 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(worldParticles::isEnabled));
     private final NumberSetting particleRadius = add(new NumberSetting("Particle radius", 19, 8, 32, 1).suffix(" бл")
             .visibleWhen(worldParticles::isEnabled));
-    private final BoolSetting rain3d = add(new BoolSetting("3D rain", false)
-            .describe("Refractive 3D raindrops & splashes replacing flat vanilla rain (also auto-on in Thunderstorm/Tokyo Rain)"));
+    private final BoolSetting rain3d = add(new BoolSetting("3D rain", true)
+            .describe("Refractive 3D raindrops & splashes replacing flat vanilla rain"));
+    private final ModeSetting rainTrigger = add(new ModeSetting("Rain trigger", "Auto", "Auto", "Always")
+            .visibleWhen(rain3d::isEnabled)
+            .describe("Auto rains in storm presets and vanilla rain; Always keeps rain falling anywhere"));
     private final NumberSetting rainAmount = add(new NumberSetting("Rain amount", 65, 5, 100, 5).suffix("%")
             .visibleWhen(rain3d::isEnabled));
     private final NumberSetting dropLength = add(new NumberSetting("Drop length", 1.0, 0.4, 2.0, 0.05).suffix("x")
             .visibleWhen(rain3d::isEnabled));
     private final BoolSetting splashes = add(new BoolSetting("Splashes", true)
             .visibleWhen(rain3d::isEnabled));
+    private final BoolSetting lightningEnabled = add(new BoolSetting("Lightning enabled", true)
+            .describe("Enables sky-to-ground branching volumetric bolts and lightning sky flashes"));
     private final ModeSetting lightningMode = add(new ModeSetting("Lightning", "Storm",
-            "Off", "Storm", "Often", "Constant")
+            "Storm", "Often", "Constant")
+            .visibleWhen(lightningEnabled::isEnabled)
             .describe("Sky-to-ground branching volumetric bolts with re-strike flashes & ground light pool"));
     private final NumberSetting lightningRate = add(new NumberSetting("Lightning rate", 60, 10, 150, 5).suffix("%")
-            .visibleWhen(() -> !lightningMode.is("Off")));
+            .visibleWhen(lightningEnabled::isEnabled));
     private final BoolSetting lightningFlash = add(new BoolSetting("Lightning flash", true)
-            .visibleWhen(() -> !lightningMode.is("Off"))
+            .visibleWhen(lightningEnabled::isEnabled)
             .describe("Illuminates clouds, volumetric fog, snow and world exposure during a strike"));
     private final NumberSetting boltThickness = add(new NumberSetting("Bolt thickness", 1.0, 0.4, 2.2, 0.05).suffix("x")
-            .visibleWhen(() -> !lightningMode.is("Off")));
+            .visibleWhen(lightningEnabled::isEnabled));
 
     // ------------------------------------------------------------------ Group 5: Cinema Grading
-    private final NumberSetting intensity = add(new NumberSetting("Intensity", 100, 0, 150, 5).suffix("%"));
-    private final BoolSetting lightShafts = add(new BoolSetting("Light shafts", true));
-    private final NumberSetting vignette = add(new NumberSetting("Vignette", 28, 0, 100, 5).suffix("%"));
-    private final NumberSetting grain = add(new NumberSetting("Film grain", 10, 0, 100, 2).suffix("%"));
-    private final NumberSetting chromatic = add(new NumberSetting("Chromatic", 0, 0, 100, 5).suffix("%"));
-    private final BoolSetting impactPulse = add(new BoolSetting("Impact pulse", true));
+    private final BoolSetting postEnabled = add(new BoolSetting("Post processing", true)
+            .describe("Master toggle for color grading, shafts, storm haze, vignette, grain, aberration and impact pulse"));
+    private final NumberSetting intensity = add(new NumberSetting("Intensity", 100, 0, 150, 5).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final NumberSetting satShift = add(new NumberSetting("Saturation shift", 0, -100, 100, 5).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final NumberSetting contrastShift = add(new NumberSetting("Contrast shift", 0, -50, 50, 5).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final NumberSetting fadeAmount = add(new NumberSetting("Fade lift", 0, 0, 60, 2).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final BoolSetting lightShafts = add(new BoolSetting("Light shafts", true)
+            .visibleWhen(postEnabled::isEnabled));
+    private final NumberSetting shaftStrength = add(new NumberSetting("Shaft strength", 100, 0, 150, 5).suffix("%")
+            .visibleWhen(() -> postEnabled.isEnabled() && lightShafts.isEnabled()));
+    private final NumberSetting hazeStrength = add(new NumberSetting("Haze strength", 100, 0, 150, 5).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final NumberSetting vignette = add(new NumberSetting("Vignette", 28, 0, 100, 5).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final NumberSetting grain = add(new NumberSetting("Film grain", 10, 0, 100, 2).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final NumberSetting chromatic = add(new NumberSetting("Chromatic", 0, 0, 100, 5).suffix("%")
+            .visibleWhen(postEnabled::isEnabled));
+    private final BoolSetting impactPulse = add(new BoolSetting("Impact pulse", true)
+            .visibleWhen(postEnabled::isEnabled));
 
     // ------------------------------------------------------------------ Group 6: Event Particles (migrated from Particles)
     private final BoolSetting eventParticles = add(new BoolSetting("Event particles", false)
@@ -250,9 +302,30 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final BoolSetting fromTotem = add(new BoolSetting("From totem", true)
             .describe("Replaces vanilla totem particles with green/gold glowing crosses and spikes"));
 
+    // ------------------------------------------------------------------ Layer index constants (matches AmbiencePage left rail)
+    public static final int LAYER_PRESET = 0;
+    public static final int LAYER_SKY = 1;
+    public static final int LAYER_STARS = 2;
+    public static final int LAYER_FOG = 3;
+    public static final int LAYER_SNOW = 4;
+    public static final int LAYER_LEAVES = 5;
+    public static final int LAYER_RAIN = 6;
+    public static final int LAYER_LIGHTNING = 7;
+    public static final int LAYER_PARTICLES = 8;
+    public static final int LAYER_GRADING = 9;
+    public static final int LAYER_EVENTS = 10;
+
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
+    public Setting<?>[] presetSettings() {
+        return new Setting<?>[]{presetApplies, hideVanillaClouds};
+    }
+
     public Setting<?>[] skySettings() {
-        return new Setting<?>[]{skyDome, skyYaw, nightSky, nsStars, nsDensity, nsTwinkle, nsNebula, nsMeteors, nsWhen};
+        return new Setting<?>[]{skyDome, skyOverride, skyOpacity, skyYaw, hideVanillaClouds};
+    }
+
+    public Setting<?>[] starsSettings() {
+        return new Setting<?>[]{nightSky, nsStars, nsDensity, nsTwinkle, nsNebula, nsMeteors, nsWhen};
     }
 
     public Setting<?>[] fogSettings() {
@@ -260,23 +333,105 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 fogSoftness, fogDrift, fogRays, fogColorMode, fogCustomColor, fogMix};
     }
 
-    public Setting<?>[] seasonSettings() {
-        return new Setting<?>[]{season, snowCover, snowAmount, snowFootprints, footprintDepth,
-                footprintFade, snowSparkle, autumnLeaves, leafAmount, fallenLeaves};
+    public Setting<?>[] snowSettings() {
+        return new Setting<?>[]{snowCover, snowMode, snowAmount, snowSparkle, snowFootprints, footprintDepth, footprintFade};
     }
 
-    public Setting<?>[] weatherSettings() {
-        return new Setting<?>[]{wind, dynamicWind, worldParticles, particleMode, particleAmount, particleRadius,
-                rain3d, rainAmount, dropLength, splashes, lightningMode, lightningRate, lightningFlash, boltThickness};
+    public Setting<?>[] leavesSettings() {
+        return new Setting<?>[]{autumnLeaves, season, leafMode, leafAmount, fallenLeaves};
     }
 
-    public Setting<?>[] cinemaSettings() {
-        return new Setting<?>[]{intensity, lightShafts, vignette, grain, chromatic, impactPulse};
+    public Setting<?>[] rainSettings() {
+        return new Setting<?>[]{rain3d, rainTrigger, rainAmount, dropLength, splashes};
+    }
+
+    public Setting<?>[] lightningSettings() {
+        return new Setting<?>[]{lightningEnabled, lightningMode, lightningRate, lightningFlash, boltThickness};
+    }
+
+    public Setting<?>[] particlesSettings() {
+        return new Setting<?>[]{worldParticles, wind, dynamicWind, particleMode, particleAmount, particleRadius};
+    }
+
+    public Setting<?>[] gradingSettings() {
+        return new Setting<?>[]{postEnabled, intensity, satShift, contrastShift, fadeAmount,
+                lightShafts, shaftStrength, hazeStrength, vignette, grain, chromatic, impactPulse};
     }
 
     public Setting<?>[] eventSettings() {
         return new Setting<?>[]{eventParticles, eventTypes, eventTriggers, hitSource, hitAmount,
                 stepAmount, jumpAmount, eventSize, eventRandom, eventSpeed, eventLife, eventGravity, eventGlow, fromTotem};
+    }
+
+    public Setting<?>[] layerSettings(int layer) {
+        return switch (layer) {
+            case LAYER_SKY -> skySettings();
+            case LAYER_STARS -> starsSettings();
+            case LAYER_FOG -> fogSettings();
+            case LAYER_SNOW -> snowSettings();
+            case LAYER_LEAVES -> leavesSettings();
+            case LAYER_RAIN -> rainSettings();
+            case LAYER_LIGHTNING -> lightningSettings();
+            case LAYER_PARTICLES -> particlesSettings();
+            case LAYER_GRADING -> gradingSettings();
+            case LAYER_EVENTS -> eventSettings();
+            default -> presetSettings();
+        };
+    }
+
+    public boolean isLayerOn(int layer) {
+        return switch (layer) {
+            case LAYER_SKY -> skyDome.isEnabled();
+            case LAYER_STARS -> nightSky.isEnabled();
+            case LAYER_FOG -> fogEnabled.isEnabled();
+            case LAYER_SNOW -> snowCover.isEnabled();
+            case LAYER_LEAVES -> autumnLeaves.isEnabled();
+            case LAYER_RAIN -> rain3d.isEnabled();
+            case LAYER_LIGHTNING -> lightningEnabled.isEnabled();
+            case LAYER_PARTICLES -> worldParticles.isEnabled();
+            case LAYER_GRADING -> postEnabled.isEnabled();
+            case LAYER_EVENTS -> eventParticles.isEnabled();
+            default -> isEnabled();
+        };
+    }
+
+    public void toggleLayer(int layer) {
+        switch (layer) {
+            case LAYER_SKY -> { skyDome.set(!skyDome.isEnabled()); syncVanillaClouds(); }
+            case LAYER_STARS -> nightSky.set(!nightSky.isEnabled());
+            case LAYER_FOG -> fogEnabled.set(!fogEnabled.isEnabled());
+            case LAYER_SNOW -> {
+                snowCover.set(!snowCover.isEnabled());
+                if (!snowCover.isEnabled()) SnowSurfacePass.clear();
+            }
+            case LAYER_LEAVES -> {
+                autumnLeaves.set(!autumnLeaves.isEnabled());
+                if (!autumnLeaves.isEnabled()) { fallenCount = 0; fallenHead = 0; }
+            }
+            case LAYER_RAIN -> rain3d.set(!rain3d.isEnabled());
+            case LAYER_LIGHTNING -> {
+                lightningEnabled.set(!lightningEnabled.isEnabled());
+                if (!lightningEnabled.isEnabled()) { bolts.clear(); flashStrength = 0f; }
+            }
+            case LAYER_PARTICLES -> {
+                worldParticles.set(!worldParticles.isEnabled());
+                poolInit = false;
+            }
+            case LAYER_GRADING -> postEnabled.set(!postEnabled.isEnabled());
+            case LAYER_EVENTS -> eventParticles.set(!eventParticles.isEnabled());
+            default -> toggle();
+        }
+    }
+
+    public void resetLayer(int layer) {
+        for (Setting<?> s : layerSettings(layer)) {
+            s.reset();
+        }
+        if (layer == LAYER_PRESET || layer == LAYER_SKY) syncVanillaClouds();
+        if (layer == LAYER_SNOW) SnowSurfacePass.clear();
+        if (layer == LAYER_LEAVES) { fallenCount = 0; fallenHead = 0; }
+        if (layer == LAYER_LIGHTNING) { bolts.clear(); flashStrength = 0f; }
+        if (layer == LAYER_PARTICLES) poolInit = false;
     }
 
     public Setting<?>[] cardOnlySettings() {
@@ -325,8 +480,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public boolean isSkyOn() { return skyDome.isEnabled() || nightSky.isEnabled(); }
     public boolean isFogOn() { return fogEnabled.isEnabled(); }
     public boolean isSeasonOn() { return !season.is("Off") || snowCover.isEnabled() || autumnLeaves.isEnabled(); }
-    public boolean isWeatherOn() { return worldParticles.isEnabled() || rainActive() || !lightningMode.is("Off"); }
-    public boolean isCinemaOn() { return intensity.getFloat() > 1f || vignette.getFloat() > 1f || grain.getFloat() > 1f || lightShafts.isEnabled(); }
+    public boolean isWeatherOn() { return worldParticles.isEnabled() || rainActive() || lightningEnabled.isEnabled(); }
+    public boolean isCinemaOn() { return postEnabled.isEnabled(); }
     public boolean isEventsOn() { return eventParticles.isEnabled() || fromTotem.isEnabled(); }
 
     public int activeSeasonId() {
@@ -338,66 +493,54 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Auto" -> "Авто";
             case "Black Hole" -> "Чёрная дыра";
             case "Thunderstorm" -> "Гроза";
-            case "Deep Space" -> "Глубокий космос";
+            case "Deep Space" -> "Космос";
             case "Morning Dawn" -> "Рассвет";
             case "Aurora Borealis" -> "Сияние";
             case "Blood Eclipse" -> "Затмение";
             case "Sakura Dawn" -> "Сакура";
-            case "Tokyo Rain" -> "Неон-дождь";
-            case "Amber Sunset" -> "Янтарный закат";
+            case "Tokyo Rain" -> "Токио";
+            case "Amber Sunset" -> "Закат";
             case "Supernova" -> "Сверхновая";
-            case "Golden Autumn" -> "Золотая осень";
-            case "Winter Frost" -> "Зимний иней";
+            case "Golden Autumn" -> "Осень";
+            case "Winter Frost" -> "Иней";
             case "Blizzard" -> "Метель";
-            case "Sandstorm" -> "Песчаная буря";
+            case "Sandstorm" -> "Буря";
             case "Synthwave Sunset" -> "Синтвейв";
-            case "Toxic Haze" -> "Токсичная дымка";
-            case "Emerald Mist" -> "Изумрудный туман";
-            case "Clear Night" -> "Ясная ночь";
-            case "VHS 2004" -> "VHS 2004";
-            case "B&W Cinema" -> "Ч/Б кино";
+            case "Toxic Haze" -> "Дымка";
+            case "Emerald Mist" -> "Изумруд";
+            case "Clear Night" -> "Ночь";
+            case "VHS 2004" -> "VHS";
+            case "B&W Cinema" -> "Ч/Б";
             default -> id;
         };
     }
 
-    public static String presetSubtitle(String id) {
+    /** Real palette swatches [zenith, horizon, accent] used for native ThemesPage-style preset cards. */
+    public static int[] presetSwatches(String id) {
         return switch (id) {
-            case "Auto" -> "По биому и времени";
-            case "Black Hole" -> "Гаргантюа · Космос";
-            case "Thunderstorm" -> "Молнии · 3D-дождь";
-            case "Deep Space" -> "Млечный путь · Небулы";
-            case "Morning Dawn" -> "Коралловый восход";
-            case "Aurora Borealis" -> "Арктические ленты";
-            case "Blood Eclipse" -> "Огненная корона";
-            case "Sakura Dawn" -> "Розовые лепестки";
-            case "Tokyo Rain" -> "Неон · Дождь";
-            case "Amber Sunset" -> "Золотая кромка";
-            case "Supernova" -> "Пульсар · Джеты";
-            case "Golden Autumn" -> "Листопад · Янтарь";
-            case "Winter Frost" -> "Гало 22° · Снег";
-            case "Blizzard" -> "Пурга · Сугробы";
-            case "Sandstorm" -> "Пыльный фронт";
-            case "Synthwave Sunset" -> "Ретро-солнце · Неон";
-            case "Toxic Haze" -> "Кислотный смог";
-            case "Emerald Mist" -> "Горный нефрит";
-            case "Clear Night" -> "Звёзды · Метеоры";
-            case "VHS 2004" -> "Плёнка · Шум";
-            case "B&W Cinema" -> "Нуар · Контраст";
-            default -> "";
+            case "Auto" -> new int[]{0xFF1E3A5F, 0xFFD08C60, 0xFF60D5B8};
+            case "Black Hole" -> new int[]{0xFF04050B, 0xFF1E1210, 0xFFFB923C};
+            case "Thunderstorm" -> new int[]{0xFF080D1B, 0xFF28354C, 0xFF93C5FD};
+            case "Deep Space" -> new int[]{0xFF050816, 0xFF1C2342, 0xFFE6C28B};
+            case "Morning Dawn" -> new int[]{0xFF1D4ED8, 0xFFF49D6E, 0xFFFDE68A};
+            case "Aurora Borealis" -> new int[]{0xFF050D1E, 0xFF0C3A45, 0xFF34D399};
+            case "Blood Eclipse" -> new int[]{0xFF140407, 0xFF6B0E11, 0xFFF97316};
+            case "Sakura Dawn" -> new int[]{0xFF5B63A6, 0xFFF5A9CE, 0xFFFCE7F3};
+            case "Tokyo Rain" -> new int[]{0xFF090B26, 0xFF2F1754, 0xFF22D3EE};
+            case "Amber Sunset" -> new int[]{0xFF21173E, 0xFFD95B26, 0xFFFBBF24};
+            case "Supernova" -> new int[]{0xFF050614, 0xFF1B1230, 0xFF38BDF8};
+            case "Golden Autumn" -> new int[]{0xFF1E3A8A, 0xFFEA9A3E, 0xFFF59E0B};
+            case "Winter Frost" -> new int[]{0xFF22519E, 0xFFD8E8F8, 0xFFFFFFFF};
+            case "Blizzard" -> new int[]{0xFF2D3C52, 0xFFC8D6E6, 0xFFE2E8F0};
+            case "Sandstorm" -> new int[]{0xFF5C2D12, 0xFFC9782E, 0xFFFCD34D};
+            case "Synthwave Sunset" -> new int[]{0xFF160836, 0xFFDC3A8A, 0xFFFACC15};
+            case "Toxic Haze" -> new int[]{0xFF131A12, 0xFF4F5526, 0xFFA3B848};
+            case "Emerald Mist" -> new int[]{0xFF0D2D36, 0xFF4EA697, 0xFF99F6E4};
+            case "Clear Night" -> new int[]{0xFF060D21, 0xFF182957, 0xFFBAE6FD};
+            case "VHS 2004" -> new int[]{0xFF3F3B36, 0xFF8C847A, 0xFFE7D3A4};
+            case "B&W Cinema" -> new int[]{0xFF121215, 0xFF8C8C94, 0xFFF4F4F5};
+            default -> new int[]{0xFF1E293B, 0xFF475569, 0xFF94A3B8};
         };
-    }
-
-    public String statusSummary() {
-        String s = switch (activeSeason) {
-            case SEASON_SPRING -> "Весна";
-            case SEASON_SUMMER -> "Лето";
-            case SEASON_AUTUMN -> "Осень";
-            case SEASON_WINTER -> "Зима";
-            default -> "Без сезона";
-        };
-        String w = rainActive() ? " · Дождь" : "";
-        String f = flashStrength > 0.05f ? " · Молния" : "";
-        return presetDisplayName(preset.get()) + " · " + s + w + f + " · Ветер " + Math.round(windStrengthNow * 100f) + "%";
     }
 
     // ------------------------------------------------------------------ Mood table
@@ -612,7 +755,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (mc.options == null) {
             return;
         }
-        boolean replacing = isEnabled() && skyDome.isEnabled() && targetMood != null && targetMood.skyMode != SKY_NONE;
+        boolean replacing = isEnabled() && hideVanillaClouds.isEnabled() && skyMode() != SKY_NONE;
         if (replacing) {
             if (!savedClouds) {
                 prevCloudMode = mc.options.getCloudRenderMode().getValue();
@@ -790,14 +933,16 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         activeSeason = resolveSeason(choice);
         if (next.skyMode != beforeMood || activeSeason != beforeSeason) {
             poolInit = false;
-            if (activeSeason != SEASON_AUTUMN) {
+            if (!leafMode.is("Always") && activeSeason != SEASON_AUTUMN) {
                 fallenCount = 0;
                 fallenHead = 0;
             }
-            if (activeSeason != SEASON_WINTER && next != MOOD_BLIZZARD && next != MOOD_WINTER_FROST) {
+            if (!snowMode.is("Always") && activeSeason != SEASON_WINTER
+                    && next != MOOD_BLIZZARD && next != MOOD_WINTER_FROST) {
                 SnowSurfacePass.clear();
             }
-            if (next != MOOD_THUNDERSTORM && (mc.world == null || !mc.world.isThundering())) {
+            if (lightningMode.is("Storm") && next != MOOD_THUNDERSTORM
+                    && (mc.world == null || !mc.world.isThundering())) {
                 bolts.clear();
                 flashStrength = 0f;
             }
@@ -954,11 +1099,41 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (!skyDome.isEnabled()) {
             return SKY_NONE;
         }
+        String ov = skyOverride.get();
+        if (!ov.equals("Preset")) {
+            return skyModeForName(ov);
+        }
+        if (!presetApplies.isEnabled("Sky")) {
+            return SKY_NONE;
+        }
         return targetMood != null ? targetMood.skyMode : SKY_NONE;
     }
 
+    private static int skyModeForName(String name) {
+        return switch (name) {
+            case "Black Hole" -> SKY_BLACK_HOLE;
+            case "Sandstorm" -> SKY_SANDSTORM;
+            case "Blizzard" -> SKY_BLIZZARD;
+            case "Morning Dawn" -> SKY_MORNING_DAWN;
+            case "Aurora Borealis" -> SKY_AURORA;
+            case "Blood Eclipse" -> SKY_BLOOD_ECLIPSE;
+            case "Sakura Dawn" -> SKY_SAKURA_DAWN;
+            case "Tokyo Rain" -> SKY_TOKYO_RAIN;
+            case "Amber Sunset" -> SKY_AMBER_SUNSET;
+            case "Supernova" -> SKY_SUPERNOVA;
+            case "Thunderstorm" -> SKY_THUNDERSTORM;
+            case "Deep Space" -> SKY_DEEP_SPACE;
+            case "Golden Autumn" -> SKY_GOLDEN_AUTUMN;
+            case "Winter Frost" -> SKY_WINTER_FROST;
+            case "Synthwave Sunset" -> SKY_SYNTHWAVE;
+            case "Toxic Haze" -> SKY_TOXIC_HAZE;
+            case "Emerald Mist" -> SKY_EMERALD_MIST;
+            default -> SKY_NONE;
+        };
+    }
+
     public float skyStrength() {
-        return skyDome.isEnabled() ? Math.min(1f, Math.max(0f, intensity.getFloat() / 100f)) : 0f;
+        return skyDome.isEnabled() ? Math.min(1f, Math.max(0f, skyOpacity.getFloat() / 100f)) : 0f;
     }
 
     public float skyYawRad() {
@@ -1052,6 +1227,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (!fogEnabled.isEnabled() || !moodInit) {
             return;
         }
+        if (fogColorMode.is("Preset") && !presetApplies.isEnabled("Fog")) {
+            return;
+        }
         float k = (fogMix.getFloat() / 100f) * Math.min(1f, postStrength() + 0.1f)
                 * (fogColorMode.is("Preset") ? Math.min(0.95f, 0.58f + curFogPush * 0.38f) : 0.85f);
         if (k <= 0.005f) {
@@ -1095,7 +1273,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     // ------------------------------------------------------------------ Snow cover & 3D footprints API
 
     public boolean snowCoverActive() {
-        return snowCover.isEnabled() && (activeSeason == SEASON_WINTER
+        if (!snowCover.isEnabled()) {
+            return false;
+        }
+        if (snowMode.is("Always")) {
+            return true;
+        }
+        return presetApplies.isEnabled("Season") && (activeSeason == SEASON_WINTER
                 || targetMood == MOOD_BLIZZARD || targetMood == MOOD_WINTER_FROST);
     }
 
@@ -1230,12 +1414,21 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     // ------------------------------------------------------------------ WeatherFx bridge (3D rain & snow)
 
     boolean rainActive() {
-        return rain3d.isEnabled() || targetMood == MOOD_THUNDERSTORM || targetMood == MOOD_TOKYO_RAIN
-                || (mc.world != null && mc.world.isRaining());
+        if (!rain3d.isEnabled()) {
+            return false;
+        }
+        if (rainTrigger.is("Always")) {
+            return true;
+        }
+        boolean moodRain = presetApplies.isEnabled("Weather")
+                && (targetMood == MOOD_THUNDERSTORM || targetMood == MOOD_TOKYO_RAIN);
+        return moodRain || (mc.world != null && mc.world.isRaining());
     }
 
     boolean snowfallForced() {
-        return activeSeason == SEASON_WINTER || targetMood == MOOD_BLIZZARD || targetMood == MOOD_WINTER_FROST;
+        return snowCover.isEnabled() && (snowMode.is("Always")
+                || (presetApplies.isEnabled("Season")
+                && (activeSeason == SEASON_WINTER || targetMood == MOOD_BLIZZARD || targetMood == MOOD_WINTER_FROST)));
     }
 
     float rainAmount() {
@@ -1265,46 +1458,75 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     // ------------------------------------------------------------------ ScreenPost API
 
     public boolean postActive() {
-        return intensity.getFloat() > 0.5f || vignette.getFloat() > 0.5f
+        return postEnabled.isEnabled() && (intensity.getFloat() > 0.5f || vignette.getFloat() > 0.5f
                 || grain.getFloat() > 0.5f || chromatic.getFloat() > 0.5f
-                || lightShafts.isEnabled() || pulse > 0.01f || flashStrength > 0.01f;
+                || Math.abs(satShift.getFloat()) > 0.5f || Math.abs(contrastShift.getFloat()) > 0.5f
+                || fadeAmount.getFloat() > 0.5f || lightShafts.isEnabled()
+                || pulse > 0.01f || flashStrength > 0.01f);
     }
 
     public void tickPost() {
         updateMood(System.nanoTime());
     }
 
-    public float postStrength() { return Math.max(0f, Math.min(1.5f, intensity.getFloat() / 100f)); }
-    public float sat() { return curSat; }
-    public float contrast() { return curContrast; }
-    public float fade() { return curFade; }
-    public float shR() { return curShR; }
-    public float shG() { return curShG; }
-    public float shB() { return curShB; }
-    public float hiR() { return curHiR; }
-    public float hiG() { return curHiG; }
-    public float hiB() { return curHiB; }
+    private boolean gradingFromPreset() {
+        return presetApplies.isEnabled("Grading");
+    }
+
+    public float postStrength() { return postEnabled.isEnabled() ? Math.max(0f, Math.min(1.5f, intensity.getFloat() / 100f)) : 0f; }
+    public float sat() {
+        float base = gradingFromPreset() ? curSat : 1f;
+        return Math.max(0f, Math.min(2f, base + satShift.getFloat() / 100f));
+    }
+    public float contrast() {
+        float base = gradingFromPreset() ? curContrast : 1f;
+        return Math.max(0.4f, Math.min(1.8f, base + contrastShift.getFloat() / 100f));
+    }
+    public float fade() {
+        float base = gradingFromPreset() ? curFade : 0f;
+        return Math.max(0f, Math.min(0.6f, base + fadeAmount.getFloat() / 100f));
+    }
+    public float shR() { return gradingFromPreset() ? curShR : 0f; }
+    public float shG() { return gradingFromPreset() ? curShG : 0f; }
+    public float shB() { return gradingFromPreset() ? curShB : 0f; }
+    public float hiR() { return gradingFromPreset() ? curHiR : 0f; }
+    public float hiG() { return gradingFromPreset() ? curHiG : 0f; }
+    public float hiB() { return gradingFromPreset() ? curHiB : 0f; }
     public float tintR() { return curTintR; }
     public float tintG() { return curTintG; }
     public float tintB() { return curTintB; }
-    public float tintAmount() { return curTintAmt; }
-    public float shafts() { return lightShafts.isEnabled() ? curShaftMul * (0.6f + 0.4f * postStrength()) : 0f; }
+    public float tintAmount() { return gradingFromPreset() ? curTintAmt : 0f; }
+    public float shafts() {
+        if (!postEnabled.isEnabled() || !lightShafts.isEnabled()) return 0f;
+        float base = gradingFromPreset() ? curShaftMul : 0.4f;
+        return base * (shaftStrength.getFloat() / 100f) * (0.6f + 0.4f * postStrength());
+    }
     public float shaftR() { return curShaftR; }
     public float shaftG() { return curShaftG; }
     public float shaftB() { return curShaftB; }
-    public float vignette() { return Math.min(1.5f, vignette.getFloat() / 100f + pulse * 0.55f); }
+    public float vignette() { return postEnabled.isEnabled() ? Math.min(1.5f, vignette.getFloat() / 100f + pulse * 0.55f) : 0f; }
     public float vigR() { return curVigR; }
     public float vigG() { return curVigG; }
     public float vigB() { return curVigB; }
-    public float grain() { return Math.min(1f, grain.getFloat() / 100f + curGrainHint * postStrength()); }
-    public float chromatic() {
-        return Math.min(1f, chromatic.getFloat() / 100f + curChromaHint * 0.55f * postStrength() + pulse * 0.6f);
+    public float grain() {
+        if (!postEnabled.isEnabled()) return 0f;
+        float base = gradingFromPreset() ? curGrainHint * postStrength() : 0f;
+        return Math.min(1f, grain.getFloat() / 100f + base);
     }
-    public float haze() { return Math.min(1f, curHaze * Math.min(1f, postStrength())); }
+    public float chromatic() {
+        if (!postEnabled.isEnabled()) return 0f;
+        float base = gradingFromPreset() ? curChromaHint * 0.55f * postStrength() : 0f;
+        return Math.min(1f, chromatic.getFloat() / 100f + base + pulse * 0.6f);
+    }
+    public float haze() {
+        if (!postEnabled.isEnabled()) return 0f;
+        float base = gradingFromPreset() ? curHaze : 0f;
+        return Math.min(1.5f, base * (hazeStrength.getFloat() / 100f) * Math.min(1f, postStrength()));
+    }
     public float hazeR() { return curHazeR; }
     public float hazeG() { return curHazeG; }
     public float hazeB() { return curHazeB; }
-    public float flashStrength() { return lightningFlash.isEnabled() ? flashStrength : 0f; }
+    public float flashStrength() { return (lightningEnabled.isEnabled() && lightningFlash.isEnabled()) ? flashStrength : 0f; }
 
     // ------------------------------------------------------------------ WorldFx render loop
 
@@ -1332,12 +1554,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         // 1) Sky-to-ground branching volumetric lightning bolts
         tickAndRenderLightning(dt, cx, cy, cz);
 
-        // 2) Atmospheric & seasonal world particles (incl. autumn 3D leaves!)
-        if (worldParticles.isEnabled() || (autumnLeaves.isEnabled() && activeSeason == SEASON_AUTUMN)) {
+        // 2) Atmospheric & seasonal world particles (incl. autumn 3D leaves in Season or Always mode!)
+        boolean leavesNow = autumnLeaves.isEnabled() && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN);
+        if (worldParticles.isEnabled() || leavesNow) {
             int pMode = pickParticleMode();
             float radius = particleRadius.getFloat();
             float height = Math.max(8f, radius * 0.62f);
-            float amountK = (autumnLeaves.isEnabled() && activeSeason == SEASON_AUTUMN ? leafAmount.getFloat() : particleAmount.getFloat()) / 100f;
+            float amountK = (leavesNow ? leafAmount.getFloat() : particleAmount.getFloat()) / 100f;
             int target = Math.max(24, Math.min(MAX_PARTICLES, Math.round(MAX_PARTICLES * 0.55f * amountK * scale)));
 
             if (!poolInit || lastPoolMode != pMode) {
@@ -1386,7 +1609,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         }
 
         // 3) Fallen autumn leaves lying flat on ground blocks (gently jittering in wind)
-        if (autumnLeaves.isEnabled() && fallenLeaves.isEnabled() && activeSeason == SEASON_AUTUMN && fallenCount > 0) {
+        if (autumnLeaves.isEnabled() && fallenLeaves.isEnabled()
+                && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN) && fallenCount > 0) {
             for (int i = 0; i < fallenCount; i++) {
                 double d2 = (fx[i] - cx) * (fx[i] - cx) + (fz[i] - cz) * (fz[i] - cz);
                 if (d2 > 28.0 * 28.0) continue;
@@ -1434,8 +1658,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 && mc.gameRenderer.getCamera().getSubmersionType() == CameraSubmersionType.WATER) {
             return MODE_UNDERWATER;
         }
-        if (autumnLeaves.isEnabled() && activeSeason == SEASON_AUTUMN) {
+        if (autumnLeaves.isEnabled() && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN)) {
             return MODE_LEAVES;
+        }
+        if (!presetApplies.isEnabled("Particles")) {
+            return MODE_DUST;
         }
         if (activeSeason == SEASON_WINTER && targetMood == MOOD_FOREST) {
             return MODE_SNOW;
@@ -1544,9 +1771,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     // ------------------------------------------------------------------ Sky-to-ground branching lightning
 
     private void tickAndRenderLightning(float dt, double cx, double cy, double cz) {
+        if (!lightningEnabled.isEnabled()) {
+            if (!bolts.isEmpty()) bolts.clear();
+            flashStrength = 0f;
+            return;
+        }
         String mode = lightningMode.get();
-        boolean activeWeather = !mode.equals("Off") && (mode.equals("Constant") || mode.equals("Often")
-                || targetMood == MOOD_THUNDERSTORM || (mc.world != null && mc.world.isThundering()));
+        boolean activeWeather = mode.equals("Constant") || mode.equals("Often")
+                || (presetApplies.isEnabled("Weather") && targetMood == MOOD_THUNDERSTORM)
+                || (mc.world != null && mc.world.isThundering());
         if (activeWeather && mc.world != null) {
             nextBoltTimer -= dt;
             if (nextBoltTimer <= 0f) {
