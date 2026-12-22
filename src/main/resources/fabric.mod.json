@@ -25,6 +25,10 @@
     {
       "config": "aquamarine2.client.mixins.json",
       "environment": "client"
+    },
+    {
+      "config": "zombie.client.mixins.json",
+      "environment": "client"
     }
   ],
   "depends": {

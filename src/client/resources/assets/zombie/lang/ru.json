@@ -1,0 +1,14 @@
+{
+  "module.autosprint.name": "Авто-спринт",
+  "module.autosprint.desc": "Автоматически включает спринт при беге вперёд",
+  "module.velocity.name": "Отбрасывание",
+  "module.velocity.desc": "Уменьшает отбрасывание при получении урона",
+  "module.fakeplayer.name": "Фейковый игрок",
+  "module.fakeplayer.desc": "Спавнит фейкового игрока для тренировки",
+  "module.pvpstats.name": "PvP-статистика",
+  "module.pvpstats.desc": "Считает время сессии, дистанцию и CPS",
+  "module.antiafk.name": "Анти-AFK",
+  "module.antiafk.desc": "Периодически двигается, чтобы не быть кикнутым за бездействие",
+  "module.notifications.name": "Уведомления",
+  "module.notifications.desc": "Показывает уведомления о событиях клиента в чате"
+}
