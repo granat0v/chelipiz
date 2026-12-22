@@ -1,0 +1,42 @@
+{
+  "ui.module_on": {
+    "sounds": [
+      {
+        "name": "zombie:ui/module_on",
+        "preload": true
+      }
+    ]
+  },
+  "ui.module_off": {
+    "sounds": [
+      {
+        "name": "zombie:ui/module_off",
+        "preload": true
+      }
+    ]
+  },
+  "ui.switch_on": {
+    "sounds": [
+      {
+        "name": "zombie:ui/switch_on",
+        "preload": true
+      }
+    ]
+  },
+  "ui.switch_off": {
+    "sounds": [
+      {
+        "name": "zombie:ui/switch_off",
+        "preload": true
+      }
+    ]
+  },
+  "ui.notify": {
+    "sounds": [
+      {
+        "name": "zombie:ui/notify",
+        "preload": true
+      }
+    ]
+  }
+}

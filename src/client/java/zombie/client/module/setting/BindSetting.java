@@ -1,26 +1,22 @@
 package zombie.client.module.setting;
 
-/**
- * Настройка клавиши-бинда (код GLFW, 0 = не назначена).
- */
-public class BindSetting extends Setting {
+/** GLFW key code, -1 when unbound. */
+public final class BindSetting extends Setting<Integer> {
+    public static final int NONE = -1;
 
-    private int keyCode;
-
-    public BindSetting(String name, int keyCode) {
-        super(name);
-        this.keyCode = keyCode;
+    public BindSetting(String name, int defaultKey) {
+        super(name, defaultKey);
     }
 
-    public int getKeyCode() {
-        return keyCode;
+    public int key() {
+        return value;
     }
 
-    public void setKeyCode(int keyCode) {
-        this.keyCode = keyCode;
+    public int getKey() {
+        return value;
     }
 
     public boolean isBound() {
-        return keyCode != 0;
+        return value >= 0;
     }
 }

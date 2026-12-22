@@ -1,26 +1,34 @@
 package zombie.client.module.setting;
 
-/**
- * Цветовая настройка (ARGB).
- */
-public class ColorSetting extends Setting {
+public final class ColorSetting extends Setting<Integer> {
+    private final boolean alpha;
 
-    private int argb;
+    public ColorSetting(String name, int defaultArgb, boolean alpha) {
+        super(name, alpha ? defaultArgb : defaultArgb | 0xFF000000);
+        this.alpha = alpha;
+    }
 
-    public ColorSetting(String name, int argb) {
-        super(name);
-        this.argb = argb;
+    public ColorSetting(String name, int defaultArgb) {
+        this(name, defaultArgb, true);
+    }
+
+    @Override
+    protected Integer sanitize(Integer newValue) {
+        if (newValue == null) {
+            return defaultValue();
+        }
+        return alpha ? newValue : newValue | 0xFF000000;
+    }
+
+    public boolean hasAlpha() {
+        return alpha;
     }
 
     public int argb() {
-        return argb;
+        return value;
     }
 
     public int getArgb() {
-        return argb;
-    }
-
-    public void setArgb(int argb) {
-        this.argb = argb;
+        return value;
     }
 }

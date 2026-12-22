@@ -1,0 +1,468 @@
+#!/usr/bin/env bash
+# Boots the Fabric client under Xvfb + Mesa llvmpipe, joins a generated creative
+# singleplayer world via QuickPlay, and captures screenshots into ./captures/.
+
+set -x
+set -o pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+CAP="$ROOT/captures"
+RUN="$ROOT/run"
+WG=/tmp/aqua-worldgen
+
+mkdir -p "$CAP" "$RUN/saves" "$RUN/config/zombie"
+exec > >(tee -a "$CAP/script.log") 2>&1
+echo "=== capture start $(date -u) ==="
+echo "ROOT=$ROOT DISPLAY=${DISPLAY:-unset}"
+
+export LIBGL_ALWAYS_SOFTWARE=1
+export GALLIUM_DRIVER=llvmpipe
+export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
+export MESA_GL_VERSION_OVERRIDE=4.5
+export MESA_GLSL_VERSION_OVERRIDE=450
+export LP_NUM_THREADS=4
+export XDG_RUNTIME_DIR=/tmp/aqua-xdg
+mkdir -p "$XDG_RUNTIME_DIR"
+
+# Keep GLFW on the Xvfb display we are capturing (Loom spawns a nested Xvfb when CI=true).
+unset WAYLAND_DISPLAY
+export XDG_SESSION_TYPE=x11
+export GDK_BACKEND=x11
+export SDL_VIDEODRIVER=x11
+export QT_QPA_PLATFORM=xcb
+
+GAME_PID=""
+OB_PID=""
+SERVER_PID=""
+WID=""
+WID_DEC=""
+
+cleanup() {
+    echo "=== cleanup $(date -u) ==="
+    pkill -f 'net.fabricmc.devlaunchinjector.Main' 2>/dev/null || true
+    pkill -f 'net.minecraft.client.main.Main' 2>/dev/null || true
+    if [ -n "$GAME_PID" ]; then
+        kill "$GAME_PID" 2>/dev/null || true
+        wait "$GAME_PID" 2>/dev/null || true
+    fi
+    if [ -n "$OB_PID" ]; then
+        kill "$OB_PID" 2>/dev/null || true
+    fi
+    gradle --stop >/dev/null 2>&1 || true
+    echo "=== capture end $(date -u) ==="
+}
+trap cleanup EXIT INT TERM
+
+find_window() {
+    local id=""
+    id="$(wmctrl -l 2>/dev/null | awk '/Minecraft|Zombie|GLFW/ {print $1; exit}')"
+    if [ -z "$id" ]; then
+        id="$(xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)' 2>/dev/null | tail -n 1 || true)"
+        if [ -n "$id" ]; then id="$(printf '0x%08x' "$id")"; fi
+    fi
+    if [ -z "$id" ]; then
+        id="$(xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)' 2>/dev/null | tail -n 1 || true)"
+        if [ -n "$id" ]; then id="$(printf '0x%08x' "$id")"; fi
+    fi
+    echo "$id"
+}
+
+shot() {
+    local name="$1"
+    xdotool mousemove 1279 719 2>/dev/null || true
+    sleep 2
+    fast_shot "$name"
+}
+
+fast_shot() {
+    local name="$1"
+    echo "shot $name WID=${WID:-none}"
+    if [ -n "$WID" ]; then
+        import -display "$DISPLAY" -window "$WID" -silent "$CAP/$name.png" || \
+            import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
+    else
+        import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
+    fi
+    ls -l "$CAP/$name.png" 2>&1 || true
+}
+
+focus_window() {
+    if [ -z "$WID" ]; then
+        WID="$(find_window)"
+        if [ -n "$WID" ]; then WID_DEC=$((16#${WID#0x})); fi
+    fi
+    if [ -n "$WID" ]; then
+        wmctrl -i -a "$WID" 2>/dev/null || true
+        xdotool windowactivate --sync "$WID_DEC" 2>/dev/null || true
+        xdotool windowfocus --sync "$WID_DEC" 2>/dev/null || true
+    fi
+}
+
+glxinfo -B > "$CAP/glxinfo.txt" 2>&1 || true
+openbox --sm-disable > "$CAP/openbox.log" 2>&1 &
+OB_PID=$!
+sleep 2
+
+# ------------------------------------------------------------------ generate world
+rm -rf "$WG"
+mkdir -p "$WG"
+cd "$WG"
+echo "eula=true" > eula.txt
+cat > server.properties <<'EOF'
+level-name=AquaWorld
+level-seed=123456789
+gamemode=creative
+difficulty=peaceful
+spawn-monsters=false
+generate-structures=true
+view-distance=4
+simulation-distance=4
+max-tick-time=-1
+online-mode=false
+allow-flight=true
+spawn-protection=0
+EOF
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
+    echo 'level-type=minecraft\:flat' >> server.properties
+fi
+
+curl -fsSL -o "$WG/version-manifest.json" https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
+server_url="$(python3 - "$WG/version-manifest.json" <<'PY'
+import json, sys, urllib.request
+with open(sys.argv[1], encoding="utf-8") as f:
+    data = json.load(f)
+version = next(v for v in data["versions"] if v["id"] == "1.21.11")
+meta = json.load(urllib.request.urlopen(version["url"]))
+print(meta["downloads"]["server"]["url"])
+PY
+)"
+test -n "$server_url"
+curl -fsSL -o server.jar "$server_url"
+
+mkfifo mc.stdin
+java -jar server.jar nogui < mc.stdin > "$CAP/server.log" 2>&1 &
+SERVER_PID=$!
+exec 3> mc.stdin
+for i in $(seq 1 90); do
+    if grep -q 'Done (' "$CAP/server.log" 2>/dev/null; then break; fi
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then break; fi
+    sleep 2
+done
+sleep 6
+echo stop >&3 || true
+exec 3>&-
+wait "$SERVER_PID" 2>/dev/null || true
+
+for candidate in "$WG/AquaWorld" "$WG/world"; do
+    if [ -f "$candidate/level.dat" ]; then
+        rm -rf "$RUN/saves/AquaWorld"
+        cp -a "$candidate" "$RUN/saves/AquaWorld"
+        break
+    fi
+done
+test -f "$RUN/saves/AquaWorld/level.dat"
+
+cd "$ROOT"
+
+# ------------------------------------------------------------------ client config
+cat > "$RUN/options.txt" <<'EOF'
+lang:ru_ru
+guiScale:2
+fullscreen:false
+overrideWidth:1280
+overrideHeight:720
+pauseOnLostFocus:false
+renderDistance:4
+simulationDistance:5
+entityDistanceScaling:0.5
+particles:0
+graphicsMode:1
+ao:0
+biomeBlendRadius:2
+clouds:false
+renderClouds:false
+entityShadows:false
+maxFps:30
+enableVsync:false
+gamma:1.0
+fov:0.0
+tutorialStep:none
+joinedFirstServer:true
+EOF
+
+if [ -n "${AQUA_MODULES_JSON:-}" ]; then
+    printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
+elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Ambience": {"enabled": true},
+  "Hud": {"enabled": false},
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": false},
+  "Weather": {"enabled": false},
+  "BetterMinecraft": {"enabled": true},
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
+else
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": true},
+  "Crosshair": {"enabled": true},
+  "FullBright": {"enabled": true},
+  "Sprint": {"enabled": true},
+  "Weather": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "AutoTotem": {"enabled": true},
+  "NoFall": {"enabled": true},
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
+fi
+
+# ------------------------------------------------------------------ launch client
+env -u CI gradle runClient --no-daemon --console=plain \
+    --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
+    > "$CAP/gradle.log" 2>&1 &
+GAME_PID=$!
+
+for i in $(seq 1 90); do
+    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
+        echo "Gradle build failed; aborting capture"
+        exit 1
+    fi
+    WID="$(find_window)"
+    if [ -n "$WID" ]; then break; fi
+    if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
+    sleep 5
+done
+
+if [ -n "$WID" ]; then
+    WID_DEC=$((16#${WID#0x}))
+    wmctrl -i -r "$WID" -b add,fullscreen 2>/dev/null || true
+    wmctrl -i -r "$WID" -b add,maximized_vert,maximized_horz 2>/dev/null || true
+    focus_window
+    sleep 2
+    shot splash_vanilla
+fi
+
+for i in $(seq 1 90); do
+    if grep -qE 'присоединился к игре|joined the game|Time elapsed:' "$CAP/gradle.log" 2>/dev/null; then break; fi
+    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then break; fi
+    if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
+    sleep 5
+done
+sleep 20
+
+focus_window
+shot hud_ingame
+
+if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
+    echo "=== Running Ambience v2 photorealistic sky & weather showcase ==="
+    focus_window
+    # Hide vanilla hand, crosshair and hotbar (F1) for pure cinematic frames
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    # Flat wide-open world: tilt gently up so full sky dome + clean horizon are unobstructed
+    for _ in 1 2 3; do
+        xdotool mousemove_relative -- 0 -38 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.2
+    capture_ambience() {
+        local preset_name="$1"
+        local file_slug="$2"
+        printf '%s|cam\n' "$preset_name" > "$RUN/config/zombie/ambience_shot.txt"
+        # Wait 9s on dense weather presets so the particle pool fills cleanly; 7s on sky presets
+        if [ "$file_slug" = "sandstorm" ] || [ "$file_slug" = "blizzard" ]; then
+            sleep 9.0
+        else
+            sleep 7.0
+        fi
+        fast_shot "ambience_${file_slug}"
+    }
+    # Fast shortcut when only iterating on the Black Hole shader
+    if [ "${AQUA_ONLY_BH:-}" = "1" ]; then
+        capture_ambience "Black Hole" "black_hole"
+        rm -f "$RUN/config/zombie/ambience_shot.txt"
+        ls -l "$CAP"/ambience_black_hole*.png 2>&1 || true
+        exit 0
+    fi
+    capture_ambience "Black Hole"       "black_hole"
+    capture_ambience "Thunderstorm"     "thunderstorm"
+    capture_ambience "Deep Space"       "deep_space"
+    capture_ambience "Golden Autumn"    "golden_autumn"
+    capture_ambience "Synthwave Sunset" "synthwave"
+    capture_ambience "Toxic Haze"       "toxic_haze"
+    capture_ambience "Emerald Mist"     "emerald_mist"
+    capture_ambience "Winter Frost"     "winter_frost"
+    # Third-person back (single F5 press) + walk forward across flat snow so our ACTUAL trail of 3D boot footprints runs right behind us!
+    printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 0.9
+    for _ in 1 2 3; do
+        xdotool mousemove_relative -- 0 58 2>/dev/null || true
+        sleep 0.22
+    done
+    xdotool keydown w 2>/dev/null || true
+    sleep 6.0
+    xdotool keyup w 2>/dev/null || true
+    sleep 1.4
+    fast_shot "ambience_snow_footprints"
+    # Return cleanly to first-person before opening ClickGUI
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 0.4
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 0.4
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
+    # Open ClickGUI -> Ambience dock tab (672, 596) -> Пресеты gallery + Сезоны settings card
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 4.0
+    xdotool mousemove --sync 672 596 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.4
+    fast_shot "clickgui_ambience_tab"
+    xdotool mousemove --sync 360 357 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "clickgui_ambience_seasons"
+    ls -l "$CAP"/ambience_*.png "$CAP"/clickgui_*.png 2>&1 || true
+    exit 0
+fi
+
+if [ -n "${AQUA_MODULES_JSON:-}" ]; then
+    focus_window
+    # Switch straight to third-person back (F5) and tilt camera down so ground FX are clearly framed
+    xdotool keydown F5 2>/dev/null || true
+    sleep 0.35
+    xdotool keyup F5 2>/dev/null || true
+    sleep 1.4
+    xdotool mousemove_relative -- 0 115 2>/dev/null || true
+    sleep 0.6
+    # Back up over the open spawn clearing while holding Space long enough for 4fps ticks to register a jump
+    xdotool keydown s 2>/dev/null || true
+    sleep 0.9
+    xdotool keydown space 2>/dev/null || true
+    sleep 0.6
+    xdotool keyup space 2>/dev/null || true
+    sleep 0.9
+    xdotool keyup s 2>/dev/null || true
+    sleep 0.5
+    fast_shot hud_f5_jump
+    # Turn sideways and jump again to carve a curved Trail + a second JumpCircle
+    xdotool mousemove_relative -- 145 20 2>/dev/null || true
+    sleep 0.5
+    xdotool keydown s 2>/dev/null || true
+    sleep 0.8
+    xdotool keydown space 2>/dev/null || true
+    sleep 0.6
+    xdotool keyup space 2>/dev/null || true
+    sleep 0.7
+    xdotool keyup s 2>/dev/null || true
+    sleep 0.4
+    fast_shot hud_f5_trail
+    # Step back slightly without moving yaw for a clean third-person shot of Self + FakePlayer tags
+    xdotool mousemove_relative -- -30 -55 2>/dev/null || true
+    sleep 1.2
+    fast_shot hud_f5_back
+    # Third-person front (F5 again) tests nearer-tag occlusion over FakePlayer
+    xdotool keydown F5 2>/dev/null || true
+    sleep 0.35
+    xdotool keyup F5 2>/dev/null || true
+    sleep 1.6
+    xdotool mousemove_relative -- 0 -45 2>/dev/null || true
+    sleep 0.8
+    fast_shot hud_f5_front
+    # Return to first person
+    xdotool keydown F5 2>/dev/null || true
+    sleep 0.35
+    xdotool keyup F5 2>/dev/null || true
+    sleep 1.2
+fi
+
+focus_window
+xdotool key --clearmodifiers t 2>/dev/null || true
+sleep 4
+shot hud_editor
+
+# Capture the anchored compact HUD settings popover on left-edge, top-center, right-edge, and empty space
+right_click_shot() {
+    local rx="$1" ry="$2" name="$3"
+    focus_window
+    xdotool mousemove --sync "$rx" "$ry" 2>/dev/null || true
+    sleep 0.5
+    xdotool click 3 2>/dev/null || true
+    sleep 2.2
+    fast_shot "$name"
+}
+# Island (top center) -> popover appears neatly below it
+right_click_shot 640 18 hud_panel_island
+# Inventory (bottom left) -> popover appears neatly to its right, above the chat input
+right_click_shot 120 490 hud_panel_inventory
+# Scoreboard (right edge) -> popover flips neatly to its left, staying inside the screen
+right_click_shot 1180 390 hud_panel_right
+# Right-click empty area -> first click closes current popover, second click opens HUD-wide popover near cursor
+xdotool mousemove --sync 640 320 2>/dev/null || true
+sleep 0.4
+xdotool click 3 2>/dev/null || true
+sleep 0.8
+xdotool click 3 2>/dev/null || true
+sleep 2.2
+fast_shot hud_panel_general
+
+# Pressing Escape closes the popover cleanly before leaving chat
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 1.0
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 2
+
+# ClickGui (no backdrop wallpaper, HUD effects minus bottom underglow line)
+focus_window
+xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+sleep 5
+fast_shot clickgui_main
+# Hud page (slot 5: 691, 596) — verify no duplicate glass/blur/smoke/border settings
+xdotool mousemove --sync 691 596 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.5
+fast_shot clickgui_hud
+# Themes page (slot 6: 734, 596) — verify cover accent card & custom theme name dialog
+xdotool mousemove --sync 734 596 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.5
+fast_shot clickgui_themes
+# Click "Изменить копию" (top right inside content area) -> opens custom name dialog
+xdotool mousemove --sync 955 180 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.2
+fast_shot clickgui_themes_dialog
+# Cancel dialog with Escape before switching to Settings
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 0.8
+# Settings page (slot 8: 819, 596) — verify Liquid Glass & Blur shader separation + no wallpaper
+xdotool mousemove --sync 819 596 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.5
+fast_shot clickgui_settings
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 2
+
+focus_window
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 4
+echo "=== Window title in singleplayer ===" > "$CAP/window_titles.txt"
+wmctrl -l >> "$CAP/window_titles.txt" 2>&1 || true
+shot pause_menu_vanilla
+
+ls -l "$CAP"/*.png 2>&1 || true

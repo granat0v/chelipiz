@@ -1,41 +1,52 @@
 package zombie.client.module.setting;
 
-import java.util.Arrays;
-import java.util.Collections;
+import zombie.client.i18n.Lang;
+
 import java.util.List;
 
-/**
- * Настройка-переключатель между режимами.
- */
-public class ModeSetting extends Setting {
-
+public final class ModeSetting extends Setting<String> {
     private final List<String> modes;
-    private String value;
 
     public ModeSetting(String name, String defaultValue, String... modes) {
-        super(name);
-        this.modes = Collections.unmodifiableList(Arrays.asList(modes));
-        this.value = defaultValue;
+        super(name, defaultValue);
+        this.modes = List.of(modes);
     }
 
-    public boolean is(String mode) {
-        return value != null && value.equalsIgnoreCase(mode);
-    }
-
-    public String get() {
-        return value;
-    }
-
-    public void set(String mode) {
-        for (String candidate : modes) {
-            if (candidate.equalsIgnoreCase(mode)) {
-                this.value = candidate;
-                return;
-            }
-        }
+    public List<String> modes() {
+        return modes;
     }
 
     public List<String> getModes() {
         return modes;
+    }
+
+    /** A mode as drawn (translated when the table has it). */
+    public static String label(String mode) {
+        return Lang.t(mode);
+    }
+
+    public boolean is(String mode) {
+        return value.equalsIgnoreCase(mode);
+    }
+
+    public int index() {
+        return Math.max(0, modes.indexOf(value));
+    }
+
+    public void cycle(int direction) {
+        int size = modes.size();
+        set(modes.get(((index() + direction) % size + size) % size));
+    }
+
+    @Override
+    protected String sanitize(String newValue) {
+        if (newValue != null) {
+            for (String mode : modes) {
+                if (mode.equalsIgnoreCase(newValue)) {
+                    return mode;
+                }
+            }
+        }
+        return value == null ? defaultValue() : value;
     }
 }

@@ -1,46 +1,51 @@
 package zombie.client.module.setting;
 
-/**
- * Числовая настройка (double) с ограничениями min/max и шагом.
- */
-public class NumberSetting extends Setting {
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 
+public final class NumberSetting extends Setting<Double> {
     private final double min;
     private final double max;
     private final double step;
-    private double value;
+    private final int decimals;
+    private String suffix;
 
-    public NumberSetting(String name, double value, double min, double max, double step) {
-        super(name);
+    public NumberSetting(String name, double defaultValue, double min, double max, double step) {
+        this(name, defaultValue, min, max, step, "");
+    }
+
+    public NumberSetting(String name, double defaultValue, double min, double max, double step, String suffix) {
+        super(name, defaultValue);
         this.min = min;
         this.max = max;
         this.step = step;
-        setValue(value);
+        this.suffix = suffix;
+        this.decimals = Math.max(0, BigDecimal.valueOf(step).stripTrailingZeros().scale());
     }
 
-    public double getValue() {
-        return value;
-    }
-
-    public void setValue(double value) {
-        double clamped = Math.max(min, Math.min(max, value));
-        if (step > 0) {
-            clamped = min + Math.round((clamped - min) / step) * step;
-            clamped = Math.max(min, Math.min(max, clamped));
+    @Override
+    protected Double sanitize(Double v) {
+        if (v == null || v.isNaN()) {
+            return defaultValue();
         }
-        this.value = clamped;
+        double clamped = Math.max(min, Math.min(max, v));
+        double snapped = min + Math.round((clamped - min) / step) * step;
+        snapped = Math.max(min, Math.min(max, snapped));
+        return BigDecimal.valueOf(snapped).setScale(Math.min(6, decimals), RoundingMode.HALF_UP).doubleValue();
     }
 
-    public void set(double value) {
-        setValue(value);
+    /** Sets the unit drawn after the value. */
+    public NumberSetting suffix(String suffix) {
+        this.suffix = suffix;
+        return this;
     }
 
-    public float getFloat() {
-        return (float) value;
+    public double min() {
+        return min;
     }
 
-    public int getInt() {
-        return (int) Math.round(value);
+    public double max() {
+        return max;
     }
 
     public double getMin() {
@@ -51,7 +56,34 @@ public class NumberSetting extends Setting {
         return max;
     }
 
-    public double getStep() {
+    public double step() {
         return step;
+    }
+
+    /** The unit after the value, in the interface language (" bl" reads " бл" in Russian). */
+    public String suffix() {
+        return zombie.client.i18n.Lang.t(suffix);
+    }
+
+    public float getFloat() {
+        return value.floatValue();
+    }
+
+    public int getInt() {
+        return (int) Math.round(value);
+    }
+
+    public float progress() {
+        return max == min ? 0f : (float) ((value - min) / (max - min));
+    }
+
+    public int decimals() {
+        return Math.min(3, decimals);
+    }
+
+    public String format() {
+        return decimals() == 0
+                ? Long.toString(Math.round(value))
+                : BigDecimal.valueOf(value).setScale(decimals(), RoundingMode.HALF_UP).toPlainString();
     }
 }

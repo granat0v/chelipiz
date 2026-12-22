@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version '1.19.7'
+    id 'fabric-loom' version '1.19-SNAPSHOT'
     id 'maven-publish'
 }
 
@@ -14,7 +14,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        "aquamarine2" {
+        "zombie" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }
@@ -28,11 +28,8 @@ fabricApi {
 }
 
 repositories {
-    // Add repositories to retrieve artifacts from in here.
-    // You should only use this when depending on other mods because
-    // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-    // See https://docs.gradle.org/current/userguide/declaring_repositories.html
-    // for more information about repositories.
+    // MediaPlayerInfo (Windows media sessions and cover art) and the Kotlin runtime it needs
+    mavenCentral()
 }
 
 dependencies {
@@ -42,6 +39,16 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // MediaPlayerInfo by Redstonecrafter0: native WinRT reader for Windows media sessions, used for cover
+    // art and as a full fallback when PowerShell is unavailable (see MediaPlayerInfoBridge). Its Linux part
+    // (dbus-java) is left out on purpose, MPRIS goes through playerctl. Kotlin runtime bundled alongside.
+    implementation("dev.redstones.mediaplayerinfo:media-player-info:${project.mediaplayerinfo_version}") { transitive = false }
+    include "dev.redstones.mediaplayerinfo:media-player-info:${project.mediaplayerinfo_version}"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}"
+    include "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}"
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
+    include "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
 }
 
 processResources {

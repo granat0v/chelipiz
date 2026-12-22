@@ -1,31 +1,27 @@
 {
   "schemaVersion": 1,
-  "id": "aquamarine2",
+  "id": "zombie",
   "version": "${version}",
-  "name": "aquamarine2",
-  "description": "",
+  "name": "Zombie Client",
+  "description": "Zombie Client",
   "authors": [],
   "contact": {},
   "license": "All-Rights-Reserved",
-  "icon": "assets/aquamarine2/icon.png",
+  "icon": "assets/zombie/icon.png",
   "environment": "client",
   "entrypoints": {
     "fabric-datagen": [
-      "aquamarine.aquamarine2.client.Aquamarine2DataGenerator"
+      "zombie.client.ZombieDataGenerator"
     ],
     "client": [
-      "aquamarine.aquamarine2.client.Aquamarine2Client"
+      "zombie.client.ZombieClient"
     ],
     "main": [
-      "aquamarine.aquamarine2.Aquamarine2"
+      "zombie.Zombie"
     ]
   },
   "mixins": [
-    "aquamarine2.mixins.json",
-    {
-      "config": "aquamarine2.client.mixins.json",
-      "environment": "client"
-    },
+    "zombie.mixins.json",
     {
       "config": "zombie.client.mixins.json",
       "environment": "client"

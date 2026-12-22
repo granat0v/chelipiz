@@ -1,0 +1,329 @@
+package zombie.client.ui.clickgui;
+
+import zombie.client.module.Module;
+import zombie.client.module.setting.Setting;
+import zombie.client.render.Canvas;
+import zombie.client.render.Shape;
+import zombie.client.render.font.Fonts;
+import zombie.client.render.font.Icons;
+import zombie.client.ui.Colors;
+import zombie.client.ui.Theme;
+import zombie.client.ui.anim.Anim;
+import zombie.client.ui.anim.Easing;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Module tile. Left click toggles the module, right click or the arrow unfolds its settings,
+ * the middle button waits for a key: the next key press becomes the bind, Escape removes it.
+ */
+final class ModuleCard {
+    static final float HEADER = 40f;
+    private static final float PAD = 12f;
+    private static final float SPACING = 7f;
+
+    final Module module;
+    private final List<SettingView> views = new ArrayList<>();
+    private final Anim hover = new Anim(0f, 16f);
+    private final Anim state;
+    private final Anim expand = new Anim(0f, 11f);
+    private final Anim chevronHover = new Anim(0f, 16f);
+    private final Anim listen = new Anim(0f, 12f);
+    private final Anim capWidth = new Anim(-1f, 18f);
+    private final Anim capPresence;
+    private boolean expanded;
+    private boolean listening;
+    private float listenTime;
+
+    private float x;
+    private float y;
+    private float w;
+    private float height = HEADER;
+    private final Anim eyeHover = new Anim(0f, 16f);
+    private final Anim eyePresence = new Anim(0f, 12f);
+
+    /** The card shown alone over the world (the live preview), or null. Set by the screen. */
+    static ModuleCard peeked;
+    /** Asks the screen to show this card alone over the world, see {@link ClickGuiScreen}. */
+    static java.util.function.Consumer<ModuleCard> peekHandler = card -> {
+    };
+
+    ModuleCard(Module module) {
+        this.module = module;
+        this.state = new Anim(module.isEnabled() ? 1f : 0f, 14f);
+        this.capPresence = new Anim(module.bind().isBound() ? 1f : 0f, 14f);
+        if (module instanceof zombie.client.module.impl.visual.Ambience amb) {
+            for (Setting<?> setting : amb.cardOnlySettings()) {
+                views.add(SettingView.of(setting));
+            }
+        } else {
+            for (Setting<?> setting : module.settings()) {
+                views.add(SettingView.of(setting));
+            }
+        }
+    }
+
+    boolean listening() {
+        return listening;
+    }
+
+    private boolean hasSettings() {
+        return !views.isEmpty();
+    }
+
+    /** Visual effects can be previewed: the menu steps aside and only this card stays, over the world. */
+    private boolean canPeek() {
+        return module.category() == zombie.client.module.Category.VISUALS && hasSettings();
+    }
+
+    private float eyeX() {
+        return chevronX() - 19f;
+    }
+
+    boolean expanded() {
+        return expanded;
+    }
+
+    float height() {
+        return height;
+    }
+
+    /** Updates animations and returns the current height for the given width. */
+    float layout(float width, float dt) {
+        float inner = width - PAD * 2f;
+        float total = 10f;
+        for (SettingView view : views) {
+            float vis = view.visibility.update(dt, view.setting.isVisible() ? 1f : 0f);
+            if (vis <= 0.001f) {
+                continue;
+            }
+            total += (view.height(inner, dt) + SPACING) * Easing.inOutCubic(vis);
+        }
+        float settingsHeight = total + PAD - SPACING;
+        float e = Easing.inOutCubic(expand.update(dt, expanded && hasSettings() ? 1f : 0f));
+        height = HEADER + settingsHeight * e;
+        return height;
+    }
+
+    private float switchX() {
+        return x + w - PAD - Widgets.SWITCH_W;
+    }
+
+    private float chevronX() {
+        return switchX() - 13f;
+    }
+
+    void render(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+        this.x = x;
+        this.y = y;
+        this.w = w;
+        boolean over = Widgets.inside(mx, my, x, y, w, height);
+        float hv = hover.update(dt, over ? 1f : 0f);
+        float on = state.update(dt, module.isEnabled() ? 1f : 0f);
+        float ls = listen.update(dt, listening ? 1f : 0f);
+        if (listening) {
+            listenTime += dt;
+        }
+
+        Shape card = Shape.rect(x, y, w, height, Theme.CARD_RADIUS);
+        c.fill(card, Colors.lerp(Theme.SURFACE, Theme.SURFACE_HOVER, Math.max(hv, ls)));
+        if (ls > 0.01f) {
+            c.stroke(card, 1f, Colors.alpha(Theme.accent, ls * 0.85f));
+        }
+
+        float cy = y + HEADER * 0.5f;
+        float eye = eyePresence.update(dt, canPeek() && expanded && peeked != this ? 1f : 0f);
+        float right = hasSettings() ? chevronX() - 10f - eye * 19f : switchX() - 10f;
+        if (eye > 0.01f) {
+            boolean overEye = Widgets.inside(mx, my, eyeX() - 9f, y + 8f, 18f, HEADER - 16f);
+            float eh = eyeHover.update(dt, overEye ? 1f : 0f);
+            c.pushAlpha(eye);
+            if (eh > 0.01f) {
+                c.circle(eyeX(), cy, 9f, Colors.alpha(Theme.SURFACE_ACTIVE, eh));
+            }
+            c.icon(Icons.EYE, eyeX(), cy, 10.5f, Colors.lerp(Theme.TEXT_FAINT, Theme.accent, Math.max(eh, 0.25f)));
+            c.popAlpha();
+        }
+
+        // keycap: the bind, or three dots while waiting for a key
+        String key = module.bind().isBound() ? KeyNames.name(module.bind().key()) : "";
+        float capTarget = listening ? 30f : (key.isEmpty() ? 0f : Widgets.keycapWidth(key));
+        if (capWidth.get() < 0f) {
+            capWidth.snap(capTarget);
+        }
+        float capW = capWidth.update(dt, capTarget);
+        float capVis = capPresence.update(dt, listening || !key.isEmpty() ? 1f : 0f);
+        if (capVis > 0.01f && capW > 1f) {
+            float capH = 13f;
+            c.pushAlpha(capVis);
+            c.rect(right - capW, cy - capH * 0.5f, capW, capH, 4f,
+                    Colors.lerp(Theme.SURFACE_ACTIVE, Colors.withAlpha(Theme.accent, 0x33), ls));
+            c.pushClip(right - capW, cy - capH * 0.5f, capW, capH);
+            if (ls < 0.99f && !key.isEmpty()) {
+                c.pushAlpha(1f - ls);
+                c.textCentered(Fonts.TEXT_BOLD, key, right - capW * 0.5f, cy, 7.5f, Theme.TEXT_DIM);
+                c.popAlpha();
+            }
+            if (ls > 0.01f) {
+                for (int i = 0; i < 3; i++) {
+                    float phase = listenTime * 6f - i * 0.9f;
+                    float lift = Math.max(0f, (float) Math.sin(phase)) * 1.6f;
+                    c.circle(right - capW * 0.5f + (i - 1) * 5f, cy - lift, 1.3f, Colors.alpha(Theme.accent, ls));
+                }
+            }
+            c.popClip();
+            c.popAlpha();
+        }
+        float textRight = right - (capVis > 0.01f ? capW + 8f : 0f);
+        float textWidth = textRight - (x + PAD);
+
+        c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(module.name(), Widgets.NAME, textWidth), x + PAD, cy - 6f,
+                Widgets.NAME, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, 0.55f + hv * 0.45f)));
+        if (ls < 0.99f) {
+            c.pushAlpha(1f - ls);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(zombie.client.i18n.Lang.t(module.description()), Widgets.DESC, textWidth), x + PAD, cy + 7f,
+                    Widgets.DESC, Theme.TEXT_FAINT);
+            c.popAlpha();
+        }
+        if (ls > 0.01f) {
+            c.pushAlpha(ls);
+            String hint = Fonts.TEXT.trim("Нажмите клавишу · Esc убирает", Widgets.DESC, textWidth);
+            c.text(Fonts.TEXT, hint, x + PAD, cy + 7f + 3f * (1f - ls), Widgets.DESC, Theme.accent);
+            c.popAlpha();
+        }
+
+        float e = expand.get();
+        if (hasSettings()) {
+            float ch = chevronHover.update(dt, Widgets.inside(mx, my, chevronX() - 9f, y, 18f, HEADER) ? 1f : 0f);
+            c.icon(Icons.CHEVRON_DOWN, chevronX(), cy, 11f, (float) Math.PI * Easing.inOutCubic(e),
+                    Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, Math.max(ch, e * 0.6f)));
+        }
+        Widgets.drawSwitch(c, switchX(), cy - Widgets.SWITCH_H * 0.5f, on, over && my < y + HEADER ? hv : 0f);
+
+        if (height <= HEADER + 0.5f) {
+            return;
+        }
+        c.pushClip(x, y + HEADER, w, height - HEADER);
+        c.pushAlpha(Easing.clamp01(e * 1.6f - 0.3f));
+        c.rect(x + PAD, y + HEADER, w - PAD * 2f, 1f, 0f, Theme.HAIRLINE);
+        float vy = y + HEADER + 10f;
+        float inner = w - PAD * 2f;
+        for (SettingView view : views) {
+            float vis = view.visibility.get();
+            if (vis <= 0.001f) {
+                continue;
+            }
+            float vh = view.height(inner, 0f);
+            float slot = (vh + SPACING) * Easing.inOutCubic(vis);
+            view.x = x + PAD;
+            view.y = vy;
+            view.w = inner;
+            c.pushClip(x, vy, w, slot);
+            c.pushAlpha(vis);
+            view.render(c, mx, my, dt);
+            c.popAlpha();
+            c.popClip();
+            vy += slot;
+        }
+        c.popAlpha();
+        c.popClip();
+    }
+
+    boolean contains(float mx, float my) {
+        return Widgets.inside(mx, my, x, y, w, height);
+    }
+
+    /** Any click ends key waiting; returns true when the click was used by this card. */
+    boolean mouseClicked(float mx, float my, int button) {
+        boolean inside = contains(mx, my);
+        if (listening) {
+            listening = false;
+            if (inside && my < y + HEADER) {
+                return true;
+            }
+        }
+        if (!inside) {
+            return false;
+        }
+        if (my < y + HEADER) {
+            boolean onChevron = hasSettings() && mx >= chevronX() - 9f && mx < chevronX() + 9f;
+            boolean onEye = canPeek() && expanded && peeked != this && eyePresence.get() > 0.5f
+                    && mx >= eyeX() - 9f && mx < eyeX() + 9f;
+            if (onEye && button == 0) {
+                peekHandler.accept(this);
+                return true;
+            }
+            if (button == 2) {
+                listening = true;
+                listenTime = 0f;
+            } else if ((button == 1 || (button == 0 && onChevron)) && hasSettings()) {
+                expanded = !expanded;
+            } else if (button == 0) {
+                module.toggle();
+            }
+            return true;
+        }
+        if (expand.get() < 0.95f) {
+            return true;
+        }
+        for (SettingView view : views) {
+            if (view.visibility.get() > 0.5f && view.mouseClicked(mx, my, button)) {
+                return true;
+            }
+        }
+        return true;
+    }
+
+    void cancelListening() {
+        listening = false;
+    }
+
+    void mouseDragged(float mx, float my) {
+        for (SettingView view : views) {
+            view.mouseDragged(mx, my);
+        }
+    }
+
+    void mouseReleased() {
+        for (SettingView view : views) {
+            view.mouseReleased();
+        }
+    }
+
+    boolean keyPressed(int key) {
+        if (listening) {
+            listening = false;
+            module.bind().set(key == GLFW.GLFW_KEY_ESCAPE ? -1 : key);
+            return true;
+        }
+        for (SettingView view : views) {
+            if (view.keyPressed(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean charTyped(String text) {
+        for (SettingView view : views) {
+            if (view.charTyped(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    boolean capturesKeys() {
+        if (listening) {
+            return true;
+        }
+        for (SettingView view : views) {
+            if (view instanceof BindView bind && bind.listening() || view.capturesKeys()) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
