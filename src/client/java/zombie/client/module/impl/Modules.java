@@ -2,8 +2,12 @@ package zombie.client.module.impl;
 
 import zombie.client.module.Module;
 import zombie.client.module.impl.combat.AimAssist;
+import zombie.client.module.impl.combat.AutoAnchor;
 import zombie.client.module.impl.combat.AutoClicker;
+import zombie.client.module.impl.combat.AutoCrystal;
 import zombie.client.module.impl.combat.FakePlayer;
+import zombie.client.module.impl.combat.Reach;
+import zombie.client.module.impl.combat.Surround;
 import zombie.client.module.impl.combat.TriggerBot;
 import zombie.client.module.impl.render.AspectRatio;
 import zombie.client.module.impl.render.BetterMinecraft;
@@ -44,7 +48,8 @@ public final class Modules {
     public static List<Module> create() {
         return List.of(
                 new AttackAura(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
-                new TriggerBot(), new AutoClicker(), new AimAssist(), new ServerProfile(),
+                new TriggerBot(), new AutoClicker(), new AimAssist(), new Reach(),
+                new AutoCrystal(), new AutoAnchor(), new Surround(), new ServerProfile(),
                 new Sprint(), new Speed(), new NoSlow(), new WTap(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(), new Tags(),
@@ -53,7 +58,7 @@ public final class Modules {
                 new Ambience(), new Glint(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
                 new BetterMinecraft(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
-                new AutoTool(), new FastPlace(), new NoFall(),
+                new AutoTool(), new FastPlace(), new NoFall(), new AutoArmor(), new AutoEat(), new ChestStealer(),
                 new Timer(), new Weather(), new Friends(), new Replay(), new Optimazer(), new Sounds(), new Commands(),
                 new AntiAFK(), new PvpStats(),
                 new ClickGuiModule(), new HudModule(), new InterfaceModule());

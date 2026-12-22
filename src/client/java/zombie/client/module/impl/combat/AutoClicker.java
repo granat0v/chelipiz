@@ -1,6 +1,5 @@
 package zombie.client.module.impl.combat;
 
-import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.entity.LivingEntity;
@@ -38,12 +37,9 @@ public final class AutoClicker extends Module {
         if (now < nextClickAt) {
             return;
         }
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        double cps = ServerProfile.minCps() + random.nextDouble() * (ServerProfile.maxCps() - ServerProfile.minCps());
-        if (jitter.enabled()) {
-            cps = Math.max(1, cps + (random.nextDouble() - 0.5) * 1.5);
-        }
-        nextClickAt = now + (long) (1000.0 / cps);
+        nextClickAt = now + zombie.client.util.Clicks.intervalMs(
+                ServerProfile.minCps(), ServerProfile.maxCps(),
+                ServerProfile.clickChaos() * (jitter.enabled() ? 1.0 : 0.35));
         if (client.crosshairTarget instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity target && target.isAlive()
                 && target != player && !Friends.protects(target)) {

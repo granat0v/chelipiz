@@ -57,7 +57,8 @@ public final class TriggerBot extends Module {
         if (target != aimed) {
             aimed = target;
             aimedSince = now;
-            delayMs = ServerProfile.triggerDelayMs();
+            delayMs = ServerProfile.triggerDelayMs()
+                    + (long) (zombie.client.util.Clicks.intervalMs(12, 16, 1.0) * 0.35);
             return;
         }
         if (aimed == null || now - aimedSince < delayMs) {

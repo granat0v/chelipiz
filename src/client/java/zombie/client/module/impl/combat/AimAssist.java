@@ -20,6 +20,8 @@ public final class AimAssist extends Module {
     private final NumberSetting speed = add(new NumberSetting("Speed", 0.55, 0.05, 1.0, 0.05, "x"));
     private final BoolSetting vertical = add(new BoolSetting("Vertical", true));
     private final BoolSetting clickingOnly = add(new BoolSetting("Clicking only", false));
+    private final zombie.client.module.setting.ModeSetting rotation =
+            add(new zombie.client.module.setting.ModeSetting("Rotation", "Camera", "Camera", "Silent"));
 
     public AimAssist() {
         super("AimAssist", "Smoothly turns the crosshair toward the target within a limited turn speed", Category.COMBAT);
@@ -43,6 +45,9 @@ public final class AimAssist extends Module {
         float bestScore = Float.MAX_VALUE;
         float bestYaw = 0f;
         float bestPitch = 0f;
+        double bestX = 0;
+        double bestY = 0;
+        double bestZ = 0;
         for (Entity entity : client.world.getEntities()) {
             if (!(entity instanceof PlayerEntity target) || target == player || !target.isAlive()
                     || target.isSpectator() || Friends.protects(target)) {
@@ -62,9 +67,17 @@ public final class AimAssist extends Module {
                 bestScore = score;
                 bestYaw = yawDiff;
                 bestPitch = pitchDiff;
+                var center = target.getBoundingBox().getCenter();
+                bestX = center.x;
+                bestY = center.y;
+                bestZ = center.z;
             }
         }
         if (bestScore == Float.MAX_VALUE) {
+            return;
+        }
+        if (rotation.is("Silent")) {
+            zombie.client.util.Rotations.aimAt(bestX, bestY, bestZ);
             return;
         }
         player.setYaw(player.getYaw() + MathHelper.clamp(bestYaw, -cap, cap));
