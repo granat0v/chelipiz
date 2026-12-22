@@ -68,14 +68,14 @@ float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
 // Anatomical boot footprint SDF in local shoe space (+Y forward toward toes, X across).
 // Returns negative inside the pressed sole, positive outside.
 float bootSdf(vec2 q, float side) {
-    // Bold, unmistakable boot silhouette readable from player eye height and third-person view
-    vec2 p = vec2(q.x * side, q.y) * 0.78;
-    float toe = sdCapsule(p, vec2(-0.012, 0.048), vec2(0.008, 0.148), 0.095);
-    float ball = length((p - vec2(-0.006, 0.098)) * vec2(1.06, 0.90)) - 0.100;
-    float heel = length((p - vec2(0.005, -0.122)) * vec2(1.14, 1.00)) - 0.078;
-    float bridge = sdCapsule(p, vec2(0.014, -0.088), vec2(0.012, 0.042), 0.046);
+    // True natural boot proportions (readable yet realistic — never oversized comic stickers)
+    vec2 p = vec2(q.x * side, q.y) * 1.12;
+    float toe = sdCapsule(p, vec2(-0.010, 0.045), vec2(0.006, 0.135), 0.082);
+    float ball = length((p - vec2(-0.005, 0.088)) * vec2(1.06, 0.90)) - 0.086;
+    float heel = length((p - vec2(0.005, -0.115)) * vec2(1.12, 1.00)) - 0.068;
+    float bridge = sdCapsule(p, vec2(0.012, -0.082), vec2(0.010, 0.038), 0.040);
     float d = min(min(toe, ball), min(heel, bridge));
-    float archCut = length((p - vec2(-0.090, -0.022)) * vec2(1.0, 0.60)) - 0.060;
+    float archCut = length((p - vec2(-0.082, -0.020)) * vec2(1.0, 0.60)) - 0.054;
     d = max(d, -archCut);
     return d;
 }
@@ -84,24 +84,25 @@ float bootSdf(vec2 q, float side) {
 float printHeight(vec2 q, float side, float age, float depth, out float cavityMask, out float soleGroove) {
     float d = bootSdf(q, side);
     float refill = 1.0 - smoothstep(0.0, 1.0, age);
-    float soften = mix(0.038, 0.010, refill);
-    float effD = d - (1.0 - refill) * 0.015;
+    float soften = mix(0.048, 0.022, refill);
+    float effD = d - (1.0 - refill) * 0.014;
 
-    // Deep bevelled cavity inside boot print
-    float inside = 1.0 - smoothstep(-soften * 1.4, soften * 0.45, effD);
-    // Crisp sole lug treads across toe & heel
+    // Soft feathered powdery depression inside the boot print
+    float inside = 1.0 - smoothstep(-soften * 1.6, soften * 0.75, effD);
+    // Subtle compressed snow sole lugs (never high-contrast zebra stripes!)
+    float grain = fbm2(q * 28.0);
     float lugs = 0.0;
-    if (effD < 0.015) {
-        float tread = sin(q.y * 125.0) * 0.5 + 0.5;
-        float gapMask = smoothstep(-0.05, 0.0, abs(q.y + 0.03) - 0.022);
-        lugs = smoothstep(0.35, 0.85, tread) * gapMask * inside * refill;
+    if (effD < 0.012) {
+        float tread = sin(q.y * 92.0) * 0.5 + 0.5;
+        float gapMask = smoothstep(-0.045, 0.0, abs(q.y + 0.028) - 0.020);
+        lugs = smoothstep(0.45, 0.85, tread) * gapMask * inside * refill * (0.45 + 0.55 * grain);
     }
     cavityMask = inside * refill;
     soleGroove = lugs;
 
-    // Displaced loose snow ridge pushed outward along the footprint border
-    float ridge = exp(-pow((effD - 0.034) / 0.042, 2.0)) * 0.46 * refill;
-    float cavity = -inside * (0.95 - 0.24 * lugs) * depth * refill;
+    // Soft low mound of pushed snow around the rim (no bright white sticker ring!)
+    float ridge = exp(-pow((effD - 0.028) / 0.048, 2.0)) * 0.22 * refill;
+    float cavity = -inside * (0.68 - 0.10 * lugs) * depth * refill;
     return (cavity + ridge * depth) * uDepthScale;
 }
 
@@ -211,49 +212,51 @@ void main() {
         totalGroove = max(totalGroove, lugs * wFade);
     }
 
-    // Blend footprint relief normal into snow normal (steep inner walls catch sunlight sharply!)
-    vec3 finalN = normalize(surfN + vec3(-printGradX * 0.34, 0.0, -printGradZ * 0.34));
+    // Blend footprint relief normal into snow normal (soft realistic wall shading)
+    vec3 finalN = normalize(surfN + vec3(-printGradX * 0.22, 0.0, -printGradZ * 0.22));
     vec3 viewDir = normalize(-relPos);
     float ndl = max(0.0, dot(finalN, uSunDir));
     vec3 halfVec = normalize(uSunDir + viewDir);
-    float spec = pow(max(0.0, dot(finalN, halfVec)), 36.0) * 0.28;
+    // Soft restrained snow sheen (prevents blown-out white glare around the player!)
+    float spec = pow(max(0.0, dot(finalN, halfVec)), 52.0) * 0.085;
 
-    // Crisp real powdery snow (warm sunlit crests + cool cobalt-blue subsurface shadows, never green!)
-    float lightLevel = clamp(uDaylight + uFlash * 0.7, 0.22, 1.15);
-    vec3 shadowCol = vec3(0.64, 0.74, 0.89) * lightLevel;
-    vec3 litCol = vec3(0.97, 0.98, 1.00) * min(1.06, lightLevel + 0.12);
-    vec3 snowCol = mix(shadowCol, litCol, 0.45 + 0.55 * ndl);
+    // Natural powdery daylight snow (cool cobalt-blue shadows, restrained soft ivory lit tops)
+    float lightLevel = clamp(uDaylight + uFlash * 0.7, 0.22, 1.05);
+    vec3 shadowCol = vec3(0.62, 0.72, 0.86) * lightLevel;
+    vec3 litCol = vec3(0.88, 0.91, 0.96) * min(1.0, lightLevel + 0.06);
+    vec3 snowCol = mix(shadowCol, litCol, 0.42 + 0.58 * ndl);
 
     // Gentle wind-carved dune ripples & crisp powdery grain
     snowCol *= 0.92 + 0.07 * drift + 0.045 * ripple + 0.03 * micro;
-    snowCol += vec3(0.90, 0.95, 1.0) * spec;
+    snowCol += vec3(0.92, 0.96, 1.0) * spec;
 
     // Snow crystal sparkle glints (high-frequency view-dependent specular)
     if (uSparkle > 0.01 && dist < 24.0) {
         vec3 spCell = floor(worldPos * 22.0);
         float sh = hash13(spCell);
-        if (sh > 0.945) {
+        if (sh > 0.948) {
             vec3 jDir = normalize(vec3(hash13(spCell + 7.1) - 0.5, 0.85, hash13(spCell + 13.7) - 0.5));
-            float glint = pow(max(0.0, dot(reflect(-viewDir, jDir), uSunDir)), 28.0);
+            float glint = pow(max(0.0, dot(reflect(-viewDir, jDir), uSunDir)), 32.0);
             float twinkle = 0.65 + 0.35 * sin(uTime * 4.5 + sh * 80.0);
-            snowCol += vec3(1.0, 0.98, 1.0) * glint * twinkle * uSparkle * (1.0 - dist / 24.0) * 1.45;
+            snowCol += vec3(1.0, 0.98, 1.0) * glint * twinkle * uSparkle * (1.0 - dist / 24.0) * 1.15;
         }
     }
 
-    // 3D footprint shading: unmistakable recessed blue-slate AO cavity, lug tread contrast & sunlit rim
+    // Photorealistic 3D footprint shading: subtle cool blue-grey depression, delicate tread texture & soft sunlit rim
     if (totalCavity > 0.01 || totalRidge > 0.01) {
-        float ao = 1.0 - clamp(totalCavity * 0.78 + totalGroove * 0.22, 0.0, 0.82);
-        vec3 cavityTint = mix(vec3(0.28, 0.42, 0.66) * lightLevel, vec3(0.22, 0.27, 0.34) * lightLevel, totalDeep * 0.68);
-        snowCol = mix(snowCol * ao, cavityTint, clamp(totalCavity * 0.76, 0.0, 0.82));
-        float wallLit = max(0.0, dot(normalize(vec3(-printGradX, 0.20, -printGradZ)), uSunDir));
-        snowCol += vec3(1.0, 0.99, 0.97) * clamp(totalRidge * 0.65 + wallLit * totalCavity * 0.36, 0.0, 0.64) * lightLevel;
+        float cav = clamp(totalCavity, 0.0, 1.0);
+        float ao = 1.0 - clamp(cav * 0.28 + totalGroove * 0.08, 0.0, 0.38);
+        vec3 cavityTint = mix(vec3(0.50, 0.61, 0.78) * lightLevel, vec3(0.42, 0.49, 0.60) * lightLevel, totalDeep * 0.45);
+        snowCol = mix(snowCol * ao, cavityTint, cav * 0.58);
+        float wallLit = max(0.0, dot(normalize(vec3(-printGradX, 0.35, -printGradZ)), uSunDir));
+        snowCol += vec3(0.95, 0.97, 1.0) * clamp(totalRidge * 0.22 + wallLit * cav * 0.14, 0.0, 0.26) * lightLevel;
     }
 
     // Dense solid snow blanket so green grass never bleeds through as sickly mint-teal!
     float blanketMask = smoothstep(0.05, 0.45, uCover);
-    float driftThickness = 0.86 + 0.14 * smoothstep(0.10, 0.85, drift);
+    float driftThickness = 0.88 + 0.12 * smoothstep(0.10, 0.85, drift);
     float coverAlpha = clamp(uCover * 1.25, 0.0, 0.97) * blanketMask * driftThickness * topMask * distFade;
-    float printAlpha = clamp(totalCavity * 0.98 + totalRidge * 0.72, 0.0, 0.98) * topMask * distFade;
+    float printAlpha = clamp(totalCavity * 0.90 + totalRidge * 0.30, 0.0, 0.94) * topMask * distFade;
     float finalAlpha = clamp(max(coverAlpha, printAlpha), 0.0, 0.98);
 
     if (finalAlpha <= 0.01) {

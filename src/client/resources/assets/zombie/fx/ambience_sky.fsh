@@ -717,35 +717,35 @@ vec3 renderDeepSpace(vec3 dir) {
     // Dense multi-layer crisp astronomical starfield (blue giants, ivory, pale gold)
     col += starField(dir, 1.75, 1.30);
 
-    // Subtle inclined Milky Way galactic plane — ivory-gold core, indigo star clouds & dark dust rift
-    vec3 mwN = normalize(vec3(0.42, 0.34, 0.84));
+    // Diagonal Milky Way galactic plane rising cleanly right across the forward (-Z) sky
+    vec3 mwN = normalize(vec3(-0.72, 0.66, 0.20));
     float planeDist = dot(dir, mwN);
-    float wideBand = exp(-planeDist * planeDist * 7.5);
-    float tightBand = exp(-planeDist * planeDist * 28.0);
+    float wideBand = exp(-planeDist * planeDist * 8.5);
+    float tightBand = exp(-planeDist * planeDist * 30.0);
     if (wideBand > 0.004) {
-        vec3 p = dir * 3.2 + vec3(0.0, 0.0, uTime * 0.002);
+        vec3 p = dir * 3.4 + vec3(0.0, 0.0, uTime * 0.002);
         float c1 = fbm3(p);
-        float c2 = fbm3(p * 2.3 + vec3(2.9, -1.7, 4.1));
+        float c2 = fbm3(p * 2.4 + vec3(2.9, -1.7, 4.1));
         float c3 = fbm3(p * 4.8 + vec3(-1.3, 3.2, 1.7));
 
-        vec3 coreDir = normalize(vec3(0.0, 0.26, -0.965));
-        float coreGlow = pow(max(0.0, dot(dir, coreDir)), 6.5);
+        vec3 coreDir = normalize(vec3(-0.10, 0.26, -0.96));
+        float coreGlow = pow(max(0.0, dot(dir, coreDir)), 5.0);
 
-        vec3 outerIndigo = vec3(0.055, 0.085, 0.190);
-        vec3 silverBlue = vec3(0.18, 0.24, 0.38);
-        vec3 goldCore = vec3(0.86, 0.64, 0.38);
-        vec3 mwCol = mix(outerIndigo, silverBlue, smoothstep(0.30, 0.78, c1 * 0.65 + c2 * 0.35));
-        mwCol = mix(mwCol, goldCore, clamp(coreGlow * (0.45 + 0.55 * c2), 0.0, 0.88));
+        vec3 outerIndigo = vec3(0.08, 0.14, 0.34);
+        vec3 silverBlue = vec3(0.28, 0.36, 0.56);
+        vec3 goldCore = vec3(1.0, 0.76, 0.48);
+        vec3 mwCol = mix(outerIndigo, silverBlue, smoothstep(0.26, 0.76, c1 * 0.62 + c2 * 0.38));
+        mwCol = mix(mwCol, goldCore, clamp(coreGlow * (0.48 + 0.52 * c2), 0.0, 0.90));
 
-        // Very delicate faint rose H-II star-forming knots tucked inside the galactic plane (never loud neon!)
-        float hii = smoothstep(0.66, 0.86, c3) * smoothstep(0.38, 0.75, c1) * tightBand;
-        col += mwCol * wideBand * (0.18 + 0.75 * c1) * 0.44;
-        col += vec3(0.82, 0.66, 0.44) * coreGlow * tightBand * (0.4 + 0.6 * c2) * 0.34;
-        col += vec3(0.46, 0.20, 0.30) * hii * 0.30;
+        // Delicate faint rose H-II knots nestled along the plane (natural astrophotography palette)
+        float hii = smoothstep(0.62, 0.84, c3) * smoothstep(0.34, 0.74, c1) * tightBand;
+        col += mwCol * wideBand * (0.26 + 0.82 * c1) * 0.68;
+        col += vec3(0.95, 0.74, 0.48) * coreGlow * tightBand * (0.45 + 0.55 * c2) * 0.52;
+        col += vec3(0.58, 0.26, 0.40) * hii * 0.42;
 
         // Great Rift dark interstellar dust lanes carving authentic photographic depth
-        float dust = smoothstep(0.42, 0.74, fbm3(dir * 5.0 + vec3(1.1, 3.7, 0.4))) * tightBand;
-        col *= 1.0 - 0.72 * dust;
+        float dust = smoothstep(0.42, 0.74, fbm3(dir * 5.2 + vec3(1.1, 3.7, 0.4))) * tightBand;
+        col *= 1.0 - 0.74 * dust;
     }
 
     // Subtle deep-horizon airglow
