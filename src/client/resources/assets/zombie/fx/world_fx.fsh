@@ -138,7 +138,7 @@ float halo(float d, float k, vec2 p) {
 }
 
 vec2 glassMarbleOffset(vec3 pFront, vec3 N1, float ior, float radPx, float gain) {
-    // Exact two-surface solid glass sphere refraction (air -> glass -> air), matching real glass marble optics.
+    // Two-surface solid sphere lens (air -> glass -> air) with smooth optical curvature.
     const vec3 I = vec3(0.0, 0.0, -1.0);
     vec3 d1 = refract(I, N1, 1.0 / ior);
     float chord = max(0.0, -2.0 * dot(pFront, d1));
@@ -148,12 +148,26 @@ vec2 glassMarbleOffset(vec3 pFront, vec3 N1, float ior, float radPx, float gain)
     if (dot(d2, d2) < 1.0e-4) {
         d2 = reflect(d1, N2);
     }
-    return ((pBack.xy - pFront.xy) * 0.60 + d2.xy * gain) * radPx;
+    return ((pBack.xy - pFront.xy) * 0.45 + d2.xy * gain) * radPx;
 }
 
 vec3 sceneAt(vec2 offsetPx) {
     vec2 uv = (gl_FragCoord.xy + offsetPx) / uScreen;
     return texture(uScene, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+}
+
+vec3 sceneSoft(vec2 offsetPx, float blurPx, float ang) {
+    // Rotated 5-tap optical bokeh sample so blocky scene textures refract smoothly like real glass.
+    float c = cos(ang);
+    float s = sin(ang);
+    vec2 d1 = vec2(c, s) * blurPx;
+    vec2 d2 = vec2(-s, c) * blurPx;
+    vec3 acc = sceneAt(offsetPx) * 0.36;
+    acc += sceneAt(offsetPx + d1) * 0.16;
+    acc += sceneAt(offsetPx - d1) * 0.16;
+    acc += sceneAt(offsetPx + d2) * 0.16;
+    acc += sceneAt(offsetPx - d2) * 0.16;
+    return acc;
 }
 
 // ------------------------------------------------------------------ leaves (autumn, sakura)
@@ -491,105 +505,118 @@ void main() {
         rgb = r.rgb;
         a = r.a;
     } else if (shape == 17) {
-        // Photorealistic solid glass marble on a single billboard quad (2 tris, zero polygon edges, zero halo):
-        // exact two-interface spherical lens refraction (air->glass->air) creating strong crystal-ball inversion,
-        // Abbe RGB dispersion on refracted edges, subtle crown-glass edge absorption, dark internal-reflection
-        // meniscus for solid weight, neutral sky/ground Fresnel reflection, razor-sharp sun glint, softbox rim
-        // arc and focused lower caustic.
+        // Atmospheric 3D liquid-glass bubble / soft optical orb (zero harsh dark 2D outlines, zero pixel-hash noise):
+        // gently breathing organic contour, two-surface spherical lens refraction with silky rotated bokeh,
+        // subtle pearlescent dispersion, real blurred scene reflection, warm backlit inner glow, soft curved sky
+        // sheen and distance-aware atmospheric feathering so orbs blend into the world like cinema macro glass.
         float r = length(p);
+        // Compute screen-space derivatives before any discard so AA & bokeh scale stay uniform across edges
+        float duv = max(length(vec2(dFdx(uv.x), dFdy(uv.x))), length(vec2(dFdx(uv.y), dFdy(uv.y))));
+        float radPx = clamp(0.5 / max(duv, 1.0e-4), 2.0, 220.0);
         if (r > 1.0) {
             discard;
         }
         float pop = clamp(vParam.x, 0.0, 1.0);
-        float radScale = 0.975 * (1.0 - pop * 0.12);
+        float ang = atan(p.y, p.x);
+        float wobble = 1.0
+                + 0.024 * sin(ang * 2.0 + t * 1.35 + seed * 13.7)
+                + 0.015 * cos(ang * 3.0 - t * 1.85 + seed * 7.1);
+        float radScale = 0.895 * wobble * (1.0 - pop * 0.14);
         vec2 sp = p / radScale;
         float r2 = dot(sp, sp);
         float sr = sqrt(r2);
-        float aaW = max(fwidth(sr), 0.006);
-        float mask = 1.0 - smoothstep(1.0 - aaW * 1.15, 1.0 + aaW * 0.45, sr);
-        if (mask <= 0.001) {
+
+        float depthFade = mix(0.52, 1.0, smoothstep(6.0, 34.0, radPx));
+
+        // Soft optical feather around the orb (kills hard 2D sticker cut-out) + subtle outer aura inside quad
+        float edgePx = clamp(1.7 / radPx, 0.018, 0.09);
+        float bodyMask = 1.0 - smoothstep(1.0 - edgePx * 1.9, 1.0 + edgePx * 0.9, sr);
+        float aura = exp(-max(sr - 0.94, 0.0) * 14.0) * (1.0 - smoothstep(0.86, 1.0, r));
+        if (bodyMask <= 0.001 && aura <= 0.002) {
             discard;
         }
+
+        // Gently perturbed 3D normal so highlights and reflections flow across the surface
         float z = sqrt(max(0.0, 1.0 - min(r2, 1.0)));
+        float nw1 = sin(sp.x * 2.6 + t * 1.1 + seed * 9.3) * cos(sp.y * 2.3 - t * 0.9 + seed * 5.7);
+        float nw2 = cos(sp.x * 2.1 - t * 0.85 + seed * 11.1) * sin(sp.y * 2.9 + t * 1.2 + seed * 4.3);
+        vec3 N = normalize(vec3(sp + vec2(nw1, nw2) * (0.045 * z), max(z, 0.001)));
         vec3 pFront = vec3(sp, z);
-        vec3 N = normalize(vec3(sp, max(z, 0.001)));
 
-        // Exact sphere radius in screen pixels (consistent lens power at any distance)
-        float duv = max(length(vec2(dFdx(uv.x), dFdy(uv.x))), length(vec2(dFdx(uv.y), dFdy(uv.y))));
-        float radPx = clamp(0.5 / max(duv, 1.0e-4), 2.0, 220.0);
+        // Two-surface lens refraction with soft bokeh (silky macro glass, zero harsh RGB pixel mosaic)
+        const float lensGain = 1.45;
+        vec2 offR = glassMarbleOffset(pFront, N, 1.385, radPx, lensGain);
+        vec2 offG = glassMarbleOffset(pFront, N, 1.420, radPx, lensGain);
+        vec2 offB = glassMarbleOffset(pFront, N, 1.460, radPx, lensGain);
+        float blurPx = clamp(radPx * 0.055, 1.0, 4.4);
+        float tapAng = seed * 6.283 + 0.785;
 
-        // Strong double-surface solid glass sphere refraction (n ~ 1.57, crystal-ball inversion) + Abbe RGB dispersion
-        const float lensGain = 1.95;
-        vec2 offR = glassMarbleOffset(pFront, N, 1.515, radPx, lensGain);
-        vec2 offG = glassMarbleOffset(pFront, N, 1.570, radPx, lensGain);
-        vec2 offB = glassMarbleOffset(pFront, N, 1.635, radPx, lensGain);
+        // Soft pearlescent glass tint blending a gentle whisper of theme hue with clean airy opal
+        vec3 themeWhisper = mix(vec3(0.92, 0.97, 1.0), rgb, 0.24);
+        float opalPhase = (1.0 - z) * 0.95 + dot(sp, vec2(0.45, -0.55)) * 0.4 + t * 0.16 + seed * 0.73;
+        vec3 opal = mix(vec3(0.90, 0.96, 1.0), 0.58 + 0.42 * cos(TAU * (opalPhase + vec3(0.0, 0.28, 0.58))), 0.42);
+        vec3 glassTone = mix(opal, themeWhisper, 0.35);
 
-        // Nearly colorless optical crown glass (only a whisper of the theme hue, no neon cartoon wash)
-        vec3 glassTint = mix(vec3(0.955, 0.985, 0.985), rgb, 0.08);
         vec3 back;
+        vec3 reflWorld;
         if (uRefract == 1) {
-            back.r = sceneAt(offR).r;
-            back.g = sceneAt(offG).g;
-            back.b = sceneAt(offB).b;
-            // Subtle optical glass thickness tint (cool jade-clear glass at thick grazing paths)
-            float edgeDepth = pow(1.0 - z, 1.45);
-            vec3 crownAbsorb = exp(-vec3(0.18, 0.07, 0.06) * (0.28 + 0.95 * edgeDepth));
-            back *= crownAbsorb * mix(vec3(1.0), glassTint, 0.35 + 0.45 * edgeDepth);
-            // Dark internal-reflection meniscus right inside the outer lip — gives heavy solid-marble depth
-            float meniscus = smoothstep(0.64, 0.97, sr);
-            float bottomWeight = 0.55 + 0.45 * smoothstep(-0.35, 0.75, -N.y);
-            back *= mix(1.0, 0.44, meniscus * bottomWeight);
-            // Slight clarity contrast boost inside the lens so the inverted world reads crisp and glassy
-            back = clamp((back - 0.5) * 1.12 + 0.5, 0.0, 1.0);
+            vec3 gSample = sceneSoft(offG, blurPx, tapAng);
+            // Smooth chromatic split blended gently so the heart stays pure and edges shimmer like crystal
+            float dispW = smoothstep(0.28, 0.92, sr) * 0.72;
+            vec2 oR = mix(offG, offR, dispW);
+            vec2 oB = mix(offG, offB, dispW);
+            back = vec3(
+                mix(gSample.r, sceneSoft(oR, blurPx * 1.05, tapAng + 0.35).r, 0.85),
+                gSample.g,
+                mix(gSample.b, sceneSoft(oB, blurPx * 1.05, tapAng - 0.35).b, 0.85)
+            );
+            // Airy translucent lift (no dark heavy bowl, feels light, luminous and atmospheric)
+            back = mix(back, back * mix(vec3(1.0), glassTone, 0.22) + glassTone * 0.045, 0.55 + 0.35 * (1.0 - z));
+            // Real world reflection softly sampled along view reflection vector (never a fake black circle)
+            vec3 V0 = vec3(0.0, 0.0, 1.0);
+            vec3 R0 = reflect(-V0, N);
+            vec2 reflOff = R0.xy * radPx * 0.62;
+            reflWorld = mix(sceneSoft(reflOff, blurPx * 1.9, tapAng + 1.1), vec3(0.94, 0.98, 1.0), 0.32 + 0.18 * max(R0.y, 0.0));
         } else {
-            back = glassTint * (0.08 + 0.14 * z);
+            back = glassTone * (0.20 + 0.16 * z);
+            reflWorld = mix(glassTone, vec3(0.96, 0.99, 1.0), 0.45);
         }
 
-        // Physical Schlick Fresnel (IOR 1.57 -> F0 ~ 0.049), tightly focused on outer edge so center stays crystal-clear
+        // Velvety airy Fresnel — light, seamless, luminous on both dark forests and bright skies
         vec3 V = vec3(0.0, 0.0, 1.0);
-        vec3 R = reflect(-V, N);
-        float fres = 0.049 + 0.951 * pow(1.0 - z, 4.8);
-        // Realistic studio/outdoor reflection gradient: cool sky above, dark shadow ground below, crisp horizon
-        float skyAmt = smoothstep(-0.12, 0.32, R.y);
-        float horizonLine = exp(-pow(R.y * 7.5, 2.0));
-        vec3 envGround = vec3(0.07, 0.09, 0.10);
-        vec3 envSky = mix(vec3(0.68, 0.78, 0.88), vec3(0.95, 0.98, 1.0), smoothstep(0.15, 0.95, R.y));
-        vec3 env = mix(envGround, envSky, skyAmt) + vec3(0.24, 0.27, 0.30) * horizonLine;
-        // Faint real dispersion rainbow strictly at grazing Fresnel edge (never cartoon pastel film over the body)
-        vec3 rimPrism = 0.5 + 0.5 * cos(TAU * (sr * 1.35 + seed * 0.4 + vec3(0.0, 0.33, 0.67)));
-        env = mix(env, env * (0.85 + 0.3 * rimPrism), smoothstep(0.84, 0.99, sr) * 0.22);
-        vec3 col = mix(back, env, fres * 0.82);
+        float fres = pow(1.0 - z, 2.95);
+        vec3 rimTint = mix(reflWorld, glassTone * 1.08, 0.42);
+        vec3 col = mix(back, rimTint, fres * 0.62);
 
-        // Focused neutral back-refraction caustic inside the lower glass wall (sunlight concentrated by the sphere)
-        float causticSpot = exp(-dot2((sp - vec2(0.26, -0.50)) * vec2(3.1, 4.8))) * smoothstep(0.28, 0.72, sr);
-        float causticArc = exp(-pow((sr - 0.84) * 14.0, 2.0)) * smoothstep(-0.05, 0.82, -N.y) * smoothstep(-0.2, 0.65, N.x + 0.15);
-        col += mix(vec3(1.0, 0.98, 0.94), glassTint, 0.2) * (causticSpot * 0.42 + causticArc * 0.24);
+        // Warm-pearlescent subsurface backlit glow inside the lower hemisphere (gives lush 3D volume)
+        float innerGlow = exp(-dot2((sp - vec2(0.18 + nw1 * 0.08, -0.36 + nw2 * 0.06)) * vec2(1.45, 1.85))) * (0.35 + 0.65 * z);
+        float crescent = exp(-pow((sr - 0.78) * 7.5, 2.0)) * smoothstep(-0.25, 0.85, -N.y * 0.85 + N.x * 0.28);
+        col += mix(vec3(1.0, 0.98, 0.95), glassTone, 0.55) * (innerGlow * 0.16 + crescent * 0.20);
 
-        // Razor-sharp glass speculars: crisp sun pinprick + delicate curved upper-left window arc + faint lower bounce
-        vec3 L1 = normalize(vec3(-0.44, 0.68, 0.58));
+        // Delicate curved sky reflection ribbon on upper-left curvature + soft airy key sparkle (no fat sticker dot)
+        float skyArc = exp(-pow((sr - 0.74) * 10.5, 2.0))
+                * smoothstep(-0.08, 0.62, -N.x * 0.75 + N.y * 0.66)
+                * smoothstep(0.06, 0.45, z);
+        vec3 L1 = normalize(vec3(-0.48, 0.64, 0.60));
         vec3 H1 = normalize(L1 + V);
         float ndh1 = max(dot(N, H1), 0.0);
-        float specPin = pow(ndh1, 360.0) * 1.65;
-        float specTight = pow(ndh1, 56.0) * 0.14;
+        float glintCore = pow(ndh1, 140.0) * 0.78;
+        float glintHalo = pow(ndh1, 18.0) * 0.11;
+        col += mix(vec3(0.98, 0.99, 1.0), opal, 0.25) * (skyArc * 0.28 + glintCore + glintHalo);
 
-        // Curved skylight/window reflection hugging the upper-left glass curvature
-        float winArc = exp(-pow((sr - 0.76) * 20.0, 2.0))
-                * smoothstep(0.10, 0.55, -N.x) * smoothstep(0.10, 0.65, N.y)
-                * smoothstep(0.05, 0.35, z);
-        vec3 L2 = normalize(vec3(0.56, -0.54, 0.63));
-        vec3 H2 = normalize(L2 + V);
-        float specBack = pow(max(dot(N, H2), 0.0), 160.0) * 0.45;
-        col += vec3(1.0) * (specPin + specTight) + vec3(0.92, 0.96, 1.0) * (winArc * 0.28 + specBack);
+        // Whisper-soft luminous outer halo hugging the glass (zero hard dark contour)
+        float softLip = exp(-pow((sr - 0.955) * 18.0, 2.0)) * 0.24;
+        col += mix(vec3(0.96, 0.99, 1.0), opal, 0.45) * softLip;
+        vec3 auraCol = mix(glassTone, vec3(0.95, 0.99, 1.0), 0.35);
 
-        // Hair-thin crisp glass rim silhouette (no wide glowing halo)
-        float rimLine = exp(-pow((sr - 0.975) * 46.0, 2.0));
-        col += vec3(0.90, 0.95, 1.0) * rimLine * 0.22;
-
-        a = mask * (uRefract == 1 ? 0.98 : clamp(0.12 + fres * 0.76 + specPin * 0.9 + causticSpot * 0.25, 0.0, 1.0));
+        float bodyAlpha = bodyMask * (uRefract == 1 ? mix(0.66, 0.92, fres * 0.85 + 0.15) : clamp(0.14 + fres * 0.58 + glintCore * 0.65, 0.0, 0.92));
+        float auraAlpha = aura * (0.14 + 0.06 * sin(t * 1.4 + seed * 8.0));
+        float outA = (bodyAlpha + auraAlpha * (1.0 - bodyMask * 0.7)) * depthFade;
+        rgb = mix(auraCol, col, clamp(bodyMask * 1.05, 0.0, 1.0));
+        a = outA;
         if (pop > 0.0) {
             a *= (1.0 - pop) * (1.0 - pop);
         }
-        rgb = col;
     } else if (shape == 41) {
         // 3D rain capsule body: real 3D geometry (a tapered teardrop) with baked sun shading in rgb. The UV runs
         // around the axis (u) and along it (v). Smooth the slice edges so the sides quads blend into one capsule
