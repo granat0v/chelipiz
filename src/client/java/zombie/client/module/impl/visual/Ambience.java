@@ -158,14 +158,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             0xFFD9F99D, 0xFF5EEAD4, MODE_FIREFLIES, 0f, 0f);
 
     private static final Mood MOOD_BLACK_HOLE = new Mood(
-            SKY_BLACK_HOLE, 1.08f, 1.16f, 0.015f,
-            -0.02f, -0.015f, 0.045f, 0.075f, 0.03f, -0.025f,
-            0.34f, 0.24f, 0.42f, 0.14f,
-            1.00f, 0.66f, 0.28f, 0.48f,
-            0.02f, 0.01f, 0.04f,
-            0.14f, 0.09f, 0.16f, 0.45f,
+            SKY_BLACK_HOLE, 1.06f, 1.15f, 0.01f,
+            -0.02f, -0.015f, 0.03f, 0.075f, 0.032f, -0.02f,
+            0.22f, 0.16f, 0.28f, 0.12f,
+            1.00f, 0.68f, 0.30f, 0.36f,
+            0.015f, 0.01f, 0.025f,
+            0.045f, 0.038f, 0.068f, 0.92f,
             0f, 0f, 0f, 0f,
-            0xFFFDBA74, 0xFFFEF3C7, MODE_EMBERS, 0.06f, 0.10f);
+            0xFFFDBA74, 0xFFFEF3C7, MODE_EMBERS, 0.05f, 0.08f);
 
     private static final Mood MOOD_SANDSTORM = new Mood(
             SKY_SANDSTORM, 1.12f, 0.96f, 0.055f,

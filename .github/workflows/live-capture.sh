@@ -287,6 +287,13 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         fi
         fast_shot "ambience_${file_slug}"
     }
+    # Fast shortcut when only iterating on the Black Hole shader
+    if [ "${AQUA_ONLY_BH:-}" = "1" ]; then
+        capture_ambience "Black Hole" "black_hole"
+        rm -f "$RUN/config/zombie/ambience_shot.txt"
+        ls -l "$CAP"/ambience_black_hole.png 2>&1 || true
+        exit 0
+    fi
     capture_ambience "Black Hole"      "black_hole"
     capture_ambience "Sandstorm"       "sandstorm"
     capture_ambience "Blizzard"        "blizzard"
