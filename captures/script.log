@@ -1,0 +1,1104 @@
+++ date -u
++ echo '=== capture start Tue Dec 22 15:21:53 UTC 2026 ==='
+=== capture start Tue Dec 22 15:21:53 UTC 2026 ===
++ echo 'ROOT=/home/runner/work/aquamarine2/aquamarine2 DISPLAY=:99'
+ROOT=/home/runner/work/aquamarine2/aquamarine2 DISPLAY=:99
++ export LIBGL_ALWAYS_SOFTWARE=1
++ LIBGL_ALWAYS_SOFTWARE=1
++ export GALLIUM_DRIVER=llvmpipe
++ GALLIUM_DRIVER=llvmpipe
++ export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
++ MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
++ export MESA_GL_VERSION_OVERRIDE=4.5
++ MESA_GL_VERSION_OVERRIDE=4.5
++ export MESA_GLSL_VERSION_OVERRIDE=450
++ MESA_GLSL_VERSION_OVERRIDE=450
++ export LP_NUM_THREADS=4
++ LP_NUM_THREADS=4
++ export XDG_RUNTIME_DIR=/tmp/aqua-xdg
++ XDG_RUNTIME_DIR=/tmp/aqua-xdg
++ mkdir -p /tmp/aqua-xdg
++ unset WAYLAND_DISPLAY
++ export XDG_SESSION_TYPE=x11
++ XDG_SESSION_TYPE=x11
++ export GDK_BACKEND=x11
++ GDK_BACKEND=x11
++ export SDL_VIDEODRIVER=x11
++ SDL_VIDEODRIVER=x11
++ export QT_QPA_PLATFORM=xcb
++ QT_QPA_PLATFORM=xcb
++ GAME_PID=
++ OB_PID=
++ SERVER_PID=
++ WID=
++ WID_DEC=
++ trap cleanup EXIT INT TERM
++ glxinfo -B
++ OB_PID=3558
++ openbox --sm-disable
++ sleep 2
++ rm -rf /tmp/aqua-worldgen
++ mkdir -p /tmp/aqua-worldgen
++ cd /tmp/aqua-worldgen
++ echo eula=true
++ cat
++ curl -fsSL -o /tmp/aqua-worldgen/version-manifest.json https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
+++ python3 - /tmp/aqua-worldgen/version-manifest.json
++ server_url=https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar
++ test -n https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar
++ curl -fsSL -o server.jar https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar
++ mkfifo mc.stdin
++ SERVER_PID=3573
++ java -jar server.jar nogui
++ exec
+++ seq 1 90
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ kill -0 3573
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/aquamarine2/aquamarine2/captures/server.log
++ break
++ sleep 6
++ echo stop
++ exec
++ wait 3573
++ for candidate in "$WG/AquaWorld" "$WG/world"
++ '[' -f /tmp/aqua-worldgen/AquaWorld/level.dat ']'
++ rm -rf /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld
++ cp -a /tmp/aqua-worldgen/AquaWorld /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld
++ break
++ test -f /home/runner/work/aquamarine2/aquamarine2/run/saves/AquaWorld/level.dat
++ cd /home/runner/work/aquamarine2/aquamarine2
++ cat
++ '[' -n '' ']'
++ '[' 1 = 1 ']'
++ cat
++ GAME_PID=3666
++ env -u CI gradle runClient --no-daemon --console=plain '--args=--quickPlaySingleplayer AquaWorld --width 1280 --height 720'
+++ seq 1 90
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=0x00400008
+++ '[' -z 0x00400008 ']'
+++ '[' -z 0x00400008 ']'
+++ echo 0x00400008
++ WID=0x00400008
++ '[' -n 0x00400008 ']'
++ break
++ '[' -n 0x00400008 ']'
++ WID_DEC=4194312
++ wmctrl -i -r 0x00400008 -b add,fullscreen
++ wmctrl -i -r 0x00400008 -b add,maximized_vert,maximized_horz
++ focus_window
++ '[' -z 0x00400008 ']'
++ '[' -n 0x00400008 ']'
++ wmctrl -i -a 0x00400008
++ xdotool windowactivate --sync 4194312
++ xdotool windowfocus --sync 4194312
++ sleep 2
++ shot splash_vanilla
++ local name=splash_vanilla
++ xdotool mousemove 1279 719
++ sleep 2
++ fast_shot splash_vanilla
++ local name=splash_vanilla
++ echo 'shot splash_vanilla WID=0x00400008'
+shot splash_vanilla WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/aquamarine2/aquamarine2/captures/splash_vanilla.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/splash_vanilla.png
+-rw-r--r-- 1 runner runner 8211 Dec 22 15:25 /home/runner/work/aquamarine2/aquamarine2/captures/splash_vanilla.png
+++ seq 1 90
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ kill -0 3666
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/aquamarine2/aquamarine2/captures/gradle.log
++ break
++ sleep 20
++ focus_window
++ '[' -z 0x00400008 ']'
++ '[' -n 0x00400008 ']'
++ wmctrl -i -a 0x00400008
++ xdotool windowactivate --sync 4194312
++ xdotool windowfocus --sync 4194312
++ shot hud_ingame
++ local name=hud_ingame
++ xdotool mousemove 1279 719
++ sleep 2
++ fast_shot hud_ingame
++ local name=hud_ingame
++ echo 'shot hud_ingame WID=0x00400008'
+shot hud_ingame WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
+-rw-r--r-- 1 runner runner 1104265 Dec 22 15:26 /home/runner/work/aquamarine2/aquamarine2/captures/hud_ingame.png
++ '[' 1 = 1 ']'
++ echo '=== Running Ambience v2 photorealistic sky & weather showcase ==='
+=== Running Ambience v2 photorealistic sky & weather showcase ===
++ focus_window
++ '[' -z 0x00400008 ']'
++ '[' -n 0x00400008 ']'
++ wmctrl -i -a 0x00400008
++ xdotool windowactivate --sync 4194312
++ xdotool windowfocus --sync 4194312
++ xdotool key --clearmodifiers F1
++ sleep 0.6
++ xdotool keydown space
++ sleep 0.30
++ xdotool keyup space
++ sleep 0.14
++ xdotool keydown space
++ sleep 6.5
++ xdotool keyup space
++ sleep 1.2
++ for _ in 1 2 3
++ xdotool mousemove_relative -- 0 -46
++ sleep 0.30
++ for _ in 1 2 3
++ xdotool mousemove_relative -- 0 -46
++ sleep 0.30
++ for _ in 1 2 3
++ xdotool mousemove_relative -- 0 -46
++ sleep 0.30
++ sleep 1.6
++ '[' 1 = 1 ']'
++ capture_ambience 'Black Hole' black_hole
++ local 'preset_name=Black Hole'
++ local file_slug=black_hole
++ printf '%s|cam\n' 'Black Hole'
++ '[' black_hole = sandstorm ']'
++ '[' black_hole = blizzard ']'
++ sleep 7.0
++ fast_shot ambience_black_hole
++ local name=ambience_black_hole
++ echo 'shot ambience_black_hole WID=0x00400008'
+shot ambience_black_hole WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/aquamarine2/aquamarine2/captures/ambience_black_hole.png
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/ambience_black_hole.png
+-rw-r--r-- 1 runner runner 1199631 Dec 22 15:27 /home/runner/work/aquamarine2/aquamarine2/captures/ambience_black_hole.png
++ rm -f /home/runner/work/aquamarine2/aquamarine2/run/config/zombie/ambience_shot.txt
++ ls -l /home/runner/work/aquamarine2/aquamarine2/captures/ambience_black_hole.png
+-rw-r--r-- 1 runner runner 1199631 Dec 22 15:27 /home/runner/work/aquamarine2/aquamarine2/captures/ambience_black_hole.png
++ exit 0
++ cleanup
+++ date -u
++ echo '=== cleanup Tue Dec 22 15:27:08 UTC 2026 ==='
+=== cleanup Tue Dec 22 15:27:08 UTC 2026 ===
++ pkill -f net.fabricmc.devlaunchinjector.Main
++ pkill -f net.minecraft.client.main.Main
++ true
++ '[' -n 3666 ']'
++ kill 3666
++ wait 3666
++ true
++ '[' -n 3558 ']'
++ kill 3558
++ gradle --stop
+++ date -u
++ echo '=== capture end Tue Dec 22 15:27:12 UTC 2026 ==='
+=== capture end Tue Dec 22 15:27:12 UTC 2026 ===
