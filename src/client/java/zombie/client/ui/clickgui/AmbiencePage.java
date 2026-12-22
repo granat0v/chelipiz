@@ -24,12 +24,12 @@ import java.util.Map;
  * plus standard {@link SettingsCard} controls and per-layer reset.
  */
 final class AmbiencePage extends Page {
-    private static final float GAP = 6f;
+    private static final float GAP = 5f;
     private static final float HEADER_H = 26f;
     private static final float LIST_W = 186f;
     private static final float ROW_H = 22f;
-    private static final float SWATCH_H = 24f;
-    private static final float TILE_LABEL_H = 19f;
+    private static final float SWATCH_H = 18f;
+    private static final float TILE_LABEL_H = 16f;
     private static final float TILE_H = SWATCH_H + TILE_LABEL_H;
 
     private record LayerRow(String label, int icon, int layerId, String cardTitle) {
@@ -228,15 +228,15 @@ final class AmbiencePage extends Page {
 
             // Minimal native palette swatch (NO clipart drawings or slogans)
             int[] sw = Ambience.presetSwatches(id);
-            float pad = 4f;
+            float pad = 3f;
             float swW = tileW - pad * 2f;
-            Shape swShape = Shape.rect(tx + pad, ty + pad, swW, SWATCH_H - pad, 5f);
+            Shape swShape = Shape.rect(tx + pad, ty + pad, swW, SWATCH_H - pad, 4f);
             c.gradientV(swShape, sw[0], sw[1]);
-            c.rect(tx + pad + 8f, ty + SWATCH_H - 4f, Math.min(26f, swW * 0.32f), 2f, 1f, sw[2]);
+            c.rect(tx + pad + 7f, ty + SWATCH_H - 3.5f, Math.min(24f, swW * 0.30f), 1.8f, 0.9f, sw[2]);
 
             float labelY = ty + SWATCH_H + TILE_LABEL_H * 0.5f;
             c.text(sel ? Fonts.TEXT_BOLD : Fonts.TEXT, Ambience.presetDisplayName(id),
-                    tx + 7f, labelY, 8.2f, sel ? Theme.TEXT : Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, 0.45f));
+                    tx + 7f, labelY, 8f, sel ? Theme.TEXT : Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, 0.45f));
 
             if (sv > 0.01f) {
                 c.stroke(Shape.rect(tx, ty, tileW, TILE_H, 8f), 1.25f, Colors.alpha(Theme.accent, 0.85f * sv));
