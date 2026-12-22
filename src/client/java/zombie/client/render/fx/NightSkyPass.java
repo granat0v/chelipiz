@@ -15,7 +15,7 @@ import java.nio.FloatBuffer;
 
 import static org.lwjgl.opengl.GL33C.*;
 
-/** Fullscreen additive pass of {@link NightSky} over the sky pixels, right after the world. */
+/** Fullscreen additive pass of {@link Ambience} over the sky pixels, right after the world. */
 public final class NightSkyPass {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/NightSky");
     private static final GlStateBackup STATE = new GlStateBackup();
