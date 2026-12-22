@@ -31,7 +31,16 @@ jobs:
           gradle-version: '9.8.0'
 
       - name: Build
-        run: gradle build --no-daemon
+        shell: bash
+        run: |
+          set +e -o pipefail
+          gradle build --no-daemon 2>&1 | tee build.log
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "Build failed with exit code $status"
+            tail -c 24000 build.log | tr '\n' '~' | fold -w 3000 | head -8 | awk '{print "::error::" $0}'
+            exit $status
+          fi
 
       - name: Validate GLSL shaders
         run: |
