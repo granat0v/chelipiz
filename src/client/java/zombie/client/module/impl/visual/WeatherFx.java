@@ -157,7 +157,7 @@ public final class WeatherFx implements WorldFx.Source {
                 continue;
             }
             double dist = Math.sqrt(dx * dx + dz * dz + (y[i] - cy) * (y[i] - cy));
-            float fade = (float) Math.max(0.0, Math.min(1.0, (RADIUS - dist) / 4.0)) * (float) Math.min(1.0, dist / 1.2);
+            float fade = (float) Math.max(0.0, Math.min(1.0, (RADIUS - dist) / 4.0)) * (float) Math.min(1.0, dist / 2.2);
             if (fade <= 0.01f) {
                 continue;
             }
@@ -170,29 +170,25 @@ public final class WeatherFx implements WorldFx.Source {
             double tx = x[i] - wx * lean * l;
             double ty = y[i] + l;
             double tz = z[i] - wz * lean * l;
-            int c = ((int) (fade * 0.8f * 255f) << 24) | 0xCFE4F8;
-            // a real 3D teardrop capsule: a tapered body with a bead at the falling end, lit by the sun. Detail by
-            // distance: a drop a few millimetres wide covers a handful of pixels a few blocks away, so far drops
-            // are a lit camera-facing teardrop strip (6 vertices instead of 180) with the same shading in the shader
+            int c = ((int) (fade * 0.52f * 255f) << 24) | 0xBFD8F4;
+            // Slender cinematic rain streaks (delicate near-camera fade so drops never look like thick pipes)
             if (dist < NEAR_DETAIL) {
-                // Sleek cinema teardrop (thin tapered tail, delicate bead)
                 WorldFx.capsule(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i], z[i],
-                        width[i] * 0.24f, width[i] * 0.72f, 6, 2, sun, c);
+                        width[i] * 0.11f, width[i] * 0.34f, 5, 2, sun, c);
             } else if (dist < MID_DETAIL) {
                 WorldFx.capsule(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i], z[i],
-                        width[i] * 0.24f, width[i] * 0.72f, 4, 1, sun, c);
+                        width[i] * 0.11f, width[i] * 0.34f, 4, 1, sun, c);
             } else {
-                // lit from the sun as seen from the camera side; the strip ends below the bead like the capsule
                 double ux = cx - x[i];
                 double uy = cy - y[i];
                 double uz = cz - z[i];
                 double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
                 float lit = ul > 1.0e-6 ? (float) ((ux * sun[0] + uy * sun[1] + uz * sun[2]) / ul) : 0f;
                 float k = 0.55f + 0.45f * Math.max(0f, lit);
-                int shaded = (c & 0xFF000000) | ((int) (0xCF * k) << 16) | ((int) (0xE4 * k) << 8) | (int) (0xF8 * k);
-                double drop = width[i] * 0.72f;
+                int shaded = (c & 0xFF000000) | ((int) (0xBF * k) << 16) | ((int) (0xD8 * k) << 8) | (int) (0xF4 * k);
+                double drop = width[i] * 0.34f;
                 WorldFx.streak(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i] - drop, z[i],
-                        width[i] * 1.15f, shaded, shaded);
+                        width[i] * 0.55f, shaded, shaded);
             }
         }
         WorldFx.refract(false);

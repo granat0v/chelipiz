@@ -251,8 +251,14 @@ public final class SnowSurfacePass {
                         "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/snow_surface.fsh");
                 program.bind();
                 program.setInt("uDepth", 0);
-                uPrintPosLoc = program.uniform("uPrintPos");
-                uPrintMetaLoc = program.uniform("uPrintMeta");
+                uPrintPosLoc = program.uniform("uPrintPos[0]");
+                if (uPrintPosLoc < 0) {
+                    uPrintPosLoc = program.uniform("uPrintPos");
+                }
+                uPrintMetaLoc = program.uniform("uPrintMeta[0]");
+                if (uPrintMetaLoc < 0) {
+                    uPrintMetaLoc = program.uniform("uPrintMeta");
+                }
                 framebuffer = glGenFramebuffers();
                 vertexArray = glGenVertexArrays();
                 nearest = glGenSamplers();
@@ -294,7 +300,7 @@ public final class SnowSurfacePass {
             program.setFloat("uTime", WorldFx.time());
             program.setFloat("uCover", amb.snowCoverStrength());
             program.setFloat("uSparkle", amb.snowSparkle());
-            program.setFloat("uRadius", Optimazer.isLowPower() ? 22f : 38f);
+            program.setFloat("uRadius", Optimazer.isLowPower() ? 48f : 96f);
             program.setFloat("uDepthScale", amb.footprintDepth());
             program.setFloat("uDaylight", amb.daylightFactor(mc.world, WorldProjection.tickDelta()));
             program.setFloat("uFlash", amb.flashStrength());

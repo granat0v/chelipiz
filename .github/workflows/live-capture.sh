@@ -299,27 +299,24 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     capture_ambience "Toxic Haze"       "toxic_haze"
     capture_ambience "Emerald Mist"     "emerald_mist"
     capture_ambience "Winter Frost"     "winter_frost"
-    # Grounded walk across flat open snow, then turn around & look down straight at fresh 3D footprints!
+    # Third-person back (single F5 press) + walk forward across flat snow so our ACTUAL trail of 3D boot footprints runs right behind us!
     printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 0.9
     for _ in 1 2 3; do
-        xdotool mousemove_relative -- 0 38 2>/dev/null || true
-        sleep 0.20
+        xdotool mousemove_relative -- 0 58 2>/dev/null || true
+        sleep 0.22
     done
     xdotool keydown w 2>/dev/null || true
-    sleep 4.5
+    sleep 6.0
     xdotool keyup w 2>/dev/null || true
-    sleep 1.2
-    # Turn 180° around and tilt down onto our trail of 3D boot footprints
-    for _ in 1 2 3 4; do
-        xdotool mousemove_relative -- 155 0 2>/dev/null || true
-        sleep 0.22
-    done
-    for _ in 1 2 3; do
-        xdotool mousemove_relative -- 0 55 2>/dev/null || true
-        sleep 0.22
-    done
-    sleep 2.2
+    sleep 1.4
     fast_shot "ambience_snow_footprints"
+    # Return cleanly to first-person before opening ClickGUI
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 0.4
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 0.4
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     # Open ClickGUI -> Ambience dock tab (672, 596) -> Пресеты gallery + Сезоны settings card
     xdotool key --clearmodifiers F1 2>/dev/null || true

@@ -673,93 +673,84 @@ vec3 renderSupernova(vec3 dir) {
 // ------------------------------------------------------------------ 11: Thunderstorm
 vec3 renderThunderstorm(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    // Deep dramatic storm slate with a subtle silver-blue horizon break beneath heavy cloud decks
-    vec3 horizonBreak = vec3(0.18, 0.24, 0.34);
-    vec3 midStorm = vec3(0.055, 0.072, 0.118);
-    vec3 zenithCol = vec3(0.016, 0.022, 0.044);
-    vec3 col = mix(horizonBreak, midStorm, smoothstep(0.0, 0.18, up));
-    col = mix(col, zenithCol, smoothstep(0.14, 0.72, up));
+    // Deep dramatic storm slate with subtle silver-cyan breaks beneath towering rain decks
+    vec3 horizonBreak = vec3(0.14, 0.19, 0.28);
+    vec3 midStorm = vec3(0.048, 0.064, 0.105);
+    vec3 zenithCol = vec3(0.015, 0.022, 0.042);
+    vec3 col = mix(horizonBreak, midStorm, smoothstep(0.0, 0.20, up));
+    col = mix(col, zenithCol, smoothstep(0.16, 0.72, up));
 
-    if (dir.y > -0.05) {
-        vec2 uv = dir.xz / (max(0.06, dir.y) + 0.13);
-        // Primary towering cumulonimbus shelves & ridged convective edges
-        float d1 = fbm2(uv * 0.92 + vec2(uTime * 0.045, -uTime * 0.022));
-        float d2 = fbm2(uv * 2.15 + vec2(uTime * 0.085, uTime * 0.032) + d1 * 0.55);
-        float ridge = ridged2(uv * 1.65 - vec2(uTime * 0.04, 0.0));
-        float anvil = smoothstep(0.24, 0.78, d1 * 0.62 + d2 * 0.38);
+    if (dir.y > -0.06) {
+        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.14);
+        float d1 = fbm2(uv * 0.85 + vec2(uTime * 0.042, -uTime * 0.020));
+        float d2 = fbm2(uv * 2.05 + vec2(uTime * 0.078, uTime * 0.030) + d1 * 0.65);
+        float anvil = smoothstep(0.20, 0.76, d1 * 0.60 + d2 * 0.40);
 
-        // Dark heavy rain belly vs brighter blue-silver upper edges
-        vec3 cloudBelly = vec3(0.022, 0.028, 0.048);
-        vec3 cloudMid = vec3(0.085, 0.105, 0.160);
-        vec3 cloudSilver = vec3(0.24, 0.30, 0.42);
-        vec3 cCol = mix(cloudBelly, cloudMid, smoothstep(0.25, 0.75, ridge));
-        float horizonUnder = exp(-max(0.0, dir.y) * 6.0) * (1.0 - d2 * 0.55);
-        cCol += cloudSilver * horizonUnder * 0.42;
+        vec3 cloudBelly = vec3(0.020, 0.026, 0.046);
+        vec3 cloudMid = vec3(0.095, 0.118, 0.175);
+        vec3 cloudEdge = vec3(0.26, 0.33, 0.45);
+        vec3 cCol = mix(cloudBelly, cloudMid, smoothstep(0.22, 0.76, d1 * 0.5 + d2 * 0.5));
+        float rimBreak = smoothstep(0.42, 0.18, d2) * smoothstep(0.0, 0.35, up);
+        cCol += cloudEdge * (exp(-max(0.0, dir.y) * 5.2) * (1.0 - d2 * 0.5) * 0.48 + rimBreak * 0.28);
 
-        // Subtle ambient rolling sheet-lightning pockets deep inside the storm front
         float pulseCycle = 0.5 + 0.5 * sin(uTime * 1.15 + d1 * 4.5);
-        float sheetGate = smoothstep(0.92, 0.99, pulseCycle) * 0.45 + uFlash * 1.25;
+        float sheetGate = smoothstep(0.92, 0.99, pulseCycle) * 0.45 + uFlash * 1.35;
         float pocket = smoothstep(0.38, 0.84, fbm2(uv * 0.82 + vec2(floor(uTime * 1.6) * 2.3, 1.9)));
         float innerGlow = (1.0 - smoothstep(0.22, 0.72, d2)) * anvil;
-        cCol += vec3(0.56, 0.70, 1.0) * (innerGlow * pocket * 1.65 + 0.18 * anvil) * sheetGate;
+        cCol += vec3(0.58, 0.74, 1.0) * (innerGlow * pocket * 1.85 + 0.22 * anvil) * sheetGate;
 
-        col = mix(col, cCol, anvil * smoothstep(-0.05, 0.12, dir.y) * 0.94);
+        col = mix(col, cCol, anvil * smoothstep(-0.06, 0.12, dir.y) * 0.95);
 
-        // Distant slanting rain shafts descending from cloud base to horizon
-        float shafts = ridged2(vec2(dir.x * 9.5 + dir.z * 4.2 + dir.y * 2.8 + uTime * 0.25, dir.y * 1.6));
+        // Distant slanting rain curtains falling smoothly from cloud base into horizon haze
+        float curtain = fbm2(vec2(dir.x * 7.5 + dir.z * 3.8 + dir.y * 2.2 + uTime * 0.18, dir.y * 1.4));
         float rainBand = smoothstep(0.24, -0.02, dir.y) * smoothstep(-0.08, 0.04, dir.y);
-        col = mix(col, vec3(0.11, 0.14, 0.21), rainBand * (0.35 + 0.50 * shafts) * 0.62);
+        col = mix(col, vec3(0.11, 0.15, 0.22), rainBand * (0.35 + 0.55 * curtain) * 0.65);
     }
 
-    col += vec3(0.38, 0.52, 0.88) * uFlash * 0.26;
-    return aces(col * 1.08);
+    col += vec3(0.38, 0.54, 0.90) * uFlash * 0.28;
+    return aces(col * 1.10);
 }
 
-// ------------------------------------------------------------------ 12: Deep Space (Milky Way & Nebulae)
+// ------------------------------------------------------------------ 12: Deep Space (Photorealistic Milky Way)
 vec3 renderDeepSpace(vec3 dir) {
-    vec3 col = vec3(0.004, 0.006, 0.016);
-    // Dense multi-layer crisp starfield (blue giants, ivory, gold)
-    col += starField(dir, 1.65, 1.35);
+    vec3 col = vec3(0.003, 0.004, 0.012);
+    // Dense multi-layer crisp astronomical starfield (blue giants, ivory, pale gold)
+    col += starField(dir, 1.75, 1.30);
 
-    // Rich inclined Milky Way galactic plane with warm golden core + dark dust rift
-    vec3 mwN = normalize(vec3(0.38, 0.30, 0.87));
+    // Subtle inclined Milky Way galactic plane — ivory-gold core, indigo star clouds & dark dust rift
+    vec3 mwN = normalize(vec3(0.42, 0.34, 0.84));
     float planeDist = dot(dir, mwN);
-    float band = exp(-planeDist * planeDist * 10.5);
-    if (band > 0.003) {
-        vec3 p = dir * 3.4 + vec3(0.0, 0.0, uTime * 0.003);
-        float n1 = fbm3(p);
-        float n2 = fbm3(p * 2.4 + vec3(2.3, -1.7, 4.1));
-        float dustRift = smoothstep(0.46, 0.78, fbm3(dir * 5.2 + vec3(1.1, 3.7, 0.4)))
-                       * exp(-planeDist * planeDist * 38.0);
+    float wideBand = exp(-planeDist * planeDist * 7.5);
+    float tightBand = exp(-planeDist * planeDist * 28.0);
+    if (wideBand > 0.004) {
+        vec3 p = dir * 3.2 + vec3(0.0, 0.0, uTime * 0.002);
+        float c1 = fbm3(p);
+        float c2 = fbm3(p * 2.3 + vec3(2.9, -1.7, 4.1));
+        float c3 = fbm3(p * 4.8 + vec3(-1.3, 3.2, 1.7));
 
-        // Galactic core glow looking toward (-Z)
-        vec3 coreDir = normalize(vec3(-0.22, 0.24, -0.94));
-        float coreGlow = pow(max(0.0, dot(dir, coreDir)), 5.5);
+        vec3 coreDir = normalize(vec3(0.0, 0.26, -0.965));
+        float coreGlow = pow(max(0.0, dot(dir, coreDir)), 6.5);
 
-        vec3 outerBlue = vec3(0.09, 0.20, 0.50);
-        vec3 magentaCloud = vec3(0.46, 0.16, 0.48);
-        vec3 warmCore = vec3(0.95, 0.68, 0.40);
-        vec3 mwCol = mix(outerBlue, magentaCloud, smoothstep(0.32, 0.76, n2));
-        mwCol = mix(mwCol, warmCore, clamp(coreGlow * (0.55 + 0.55 * n1), 0.0, 0.92));
+        vec3 outerIndigo = vec3(0.055, 0.085, 0.190);
+        vec3 silverBlue = vec3(0.18, 0.24, 0.38);
+        vec3 goldCore = vec3(0.86, 0.64, 0.38);
+        vec3 mwCol = mix(outerIndigo, silverBlue, smoothstep(0.30, 0.78, c1 * 0.65 + c2 * 0.35));
+        mwCol = mix(mwCol, goldCore, clamp(coreGlow * (0.45 + 0.55 * c2), 0.0, 0.88));
 
-        col += mwCol * band * (0.28 + 0.78 * n1) * 0.62;
-        col += vec3(0.85, 0.62, 0.38) * coreGlow * band * 0.26;
-        // Dark cosmic dust lane carving real contrast into the Milky Way
-        col *= 1.0 - 0.62 * dustRift;
+        // Very delicate faint rose H-II star-forming knots tucked inside the galactic plane (never loud neon!)
+        float hii = smoothstep(0.66, 0.86, c3) * smoothstep(0.38, 0.75, c1) * tightBand;
+        col += mwCol * wideBand * (0.18 + 0.75 * c1) * 0.44;
+        col += vec3(0.82, 0.66, 0.44) * coreGlow * tightBand * (0.4 + 0.6 * c2) * 0.34;
+        col += vec3(0.46, 0.20, 0.30) * hii * 0.30;
+
+        // Great Rift dark interstellar dust lanes carving authentic photographic depth
+        float dust = smoothstep(0.42, 0.74, fbm3(dir * 5.0 + vec3(1.1, 3.7, 0.4))) * tightBand;
+        col *= 1.0 - 0.72 * dust;
     }
 
-    // Secondary Orion/Carina-style emission nebula off-axis
-    vec3 nebDir = normalize(vec3(0.44, 0.40, -0.80));
-    float nr = max(0.0, dot(dir, nebDir));
-    if (nr > 0.62) {
-        float fil = ridged2(vec2(dir.x * 6.8 + dir.z * 3.1, dir.y * 7.2 - uTime * 0.005));
-        float cloud = fbm3(dir * 6.2 + vec3(1.2, 2.7, uTime * 0.004));
-        float env = smoothstep(0.62, 0.96, nr) * smoothstep(0.24, 0.78, cloud);
-        vec3 eCol = mix(vec3(0.08, 0.70, 0.96), vec3(0.92, 0.24, 0.58), smoothstep(0.28, 0.78, fil));
-        col += eCol * env * (0.45 + 0.65 * fil) * 0.56;
-    }
-
-    return aces(col * 1.12);
+    // Subtle deep-horizon airglow
+    col += vec3(0.014, 0.024, 0.052) * exp(-max(0.0, dir.y) * 9.0) * 0.45;
+    return aces(col * 1.10);
 }
 
 // ------------------------------------------------------------------ 13: Golden Autumn
@@ -901,32 +892,33 @@ vec3 renderSynthwave(vec3 dir) {
     return aces(col * 1.06);
 }
 
-// ------------------------------------------------------------------ 16: Toxic Haze
+// ------------------------------------------------------------------ 16: Toxic Haze (cinematic sulfur smog)
 vec3 renderToxicHaze(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    vec3 horizonCol = vec3(0.24, 0.44, 0.12);
-    vec3 midCol = vec3(0.08, 0.18, 0.07);
-    vec3 zenithCol = vec3(0.018, 0.048, 0.024);
-    vec3 col = mix(horizonCol, midCol, smoothstep(0.0, 0.28, up));
-    col = mix(col, zenithCol, smoothstep(0.24, 0.78, up));
+    // Moody charcoal-olive industrial sky grading into dense ochre-sulfur ground smog
+    vec3 horizonCol = vec3(0.32, 0.34, 0.14);
+    vec3 midCol = vec3(0.11, 0.14, 0.08);
+    vec3 zenithCol = vec3(0.032, 0.044, 0.032);
+    vec3 col = mix(horizonCol, midCol, smoothstep(0.0, 0.30, up));
+    col = mix(col, zenithCol, smoothstep(0.24, 0.80, up));
 
     vec3 sunDir = normalize(vec3(0.06, 0.22, -0.97));
     float sd = max(0.0, dot(dir, sunDir));
-    // Sickly shrouded sulfur sun disc burning through fume layers
-    col += vec3(0.62, 1.0, 0.20) * pow(sd, 6.0) * 0.48;
-    col += vec3(0.88, 1.0, 0.48) * smoothstep(0.992, 0.9985, sd) * 1.5;
+    // Muted amber-sulfur sun obscured behind layered drifting smoke banks
+    col += vec3(0.66, 0.72, 0.24) * pow(sd, 6.5) * 0.42;
+    col += vec3(0.90, 0.92, 0.56) * smoothstep(0.996, 0.9992, sd) * 1.45;
 
-    if (dir.y > -0.04) {
-        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.14);
-        float c1 = fbm2(uv * 1.12 + vec2(uTime * 0.032, -uTime * 0.018));
-        float c2 = ridged2(uv * 2.15 - vec2(uTime * 0.024, uTime * 0.014));
-        float smog = smoothstep(0.24, 0.78, c1 * 0.65 + c2 * 0.35);
-        vec3 darkFume = vec3(0.03, 0.07, 0.03);
-        vec3 acidRim = mix(vec3(0.22, 0.68, 0.18), vec3(0.76, 0.98, 0.20), pow(sd, 2.0) * 0.65 + c2 * 0.35);
-        col = mix(col, mix(darkFume, acidRim, 0.22 + 0.68 * (1.0 - c1 * 0.55) * (0.4 + 0.6 * pow(sd, 1.5))),
-                  smog * smoothstep(-0.04, 0.14, dir.y) * 0.88);
+    if (dir.y > -0.05) {
+        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.16);
+        float w1 = fbm2(uv * 0.78 + vec2(uTime * 0.028, -uTime * 0.015));
+        float w2 = fbm2(uv * 1.75 + vec2(w1 * 0.85, -w1 * 0.55) - vec2(uTime * 0.020, 0.0));
+        float smog = smoothstep(0.22, 0.82, w1 * 0.58 + w2 * 0.42);
+        vec3 heavySmoke = vec3(0.045, 0.058, 0.038);
+        vec3 sulfurGlow = mix(vec3(0.26, 0.36, 0.14), vec3(0.74, 0.76, 0.28), pow(sd, 1.8) * 0.75 + 0.20 * (1.0 - w2));
+        float edge = clamp((1.0 - w2 * 0.6) * (0.35 + 0.65 * pow(sd, 1.4)), 0.0, 1.0);
+        col = mix(col, mix(heavySmoke, sulfurGlow, edge), smog * smoothstep(-0.05, 0.14, dir.y) * 0.88);
     }
-    return aces(col * 1.06);
+    return aces(col * 1.04);
 }
 
 // ------------------------------------------------------------------ 17: Emerald Mist
@@ -995,7 +987,7 @@ void main() {
         col += vec3(0.55, 0.70, 1.0) * uFlash * 0.35;
     }
     // Each sky blends naturally into its OWN horizon atmosphere — NEVER raw mismatched vanilla grey-blue fog!
-    vec3 naturalHor = uMode == 1  ? vec3(0.008, 0.010, 0.018)
+    vec3 naturalHor = uMode == 1  ? vec3(0.004, 0.005, 0.010)
                     : uMode == 2  ? vec3(0.72, 0.40, 0.18)
                     : uMode == 3  ? vec3(0.66, 0.75, 0.86)
                     : uMode == 4  ? vec3(0.86, 0.56, 0.40)
@@ -1006,14 +998,13 @@ void main() {
                     : uMode == 9  ? vec3(0.84, 0.34, 0.14)
                     : uMode == 10 ? vec3(0.018, 0.014, 0.042)
                     : uMode == 11 ? vec3(0.08, 0.11, 0.17)
-                    : uMode == 12 ? vec3(0.010, 0.014, 0.032)
+                    : uMode == 12 ? vec3(0.006, 0.009, 0.022)
                     : uMode == 13 ? vec3(0.84, 0.52, 0.26)
                     : uMode == 14 ? vec3(0.72, 0.84, 0.94)
-                    : uMode == 15 ? vec3(0.28, 0.08, 0.34)
-                    : uMode == 16 ? vec3(0.18, 0.36, 0.10)
+                    : uMode == 15 ? vec3(0.45, 0.14, 0.42)
+                    : uMode == 16 ? vec3(0.24, 0.26, 0.12)
                     :               vec3(0.24, 0.52, 0.48);
 
-    float horizonFade = smoothstep(-0.14, 0.06, rawDir.y);
     if (uMode == 1) {
         // Keep Black Hole deep cosmic sky solid black all the way to the horizon — zero pale vanilla sky bleed!
         col = mix(naturalHor, col, smoothstep(-0.08, 0.05, rawDir.y));
@@ -1024,6 +1015,7 @@ void main() {
     col = mix(naturalHor, col, smoothstep(-0.08, 0.07, rawDir.y));
     col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
 
-    float alpha = clamp(uStrength * (0.86 + 0.14 * horizonFade), 0.0, 1.0);
+    // Solid alpha across sky dome eliminates the pale chunk-edge seam at the flat horizon
+    float alpha = clamp(uStrength, 0.0, 1.0);
     fragColor = vec4(clamp(col, 0.0, 1.0), alpha);
 }

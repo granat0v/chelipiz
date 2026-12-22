@@ -68,8 +68,8 @@ float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
 // Anatomical boot footprint SDF in local shoe space (+Y forward toward toes, X across).
 // Returns negative inside the pressed sole, positive outside.
 float bootSdf(vec2 q, float side) {
-    // Slightly bolder, unmistakable boot silhouette readable from player eye height
-    vec2 p = vec2(q.x * side, q.y) * 0.88;
+    // Bold, unmistakable boot silhouette readable from player eye height and third-person view
+    vec2 p = vec2(q.x * side, q.y) * 0.78;
     float toe = sdCapsule(p, vec2(-0.012, 0.048), vec2(0.008, 0.148), 0.095);
     float ball = length((p - vec2(-0.006, 0.098)) * vec2(1.06, 0.90)) - 0.100;
     float heel = length((p - vec2(0.005, -0.122)) * vec2(1.14, 1.00)) - 0.078;
@@ -178,7 +178,7 @@ void main() {
         if (dy > 0.45) continue;
 
         vec2 delta = worldPos.xz - pPos.xz;
-        if (dot(delta, delta) > 0.34) continue;
+        if (dot(delta, delta) > 0.48) continue;
 
         vec4 meta = uPrintMeta[i];
         float scale = max(0.7, meta.w);
@@ -186,7 +186,7 @@ void main() {
         float s = sin(pPos.w);
         // Rotate world delta into foot-local frame (+Y along facing yaw)
         vec2 local = vec2(delta.x * c + delta.y * s, -delta.x * s + delta.y * c) / scale;
-        if (abs(local.x) > 0.28 || abs(local.y) > 0.40) continue;
+        if (abs(local.x) > 0.34 || abs(local.y) > 0.46) continue;
 
         float cav = 0.0;
         float lugs = 0.0;

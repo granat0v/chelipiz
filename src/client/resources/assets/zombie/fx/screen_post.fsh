@@ -94,15 +94,15 @@ void main() {
         // Film lifted blacks
         graded = graded * (1.0 - uFade) + uFade * (0.85 + uShadowTint * 1.4);
 
-        // Real 3D sun-projected radial glow shafts (0 underground, 0 looking away from sun — zero fake corner stripes!)
+        // Soft organic atmospheric sun bloom & gentle crepuscular veil (stays in the sky — zero spoke stripes over grass!)
         if (uShafts > 0.001 && uSunFacing > 0.005) {
             vec2 toSun = vUv - uSunUv;
             float rSun = length(toSun);
             float ang = atan(toSun.y, toSun.x);
-            float rays = 0.55 + 0.45 * sin(ang * 10.0 + uTime * 0.14)
-                       * (0.65 + 0.35 * cos(ang * 17.0 - uTime * 0.09));
-            float radial = exp(-rSun * 2.4) * (0.35 + 0.65 * smoothstep(0.02, 0.25, rSun));
-            graded += uShaftColor * radial * rays * uShafts * uSunFacing * 0.20;
+            float softRay = 0.72 + 0.28 * sin(ang * 5.0 + uTime * 0.06) * cos(ang * 3.0 - uTime * 0.04);
+            float skyFade = smoothstep(max(0.18, uSunUv.y - 0.18), max(0.32, uSunUv.y + 0.04), vUv.y);
+            float radial = exp(-rSun * 3.2) * (0.55 + 0.45 * smoothstep(0.02, 0.22, rSun));
+            graded += uShaftColor * radial * softRay * skyFade * uShafts * uSunFacing * 0.11;
         }
 
         c = mix(c, clamp(graded, 0.0, 1.0), min(1.0, uAmbStrength));

@@ -164,7 +164,7 @@ final class AmbiencePage extends Page {
         float rh = resetHover.update(dt, rHot ? 1f : 0f);
         c.rect(resetX, resetY, resetW, resetH, 6f, Colors.lerp(Theme.SURFACE, Theme.SURFACE_HOVER, rh));
         c.textCentered(Fonts.TEXT_BOLD, "Сброс", resetX + resetW * 0.5f, resetY + 14f, 8.2f,
-                Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, rh));
+                Colors.lerp(Colors.alpha(Theme.TEXT, 0.78f), Theme.TEXT, rh));
     }
 
     // ------------------------------------------------------------------ Left rail (matches HudPage)
@@ -284,11 +284,12 @@ final class AmbiencePage extends Page {
 
         switch (id) {
             case "Auto" -> {
-                c.gradientH(clip, 0xFF1D4ED8, 0xFF0F172A);
-                c.circle(x + w * 0.28f, y + h * 0.42f, 6.5f, 0xFFFDE68A);
-                c.circle(x + w * 0.72f, y + h * 0.34f, 4.5f, 0xFFE2E8F0);
-                drawStars(c, x + w * 0.5f, y, w * 0.5f, h * 0.7f, 6);
-                c.rect(x, y + h * 0.78f, w, h * 0.22f, 0f, 0xFF14532D);
+                c.gradientV(clip, 0xFF1E3A5F, 0xFFD97757);
+                c.circle(x + w * 0.28f, y + h * 0.48f, 6.2f, 0x55FDE68A);
+                c.circle(x + w * 0.28f, y + h * 0.48f, 3.6f, 0xFFFEF3C7);
+                c.circle(x + w * 0.72f, y + h * 0.30f, 3.8f, 0xFFE2E8F0);
+                drawStars(c, x + w * 0.48f, y, w * 0.5f, h * 0.58f, 6);
+                drawSilhouette(c, x, y, w, h, 0xFF1B3A2D);
             }
             case "Black Hole" -> {
                 c.gradientV(clip, 0xFF02030A, 0xFF09070F);
@@ -305,10 +306,11 @@ final class AmbiencePage extends Page {
                 c.gradientV(clip, 0xFF080D1B, 0xFF28354C);
                 c.circle(x + w * 0.30f, y + h * 0.26f, 16f, 0x990D1526);
                 c.circle(x + w * 0.65f, y + h * 0.22f, 18f, 0xAA0B1120);
-                // Branching bolt
-                c.line(cx + 2f, y + 8f, cx - 4f, y + 23f, 1.5f, 0xFFF8FAFC);
-                c.line(cx - 4f, y + 23f, cx + 3f, y + 36f, 1.2f, 0xFFBFDBFE);
-                c.line(cx - 3f, y + 21f, cx - 12f, y + 30f, 0.9f, 0xFF93C5FD);
+                // Crisp zigzag lightning bolt
+                c.line(cx + 3f, y + 7f, cx - 3f, y + 18f, 1.6f, 0xFF93C5FD);
+                c.line(cx - 3f, y + 18f, cx + 2f, y + 20f, 1.6f, 0xFFF8FAFC);
+                c.line(cx + 2f, y + 20f, cx - 4f, y + 36f, 1.3f, 0xFFFFFFFF);
+                c.line(cx + 1f, y + 23f, cx + 9f, y + 31f, 0.8f, 0xFFBFDBFE);
                 for (int i = 0; i < 6; i++) {
                     float rx = x + 12f + i * (w - 20f) / 6f;
                     c.line(rx, y + 14f + (i % 2) * 9f, rx - 3f, y + 29f + (i % 2) * 9f, 0.7f, 0x66CBD5E1);
@@ -357,12 +359,13 @@ final class AmbiencePage extends Page {
                 drawSilhouette(c, x, y, w, h, 0xFF3E2942);
             }
             case "Tokyo Rain" -> {
-                c.gradientV(clip, 0xFF080A26, 0xFF2E1454);
-                c.circle(x + w * 0.22f, y + h * 0.72f, 18f, 0x5506B6D4);
-                c.circle(x + w * 0.78f, y + h * 0.72f, 18f, 0x55EC4899);
-                for (int i = 0; i < 7; i++) {
-                    float rx = x + 9f + i * (w - 14f) / 7f;
-                    c.line(rx, y + 8f + (i % 3) * 6f, rx - 2.5f, y + 22f + (i % 3) * 6f, 0.7f, 0x777DD3FC);
+                c.gradientV(clip, 0xFF07091F, 0xFF28124B);
+                c.gradientH(Shape.rect(x, y + h * 0.45f, w, h * 0.35f, 0f), 0x4406B6D4, 0x44EC4899);
+                c.line(x, y + h * 0.76f, x + w * 0.55f, y + h * 0.76f, 2.0f, 0xAA22D3EE);
+                c.line(x + w * 0.45f, y + h * 0.76f, x + w, y + h * 0.76f, 2.0f, 0xAAEC4899);
+                for (int i = 0; i < 8; i++) {
+                    float rx = x + 7f + i * (w - 12f) / 8f;
+                    c.line(rx, y + 7f + (i % 3) * 6f, rx - 2.5f, y + 21f + (i % 3) * 6f, 0.7f, 0x777DD3FC);
                 }
                 drawSilhouette(c, x, y, w, h, 0xFF090B1C);
             }
