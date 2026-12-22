@@ -52,10 +52,10 @@ public final class AutoArmor extends Module {
         for (int body = 0; body < 4; body++) {
             int armorSlot = 5 + body; // 5 helmet, 6 chest, 7 legs, 8 boots
             int bestSlot = -1;
-            int bestTier = tierOf(player.playerScreenHandler.getStack(armorSlot));
+            int bestTier = tierOf(player.playerScreenHandler.slots.get(armorSlot).getStack());
             // Scan main inventory: screen slots 9..44.
             for (int slot = 9; slot < player.playerScreenHandler.slots.size(); slot++) {
-                var stack = player.playerScreenHandler.getStack(slot);
+                var stack = player.playerScreenHandler.slots.get(slot).getStack();
                 if (bodySlotOf(stack) != body) {
                     continue;
                 }

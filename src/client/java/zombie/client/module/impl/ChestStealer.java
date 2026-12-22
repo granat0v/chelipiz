@@ -39,7 +39,7 @@ public final class ChestStealer extends Module {
         var handler = screen.getScreenHandler();
         boolean anythingLeft = false;
         for (int slot = 0; slot < handler.slots.size(); slot++) {
-            if (handler.getStack(slot).isEmpty()) {
+            if (handler.slots.get(slot).getStack().isEmpty()) {
                 continue;
             }
             anythingLeft = true;

@@ -63,9 +63,11 @@ public final class AutoCrystal extends Module {
                     continue;
                 }
                 double toTarget = DamageMath.explosion(
-                        crystal.getPos().distanceTo(target.getBoundingBox().getCenter()), 6.0f, 1.0f);
+                        new Vec3d(crystal.getX(), crystal.getY(), crystal.getZ())
+                                .distanceTo(target.getBoundingBox().getCenter()), 6.0f, 1.0f);
                 double self = DamageMath.explosion(
-                        crystal.getPos().distanceTo(player.getEyePos()), 6.0f, 1.0f);
+                        new Vec3d(crystal.getX(), crystal.getY(), crystal.getZ())
+                                .distanceTo(player.getEyePos()), 6.0f, 1.0f);
                 if (toTarget >= bestDamage && self <= maxSelf.get()) {
                     bestDamage = toTarget;
                     best = crystal;

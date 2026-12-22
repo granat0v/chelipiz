@@ -80,7 +80,7 @@ public final class Rotations {
         float yawStep = clampAbs(MathHelper.wrapDegrees(goalYaw - sentYaw), step);
         float pitchStep = clampAbs(goalPitch - sentPitch, step);
         if (ServerProfile.gcdRotations()) {
-            float gcd = mouseGcd();
+            float gcd = (float) mouseGcd();
             yawStep = quantize(yawStep, gcd);
             pitchStep = quantize(pitchStep, gcd);
         }
