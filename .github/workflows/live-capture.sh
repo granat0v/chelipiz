@@ -279,7 +279,12 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         local preset_name="$1"
         local file_slug="$2"
         printf '%s|cam\n' "$preset_name" > "$RUN/config/zombie/ambience_shot.txt"
-        sleep 8.5
+        // Note: wait 11s for the first shot so particle pool warms up cleanly; 6s after
+        if [ "$file_slug" = "sandstorm" ] || [ "$file_slug" = "blizzard" ]; then
+            sleep 9.0
+        else
+            sleep 6.5
+        fi
         fast_shot "ambience_${file_slug}"
     }
     capture_ambience "Black Hole"      "black_hole"

@@ -183,15 +183,15 @@ vec3 renderBlackHole(vec3 dir) {
         float archAngle = atan(p.y, p.x);
         float archStreak = ridged2(vec2(r * 26.0 - uTime * 0.18, archAngle * 5.0 + uTime * 0.22));
         float archRings = 0.55 + 0.45 * sin(r * 135.0 + archStreak * 4.5 - uTime * 0.9);
-        float topArch = exp(-pow((r - rs * 1.15) / (0.022 + 0.018 * abs(p.y / max(0.01, r))), 2.0))
-                      * smoothstep(-0.01, 0.09, p.y);
-        float botArch = exp(-pow((r - rs * 1.12) / (0.016 + 0.013 * abs(p.y / max(0.01, r))), 2.0))
-                      * smoothstep(0.01, -0.09, p.y) * 0.72;
+        float topArch = exp(-pow((r - rs * 1.15) / (0.028 + 0.020 * abs(p.y / max(0.01, r))), 2.0))
+                      * smoothstep(-0.01, 0.08, p.y);
+        float botArch = exp(-pow((r - rs * 1.12) / (0.020 + 0.015 * abs(p.y / max(0.01, r))), 2.0))
+                      * smoothstep(0.01, -0.08, p.y) * 0.78;
         float dopplerArch = clamp(0.62 - p.x * 2.1, 0.22, 1.35);
         vec3 archCol = mix(vec3(0.75, 0.24, 0.05), vec3(1.0, 0.88, 0.62), smoothstep(0.25, 1.15, dopplerArch));
         // Clean shadow occlusion inside the event horizon
         float shadow = smoothstep(rs * 0.955, rs * 1.008, r);
-        col = col * shadow + archCol * (topArch + botArch) * (0.45 + 0.85 * archStreak) * archRings * dopplerArch * 1.08 * shadow;
+        col = col * shadow + archCol * (topArch + botArch) * (0.48 + 0.85 * archStreak) * archRings * dopplerArch * 1.30 * shadow;
 
         // --- Wide dramatic horizontal accretion disk cutting across the front ---
         vec2 dp = vec2(p.x, p.y * 6.8);
@@ -335,33 +335,33 @@ vec3 renderAurora(vec3 dir) {
 
     if (dir.y > 0.02) {
         vec3 aur = vec3(0.0);
-        // Three crisp sinuous vertical aurora ribbons (classic emerald bottom -> teal -> faint violet tips)
+        // Three crisp sinuous vertical aurora ribbons framed straight ahead across the sky
         for (int i = 0; i < 3; i++) {
             float fi = float(i);
-            vec2 p = dir.xz / (dir.y + 0.22);
-            float xOff = sin(p.x * (1.0 + fi * 0.25) + uTime * (0.14 + fi * 0.04) + fi * 2.1) * 0.55
-                       + cos(p.x * 2.1 - uTime * 0.10 + fi) * 0.22;
-            float baseY = 0.12 + fi * 0.065 + 0.045 * sin(dir.x * 2.8 + fi * 1.9 + uTime * 0.12);
-            float arcDist = abs((p.y + 1.45 - fi * 0.42) - xOff);
-            float ribbonMask = exp(-arcDist * (4.2 + fi * 0.6));
+            vec2 p = dir.xz / (dir.y + 0.24);
+            float wave = sin(p.x * (0.95 + fi * 0.22) + uTime * (0.14 + fi * 0.04) + fi * 2.1) * 0.58
+                       + cos(p.x * 1.9 - uTime * 0.10 + fi) * 0.26;
+            // Center the ribbons along the forward view (-Z) at ~14..32 degrees elevation
+            float arcDist = abs((p.y + 2.05 - fi * 0.45) - wave);
+            float ribbonMask = exp(-arcDist * (1.85 + fi * 0.35));
 
             // Sharp vertical magnetic-field ray striations
-            float rayCoord = p.x * 16.0 + xOff * 4.5 + fi * 7.3;
-            float rays = 0.30 + 0.70 * pow(max(0.0, vnoise2(vec2(rayCoord, uTime * 0.14 + fi))), 1.4);
-            float fineRays = 0.5 + 0.5 * vnoise2(vec2(rayCoord * 2.7 + uTime * 0.22, dir.y * 1.5));
+            float rayCoord = p.x * 14.0 + wave * 3.8 + fi * 7.3;
+            float rays = 0.28 + 0.72 * pow(max(0.0, vnoise2(vec2(rayCoord, uTime * 0.14 + fi))), 1.3);
+            float fineRays = 0.45 + 0.55 * vnoise2(vec2(rayCoord * 2.8 + uTime * 0.22, dir.y * 1.4));
 
-            // Sharp glowing lower edge fading softly upward into violet wisps
-            float alt = (dir.y - baseY) / (0.28 + fi * 0.05);
-            float vertEnv = smoothstep(-0.04, 0.08, alt) * exp(-max(0.0, alt) * 2.15);
-            vec3 cBase = vec3(0.10, 1.0, 0.48);    // electric emerald bottom edge
-            vec3 cMid  = vec3(0.06, 0.80, 0.72);   // crisp arctic cyan
-            vec3 cTip  = vec3(0.55, 0.14, 0.72);   // delicate upper nitrogen violet
-            vec3 tint = mix(cBase, mix(cMid, cTip, smoothstep(0.45, 1.15, alt)), smoothstep(0.08, 0.58, alt));
+            float baseY = 0.11 + fi * 0.055 + 0.045 * sin(dir.x * 2.8 + fi * 1.9 + uTime * 0.12);
+            float alt = (dir.y - baseY) / (0.30 + fi * 0.05);
+            float vertEnv = smoothstep(-0.04, 0.07, alt) * exp(-max(0.0, alt) * 1.85);
+            vec3 cBase = vec3(0.10, 1.0, 0.50);    // electric emerald lower edge
+            vec3 cMid  = vec3(0.06, 0.84, 0.76);   // crisp arctic cyan
+            vec3 cTip  = vec3(0.58, 0.16, 0.78);   // delicate upper nitrogen violet
+            vec3 tint = mix(cBase, mix(cMid, cTip, smoothstep(0.45, 1.15, alt)), smoothstep(0.08, 0.56, alt));
 
-            aur += tint * ribbonMask * vertEnv * rays * fineRays * (1.25 - fi * 0.22);
+            aur += tint * ribbonMask * vertEnv * rays * fineRays * (1.35 - fi * 0.20);
         }
-        col += aur * smoothstep(0.02, 0.14, dir.y) * 1.15;
-        col += vec3(0.02, 0.16, 0.12) * exp(-max(0.0, dir.y) * 7.5) * 0.45;
+        col += aur * smoothstep(0.02, 0.13, dir.y) * 1.25;
+        col += vec3(0.03, 0.22, 0.16) * exp(-max(0.0, dir.y) * 7.0) * 0.52;
     }
 
     return aces(col * 1.08);

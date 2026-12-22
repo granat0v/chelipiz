@@ -848,7 +848,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                                 px[i] - mvx / l * len, py[i] - mvy / l * len, pz[i] - mvz / l * len,
                                 px[i], py[i], pz[i], sz * 0.72f, alpha(col, a * 0.88f), alpha(col, 0.06f));
                     } else {
-                        WorldFx.billboard(false, WorldFx.ORB, px[i], py[i], pz[i], sz * 1.15f, 0f, alpha(col, a * 0.76f));
+                        WorldFx.billboard(false, WorldFx.ORB, px[i], py[i], pz[i], sz * 0.42f, 0f, alpha(col, a * 0.48f));
                     }
                 }
                 case MODE_BLIZZARD -> {
