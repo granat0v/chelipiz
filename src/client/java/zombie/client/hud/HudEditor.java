@@ -188,6 +188,10 @@ public final class HudEditor {
         }
 
         Object open = panel.key();
+        panel.setChatMode(chat);
+        if (open instanceof HudElement oe && oe.placed) {
+            panel.anchor(ex(oe), ey(oe), ew(oe), eh(oe));
+        }
         for (HudElement e : HudManager.elements()) {
             boolean active = e == hovered || e == open;
             float hv = e.hover.update(dt, active ? 1f : 0f);
@@ -219,7 +223,9 @@ public final class HudEditor {
                 boolean overH = overHandle(e, mx, my) || e == resizing;
                 c.triangle(hx, hy, hs, hs, 2f,
                         overH ? Theme.accent : Colors.alpha(Theme.DARK ? 0xFFFFFFFF : Theme.TEXT_DIM, 0.55f));
-                drawLabel(c, e, hv);
+                if (e != open) {
+                    drawLabel(c, e, hv);
+                }
                 c.popAlpha();
             }
         }
@@ -268,7 +274,6 @@ public final class HudEditor {
             panel.hide();
             return;
         }
-        boolean right = ex(e) + ew(e) * 0.5f < screenW * 0.5f;
         List<SettingsPanel.Section> sections = new ArrayList<>();
         List<Setting<?>> own = new ArrayList<>(e.settings());
         sections.add(new SettingsPanel.Section("Настройки", own));
@@ -280,15 +285,14 @@ public final class HudEditor {
             sections.add(new SettingsPanel.Section(HudManager.NOTIFICATIONS.title(), HudManager.NOTIFICATIONS.islandSettings()));
         }
         sections.add(new SettingsPanel.Section("Блок", List.of(e.shownSetting())));
-        List<SettingsPanel.Action> actions = List.of(
-                new SettingsPanel.Action("Сбросить настройки блока", () -> {
-                    e.resetSettings();
-                    HudManager.save();
-                }));
-        panel.show(e, e.title(), e.icon(), sections, actions, right);
+        SettingsPanel.Action reset = new SettingsPanel.Action("Сбросить настройки", () -> {
+            e.resetSettings();
+            HudManager.save();
+        });
+        panel.show(e, e.title(), e.icon(), sections, reset, null, ex(e), ey(e), ew(e), eh(e), false);
     }
 
-    private void openGeneral() {
+    private void openGeneral(float mx, float my) {
         if (panel.isOpen() && panel.key() == this) {
             panel.hide();
             return;
@@ -299,13 +303,12 @@ public final class HudEditor {
         }
         List<SettingsPanel.Section> sections = List.of(
                 new SettingsPanel.Section("Блоки", blocks),
-                new SettingsPanel.Section("Поведение", ModuleManager.get(HudModule.class).settings()));
-        List<SettingsPanel.Action> actions = List.of(
-                new SettingsPanel.Action("Вернуть расположение", () -> {
-                    HudManager.resetLayout();
-                    HudManager.save();
-                }));
-        panel.show(this, "HUD", Icons.LAYOUT, sections, actions, true);
+                new SettingsPanel.Section("Оформление", ModuleManager.get(HudModule.class).settings()));
+        SettingsPanel.Action resetLayout = new SettingsPanel.Action("Вернуть расположение", () -> {
+            HudManager.resetLayout();
+            HudManager.save();
+        });
+        panel.show(this, "HUD", Icons.LAYOUT, sections, null, resetLayout, mx, my, 0f, 0f, true);
     }
 
     public boolean panelOpen() {
@@ -337,7 +340,7 @@ public final class HudEditor {
             }
             // right click on empty space: the HUD-wide settings (block list, behaviour)
             if (button == 1 || !chat && button == 0) {
-                openGeneral();
+                openGeneral(mx, my);
                 return true;
             }
             return false;

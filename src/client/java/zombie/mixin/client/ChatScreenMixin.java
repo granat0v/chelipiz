@@ -9,6 +9,7 @@ import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.cursor.StandardCursors;
 import net.minecraft.client.gui.screen.ChatScreen;
+import net.minecraft.client.input.KeyInput;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -47,6 +48,13 @@ public abstract class ChatScreenMixin {
         }
         if (HudEditor.CHAT.cursor() != StandardCursors.ARROW) {
             context.setCursor(HudEditor.CHAT.cursor());
+        }
+    }
+
+    @Inject(method = "keyPressed(Lnet/minecraft/client/input/KeyInput;)Z", at = @At("HEAD"), cancellable = true)
+    private void zombie$hudKey(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
+        if (HudEditor.CHAT.panelOpen() && HudEditor.CHAT.keyPressed(input.key())) {
+            cir.setReturnValue(true);
         }
     }
 

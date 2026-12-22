@@ -297,6 +297,35 @@ focus_window
 xdotool key --clearmodifiers t 2>/dev/null || true
 sleep 4
 shot hud_editor
+
+# Capture the anchored compact HUD settings popover on left-edge, top-center, right-edge, and empty space
+right_click_shot() {
+    local rx="$1" ry="$2" name="$3"
+    focus_window
+    xdotool mousemove --sync "$rx" "$ry" 2>/dev/null || true
+    sleep 0.5
+    xdotool click 3 2>/dev/null || true
+    sleep 2.2
+    fast_shot "$name"
+}
+# Island (top center) -> popover appears neatly below it
+right_click_shot 640 18 hud_panel_island
+# Inventory (bottom left) -> popover appears neatly to its right, above the chat input
+right_click_shot 120 490 hud_panel_inventory
+# Scoreboard (right edge) -> popover flips neatly to its left, staying inside the screen
+right_click_shot 1180 390 hud_panel_right
+# Right-click empty area -> first click closes current popover, second click opens HUD-wide popover near cursor
+xdotool mousemove --sync 640 320 2>/dev/null || true
+sleep 0.4
+xdotool click 3 2>/dev/null || true
+sleep 0.8
+xdotool click 3 2>/dev/null || true
+sleep 2.2
+fast_shot hud_panel_general
+
+# Pressing Escape closes the popover cleanly before leaving chat
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 1.0
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
