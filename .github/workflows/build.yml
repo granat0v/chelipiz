@@ -20,13 +20,13 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.2.1'
+          gradle-version: '9.8.0'
 
       - name: Build
         shell: bash
         run: |
           set +e -o pipefail
-          gradle build --stacktrace 2>&1 | tee build.log
+          gradle build 2>&1 | tee build.log
           status=$?
           if [ $status -ne 0 ]; then
             echo "Build failed with exit code $status"
