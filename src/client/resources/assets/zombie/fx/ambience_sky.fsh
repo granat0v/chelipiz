@@ -162,8 +162,8 @@ vec3 renderBlackHole(vec3 dir) {
     vec3 ry = -right * st + up * ct;
 
     // Camera distance in units of Schwarzschild radius rs (horizon = 1.0, photon sphere = 1.5)
-    float camDist = 19.5;
-    float incl = 0.140; // ~8.0 deg above equatorial disk — balanced, cinematic double-arch Gargantua
+    float camDist = 20.5;
+    float incl = 0.135; // ~7.7 deg above equatorial disk — iconic Interstellar double-arch Gargantua
     float ci = cos(incl), si = sin(incl);
 
     // Orthonormal disk-frame basis: disk lies in XZ, disk normal is +Y.
@@ -189,9 +189,9 @@ vec3 renderBlackHole(vec3 dir) {
         vec3 L = cross(pos, vel);
         float h2 = dot(L, L);
         float rIn = 2.60;
-        float rOut = 9.4;
+        float rOut = 10.2;
 
-        for (int i = 0; i < 64; i++) {
+        for (int i = 0; i < 72; i++) {
             float r2 = dot(pos, pos);
             float r = sqrt(r2);
             minR = min(minR, r);
@@ -199,13 +199,15 @@ vec3 renderBlackHole(vec3 dir) {
                 captured = true;
                 break;
             }
-            if (r > 26.0 && i > 6) {
+            if (r > 27.0 && i > 4) {
                 break;
             }
 
-            // Adaptive step: ultra-smooth around the photon sphere so upper/lower arches curve seamlessly
-            float diskGap = abs(pos.y);
-            float dt = clamp(min(r * 0.078, 0.11 + diskGap * 0.44), 0.032, 0.72);
+            // Adaptive step: brisk in outer space so every ray fully converges (zero stalled rays!), fine inside disk
+            float dt = clamp(max(r * 0.14, (r - 6.0) * 0.25), 0.08, 1.90);
+            if (r < 11.2) {
+                dt = min(dt, max(0.08, 0.18 + abs(pos.y) * 0.35));
+            }
 
             float invR5 = 1.0 / (r2 * r2 * r);
             vec3 acc = (-1.5 * h2 * invR5) * pos;
@@ -213,7 +215,7 @@ vec3 renderBlackHole(vec3 dir) {
             vel = normalize(vel + acc * dt);
             pos = prevPos + vel * dt;
 
-            // Exact equatorial plane crossing (primary front disk + lensed upper/lower back arches)
+            // Exact equatorial plane crossing (renders primary front disk + full lensed upper/lower arches!)
             if (prevPos.y * pos.y <= 0.0) {
                 float tHit = abs(prevPos.y) / max(1e-5, abs(prevPos.y - pos.y));
                 vec3 hit = mix(prevPos, pos, tHit);
@@ -230,10 +232,10 @@ vec3 renderBlackHole(vec3 dir) {
                     float f2 = fbm2(vec2(uLog * 11.5 - uTime * 0.04, spinPhi * 3.1 + f1 * 2.1));
                     float f3 = ridged2(vec2(uLog * 7.8, spinPhi * 2.3 + 2.7));
                     float gaps = smoothstep(0.16, 0.90, f1 * 0.50 + f2 * 0.30 + f3 * 0.25);
-                    float density = smoothstep(rIn, rIn + 0.85, hr)
-                                  * smoothstep(rOut, rOut - 3.3, hr)
-                                  * (0.12 + 0.98 * gaps)
-                                  * exp(-(hr - rIn) * 0.26);
+                    float density = smoothstep(rIn, rIn + 0.78, hr)
+                                  * smoothstep(rOut, rOut - 3.6, hr)
+                                  * (0.14 + 0.96 * gaps)
+                                  * exp(-(hr - rIn) * 0.25);
 
                     // Relativistic Doppler beaming + gravitational redshift (left wing approaches -> brighter & whiter)
                     vec3 tangent = normalize(vec3(hit.z, 0.0, -hit.x));
@@ -244,16 +246,16 @@ vec3 renderBlackHole(vec3 dir) {
                     float g = clamp(doppler * gravShift, 0.30, 1.56);
 
                     // Physical blackbody ramp: deep smoked crimson outer haze -> warm amber -> glowing ivory ISCO
-                    float tempT = clamp(exp(-(hr - rIn) * 0.36) * (0.58 + 0.54 * f1) * g, 0.0, 1.32);
-                    vec3 outerRed = vec3(0.28, 0.050, 0.015);
-                    vec3 midAmber = vec3(0.95, 0.40, 0.10);
-                    vec3 hotCore  = vec3(1.00, 0.89, 0.70);
-                    vec3 bCol = mix(outerRed, mix(midAmber, hotCore, smoothstep(0.58, 1.24, tempT)),
+                    float tempT = clamp(exp(-(hr - rIn) * 0.34) * (0.58 + 0.56 * f1) * g, 0.0, 1.32);
+                    vec3 outerRed = vec3(0.28, 0.052, 0.016);
+                    vec3 midAmber = vec3(0.95, 0.41, 0.10);
+                    vec3 hotCore  = vec3(1.00, 0.90, 0.72);
+                    vec3 bCol = mix(outerRed, mix(midAmber, hotCore, smoothstep(0.58, 1.22, tempT)),
                                     smoothstep(0.06, 0.62, tempT));
 
                     float alphaD = clamp(density * 0.86, 0.0, 0.95);
-                    float beamBoost = pow(g, 1.50);
-                    accCol += transmittance * bCol * alphaD * beamBoost * 1.02;
+                    float beamBoost = pow(g, 1.52);
+                    accCol += transmittance * bCol * alphaD * beamBoost * 1.08;
                     transmittance *= (1.0 - alphaD * 0.84);
                 }
             }
@@ -264,13 +266,13 @@ vec3 renderBlackHole(vec3 dir) {
                 float hScale = 0.08 + 0.065 * (nr - rIn);
                 float vFade = exp(-pos.y * pos.y / (hScale * hScale));
                 if (vFade > 0.01) {
-                    float radEnv = smoothstep(rIn * 0.92, rIn + 0.85, nr) * smoothstep(rOut * 0.96, rOut - 3.0, nr);
+                    float radEnv = smoothstep(rIn * 0.92, rIn + 0.85, nr) * smoothstep(rOut * 0.96, rOut - 3.2, nr);
                     float phiV = atan(pos.z, pos.x);
                     float puff = fbm2(vec2(log(nr) * 4.0, phiV * 1.6 + uTime * 0.08 - log(nr) * 4.6));
                     vec3 tV = normalize(vec3(pos.z, 0.0, -pos.x));
                     float gV = clamp(1.0 + 0.34 * dot(tV, -vel), 0.56, 1.36);
                     vec3 hCol = mix(vec3(0.62, 0.17, 0.04), vec3(1.0, 0.72, 0.38), exp(-(nr - rIn) * 0.44) * gV);
-                    float w = vFade * radEnv * (0.28 + 0.72 * puff) * dt * 0.46;
+                    float w = vFade * radEnv * (0.28 + 0.72 * puff) * dt * 0.38;
                     accCol += transmittance * hCol * w * gV;
                 }
             }
@@ -294,10 +296,10 @@ vec3 renderBlackHole(vec3 dir) {
         exitDir = normalize(dir + toBh * bend * smoothstep(-0.32, 0.32, fwd));
     }
 
-    // Razor-thin golden photon ring grazing the event-horizon silhouette (critical curve at ~1.5 rs)
-    if (!captured && minR < 2.10) {
-        float ring = exp(-pow((minR - 1.50) / 0.055, 2.0));
-        accCol += transmittance * vec3(1.0, 0.84, 0.60) * ring * 0.48;
+    // Razor-thin golden photon ring grazing the event-horizon silhouette (only on truly escaped rays!)
+    if (!captured && minR < 2.25) {
+        float ring = exp(-pow((minR - 1.50) / 0.060, 2.0));
+        accCol += transmittance * vec3(1.0, 0.84, 0.60) * ring * 0.62;
     }
 
     // Ultra-sparse, crisp starfield warped into smooth Einstein arcs around the black hole
@@ -696,6 +698,13 @@ void main() {
         col = uFogColor;
     }
     float horizonFade = smoothstep(-0.14, 0.06, rawDir.y);
+    if (uMode == 1) {
+        // Keep Black Hole deep cosmic sky solid black all the way to the horizon — zero pale vanilla sky bleed!
+        col = mix(vec3(0.010, 0.011, 0.020), col, smoothstep(-0.08, 0.05, rawDir.y));
+        col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
+        fragColor = vec4(clamp(col, 0.0, 1.0), clamp(uStrength, 0.0, 1.0));
+        return;
+    }
     col = mix(uFogColor, col, smoothstep(-0.08, 0.08, rawDir.y));
     col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
 
