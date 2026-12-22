@@ -695,8 +695,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
         String choice = shotOverride != null ? shotOverride : preset.get();
         Mood next = pickMood(choice);
+        int beforeMood = targetMood != null ? targetMood.skyMode : -1;
+        int beforeSeason = activeSeason;
         targetMood = next;
         activeSeason = resolveSeason(choice);
+        if (next.skyMode != beforeMood || activeSeason != beforeSeason) {
+            poolInit = false;
+        }
         syncVanillaClouds();
 
         float k = moodInit ? Math.min(1f, dt * 3.5f) : 1f;
@@ -816,7 +821,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (s.equals("Summer")) return SEASON_SUMMER;
         if (s.equals("Autumn")) return SEASON_AUTUMN;
         if (s.equals("Winter")) return SEASON_WINTER;
-        // Auto season from active preset + world day cycle
+        // Auto season follows the active preset cleanly so non-winter skies never inherit stale snow
         if (choice.equals("Blizzard") || choice.equals("Winter Frost") || choice.equals("Aurora Borealis")) {
             return SEASON_WINTER;
         }
@@ -825,6 +830,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         }
         if (choice.equals("Sakura Dawn")) {
             return SEASON_SPRING;
+        }
+        if (!choice.equals("Auto")) {
+            return SEASON_SUMMER;
         }
         if (mc.world != null && mc.player != null) {
             float temp = mc.world.getBiome(mc.player.getBlockPos()).value().getTemperature();

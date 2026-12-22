@@ -142,17 +142,12 @@ void main() {
         n = -n;
     }
 
-    // Only apply to upward-facing horizontal block tops (never walls, ceilings, or entities facing sideways)
-    float topMask = smoothstep(0.68, 0.88, n.y);
+        // Only apply to upward-facing horizontal block tops (never walls, ceilings, or entities facing sideways)
+    float topMask = smoothstep(0.62, 0.84, n.y);
     if (topMask <= 0.01) {
         discard;
     }
-    // Slight discontinuity rejection at block edges to prevent bleed across depth jumps
-    float edgeJump = max(length(dpdx), length(dpdy));
-    if (edgeJump > 0.65 && dist < 14.0) {
-        discard;
-    }
-
+    // Gentle grazing fade avoids dark 1px seams along block top borders from 2x2 derivative quads
     float distFade = 1.0 - smoothstep(uRadius * 0.68, uRadius, dist);
     if (distFade <= 0.005) {
         discard;
@@ -244,14 +239,14 @@ void main() {
         }
     }
 
-    // 3D footprint shading: dark cool-blue AO cavity, compressed wet/earth center on deep prints, crisp white rim
+    // 3D footprint shading: crisp blue-grey AO cavity, compressed dark center on deep prints, bright raised snow rim
     if (totalCavity > 0.01 || totalRidge > 0.01) {
-        float ao = 1.0 - clamp(totalCavity * 0.56 + totalGroove * 0.14, 0.0, 0.68);
-        vec3 cavityTint = mix(vec3(0.30, 0.42, 0.62) * lightLevel, vec3(0.24, 0.27, 0.32) * lightLevel, totalDeep * 0.65);
-        snowCol = mix(snowCol * ao, cavityTint, clamp(totalCavity * 0.52, 0.0, 0.62));
-        // Sun-lit far rim pop
-        float wallLit = max(0.0, dot(normalize(vec3(-printGradX, 0.25, -printGradZ)), uSunDir));
-        snowCol += vec3(1.0, 0.99, 0.97) * clamp(totalRidge * 0.42 + wallLit * totalCavity * 0.24, 0.0, 0.46) * lightLevel;
+        float ao = 1.0 - clamp(totalCavity * 0.72 + totalGroove * 0.18, 0.0, 0.78);
+        vec3 cavityTint = mix(vec3(0.24, 0.36, 0.58) * lightLevel, vec3(0.20, 0.24, 0.30) * lightLevel, totalDeep * 0.70);
+        snowCol = mix(snowCol * ao, cavityTint, clamp(totalCavity * 0.64, 0.0, 0.74));
+        // Sun-lit far rim pop for immediate 3D depth readability
+        float wallLit = max(0.0, dot(normalize(vec3(-printGradX, 0.22, -printGradZ)), uSunDir));
+        snowCol += vec3(1.0, 0.99, 0.97) * clamp(totalRidge * 0.58 + wallLit * totalCavity * 0.32, 0.0, 0.58) * lightLevel;
     }
 
     // Smooth coverage mask: prints draw crisply even if user runs low snow cover for vanilla snowy biomes

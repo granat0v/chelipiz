@@ -124,37 +124,44 @@ public final class SnowSurfacePass {
         st.lastX = px;
         st.lastZ = pz;
 
+        // Step stride & solid ground height (works smoothly on snow layers, slabs & grass)
         BlockPos below = BlockPos.ofFloored(px, py - 0.12, pz);
         BlockState bs = mc.world.getBlockState(below);
         boolean solid = bs.isOpaque() || bs.isSolidBlock(mc.world, below);
+        double surfaceY = below.getY() + 1.0;
         if (!solid) {
-            st.wasOnGround = onGround;
-            return;
+            BlockPos below2 = below.down();
+            BlockState bs2 = mc.world.getBlockState(below2);
+            if (!bs2.isOpaque() && !bs2.isSolidBlock(mc.world, below2)) {
+                st.wasOnGround = onGround;
+                return;
+            }
+            surfaceY = below2.getY() + 1.0;
         }
         if (onGround && !st.wasOnGround) {
             float yaw = (float) Math.toRadians(-e.getYaw() + 180f);
             float scale = isPlayer ? 1.0f : Math.max(0.72f, Math.min(1.25f, e.getWidth() * 1.4f));
             double rx = Math.cos(yaw) * 0.125;
             double rz = -Math.sin(yaw) * 0.125;
-            pushPrint(px - rx, below.getY() + 1.0, pz - rz, yaw, 1.32f, -1f, scale, now);
-            pushPrint(px + rx, below.getY() + 1.0, pz + rz, yaw, 1.32f, 1f, scale, now);
+            pushPrint(px - rx, surfaceY, pz - rz, yaw, 1.35f, -1f, scale, now);
+            pushPrint(px + rx, surfaceY, pz + rz, yaw, 1.35f, 1f, scale, now);
             st.accumDist = 0.0;
         } else if (onGround && step > 0.002 && step < 3.5) {
             st.accumDist += step;
-            double stride = isPlayer ? (e.isSprinting() ? 0.62 : e.isSneaking() ? 0.44 : 0.54) : 0.66;
+            double stride = isPlayer ? (e.isSprinting() ? 0.56 : e.isSneaking() ? 0.42 : 0.48) : 0.62;
             if (st.accumDist >= stride) {
                 st.accumDist %= stride;
                 float yaw = (float) Math.atan2(dx, dz);
                 float side = st.leftNext ? -1f : 1f;
                 st.leftNext = !st.leftNext;
-                float lateral = 0.115f * side;
+                float lateral = 0.12f * side;
                 double ox = Math.cos(yaw) * lateral;
                 double oz = -Math.sin(yaw) * lateral;
-                float depth = e.isSprinting() ? 1.05f : e.isSneaking() ? 0.58f : 0.82f;
+                float depth = e.isSprinting() ? 1.15f : e.isSneaking() ? 0.65f : 0.92f;
                 float scale = isPlayer ? 1.0f : Math.max(0.72f, Math.min(1.25f, e.getWidth() * 1.4f));
-                pushPrint(px + ox, below.getY() + 1.0, pz + oz, yaw, depth, side, scale, now);
+                pushPrint(px + ox, surfaceY, pz + oz, yaw, depth, side, scale, now);
                 if (isPlayer) {
-                    amb.spawnSnowKick(px + ox, below.getY() + 1.02, pz + oz, e.isSprinting());
+                    amb.spawnSnowKick(px + ox, surfaceY + 0.02, pz + oz, e.isSprinting());
                 }
             }
         }
