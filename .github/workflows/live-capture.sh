@@ -264,14 +264,14 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     # Hide vanilla hand, crosshair and hotbar (F1) for pure cinematic frames
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
-    # Double-tap Space to engage creative flight (keep 2nd Space held so flight is never toggled back off)
-    xdotool keydown space 2>/dev/null || true; sleep 0.30; xdotool keyup space 2>/dev/null || true
-    sleep 0.14
-    xdotool keydown space 2>/dev/null || true; sleep 6.5; xdotool keyup space 2>/dev/null || true
-    sleep 1.2
-    # Pitch up gently so ~70% of the frame shows the procedural 3D sky dome and ~30% shows the forest canopy
-    for _ in 1 2 3; do
-        xdotool mousemove_relative -- 0 -46 2>/dev/null || true
+    # Pitch camera cleanly above the forest canopy FIRST so sky is unobstructed even if creative flight lags under llvmpipe
+    # Then tap Space twice (via --delay 90) and climb so we also get an elevated canopy vista
+    xdotool keydown space 2>/dev/null || true; sleep 0.08; xdotool keyup space 2>/dev/null || true
+    sleep 0.12
+    xdotool keydown space 2>/dev/null || true; sleep 7.0; xdotool keyup space 2>/dev/null || true
+    sleep 1.0
+    for _ in 1 2 3 4; do
+        xdotool mousemove_relative -- 0 -55 2>/dev/null || true
         sleep 0.30
     done
     sleep 1.6
