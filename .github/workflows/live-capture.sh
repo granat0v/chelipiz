@@ -334,18 +334,33 @@ focus_window
 xdotool key --clearmodifiers Shift_R 2>/dev/null || true
 sleep 5
 fast_shot clickgui_main
-# Open Settings page (last dock tab) to verify Liquid Glass & Blur shader separation + no dupes
-xdotool mousemove --sync 765 566 2>/dev/null || true
+# Hud page (slot 5: 691, 596) — verify no duplicate glass/blur/smoke/border settings
+xdotool mousemove --sync 691 596 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 1.5
-fast_shot clickgui_settings
-# Open Themes page (second-to-last dock group) to verify Cover Accent card + custom theme naming
-xdotool mousemove --sync 660 566 2>/dev/null || true
+fast_shot clickgui_hud
+# Themes page (slot 6: 734, 596) — verify cover accent card & custom theme name dialog
+xdotool mousemove --sync 734 596 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 1.5
 fast_shot clickgui_themes
+# Click "Изменить копию" (top right inside content area) -> opens custom name dialog
+xdotool mousemove --sync 955 180 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.2
+fast_shot clickgui_themes_dialog
+# Cancel dialog with Escape before switching to Settings
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 0.8
+# Settings page (slot 8: 819, 596) — verify Liquid Glass & Blur shader separation + no wallpaper
+xdotool mousemove --sync 819 596 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 1.5
+fast_shot clickgui_settings
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
