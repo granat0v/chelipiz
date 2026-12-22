@@ -67,7 +67,7 @@ public final class AutoAnchor extends Module {
                     if (rotate.enabled()) {
                         Rotations.aimAt(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
                     }
-                    player.getInventory().selectedSlot = glowstone;
+                    player.getInventory().setSelectedSlot(glowstone);
                     client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(placedPos));
                     player.swingHand(Hand.MAIN_HAND);
                     nextActionAt = now + jitter(placeDelay.getInt());
@@ -114,8 +114,8 @@ public final class AutoAnchor extends Module {
                     }
                     Vec3d center = new Vec3d(pos.getX() + 0.5, pos.getY() + 1.0, pos.getZ() + 0.5);
                     double toTarget = DamageMath.explosion(
-                            center.distanceTo(target.getBoundingBox().getCenter()), 5.0, 1.0);
-                    double self = DamageMath.explosion(center.distanceTo(player.getEyePos()), 5.0, 1.0);
+                            center.distanceTo(target.getBoundingBox().getCenter()), 5.0f, 1.0f);
+                    double self = DamageMath.explosion(center.distanceTo(player.getEyePos()), 5.0f, 1.0f);
                     if (toTarget >= bestDamage && self <= maxSelf.get()) {
                         bestDamage = toTarget;
                         best = pos;
@@ -129,7 +129,7 @@ public final class AutoAnchor extends Module {
         if (rotate.enabled()) {
             Rotations.aimAt(best.getX() + 0.5, best.getY() + 1.0, best.getZ() + 0.5);
         }
-        player.getInventory().selectedSlot = anchorSlot;
+        player.getInventory().setSelectedSlot(anchorSlot);
         client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(best.down()));
         player.swingHand(Hand.MAIN_HAND);
         placedPos = best;

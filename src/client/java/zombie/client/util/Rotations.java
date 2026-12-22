@@ -98,10 +98,10 @@ public final class Rotations {
     }
 
     /** The smallest angle step a mouse at the current sensitivity can produce, in degrees. */
-    public static float mouseGcd() {
-        float sensitivity = MinecraftClient.getInstance().options.mouseSensitivity.getValue();
-        float f = sensitivity * 0.6f + 0.2f;
-        return f * f * f * 1.2f;
+    public static double mouseGcd() {
+        double sensitivity = MinecraftClient.getInstance().options.getMouseSensitivity().getValue();
+        double f = sensitivity * 0.6 + 0.2;
+        return f * f * f * 1.2;
     }
 
     public static float quantize(float delta, float gcd) {

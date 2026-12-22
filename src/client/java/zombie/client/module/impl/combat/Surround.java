@@ -59,7 +59,7 @@ public final class Surround extends Module {
                 // hits the clicked face from this and the next tick's position.
                 Rotations.aimAt(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
             }
-            player.getInventory().selectedSlot = obsidianSlot;
+            player.getInventory().setSelectedSlot(obsidianSlot);
             BlockHitResult hit = new BlockHitResult(
                     new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5),
                     Direction.UP, pos.down(), false);

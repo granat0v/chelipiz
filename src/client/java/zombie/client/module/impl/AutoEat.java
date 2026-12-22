@@ -53,9 +53,9 @@ public final class AutoEat extends Module {
             return;
         }
         if (previousSlot < 0) {
-            previousSlot = player.getInventory().selectedSlot;
+            previousSlot = player.getInventory().getSelectedSlot();
         }
-        player.getInventory().selectedSlot = slot;
+        player.getInventory().setSelectedSlot(slot);
         long now = System.currentTimeMillis();
         if (now < nextBiteAt) {
             return;
@@ -67,7 +67,7 @@ public final class AutoEat extends Module {
     private void restore() {
         MinecraftClient client = MinecraftClient.getInstance();
         if (previousSlot >= 0 && client.player != null) {
-            client.player.getInventory().selectedSlot = previousSlot;
+            client.player.getInventory().setSelectedSlot(previousSlot);
         }
         previousSlot = -1;
     }

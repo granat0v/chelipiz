@@ -55,14 +55,17 @@ public final class AutoCrystal extends Module {
             EndCrystalEntity best = null;
             double bestDamage = minDamage.get();
             for (var entity : client.world.getEntities()) {
-                if (!(entity instanceof EndCrystalEntity crystal) || !crystal.isAlive()
-                        || crystal.squaredDistanceTo(player) > reach * reach || target == null) {
+                if (!(entity instanceof EndCrystalEntity crystal)) {
+                    continue;
+                }
+                if (!crystal.isAlive() || target == null
+                        || crystal.squaredDistanceTo(player) > reach * reach) {
                     continue;
                 }
                 double toTarget = DamageMath.explosion(
-                        crystal.getPos().distanceTo(target.getBoundingBox().getCenter()), 6.0, 1.0);
+                        crystal.getPos().distanceTo(target.getBoundingBox().getCenter()), 6.0f, 1.0f);
                 double self = DamageMath.explosion(
-                        crystal.getPos().distanceTo(player.getEyePos()), 6.0, 1.0);
+                        crystal.getPos().distanceTo(player.getEyePos()), 6.0f, 1.0f);
                 if (toTarget >= bestDamage && self <= maxSelf.get()) {
                     bestDamage = toTarget;
                     best = crystal;
@@ -105,8 +108,8 @@ public final class AutoCrystal extends Module {
                     }
                     Vec3d crystalPos = new Vec3d(base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
                     double toTarget = DamageMath.explosion(
-                            crystalPos.distanceTo(target.getBoundingBox().getCenter()), 6.0, 1.0);
-                    double self = DamageMath.explosion(crystalPos.distanceTo(player.getEyePos()), 6.0, 1.0);
+                            crystalPos.distanceTo(target.getBoundingBox().getCenter()), 6.0f, 1.0f);
+                    double self = DamageMath.explosion(crystalPos.distanceTo(player.getEyePos()), 6.0f, 1.0f);
                     if (toTarget >= bestDamage && self <= maxSelf.get()) {
                         bestDamage = toTarget;
                         bestBase = base;
@@ -121,7 +124,7 @@ public final class AutoCrystal extends Module {
         if (rotate.enabled()) {
             Rotations.aimAt(crystalPos.x, crystalPos.y, crystalPos.z);
         }
-        player.getInventory().selectedSlot = crystalSlot;
+        player.getInventory().setSelectedSlot(crystalSlot);
         BlockHitResult hit = new BlockHitResult(
                 new Vec3d(bestBase.getX() + 0.5, bestBase.getY() + 1.0, bestBase.getZ() + 0.5),
                 Direction.UP, bestBase, false);
