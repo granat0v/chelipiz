@@ -2187,5 +2187,8 @@
   "Sky-to-ground branching volumetric bolts with re-strike flashes & ground light pool": "Ветвящиеся молнии от неба до земли с повторными вспышками и засветкой поверхности",
   "Illuminates clouds, volumetric fog, snow and world exposure during a strike": "Освещает облака, объёмный туман, снег и мир во время удара молнии",
   "Bursts on hits, walking steps, jumps and totem pops (formerly standalone Particles module)": "Вспышки частиц при ударах, шагах, прыжках и срабатывании тотемов",
-  "Replaces vanilla totem particles with green/gold glowing crosses and spikes": "Заменяет ванильные частицы тотема на светящиеся зелёно-золотые кресты и искры"
+  "Replaces vanilla totem particles with green/gold glowing crosses and spikes": "Заменяет ванильные частицы тотема на светящиеся зелёно-золотые кресты и искры",
+  "Moves periodically when idle so the server does not kick you": "Периодически двигается при бездействии, чтобы сервер не кикнул за AFK",
+  "Session counters: time, distance and clicks per second": "Счётчики сессии: время, дистанция и клики в секунду",
+  "Action": "Действие"
 }
