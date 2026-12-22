@@ -264,12 +264,11 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     # Hide vanilla hand, crosshair and hotbar (F1) for pure cinematic frames
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
-    # Pitch camera cleanly above the forest canopy FIRST so sky is unobstructed even if creative flight lags under llvmpipe
-    # Then tap Space twice (via --delay 90) and climb so we also get an elevated canopy vista
-    xdotool keydown space 2>/dev/null || true; sleep 0.08; xdotool keyup space 2>/dev/null || true
-    sleep 0.12
-    xdotool keydown space 2>/dev/null || true; sleep 7.0; xdotool keyup space 2>/dev/null || true
-    sleep 1.0
+    # Also match Minecraft's in-game mouse grab and ensure a reliable double-tap under ~3fps llvmpipe
+    xdotool keydown space 2>/dev/null || true; sleep 0.32; xdotool keyup space 2>/dev/null || true
+    sleep 0.28
+    xdotool keydown space 2>/dev/null || true; sleep 8.0; xdotool keyup space 2>/dev/null || true
+    sleep 1.2
     for _ in 1 2 3 4; do
         xdotool mousemove_relative -- 0 -55 2>/dev/null || true
         sleep 0.30
@@ -290,8 +289,15 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     # Fast shortcut when only iterating on the Black Hole shader
     if [ "${AQUA_ONLY_BH:-}" = "1" ]; then
         capture_ambience "Black Hole" "black_hole"
+        # Second guaranteed-unobstructed sky frame pitched straight up into the clear cosmos above canopy
+        for _ in 1 2 3 4; do
+            xdotool mousemove_relative -- 0 -105 2>/dev/null || true
+            sleep 0.25
+        done
+        sleep 2.2
+        fast_shot "ambience_black_hole_sky"
         rm -f "$RUN/config/zombie/ambience_shot.txt"
-        ls -l "$CAP"/ambience_black_hole.png 2>&1 || true
+        ls -l "$CAP"/ambience_black_hole*.png 2>&1 || true
         exit 0
     fi
     capture_ambience "Black Hole"      "black_hole"
