@@ -303,18 +303,41 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         ls -l "$CAP"/ambience_black_hole*.png 2>&1 || true
         exit 0
     fi
-    capture_ambience "Black Hole"      "black_hole"
-    capture_ambience "Sandstorm"       "sandstorm"
-    capture_ambience "Blizzard"        "blizzard"
-    capture_ambience "Morning Dawn"    "morning_dawn"
-    capture_ambience "Aurora Borealis" "aurora"
-    capture_ambience "Blood Eclipse"   "blood_eclipse"
-    capture_ambience "Sakura Dawn"     "sakura_dawn"
-    capture_ambience "Tokyo Rain"      "tokyo_rain"
-    capture_ambience "Amber Sunset"    "amber_sunset"
-    capture_ambience "Supernova"       "supernova"
+    capture_ambience "Black Hole"       "black_hole"
+    capture_ambience "Thunderstorm"     "thunderstorm"
+    capture_ambience "Deep Space"       "deep_space"
+    capture_ambience "Golden Autumn"    "golden_autumn"
+    capture_ambience "Winter Frost"     "winter_frost"
+    capture_ambience "Synthwave Sunset" "synthwave"
+    capture_ambience "Toxic Haze"       "toxic_haze"
+    capture_ambience "Emerald Mist"     "emerald_mist"
+    # Tilt down and walk forward in Winter Frost to capture procedural snow cover + true 3D footprints!
+    printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+    for _ in 1 2 3 4 5; do
+        xdotool mousemove_relative -- 0 58 2>/dev/null || true
+        sleep 0.25
+    done
+    xdotool keydown w 2>/dev/null || true
+    sleep 3.0
+    xdotool keyup w 2>/dev/null || true
+    sleep 1.0
+    # Turn slightly back to look at our fresh 3D boot footprints on snow
+    xdotool mousemove_relative -- 280 20 2>/dev/null || true
+    sleep 2.0
+    fast_shot "ambience_snow_footprints"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
-    ls -l "$CAP"/ambience_*.png 2>&1 || true
+    # Open ClickGUI and switch to the dedicated Ambience dock tab to inspect layout
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 4.0
+    fast_shot "clickgui_visuals_after"
+    xdotool mousemove --sync 646 596 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "clickgui_ambience_tab"
+    ls -l "$CAP"/ambience_*.png "$CAP"/clickgui_*.png 2>&1 || true
     exit 0
 fi
 

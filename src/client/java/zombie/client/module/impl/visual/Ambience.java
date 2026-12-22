@@ -660,9 +660,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         }
         lastShotPollNs = now;
         try {
-            Path p = Path.of("ambience_preset.txt");
+            Path p = Path.of("config/zombie/ambience_shot.txt");
             if (Files.isRegularFile(p)) {
-                String s = Files.readString(p, StandardCharsets.UTF_8).trim();
+                String raw = Files.readString(p, StandardCharsets.UTF_8).trim();
+                int bar = raw.indexOf('|');
+                String s = (bar >= 0 ? raw.substring(0, bar) : raw).trim();
                 shotOverride = s.isEmpty() ? null : s;
             } else {
                 shotOverride = null;
