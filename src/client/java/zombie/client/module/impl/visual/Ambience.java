@@ -1,6 +1,7 @@
 package zombie.client.module.impl.visual;
 
 import net.minecraft.block.enums.CameraSubmersionType;
+import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.registry.RegistryKey;
@@ -296,6 +297,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private int activeParticleMode = MODE_FIREFLIES;
     private int lastBuiltMode = -1;
     private net.minecraft.client.world.ClientWorld lastWorld;
+    private CloudRenderMode savedClouds;
 
     // Zero-GC particle pool (fixed primitive arrays)
     private final double[] px = new double[MAX_PARTICLES];
@@ -351,6 +353,32 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         poolInit = false;
         pulse = 0f;
         lastBuiltMode = -1;
+        restoreVanillaClouds();
+    }
+
+    private void syncVanillaClouds() {
+        if (mc.options == null) {
+            return;
+        }
+        boolean wantHidden = skyDome.isEnabled() && skyMode() != SKY_NONE && skyStrength() > 0.25f;
+        if (wantHidden) {
+            CloudRenderMode current = mc.options.getCloudRenderMode().getValue();
+            if (current != CloudRenderMode.OFF) {
+                if (savedClouds == null) {
+                    savedClouds = current;
+                }
+                mc.options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
+            }
+        } else {
+            restoreVanillaClouds();
+        }
+    }
+
+    private void restoreVanillaClouds() {
+        if (savedClouds != null && mc.options != null) {
+            mc.options.getCloudRenderMode().setValue(savedClouds);
+        }
+        savedClouds = null;
     }
 
     // ------------------------------------------------------------------ combat pulse hooks
@@ -470,6 +498,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (pulse > 0f) {
             pulse = Math.max(0f, pulse - dt * 3.4f);
         }
+
+        syncVanillaClouds();
 
         int wantedMode = switch (particleMode.get()) {
             case "Fireflies" -> MODE_FIREFLIES;
@@ -807,36 +837,36 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 case MODE_SANDSTORM -> {
                     WorldFx.glow(0f);
                     if (shape == WorldFx.SMOKE) {
-                        WorldFx.billboard(false, WorldFx.SMOKE, px[i], py[i], pz[i], sz * 3.4f, pRot[i], alpha(col, a * 0.28f));
+                        WorldFx.billboard(false, WorldFx.SMOKE, px[i], py[i], pz[i], sz * 4.4f, pRot[i], alpha(col, a * 0.42f));
                     } else if (shape == WorldFx.SPARK) {
-                        double len = sz * 7.5;
+                        double len = sz * 11.5;
                         double mvx = vx[i] + wx + swirlX;
                         double mvy = vy[i] + swirlY;
                         double mvz = vz[i] + wz + swirlZ;
                         double l = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) + 1e-4;
                         WorldFx.streak(false, WorldFx.SPARK,
                                 px[i] - mvx / l * len, py[i] - mvy / l * len, pz[i] - mvz / l * len,
-                                px[i], py[i], pz[i], sz * 0.42f, alpha(col, a * 0.72f), alpha(col, 0f));
+                                px[i], py[i], pz[i], sz * 0.72f, alpha(col, a * 0.88f), alpha(col, 0.06f));
                     } else {
-                        WorldFx.billboard(false, WorldFx.ORB, px[i], py[i], pz[i], sz * 0.75f, 0f, alpha(col, a * 0.62f));
+                        WorldFx.billboard(false, WorldFx.ORB, px[i], py[i], pz[i], sz * 1.15f, 0f, alpha(col, a * 0.76f));
                     }
                 }
                 case MODE_BLIZZARD -> {
                     WorldFx.glow(0f);
                     if (shape == WorldFx.SMOKE) {
-                        WorldFx.billboard(false, WorldFx.SMOKE, px[i], py[i], pz[i], sz * 3.2f, pRot[i], alpha(col, a * 0.22f));
+                        WorldFx.billboard(false, WorldFx.SMOKE, px[i], py[i], pz[i], sz * 4.0f, pRot[i], alpha(col, a * 0.34f));
                     } else if (shape == WorldFx.SPARK) {
-                        double len = sz * 5.8;
+                        double len = sz * 9.5;
                         double mvx = vx[i] + wx + swirlX;
                         double mvy = vy[i] + swirlY;
                         double mvz = vz[i] + wz + swirlZ;
                         double l = Math.sqrt(mvx * mvx + mvy * mvy + mvz * mvz) + 1e-4;
                         WorldFx.streak(false, WorldFx.SPARK,
                                 px[i] - mvx / l * len, py[i] - mvy / l * len, pz[i] - mvz / l * len,
-                                px[i], py[i], pz[i], sz * 0.45f, alpha(col, a * 0.80f), alpha(col, 0.05f));
+                                px[i], py[i], pz[i], sz * 0.75f, alpha(col, a * 0.94f), alpha(col, 0.14f));
                     } else {
                         float flutter = 0.72f + 0.28f * Math.abs((float) Math.cos(pRot[i] * 0.55f + ph));
-                        WorldFx.billboard(false, WorldFx.FLAKE, px[i], py[i], pz[i], sz * flutter, sz, pRot[i], alpha(col, a * 0.86f));
+                        WorldFx.billboard(false, WorldFx.FLAKE, px[i], py[i], pz[i], sz * 1.45f * flutter, sz * 1.45f, pRot[i], alpha(col, a * 0.96f));
                     }
                 }
                 case MODE_EMBERS -> {
@@ -955,13 +985,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 pColor[i] = lerpRgb(m.colA, m.colB, t);
             }
             case MODE_PETALS -> {
-                vx[i] = (rng.nextFloat() - 0.5f) * 0.35f;
+                vx[i] = (rng.nextFloat() - 0.5f) * 0.42f;
                 vy[i] = -(0.55f + rng.nextFloat() * 0.55f);
-                vz[i] = (rng.nextFloat() - 0.5f) * 0.35f;
-                pSize[i] = 0.13f + rng.nextFloat() * 0.14f;
+                vz[i] = (rng.nextFloat() - 0.5f) * 0.42f;
+                pSize[i] = 0.22f + rng.nextFloat() * 0.18f;
                 pSpin[i] = (rng.nextFloat() - 0.5f) * 2.6f;
                 pShape[i] = (byte) (rng.nextInt(3) == 0 ? WorldFx.BLOSSOM : WorldFx.PETAL);
-                pColor[i] = lerpRgb(0xFFFBCFE8, 0xFFF472B6, t);
+                pColor[i] = lerpRgb(0xFFFCE7F3, 0xFFF472B6, t);
             }
             case MODE_SNOW -> {
                 vx[i] = (rng.nextFloat() - 0.5f) * 0.22f;

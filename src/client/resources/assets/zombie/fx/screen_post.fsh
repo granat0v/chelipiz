@@ -106,11 +106,12 @@ void main() {
 
         // Animated storm haze veil (sandstorm dust walls / blizzard whiteout gusts)
         if (uHaze > 0.001) {
-            float gust1 = vnoise2(vec2(vUv.x * 3.8 + uTime * 1.15, vUv.y * 2.4 - uTime * 0.18));
-            float gust2 = vnoise2(vec2(vUv.x * 7.5 + uTime * 2.10, vUv.y * 4.5 + 3.7));
-            float veil = (0.35 + 0.65 * (gust1 * 0.65 + gust2 * 0.35))
-                       * (0.65 + 0.35 * smoothstep(0.0, 0.9, 1.0 - vUv.y));
-            float hazeA = clamp(uHaze * veil * 0.52, 0.0, 0.58);
+            float gust1 = vnoise2(vec2(vUv.x * 3.6 + uTime * 1.45, vUv.y * 2.2 - uTime * 0.18));
+            float gust2 = vnoise2(vec2(vUv.x * 7.2 + uTime * 2.60, vUv.y * 4.8 + 3.7));
+            float streaks = vnoise2(vec2(vUv.x * 2.8 + uTime * 3.20, vUv.y * 26.0 - vUv.x * 4.0));
+            float veil = (0.38 + 0.62 * (gust1 * 0.55 + gust2 * 0.25 + streaks * 0.20))
+                       * (0.68 + 0.32 * smoothstep(0.0, 0.9, 1.0 - vUv.y));
+            float hazeA = clamp(uHaze * veil * 0.62, 0.0, 0.66);
             c = mix(c, uHazeColor, hazeA);
         }
 

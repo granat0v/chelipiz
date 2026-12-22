@@ -178,6 +178,7 @@ graphicsMode:1
 ao:0
 biomeBlendRadius:2
 clouds:false
+renderClouds:false
 entityShadows:false
 maxFps:30
 enableVsync:false
