@@ -296,9 +296,9 @@ public final class TargetEsp extends VisualModule {
         float tube = 0.02f * s * thickness.getFloat() / 100f;
         float phase = time * 0.18f;
         float fxK = zombie.client.module.impl.Optimazer.fxScale();
-        boolean low = zombie.client.module.impl.Optimazer.isLowPower() || fxK < 0.72f;
-        int n = low ? 24 : 36;
-        int steps = low ? 4 : 5;
+        boolean lowPower = zombie.client.module.impl.Optimazer.isLowPower() || fxK < 0.72f;
+        int n = lowPower ? 24 : 36;
+        int steps = lowPower ? 4 : 5;
         float span = 0.34f;
         double[] ys = trailY;
         for (int j = 0; j <= steps; j++) {
@@ -332,7 +332,7 @@ public final class TargetEsp extends VisualModule {
                         x0, ys[j + 1], z0, alpha(col0, k1));
             }
         }
-        Tubes.tube(loop, n, true, tube, low ? 5 : 6, q -> alpha(tint(gradient(q + phase), hurt), a), false);
+        Tubes.tube(loop, n, true, tube, lowPower ? 5 : 6, q -> alpha(tint(gradient(q + phase), hurt), a), false);
         // a faint light on the ground under the target, brighter while the ring is low
         float low = 1f - (ringPos(time) * 0.5f + 0.5f);
         WorldFx.glowOnly(true);
