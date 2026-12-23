@@ -66,6 +66,9 @@ public final class AutoAnchor extends Module {
                     }
                     if (rotate.enabled()) {
                         Rotations.aimAt(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
+                        if (!Rotations.isSettled(12f)) {
+                            return;
+                        }
                     }
                     player.getInventory().setSelectedSlot(glowstone);
                     client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(placedPos));
@@ -76,6 +79,9 @@ public final class AutoAnchor extends Module {
                 if (charges > 0) {
                     if (rotate.enabled()) {
                         Rotations.aimAt(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
+                        if (!Rotations.isSettled(12f)) {
+                            return;
+                        }
                     }
                     client.interactionManager.attackBlock(placedPos, Direction.UP);
                     player.swingHand(Hand.MAIN_HAND);
@@ -128,6 +134,9 @@ public final class AutoAnchor extends Module {
         }
         if (rotate.enabled()) {
             Rotations.aimAt(best.getX() + 0.5, best.getY() + 1.0, best.getZ() + 0.5);
+            if (!Rotations.isSettled(12f)) {
+                return;
+            }
         }
         player.getInventory().setSelectedSlot(anchorSlot);
         client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(best.down()));

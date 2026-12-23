@@ -58,6 +58,9 @@ public final class Surround extends Module {
                 // Aim at the top face of the support block: the placement ray then
                 // hits the clicked face from this and the next tick's position.
                 Rotations.aimAt(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
+                if (!Rotations.isSettled(12f)) {
+                    return;
+                }
             }
             player.getInventory().setSelectedSlot(obsidianSlot);
             BlockHitResult hit = new BlockHitResult(
