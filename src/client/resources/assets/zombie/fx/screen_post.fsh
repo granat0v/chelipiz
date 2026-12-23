@@ -54,24 +54,25 @@ float hash12(vec2 p) {
 
 // Depth-occluded radial crepuscular shafts ("god rays" through leaves, hills & buildings)
 float traceGodRays(vec2 uv, vec2 sunUv) {
-    vec2 delta = (uv - sunUv) * (0.90 / 12.0);
+    vec2 delta = (uv - sunUv) * (0.90 / 6.0);
     float jitter = hash12(gl_FragCoord.xy + fract(uTime * 1.7) * 19.0);
     vec2 cur = uv - delta * jitter;
     float weight = 1.0;
     float accum = 0.0;
     float wSum = 0.0;
 
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 6; i++) {
         if (cur.x >= 0.001 && cur.x <= 0.999 && cur.y >= 0.001 && cur.y <= 0.999) {
             float d = texture(uDepth, cur).r;
             // Sky pixels emit shafts; solid geometry (trees, walls, mountains) blocks rays crisply
             float skyOpen = smoothstep(0.99945, 0.99996, d);
-            float lum = dot(texture(uScene, cur).rgb, LUMA);
-            float bright = skyOpen * smoothstep(0.28, 0.95, lum);
-            accum += bright * weight;
+            if (skyOpen > 0.01) {
+                float lum = dot(texture(uScene, cur).rgb, LUMA);
+                accum += skyOpen * smoothstep(0.28, 0.95, lum) * weight;
+            }
         }
         wSum += weight;
-        weight *= 0.91;
+        weight *= 0.84;
         cur -= delta;
     }
     return accum / max(0.001, wSum);

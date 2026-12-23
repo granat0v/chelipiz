@@ -7,6 +7,7 @@ import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import zombie.client.module.impl.Optimazer;
 import zombie.client.module.impl.visual.Ambience;
 import zombie.client.render.gl.GlStateBackup;
 import zombie.client.render.gl.ShaderProgram;
@@ -17,9 +18,11 @@ import java.nio.FloatBuffer;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Fullscreen procedural 3D sky pass for {@link Ambience}: draws photorealistic skies
+ * Half-resolution procedural 3D sky pass for {@link Ambience}: renders expensive skies
  * (Black Hole Gargantua, Sandstorm, Blizzard, Morning Dawn, Aurora Borealis, Blood Eclipse,
- * Sakura Dawn, Tokyo Rain, Amber Sunset, Supernova) strictly behind terrain pixels via depth check.
+ * Sakura Dawn, Tokyo Rain, Amber Sunset, Supernova, etc.) at 1/2&times;1/2 (or 1/3 on low power)
+ * with a 5-tap depth-aware early-out, then composites onto the full framebuffer using a
+ * razor-sharp depth mask so block silhouettes stay crisp while GPU cost drops ~4-9&times;.
  */
 public final class AmbienceSkyPass {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/AmbienceSky");
@@ -29,13 +32,18 @@ public final class AmbienceSkyPass {
     private static final FloatBuffer MAT_BUF = MemoryUtil.memAllocFloat(16);
 
     private static ShaderProgram program;
+    private static ShaderProgram composite;
     private static int framebuffer;
-    private static GlTexture validatedColorRef;
+    private static int skyFbo;
+    private static int skyTex;
+    private static int skyW;
+    private static int skyH;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
     private static int vertexArray;
     private static int nearest;
+    private static int linear;
     private static boolean broken;
     private static long retryAt;
     private static int failures;
@@ -83,8 +91,7 @@ public final class AmbienceSkyPass {
             return;
         }
 
-        STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
-                | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
+        STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
             if (program == null) {
@@ -92,32 +99,55 @@ public final class AmbienceSkyPass {
                         "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/ambience_sky.fsh");
                 program.bind();
                 program.setInt("uDepth", 0);
+                composite = ShaderProgram.fromResources("zombie:ambience_sky_comp",
+                        "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/ambience_sky_comp.fsh");
+                composite.bind();
+                composite.setInt("uSky", 0);
+                composite.setInt("uDepth", 1);
                 framebuffer = glGenFramebuffers();
+                skyFbo = glGenFramebuffers();
+                skyTex = glGenTextures();
                 vertexArray = glGenVertexArrays();
                 nearest = glGenSamplers();
                 glSamplerParameteri(nearest, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
                 glSamplerParameteri(nearest, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
                 glSamplerParameteri(nearest, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                 glSamplerParameteri(nearest, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                linear = glGenSamplers();
+                glSamplerParameteri(linear, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glSamplerParameteri(linear, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glSamplerParameteri(linear, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glSamplerParameteri(linear, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             }
-            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-            if (color != validatedColorRef || colorId != validatedColorId
-                    || width != validatedWidth || height != validatedHeight) {
+
+            // Half-res (4x fewer GPU pixels), 1/3 on low-power devices (9x fewer GPU pixels)
+            int div = Optimazer.isLowPower() ? 3 : 2;
+            int rw = Math.max(1, width / div);
+            int rh = Math.max(1, height / div);
+            if (rw != skyW || rh != skyH) {
+                glBindTexture(GL_TEXTURE_2D, skyTex);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, rw, rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0L);
+                glBindFramebuffer(GL_FRAMEBUFFER, skyFbo);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, skyTex, 0);
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                    validatedColorRef = null;
+                    skyW = 0;
+                    skyH = 0;
                     return;
                 }
-                validatedColorRef = color;
-                validatedColorId = colorId;
-                validatedWidth = width;
-                validatedHeight = height;
+                skyW = rw;
+                skyH = rh;
             }
-            glViewport(0, 0, width, height);
+
+            // Pass 1: procedural sky raymarch into half-res target (depth-culled inside caves/houses)
+            glBindFramebuffer(GL_FRAMEBUFFER, skyFbo);
+            glViewport(0, 0, rw, rh);
             glDepthMask(false);
-            glEnable(GL_BLEND);
-            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-            glColorMask(true, true, true, false);
+            glDisable(GL_BLEND);
+            glColorMask(true, true, true, true);
             glBindVertexArray(vertexArray);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, depth.getGlId());
@@ -134,15 +164,47 @@ public final class AmbienceSkyPass {
             program.setFloat("uYaw", amb.skyYawRad());
             program.setFloat("uFlash", amb.flashStrength());
             program.setVec3("uFogColor", fogR, fogG, fogB);
+            program.setVec2("uTexel", 1f / rw, 1f / rh);
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
+            // Pass 2: composite onto main framebuffer with exact full-res depth mask
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            if (colorId != validatedColorId || width != validatedWidth || height != validatedHeight) {
+                if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    validatedColorId = 0;
+                    return;
+                }
+                validatedColorId = colorId;
+                validatedWidth = width;
+                validatedHeight = height;
+            }
+            glViewport(0, 0, width, height);
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            glColorMask(true, true, true, false);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, skyTex);
+            glBindSampler(0, linear);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, depth.getGlId());
+            glBindSampler(1, nearest);
+
+            composite.bind();
+            composite.setFloat("uStrength", strength);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+
+            glActiveTexture(GL_TEXTURE1);
+            glBindSampler(1, 0);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glActiveTexture(GL_TEXTURE0);
             glBindSampler(0, 0);
             glBindTexture(GL_TEXTURE_2D, 0);
         } catch (Throwable t) {
             broken = true;
             failures++;
             retryAt = System.nanoTime() + 3_000_000_000L * failures;
-            validatedColorRef = null;
+            validatedColorId = 0;
             LOGGER.error("Ambience sky pass failed (attempt {})", failures, t);
         } finally {
             if (framebuffer != 0) {

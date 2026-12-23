@@ -25,7 +25,6 @@ public final class NightSkyPass {
 
     private static ShaderProgram program;
     private static int framebuffer;
-    private static GlTexture validatedColorRef;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
@@ -69,8 +68,7 @@ public final class NightSkyPass {
         if (width <= 0 || height <= 0 || colorId == 0) {
             return;
         }
-        STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
-                | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
+        STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
             if (program == null) {
@@ -88,13 +86,11 @@ public final class NightSkyPass {
             }
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-            if (color != validatedColorRef || colorId != validatedColorId
-                    || width != validatedWidth || height != validatedHeight) {
+            if (colorId != validatedColorId || width != validatedWidth || height != validatedHeight) {
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                    validatedColorRef = null;
+                    validatedColorId = 0;
                     return;
                 }
-                validatedColorRef = color;
                 validatedColorId = colorId;
                 validatedWidth = width;
                 validatedHeight = height;
@@ -132,7 +128,7 @@ public final class NightSkyPass {
             broken = true;
             failures++;
             retryAt = System.nanoTime() + 3_000_000_000L * failures;
-            validatedColorRef = null;
+            validatedColorId = 0;
             LOGGER.error("Night sky failed (attempt {})", failures, t);
         } finally {
             if (framebuffer != 0) {

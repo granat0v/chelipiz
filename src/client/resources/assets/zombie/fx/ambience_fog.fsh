@@ -240,8 +240,8 @@ void main() {
         float stepT = exp(-sigma * ds);
 
         float sunLit = 0.55;
-        if (uQuality >= 1 && sunHeight > 0.04) {
-            // Fast 1-octave shadow tap (3x cheaper than full mistNoise)
+        if (uQuality >= 1 && sunHeight > 0.04 && dens > 0.08) {
+            // Fast 1-octave shadow tap only inside visible mist pockets
             float dSun = fogSampleDensity(p + sunStep, windSlow, windFast, true);
             sunLit = clamp(exp(-dSun * 1.05) * 1.22, 0.18, 1.04);
         } else {

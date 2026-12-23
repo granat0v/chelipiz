@@ -71,9 +71,9 @@ float vnoise3(vec3 p) {
 
 float fbm2(vec2 p) {
     float v = 0.0;
-    float a = 0.5;
+    float a = 0.52;
     mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 4; i++) {
         v += a * vnoise2(p);
         p = rot * p * 2.04 + vec2(7.3, 4.1);
         a *= 0.5;
@@ -192,7 +192,7 @@ vec3 renderBlackHole(vec3 dir) {
         float rIn = 2.60;
         float rOut = 10.2;
 
-        for (int i = 0; i < 72; i++) {
+        for (int i = 0; i < 44; i++) {
             float r2 = dot(pos, pos);
             float r = sqrt(r2);
             minR = min(minR, r);
@@ -200,14 +200,14 @@ vec3 renderBlackHole(vec3 dir) {
                 captured = true;
                 break;
             }
-            if (r > 27.0 && i > 4) {
+            if (r > 27.0 && i > 3) {
                 break;
             }
 
-            // Adaptive step: brisk in outer space so every ray fully converges (zero stalled rays!), fine inside disk
-            float dt = clamp(max(r * 0.14, (r - 6.0) * 0.25), 0.08, 1.90);
+            // Adaptive step: crisp near photon sphere & disk plane, fast across empty space
+            float dt = clamp(max(r * 0.20, (r - 6.0) * 0.34), 0.11, 2.35);
             if (r < 11.2) {
-                dt = min(dt, max(0.08, 0.18 + abs(pos.y) * 0.35));
+                dt = min(dt, max(0.11, 0.24 + abs(pos.y) * 0.42));
             }
 
             float invR5 = 1.0 / (r2 * r2 * r);
@@ -948,13 +948,22 @@ vec3 renderEmeraldMist(vec3 dir) {
     return aces(col * 1.04);
 }
 
+uniform vec2 uTexel;
+
 void main() {
     if (uMode == 0 || uStrength <= 0.001) {
-        discard;
+        fragColor = vec4(0.0);
+        return;
     }
-    float depth = texture(uDepth, vUv).r;
-    if (depth < 0.99995) {
-        discard;
+    // Check 5-tap neighborhood at half-res texel spacing so bilinear composite never bleeds black on edges
+    float dMax = texture(uDepth, vUv).r;
+    dMax = max(dMax, texture(uDepth, vUv + vec2(uTexel.x, 0.0)).r);
+    dMax = max(dMax, texture(uDepth, vUv - vec2(uTexel.x, 0.0)).r);
+    dMax = max(dMax, texture(uDepth, vUv + vec2(0.0, uTexel.y)).r);
+    dMax = max(dMax, texture(uDepth, vUv - vec2(0.0, uTexel.y)).r);
+    if (dMax < 0.99995) {
+        fragColor = vec4(0.0);
+        return;
     }
 
     vec4 v = uInvProj * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);

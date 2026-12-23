@@ -23,13 +23,10 @@ import static org.lwjgl.opengl.GL33C.*;
 public final class ScreenPost {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/ScreenPost");
     private static final int SAVE_FLAGS = GlStateBackup.FLAG_ARRAY_BUFFER
-            | GlStateBackup.FLAG_BLEND
-            | GlStateBackup.FLAG_CULL
-            | GlStateBackup.FLAG_STENCIL;
+            | GlStateBackup.FLAG_BLEND;
     private static final GlStateBackup STATE = new GlStateBackup();
     private static final RenderTarget SCENE = new RenderTarget();
     private static int framebuffer;
-    private static GlTexture validatedColorRef;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
@@ -37,7 +34,6 @@ public final class ScreenPost {
     private static int sampler;
     private static int depthSampler;
     private static boolean broken;
-    private static boolean loggedError;
     private static long retryAt;
     private static int failures;
 
@@ -71,10 +67,6 @@ public final class ScreenPost {
             return;
         }
 
-        // Clear any stale GL error before diagnosing our pass
-        while (glGetError() != GL_NO_ERROR) {
-        }
-
         STATE.save(2, SAVE_FLAGS);
         try {
             GlStateBackup.neutral(false);
@@ -91,16 +83,14 @@ public final class ScreenPost {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
             glReadBuffer(GL_COLOR_ATTACHMENT0);
-            if (color != validatedColorRef || colorId != validatedColorId
-                    || width != validatedWidth || height != validatedHeight) {
+            if (colorId != validatedColorId || width != validatedWidth || height != validatedHeight) {
                 int status = glCheckFramebufferStatus(GL_READ_FRAMEBUFFER);
                 if (status != GL_FRAMEBUFFER_COMPLETE) {
                     LOGGER.error("ScreenPost read FBO incomplete: 0x{} (colorId={}, {}x{})",
                             Integer.toHexString(status), colorId, width, height);
-                    validatedColorRef = null;
+                    validatedColorId = 0;
                     return;
                 }
-                validatedColorRef = color;
                 validatedColorId = colorId;
                 validatedWidth = width;
                 validatedHeight = height;
@@ -111,16 +101,6 @@ public final class ScreenPost {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glReadBuffer(GL_COLOR_ATTACHMENT0);
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-
-            int blitErr = glGetError();
-            if (blitErr != GL_NO_ERROR) {
-                if (!loggedError) {
-                    loggedError = true;
-                    LOGGER.error("ScreenPost blit failed: GL error 0x{} (colorId={}, {}x{})",
-                            Integer.toHexString(blitErr), colorId, width, height);
-                }
-                return;
-            }
 
             // Draw the processed image back over Minecraft's colour attachment
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -176,18 +156,11 @@ public final class ScreenPost {
                 program.setFloat("uSunFacing", 0f);
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
-
-            int drawErr = glGetError();
-            if (drawErr != GL_NO_ERROR && !loggedError) {
-                loggedError = true;
-                LOGGER.error("ScreenPost draw failed: GL error 0x{} (colorId={}, {}x{})",
-                        Integer.toHexString(drawErr), colorId, width, height);
-            }
         } catch (Throwable t) {
             broken = true;
             failures++;
             retryAt = System.nanoTime() + 3_000_000_000L * failures;
-            validatedColorRef = null;
+            validatedColorId = 0;
             LOGGER.error("Screen post-processing failed (attempt {})", failures, t);
         } finally {
             glActiveTexture(GL_TEXTURE1);

@@ -62,7 +62,6 @@ public final class WetGroundRenderer {
     private static int copyTexture;
     private static int copyFramebuffer;
     private static int sourceFramebuffer;
-    private static GlTexture validatedColorRef;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
@@ -98,8 +97,7 @@ public final class WetGroundRenderer {
         if (width <= 0 || height <= 0 || colorId == 0) {
             return;
         }
-        STATE.save(4, GlStateBackup.FLAG_CLEAR_COLOR | GlStateBackup.FLAG_ARRAY_BUFFER
-                | GlStateBackup.FLAG_BLEND | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
+        STATE.save(4, GlStateBackup.FLAG_CLEAR_COLOR | GlStateBackup.FLAG_ARRAY_BUFFER);
         try {
             GlStateBackup.neutral(false);
             int heights = module.heightmap().texture();
@@ -113,13 +111,11 @@ public final class WetGroundRenderer {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, sourceFramebuffer);
             glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
             glReadBuffer(GL_COLOR_ATTACHMENT0);
-            if (color != validatedColorRef || colorId != validatedColorId
-                    || width != validatedWidth || height != validatedHeight) {
+            if (colorId != validatedColorId || width != validatedWidth || height != validatedHeight) {
                 if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                    validatedColorRef = null;
+                    validatedColorId = 0;
                     return;
                 }
-                validatedColorRef = color;
                 validatedColorId = colorId;
                 validatedWidth = width;
                 validatedHeight = height;
@@ -191,7 +187,7 @@ public final class WetGroundRenderer {
             broken = true;
             failures++;
             retryAt = System.nanoTime() + 3_000_000_000L * failures;
-            validatedColorRef = null;
+            validatedColorId = 0;
             LOGGER.error("Wet ground failed (attempt {})", failures, t);
         } finally {
             if (sourceFramebuffer != 0) {

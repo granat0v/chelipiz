@@ -44,7 +44,6 @@ public final class SnowSurfacePass {
     private static int sceneTex;
     private static int sceneW;
     private static int sceneH;
-    private static GlTexture validatedColorRef;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
@@ -253,8 +252,7 @@ public final class SnowSurfacePass {
         POS_BUF.flip();
         META_BUF.flip();
 
-        STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
-                | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
+        STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
             if (program == null) {
@@ -283,13 +281,11 @@ public final class SnowSurfacePass {
             }
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-            if (color != validatedColorRef || colorId != validatedColorId
-                    || width != validatedWidth || height != validatedHeight) {
+            if (colorId != validatedColorId || width != validatedWidth || height != validatedHeight) {
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                    validatedColorRef = null;
+                    validatedColorId = 0;
                     return;
                 }
-                validatedColorRef = color;
                 validatedColorId = colorId;
                 validatedWidth = width;
                 validatedHeight = height;
@@ -372,7 +368,7 @@ public final class SnowSurfacePass {
             broken = true;
             failures++;
             retryAt = System.nanoTime() + 3_000_000_000L * failures;
-            validatedColorRef = null;
+            validatedColorId = 0;
             LOGGER.error("Snow surface pass failed (attempt {})", failures, t);
         } finally {
             if (framebuffer != 0) {

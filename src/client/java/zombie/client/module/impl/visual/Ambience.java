@@ -739,8 +739,18 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final int[] pTrailHead = new int[MAX_PARTICLES];
     private final int[] pTrailLen = new int[MAX_PARTICLES];
     private final float[] pTrailTimer = new float[MAX_PARTICLES];
+    private final int[] pGroundBx = new int[MAX_PARTICLES];
+    private final int[] pGroundBz = new int[MAX_PARTICLES];
+    private final int[] pGroundY = new int[MAX_PARTICLES];
     private final double[] trailPtsBuf = new double[FIREFLY_TRAIL * 3];
     private final float[] trailWidthsBuf = new float[FIREFLY_TRAIL];
+    private int curTrailHead;
+    private int curTrailTail;
+    private float curTrailFade;
+    private final WorldFx.Gradient trailGrad = u ->
+            alpha(lerpColor(curTrailTail, curTrailHead, u), curTrailFade * (0.04f + 0.54f * u * u));
+    private static final boolean SHOT_POLL_ENABLED =
+            "true".equals(System.getenv("GITHUB_ACTIONS")) || Boolean.getBoolean("zombie.ambienceShot");
     private boolean poolInit;
     private int lastPoolMode = -1;
     private long lastFrameNs;
@@ -969,7 +979,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     // ------------------------------------------------------------------ Mood, Season & CI preset override
 
     private void pollShotPreset(long now) {
-        if (now - lastShotPollNs < 250_000_000L) {
+        if (!SHOT_POLL_ENABLED || now - lastShotPollNs < 250_000_000L) {
             return;
         }
         lastShotPollNs = now;
@@ -1769,13 +1779,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             float radius = particleRadius.getFloat();
             float height = Math.max(8f, radius * 0.62f);
             float amountK = (leavesNow ? leafAmount.getFloat() : particleAmount.getFloat()) / 100f;
-            int cap = (pMode == MODE_FIREFLIES) ? (Optimazer.isLowPower() ? 48 : 96) : MAX_PARTICLES;
-            int target = Math.max(18, Math.min(cap, Math.round(MAX_PARTICLES * 0.42f * amountK * scale)));
+            int cap = (pMode == MODE_FIREFLIES) ? (Optimazer.isLowPower() ? 36 : 64) : MAX_PARTICLES;
+            int target = Math.max(16, Math.min(cap, Math.round(MAX_PARTICLES * 0.30f * amountK * scale)));
 
             if (!poolInit || lastPoolMode != pMode) {
                 lastPoolMode = pMode;
                 poolInit = true;
-                for (int i = 0; i < MAX_PARTICLES; i++) {
+                for (int i = 0; i < target; i++) {
                     respawnParticle(i, pMode, cx, cy, cz, radius, height, true);
                 }
             }
@@ -1794,9 +1804,19 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     px[i] += (pvx[i] + wx * 0.28 + ffx) * dt;
                     py[i] += (pvy[i] * 0.45 + ffy) * dt;
                     pz[i] += (pvz[i] + wz * 0.28 + ffz) * dt;
-                    // Keep fireflies softly hugging grass/tree canopy height
+                    // Keep fireflies softly hugging grass/tree canopy height (cached per XZ block!)
                     if (mc.world != null) {
-                        int g = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 20);
+                        int gbx = (int) Math.floor(px[i]);
+                        int gbz = (int) Math.floor(pz[i]);
+                        int g;
+                        if (pGroundBx[i] == gbx && pGroundBz[i] == gbz) {
+                            g = pGroundY[i];
+                        } else {
+                            g = groundY(mc.world, gbx, gbz, (int) Math.floor(cy) + 20);
+                            pGroundBx[i] = gbx;
+                            pGroundBz[i] = gbz;
+                            pGroundY[i] = g;
+                        }
                         if (g > mc.world.getBottomY()) {
                             double minY = g + 0.55;
                             double maxY = g + 5.2;
@@ -1846,12 +1866,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                             float u = (float) k / (float) (lenPts - 1); // 0 = old tail tip, 1 = firefly head
                             trailWidthsBuf[k] = pSize[i] * (0.04f + 0.82f * u * u);
                         }
-                        final float fTrail = fade;
-                        final int hC = headCol;
-                        final int tC = tailCol;
+                        curTrailFade = fade;
+                        curTrailHead = headCol;
+                        curTrailTail = tailCol;
                         WorldFx.glow(0.85f);
-                        WorldFx.ribbonCross(true, WorldFx.STRIP, trailPtsBuf, lenPts, trailWidthsBuf,
-                                u -> alpha(lerpColor(tC, hC, u), fTrail * (0.04f + 0.54f * u * u)));
+                        WorldFx.ribbonCross(true, WorldFx.STRIP, trailPtsBuf, lenPts, trailWidthsBuf, trailGrad);
                     }
 
                     // 2) Thick, warm, balanced glowing firefly body (never blows out into white comets)
@@ -1892,9 +1911,19 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     double dz = pz[i] - cz;
                     boolean out = pAge[i] >= pLife[i] || dx * dx + dz * dz > (radius + 3f) * (radius + 3f)
                             || py[i] < cy - height || py[i] > cy + height * 1.3;
-                    // FPS win: only query groundY when a leaf/petal is actually near ground height!
-                    if (isLeafOrPetal && fallenLeaves.isEnabled() && !out && py[i] <= cy + 4.5) {
-                        int top = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 12);
+                    // Huge CPU win: cache groundY per XZ block and only query near ground height!
+                    if (isLeafOrPetal && fallenLeaves.isEnabled() && !out && py[i] <= cy + 4.5 && mc.world != null) {
+                        int gbx = (int) Math.floor(px[i]);
+                        int gbz = (int) Math.floor(pz[i]);
+                        int top;
+                        if (pGroundBx[i] == gbx && pGroundBz[i] == gbz) {
+                            top = pGroundY[i];
+                        } else {
+                            top = groundY(mc.world, gbx, gbz, (int) Math.floor(cy) + 12);
+                            pGroundBx[i] = gbx;
+                            pGroundBz[i] = gbz;
+                            pGroundY[i] = top;
+                        }
                         if (top > mc.world.getBottomY() && py[i] <= top + 0.05) {
                             addFallenLeaf(px[i], top + 0.025, pz[i], pRot[i], pSize[i], pShape[i], pColor[i]);
                             out = true;
@@ -1997,8 +2026,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         px[i] = cx + Math.cos(ang) * rad;
         pz[i] = cz + Math.sin(ang) * rad;
         py[i] = spread ? cy + (random.nextDouble() * 2 - 1) * h : cy + h * (mode == MODE_EMBERS ? -0.7 : 0.85);
+        pGroundBx[i] = Integer.MIN_VALUE;
+        pGroundBz[i] = Integer.MIN_VALUE;
         if (mode == MODE_FIREFLIES && mc.world != null) {
-            int g = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 20);
+            int gbx = (int) Math.floor(px[i]);
+            int gbz = (int) Math.floor(pz[i]);
+            int g = groundY(mc.world, gbx, gbz, (int) Math.floor(cy) + 20);
+            pGroundBx[i] = gbx;
+            pGroundBz[i] = gbz;
+            pGroundY[i] = g;
             if (g > mc.world.getBottomY()) {
                 py[i] = g + 0.7 + random.nextDouble() * 3.8;
             }
@@ -2471,10 +2507,10 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         System.arraycopy(ebox, from * 6, ebox, to * 6, 6);
     }
 
-    /** Walks down past air, tree canopies, vines & plants so fallen leaves & lightning hit real terrain. */
+    // Avoid per-frame full-res groundY thrashing when particles are far above ground
     private int groundY(ClientWorld world, int x, int z, int maxY) {
         int start = Math.min(world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z), maxY);
-        int minY = Math.max(world.getBottomY(), start - 40);
+        int minY = Math.max(world.getBottomY(), start - 16);
         for (int y = start; y >= minY; y--) {
             cursor.set(x, y - 1, z);
             BlockState st = world.getBlockState(cursor);
