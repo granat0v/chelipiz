@@ -15,22 +15,27 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.util.Hand;
+import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.NumberSetting;
+import zombie.client.util.Anticheat;
 import zombie.client.util.Clicks;
 import zombie.client.util.Rotations;
 
 /**
  * Melee aura with server-order-safe timing: the rotation is sent before the hit (like vanilla),
- * the hit fires only when the look the server already has is on the target, and aim/timing are
- * humanized (momentum turns, random aim points, non-metronome pacing) the way Meteor and
- * ThunderHack handle it. Per-anticheat limits come from {@link ServerProfile}.
+ * the hit fires only when the look the server already has is on the target. Built against what
+ * Grim, Polar and the neural anticheats (WepAC/DaynAC-style ML over aim/timing features) look
+ * for: no snap-tightening (smooth aim-in and aim-out), no monotonic angle lock-on (smooth aim
+ * noise and drift), no metronome timing, random visible aim points inside the hitbox, and
+ * per-module anticheat limits.
  */
 public final class AttackAura extends Module {
     private final ModeSetting mode = add(new ModeSetting("Режим", "Одна цель", "Одна цель", "Переключение", "Несколько"));
@@ -41,7 +46,19 @@ public final class AttackAura extends Module {
     private final MultiSetting targets = add(new MultiSetting("Цели", List.of("Игроки", "Мобы", "Животные", "Невидимые"), "Игроки", "Мобы"));
     private final ModeSetting sort = add(new ModeSetting("Сначала", "Ближние", "Ближние", "Слабые", "По прицелу", "Броня", "Откат"));
     private final NumberSetting fov = add(new NumberSetting("Обзор", 180, 1, 180, 5, "°"));
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар")
+            .describe("Свой античит только для этой функции"));
     private final ModeSetting rotation = add(new ModeSetting("Повороты", "Тихие", "Выкл", "Камера", "Тихие"));
+    private final NumberSetting smoothness = add(new NumberSetting("Плавность", 0.85, 0.3, 1.0, 0.05, "x")
+            .describe("Множитель скорости поворота и рамп"));
+    private final NumberSetting aimNoise = add(new NumberSetting("Шум прицела", 2.5, 0.0, 6.0, 0.5, "°")
+            .describe("Плавный дрейф точки прицеливания — против нейро-античитов"));
+    private final BoolSetting smoothIn = add(new BoolSetting("Плавный вход", true)
+            .describe("Прицел и удары плавно набирают силу вместо рывка (против snap-фактора)"));
+    private final BoolSetting smoothOut = add(new BoolSetting("Плавный выход", true)
+            .describe("При потере цели взгляд плавно возвращается, а не обрывается"));
+    private final BoolSetting visiblePoints = add(new BoolSetting("Видимые точки", true)
+            .describe("Целиться только в видимые точки хитбокса (корректно через блоки)"));
     private final ModeSetting aimPoint = add(new ModeSetting("Точка прицела", "Случайно", "Центр", "Случайно"));
     private final ModeSetting timing = add(new ModeSetting("Тайминг", "Кулдаун", "Кулдаун", "Клики"));
     private final NumberSetting cooldown = add(new NumberSetting("Готовность удара", 95, 50, 100, 1, "%")
@@ -68,6 +85,14 @@ public final class AttackAura extends Module {
     private int weaponSlot = -1;
     private long weaponSetAt;
 
+    // smooth in/out state
+    private long acquireAt;
+    private long rampInMs = 300;
+    private long attackReadyAt;
+    private long releaseAt;
+    private Vec3d releaseAim;
+    private double noiseSeed = ThreadLocalRandom.current().nextDouble() * 100.0;
+
     private static LivingEntity lastTarget;
     private static long lastTargetAt;
 
@@ -77,18 +102,19 @@ public final class AttackAura extends Module {
     }
 
     public AttackAura() {
-        super("AttackAura", "Бьёт цели с человекоподобными поворотами и безопасным порядком пакетов", Category.COMBAT);
+        super("AttackAura", "Бьёт цели с человекоподобными поворотами, шумами и безопасным порядком пакетов", Category.COMBAT);
     }
 
     @Override
     public String suffix() {
-        return mode.get();
+        return mode.get() + " · " + bypass.get();
     }
 
     @Override
     protected void onDisable() {
         locked = null;
         aimAt = null;
+        releaseAt = 0;
         restoreWeapon();
     }
 
@@ -108,6 +134,7 @@ public final class AttackAura extends Module {
         List<LivingEntity> found = collect(client, player);
         LivingEntity target = pick(player, found);
         if (target == null) {
+            releaseAim(player, now);
             locked = null;
             aimAt = null;
             if (now - weaponSetAt > 600L) {
@@ -115,6 +142,7 @@ public final class AttackAura extends Module {
             }
             return;
         }
+        releaseAt = 0;
 
         // Choose the victims FIRST so the rotation always points at the entity that gets hit.
         List<LivingEntity> hit = new ArrayList<>();
@@ -128,7 +156,10 @@ public final class AttackAura extends Module {
         }
         if (hit.get(0) != locked || aimAt == null) {
             locked = hit.get(0);
-            aimAt = aimPoint(locked);
+            aimAt = visibleAimPoint(client, player, locked);
+            acquireAt = now;
+            rampInMs = ThreadLocalRandom.current().nextLong(200, 460);
+            attackReadyAt = now + (smoothIn.enabled() ? (long) (rampInMs * 0.6) : 0);
         }
 
         // Weapon: best hotbar weapon (axe preferred when the target blocks with a shield).
@@ -140,13 +171,19 @@ public final class AttackAura extends Module {
         }
 
         // Rotation phase: always BEFORE the hit, like vanilla. Silent mode waits until the look
-        // actually sent to the server is on the target, so the hit validates against it.
+        // actually sent to the server is on the target, so the hit validates against it. The aim
+        // carries a smooth noise drift and ramps in/out, so neither snap-factor nor a monotonic
+        // angle lock-on shows up in the features neural anticheats score.
         boolean settled = true;
+        Vec3d noisy = withNoise(aimAt, player);
+        float strength = aimStrength(now);
         if (rotation.is("Тихие")) {
-            Rotations.aimAt(aimAt.x, aimAt.y, aimAt.z);
+            float maxStep = Anticheat.turnPerTick(bypass.get()) * smoothness.getFloat() * Math.max(0.25f, strength);
+            Rotations.aimAt(noisy.x, noisy.y, noisy.z, maxStep, Anticheat.gcdRotations(bypass.get()),
+                    Anticheat.moveFixConeDeg(bypass.get()));
             settled = Rotations.isSettled(settleTolerance(player, locked));
         } else if (rotation.is("Камера")) {
-            face(player, aimAt);
+            face(player, noisy);
             settled = angleTo(player, locked) <= settleTolerance(player, locked) * 2.0f;
         }
 
@@ -162,7 +199,7 @@ public final class AttackAura extends Module {
         }
 
         // Timing gate (cooldown pacing or humanized CPS model).
-        if (now < nextAttackAt) {
+        if (now < nextAttackAt || now < attackReadyAt) {
             return;
         }
         if (timing.is("Кулдаун") && player.getAttackCooldownProgress(0.5f) < cooldown.get() / 100.0) {
@@ -187,11 +224,92 @@ public final class AttackAura extends Module {
         lastTarget = hit.get(0);
         lastTargetAt = now;
         if (timing.is("Клики")) {
-            nextAttackAt = now + Clicks.intervalMs(minCps.getInt(), maxCps.getInt(), ServerProfile.clickChaos());
+            double ramp = smoothIn.enabled() ? 0.55 + 0.45 * aimStrength(now) : 1.0;
+            nextAttackAt = now + (long) (Clicks.intervalMs(minCps.getInt(), maxCps.getInt(), Anticheat.clickChaos(bypass.get())) / ramp);
         } else {
-            // humans are not metronomes even with a full cooldown
-            nextAttackAt = now + ThreadLocalRandom.current().nextLong(5, 60);
+            // humans are not metronomes even with a full cooldown, and they hesitate sometimes
+            long extra = ThreadLocalRandom.current().nextLong(5, 60);
+            if (ThreadLocalRandom.current().nextDouble() < 0.05) {
+                extra += ThreadLocalRandom.current().nextLong(180, 420);
+            }
+            nextAttackAt = now + extra;
         }
+    }
+
+    /** 0..1 — how "into" the fight the aura is (ramp-in after acquisition). */
+    private float aimStrength(long now) {
+        if (!smoothIn.enabled()) {
+            return 1f;
+        }
+        float s = (now - acquireAt) / (float) rampInMs;
+        return MathHelper.clamp(s, 0f, 1f);
+    }
+
+    /** Smooth decaying aim back toward the camera when the target is gone. */
+    private void releaseAim(ClientPlayerEntity player, long now) {
+        if (!smoothOut.enabled() || !rotation.is("Тихие") || aimAt == null) {
+            return;
+        }
+        if (releaseAt == 0) {
+            releaseAt = now;
+            releaseAim = aimAt;
+        }
+        float t = (now - releaseAt) / 220f;
+        if (t >= 1f) {
+            releaseAt = 0;
+            return;
+        }
+        Vec3d camera = new Vec3d(player.getX(), player.getEyePos().y, player.getZ()).add(player.getRotationVector().multiply(3.0));
+        Vec3d eased = releaseAim.lerp(camera, t);
+        Rotations.aimAt(eased.x, eased.y, eased.z, Anticheat.turnPerTick(bypass.get()) * smoothness.getFloat(),
+                Anticheat.gcdRotations(bypass.get()), Anticheat.moveFixConeDeg(bypass.get()));
+    }
+
+    /** Smooth low-frequency noise on the aim point: humans drift, machines do not. */
+    private Vec3d withNoise(Vec3d point, ClientPlayerEntity player) {
+        double deg = aimNoise.get();
+        if (deg <= 0.05) {
+            return point;
+        }
+        double seconds = (System.currentTimeMillis() % 100000L) / 1000.0;
+        double distance = point.distanceTo(player.getEyePos());
+        double amplitude = Math.tan(Math.toRadians(deg)) * Math.max(1.0, distance);
+        double nx = smoothNoise(seconds, noiseSeed);
+        double ny = smoothNoise(seconds, noiseSeed + 31.7);
+        double nz = smoothNoise(seconds, noiseSeed + 67.3);
+        return point.add(nx * amplitude, ny * amplitude * 0.5, nz * amplitude);
+    }
+
+    /** Value-noise-like smooth drift in [-1, 1]. */
+    private static double smoothNoise(double t, double seed) {
+        return (Math.sin(t * 1.7 + seed) + Math.sin(t * 2.9 + seed * 1.7) * 0.6
+                + Math.sin(t * 5.3 + seed * 2.3) * 0.3) / 1.9;
+    }
+
+    /** A visible point inside the target box — real players do not stare at box centers or through walls. */
+    private Vec3d visibleAimPoint(MinecraftClient client, ClientPlayerEntity player, LivingEntity target) {
+        Vec3d eyes = player.getEyePos();
+        if (!visiblePoints.enabled()) {
+            return aimPoint(target);
+        }
+        Vec3d first = aimPoint(target);
+        if (visible(client, player, eyes, first)) {
+            return first;
+        }
+        for (int i = 0; i < 6; i++) {
+            Vec3d alt = aimPoint(target);
+            if (visible(client, player, eyes, alt)) {
+                return alt;
+            }
+        }
+        return target.getBoundingBox().getCenter();
+    }
+
+    /** True when no block stands between the eyes and the point. */
+    private static boolean visible(MinecraftClient client, ClientPlayerEntity player, Vec3d eyes, Vec3d point) {
+        var hit = client.world.raycast(new RaycastContext(eyes, point, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.ANY, player));
+        return hit.getType() == HitResult.Type.MISS || hit.getPos().squaredDistanceTo(point) < 0.36;
     }
 
     private List<LivingEntity> collect(MinecraftClient client, ClientPlayerEntity player) {
@@ -245,9 +363,9 @@ public final class AttackAura extends Module {
     }
 
     /** A point inside the target box — real players do not stare at box centers. */
-    private static Vec3d aimPoint(LivingEntity target) {
+    private Vec3d aimPoint(LivingEntity target) {
         var box = target.getBoundingBox();
-        if (ThreadLocalRandom.current().nextDouble() < 0.25) {
+        if (aimPoint.is("Центр") || ThreadLocalRandom.current().nextDouble() < 0.25) {
             return box.getCenter();
         }
         ThreadLocalRandom random = ThreadLocalRandom.current();

@@ -14,7 +14,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
-import zombie.client.module.impl.ServerProfile;
 import zombie.client.module.impl.combat.fake.DamageMath;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.NumberSetting;

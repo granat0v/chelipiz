@@ -25,11 +25,14 @@ public class ClientPlayerRotMixin {
         ClientPlayerEntity self = (ClientPlayerEntity) (Object) this;
         zombie$realYaw = self.getYaw();
         zombie$realPitch = self.getPitch();
+        zombie.client.module.impl.Velocity.beforeMoveSend(self);
         Rotations.beginSend(self);
     }
 
     @Inject(method = "sendMovementPackets", at = @At("RETURN"))
     private void zombie$afterPackets(CallbackInfo ci) {
-        Rotations.endSend((ClientPlayerEntity) (Object) this, zombie$realYaw, zombie$realPitch);
+        ClientPlayerEntity self = (ClientPlayerEntity) (Object) this;
+        Rotations.endSend(self, zombie$realYaw, zombie$realPitch);
+        zombie.client.module.impl.Velocity.afterMoveSend(self);
     }
 }

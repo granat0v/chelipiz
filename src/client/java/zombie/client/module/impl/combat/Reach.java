@@ -8,7 +8,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
-import zombie.client.module.impl.ServerProfile;
+import zombie.client.util.Anticheat;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.NumberSetting;
 
@@ -21,6 +21,8 @@ public final class Reach extends Module {
     private final NumberSetting angle = add(new NumberSetting("Angle", 3.5, 1.0, 15.0, 0.5, "°"));
     private final NumberSetting chance = add(new NumberSetting("Chance", 35, 5, 100, 5, "%"));
     private final BoolSetting onlyMoving = add(new BoolSetting("Only moving", true));
+    private final zombie.client.module.setting.ModeSetting bypass =
+            add(new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар"));
 
     private long nextAt;
 
@@ -41,7 +43,7 @@ public final class Reach extends Module {
         if (now < nextAt) {
             return;
         }
-        double cap = Math.min(range.get(), ServerProfile.reachCap());
+        double cap = Math.min(range.get(), Anticheat.reachCap(bypass.get()));
         double halfAngle = angle.get() / 2.0;
         PlayerEntity best = null;
         double bestScore = Double.MAX_VALUE;

@@ -63,6 +63,7 @@ public final class VanillaText {
      */
     public static float draw(Canvas c, OrderedText text, float x, float cy, float scale, int color) {
         MinecraftClient mc = MinecraftClient.getInstance();
+        text = zombie.client.util.NameProtectText.transform(text); // NameProtect
         float width = mc.textRenderer.getWidth(text) * scale;
         float gui = (float) mc.getWindow().getScaleFactor();
         float k = c.pixelScale() * scale / gui;
