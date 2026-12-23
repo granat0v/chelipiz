@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.setting.ActionSetting;
+import zombie.client.module.setting.BoolSetting;
 import zombie.client.render.font.Icons;
 import zombie.client.render.fx.AmbienceSkyPass;
 
@@ -57,6 +58,8 @@ public final class Optimazer extends Module {
     @SuppressWarnings("unused")
     private final ActionSetting optimizeButton = add(new ActionSetting("Optimize now", Icons.BOLT, this::runOneClick)
             .describe("One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)"));
+    private final BoolSetting syncMods = add(new BoolSetting("Sync opt mods", true)
+            .describe("Automatically coordinates Optimazer with Sodium, Sodium Extra, ZakoOpt, EntityCulling, MoreCulling, Dynamic FPS, Lithium, FerriteCore, and others"));
 
     // Hardware profile (filled once on render thread)
     private volatile boolean profiled;
@@ -151,13 +154,15 @@ public final class Optimazer extends Module {
             return "";
         }
         int fps = Math.round(smoothFps);
+        String modsTag = syncMods.enabled() && OptModCompat.activeCount() > 0
+                ? " · " + OptModCompat.activeCount() + "m" : "";
         if (onBattery) {
-            return fps + " FPS · Eco";
+            return fps + " FPS · Eco" + modsTag;
         }
         return switch (tier) {
-            case 4, 3 -> fps + " FPS · Max";
-            case 2, 1 -> fps + " FPS · Auto";
-            default -> fps + " FPS";
+            case 4, 3 -> fps + " FPS · Max" + modsTag;
+            case 2, 1 -> fps + " FPS · Auto" + modsTag;
+            default -> fps + " FPS" + modsTag;
         };
     }
 
@@ -172,6 +177,9 @@ public final class Optimazer extends Module {
         lastTierChangeNs = now;
         lastChunkAdjustNs = now;
         lastJoinNs = now;
+        if (syncMods.enabled()) {
+            OptModCompat.logReport(LOG);
+        }
         if (memoryBean == null) {
             try {
                 memoryBean = ManagementFactory.getMemoryMXBean();
@@ -282,26 +290,34 @@ public final class Optimazer extends Module {
         double hSpeedSq = vel.x * vel.x + vel.z * vel.z;
         movingFast = mc.player.isGliding() || hSpeedSq > 0.095;
 
+        boolean compat = syncMods.enabled();
+        long adjustCooldown = (compat && OptModCompat.hasChunkSpeedMods() && tier == 0)
+                ? 4_000_000_000L : 8_000_000_000L;
+
         // Safe view/simulation distance tuning strictly outside combat & after world warmup
         if (!inCombat && mc.currentScreen == null && !mc.getWindow().isMinimized()
                 && now - lastJoinNs > 6_000_000_000L
-                && now - lastChunkAdjustNs > 8_000_000_000L) {
+                && now - lastChunkAdjustNs > adjustCooldown) {
             adjustDistancesCalmly(now);
         }
 
-        // Unfocused FPS throttle (saves CPU/GPU/battery immediately when alt-tabbed)
+        // Unfocused FPS throttle (delegated to Dynamic FPS when installed so they never fight over maxFps)
         GameOptions o = mc.options;
-        if (o != null) {
+        if (o != null && !(compat && OptModCompat.hasDynamicFps())) {
             int wantCap = (mc.getWindow() != null && mc.getWindow().isMinimized()) ? 15
                     : onBattery ? Math.min(90, Math.max(60, refreshHz))
                     : Math.min(260, Math.max(120, refreshHz * 2));
             setIfDiff(o.getMaxFps(), wantCap);
         }
 
-        // Preventive GC strictly outside combat when heap climbs high
+        // Preventive GC strictly outside combat when heap climbs high; FerriteCore/ModernFix keep churn low
+        // so raise the threshold and cooldown to avoid unnecessary stop-the-world pauses.
+        boolean memoryMods = compat && OptModCompat.hasMemoryMods();
+        long gcCooldown = memoryMods ? 60_000_000_000L : 35_000_000_000L;
+        float gcThreshold = memoryMods ? 0.88f : (maxRamMb <= 3072L ? 0.74f : 0.82f);
         if ((now - lastCombatNs > 8_000_000_000L || mc.currentScreen != null)
-                && now - lastGcNs > 35_000_000_000L
-                && heapRatio > (maxRamMb <= 3072L ? 0.74f : 0.82f)) {
+                && now - lastGcNs > gcCooldown
+                && heapRatio > gcThreshold) {
             lastGcNs = now;
             System.gc();
         }
@@ -400,22 +416,46 @@ public final class Optimazer extends Module {
         if (o == null) {
             return;
         }
+        boolean compat = syncMods.enabled();
+        boolean sodium = compat && OptModCompat.hasSodium();
+        boolean sodiumExtra = compat && OptModCompat.hasSodiumExtra();
+        boolean vulkan = compat && OptModCompat.hasVulkanMod();
+
+        if (vulkan) {
+            // Avoid fighting VulkanMod-managed options
+            return;
+        }
         if (tier >= 1 || onBattery || softwareGl) {
             setIfDiff(o.getEntityShadows(), false);
-            setIfDiff(o.getCutoutLeaves(), false);
+            if (!sodium || tier >= 2 || softwareGl) {
+                setIfDiff(o.getCutoutLeaves(), false);
+            }
         } else if (hwPower >= 0.78f && !inCombat) {
             setIfDiff(o.getEntityShadows(), origEntityShadows);
+            if (sodium) {
+                setIfDiff(o.getCutoutLeaves(), origCutoutLeaves);
+            }
         }
-        if (!AmbienceSkyPass.replacesSky()) {
+        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && tier == 0)) {
             CloudRenderMode wantCloud = (tier >= 1 || onBattery || hwPower < 0.70f)
                     ? CloudRenderMode.OFF : CloudRenderMode.FAST;
             setIfDiff(o.getCloudRenderMode(), wantCloud);
         }
         double scale = Math.max(0.5, Math.min(1.0,
                 (0.55 + 0.42 * hwPower) - tier * 0.085 - (inCombat ? 0.06 : 0.0)));
+        if (compat && OptModCompat.hasZakoOpt() && tier <= 1) {
+            // ZakoOpt already handles far entity/item LOD smoothly
+            scale = Math.max(scale, 0.80);
+        }
         double snapped = Math.round(scale * 20.0) / 20.0;
         setIfDiff(o.getEntityDistanceScaling(), snapped);
-        setIfDiff(o.getParticles(), tier >= 2 || inCombat ? ParticlesMode.MINIMAL : ParticlesMode.DECREASED);
+        ParticlesMode wantParticles = (tier >= 2 || inCombat)
+                ? ParticlesMode.MINIMAL
+                : (sodiumExtra && tier == 0 && origParticles == ParticlesMode.ALL
+                        ? ParticlesMode.ALL : ParticlesMode.DECREASED);
+        if (!(compat && OptModCompat.hasZakoOpt() && tier == 0 && !inCombat)) {
+            setIfDiff(o.getParticles(), wantParticles);
+        }
     }
 
     private void adjustDistancesCalmly(long now) {
@@ -423,12 +463,14 @@ public final class Optimazer extends Module {
         if (o == null) {
             return;
         }
+        boolean compat = syncMods.enabled();
+        int dropTier = (compat && OptModCompat.hasSodium() && hwPower >= 0.45f) ? 3 : 2;
         int curView = o.getViewDistance().getValue();
         int curSim = o.getSimulationDistance().getValue();
         int minView = Math.max(5, Math.min(baseViewDistance, Math.round(baseViewDistance * 0.62f)));
         int minSim = Math.max(4, Math.min(baseSimDistance, Math.round(baseSimDistance * 0.62f)));
 
-        if (tier >= 2 && curView > minView) {
+        if (tier >= dropTier && curView > minView) {
             setIfDiff(o.getViewDistance(), curView - 1);
             setIfDiff(o.getSimulationDistance(), Math.max(minSim, curSim - (curSim > minSim ? 1 : 0)));
             lastChunkAdjustNs = now;
@@ -499,10 +541,14 @@ public final class Optimazer extends Module {
             gpuScore = 1.0f;
         }
         hwPower = Math.max(0.05f, Math.min(1f, gpuScore * 0.55f + cpuScore * 0.25f + ramScore * 0.20f));
+        if (syncMods.enabled()) {
+            OptModCompat.logReport(LOG);
+        }
         computeBaseDistances();
-        LOG.info("Optimazer auto-profile: {} ({}), {} thr, {} MB, {} Hz, laptop={}, battery={}, power={}",
+        LOG.info("Optimazer auto-profile: {} ({}), {} thr, {} MB, {} Hz, laptop={}, battery={}, power={}, optMods={}",
                 gpuName, gpuVendor, cpuThreads, maxRamMb, refreshHz, laptopHint, onBattery,
-                String.format(Locale.ROOT, "%.2f", hwPower));
+                String.format(Locale.ROOT, "%.2f", hwPower),
+                syncMods.enabled() ? OptModCompat.activeCount() : 0);
     }
 
     private static boolean hasBatterySysfs() {
@@ -534,7 +580,8 @@ public final class Optimazer extends Module {
 
     private void computeBaseDistances() {
         float eff = onBattery ? hwPower * 0.72f : hwPower;
-        baseViewDistance = Math.max(6, Math.min(14, Math.round(6f + eff * 8f)));
+        int bonus = (syncMods.enabled() && OptModCompat.hasChunkSpeedMods() && !onBattery && !softwareGl) ? 1 : 0;
+        baseViewDistance = Math.max(6, Math.min(14, Math.round(6f + eff * 8f) + bonus));
         baseSimDistance = Math.max(5, Math.min(9, Math.round(5f + eff * 4f)));
     }
 
@@ -565,26 +612,45 @@ public final class Optimazer extends Module {
         }
         saveOriginalOptions(o);
 
+        boolean compat = syncMods.enabled();
+        boolean sodium = compat && OptModCompat.hasSodium();
+        boolean sodiumExtra = compat && OptModCompat.hasSodiumExtra();
+        boolean dynamicFps = compat && OptModCompat.hasDynamicFps();
+        boolean vulkan = compat && OptModCompat.hasVulkanMod();
+
         boolean high = hwPower >= 0.72f && !onBattery;
         boolean mid = hwPower >= 0.42f && !softwareGl;
 
         setIfDiff(o.getViewDistance(), baseViewDistance);
         setIfDiff(o.getSimulationDistance(), baseSimDistance);
-        setIfDiff(o.getEntityDistanceScaling(), high ? 0.85 : mid ? 0.72 : 0.55);
-        setIfDiff(o.getParticles(), high ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL);
-        if (!AmbienceSkyPass.replacesSky()) {
+        double entityScale = high ? 0.85 : mid ? 0.72 : 0.55;
+        if (compat && OptModCompat.hasZakoOpt()) {
+            entityScale = Math.max(entityScale, 0.85);
+        }
+        setIfDiff(o.getEntityDistanceScaling(), entityScale);
+        if (!(compat && OptModCompat.hasZakoOpt() && high)) {
+            setIfDiff(o.getParticles(), high ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL);
+        }
+        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && high)) {
             setIfDiff(o.getCloudRenderMode(), high ? CloudRenderMode.FAST : CloudRenderMode.OFF);
         }
-        setIfDiff(o.getCloudRenderDistance(), high ? 16 : 6);
+        if (!sodiumExtra) {
+            setIfDiff(o.getCloudRenderDistance(), high ? 16 : 6);
+            setIfDiff(o.getBiomeBlendRadius(), high ? 1 : 0);
+        }
         setIfDiff(o.getEntityShadows(), false);
-        setIfDiff(o.getAo(), mid);
-        setIfDiff(o.getBiomeBlendRadius(), high ? 1 : 0);
-        setIfDiff(o.getCutoutLeaves(), false);
-        setIfDiff(o.getVignette(), false);
-        int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
-                : Math.min(260, Math.max(120, refreshHz * 2));
-        setIfDiff(o.getMaxFps(), cap);
-        setIfDiff(o.getEnableVsync(), false);
+        if (!vulkan) {
+            // Sodium keeps AO much cheaper than vanilla
+            setIfDiff(o.getAo(), sodium ? (hwPower >= 0.30f && !softwareGl) : mid);
+            setIfDiff(o.getCutoutLeaves(), sodium && high);
+            setIfDiff(o.getVignette(), false);
+            setIfDiff(o.getEnableVsync(), false);
+        }
+        if (!dynamicFps || (!onBattery && (mc.getWindow() == null || !mc.getWindow().isMinimized()))) {
+            int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
+                    : Math.min(260, Math.max(120, refreshHz * 2));
+            setIfDiff(o.getMaxFps(), cap);
+        }
     }
 
     private void restoreOriginalOptions() {
@@ -633,36 +699,43 @@ public final class Optimazer extends Module {
         }
         float q = self.qualityFactor;
         boolean pvp = self.inCombat;
+        boolean compat = self.syncMods.enabled();
+        boolean hasEntityCulling = compat && OptModCompat.hasEntityCulling();
+        boolean hasZako = compat && OptModCompat.hasZakoOpt();
+        boolean hasClumps = compat && OptModCompat.hasClumps();
 
         if (entity instanceof ArmorStandEntity || entity instanceof ItemFrameEntity || entity instanceof AmbientEntity) {
             double max = pvp ? 14.0 : 12.0 + 24.0 * q;
             return d2 > max * max;
         }
         if (entity instanceof ExperienceOrbEntity) {
-            double max = pvp ? 10.0 : 9.0 + 18.0 * q;
+            // Clumps merges XP orbs into fewer entities — keep a wider range so merged orbs stay visible
+            double max = hasClumps ? (24.0 + 14.0 * q) : (pvp ? 10.0 : 9.0 + 18.0 * q);
             return d2 > max * max;
         }
         if (entity instanceof ItemEntity) {
-            double max = pvp ? 18.0 : 12.0 + 26.0 * q;
+            double base = hasZako && self.tier <= 1 ? 24.0 : 12.0;
+            double max = pvp ? (hasZako ? 24.0 : 18.0) : base + 26.0 * q;
             return d2 > max * max;
         }
         if (entity instanceof PassiveEntity) {
-            double max = 14.0 + 40.0 * q;
+            double max = (hasZako && self.tier <= 1 ? 26.0 : 14.0) + 40.0 * q;
             if (d2 > max * max) {
                 return true;
             }
-            if (d2 > 18.0 * 18.0 && self.tier >= 1 && !inFront(entity)) {
+            if (!hasEntityCulling && d2 > 18.0 * 18.0 && self.tier >= 1 && !inFront(entity)) {
                 return true;
             }
         }
-        if (entity instanceof Monster && self.tier >= 1) {
+        if (entity instanceof Monster && self.tier >= (hasZako ? 2 : 1)) {
             double max = 20.0 + 26.0 * q;
             if (d2 > max * max && !inFront(entity)) {
                 return true;
             }
         }
-        // Behind-camera clutter cull (EntityCulling style)
-        if (d2 > 16.0 * 16.0 && !inFront(entity) && !(entity instanceof Monster)) {
+        // Behind-camera clutter cull; delegate wall/occlusion raytracing to EntityCulling when present at low tier
+        if ((!hasEntityCulling || self.tier >= 2)
+                && d2 > 16.0 * 16.0 && !inFront(entity) && !(entity instanceof Monster)) {
             return true;
         }
         return false;
@@ -681,8 +754,11 @@ public final class Optimazer extends Module {
         if (self == null) {
             return false;
         }
+        boolean compat = self.syncMods.enabled();
+        boolean externalParticles = compat && (OptModCompat.hasZakoOpt() || OptModCompat.hasParticleCore());
+        float base = (externalParticles && self.tier == 0 && !self.inCombat) ? 0.0f : 0.15f;
         float dropChance = Math.max(0f, Math.min(0.94f,
-                0.15f + self.pressure * 0.80f + (self.inCombat ? 0.16f : 0f) - (self.hwPower >= 0.85f ? 0.15f : 0f)));
+                base + self.pressure * 0.80f + (self.inCombat ? 0.16f : 0f) - (self.hwPower >= 0.85f ? 0.15f : 0f)));
         return dropChance > 0.02f && ThreadLocalRandom.current().nextFloat() < dropChance;
     }
 
@@ -757,8 +833,10 @@ public final class Optimazer extends Module {
                 : laptopHint ? (onBattery ? "Ноутбук (батарея)" : "Ноутбук (сеть)")
                 : hwPower >= 0.78f ? "Мощный ПК"
                 : hwPower >= 0.45f ? "Средний ПК" : "Эконом ПК";
+        String modsPart = syncMods.enabled() && OptModCompat.activeCount() > 0
+                ? " · " + OptModCompat.activeCount() + " модов" : "";
         return kind + " · " + cpuThreads + " пот. · " + maxRamMb + " МБ · " + refreshHz + " Hz"
                 + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс"
-                + " · Q " + Math.round(qualityFactor * 100f) + "%";
+                + " · Q " + Math.round(qualityFactor * 100f) + "%" + modsPart;
     }
 }
