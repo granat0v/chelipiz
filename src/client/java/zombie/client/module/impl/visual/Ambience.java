@@ -156,6 +156,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final BoolSetting fogShader = add(new BoolSetting("Volumetric shader fog", true)
             .visibleWhen(fogEnabled::isEnabled)
             .describe("Height-based Beer-Lambert mist with drifting 3D fBM banks, Mie sun scatter and lightning glow"));
+    private final BoolSetting fogFollowGround = add(new BoolSetting("Follow ground", true)
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
+            .describe("Anchors volumetric mist height to the terrain beneath you so it works at any altitude (flat world, valleys, mountains)"));
     private final NumberSetting fogHeight = add(new NumberSetting("Fog height", 70, -40, 220, 2).suffix(" Y")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
     private final NumberSetting fogFalloff = add(new NumberSetting("Fog thickness", 26, 6, 90, 2).suffix(" бл")
@@ -361,7 +364,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] fogSettings() {
-        return new Setting<?>[]{fogEnabled, fogShader, fogHeight, fogFalloff, fogDensity, fogDistance,
+        return new Setting<?>[]{fogEnabled, fogShader, fogFollowGround, fogHeight, fogFalloff, fogDensity, fogDistance,
                 fogSoftness, fogDrift, fogRays, fogColorMode, fogCustomColor, fogMix};
     }
 
@@ -1218,12 +1221,20 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Volumetric Fog API
 
+    private float smoothGroundY = Float.NaN;
+
     public boolean volumetricFogActive() {
         return fogEnabled.isEnabled() && fogShader.isEnabled() && fogDensity.getFloat() > 1f;
     }
 
+    public boolean volumetricShaderOwnsFog() {
+        return isEnabled() && volumetricFogActive();
+    }
+
     public float volumetricFogStrength() {
-        return Math.min(1f, (fogDensity.getFloat() / 100f) * Math.min(1f, postStrength() + 0.15f));
+        float d = fogDensity.getFloat() / 100f;
+        if (d <= 0.005f) return 0f;
+        return Math.min(1f, 0.42f + d * 0.65f);
     }
 
     public float fogStartDist() {
@@ -1236,9 +1247,20 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         return mc.options.getClampedViewDistance() * 16f * (fogDistance.getFloat() / 100f);
     }
 
-    public float fogBaseHeight() { return fogHeight.getFloat(); }
+    public float fogBaseHeight() {
+        if (fogFollowGround.isEnabled() && mc.player != null && mc.world != null) {
+            float target = (float) mc.player.getY() - 0.5f + (fogHeight.getFloat() - 70f);
+            if (Float.isNaN(smoothGroundY) || Math.abs(target - smoothGroundY) > 48f) {
+                smoothGroundY = target;
+            } else {
+                smoothGroundY += (target - smoothGroundY) * 0.05f;
+            }
+            return smoothGroundY;
+        }
+        return fogHeight.getFloat();
+    }
     public float fogThickness() { return fogFalloff.getFloat(); }
-    public float fogDensity() { return Math.max(0.05f, (fogDensity.getFloat() / 100f) * (0.65f + curFogPush * 0.9f)); }
+    public float fogDensity() { return Math.max(0.08f, (fogDensity.getFloat() / 100f) * (0.85f + curFogPush * 1.1f)); }
     public float fogDrift() { return fogDrift.getFloat() / 100f; }
     public float fogRays() { return fogRays.getFloat() / 100f; }
     public float windDirX() { return windDirX; }
@@ -1301,8 +1323,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return value;
         }
         if (fogShader.isEnabled()) {
-            // Leave vanilla fog gentle & wide so volumetric shader fog owns height/scatter detail
-            return value * 0.92f;
+            // Push vanilla flat fog far out so our raymarched volumetric shader fog completely owns the scene
+            return Math.max(value * 2.8f, fogEndDist() * 1.8f);
         }
         return fogStartDist();
     }
@@ -1312,7 +1334,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return value;
         }
         if (fogShader.isEnabled()) {
-            return Math.max(value, fogEndDist() * 1.15f);
+            return Math.max(value * 4.2f, fogEndDist() * 2.6f);
         }
         return fogEndDist();
     }

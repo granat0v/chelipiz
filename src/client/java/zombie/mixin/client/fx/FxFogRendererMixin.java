@@ -28,15 +28,25 @@ public abstract class FxFogRendererMixin {
         zombie.client.render.fx.AmbienceSkyPass.captureFogColor(color.x, color.y, color.z);
     }
 
-    /** FuckTrash: weather / biome haze and the liquid fog pushed out of sight. */
+    /** FuckTrash: weather / biome haze and the liquid fog pushed out of sight; also clears flat haze for volumetric shader fog. */
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private float zombie$envStart(float value) {
-        return zombie.client.module.impl.render.FuckTrash.environmentalFog(value);
+        float v = zombie.client.module.impl.render.FuckTrash.environmentalFog(value);
+        Ambience amb = Ambience.active();
+        if (amb != null && amb.volumetricShaderOwnsFog() && v > 18f && v < 1.0e30f) {
+            return v * 3.2f;
+        }
+        return v;
     }
 
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private float zombie$envEnd(float value) {
-        return zombie.client.module.impl.render.FuckTrash.environmentalFog(value);
+        float v = zombie.client.module.impl.render.FuckTrash.environmentalFog(value);
+        Ambience amb = Ambience.active();
+        if (amb != null && amb.volumetricShaderOwnsFog() && v > 18f && v < 1.0e30f) {
+            return v * 4.5f;
+        }
+        return v;
     }
 
     @ModifyVariable(method = WRITE, at = @At("HEAD"), argsOnly = true, ordinal = 2)
