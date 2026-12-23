@@ -9,6 +9,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.EntityHitResult;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
+import zombie.client.module.impl.AntiBot;
 import zombie.client.module.impl.Friends;
 import zombie.client.module.impl.ServerProfile;
 import zombie.client.module.setting.BoolSetting;
@@ -45,7 +46,7 @@ public final class TriggerBot extends Module {
         LivingEntity target = null;
         if (client.crosshairTarget instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity living && living.isAlive() && living != player
-                && !Friends.protects(living)
+                && !Friends.protects(living) && !AntiBot.isBot(living)
                 && living.getBoundingBox().squaredMagnitude(player.getEyePos()) <= range.get() * range.get()) {
             boolean allowed = living instanceof PlayerEntity p ? players.enabled() && !p.isSpectator()
                     : mobs.enabled();

@@ -8,6 +8,7 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
+import zombie.client.module.impl.AntiBot;
 import zombie.client.module.impl.Friends;
 import zombie.client.module.impl.ServerProfile;
 import zombie.client.module.setting.BoolSetting;
@@ -50,7 +51,7 @@ public final class AimAssist extends Module {
         double bestZ = 0;
         for (Entity entity : client.world.getEntities()) {
             if (!(entity instanceof PlayerEntity target) || target == player || !target.isAlive()
-                    || target.isSpectator() || Friends.protects(target)) {
+                    || target.isSpectator() || Friends.protects(target) || AntiBot.isBot(target)) {
                 continue;
             }
             if (target.getBoundingBox().squaredMagnitude(eyes) > reach * reach) {

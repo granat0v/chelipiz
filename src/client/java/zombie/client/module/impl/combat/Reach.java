@@ -60,7 +60,7 @@ public final class Reach extends Module {
             if (yawDiff > halfAngle) {
                 continue;
             }
-            if (score(distance) < bestScore) {
+            if (distance < bestScore) {
                 bestScore = distance;
                 best = target;
             }
@@ -78,9 +78,5 @@ public final class Reach extends Module {
         client.interactionManager.attackEntity(player, best);
         player.swingHand(Hand.MAIN_HAND);
         nextAt = now + 350L;
-    }
-
-    private static double score(double distance) {
-        return distance;
     }
 }
