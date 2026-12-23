@@ -468,7 +468,7 @@ public final class Optimazer extends Module {
         int curView = o.getViewDistance().getValue();
         int curSim = o.getSimulationDistance().getValue();
         int minView = Math.max(5, Math.min(baseViewDistance, Math.round(baseViewDistance * 0.62f)));
-        int minSim = Math.max(4, Math.min(baseSimDistance, Math.round(baseSimDistance * 0.62f)));
+        int minSim = Math.max(5, Math.min(baseSimDistance, Math.round(baseSimDistance * 0.62f)));
 
         if (tier >= dropTier && curView > minView) {
             setIfDiff(o.getViewDistance(), curView - 1);
