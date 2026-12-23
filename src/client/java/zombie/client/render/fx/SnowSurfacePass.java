@@ -40,6 +40,10 @@ public final class SnowSurfacePass {
 
     private static ShaderProgram program;
     private static int framebuffer;
+    private static int sceneFbo;
+    private static int sceneTex;
+    private static int sceneW;
+    private static int sceneH;
     private static GlTexture validatedColorRef;
     private static int validatedColorId;
     private static int validatedWidth;
@@ -207,6 +211,12 @@ public final class SnowSurfacePass {
                 || !(target.getDepthAttachment() instanceof GlTexture depth)) {
             return;
         }
+        int seasonMode = amb.seasonTintMode();
+        float seasonStrength = amb.seasonTintStrength();
+        boolean needSnow = amb.snowCoverStrength() > 0.005f || amb.snowFootprintsActive();
+        if (!needSnow && (seasonMode <= 0 || seasonStrength <= 0.01f)) {
+            return;
+        }
         int width = target.textureWidth;
         int height = target.textureHeight;
         int colorId = color.getGlId();
@@ -251,6 +261,7 @@ public final class SnowSurfacePass {
                         "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/snow_surface.fsh");
                 program.bind();
                 program.setInt("uDepth", 0);
+                program.setInt("uScene", 1);
                 uPrintPosLoc = program.uniform("uPrintPos[0]");
                 if (uPrintPosLoc < 0) {
                     uPrintPosLoc = program.uniform("uPrintPos");
@@ -260,6 +271,8 @@ public final class SnowSurfacePass {
                     uPrintMetaLoc = program.uniform("uPrintMeta");
                 }
                 framebuffer = glGenFramebuffers();
+                sceneFbo = glGenFramebuffers();
+                sceneTex = glGenTextures();
                 vertexArray = glGenVertexArrays();
                 nearest = glGenSamplers();
                 glSamplerParameteri(nearest, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -280,6 +293,27 @@ public final class SnowSurfacePass {
                 validatedWidth = width;
                 validatedHeight = height;
             }
+            // Copy scene colour ONLY when Autumn / Sakura tinting is active (zero cost in Winter or Off!)
+            if (seasonMode > 0 && seasonStrength > 0.01f) {
+                if (width != sceneW || height != sceneH) {
+                    glBindTexture(GL_TEXTURE_2D, sceneTex);
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0L);
+                    glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTex, 0);
+                    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                        sceneW = 0;
+                        sceneH = 0;
+                        return;
+                    }
+                    sceneW = width;
+                    sceneH = height;
+                }
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sceneFbo);
+                glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            }
+
             glViewport(0, 0, width, height);
             glDepthMask(false);
             glEnable(GL_BLEND);
@@ -289,6 +323,9 @@ public final class SnowSurfacePass {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, depth.getGlId());
             glBindSampler(0, nearest);
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, sceneTex);
+            glBindSampler(1, nearest);
 
             program.bind();
             WorldProjection.projection().invert(INV_PROJ);
@@ -300,10 +337,13 @@ public final class SnowSurfacePass {
             program.setFloat("uTime", WorldFx.time());
             program.setFloat("uCover", amb.snowCoverStrength());
             program.setFloat("uSparkle", amb.snowSparkle());
-            program.setFloat("uRadius", Optimazer.isLowPower() ? 48f : 96f);
+            program.setFloat("uRadius", Optimazer.isLowPower() ? 42f : 84f);
             program.setFloat("uDepthScale", amb.footprintDepth());
             program.setFloat("uDaylight", amb.daylightFactor(mc.world, WorldProjection.tickDelta()));
             program.setFloat("uFlash", amb.flashStrength());
+            program.setInt("uSeasonMode", seasonMode);
+            program.setFloat("uSeasonStrength", seasonStrength);
+            program.setFloat("uGroundY", amb.fogBaseHeight());
             float[] sun = amb.effectiveSunDirection(mc.world, WorldProjection.tickDelta());
             program.setVec3("uSunDir", sun[0], sun[1], sun[2]);
             program.setInt("uPrintCount", count);
@@ -317,6 +357,10 @@ public final class SnowSurfacePass {
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
+            glActiveTexture(GL_TEXTURE1);
+            glBindSampler(1, 0);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glActiveTexture(GL_TEXTURE0);
             glBindSampler(0, 0);
             glBindTexture(GL_TEXTURE_2D, 0);
         } catch (Throwable t) {

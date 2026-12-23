@@ -18,9 +18,9 @@ import java.nio.FloatBuffer;
 import static org.lwjgl.opengl.GL33C.*;
 
 /**
- * Full-screen depth-aware volumetric height fog pass driven by {@link Ambience}.
- * Uses Beer-Lambert optical depth, height falloff, wind-drifting 3D fBM mist banks,
- * Henyey-Greenstein sun/moon scatter and lightning flash illumination.
+ * Half-resolution depth-aware volumetric height fog pass driven by {@link Ambience}.
+ * Raymarches at 1/2 width &times; 1/2 height (4&times; fewer pixels on GPU) then smoothly composites
+ * over the scene framebuffer with hardware bilinear filtering for silky-smooth, blazing-fast fog.
  */
 public final class AmbienceFogPass {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/AmbienceFog");
@@ -30,13 +30,19 @@ public final class AmbienceFogPass {
     private static final FloatBuffer MAT_BUF = MemoryUtil.memAllocFloat(16);
 
     private static ShaderProgram program;
+    private static ShaderProgram composite;
     private static int framebuffer;
+    private static int fogFbo;
+    private static int fogTex;
+    private static int fogW;
+    private static int fogH;
     private static GlTexture validatedColorRef;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
     private static int vertexArray;
     private static int nearest;
+    private static int linear;
     private static boolean broken;
     private static long retryAt;
     private static int failures;
@@ -77,32 +83,51 @@ public final class AmbienceFogPass {
                         "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/ambience_fog.fsh");
                 program.bind();
                 program.setInt("uDepth", 0);
+                composite = ShaderProgram.fromResources("zombie:ambience_fog_comp",
+                        "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/ambience_fog_comp.fsh");
+                composite.bind();
+                composite.setInt("uFog", 0);
                 framebuffer = glGenFramebuffers();
+                fogFbo = glGenFramebuffers();
+                fogTex = glGenTextures();
                 vertexArray = glGenVertexArrays();
                 nearest = glGenSamplers();
                 glSamplerParameteri(nearest, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
                 glSamplerParameteri(nearest, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
                 glSamplerParameteri(nearest, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                 glSamplerParameteri(nearest, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                linear = glGenSamplers();
+                glSamplerParameteri(linear, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glSamplerParameteri(linear, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glSamplerParameteri(linear, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glSamplerParameteri(linear, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             }
-            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
-            if (color != validatedColorRef || colorId != validatedColorId
-                    || width != validatedWidth || height != validatedHeight) {
+
+            // Ensure half-resolution fog texture matches framebuffer aspect (4x fewer raymarched pixels!)
+            int q = amb.effectiveFogQuality(Optimazer.fogQuality());
+            int div = (q == 0 && Optimazer.isLowPower()) ? 3 : 2;
+            int rw = Math.max(1, width / div);
+            int rh = Math.max(1, height / div);
+            if (rw != fogW || rh != fogH) {
+                glBindTexture(GL_TEXTURE_2D, fogTex);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, rw, rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0L);
+                glBindFramebuffer(GL_FRAMEBUFFER, fogFbo);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fogTex, 0);
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                    validatedColorRef = null;
+                    fogW = 0;
+                    fogH = 0;
                     return;
                 }
-                validatedColorRef = color;
-                validatedColorId = colorId;
-                validatedWidth = width;
-                validatedHeight = height;
+                fogW = rw;
+                fogH = rh;
             }
-            glViewport(0, 0, width, height);
+
+            // Pass 1: raymarch fog into half-resolution texture (no blending, pure overwrite)
+            glBindFramebuffer(GL_FRAMEBUFFER, fogFbo);
+            glViewport(0, 0, rw, rh);
             glDepthMask(false);
-            glEnable(GL_BLEND);
-            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
-            glColorMask(true, true, true, false);
+            glDisable(GL_BLEND);
+            glColorMask(true, true, true, true);
             glBindVertexArray(vertexArray);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, depth.getGlId());
@@ -122,20 +147,47 @@ public final class AmbienceFogPass {
             program.setFloat("uFogHeight", amb.fogBaseHeight());
             program.setFloat("uFogFalloff", amb.fogThickness());
             program.setFloat("uDensity", amb.fogDensity());
+            program.setFloat("uContrast", amb.fogContrast());
             program.setFloat("uDrift", amb.fogDrift());
+            program.setFloat("uWindSpeed", amb.fogWindSpeed());
             program.setFloat("uRays", amb.fogRays());
+            program.setFloat("uSunWarmth", amb.fogSunWarmth());
             program.setFloat("uFlash", amb.flashStrength());
             program.setFloat("uKeepSpace", amb.keepsDarkSky() ? 1f : 0f);
             float viewDist = mc.options == null ? 128f : mc.options.getClampedViewDistance() * 16f;
             program.setFloat("uViewDist", viewDist);
             program.setFloat("uDaylight", amb.daylightFactor(mc.world, WorldProjection.tickDelta()));
             program.setInt("uFogStyle", amb.fogStyleIndex());
-            program.setInt("uQuality", Optimazer.fogQuality());
+            program.setInt("uQuality", q);
             program.setVec2("uWindDir", amb.windDirX(), amb.windDirZ());
             float[] sun = amb.effectiveSunDirection(mc.world, WorldProjection.tickDelta());
             program.setVec3("uSunDir", sun[0], sun[1], sun[2]);
             program.setVec3("uFogColor", amb.fogR(), amb.fogG(), amb.fogB());
             program.setVec3("uScatterColor", amb.scatterR(), amb.scatterG(), amb.scatterB());
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+
+            // Pass 2: composite half-res fog onto full-res framebuffer with smooth bilinear filter
+            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+            if (color != validatedColorRef || colorId != validatedColorId
+                    || width != validatedWidth || height != validatedHeight) {
+                if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    validatedColorRef = null;
+                    return;
+                }
+                validatedColorRef = color;
+                validatedColorId = colorId;
+                validatedWidth = width;
+                validatedHeight = height;
+            }
+            glViewport(0, 0, width, height);
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+            glColorMask(true, true, true, false);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, fogTex);
+            glBindSampler(0, linear);
+            composite.bind();
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
             glBindSampler(0, 0);

@@ -92,6 +92,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int SEASON_SUMMER = 2;
     public static final int SEASON_AUTUMN = 3;
     public static final int SEASON_WINTER = 4;
+    public static final int SEASON_SAKURA = 5;
 
     private static final int MAX_PARTICLES = 620;
     private static final int MAX_FALLEN_LEAVES = 160;
@@ -157,9 +158,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(fogEnabled::isEnabled)
             .describe("Height-based Beer-Lambert mist with drifting 3D fBM banks, Mie sun scatter and lightning glow"));
     private final ModeSetting fogStyle = add(new ModeSetting("Fog style", "Morning mist",
-            "Morning mist", "Dense valley", "Atmospheric", "Storm bank")
+            "Morning mist", "Dense valley", "Autumn haze", "Swamp fog", "Silent Hill",
+            "Atmospheric", "Golden hour", "Storm bank", "Night shroud", "Custom")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
-            .describe("Morning mist hugs the ground with sunlit drifting waves; Dense valley creates deep rolling fog"));
+            .describe("Built-in atmospheric fog presets; fine-tune every aspect with the sliders below"));
+    private final ModeSetting fogQualityMode = add(new ModeSetting("Fog quality", "Auto",
+            "Auto", "Performance", "Balanced", "Ultra")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
+            .describe("Controls volumetric raymarch steps (half-res upsampled for maximum FPS)"));
     private final BoolSetting fogFollowGround = add(new BoolSetting("Follow ground", true)
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
             .describe("Anchors volumetric mist height to the terrain beneath you so it works at any altitude (flat world, valleys, mountains)"));
@@ -173,9 +179,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(fogEnabled::isEnabled));
     private final NumberSetting fogSoftness = add(new NumberSetting("Fog softness", 60, 5, 100, 1).suffix("%")
             .visibleWhen(fogEnabled::isEnabled));
+    private final NumberSetting fogContrast = add(new NumberSetting("Fog contrast", 65, 5, 150, 5).suffix("%")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
     private final NumberSetting fogDrift = add(new NumberSetting("Fog drift", 80, 0, 100, 5).suffix("%")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
+    private final NumberSetting fogWindSpeed = add(new NumberSetting("Fog wind speed", 100, 0, 250, 10).suffix("%")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
     private final NumberSetting fogRays = add(new NumberSetting("Fog scatter rays", 55, 0, 100, 5).suffix("%")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
+    private final NumberSetting fogSunWarmth = add(new NumberSetting("Fog sun warmth", 85, 0, 150, 5).suffix("%")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
     private final ModeSetting fogColorMode = add(new ModeSetting("Fog color mode", "Preset", "Preset", "Theme", "Custom")
             .visibleWhen(fogEnabled::isEnabled));
@@ -186,8 +198,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group 3: Seasons, Snow & Autumn
     private final ModeSetting season = add(new ModeSetting("Season", "Auto",
-            "Off", "Auto", "Spring", "Summer", "Autumn", "Winter")
-            .describe("Drives autumn falling/fallen leaves, winter snow blanket & 3D footprints, spring blossoms"));
+            "Off", "Auto", "Spring", "Summer", "Autumn", "Sakura", "Winter")
+            .describe("Drives autumn foliage/ground colouring & curled leaves, sakura blossoms, winter snow & 3D prints"));
+    private final BoolSetting seasonTint = add(new BoolSetting("Season foliage tint", true)
+            .describe("Instantly recolours grass and tree canopies for Autumn (yellow/orange/red/dry) and Sakura (pink)"));
+    private final NumberSetting seasonTintStrength = add(new NumberSetting("Tint strength", 85, 10, 100, 5).suffix("%")
+            .visibleWhen(seasonTint::isEnabled));
     private final BoolSetting snowCover = add(new BoolSetting("Shader snow cover", true)
             .describe("Procedural wind-carved snow blanket with crystal glints on block tops (Winter/Blizzard/Frost)"));
     private final ModeSetting snowMode = add(new ModeSetting("Snow mode", "Season", "Season", "Always")
@@ -206,9 +222,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(snowCover::isEnabled));
     private final BoolSetting autumnLeaves = add(new BoolSetting("Autumn leaves", true)
             .describe("Tumbling 3D maple, oak & birch leaves plus wind-drifted piles on ground blocks"));
-    private final ModeSetting leafMode = add(new ModeSetting("Leaf mode", "Season", "Season", "Always")
+    private final ModeSetting leafMode = add(new ModeSetting("Leaf mode", "Season", "Season", "Always", "Sakura")
             .visibleWhen(autumnLeaves::isEnabled)
-            .describe("Season spawns leaves in autumn; Always spawns falling leaves in any season or preset"));
+            .describe("Season spawns leaves/petals matching active season; Always autumn leaves; Sakura pink petals"));
     private final NumberSetting leafAmount = add(new NumberSetting("Leaf amount", 70, 10, 150, 5).suffix("%")
             .visibleWhen(autumnLeaves::isEnabled));
     private final BoolSetting fallenLeaves = add(new BoolSetting("Fallen ground leaves", true)
@@ -370,8 +386,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] fogSettings() {
-        return new Setting<?>[]{fogEnabled, fogShader, fogStyle, fogFollowGround, fogHeight, fogFalloff, fogDensity, fogDistance,
-                fogSoftness, fogDrift, fogRays, wind, windDirection, fogColorMode, fogCustomColor, fogMix};
+        return new Setting<?>[]{fogEnabled, fogShader, fogStyle, fogQualityMode, fogFollowGround, fogHeight, fogFalloff,
+                fogDensity, fogDistance, fogSoftness, fogContrast, fogDrift, fogWindSpeed, fogRays, fogSunWarmth,
+                wind, windDirection, fogColorMode, fogCustomColor, fogMix};
     }
 
     public Setting<?>[] snowSettings() {
@@ -380,7 +397,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] leavesSettings() {
-        return new Setting<?>[]{autumnLeaves, season, leafMode, leafAmount, fallenLeaves};
+        return new Setting<?>[]{autumnLeaves, season, seasonTint, seasonTintStrength, leafMode, leafAmount, fallenLeaves};
     }
 
     public Setting<?>[] rainSettings() {
@@ -1004,10 +1021,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         activeSeason = resolveSeason(choice);
         if (next.skyMode != beforeMood || activeSeason != beforeSeason) {
             poolInit = false;
-            if (!leafMode.is("Always") && activeSeason != SEASON_AUTUMN) {
-                fallenCount = 0;
-                fallenHead = 0;
-            }
+        if (!leafMode.is("Always") && !leafMode.is("Sakura")
+                && activeSeason != SEASON_AUTUMN && activeSeason != SEASON_SAKURA) {
+            fallenCount = 0;
+            fallenHead = 0;
+        }
             if (!snowMode.is("Always") && activeSeason != SEASON_WINTER
                     && next != MOOD_BLIZZARD && next != MOOD_WINTER_FROST) {
                 SnowSurfacePass.clear();
@@ -1136,6 +1154,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (s.equals("Spring")) return SEASON_SPRING;
         if (s.equals("Summer")) return SEASON_SUMMER;
         if (s.equals("Autumn")) return SEASON_AUTUMN;
+        if (s.equals("Sakura")) return SEASON_SAKURA;
         if (s.equals("Winter")) return SEASON_WINTER;
         // Auto season follows the active preset cleanly so non-winter skies never inherit stale snow
         if (choice.equals("Blizzard") || choice.equals("Winter Frost") || choice.equals("Aurora Borealis")) {
@@ -1145,7 +1164,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return SEASON_AUTUMN;
         }
         if (choice.equals("Sakura Dawn")) {
-            return SEASON_SPRING;
+            return SEASON_SAKURA;
         }
         if (!choice.equals("Auto")) {
             return SEASON_SUMMER;
@@ -1154,7 +1173,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             float temp = mc.world.getBiome(mc.player.getBlockPos()).value().getTemperature();
             if (temp <= 0.2f) return SEASON_WINTER;
             String b = mc.world.getBiome(mc.player.getBlockPos()).getIdAsString().toLowerCase(Locale.ROOT);
-            if (b.contains("cherry")) return SEASON_SPRING;
+            if (b.contains("cherry")) return SEASON_SAKURA;
             long dayCycle = Math.floorMod(mc.world.getTimeOfDay() / 24000L, 12L);
             if (dayCycle < 3) return SEASON_SPRING;
             if (dayCycle < 6) return SEASON_SUMMER;
@@ -1283,14 +1302,40 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float fogThickness() { return fogFalloff.getFloat(); }
     public float fogDensity() { return Math.max(0.08f, (fogDensity.getFloat() / 100f) * (0.85f + curFogPush * 1.1f)); }
     public float fogDrift() { return fogDrift.getFloat() / 100f; }
+    public float fogContrast() { return fogContrast.getFloat() / 100f; }
+    public float fogWindSpeed() { return fogWindSpeed.getFloat() / 100f; }
     public float fogRays() { return fogRays.getFloat() / 100f; }
+    public float fogSunWarmth() { return fogSunWarmth.getFloat() / 100f; }
+    public int effectiveFogQuality(int autoQuality) {
+        return switch (fogQualityMode.get()) {
+            case "Performance" -> 0;
+            case "Balanced" -> 1;
+            case "Ultra" -> 2;
+            default -> autoQuality;
+        };
+    }
     public int fogStyleIndex() {
         return switch (fogStyle.get()) {
             case "Dense valley" -> 1;
             case "Atmospheric" -> 2;
             case "Storm bank" -> 3;
+            case "Autumn haze" -> 4;
+            case "Swamp fog" -> 5;
+            case "Silent Hill" -> 6;
+            case "Golden hour" -> 7;
+            case "Night shroud" -> 8;
+            case "Custom" -> 2;
             default -> 0; // Morning mist
         };
+    }
+    public int seasonTintMode() {
+        if (!isEnabled() || !seasonTint.isEnabled()) return 0;
+        if (activeSeason == SEASON_AUTUMN) return 1;
+        if (activeSeason == SEASON_SAKURA) return 2;
+        return 0;
+    }
+    public float seasonTintStrength() {
+        return seasonTintStrength.getFloat() / 100f;
     }
     public float windAngle() { return windAngle; }
     public float windDirX() { return windDirX; }
@@ -1715,14 +1760,16 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         // 1) Sky-to-ground branching volumetric lightning bolts
         tickAndRenderLightning(dt, cx, cy, cz);
 
-        // 2) Atmospheric & seasonal world particles (incl. autumn 3D leaves in Season or Always mode!)
-        boolean leavesNow = autumnLeaves.isEnabled() && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN);
+        // 2) Atmospheric & seasonal world particles (autumn 3D curled leaves & sakura petals!)
+        boolean sakuraNow = autumnLeaves.isEnabled() && (leafMode.is("Sakura") || activeSeason == SEASON_SAKURA);
+        boolean leavesNow = sakuraNow || (autumnLeaves.isEnabled() && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN));
         if (worldParticles.isEnabled() || shotFireflies || leavesNow) {
             int pMode = shotFireflies ? MODE_FIREFLIES : pickParticleMode();
             float radius = particleRadius.getFloat();
             float height = Math.max(8f, radius * 0.62f);
             float amountK = (leavesNow ? leafAmount.getFloat() : particleAmount.getFloat()) / 100f;
-            int target = Math.max(24, Math.min(MAX_PARTICLES, Math.round(MAX_PARTICLES * 0.55f * amountK * scale)));
+            int cap = (pMode == MODE_FIREFLIES) ? (Optimazer.isLowPower() ? 48 : 96) : MAX_PARTICLES;
+            int target = Math.max(18, Math.min(cap, Math.round(MAX_PARTICLES * 0.42f * amountK * scale)));
 
             if (!poolInit || lastPoolMode != pMode) {
                 lastPoolMode = pMode;
@@ -1817,21 +1864,37 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 }
                 WorldFx.glow(0f);
             } else {
+                boolean isLeafOrPetal = (pMode == MODE_LEAVES || pMode == MODE_PETALS);
                 for (int i = 0; i < target; i++) {
                     pAge[i] += dt;
-                    double swirl = Math.sin(time * 0.9f + pPhase[i]) * 0.65;
-                    px[i] += (pvx[i] + wx + swirl * 0.45) * dt;
-                    py[i] += pvy[i] * dt;
-                    pz[i] += (pvz[i] + wz + Math.cos(time * 0.8f + pPhase[i]) * 0.45) * dt;
-                    pRot[i] += pSpin[i] * dt;
+                    float ph = pPhase[i];
+                    if (isLeafOrPetal) {
+                        // Realistic fluttering/curling spiral glide (pendulum sway + gust tumble + wind drift)
+                        double flutterX = Math.sin(time * 1.45f + ph * 1.7f) * 1.15
+                                + Math.cos(time * 0.62f + ph * 0.9f) * 0.55;
+                        double flutterZ = Math.cos(time * 1.28f + ph * 1.3f) * 1.05
+                                + Math.sin(time * 0.58f + ph * 1.1f) * 0.55;
+                        double lift = Math.sin(time * 2.6f + ph * 2.2f) * 0.24; // catches air briefly while curling
+                        px[i] += (pvx[i] + wx * 0.85 + flutterX) * dt;
+                        py[i] += (pvy[i] + lift) * dt;
+                        pz[i] += (pvz[i] + wz * 0.85 + flutterZ) * dt;
+                        pRot[i] += pSpin[i] * (0.75f + 0.55f * (float) Math.sin(time * 1.9f + ph)) * dt;
+                    } else {
+                        double swirl = Math.sin(time * 0.9f + ph) * 0.65;
+                        px[i] += (pvx[i] + wx + swirl * 0.45) * dt;
+                        py[i] += pvy[i] * dt;
+                        pz[i] += (pvz[i] + wz + Math.cos(time * 0.8f + ph) * 0.45) * dt;
+                        pRot[i] += pSpin[i] * dt;
+                    }
 
                     double dx = px[i] - cx;
                     double dz = pz[i] - cz;
                     boolean out = pAge[i] >= pLife[i] || dx * dx + dz * dz > (radius + 3f) * (radius + 3f)
                             || py[i] < cy - height || py[i] > cy + height * 1.3;
-                    if (pMode == MODE_LEAVES && fallenLeaves.isEnabled() && !out) {
-                        int top = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 24);
-                        if (top > mc.world.getBottomY() && py[i] <= top + 0.04) {
+                    // FPS win: only query groundY when a leaf/petal is actually near ground height!
+                    if (isLeafOrPetal && fallenLeaves.isEnabled() && !out && py[i] <= cy + 4.5) {
+                        int top = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 12);
+                        if (top > mc.world.getBottomY() && py[i] <= top + 0.05) {
                             addFallenLeaf(px[i], top + 0.025, pz[i], pRot[i], pSize[i], pShape[i], pColor[i]);
                             out = true;
                         }
@@ -1840,22 +1903,27 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                         respawnParticle(i, pMode, cx, cy, cz, radius, height, false);
                     }
                     float t = Math.max(0f, Math.min(1f, pAge[i] / Math.max(0.1f, pLife[i])));
-                    float fade = Math.min(t / 0.12f, (1f - t) / 0.2f);
-                    fade = Math.max(0f, Math.min(1f, fade));
+                    float fade = Math.max(0f, Math.min(1f, Math.min(t / 0.12f, (1f - t) / 0.2f)));
                     int col = alpha(pColor[i], fade);
                     boolean add = pMode == MODE_EMBERS || pMode == MODE_SPARKS;
+                    if (isLeafOrPetal) {
+                        // Drive curl seed & gentle front/back tumbling side shade in world_fx.fsh
+                        float flip = 0.5f + 0.5f * (float) Math.cos(time * 2.3f + ph * 2.0f);
+                        WorldFx.param(1f, ph * 17.3f, flip);
+                    }
                     WorldFx.billboard(add, pShape[i], px[i], py[i], pz[i], pSize[i], pRot[i], col);
                 }
             }
         }
 
-        // 3) Fallen autumn leaves lying flat on ground blocks (gently jittering in wind)
+        // 3) Fallen autumn leaves / sakura petals lying flat on ground blocks (fast squared distance cull!)
         if (autumnLeaves.isEnabled() && fallenLeaves.isEnabled()
-                && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN) && fallenCount > 0) {
+                && (leafMode.is("Always") || leafMode.is("Sakura")
+                || activeSeason == SEASON_AUTUMN || activeSeason == SEASON_SAKURA) && fallenCount > 0) {
             for (int i = 0; i < fallenCount; i++) {
                 double d2 = (fx[i] - cx) * (fx[i] - cx) + (fz[i] - cz) * (fz[i] - cz);
-                if (d2 > 28.0 * 28.0) continue;
-                float fade = (float) Math.max(0.0, Math.min(1.0, (28.0 - Math.sqrt(d2)) / 6.0));
+                if (d2 > 24.0 * 24.0) continue;
+                float fade = (float) Math.max(0.0, Math.min(1.0, (24.0 - Math.sqrt(d2)) / 5.5));
                 WorldFx.ground(false, fShape[i], fx[i], fy[i], fz[i], fSize[i], fRot[i], alpha(fColor[i], fade * 0.92f));
             }
         }
@@ -1881,9 +1949,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     private int pickParticleMode() {
-        if (!worldParticles.isEnabled() && autumnLeaves.isEnabled()
-                && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN)) {
-            return MODE_LEAVES;
+        if (!worldParticles.isEnabled() && autumnLeaves.isEnabled()) {
+            if (leafMode.is("Sakura") || activeSeason == SEASON_SAKURA) {
+                return MODE_PETALS;
+            }
+            if (leafMode.is("Always") || activeSeason == SEASON_AUTUMN) {
+                return MODE_LEAVES;
+            }
         }
         String pm = particleMode.get();
         if (!pm.equals("Auto")) {
@@ -1941,22 +2013,28 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     case 1 -> WorldFx.OAK;
                     default -> WorldFx.BIRCH;
                 };
-                pColor[i] = switch (random.nextInt(4)) {
-                    case 0 -> 0xFFEA580C;
-                    case 1 -> 0xFFDC2626;
-                    case 2 -> 0xFFF59E0B;
-                    default -> 0xFFFACC15;
+                // Rich realistic autumn palette: golden yellow, fiery orange, crimson red, dried amber-brown
+                pColor[i] = switch (random.nextInt(6)) {
+                    case 0 -> 0xFFEAB308; // golden yellow
+                    case 1 -> 0xFFEA580C; // fiery orange
+                    case 2 -> 0xFFC22B1E; // crimson maple
+                    case 3 -> 0xFFD97706; // warm amber
+                    case 4 -> 0xFF9C7238; // dried leaf tan
+                    default -> 0xFF7D5A2D; // crisp dry brown
                 };
-                pSize[i] = 0.16f + random.nextFloat() * 0.12f;
-                pvy[i] = -0.85f - random.nextFloat() * 0.55f;
+                pSize[i] = 0.16f + random.nextFloat() * 0.13f;
+                pvy[i] = -0.68f - random.nextFloat() * 0.45f;
                 pvx[i] = (random.nextFloat() - 0.5f) * 0.7f;
                 pvz[i] = (random.nextFloat() - 0.5f) * 0.7f;
-                pLife[i] = 8f + random.nextFloat() * 5f;
+                pLife[i] = 9f + random.nextFloat() * 5.5f;
             }
             case MODE_PETALS -> {
-                pShape[i] = random.nextBoolean() ? WorldFx.PETAL : WorldFx.BLOSSOM;
-                pColor[i] = lerpColor(0xFFFBCFE8, 0xFFFDE68A, random.nextFloat() * 0.5f);
-                pSize[i] = 0.12f + random.nextFloat() * 0.08f;
+                // 75% notched sakura petals, 25% full 5-petal cherry blossoms
+                pShape[i] = random.nextInt(4) == 0 ? WorldFx.BLOSSOM : WorldFx.PETAL;
+                pColor[i] = lerpColor(0xFFF472B6, 0xFFFFE4EE, random.nextFloat() * 0.85f);
+                pSize[i] = pShape[i] == WorldFx.BLOSSOM
+                        ? (0.14f + random.nextFloat() * 0.08f)
+                        : (0.11f + random.nextFloat() * 0.07f);
                 pvy[i] = -0.65f - random.nextFloat() * 0.4f;
                 pvx[i] = (random.nextFloat() - 0.5f) * 0.5f;
                 pvz[i] = (random.nextFloat() - 0.5f) * 0.5f;

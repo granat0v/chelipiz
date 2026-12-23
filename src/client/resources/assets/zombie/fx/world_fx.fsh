@@ -182,8 +182,22 @@ vec3 leafTint(vec3 rgb, float vein, float rim, float seed) {
     return rgb * vParam.x;
 }
 
+// Gently curls leaf/petal UVs to give flat quads genuine dried-leaf 3D curvature & ridge shading
+vec2 curlLeaf(vec2 p, float seed, out float curlShade) {
+    float amt = mix(0.14, 0.38, fract(seed * 0.731));
+    float dir = (fract(seed * 0.419) > 0.5) ? 1.0 : -1.0;
+    float bend = p.x * p.x * amt * dir;
+    float twist = sin(p.y * 2.4 + seed * 3.1) * amt * 0.28;
+    vec2 q = vec2(p.x + twist * p.y, p.y - bend);
+    // Warm sunlit ridge along the raised curve vs soft cool crease in the curled trough
+    curlShade = clamp(0.88 + 0.22 * (bend * 2.5 - p.x * amt * dir * 0.8), 0.68, 1.18);
+    return q;
+}
+
 vec4 maple(vec2 p, vec3 rgb, float seed) {
-    vec2 c = p - vec2(0.0, 0.08);
+    float curlShade;
+    vec2 cp = curlLeaf(p, seed, curlShade);
+    vec2 c = cp - vec2(0.0, 0.08);
     float a = atan(c.x, c.y);
     float r = length(c);
     // five pointed lobes, the two lower ones smaller, fine teeth along the rim
@@ -191,7 +205,7 @@ vec4 maple(vec2 p, vec3 rgb, float seed) {
     float lower = 1.0 - 0.42 * smoothstep(1.7, 2.9, abs(a));
     float rr = (0.36 + 0.5 * lobes) * lower + 0.035 * pow(abs(cos(15.0 * a)), 4.0) - 0.07 * smoothstep(2.75, 3.14, abs(a));
     float d = (r - rr * 0.92) * 0.8;
-    float stem = sdSeg(p, vec2(0.0, -0.12), vec2(0.03, -0.96)) - 0.028;
+    float stem = sdSeg(cp, vec2(0.0, -0.12), vec2(0.03, -0.96)) - 0.028;
     float alpha = max(aa(d), aa(stem));
     float vein = 0.0;
     for (int k = 0; k < 5; k++) {
@@ -202,55 +216,59 @@ vec4 maple(vec2 p, vec3 rgb, float seed) {
         vein = max(vein, (1.0 - smoothstep(0.0, 0.03, off)) * step(0.0, along) * (1.0 - smoothstep(0.55, 0.8, along)));
     }
     float rim = smoothstep(0.55, 1.0, r / max(rr, 0.05));
-    return vec4(leafTint(rgb * (0.9 + 0.2 * (1.0 - r)), vein, rim, seed), alpha);
+    return vec4(leafTint(rgb * curlShade * (0.9 + 0.2 * (1.0 - r)), vein, rim, seed), alpha);
 }
 
 vec4 oak(vec2 p, vec3 rgb, float seed) {
-    vec2 q = vec2(p.x / 0.56, (p.y - 0.05) / 0.9);
+    float curlShade;
+    vec2 cp = curlLeaf(p, seed, curlShade);
+    vec2 q = vec2(cp.x / 0.56, (cp.y - 0.05) / 0.9);
     float a = atan(q.x, q.y);
     float r = length(q);
-    // rounded lobes along both sides, a narrow base
     float lobes = 0.86 + 0.14 * cos(a * 9.0 + 0.6) - 0.22 * smoothstep(2.4, 3.14, abs(a));
     float d = (r - lobes) * 0.55;
-    float stem = sdSeg(p, vec2(0.0, -0.78), vec2(0.0, -0.98)) - 0.03;
+    float stem = sdSeg(cp, vec2(0.0, -0.78), vec2(0.0, -0.98)) - 0.03;
     float alpha = max(aa(d), aa(stem));
-    float rib = (1.0 - smoothstep(0.0, 0.03, abs(p.x))) * step(p.y, 0.85);
-    float side = (1.0 - smoothstep(0.0, 0.025, abs(fract((p.y - abs(p.x) * 0.8) * 3.5) - 0.5) - 0.46))
-            * smoothstep(0.03, 0.1, abs(p.x));
+    float rib = (1.0 - smoothstep(0.0, 0.03, abs(cp.x))) * step(cp.y, 0.85);
+    float side = (1.0 - smoothstep(0.0, 0.025, abs(fract((cp.y - abs(cp.x) * 0.8) * 3.5) - 0.5) - 0.46))
+            * smoothstep(0.03, 0.1, abs(cp.x));
     float rim = smoothstep(0.6, 1.0, r / lobes);
-    return vec4(leafTint(rgb, max(rib, side * 0.6), rim, seed), alpha);
+    return vec4(leafTint(rgb * curlShade, max(rib, side * 0.6), rim, seed), alpha);
 }
 
 vec4 birch(vec2 p, vec3 rgb, float seed) {
-    vec2 q = vec2(p.x / 0.6, (p.y + 0.05) / 0.86);
+    float curlShade;
+    vec2 cp = curlLeaf(p, seed, curlShade);
+    vec2 q = vec2(cp.x / 0.6, (cp.y + 0.05) / 0.86);
     float a = atan(q.x, q.y);
     float r = length(q);
-    // an oval coming to a point at the tip, small saw teeth
     float tip = 1.0 + 0.18 * smoothstep(0.9, 0.0, abs(a));
     float teeth = 0.025 * abs(sin(a * 26.0));
     float d = (r - tip + teeth) * 0.55;
-    float stem = sdSeg(p, vec2(0.0, -0.75), vec2(-0.03, -0.98)) - 0.026;
+    float stem = sdSeg(cp, vec2(0.0, -0.75), vec2(-0.03, -0.98)) - 0.026;
     float alpha = max(aa(d), aa(stem));
-    float rib = (1.0 - smoothstep(0.0, 0.028, abs(p.x))) * step(p.y, 0.9);
-    float side = (1.0 - smoothstep(0.0, 0.022, abs(fract((p.y - abs(p.x) * 1.1) * 4.5) - 0.5) - 0.47))
-            * smoothstep(0.03, 0.1, abs(p.x));
+    float rib = (1.0 - smoothstep(0.0, 0.028, abs(cp.x))) * step(cp.y, 0.9);
+    float side = (1.0 - smoothstep(0.0, 0.022, abs(fract((cp.y - abs(cp.x) * 1.1) * 4.5) - 0.5) - 0.47))
+            * smoothstep(0.03, 0.1, abs(cp.x));
     float rim = smoothstep(0.65, 1.0, r / tip);
-    return vec4(leafTint(rgb, max(rib, side * 0.5), rim, seed), alpha);
+    return vec4(leafTint(rgb * curlShade, max(rib, side * 0.5), rim, seed), alpha);
 }
 
 vec4 petal(vec2 p, vec3 rgb, float seed) {
-    // a sakura petal: narrow at the base, wide and notched at the tip
-    vec2 q = p - vec2(0.0, 0.05);
-    float widen = mix(0.28, 0.66, smoothstep(-0.95, 0.35, q.y));
-    float cut = (q.y - 0.62) - abs(q.x) * 0.75;
-    float d = max(sdEllipse(vec2(q.x / widen * 0.62, q.y), vec2(0.62, 0.9)), cut * 0.8);
+    // Gently curled sakura petal: narrow rose base, silky wide middle, authentic V-notch tip
+    float curlShade;
+    vec2 cp = curlLeaf(p, seed, curlShade);
+    vec2 q = cp - vec2(0.0, 0.05);
+    float widen = mix(0.26, 0.68, smoothstep(-0.95, 0.35, q.y));
+    float notch = (q.y - 0.56) - abs(q.x) * 0.95;
+    float d = max(sdEllipse(vec2(q.x / widen * 0.62, q.y), vec2(0.62, 0.9)), notch * 0.85);
     float alpha = aa(d * 0.8);
-    float base = smoothstep(-0.9, 0.5, q.y);
-    vec3 col = mix(rgb * vec3(1.06, 0.96, 1.0) + vec3(0.1), rgb, base * 0.85);
-    float veins = (1.0 - smoothstep(0.0, 0.02, abs(fract(atan(q.x, q.y + 1.1) * 7.0) - 0.5) - 0.47)) * base * 0.35;
-    col *= 1.0 - 0.18 * veins;
+    float base = smoothstep(-0.85, 0.55, q.y);
+    vec3 col = mix(rgb * vec3(1.02, 0.72, 0.82), mix(rgb, vec3(1.0, 0.95, 0.97), 0.38), base);
+    float veins = (1.0 - smoothstep(0.0, 0.022, abs(fract(atan(q.x, q.y + 1.1) * 7.0) - 0.5) - 0.47)) * base * 0.30;
+    col *= (1.0 - 0.16 * veins) * curlShade;
     float side = vParam.z;
-    col = mix(col * 0.86 + vec3(0.08), col, side);
+    col = mix(col * 0.88 + vec3(0.06), col, side);
     return vec4(col * vParam.x, alpha);
 }
 

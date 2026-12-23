@@ -295,6 +295,7 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     capture_ambience "Thunderstorm"     "thunderstorm"
     capture_ambience "Deep Space"       "deep_space"
     capture_ambience "Golden Autumn"    "golden_autumn"
+    capture_ambience "Sakura Dawn"      "sakura"
     capture_ambience "Synthwave Sunset" "synthwave"
     capture_ambience "Toxic Haze"       "toxic_haze"
     capture_ambience "Emerald Mist"     "emerald_mist"

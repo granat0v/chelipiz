@@ -25,9 +25,9 @@ import java.util.Random;
 public final class WeatherFx implements WorldFx.Source {
     public static final WeatherFx INSTANCE = new WeatherFx();
 
-    private static final int MAX = 3600;
-    private static final float RADIUS = 19f;
-    private static final float NEAR_DROP = 3.4f;
+    private static final int MAX = 2200;
+    private static final float RADIUS = 17f;
+    private static final float NEAR_DROP = 3.2f;
 
     private final double[] x = new double[MAX];
     private final double[] y = new double[MAX];

@@ -65,7 +65,16 @@ public final class JumpCircles extends VisualModule {
     private final NumberSetting hop = add(new NumberSetting("Hop height", 0.25, 0.0, 0.6, 0.05).suffix(" bl")
             .visibleWhen(() -> style.isEnabled("Pulse")));
 
-    private static final int SEG = 64;
+    private static final int SEG = 36;
+    private static final float[] UNIT_COS = new float[SEG + 1];
+    private static final float[] UNIT_SIN = new float[SEG + 1];
+    static {
+        for (int i = 0; i <= SEG; i++) {
+            double ang = i * Math.PI * 2.0 / SEG;
+            UNIT_COS[i] = (float) Math.cos(ang);
+            UNIT_SIN[i] = (float) Math.sin(ang);
+        }
+    }
 
     private static final class Circle {
         double x;
@@ -77,6 +86,8 @@ public final class JumpCircles extends VisualModule {
         final float[] segY = new float[SEG + 1];
         final float[] segV = new float[SEG + 1];
         final float[] segG = new float[SEG + 1];
+        float lastSampleR = -1f;
+        long lastSampleMs;
         long lastFrame;
     }
 
@@ -269,19 +280,28 @@ public final class JumpCircles extends VisualModule {
         float step = Math.min(dt, 0.05f);
         float riseLerp = 1f - (float) Math.exp(-15f * step);
         float drag = (float) Math.pow(0.88, step * 60f);
+        long nowMs = System.currentTimeMillis();
+        // HUGE CPU win: only re-sample world block heights when radius moves noticeably or every ~32ms
+        boolean resample = c.lastSampleR < 0f || Math.abs(r - c.lastSampleR) >= 0.05f || (nowMs - c.lastSampleMs) >= 32L;
+        if (resample) {
+            c.lastSampleR = r;
+            c.lastSampleMs = nowMs;
+        }
+        double rc = Math.cos(c.rotation);
+        double rs = Math.sin(c.rotation);
         for (int i = 0; i < SEG; i++) {
-            double ang = c.rotation + i * Math.PI * 2 / SEG;
-            double x = c.x + Math.cos(ang) * r;
-            double z = c.z + Math.sin(ang) * r;
-            float g = groundAt(x, z, c.y);
-            c.segG[i] = g;
+            float g = c.segG[i];
+            if (resample) {
+                double cs = rc * UNIT_COS[i] - rs * UNIT_SIN[i];
+                double sn = rs * UNIT_COS[i] + rc * UNIT_SIN[i];
+                g = groundAt(c.x + cs * r, c.z + sn * r, c.y);
+                c.segG[i] = g;
+            }
             float diff = g - c.segY[i];
             if (diff >= 0f) {
-                // Smoothly lift up onto higher ground without popping
                 c.segY[i] += diff * riseLerp;
                 c.segV[i] = 0f;
             } else {
-                // Graceful viscous fall down off block edges (no harsh snap or bounce)
                 float dist = -diff;
                 float spring = Math.min(1f, dist * 2.2f);
                 c.segV[i] += (9.5f * spring + 2.8f) * step;
@@ -297,16 +317,14 @@ public final class JumpCircles extends VisualModule {
                 }
             }
         }
-        // Circular neighbour relaxation: drapes the circle smoothly across block corners and ledges
-        float smoothK = Math.min(0.42f, 0.22f + step * 3.5f);
-        for (int pass = 0; pass < 3; pass++) {
-            for (int i = 0; i < SEG; i++) {
-                float prev = c.segY[(i - 1 + SEG) % SEG];
-                float next = c.segY[(i + 1) % SEG];
-                float avg = (prev + next) * 0.5f;
-                float blended = c.segY[i] + (avg - c.segY[i]) * smoothK;
-                c.segY[i] = Math.max(c.segG[i], blended);
-            }
+        // Single fast neighbour relaxation pass keeps edges silky smooth at 1/3 the cost
+        float smoothK = Math.min(0.45f, 0.26f + step * 3.8f);
+        for (int i = 0; i < SEG; i++) {
+            float prev = c.segY[(i - 1 + SEG) % SEG];
+            float next = c.segY[(i + 1) % SEG];
+            float avg = (prev + next) * 0.5f;
+            float blended = c.segY[i] + (avg - c.segY[i]) * smoothK;
+            c.segY[i] = Math.max(c.segG[i], blended);
         }
         c.segY[SEG] = c.segY[0];
         c.segG[SEG] = c.segG[0];
@@ -321,29 +339,37 @@ public final class JumpCircles extends VisualModule {
         return sum / SEG;
     }
 
-    /** A ring of width {@code w} at radius {@code r}, lying on the settled segment heights. */
+    /** A ring of width {@code w} at radius {@code r}, using precomputed trig & adaptive LOD stride. */
     private void ring(Circle c, float r, float w, float alpha, boolean additive, int shape, float lift) {
         float phase = c.rotation / (float) (Math.PI * 2);
-        double pc = Math.cos(c.rotation);
-        double ps = Math.sin(c.rotation);
+        double rc = Math.cos(c.rotation);
+        double rs = Math.sin(c.rotation);
+        int stride = zombie.client.module.impl.Optimazer.isLowPower()
+                || zombie.client.module.impl.Optimazer.fxScale() < 0.65f ? 2 : 1;
+        float r0 = Math.max(0f, r - w);
+        float r1 = r + w;
+        double pc = rc;
+        double ps = rs;
+        int prevIdx = 0;
+        float prevT = 0f;
         int pcol = alpha(gradient(phase), alpha);
-        for (int i = 1; i <= SEG; i++) {
-            double ang = c.rotation + i * Math.PI * 2 / SEG;
-            double cs = Math.cos(ang);
-            double sn = Math.sin(ang);
-            float t = i / (float) SEG;
+        for (int i = stride; i <= SEG; i += stride) {
+            int idx = Math.min(i, SEG);
+            double cs = rc * UNIT_COS[idx] - rs * UNIT_SIN[idx];
+            double sn = rs * UNIT_COS[idx] + rc * UNIT_SIN[idx];
+            float t = idx / (float) SEG;
             int col = alpha(gradient(t + phase), alpha);
-            double y0 = c.segY[i - 1] + lift;
-            double y1 = c.segY[i] + lift;
-            float r0 = Math.max(0f, r - w);
-            float r1 = r + w;
+            double y0 = c.segY[prevIdx] + lift;
+            double y1 = c.segY[idx] + lift;
             WorldFx.quadUv(additive, shape,
-                    c.x + pc * r0, y0, c.z + ps * r0, pcol, (i - 1f) / SEG, 0f,
+                    c.x + pc * r0, y0, c.z + ps * r0, pcol, prevT, 0f,
                     c.x + cs * r0, y1, c.z + sn * r0, col, t, 0f,
                     c.x + cs * r1, y1, c.z + sn * r1, col, t, 1f,
-                    c.x + pc * r1, y0, c.z + ps * r1, pcol, (i - 1f) / SEG, 1f);
+                    c.x + pc * r1, y0, c.z + ps * r1, pcol, prevT, 1f);
             pc = cs;
             ps = sn;
+            prevIdx = idx;
+            prevT = t;
             pcol = col;
         }
     }

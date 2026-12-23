@@ -295,44 +295,44 @@ public final class TargetEsp extends VisualModule {
         float half = h * 0.5f * s - 0.06f * s;
         float tube = 0.02f * s * thickness.getFloat() / 100f;
         float phase = time * 0.18f;
-        int n = 56;
-        int steps = 9;
+        float fxK = zombie.client.module.impl.Optimazer.fxScale();
+        boolean low = zombie.client.module.impl.Optimazer.isLowPower() || fxK < 0.72f;
+        int n = low ? 24 : 36;
+        int steps = low ? 4 : 5;
         float span = 0.34f;
-        // past heights of the ring, newest first
         double[] ys = trailY;
         for (int j = 0; j <= steps; j++) {
             ys[j] = cy + ringPos(time - span * j / steps) * half;
         }
-        // the curtain: per segment around the ring, a strip of quads down the history, alpha falling off softly
+        // Precompute ring circle coordinates once (reused for BOTH curtain & tube -> zero duplicate trig!)
+        double stepAng = Math.PI * 2.0 / n;
         for (int i = 0; i < n; i++) {
-            double a0 = i * Math.PI * 2 / n;
-            double a1 = (i + 1) * Math.PI * 2 / n;
-            double c0 = Math.cos(a0) * r;
-            double s0 = Math.sin(a0) * r;
-            double c1 = Math.cos(a1) * r;
-            double s1 = Math.sin(a1) * r;
+            double ang = i * stepAng;
+            loop[i * 3] = x + Math.cos(ang) * r;
+            loop[i * 3 + 1] = ys[0];
+            loop[i * 3 + 2] = z + Math.sin(ang) * r;
+        }
+        for (int i = 0; i < n; i++) {
+            int next = (i + 1) == n ? 0 : (i + 1);
+            double x0 = loop[i * 3];
+            double z0 = loop[i * 3 + 2];
+            double x1 = loop[next * 3];
+            double z1 = loop[next * 3 + 2];
             int col0 = tint(gradient(i / (float) n + phase), hurt);
             int col1 = tint(gradient((i + 1) / (float) n + phase), hurt);
             for (int j = 0; j < steps; j++) {
                 float f0 = 1f - j / (float) steps;
                 float f1 = 1f - (j + 1) / (float) steps;
-                float k0 = a * 0.42f * f0 * f0 * f0;
-                float k1 = a * 0.42f * f1 * f1 * f1;
+                float k0 = a * 0.44f * f0 * f0 * f0;
+                float k1 = a * 0.44f * f1 * f1 * f1;
                 WorldFx.quad(true, WorldFx.SOLID,
-                        x + c0, ys[j], z + s0, alpha(col0, k0),
-                        x + c1, ys[j], z + s1, alpha(col1, k0),
-                        x + c1, ys[j + 1], z + s1, alpha(col1, k1),
-                        x + c0, ys[j + 1], z + s0, alpha(col0, k1));
+                        x0, ys[j], z0, alpha(col0, k0),
+                        x1, ys[j], z1, alpha(col1, k0),
+                        x1, ys[j + 1], z1, alpha(col1, k1),
+                        x0, ys[j + 1], z0, alpha(col0, k1));
             }
         }
-        // the ring itself: a single lit tube with its own bloom
-        for (int i = 0; i < n; i++) {
-            double ang = i * Math.PI * 2 / n;
-            loop[i * 3] = x + Math.cos(ang) * r;
-            loop[i * 3 + 1] = ys[0];
-            loop[i * 3 + 2] = z + Math.sin(ang) * r;
-        }
-        Tubes.tube(loop, n, true, tube, 8, q -> alpha(tint(gradient(q + phase), hurt), a), false);
+        Tubes.tube(loop, n, true, tube, low ? 5 : 6, q -> alpha(tint(gradient(q + phase), hurt), a), false);
         // a faint light on the ground under the target, brighter while the ring is low
         float low = 1f - (ringPos(time) * 0.5f + 0.5f);
         WorldFx.glowOnly(true);
@@ -679,7 +679,8 @@ public final class TargetEsp extends VisualModule {
             if (spirits) {
                 // Big, thick, glowing souls: plump luminous orbs with a rich trailing wake of soft shrinking spheres
                 // instead of thin flat strips.
-                int trailOrbs = Math.max(0, Math.round(trail.getFloat() / 100f * 10f));
+                float fxK = zombie.client.module.impl.Optimazer.fxScale();
+                int trailOrbs = Math.max(0, Math.round(trail.getFloat() / 100f * 8f * Math.max(0.45f, fxK)));
                 float step = 0.036f;
                 for (int k = trailOrbs; k >= 1; k--) {
                     float q = 1f - k / (float) (trailOrbs + 1);
@@ -711,7 +712,8 @@ public final class TargetEsp extends VisualModule {
             }
             // Ethereal glowing ghosts with long silky comet ribbons and drifting soul wisps
             if (samples > 2) {
-                int trailSteps = Math.max(samples, 10 + Math.round(trail.getFloat() / 100f * 24f));
+                float fxK = zombie.client.module.impl.Optimazer.fxScale();
+                int trailSteps = Math.max(samples, Math.round((10 + Math.round(trail.getFloat() / 100f * 18f)) * Math.max(0.5f, fxK)));
                 if (pts.length < trailSteps * 3) {
                     pts = new double[trailSteps * 3];
                 }

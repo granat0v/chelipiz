@@ -1,15 +1,17 @@
 #version 330 core
 
-// Dynamic, physically grounded volumetric fog (BSL / Complementary / Silent Hill / Morning Mist):
-// - Fog styles (uFogStyle):
-//     0 = Morning mist  (thick milky-silver ground mist rolling smoothly across grass & valleys, warm sun glow)
-//     1 = Dense valley  (heavy cinematic fog wall with swirling low banks & deep aerial perspective)
-//     2 = Atmospheric   (light clear-day aerial scatter)
-//     3 = Storm bank    (ragged dark billowing storm fronts rushing along wind direction, flashes in lightning)
-// - Adaptive 8 / 12 / 16 step raymarch with Interleaved Gradient Noise jitter (smooth, zero banding)
-// - Two moving 3D noise octaves (slow drifting body + fast curling wisps along wind direction uWindDir)
-// - Directional sun self-shadowing (warm sunlit crests vs cool blue-silver troughs)
-// - Seamless chunk-edge melt keeping dark space/black-hole zeniths pure black
+// Ultra-fast, flexible volumetric height fog (rendered at HALF resolution with linear upsampling -> 4x faster!):
+// - Adaptive 5 / 7 / 10 step raymarch with Interleaved Gradient Noise jitter (smooth & zero banding)
+// - Rich fog styles (uFogStyle):
+//     0 = Morning mist   (milky-amber ground waves hugging grass & valleys)
+//     1 = Dense valley   (heavy tall cinematic valley fog wall)
+//     2 = Atmospheric    (clear-day airy horizon scatter)
+//     3 = Storm bank     (dark billowing wind-rushed storm fronts)
+//     4 = Autumn haze    (warm golden-amber dusty autumn mist)
+//     5 = Swamp fog      (low clinging mossy-green bog vapor)
+//     6 = Silent Hill    (thick claustrophobic grey-white horror wall)
+//     7 = Golden hour    (rich sunlit amber-peach haze)
+//     8 = Night shroud   (cool deep midnight-indigo veil)
 
 in vec2 vUv;
 out vec4 fragColor;
@@ -17,32 +19,29 @@ out vec4 fragColor;
 uniform sampler2D uDepth;
 uniform mat4 uInvProj;
 uniform mat4 uInvView;
-uniform vec3 uCamPos;       // absolute world camera position
+uniform vec3 uCamPos;
 uniform float uTime;
-uniform float uStrength;    // 0..1 overall fog blend
-uniform float uFogStart;    // distance (blocks) where fog begins
-uniform float uFogEnd;      // distance (blocks) where horizon reaches full density
-uniform float uFogHeight;   // base world Y of dense ground mist (auto-tracks player ground!)
-uniform float uFogFalloff;  // vertical height scale (blocks)
-uniform float uDensity;     // density multiplier
-uniform float uDrift;       // 0..1 wind-blown 3D mist bank modulation
-uniform float uRays;        // 0..1 sun/moon scattering strength
+uniform float uStrength;
+uniform float uFogStart;
+uniform float uFogEnd;
+uniform float uFogHeight;
+uniform float uFogFalloff;
+uniform float uDensity;
+uniform float uContrast;    // 0.1..1.5 sculpting contrast of rolling banks
+uniform float uDrift;       // 0..1 wave modulation strength
+uniform float uWindSpeed;   // 0..2.5 speed multiplier
+uniform float uRays;        // 0..1 sun/moon Mie scatter
+uniform float uSunWarmth;   // 0..1.5 warmth boost on sunlit crests
 uniform float uFlash;       // 0..1 lightning flash illumination
-uniform float uKeepSpace;   // 1 on Black Hole / Deep Space so upper sky stays pure dark cosmos
-uniform float uViewDist;    // chunk render distance in blocks (for seamless chunk-edge melt)
-uniform float uDaylight;    // 0..1 ambient daylight level
-uniform int uFogStyle;      // 0 morning mist, 1 dense valley, 2 atmospheric, 3 storm bank
-uniform int uQuality;       // 0 fast (8 steps), 1 balanced (12 steps), 2 ultra (16 steps)
-uniform vec2 uWindDir;      // unit horizontal wind vector
-uniform vec3 uSunDir;       // normalized light direction in world space
-uniform vec3 uFogColor;     // base fog tint
-uniform vec3 uScatterColor; // sun/moon scatter tint
-
-float hash12(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.x + p3.y) * p3.z);
-}
+uniform float uKeepSpace;   // 1 on Black Hole / Deep Space
+uniform float uViewDist;
+uniform float uDaylight;
+uniform int uFogStyle;
+uniform int uQuality;       // 0 fast (5 steps), 1 balanced (7 steps), 2 ultra (10 steps)
+uniform vec2 uWindDir;
+uniform vec3 uSunDir;
+uniform vec3 uFogColor;
+uniform vec3 uScatterColor;
 
 float ign(vec2 px) {
     return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
@@ -64,72 +63,70 @@ float vnoise3(vec3 p) {
                    mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 
+// Fast 1-or-2 octave mist noise (3x cheaper than old 3-octave version while staying silky smooth)
 float mistNoise(vec3 p, vec3 windVecFast) {
     float n1 = vnoise3(p);
     if (uQuality <= 0) {
         return n1;
     }
-    // Second faster curling octave makes fog breathe & roll visibly over grass & between trees
-    float n2 = vnoise3(p * 2.25 + windVecFast + vec3(3.7, 1.9, 5.1));
-    if (uQuality == 1) {
-        return n1 * 0.62 + n2 * 0.38;
-    }
-    float n3 = vnoise3(p * 4.5 + windVecFast * 1.4 + vec3(7.3, 4.1, 2.7));
-    return n1 * 0.52 + n2 * 0.30 + n3 * 0.18;
+    float n2 = vnoise3(p * 2.18 + windVecFast + vec3(3.7, 1.9, 5.1));
+    return n1 * 0.66 + n2 * 0.34;
 }
 
 float hgPhase(float cosT, float g) {
     float g2 = g * g;
-    float d = max(0.08, 1.0 + g2 - 2.0 * g * cosT);
+    float d = max(0.09, 1.0 + g2 - 2.0 * g * cosT);
     return (1.0 - g2) / (4.0 * 3.14159265 * d * sqrt(d));
 }
 
-// Style-tuned density profile anchored dynamically to terrain height
-float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast) {
+float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) {
     float relY = pos.y - uFogHeight;
-    float hScale = max(4.5, uFogFalloff);
+    float hScale = max(4.0, uFogFalloff);
 
-    float groundH = (uFogStyle == 0) ? max(3.2, hScale * 0.34)   // Morning mist: hugs ground lushly
-                  : (uFogStyle == 1) ? max(6.0, hScale * 0.68)   // Dense valley: tall thick wall
-                  : (uFogStyle == 3) ? max(5.0, hScale * 0.58)   // Storm bank: rolling wall
-                                     : max(3.0, hScale * 0.30);  // Atmospheric
+    float groundMul = (uFogStyle == 5) ? 0.24   // Swamp hugs floor tightly
+                    : (uFogStyle == 0) ? 0.34   // Morning mist
+                    : (uFogStyle == 6) ? 0.90   // Silent Hill tall wall
+                    : (uFogStyle == 1) ? 0.70   // Dense valley
+                    : (uFogStyle == 3) ? 0.58   // Storm bank
+                    : (uFogStyle == 4 || uFogStyle == 7) ? 0.44
+                    : (uFogStyle == 8) ? 0.40 : 0.30;
 
+    float groundH = max(2.8, hScale * groundMul);
     float groundBand = exp(-max(0.0, relY + 1.2) / groundH);
-    float atmosH = (uFogStyle == 1) ? hScale * 2.2 : hScale * 1.35;
+    float atmosH = (uFogStyle == 6) ? hScale * 3.0 : (uFogStyle == 1 ? hScale * 2.2 : hScale * 1.35);
     float atmosBand = exp(-max(0.0, relY + 2.0) / atmosH);
 
-    float baseWeight = (uFogStyle == 0) ? (groundBand * 1.18 + atmosBand * 0.36)
+    float baseWeight = (uFogStyle == 6) ? (groundBand * 1.65 + atmosBand * 1.15)
                      : (uFogStyle == 1) ? (groundBand * 1.45 + atmosBand * 0.72)
+                     : (uFogStyle == 5) ? (groundBand * 1.55 + atmosBand * 0.22)
+                     : (uFogStyle == 0) ? (groundBand * 1.18 + atmosBand * 0.36)
                      : (uFogStyle == 3) ? (groundBand * 1.05 + atmosBand * 0.52)
+                     : (uFogStyle == 4) ? (groundBand * 0.96 + atmosBand * 0.48)
+                     : (uFogStyle == 7) ? (groundBand * 0.85 + atmosBand * 0.45)
+                     : (uFogStyle == 8) ? (groundBand * 1.00 + atmosBand * 0.55)
                                         : (groundBand * 0.55 + atmosBand * 0.24);
-    if (baseWeight < 0.015) {
+    if (baseWeight < 0.02) {
         return 0.0;
     }
-
-    float wisp = 1.0;
-    if (uDrift > 0.01) {
-        // Two-scale sculpted plumes (big billowing banks + soft moving ground tongues)
-        float freqXZ = (uFogStyle == 3) ? 0.052 : (uFogStyle == 0 ? 0.068 : 0.048);
-        vec3 q = (pos + windSlow) * vec3(freqXZ, 0.145, freqXZ);
-        float n = mistNoise(q, windFast);
-        // Stronger contrast in Morning Mist / Storm Bank so drifting patches read unmistakably
-        float lo = (uFogStyle == 0 || uFogStyle == 3) ? 0.28 : 0.22;
-        float hi = (uFogStyle == 0 || uFogStyle == 3) ? 0.74 : 0.80;
-        float sculpted = smoothstep(lo, hi, n);
-        float minP = (uFogStyle == 1) ? 0.45 : 0.14;
-        float maxP = (uFogStyle == 0) ? 2.25 : (uFogStyle == 1 ? 2.35 : 2.10);
-        wisp = mix(1.0, mix(minP, maxP, sculpted), uDrift * (0.68 + 0.32 * groundBand));
-
-        // Extra dynamic breathing wave pulsing density over time so fog feels genuinely alive
-        float swell = 0.86 + 0.22 * sin(uTime * 0.28 + dot(pos.xz, uWindDir) * 0.045);
-        wisp *= swell;
+    if (uDrift <= 0.01) {
+        return baseWeight;
     }
-    return baseWeight * wisp;
+    float freqXZ = (uFogStyle == 3) ? 0.052 : (uFogStyle == 5 ? 0.082 : (uFogStyle == 0 ? 0.068 : 0.048));
+    vec3 q = (pos + windSlow) * vec3(freqXZ, 0.14, freqXZ);
+    float n = fastShadow ? vnoise3(q) : mistNoise(q, windFast);
+    float halfW = mix(0.40, 0.14, clamp(uContrast, 0.0, 1.5) / 1.5);
+    float sculpted = smoothstep(0.5 - halfW, 0.5 + halfW, n);
+    float minP = (uFogStyle == 6) ? 0.62 : (uFogStyle == 1 ? 0.42 : 0.14);
+    float maxP = (uFogStyle == 0 || uFogStyle == 5) ? 2.25 : (uFogStyle == 1 || uFogStyle == 6 ? 2.35 : 2.05);
+    float wisp = mix(1.0, mix(minP, maxP, sculpted), uDrift * (0.68 + 0.32 * groundBand));
+    float swell = 0.88 + 0.18 * sin(uTime * 0.28 * max(0.2, uWindSpeed) + dot(pos.xz, uWindDir) * 0.045);
+    return baseWeight * wisp * swell;
 }
 
 void main() {
     if (uStrength <= 0.002) {
-        discard;
+        fragColor = vec4(0.0);
+        return;
     }
     float depth = texture(uDepth, vUv).r;
     bool isSky = depth >= 0.99995;
@@ -137,16 +134,17 @@ void main() {
     vec4 clip = vec4(vUv * 2.0 - 1.0, isSky ? 1.0 : depth * 2.0 - 1.0, 1.0);
     vec4 viewP = uInvProj * clip;
     if (abs(viewP.w) < 1e-6) {
-        discard;
+        fragColor = vec4(0.0);
+        return;
     }
     vec3 viewPos = viewP.xyz / viewP.w;
     vec3 relPos = (uInvView * vec4(viewPos, 0.0)).xyz;
     float dist = isSky ? min(max(uViewDist * 1.15, uFogEnd), 160.0) : length(viewPos);
     vec3 rayDir = relPos / max(1e-5, length(relPos));
 
-    // Preserve pure dark space/black hole/stars above the low horizon
     if (isSky && uKeepSpace > 0.5 && rayDir.y > 0.045) {
-        discard;
+        fragColor = vec4(0.0);
+        return;
     }
 
     float cosTheta = dot(rayDir, uSunDir);
@@ -155,111 +153,114 @@ void main() {
     float sunHeight = smoothstep(-0.14, 0.24, uSunDir.y);
     float scatter = clamp((mieCore + mieWide) * uRays * (0.35 + 0.65 * sunHeight), 0.0, 1.25);
 
-    // Rich style-dependent color palette: milky-amber morning mist, moody cobalt storm banks, cool valley haze
     float dayK = clamp(0.26 + 0.74 * uDaylight, 0.22, 1.0);
-    // Avoid brightening dark storm / night fog into flat milky grey
     vec3 styleTint = (uFogStyle == 0) ? mix(uFogColor, vec3(0.88, 0.92, 0.98), 0.30 * uDaylight * uDaylight)
                    : (uFogStyle == 1) ? mix(uFogColor, vec3(0.76, 0.83, 0.92), 0.26 * uDaylight)
                    : (uFogStyle == 3) ? mix(uFogColor, vec3(0.18, 0.24, 0.36), 0.48)
+                   : (uFogStyle == 4) ? mix(uFogColor, vec3(0.92, 0.74, 0.50), 0.42 * dayK)
+                   : (uFogStyle == 5) ? mix(uFogColor, vec3(0.42, 0.54, 0.40), 0.52)
+                   : (uFogStyle == 6) ? mix(uFogColor, vec3(0.78, 0.80, 0.82), 0.68)
+                   : (uFogStyle == 7) ? mix(uFogColor, vec3(0.98, 0.76, 0.52), 0.50)
+                   : (uFogStyle == 8) ? mix(uFogColor, vec3(0.10, 0.14, 0.28), 0.62)
                                       : uFogColor;
     vec3 baseCool = styleTint * vec3(0.85, 0.93, 1.08) * (uKeepSpace > 0.5 ? 0.30 : (0.52 + 0.48 * dayK));
-    vec3 baseWarm = (uFogStyle == 0)
-            ? mix(styleTint, mix(uScatterColor, vec3(1.0, 0.90, 0.74), 0.45), 0.82) * (1.0 + 0.20 * uDaylight)
-            : mix(styleTint, uScatterColor, 0.78) * (1.0 + 0.14 * uDaylight);
+    vec3 warmRef = mix(uScatterColor, vec3(1.0, 0.86, 0.64), 0.45 * clamp(uSunWarmth, 0.0, 1.5));
+    vec3 baseWarm = mix(styleTint, warmRef, 0.78 * min(1.0, uSunWarmth)) * (1.0 + 0.18 * uDaylight);
     vec3 flashCol = vec3(0.74, 0.86, 1.0) * uFlash;
 
-    // Sky horizon mist band (melts sky seamlessly with rolling drifting wave crest!)
     if (isSky) {
-        float hSpan = (uFogStyle == 1) ? 4.2
+        float hSpan = (uFogStyle == 6) ? 3.2
+                    : (uFogStyle == 1) ? 4.2
                     : (uFogStyle == 0) ? 5.2
-                    : (uFogStyle == 3) ? 4.5 : 6.4;
+                    : (uFogStyle == 3) ? 4.5 : 6.2;
         if (uKeepSpace > 0.5) hSpan = 18.0;
         float band = exp(-max(0.0, rayDir.y + 0.015) * hSpan);
-        vec3 hPos = uCamPos + rayDir * 60.0 + vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * 2.8);
-        float hWave = uDrift > 0.01 ? mix(0.78, 1.28, mistNoise(hPos * vec3(0.036, 0.07, 0.036), vec3(0.0))) : 1.0;
-        float skyBoost = (uFogStyle == 1) ? 1.15 : (uFogStyle == 0 ? 1.06 : 1.0);
-        float skyA = clamp(band * hWave * uStrength * min(0.98, (0.48 + uDensity * 0.54) * skyBoost)
+        float wSpd = 2.6 * max(0.0, uWindSpeed);
+        vec3 hPos = uCamPos + rayDir * 60.0 + vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * wSpd);
+        float hWave = uDrift > 0.01 ? mix(0.80, 1.24, vnoise3(hPos * vec3(0.036, 0.07, 0.036))) : 1.0;
+        float skyBoost = (uFogStyle == 6) ? 1.25 : (uFogStyle == 1 ? 1.15 : (uFogStyle == 0 ? 1.06 : 1.0));
+        float skyA = clamp(band * hWave * uStrength * min(0.98, (0.46 + uDensity * 0.56) * skyBoost)
                 * (uKeepSpace > 0.5 ? 0.22 : 1.0), 0.0, 0.97);
         if (skyA <= 0.004) {
-            discard;
+            fragColor = vec4(0.0);
+            return;
         }
         vec3 col = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.78 * uRays);
         col += uScatterColor * mieCore * 0.62 * uRays * sunHeight + flashCol * 0.72;
-        col += (hash12(gl_FragCoord.xy) - 0.5) * (1.1 / 255.0);
         fragColor = vec4(clamp(col, 0.0, 1.0), skyA);
         return;
     }
 
-    float marchMax = min(dist, max(uViewDist * 1.05, 110.0));
-    float startDist = min(marchMax, 1.6);
+    float startDist = max(0.8, min(uFogStart * 0.45, 24.0));
+    float marchMax = min(dist, max(uViewDist * 1.05, 100.0));
     if (marchMax <= startDist + 0.25) {
-        discard;
+        fragColor = vec4(0.0);
+        return;
     }
 
-    int steps = (uQuality >= 2) ? 16 : (uQuality == 1 ? 12 : 8);
+    int steps = (uQuality >= 2) ? 10 : (uQuality == 1 ? 7 : 5);
     float span = marchMax - startDist;
-    float jitter = ign(gl_FragCoord.xy + fract(uTime * 0.41) * 23.0);
-    float windSpeed = (uFogStyle == 3) ? 4.8 : (uFogStyle == 0 ? 2.6 : 2.1);
-    vec3 windSlow = vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * windSpeed);
-    vec3 windFast = vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * windSpeed * 0.22);
-    vec3 sunStep = uSunDir * 3.4;
+    float jitter = ign(gl_FragCoord.xy + fract(uTime * 0.37) * 19.0);
+    float baseSpd = (uFogStyle == 3) ? 4.8 : (uFogStyle == 0 ? 2.6 : 2.1);
+    float windSpd = baseSpd * max(0.0, uWindSpeed);
+    vec3 windSlow = vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * windSpd);
+    vec3 windFast = vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * windSpd * 0.22);
+    vec3 sunStep = uSunDir * 3.8;
 
-    // Style optical thickness multiplier (Dense valley & Morning mist feel genuinely thick & tangible!)
-    float styleK = (uFogStyle == 1) ? 1.85
+    float styleK = (uFogStyle == 6) ? 2.35
+                 : (uFogStyle == 1) ? 1.85
                  : (uFogStyle == 0) ? 1.48
                  : (uFogStyle == 3) ? 1.38
-                                    : 0.68;
+                 : (uFogStyle == 5) ? 1.65
+                 : (uFogStyle == 4 || uFogStyle == 7) ? 1.15
+                 : (uFogStyle == 8) ? 1.25 : 0.68;
 
     float transmittance = 1.0;
     vec3 inScatter = vec3(0.0);
-    float sigmaScale = (0.022 + 0.036 * uDensity) * styleK * clamp(uStrength, 0.0, 1.30);
+    float sigmaScale = (0.022 + 0.036 * uDensity) * styleK * clamp(uStrength, 0.0, 1.35);
     float invSteps = 1.0 / float(steps);
-    float nearStart = (uFogStyle == 1) ? 2.5 : (uFogStyle == 0 ? 3.5 : 5.5);
+    float nearFadeSpan = max(2.2, uFogStart * 0.75 + 2.5);
 
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 10; i++) {
         if (i >= steps) break;
         float t0 = (float(i) + jitter) * invSteps;
         float t1 = (float(i) + 1.0 + jitter) * invSteps;
-        // Dense resolution right around player, trees and mid-ground rolling mist tongues
-        float d0 = startDist + span * (t0 * t0 * 0.58 + t0 * 0.42);
-        float d1 = startDist + span * (t1 * t1 * 0.58 + t1 * 0.42);
-        float ds = max(0.25, d1 - d0);
+        float d0 = startDist + span * (t0 * t0 * 0.56 + t0 * 0.44);
+        float d1 = startDist + span * (t1 * t1 * 0.56 + t1 * 0.44);
+        float ds = max(0.3, d1 - d0);
         float dm = 0.5 * (d0 + d1);
         vec3 p = uCamPos + rayDir * dm;
 
-        float dens = fogSampleDensity(p, windSlow, windFast);
-        if (dens <= 0.004) {
+        float dens = fogSampleDensity(p, windSlow, windFast, false);
+        if (dens <= 0.005) {
             continue;
         }
-
-        float nearFade = smoothstep(nearStart * 0.4, nearStart * 2.2, dm);
+        float nearFade = smoothstep(startDist, startDist + nearFadeSpan, dm);
         float sigma = dens * sigmaScale * nearFade;
         float stepT = exp(-sigma * ds);
 
-        // Directional self-shadowing gives every mist bank true sunlit warm tops & cool shaded bases
         float sunLit = 0.55;
-        if (uQuality >= 1 && sunHeight > 0.02) {
-            float dSun = fogSampleDensity(p + sunStep, windSlow, windFast);
-            sunLit = clamp(exp(-dSun * 1.10) * 1.25, 0.16, 1.05);
+        if (uQuality >= 1 && sunHeight > 0.04) {
+            // Fast 1-octave shadow tap (3x cheaper than full mistNoise)
+            float dSun = fogSampleDensity(p + sunStep, windSlow, windFast, true);
+            sunLit = clamp(exp(-dSun * 1.05) * 1.22, 0.18, 1.04);
         } else {
             sunLit = clamp(0.45 + (p.y - uFogHeight) * 0.04, 0.22, 0.96);
         }
 
         vec3 ambientFog = mix(baseCool * 0.74, baseCool * 1.12, clamp(sunLit * 0.7 + 0.2, 0.0, 1.0));
-        vec3 sunGlow = baseWarm * (sunLit * (0.30 + 1.05 * scatter)) + uScatterColor * (mieCore * sunLit * 0.72);
-        vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.92 * dens);
+        vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) + uScatterColor * (mieCore * sunLit * 0.68);
+        vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.90 * dens);
 
         inScatter += transmittance * stepLight * (1.0 - stepT);
         transmittance *= stepT;
-        if (transmittance < 0.025) {
+        if (transmittance < 0.03) {
             break;
         }
     }
 
     float fogAlpha = clamp(1.0 - transmittance, 0.0, 0.97);
-
-    // Seamless aerial horizon fade hides the vanilla chunk cutoff edge completely
-    float edgeStart = max(uFogStart * 0.55, uViewDist * (uFogStyle == 1 ? 0.30 : 0.42));
+    float edgeStart = max(uFogStart * 0.55, uViewDist * (uFogStyle == 1 || uFogStyle == 6 ? 0.28 : 0.42));
     float edgeEnd = max(edgeStart + 10.0, min(uViewDist * 0.95, uFogEnd * 1.12));
     float chunkMelt = smoothstep(edgeStart, edgeEnd, dist);
     if (chunkMelt > 0.005) {
@@ -267,20 +268,20 @@ void main() {
         float meltStrength = chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97);
         vec3 curCol = fogAlpha > 0.001 ? inScatter / fogAlpha : meltCol;
         float outA = max(fogAlpha, meltStrength);
-        vec3 blended = mix(curCol, meltCol, smoothstep(0.0, 1.0, chunkMelt * 0.78));
+        vec3 blended = mix(curCol, meltCol, chunkMelt * 0.78);
         inScatter = blended * outA;
         fogAlpha = outA;
     }
 
     if (fogAlpha <= 0.004) {
-        discard;
+        fragColor = vec4(0.0);
+        return;
     }
-
     vec3 finalCol = inScatter / max(0.004, fogAlpha);
     finalCol = finalCol / (1.0 + max(vec3(0.0), finalCol - 0.88) * 0.62);
-    finalCol += (hash12(gl_FragCoord.xy + fract(uTime) * 41.0) - 0.5) * (1.2 / 255.0);
     if (any(isnan(finalCol)) || any(isinf(finalCol))) {
-        discard;
+        fragColor = vec4(0.0);
+        return;
     }
     fragColor = vec4(clamp(finalCol, 0.0, 1.0), fogAlpha);
 }
