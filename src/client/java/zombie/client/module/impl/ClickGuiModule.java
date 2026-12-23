@@ -3,6 +3,7 @@ package zombie.client.module.impl;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.setting.BoolSetting;
+import zombie.client.module.setting.NumberSetting;
 import zombie.client.ui.clickgui.ClickGuiScreen;
 import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFW;
@@ -10,9 +11,15 @@ import org.lwjgl.glfw.GLFW;
 public final class ClickGuiModule extends Module {
     public final BoolSetting titles = add(new BoolSetting("Заголовки страниц", false));
     public final BoolSetting rememberPage = add(new BoolSetting("Открывать последнюю вкладку", true));
+    public final NumberSetting scale = add(new NumberSetting("Размер ClickGui", 100, 60, 150, 5).suffix("%")
+            .describe("Общий масштаб всего меню ClickGui"));
 
     public ClickGuiModule() {
         super("ClickGui", "Меню клиента", Category.CLIENT, GLFW.GLFW_KEY_RIGHT_SHIFT);
+    }
+
+    public float scaleFactor() {
+        return Math.max(0.6f, Math.min(1.5f, scale.getFloat() / 100f));
     }
 
     public void open() {

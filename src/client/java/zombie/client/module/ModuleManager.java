@@ -2,6 +2,7 @@ package zombie.client.module;
 
 import zombie.client.module.impl.ClickGuiModule;
 import zombie.client.module.impl.Modules;
+import zombie.client.module.setting.BindSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ColorSetting;
 import zombie.client.module.setting.ModeSetting;
@@ -173,6 +174,11 @@ public final class ModuleManager {
                 s.set(set);
             } else if (setting instanceof ColorSetting s) {
                 s.set((int) Long.parseLong(value.getAsString(), 16));
+            } else if (setting instanceof BindSetting s) {
+                int code = value.getAsInt();
+                if (BindSetting.isValidCode(code)) {
+                    s.set(code);
+                }
             } else if (setting instanceof zombie.client.module.setting.StringSetting s) {
                 s.set(value.getAsString());
             }
@@ -226,6 +232,8 @@ public final class ModuleManager {
             settings.add(s.name(), array);
         } else if (setting instanceof ColorSetting s) {
             settings.addProperty(s.name(), String.format("%08X", s.argb()));
+        } else if (setting instanceof BindSetting s) {
+            settings.addProperty(s.name(), s.key());
         } else if (setting instanceof zombie.client.module.setting.StringSetting s) {
             settings.addProperty(s.name(), s.get());
         }

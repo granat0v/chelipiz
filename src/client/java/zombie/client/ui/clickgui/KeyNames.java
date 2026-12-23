@@ -1,5 +1,6 @@
 package zombie.client.ui.clickgui;
 
+import zombie.client.module.setting.BindSetting;
 import org.lwjgl.glfw.GLFW;
 
 public final class KeyNames {
@@ -7,6 +8,15 @@ public final class KeyNames {
     }
 
     public static String name(int key) {
+        if (BindSetting.isMouse(key)) {
+            int button = BindSetting.mouseButton(key);
+            return switch (button) {
+                case GLFW.GLFW_MOUSE_BUTTON_1 -> "LMB";
+                case GLFW.GLFW_MOUSE_BUTTON_2 -> "RMB";
+                case GLFW.GLFW_MOUSE_BUTTON_3 -> "MMB";
+                default -> "Mouse " + (button + 1);
+            };
+        }
         // Always return physical US-English key names regardless of the OS keyboard layout (e.g. never Cyrillic "К" for R)
         if (key >= GLFW.GLFW_KEY_A && key <= GLFW.GLFW_KEY_Z) {
             return String.valueOf((char) ('A' + (key - GLFW.GLFW_KEY_A)));

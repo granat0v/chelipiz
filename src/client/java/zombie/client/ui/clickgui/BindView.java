@@ -1,5 +1,7 @@
 package zombie.client.ui.clickgui;
 
+import zombie.client.module.ModuleManager;
+import zombie.client.module.impl.ClickGuiModule;
 import zombie.client.module.setting.BindSetting;
 import zombie.client.render.Canvas;
 import zombie.client.render.font.Fonts;
@@ -35,7 +37,7 @@ final class BindView extends SettingView {
 
     @Override
     void render(Canvas c, float mx, float my, float dt) {
-        String label = listening ? "Нажмите клавишу" : (bind.isBound() ? KeyNames.name(bind.key()) : "Не назначена");
+        String label = listening ? "Клавиша / мышь" : (bind.isBound() ? KeyNames.name(bind.key()) : "Не назначена");
         float target = Fonts.TEXT.width(label, Widgets.SMALL) + 16f;
         if (pillWidth.get() < 0f) {
             pillWidth.snap(target);
@@ -60,6 +62,17 @@ final class BindView extends SettingView {
         boolean over = Widgets.inside(mx, my, pillX, y, x + w - pillX, H);
         if (listening) {
             listening = false;
+            if (button >= 2 || (over && button >= 0)) {
+                if (button == 0 && bind == ModuleManager.get(ClickGuiModule.class).bind()) {
+                    // Prevent locking out clicks inside ClickGui
+                    return true;
+                }
+                if (button <= GLFW.GLFW_MOUSE_BUTTON_LAST) {
+                    bind.set(BindSetting.mouseCode(button));
+                    ModuleManager.save();
+                }
+                return true;
+            }
             return over;
         }
         if (over && (button == 0 || button == 1)) {
@@ -76,10 +89,11 @@ final class BindView extends SettingView {
         }
         listening = false;
         if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
-            bind.set(-1);
+            bind.set(BindSetting.NONE);
         } else {
             bind.set(key);
         }
+        ModuleManager.save();
         return true;
     }
 }

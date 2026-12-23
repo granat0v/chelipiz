@@ -50,9 +50,16 @@ final class ClientPages {
     private abstract static class CardsPage extends Page {
         final List<SettingsCard> cards = new ArrayList<>();
 
-        @Override
-        boolean mouseClicked(float mx, float my, int button) {
-            boolean handled = false;
+    @Override
+    boolean mouseClicked(float mx, float my, int button) {
+        if (button >= 2) {
+            for (SettingsCard card : cards) {
+                if (card.capturesKeys()) {
+                    return card.mouseClicked(mx, my, button);
+                }
+            }
+        }
+        boolean handled = false;
             for (SettingsCard card : cards) {
                 if (!handled && card.contains(mx, my)) {
                     handled = card.mouseClicked(mx, my, button);

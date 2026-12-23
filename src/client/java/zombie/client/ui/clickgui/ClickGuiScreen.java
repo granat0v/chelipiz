@@ -71,6 +71,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Map<Page, Float> contentHeight = new HashMap<>();
 
     private final Anim open = new Anim(0f, 9f);
+    private final Anim shownScale = new Anim(-1f, 14f);
     private final Spring shownW = new Spring(panelW, 260f, 27f);
     private final Spring shownH = new Spring(panelH, 260f, 27f);
     private final Spring drop;
@@ -219,11 +220,41 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return dockY() - 8f - contentTop();
     }
 
+    private float guiScaleTarget() {
+        return ModuleManager.get(ClickGuiModule.class).scaleFactor();
+    }
+
+    private float currentGuiScale() {
+        float s = shownScale.get();
+        return s > 0f ? s : guiScaleTarget();
+    }
+
+    private float toGuiX(double guiScaledX) {
+        return AquaRenderer.fromGuiScaled(guiScaledX) / currentGuiScale();
+    }
+
+    private float toGuiY(double guiScaledY) {
+        return AquaRenderer.fromGuiScaled(guiScaledY) / currentGuiScale();
+    }
+
     private void clampSize() {
         float maxW = Math.max(MIN_W, screenW - 24f);
         float maxH = Math.max(MIN_H, screenH - 24f - (SEARCH_H + SEARCH_GAP));
         panelW = Math.max(MIN_W, Math.min(maxW, panelW));
         panelH = Math.max(MIN_H, Math.min(maxH, panelH));
+    }
+
+    private float clampedTargetW() {
+        float maxW = Math.max(MIN_W, screenW - 24f);
+        return Math.max(MIN_W, Math.min(maxW, panelW));
+    }
+
+    private float clampedTargetH() {
+        float maxH = Math.max(MIN_H, screenH - 24f - (SEARCH_H + SEARCH_GAP));
+        return Math.max(MIN_H, Math.min(maxH, panelH));
+    }
+
+    private void initOnce() {
         SettingsHistory.install();
         ModuleCard.peeked = null;
         ModuleCard.peekHandler = this::startPeek;
@@ -366,16 +397,26 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public void renderUi(Canvas c, float mx, float my, float dt) {
-        screenW = c.width() / AquaRenderer.uiScale();
-        screenH = c.height() / AquaRenderer.uiScale();
-        clampSize();
+        float baseW = c.width() / AquaRenderer.uiScale();
+        float baseH = c.height() / AquaRenderer.uiScale();
+        float targetScale = guiScaleTarget();
+        if (shownScale.get() < 0f) {
+            shownScale.snap(targetScale);
+        }
+        float scale = shownScale.update(dt, targetScale);
+        screenW = baseW / scale;
+        screenH = baseH / scale;
+        mx /= scale;
+        my /= scale;
         if (!sized) {
             sized = true;
-            shownW.snap(panelW);
-            shownH.snap(panelH);
+            initOnce();
+            clampSize();
+            shownW.snap(clampedTargetW());
+            shownH.snap(clampedTargetH());
         }
-        shownW.target(panelW);
-        shownH.target(panelH);
+        shownW.target(clampedTargetW());
+        shownH.target(clampedTargetH());
         shownW.update(dt);
         shownH.update(dt);
         caretTime += dt;
@@ -410,6 +451,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         float px = panelX();
         float py = panelY();
+        c.pushScale(0f, 0f, scale);
         c.pushAlpha(eo * (1f - 0.93f * Easing.inOutCubic(pk)));
         c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
@@ -433,6 +475,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushAlpha(eo);
         renderToast(c, dt);
         c.popAlpha();
+        c.popTransform();
     }
 
     private void renderSearch(Canvas c, float mx, float my, float dt) {
@@ -751,10 +794,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (closing) {
             return true;
         }
-        float mx = AquaRenderer.fromGuiScaled(click.x());
-        float my = AquaRenderer.fromGuiScaled(click.y());
+        float mx = toGuiX(click.x());
+        float my = toGuiY(click.y());
         int button = click.button();
         if (peek != null) {
+            if (button >= 2 && peek.capturesKeys()) {
+                peek.mouseClicked(mx, my, button);
+                return true;
+            }
             if (insidePeek(mx, my)) {
                 float hy = peekY + PEEK_HINT * 0.5f + 3f;
                 if (my < hy + 9f && mx > peekX + peekW * 0.5f) {
@@ -765,6 +812,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             } else {
                 endPeek();
             }
+            return true;
+        }
+        if (button >= 2 && current.capturesKeys()) {
+            current.mouseClicked(mx, my, button);
+            return true;
+        }
+        if (button >= 2 && zombie.client.module.setting.BindSetting.mouseCode(button)
+                == ModuleManager.get(ClickGuiModule.class).bind().key()) {
+            requestClose();
             return true;
         }
 
@@ -813,8 +869,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
         zombie.client.module.impl.Sounds.userInput();
-        float mx = AquaRenderer.fromGuiScaled(click.x());
-        float my = AquaRenderer.fromGuiScaled(click.y());
+        float mx = toGuiX(click.x());
+        float my = toGuiY(click.y());
         if (resizing) {
             // the panel stays centered, so the corner moves half as fast as the size changes
             panelW = resizeW + (mx - resizeMx) * 2f;
@@ -843,8 +899,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
         zombie.client.module.impl.Sounds.userInput();
-        float mx = AquaRenderer.fromGuiScaled(mouseX);
-        float my = AquaRenderer.fromGuiScaled(mouseY);
+        float mx = toGuiX(mouseX);
+        float my = toGuiY(mouseY);
         if (peek != null) {
             peekScroll.target(peekScroll.target() - (float) verticalAmount * 36f);
             return true;

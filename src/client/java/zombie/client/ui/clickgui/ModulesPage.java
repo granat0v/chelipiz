@@ -102,6 +102,13 @@ final class ModulesPage extends Page {
 
     @Override
     boolean mouseClicked(float mx, float my, int button) {
+        if (button >= 2) {
+            for (ModuleCard card : shown) {
+                if (card.capturesKeys()) {
+                    return card.mouseClicked(mx, my, button);
+                }
+            }
+        }
         boolean handled = false;
         for (ModuleCard card : shown) {
             if (!handled && card.contains(mx, my)) {

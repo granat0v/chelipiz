@@ -1,6 +1,8 @@
 package zombie.client.ui.clickgui;
 
 import zombie.client.module.Module;
+import zombie.client.module.ModuleManager;
+import zombie.client.module.setting.BindSetting;
 import zombie.client.module.setting.Setting;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
@@ -240,8 +242,22 @@ final class ModuleCard {
         boolean inside = contains(mx, my);
         if (listening) {
             listening = false;
+            if (button >= 2 || (inside && my < y + HEADER && button == 1)) {
+                if (button <= GLFW.GLFW_MOUSE_BUTTON_LAST) {
+                    module.bind().set(BindSetting.mouseCode(button));
+                    ModuleManager.save();
+                }
+                return true;
+            }
             if (inside && my < y + HEADER) {
                 return true;
+            }
+        }
+        if (button >= 2) {
+            for (SettingView view : views) {
+                if (view instanceof BindView bind && bind.listening()) {
+                    return bind.mouseClicked(mx, my, button);
+                }
             }
         }
         if (!inside) {
@@ -295,7 +311,12 @@ final class ModuleCard {
     boolean keyPressed(int key) {
         if (listening) {
             listening = false;
-            module.bind().set(key == GLFW.GLFW_KEY_ESCAPE ? -1 : key);
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) {
+                module.bind().set(BindSetting.NONE);
+            } else {
+                module.bind().set(key);
+            }
+            ModuleManager.save();
             return true;
         }
         for (SettingView view : views) {

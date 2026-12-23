@@ -172,13 +172,12 @@ public final class FreeLook extends Module {
         }
     }
 
-    /** In Hold mode the module only lives while its key is physically down. */
+    /** In Hold mode the module only lives while its key or mouse button is physically down. */
     private static boolean keyDown(BindSetting bind) {
-        int key = bind.getKey();
-        if (!bind.isBound() || key <= 0 || key > GLFW.GLFW_KEY_LAST || mc.getWindow() == null) {
+        if (!bind.isBound() || mc.getWindow() == null) {
             return true;
         }
-        return GLFW.glfwGetKey(mc.getWindow().getHandle(), key) == GLFW.GLFW_PRESS;
+        return bind.isDown(mc.getWindow().getHandle());
     }
 
     /** True while the camera does not follow the player's rotation (looking around or gliding back). */

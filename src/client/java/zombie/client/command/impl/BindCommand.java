@@ -5,8 +5,10 @@ import zombie.client.command.Reply;
 import zombie.client.module.Module;
 import zombie.client.module.ModuleManager;
 import zombie.client.module.setting.BindSetting;
+import zombie.client.ui.clickgui.KeyNames;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.MutableText;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -63,6 +65,20 @@ public final class BindCommand extends Command {
     }
 
     static int parse(String k) {
+        int mouse = switch (k) {
+            case "lmb", "m1", "mouse1" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_1);
+            case "rmb", "m2", "mouse2" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_2);
+            case "mmb", "m3", "mouse3" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_3);
+            case "m4", "mouse4" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_4);
+            case "m5", "mouse5" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_5);
+            case "m6", "mouse6" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_6);
+            case "m7", "mouse7" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_7);
+            case "m8", "mouse8" -> BindSetting.mouseCode(GLFW.GLFW_MOUSE_BUTTON_8);
+            default -> BindSetting.NONE;
+        };
+        if (mouse != BindSetting.NONE) {
+            return mouse;
+        }
         String id = ALIASES.getOrDefault(k, k);
         try {
             return InputUtil.fromTranslationKey("key.keyboard." + id).getCode();
@@ -72,6 +88,12 @@ public final class BindCommand extends Command {
     }
 
     static String keyName(int code) {
+        if (code == BindSetting.NONE) {
+            return "нет";
+        }
+        if (BindSetting.isMouse(code)) {
+            return KeyNames.name(code);
+        }
         if (code < 0) {
             return "нет";
         }
@@ -82,7 +104,7 @@ public final class BindCommand extends Command {
         MutableText line = Reply.text("Клавиши: ");
         int n = 0;
         for (Module m : ModuleManager.all()) {
-            if (m.bind().key() < 0) {
+            if (!m.bind().isBound()) {
                 continue;
             }
             if (n++ > 0) {
@@ -106,7 +128,7 @@ public final class BindCommand extends Command {
             return out;
         }
         if (index == 1) {
-            List<String> out = new ArrayList<>(List.of("none", "rshift", "rctrl", "ralt", "insert", "delete", "home", "end"));
+            List<String> out = new ArrayList<>(List.of("none", "m4", "m5", "mmb", "rmb", "rshift", "rctrl", "ralt", "insert", "delete", "home", "end"));
             for (char ch = 'a'; ch <= 'z'; ch++) {
                 out.add(String.valueOf(ch));
             }

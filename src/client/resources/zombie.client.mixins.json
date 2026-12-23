@@ -30,6 +30,7 @@
     "WorldMixin",
     "fx.FxBossBarHudMixin",
     "fx.FxCameraMixin",
+    "fx.FxClientWorldWeatherMixin",
     "fx.FxEntityMixin",
     "fx.FxEntityRenderManagerMixin",
     "fx.FxFogRendererMixin",

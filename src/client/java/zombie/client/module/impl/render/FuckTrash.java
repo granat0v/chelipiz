@@ -42,6 +42,8 @@ public final class FuckTrash extends Module {
             .describe("Hides the text on signs, handy against spam boards"));
     public final BoolSetting fog = add(new BoolSetting("Vanilla fog", false)
             .describe("No distance fog and no weather or biome haze"));
+    public final BoolSetting removeWeather = add(new BoolSetting("Убирать погодные явления", false)
+            .describe("Полностью убирает ванильный дождь, снег, молнии, вспышки и их звуки"));
     public final BoolSetting mixer = add(new BoolSetting("Sound mixer", false)
             .describe("Shows a volume fader for each sound group: rain, hits, explosions, portals..."));
 
@@ -130,6 +132,11 @@ public final class FuckTrash extends Module {
         return m != null && m.signs.isEnabled();
     }
 
+    public static boolean hideVanillaWeather() {
+        FuckTrash m = active();
+        return m != null && m.removeWeather.isEnabled();
+    }
+
     /** True when a vanilla particle should not be created. */
     public static boolean dropParticle() {
         FuckTrash m = active();
@@ -171,6 +178,9 @@ public final class FuckTrash extends Module {
         int group = m.groups.computeIfAbsent(id, FuckTrash::classify);
         if (group < 0) {
             return 1f;
+        }
+        if (m.removeWeather.isEnabled() && (group == 0 || group == 1)) {
+            return 0f;
         }
         float v = m.channels[group].volume().getFloat() / 100f;
         m.lastPlay[group] = System.nanoTime();

@@ -223,7 +223,7 @@ public final class SettingsHistory {
             return String.format(Locale.ROOT, "#%06X", c & 0xFFFFFF);
         }
         if (setting instanceof BindSetting && value instanceof Integer k) {
-            return k < 0 ? "—" : KeyNames.name(k);
+            return k == BindSetting.NONE ? "—" : KeyNames.name(k);
         }
         if (setting instanceof MultiSetting && value instanceof Collection<?> c) {
             return c.isEmpty() ? "—" : String.join(", ", c.stream().map(String::valueOf).toList());

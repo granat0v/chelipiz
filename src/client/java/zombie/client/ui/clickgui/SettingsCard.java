@@ -74,6 +74,13 @@ public final class SettingsCard {
     }
 
     public boolean mouseClicked(float mx, float my, int button) {
+        if (button >= 2) {
+            for (SettingView view : views) {
+                if (view instanceof BindView bind && bind.listening()) {
+                    return bind.mouseClicked(mx, my, button);
+                }
+            }
+        }
         boolean handled = false;
         for (SettingView view : views) {
             if (view.visibility.get() > 0.5f && !handled) {
