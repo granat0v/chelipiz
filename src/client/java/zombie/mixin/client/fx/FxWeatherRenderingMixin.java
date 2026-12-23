@@ -27,7 +27,7 @@ public abstract class FxWeatherRenderingMixin {
 
     @Inject(method = "addParticlesAndSound", at = @At("HEAD"), cancellable = true)
     private void zombie$hideParticlesAndSound(ClientWorld world, Camera camera, int ticks,
-                                              ParticlesMode particlesMode, CallbackInfo ci) {
+                                              ParticlesMode particlesMode, int radius, CallbackInfo ci) {
         if (FuckTrash.hideVanillaWeather()) {
             ci.cancel();
         }
