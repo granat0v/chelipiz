@@ -192,7 +192,7 @@ vec3 renderBlackHole(vec3 dir) {
         float rIn = 2.60;
         float rOut = 10.2;
 
-        for (int i = 0; i < 44; i++) {
+        for (int i = 0; i < 52; i++) {
             float r2 = dot(pos, pos);
             float r = sqrt(r2);
             minR = min(minR, r);
@@ -205,9 +205,9 @@ vec3 renderBlackHole(vec3 dir) {
             }
 
             // Adaptive step: crisp near photon sphere & disk plane, fast across empty space
-            float dt = clamp(max(r * 0.20, (r - 6.0) * 0.34), 0.11, 2.35);
+            float dt = clamp(max(r * 0.17, (r - 6.0) * 0.29), 0.09, 2.15);
             if (r < 11.2) {
-                dt = min(dt, max(0.11, 0.24 + abs(pos.y) * 0.42));
+                dt = min(dt, max(0.09, 0.20 + abs(pos.y) * 0.38));
             }
 
             float invR5 = 1.0 / (r2 * r2 * r);

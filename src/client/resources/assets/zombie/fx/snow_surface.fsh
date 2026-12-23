@@ -136,7 +136,7 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
             targetCol = mix(crimsonRed, dryBrown, (h - 0.85) / 0.15);
         }
         float canopy = smoothstep(uGroundY + 1.4, uGroundY + 3.2, worldPos.y);
-        float fleck = smoothstep(0.74, 0.94, hash12(floor(worldPos.xz * 2.4))) * (1.0 - canopy);
+        float fleck = smoothstep(0.68, 0.90, vnoise2(worldPos.xz * 1.85 + 7.0)) * (1.0 - canopy);
         targetCol = mix(targetCol, mix(fieryOrange, goldYellow, p2), fleck * 0.42);
         alphaK = mix(0.84, 0.94, canopy) * uSeasonStrength;
     } else {
@@ -147,10 +147,10 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
         vec3 paleSakura = vec3(1.00, 0.84, 0.90);
         vec3 sakuraCol = mix(deepSakura, paleSakura, smoothstep(0.20, 0.80, blossomN));
         vec3 springGrass = mix(vec3(0.38, 0.68, 0.30), vec3(0.56, 0.74, 0.36), blossomN);
-        float petalDust = smoothstep(0.82, 0.96, hash12(floor(worldPos.xz * 3.0) + 3.1)) * (1.0 - canopy);
-        vec3 groundCol = mix(springGrass, paleSakura, petalDust * 0.75);
+        float petalDust = smoothstep(0.76, 0.93, vnoise2(worldPos.xz * 2.4 + 3.1)) * (1.0 - canopy);
+        vec3 groundCol = mix(springGrass, paleSakura, petalDust * 0.72);
         targetCol = mix(groundCol, sakuraCol, canopy);
-        alphaK = mix(0.50 + petalDust * 0.35, 0.86, canopy) * uSeasonStrength;
+        alphaK = mix(0.48 + petalDust * 0.34, 0.86, canopy) * uSeasonStrength;
     }
 
     vec3 outCol = clamp(targetCol * shade * (0.85 + 0.15 * uDaylight), 0.0, 1.0);
