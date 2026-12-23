@@ -32,6 +32,7 @@ import zombie.client.module.impl.visual.Esp;
 import zombie.client.module.impl.visual.Halo;
 import zombie.client.module.impl.visual.JumpCircles;
 import zombie.client.module.impl.visual.KillEffect;
+import zombie.client.module.impl.visual.NameProtect;
 import zombie.client.module.impl.visual.TargetEsp;
 import zombie.client.module.impl.visual.TotemPopChams;
 import zombie.client.module.impl.visual.Trails;
