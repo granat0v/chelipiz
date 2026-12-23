@@ -69,8 +69,17 @@ public final class AutoTotem extends Module {
             "ReallyWorld", "GrimNew").describe("Способ перекладывания под античит сервера"));
     private final NumberSetting delay = add(new NumberSetting("Задержка", 1, 0, 10, 1, " т.")
             .describe("Тиков между перекладываниями"));
+    private final BoolSetting popEat = add(new BoolSetting("Яблоко после сноса", true)
+            .describe("После сноса тотема сразу берётся золотое яблоко"));
+    private final BoolSetting instantAfterPop = add(new BoolSetting("Мгновенно после сноса", true)
+            .describe("Переложить новый тотем без задержки сразу после сноса"));
+    private final NumberSetting popDelay = add(new NumberSetting("Задержка после сноса", 0, 0, 10, 1, " т.")
+            .visibleWhen(instantAfterPop::enabled).describe("Дополнительные тики после сноса"));
+    private final BoolSetting preferEnchanted = add(new BoolSetting("Приоритет Ч. яблока", true)
+            .describe("Выбирать зачарованное золотое яблоко, если оно есть"));
 
     private int wait;
+    private long popEatUntil;
     // multi-tick sequences
     private int restoreSlot = -1;
     private int pendingHotbar = -1;
@@ -79,6 +88,21 @@ public final class AutoTotem extends Module {
 
     public AutoTotem() {
         super("AutoTotem", "Умная вторая рука: тотем в опасности, иначе яблоко или щит", Category.COMBAT);
+        // a pop is the most dangerous moment: react instantly, then hold the gapple for a few seconds
+        zombie.client.combat.TotemPops.listen(this::onTotemPop);
+    }
+
+    private void onTotemPop(Entity entity) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || entity != client.player || !isEnabled()) {
+            return;
+        }
+        if (popEat.enabled()) {
+            popEatUntil = System.currentTimeMillis() + 3000L;
+        }
+        if (instantAfterPop.enabled()) {
+            wait = popDelay.getInt();
+        }
     }
 
     @Override
@@ -135,22 +159,39 @@ public final class AutoTotem extends Module {
         if (danger(client, player)) {
             return Items.TOTEM_OF_UNDYING;
         }
+        // right after a pop: hold the gapple while the regeneration runs
+        if (popEat.enabled() && System.currentTimeMillis() < popEatUntil) {
+            return preferredApple(player);
+        }
         if (swordGap.enabled() && player.getMainHandStack().isIn(ItemTags.SWORDS) && client.options.useKey.isPressed()
                 && client.currentScreen == null) {
-            return find(player, Items.GOLDEN_APPLE) >= 0 || player.getOffHandStack().isOf(Items.GOLDEN_APPLE)
-                    ? Items.GOLDEN_APPLE : Items.ENCHANTED_GOLDEN_APPLE;
+            return preferredApple(player);
         }
         // don't pull an apple away while eating it
         if (player.isUsingItem() && player.getActiveHand() == net.minecraft.util.Hand.OFF_HAND) {
             return null;
         }
         return switch (usual.get()) {
-            case "Яблоко" -> find(player, Items.GOLDEN_APPLE) >= 0 || player.getOffHandStack().isOf(Items.GOLDEN_APPLE)
-                    ? Items.GOLDEN_APPLE : Items.ENCHANTED_GOLDEN_APPLE;
+            case "Яблоко" -> preferredApple(player);
             case "Щит" -> Items.SHIELD;
             case "Не трогать" -> null;
             default -> Items.TOTEM_OF_UNDYING;
         };
+    }
+
+    /** Golden apple choice: enchanted first when preferred and available. */
+    private Item preferredApple(ClientPlayerEntity player) {
+        boolean enchantedAvailable = find(player, Items.ENCHANTED_GOLDEN_APPLE) >= 0
+                || player.getOffHandStack().isOf(Items.ENCHANTED_GOLDEN_APPLE);
+        boolean goldenAvailable = find(player, Items.GOLDEN_APPLE) >= 0
+                || player.getOffHandStack().isOf(Items.GOLDEN_APPLE);
+        if (preferEnchanted.enabled() && enchantedAvailable) {
+            return Items.ENCHANTED_GOLDEN_APPLE;
+        }
+        if (goldenAvailable) {
+            return Items.GOLDEN_APPLE;
+        }
+        return enchantedAvailable ? Items.ENCHANTED_GOLDEN_APPLE : Items.GOLDEN_APPLE;
     }
 
     private boolean danger(MinecraftClient client, ClientPlayerEntity player) {

@@ -4,7 +4,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.util.math.MathHelper;
-import zombie.client.module.impl.ServerProfile;
 
 /**
  * Silent packet rotations: the server sees a human-looking turn while the camera stays yours.
@@ -14,7 +13,8 @@ import zombie.client.module.impl.ServerProfile;
  * <p>Stepping is modeled after real mouse movement the way Meteor/ThunderHack-style clients do
  * it: steps carry momentum (smooth acceleration and deceleration), occasionally overshoot the
  * target and come back on the next tick, are GCD-quantized to the mouse sensitivity quantum and
- * capped per tick (AimModulo360 / MoveFix friendly).
+ * capped per tick (AimModulo360 / MoveFix friendly). Each module supplies its own limits —
+ * there is no shared global profile.
  */
 public final class Rotations {
 
@@ -28,11 +28,24 @@ public final class Rotations {
     private static float lastYawStep;
     private static float lastPitchStep;
 
+    // limits of the current aim request (set per module, per call)
+    private static float requestMaxStep = 32f;
+    private static boolean requestGcd = true;
+    private static float requestCone = 55f;
+
     private Rotations() {
     }
 
-    /** Ask for the server-side look toward a world point; stays fresh for ~200 ms. */
+    /** Ask for the server-side look toward a world point with default (Grim-style) limits. */
     public static void aimAt(double x, double y, double z) {
+        aimAt(x, y, z, 32f, true, 55f);
+    }
+
+    /**
+     * Ask for the server-side look toward a world point; stays fresh for ~200 ms. The limits are
+     * the module's own anticheat choice: max turn per tick, GCD quantization and the MoveFix cone.
+     */
+    public static void aimAt(double x, double y, double z, float maxTurnPerTick, boolean gcdSnap, float moveFixConeDeg) {
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) {
             return;
@@ -43,6 +56,9 @@ public final class Rotations {
         double flat = Math.sqrt(dx * dx + dz * dz);
         wantYaw = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90f;
         wantPitch = MathHelper.clamp((float) -Math.toDegrees(Math.atan2(dy, flat)), -90f, 90f);
+        requestMaxStep = Math.max(1f, maxTurnPerTick);
+        requestGcd = gcdSnap;
+        requestCone = MathHelper.clamp(moveFixConeDeg, 5f, 180f);
         aiming = true;
         aimUntil = System.currentTimeMillis() + 200L;
     }
@@ -94,13 +110,12 @@ public final class Rotations {
         float goalPitch = live ? wantPitch : realPitch;
 
         // MoveFix safety: the packet look never drifts too far from the camera-driven look.
-        float cone = ServerProfile.moveFixConeDeg();
         float drift = MathHelper.wrapDegrees(goalYaw - realYaw);
-        if (drift > cone) {
-            drift = cone;
+        if (drift > requestCone) {
+            drift = requestCone;
         }
-        if (drift < -cone) {
-            drift = -cone;
+        if (drift < -requestCone) {
+            drift = -requestCone;
         }
         goalYaw = realYaw + drift;
 
@@ -110,7 +125,7 @@ public final class Rotations {
             haveSent = true;
         }
 
-        float step = ServerProfile.turnPerTick();
+        float step = requestMaxStep;
         float yawStep = clampAbs(MathHelper.wrapDegrees(goalYaw - sentYaw), step);
         float pitchStep = clampAbs(goalPitch - sentPitch, step);
 
@@ -129,7 +144,7 @@ public final class Rotations {
         yawStep = clampAbs(yawStep, step * 1.15f);
         pitchStep = clampAbs(pitchStep, step * 1.15f);
 
-        if (ServerProfile.gcdRotations()) {
+        if (requestGcd) {
             float gcd = (float) mouseGcd();
             yawStep = quantize(yawStep, gcd);
             pitchStep = quantize(pitchStep, gcd);

@@ -11,7 +11,7 @@ import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.impl.AntiBot;
 import zombie.client.module.impl.Friends;
-import zombie.client.module.impl.ServerProfile;
+import zombie.client.util.Anticheat;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.NumberSetting;
 
@@ -21,6 +21,8 @@ public final class TriggerBot extends Module {
     private final NumberSetting cooldown = add(new NumberSetting("Cooldown", 95, 50, 100, 1, "%"));
     private final BoolSetting players = add(new BoolSetting("Players", true));
     private final BoolSetting mobs = add(new BoolSetting("Mobs", false));
+    private final zombie.client.module.setting.ModeSetting bypass =
+            add(new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар"));
 
     private LivingEntity aimed;
     private long aimedSince;
@@ -58,8 +60,7 @@ public final class TriggerBot extends Module {
         if (target != aimed) {
             aimed = target;
             aimedSince = now;
-            delayMs = ServerProfile.triggerDelayMs()
-                    + (long) (zombie.client.util.Clicks.intervalMs(12, 16, 1.0) * 0.35);
+            delayMs = triggerDelay() + (long) (zombie.client.util.Clicks.intervalMs(12, 16, 1.0) * 0.35);
             return;
         }
         if (aimed == null || now - aimedSince < delayMs) {
@@ -71,6 +72,11 @@ public final class TriggerBot extends Module {
         client.interactionManager.attackEntity(player, aimed);
         player.swingHand(Hand.MAIN_HAND);
         aimedSince = now;
-        delayMs = ServerProfile.triggerDelayMs();
+        delayMs = triggerDelay();
+    }
+
+    private long triggerDelay() {
+        long[] range = Anticheat.triggerDelayMs(bypass.get());
+        return range[0] + java.util.concurrent.ThreadLocalRandom.current().nextLong(range[1] - range[0] + 1);
     }
 }

@@ -48,7 +48,7 @@ public final class Modules {
         return List.of(
                 new AttackAura(), new AntiBot(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
                 new TriggerBot(), new AutoClicker(), new AimAssist(), new Reach(),
-                new AutoCrystal(), new AutoAnchor(), new Surround(), new ServerProfile(),
+                new AutoCrystal(), new AutoAnchor(), new Surround(),
                 new Sprint(), new Speed(), new NoSlow(), new WTap(), new NoRotate(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(), new Tags(),
@@ -56,7 +56,7 @@ public final class Modules {
                 new Trails(), new JumpCircles(), new Halo(), new BlockOutline(),
                 new Ambience(), new Glint(), new FullBright(), new MotionBlur(), new AspectRatio(),
                 new BetterMinecraft(),
-                new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
+                new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(), new NameProtect(),
                 new AutoTool(), new FastPlace(), new NoFall(), new AutoArmor(), new AutoEat(), new ChestStealer(), new Refill(),
                 new Timer(), new Weather(), new Friends(), new Replay(), new Optimazer(), new Sounds(), new Commands(),
                 new AntiAFK(), new PvpStats(),

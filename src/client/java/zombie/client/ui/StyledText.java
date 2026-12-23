@@ -43,6 +43,7 @@ public final class StyledText {
         if (text == null) {
             return EMPTY;
         }
+        text = zombie.client.util.NameProtectText.transform(text); // NameProtect
         Builder b = new Builder();
         text.accept((index, style, codePoint) -> {
             b.add(style, codePoint);
@@ -52,6 +53,7 @@ public final class StyledText {
     }
 
     public static StyledText plain(String text, int color) {
+        text = zombie.client.util.NameProtectText.transformPlain(text); // NameProtect
         return new StyledText(List.of(new Run(text, color, 0, null, null)), text);
     }
 

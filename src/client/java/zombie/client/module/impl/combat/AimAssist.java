@@ -10,7 +10,7 @@ import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.impl.AntiBot;
 import zombie.client.module.impl.Friends;
-import zombie.client.module.impl.ServerProfile;
+import zombie.client.util.Anticheat;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.NumberSetting;
 
@@ -23,6 +23,8 @@ public final class AimAssist extends Module {
     private final BoolSetting clickingOnly = add(new BoolSetting("Clicking only", false));
     private final zombie.client.module.setting.ModeSetting rotation =
             add(new zombie.client.module.setting.ModeSetting("Rotation", "Camera", "Camera", "Silent"));
+    private final zombie.client.module.setting.ModeSetting bypass =
+            add(new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар"));
 
     public AimAssist() {
         super("AimAssist", "Smoothly turns the crosshair toward the target within a limited turn speed", Category.COMBAT);
@@ -39,7 +41,7 @@ public final class AimAssist extends Module {
         if (clickingOnly.enabled() && !client.options.attackKey.isPressed()) {
             return;
         }
-        float cap = ServerProfile.turnPerTick() * speed.getFloat();
+        float cap = Anticheat.turnPerTick(bypass.get()) * speed.getFloat();
         double reach = range.get();
         double halfFov = fov.get() / 2.0;
         Vec3d eyes = player.getEyePos();

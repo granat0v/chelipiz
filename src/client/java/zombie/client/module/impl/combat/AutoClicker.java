@@ -8,13 +8,19 @@ import net.minecraft.util.hit.EntityHitResult;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.impl.Friends;
-import zombie.client.module.impl.ServerProfile;
+import zombie.client.util.Anticheat;
 import zombie.client.module.setting.BoolSetting;
 
 /** Clicks at a humanized rate with randomized intervals. */
 public final class AutoClicker extends Module {
     private final BoolSetting holdAttack = add(new BoolSetting("Hold attack", true));
     private final BoolSetting jitter = add(new BoolSetting("Jitter", true));
+    private final zombie.client.module.setting.ModeSetting bypass =
+            add(new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар"));
+    private final zombie.client.module.setting.NumberSetting minCps =
+            add(new zombie.client.module.setting.NumberSetting("Min CPS", 9, 1, 20, 1));
+    private final zombie.client.module.setting.NumberSetting maxCps =
+            add(new zombie.client.module.setting.NumberSetting("Max CPS", 13, 1, 20, 1));
 
     private long nextClickAt;
 
@@ -38,8 +44,8 @@ public final class AutoClicker extends Module {
             return;
         }
         nextClickAt = now + zombie.client.util.Clicks.intervalMs(
-                ServerProfile.minCps(), ServerProfile.maxCps(),
-                ServerProfile.clickChaos() * (jitter.enabled() ? 1.0 : 0.35));
+                minCps.getInt(), maxCps.getInt(),
+                Anticheat.clickChaos(bypass.get()) * (jitter.enabled() ? 1.0 : 0.35));
         if (client.crosshairTarget instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity target && target.isAlive()
                 && target != player && !Friends.protects(target)) {
