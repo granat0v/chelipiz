@@ -176,6 +176,15 @@ public final class WetGround extends Module {
         }
     }
 
+    /** Public puddle depth lookup (0..1) so falling 3D raindrops splash aggressively inside WetWorld puddles. */
+    public static float puddleAt(double x, double z) {
+        WetGround self = instance;
+        if (self == null) {
+            return 0f;
+        }
+        return WetField.puddle(x, z, self.puddleShift(), self.puddleCoverage());
+    }
+
     public static void tickFromAmbienceReset() {
         if (instance != null) {
             instance.heightmap.invalidate();

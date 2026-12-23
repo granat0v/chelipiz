@@ -296,15 +296,24 @@ vec4 flake(vec2 p, vec3 rgb, float seed) {
     float h3 = hash1(seed + 5.9);
     float th = mix(0.032, 0.062, h1);
     float d;
-    if (h0 < 0.20) {
-        // Type 1: Hexagonal crystal plate with stepped inner ribs
+    if (h0 < 0.22) {
+        // Type 1: Minecraft-authentic crisp pixel snow crystal (tiny soft voxel cluster)
+        vec2 gp = floor(p * 3.5 + 0.5) / 3.5;
+        float bx = max(abs(gp.x), abs(gp.y)) - mix(0.28, 0.44, h2);
+        float cross = min(max(abs(gp.x) - 0.14, abs(gp.y) - 0.56), max(abs(gp.y) - 0.14, abs(gp.x) - 0.56));
+        d = h1 > 0.45 ? bx : cross;
+        float alpha = (1.0 - smoothstep(-0.08, 0.16, d)) * 0.90;
+        vec3 col = rgb * (0.94 + 0.10 * (1.0 - r));
+        return vec4(col * vParam.x, alpha);
+    } else if (h0 < 0.40) {
+        // Type 2: Hexagonal crystal plate with stepped inner ribs
         vec2 hq = abs(p);
         float hex = max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.48, 0.72, h2);
         d = abs(hex) - th;
         d = min(d, sdSeg(q, vec2(0.0), vec2(mix(0.44, 0.68, h2), 0.0)) - th * 0.78);
         d = min(d, abs(max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.20, 0.34, h3)) - th * 0.55);
-    } else if (h0 < 0.40) {
-        // Type 2: Delicate needle-fern star (long crisp rays, sparse side barbs)
+    } else if (h0 < 0.58) {
+        // Type 3: Delicate needle-fern star (long crisp rays, sparse side barbs)
         float len = mix(0.76, 0.96, h2);
         d = sdSeg(q, vec2(0.0), vec2(len, 0.0)) - th * 0.62;
         vec2 b1 = vec2(len * 0.52, 0.0);
@@ -312,15 +321,15 @@ vec4 flake(vec2 p, vec3 rgb, float seed) {
         d = min(d, sdSeg(q, b1, b1 + vec2(0.5, 0.866) * len * 0.30) - th * 0.48);
         d = min(d, sdSeg(q, b2, b2 + vec2(0.5, 0.866) * len * 0.18) - th * 0.42);
         d = min(d, r - 0.10);
-    } else if (h0 < 0.60) {
-        // Type 3: Broad sector diamond plate (ornate floral arms)
+    } else if (h0 < 0.76) {
+        // Type 4: Broad sector diamond plate (ornate floral arms)
         vec2 dp = vec2(q.x - 0.44, q.y * 1.45);
         float diamond = (abs(dp.x) + abs(dp.y)) - mix(0.24, 0.34, h2);
         d = min(sdSeg(q, vec2(0.0), vec2(0.72, 0.0)) - th * 0.8, abs(diamond) - th * 0.65);
         d = min(d, length(q - vec2(0.76, 0.0)) - th * 1.5);
         d = min(d, r - 0.18);
-    } else if (h0 < 0.80) {
-        // Type 4: Classic stellar dendrite with asymmetric organic side branches
+    } else if (h0 < 0.88) {
+        // Type 5: Classic stellar dendrite with asymmetric organic side branches
         float len = mix(0.70, 0.92, h2);
         d = sdSeg(q, vec2(0.0), vec2(len, 0.0)) - th;
         int branches = 2 + int(h3 * 2.99);
@@ -335,7 +344,7 @@ vec4 flake(vec2 p, vec3 rgb, float seed) {
         }
         d = min(d, r - mix(0.09, 0.16, h1));
     } else {
-        // Type 5: Soft fluffy snow-puff / graupel crystal for layered blizzard depth
+        // Type 6: Soft fluffy snow-puff / graupel crystal for layered blizzard depth
         float n = (vnoise(p * 4.5 + seed * 12.0) - 0.5) * 0.18;
         float puff = r + n - mix(0.32, 0.52, h2);
         float alpha = (1.0 - smoothstep(-0.18, 0.25, puff)) * 0.82;

@@ -299,6 +299,12 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     capture_ambience "Toxic Haze"       "toxic_haze"
     capture_ambience "Emerald Mist"     "emerald_mist"
     capture_ambience "Winter Frost"     "winter_frost"
+
+    # Firefly showcase (night sky + glowing thick fireflies with tapering 3D trails)
+    printf 'Clear Night|cam|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
+    sleep 1.6
+    capture "ambience_fireflies"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
     # Third-person back (single F5 press) + walk forward across flat snow so our ACTUAL trail of 3D boot footprints runs right behind us!
     printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
     xdotool key --clearmodifiers F5 2>/dev/null || true

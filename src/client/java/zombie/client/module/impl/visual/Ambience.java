@@ -156,20 +156,24 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final BoolSetting fogShader = add(new BoolSetting("Volumetric shader fog", true)
             .visibleWhen(fogEnabled::isEnabled)
             .describe("Height-based Beer-Lambert mist with drifting 3D fBM banks, Mie sun scatter and lightning glow"));
+    private final ModeSetting fogStyle = add(new ModeSetting("Fog style", "Morning mist",
+            "Morning mist", "Dense valley", "Atmospheric", "Storm bank")
+            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
+            .describe("Morning mist hugs the ground with sunlit drifting waves; Dense valley creates deep rolling fog"));
     private final BoolSetting fogFollowGround = add(new BoolSetting("Follow ground", true)
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
             .describe("Anchors volumetric mist height to the terrain beneath you so it works at any altitude (flat world, valleys, mountains)"));
     private final NumberSetting fogHeight = add(new NumberSetting("Fog height", 70, -40, 220, 2).suffix(" Y")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogFalloff = add(new NumberSetting("Fog thickness", 26, 6, 90, 2).suffix(" бл")
+    private final NumberSetting fogFalloff = add(new NumberSetting("Fog thickness", 28, 6, 90, 2).suffix(" бл")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogDensity = add(new NumberSetting("Fog density", 50, 0, 100, 5).suffix("%")
+    private final NumberSetting fogDensity = add(new NumberSetting("Fog density", 68, 0, 100, 5).suffix("%")
             .visibleWhen(fogEnabled::isEnabled));
-    private final NumberSetting fogDistance = add(new NumberSetting("Fog distance", 75, 15, 100, 1).suffix("%")
+    private final NumberSetting fogDistance = add(new NumberSetting("Fog distance", 72, 15, 100, 1).suffix("%")
             .visibleWhen(fogEnabled::isEnabled));
     private final NumberSetting fogSoftness = add(new NumberSetting("Fog softness", 60, 5, 100, 1).suffix("%")
             .visibleWhen(fogEnabled::isEnabled));
-    private final NumberSetting fogDrift = add(new NumberSetting("Fog drift", 65, 0, 100, 5).suffix("%")
+    private final NumberSetting fogDrift = add(new NumberSetting("Fog drift", 80, 0, 100, 5).suffix("%")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
     private final NumberSetting fogRays = add(new NumberSetting("Fog scatter rays", 55, 0, 100, 5).suffix("%")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
@@ -212,10 +216,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group 4: Rain, Wind & Lightning
     private final NumberSetting wind = add(new NumberSetting("Wind", 40, 0, 100, 5).suffix("%"));
+    private final NumberSetting windDirection = add(new NumberSetting("Wind direction", 35, 0, 360, 5).suffix(" град")
+            .describe("Compass direction for wind-driven rain, snow, fog, leaves and particles"));
     private final BoolSetting dynamicWind = add(new BoolSetting("Dynamic wind gusts", true)
-            .describe("Continuously shifts wind direction and gusts during storms and autumns"));
+            .describe("Gently oscillates wind gusts and direction around the chosen wind angle"));
     private final BoolSetting worldParticles = add(new BoolSetting("World particles", false));
-    private final ModeSetting particleMode = add(new ModeSetting("Particle mode", "Auto",
+    private final ModeSetting particleMode = add(new ModeSetting("Particle mode", "Fireflies",
             "Auto", "Fireflies", "Petals", "Snow", "Blizzard snow", "Sandstorm dust",
             "Embers & Ash", "Leaves", "Dust & Orbs", "Sparks")
             .visibleWhen(worldParticles::isEnabled));
@@ -306,7 +312,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .describe("Replaces vanilla totem particles with green/gold glowing crosses and spikes"));
 
     // ------------------------------------------------------------------ Group 7: Wet World (merged from WetGround)
-    private final BoolSetting wetEnabled = add(new BoolSetting("Wet world", false)
+    private final BoolSetting wetEnabled = add(new BoolSetting("Wet world", true)
             .describe("Rain-soaked glossy blocks, screen-space puddle reflections, leaf drips and foot splashes"));
     private final ModeSetting wetMode = add(new ModeSetting("Wet weather", "After rain", "After rain", "Always")
             .visibleWhen(wetEnabled::isEnabled));
@@ -364,12 +370,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] fogSettings() {
-        return new Setting<?>[]{fogEnabled, fogShader, fogFollowGround, fogHeight, fogFalloff, fogDensity, fogDistance,
-                fogSoftness, fogDrift, fogRays, fogColorMode, fogCustomColor, fogMix};
+        return new Setting<?>[]{fogEnabled, fogShader, fogStyle, fogFollowGround, fogHeight, fogFalloff, fogDensity, fogDistance,
+                fogSoftness, fogDrift, fogRays, wind, windDirection, fogColorMode, fogCustomColor, fogMix};
     }
 
     public Setting<?>[] snowSettings() {
-        return new Setting<?>[]{snowCover, snowMode, snowAmount, snowSparkle, snowFootprints, footprintDepth, footprintFade};
+        return new Setting<?>[]{snowCover, snowMode, snowAmount, snowSparkle, wind, windDirection, dynamicWind,
+                snowFootprints, footprintDepth, footprintFade};
     }
 
     public Setting<?>[] leavesSettings() {
@@ -377,7 +384,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] rainSettings() {
-        return new Setting<?>[]{rain3d, rainTrigger, rainAmount, dropLength, splashes};
+        return new Setting<?>[]{rain3d, rainTrigger, rainAmount, dropLength, splashes, wind, windDirection, dynamicWind};
     }
 
     public Setting<?>[] wetSettings() {
@@ -390,7 +397,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] particlesSettings() {
-        return new Setting<?>[]{worldParticles, wind, dynamicWind, particleMode, particleAmount, particleRadius};
+        return new Setting<?>[]{worldParticles, particleMode, particleAmount, particleRadius, wind, windDirection, dynamicWind};
     }
 
     public Setting<?>[] gradingSettings() {
@@ -655,6 +662,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private long lastMoodNs;
     private long lastShotPollNs;
     private String shotOverride;
+    private boolean shotFireflies;
     private int activeSeason = SEASON_SUMMER;
 
     private float curSat = 1f, curContrast = 1f, curFade;
@@ -707,8 +715,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final float[] pRot = new float[MAX_PARTICLES];
     private final float[] pSpin = new float[MAX_PARTICLES];
     private final float[] pPhase = new float[MAX_PARTICLES];
+    private static final int FIREFLY_TRAIL = 14;
     private final int[] pShape = new int[MAX_PARTICLES];
     private final int[] pColor = new int[MAX_PARTICLES];
+    private final double[] pTrail = new double[MAX_PARTICLES * FIREFLY_TRAIL * 3];
+    private final int[] pTrailHead = new int[MAX_PARTICLES];
+    private final int[] pTrailLen = new int[MAX_PARTICLES];
+    private final float[] pTrailTimer = new float[MAX_PARTICLES];
+    private final double[] trailPtsBuf = new double[FIREFLY_TRAIL * 3];
+    private final float[] trailWidthsBuf = new float[FIREFLY_TRAIL];
     private boolean poolInit;
     private int lastPoolMode = -1;
     private long lastFrameNs;
@@ -948,11 +963,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 int bar = raw.indexOf('|');
                 String s = (bar >= 0 ? raw.substring(0, bar) : raw).trim();
                 shotOverride = s.isEmpty() ? null : s;
+                shotFireflies = raw.contains("|ff");
             } else {
                 shotOverride = null;
+                shotFireflies = false;
             }
         } catch (Throwable ignored) {
             shotOverride = null;
+            shotFireflies = false;
         }
     }
 
@@ -961,15 +979,18 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         float dt = lastMoodNs == 0L ? 0.016f : Math.min(0.15f, Math.max(0.001f, (now - lastMoodNs) / 1.0e9f));
         lastMoodNs = now;
 
-        // Dynamic wind gusts & rotating direction
+        // User-controlled wind direction & optional organic gusts
         float baseWind = wind.getFloat() / 100f;
+        float baseRad = (float) Math.toRadians(windDirection.getFloat());
         if (dynamicWind.isEnabled()) {
             float t = WorldFx.time();
-            windAngle += (float) Math.sin(t * 0.09) * 0.06f * dt;
+            // Gently oscillate around the user's chosen compass direction (~+-18 deg)
+            windAngle = baseRad + (float) (Math.sin(t * 0.14) * 0.22 + Math.sin(t * 0.31) * 0.10);
             float gust = 0.72f + 0.28f * (float) (Math.sin(t * 0.37) * 0.6 + Math.sin(t * 0.91) * 0.4);
             float stormBoost = (targetMood == MOOD_THUNDERSTORM || targetMood == MOOD_BLIZZARD || targetMood == MOOD_SANDSTORM) ? 1.45f : 1f;
             windStrengthNow = Math.max(0f, Math.min(1.5f, baseWind * gust * stormBoost));
         } else {
+            windAngle = baseRad;
             windStrengthNow = baseWind;
         }
         windDirX = (float) Math.cos(windAngle);
@@ -1263,6 +1284,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float fogDensity() { return Math.max(0.08f, (fogDensity.getFloat() / 100f) * (0.85f + curFogPush * 1.1f)); }
     public float fogDrift() { return fogDrift.getFloat() / 100f; }
     public float fogRays() { return fogRays.getFloat() / 100f; }
+    public int fogStyleIndex() {
+        return switch (fogStyle.get()) {
+            case "Dense valley" -> 1;
+            case "Atmospheric" -> 2;
+            case "Storm bank" -> 3;
+            default -> 0; // Morning mist
+        };
+    }
+    public float windAngle() { return windAngle; }
     public float windDirX() { return windDirX; }
     public float windDirZ() { return windDirZ; }
 
@@ -1527,18 +1557,61 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     float rainWind() { return windStrengthNow; }
     boolean splashesOn() { return splashes.isEnabled(); }
 
-    void splashDroplet(double x, double y, double z) {
+    /**
+     * Realistic rain impact splash: expanding flat water ring on the surface plus a crown of translucent
+     * silver water droplets. Significantly amplified inside real WetWorld puddles so pools visibly splash!
+     */
+    void puddleSplash(double x, double y, double z, float puddleDepth) {
+        boolean inPuddle = puddleDepth > 0.22f;
+        float k = inPuddle ? (1.0f + puddleDepth * 0.95f) : 0.72f;
+        // Expanding water surface ripple ring
+        int r = eslot();
+        eset(r, x, y + 0.025, z, 0, 0, 0, y);
+        erot[r * 2] = 0f;
+        erot[r * 2 + 1] = 0f;
+        eage[r * 3] = 0f;
+        eage[r * 3 + 1] = inPuddle ? (0.42f + random.nextFloat() * 0.22f) : (0.28f + random.nextFloat() * 0.14f);
+        eage[r * 3 + 2] = (inPuddle ? 1.55f : 0.85f) * k;
+        ekind[r] = WorldFx.RING;
+        ecolor[r] = inPuddle ? 0xD8E6F5FF : 0x90DCE8F5;
+        eheavy[r] = false;
+
+        // Fan of tiny silver splash droplets jumping upward out of the puddle
+        int drops = inPuddle ? (3 + random.nextInt(3)) : (1 + random.nextInt(2));
+        for (int i = 0; i < drops; i++) {
+            int p = eslot();
+            double a = random.nextDouble() * Math.PI * 2;
+            double v = (0.018 + random.nextDouble() * 0.036) * k;
+            eset(p, x, y + 0.03, z, Math.cos(a) * v, (0.065 + random.nextDouble() * 0.075) * k, Math.sin(a) * v, y);
+            erot[p * 2] = 0f;
+            erot[p * 2 + 1] = 0f;
+            eage[p * 3] = 0f;
+            eage[p * 3 + 1] = 0.26f + random.nextFloat() * 0.18f;
+            eage[p * 3 + 2] = (0.14f + random.nextFloat() * 0.12f) * k;
+            ekind[p] = WorldFx.DROP;
+            ecolor[p] = inPuddle ? 0xFFE8F3FF : 0xB8DCE8F5;
+            eheavy[p] = true;
+        }
+    }
+
+    void snowLandPuff(double x, double y, double z) {
         int p = eslot();
-        double a = random.nextDouble() * Math.PI * 2;
-        double v = 0.015 + random.nextDouble() * 0.03;
-        eset(p, x, y + 0.02, z, Math.cos(a) * v, 0.06 + random.nextDouble() * 0.06, Math.sin(a) * v, y);
-        erot[p * 2] = 0f;
+        eset(p, x, y + 0.03, z,
+                (random.nextDouble() - 0.5) * 0.012,
+                0.01 + random.nextDouble() * 0.018,
+                (random.nextDouble() - 0.5) * 0.012, y);
+        erot[p * 2] = random.nextFloat() * 6.283f;
         erot[p * 2 + 1] = 0f;
-        eage[p * 3 + 1] = 0.3f + random.nextFloat() * 0.2f;
-        eage[p * 3 + 2] = 0.12f + random.nextFloat() * 0.1f;
-        ekind[p] = WorldFx.DROP;
-        ecolor[p] = 0xFFCFE0F5;
-        eheavy[p] = true;
+        eage[p * 3] = 0f;
+        eage[p * 3 + 1] = 0.35f + random.nextFloat() * 0.25f;
+        eage[p * 3 + 2] = 0.22f + random.nextFloat() * 0.18f;
+        ekind[p] = WorldFx.WIND_MIST;
+        ecolor[p] = 0x48F0F6FF;
+        eheavy[p] = false;
+    }
+
+    void splashDroplet(double x, double y, double z) {
+        puddleSplash(x, y, z, 0.35f);
     }
 
     // ------------------------------------------------------------------ ScreenPost API
@@ -1642,8 +1715,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
         // 2) Atmospheric & seasonal world particles (incl. autumn 3D leaves in Season or Always mode!)
         boolean leavesNow = autumnLeaves.isEnabled() && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN);
-        if (worldParticles.isEnabled() || leavesNow) {
-            int pMode = pickParticleMode();
+        if (worldParticles.isEnabled() || shotFireflies || leavesNow) {
+            int pMode = shotFireflies ? MODE_FIREFLIES : pickParticleMode();
             float radius = particleRadius.getFloat();
             float height = Math.max(8f, radius * 0.62f);
             float amountK = (leavesNow ? leafAmount.getFloat() : particleAmount.getFloat()) / 100f;
@@ -1660,37 +1733,117 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             float wx = windDirX * windStrengthNow * (pMode == MODE_SANDSTORM || pMode == MODE_BLIZZARD ? 9.5f : 2.1f);
             float wz = windDirZ * windStrengthNow * (pMode == MODE_SANDSTORM || pMode == MODE_BLIZZARD ? 9.5f : 2.1f);
             float time = WorldFx.time();
-            for (int i = 0; i < target; i++) {
-                pAge[i] += dt;
-                double swirl = Math.sin(time * 0.9f + pPhase[i]) * 0.65;
-                px[i] += (pvx[i] + wx + swirl * 0.45) * dt;
-                py[i] += pvy[i] * dt;
-                pz[i] += (pvz[i] + wz + Math.cos(time * 0.8f + pPhase[i]) * 0.45) * dt;
-                pRot[i] += pSpin[i] * dt;
-
-                double dx = px[i] - cx;
-                double dz = pz[i] - cz;
-                boolean out = pAge[i] >= pLife[i] || dx * dx + dz * dz > (radius + 3f) * (radius + 3f)
-                        || py[i] < cy - height || py[i] > cy + height * 1.3;
-                if (pMode == MODE_LEAVES && fallenLeaves.isEnabled() && !out) {
-                    int top = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 24);
-                    if (top > mc.world.getBottomY() && py[i] <= top + 0.04) {
-                        addFallenLeaf(px[i], top + 0.025, pz[i], pRot[i], pSize[i], pShape[i], pColor[i]);
-                        out = true;
+            if (pMode == MODE_FIREFLIES) {
+                // Thick organic glowing fireflies drifting smoothly on 3D Lissajous paths with tapering luminous trails
+                for (int i = 0; i < target; i++) {
+                    pAge[i] += dt;
+                    float ph = pPhase[i];
+                    double ffx = Math.sin(time * 0.85f + ph * 1.3f) * 1.15 + Math.cos(time * 0.42f + ph * 0.7f) * 0.55;
+                    double ffy = Math.sin(time * 1.35f + ph * 2.1f) * 0.58;
+                    double ffz = Math.cos(time * 0.78f + ph * 1.7f) * 1.15 + Math.sin(time * 0.39f + ph * 0.5f) * 0.55;
+                    px[i] += (pvx[i] + wx * 0.28 + ffx) * dt;
+                    py[i] += (pvy[i] * 0.45 + ffy) * dt;
+                    pz[i] += (pvz[i] + wz * 0.28 + ffz) * dt;
+                    // Keep fireflies softly hugging grass/tree canopy height
+                    if (mc.world != null) {
+                        int g = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 20);
+                        if (g > mc.world.getBottomY()) {
+                            double minY = g + 0.55;
+                            double maxY = g + 5.2;
+                            if (py[i] < minY) py[i] += (minY - py[i]) * Math.min(1f, dt * 2.5f);
+                            else if (py[i] > maxY) py[i] -= (py[i] - maxY) * Math.min(1f, dt * 1.6f);
+                        }
                     }
+
+                    double dx = px[i] - cx;
+                    double dz = pz[i] - cz;
+                    boolean out = pAge[i] >= pLife[i] || dx * dx + dz * dz > (radius + 3f) * (radius + 3f)
+                            || py[i] < cy - height || py[i] > cy + height * 1.3;
+                    if (out) {
+                        respawnParticle(i, pMode, cx, cy, cz, radius, height, false);
+                    }
+
+                    // Sample ring buffer trail history every ~0.032s
+                    pTrailTimer[i] += dt;
+                    if (pTrailTimer[i] >= 0.032f || pTrailLen[i] == 0) {
+                        pTrailTimer[i] = 0f;
+                        int h = (pTrailHead[i] + 1) % FIREFLY_TRAIL;
+                        pTrailHead[i] = h;
+                        int ti = (i * FIREFLY_TRAIL + h) * 3;
+                        pTrail[ti] = px[i];
+                        pTrail[ti + 1] = py[i];
+                        pTrail[ti + 2] = pz[i];
+                        if (pTrailLen[i] < FIREFLY_TRAIL) pTrailLen[i]++;
+                    }
+
+                    float t = Math.max(0f, Math.min(1f, pAge[i] / Math.max(0.1f, pLife[i])));
+                    float lifeFade = Math.max(0f, Math.min(1f, Math.min(t / 0.12f, (1f - t) / 0.22f)));
+                    float pulse = 0.58f + 0.42f * (float) Math.sin(time * 2.4f + ph);
+                    float fade = lifeFade * pulse;
+                    int headCol = pColor[i];
+                    int tailCol = lerpColor(headCol, 0xFF65A30D, 0.55f);
+
+                    // 1) Tapering 3D luminous trail (thick behind the firefly, shrinking smoothly to a fine tip)
+                    int lenPts = pTrailLen[i];
+                    if (lenPts >= 2) {
+                        int head = pTrailHead[i];
+                        for (int k = 0; k < lenPts; k++) {
+                            int idx = (head - lenPts + 1 + k + FIREFLY_TRAIL * 2) % FIREFLY_TRAIL;
+                            int src = (i * FIREFLY_TRAIL + idx) * 3;
+                            trailPtsBuf[k * 3] = (k == lenPts - 1) ? px[i] : pTrail[src];
+                            trailPtsBuf[k * 3 + 1] = (k == lenPts - 1) ? py[i] : pTrail[src + 1];
+                            trailPtsBuf[k * 3 + 2] = (k == lenPts - 1) ? pz[i] : pTrail[src + 2];
+                            float u = (float) k / (float) (lenPts - 1); // 0 = old tail tip, 1 = firefly head
+                            trailWidthsBuf[k] = pSize[i] * (0.04f + 0.82f * u * u);
+                        }
+                        final float fTrail = fade;
+                        final int hC = headCol;
+                        final int tC = tailCol;
+                        WorldFx.glow(1.5f);
+                        WorldFx.ribbonCross(true, WorldFx.STRIP, trailPtsBuf, lenPts, trailWidthsBuf,
+                                u -> alpha(lerpColor(tC, hC, u), fTrail * (0.08f + 0.78f * u * u)));
+                    }
+
+                    // 2) Thick multi-layer glowing firefly body (wide soft halo + bright golden core + hot white spark)
+                    float s = pSize[i] * (0.95f + 0.25f * pulse);
+                    WorldFx.glow(2.2f);
+                    WorldFx.billboard(true, WorldFx.GLOW, px[i], py[i], pz[i], s * 4.4f, 0f, alpha(tailCol, fade * 0.42f));
+                    WorldFx.glow(1.7f);
+                    WorldFx.billboard(true, WorldFx.LENS, px[i], py[i], pz[i], s * 1.9f, 0f, alpha(headCol, fade * 0.92f));
+                    WorldFx.glow(1.2f);
+                    WorldFx.billboard(true, WorldFx.ORB, px[i], py[i], pz[i], s * 0.92f, 0f, alpha(0xFFFFFFE6, fade));
                 }
-                if (out) {
-                    respawnParticle(i, pMode, cx, cy, cz, radius, height, false);
+                WorldFx.glow(0f);
+            } else {
+                for (int i = 0; i < target; i++) {
+                    pAge[i] += dt;
+                    double swirl = Math.sin(time * 0.9f + pPhase[i]) * 0.65;
+                    px[i] += (pvx[i] + wx + swirl * 0.45) * dt;
+                    py[i] += pvy[i] * dt;
+                    pz[i] += (pvz[i] + wz + Math.cos(time * 0.8f + pPhase[i]) * 0.45) * dt;
+                    pRot[i] += pSpin[i] * dt;
+
+                    double dx = px[i] - cx;
+                    double dz = pz[i] - cz;
+                    boolean out = pAge[i] >= pLife[i] || dx * dx + dz * dz > (radius + 3f) * (radius + 3f)
+                            || py[i] < cy - height || py[i] > cy + height * 1.3;
+                    if (pMode == MODE_LEAVES && fallenLeaves.isEnabled() && !out) {
+                        int top = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 24);
+                        if (top > mc.world.getBottomY() && py[i] <= top + 0.04) {
+                            addFallenLeaf(px[i], top + 0.025, pz[i], pRot[i], pSize[i], pShape[i], pColor[i]);
+                            out = true;
+                        }
+                    }
+                    if (out) {
+                        respawnParticle(i, pMode, cx, cy, cz, radius, height, false);
+                    }
+                    float t = Math.max(0f, Math.min(1f, pAge[i] / Math.max(0.1f, pLife[i])));
+                    float fade = Math.min(t / 0.12f, (1f - t) / 0.2f);
+                    fade = Math.max(0f, Math.min(1f, fade));
+                    int col = alpha(pColor[i], fade);
+                    boolean add = pMode == MODE_EMBERS || pMode == MODE_SPARKS;
+                    WorldFx.billboard(add, pShape[i], px[i], py[i], pz[i], pSize[i], pRot[i], col);
                 }
-                float t = Math.max(0f, Math.min(1f, pAge[i] / Math.max(0.1f, pLife[i])));
-                float fade = Math.min(t / 0.12f, (1f - t) / 0.2f);
-                fade = Math.max(0f, Math.min(1f, fade));
-                if (pMode == MODE_FIREFLIES) {
-                    fade *= 0.45f + 0.55f * (float) Math.abs(Math.sin(time * 2.2f + pPhase[i]));
-                }
-                int col = alpha(pColor[i], fade);
-                boolean add = pMode == MODE_FIREFLIES || pMode == MODE_EMBERS || pMode == MODE_SPARKS;
-                WorldFx.billboard(add, pShape[i], px[i], py[i], pz[i], pSize[i], pRot[i], col);
             }
         }
 
@@ -1765,6 +1918,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         px[i] = cx + Math.cos(ang) * rad;
         pz[i] = cz + Math.sin(ang) * rad;
         py[i] = spread ? cy + (random.nextDouble() * 2 - 1) * h : cy + h * (mode == MODE_EMBERS ? -0.7 : 0.85);
+        if (mode == MODE_FIREFLIES && mc.world != null) {
+            int g = groundY(mc.world, (int) Math.floor(px[i]), (int) Math.floor(pz[i]), (int) Math.floor(cy) + 20);
+            if (g > mc.world.getBottomY()) {
+                py[i] = g + 0.7 + random.nextDouble() * 3.8;
+            }
+        }
         pPhase[i] = random.nextFloat() * 6.283f;
         pAge[i] = spread ? random.nextFloat() * 4f : 0f;
         pRot[i] = random.nextFloat() * 6.283f;
@@ -1842,8 +2001,25 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 pvz[i] = (random.nextFloat() - 0.5f) * 0.2f;
                 pLife[i] = 5f + random.nextFloat() * 4f;
             }
+            case MODE_FIREFLIES -> {
+                pShape[i] = WorldFx.ORB;
+                // Warm golden-lime luminous fireflies (larger & richer than generic dust motes)
+                pColor[i] = lerpColor(0xFFFDE047, 0xFFA3E635, random.nextFloat() * 0.72f);
+                pSize[i] = 0.095f + random.nextFloat() * 0.075f;
+                pvy[i] = (random.nextFloat() - 0.5f) * 0.18f;
+                pvx[i] = (random.nextFloat() - 0.5f) * 0.35f;
+                pvz[i] = (random.nextFloat() - 0.5f) * 0.35f;
+                pLife[i] = 7.5f + random.nextFloat() * 5.0f;
+                pTrailHead[i] = 0;
+                pTrailLen[i] = 1;
+                pTrailTimer[i] = 0f;
+                int base = i * FIREFLY_TRAIL * 3;
+                pTrail[base] = px[i];
+                pTrail[base + 1] = py[i];
+                pTrail[base + 2] = pz[i];
+            }
             default -> {
-                pShape[i] = mode == MODE_FIREFLIES ? WorldFx.ORB : WorldFx.MOTE;
+                pShape[i] = WorldFx.MOTE;
                 pColor[i] = lerpColor(curPColA, curPColB, random.nextFloat());
                 pSize[i] = 0.06f + random.nextFloat() * 0.06f;
                 pvy[i] = (random.nextFloat() - 0.5f) * 0.22f;
@@ -2089,7 +2265,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             float s = base * eage[i * 3 + 2] * (1f - 0.35f * t);
             int c = alpha(ecolor[i], fade);
             int kd = ekind[i];
-            if (kd == WorldFx.SPARK) {
+            if (kd == WorldFx.RING) {
+                // Expanding water surface puddle splash ring lying flat on the ground/puddle
+                float grow = base * eage[i * 3 + 2] * (0.45f + 2.45f * t);
+                float ringAlpha = (1f - t) * (1f - t);
+                WorldFx.ground(false, WorldFx.RING, epos[j], epos[j + 1], epos[j + 2], grow, 0f, alpha(ecolor[i], ringAlpha));
+            } else if (kd == WorldFx.SPARK) {
                 double len = 2.4 * s;
                 double vx = evel[j], vy = evel[j + 1], vz = evel[j + 2];
                 double l = Math.max(1e-4, Math.sqrt(vx * vx + vy * vy + vz * vz));

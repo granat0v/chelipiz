@@ -129,6 +129,7 @@ public final class AmbienceFogPass {
             float viewDist = mc.options == null ? 128f : mc.options.getClampedViewDistance() * 16f;
             program.setFloat("uViewDist", viewDist);
             program.setFloat("uDaylight", amb.daylightFactor(mc.world, WorldProjection.tickDelta()));
+            program.setInt("uFogStyle", amb.fogStyleIndex());
             program.setInt("uQuality", Optimazer.fogQuality());
             program.setVec2("uWindDir", amb.windDirX(), amb.windDirZ());
             float[] sun = amb.effectiveSunDirection(mc.world, WorldProjection.tickDelta());

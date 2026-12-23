@@ -1,31 +1,33 @@
 package zombie.client.module.impl.visual;
 
-import zombie.client.render.fx.WorldFx;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.biome.Biome;
+import zombie.client.module.impl.render.WetGround;
+import zombie.client.render.fx.WorldFx;
+import zombie.client.render.world.WetRipples;
+import zombie.client.render.world.WorldProjection;
 
 import java.util.Random;
 
 /**
- * 3D weather: raindrops and snowflakes falling in a column around the camera. Used by the particle effects
- * ("3D rain", in rain and in cold biomes as snow) and by the realism sky ("Snowfall", any weather).
- *
- * <p>Drops are spawned above the camera where the sky is open, fall at their own terminal speed (big drops faster),
- * lean only slightly with the wind and stop on the first block of their column, where they splash. Each drop is a
- * real 3D teardrop capsule (a tapered body with a bead) that bends the light behind it ({@link WorldFx#RAIN_BODY}).
- * With "3D rain" on, drops fall whenever the feature is enabled - not only during vanilla rain weather.
+ * Physically grounded 3D rain &amp; Minecraft-authentic layered snowfall:
+ * <ul>
+ *   <li>Rain: delicate, translucent, sky-tinted droplets angled strictly by wind direction &amp; speed —
+ *       zero chunky blue streaks; drops hitting WetWorld puddles throw splash crowns, micro-droplets
+ *       and amplified concentric puddle ripples.</li>
+ *   <li>Snow: three depth layers blending crisp pixel-voxel Minecraft flakes, rotating hexagonal/stellar
+ *       crystals and slow swaying fluffy puffs, all tinted by ambient daylight and driven smoothly by
+ *       the user's configured wind angle and strength.</li>
+ * </ul>
  */
-public final class WeatherFx implements WorldFx.Source {
-    public static final WeatherFx INSTANCE = new WeatherFx();
-
-    private static final int MAX = 5000;
-    private static final float RADIUS = 15f;
-    /** Drops closer than this (blocks) are full capsules, then lighter capsules, then strips. */
-    private static final double NEAR_DETAIL = 3.5;
-    private static final double MID_DETAIL = 6.5;
+public final class WeatherFx {
+    private static final int MAX = 1500;
+    private static final float RADIUS = 24f;
+    private static final float NEAR_DROP = 3.2f;
 
     private final double[] x = new double[MAX];
     private final double[] y = new double[MAX];
@@ -36,81 +38,65 @@ public final class WeatherFx implements WorldFx.Source {
     private final float[] width = new float[MAX];
     private final float[] phase = new float[MAX];
     private final float[] flakeSeed = new float[MAX];
+    private final byte[] flakeLayer = new byte[MAX]; // 0 fine powder, 1 mid crystal, 2 fluffy puff
     private final boolean[] snow = new boolean[MAX];
     private int count;
     private float spawnDebt;
     private long lastNanos;
-    private float windAngle;
     private final Random random = new Random();
 
-    private WeatherFx() {
+    public WeatherFx() {
     }
 
-    /** Whether our drops replace the vanilla rain and snow right now. */
-    public static boolean replacesVanilla() {
-        Ambience amb = Ambience.active();
-        return amb != null && amb.rainActive() && MinecraftClient.getInstance().world != null;
-    }
-
-    private static boolean snowfall() {
-        Ambience amb = Ambience.active();
-        return amb != null && amb.snowfallForced() && MinecraftClient.getInstance().world != null;
-    }
-
-    @Override
-    public boolean fxActive() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.world == null || mc.player == null) {
-            count = 0;
+    public boolean ownsWeather(MinecraftClient mc) {
+        Ambience amb = Ambience.get();
+        if (amb == null) {
             return false;
         }
-        return replacesVanilla() || snowfall() || count > 0;
+        return amb.rainActive() || amb.snowfallForced();
     }
 
-    @Override
-    public void renderFx(float tickDelta) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+    public void render(MinecraftClient mc) {
+        Ambience amb = Ambience.get();
         ClientWorld world = mc.world;
-        if (world == null) {
+        if (world == null || amb == null || !ownsWeather(mc)) {
+            count = 0;
+            spawnDebt = 0f;
+            lastNanos = 0L;
             return;
         }
         long now = System.nanoTime();
-        float dt = lastNanos == 0L ? 0f : Math.min(0.1f, (now - lastNanos) / 1.0e9f);
+        float dt = lastNanos == 0L ? 0f : Math.min(0.05f, (now - lastNanos) * 1.0e-9f);
         lastNanos = now;
-        Ambience amb = Ambience.active();
-        boolean rainOn = replacesVanilla();
-        float rainK = rainOn ? Math.max(1.0f - (1.0f - world.getRainGradient(tickDelta)) * 0.35f,
-                amb != null ? amb.rainAmount() : 0.6f) : 0f;
-        boolean snowOn = snowfall();
-        double cx = WorldFx.cameraX();
-        double cy = WorldFx.cameraY();
-        double cz = WorldFx.cameraZ();
 
-        BlockPos camPos = BlockPos.ofFloored(cx, cy, cz);
-        boolean cold = false;
-        if (rainK > 0f) {
-            Biome.Precipitation p = world.getBiome(camPos).value().getPrecipitation(camPos, world.getSeaLevel());
-            cold = p == Biome.Precipitation.SNOW || snowOn;
-        }
-        float amount = (amb != null ? amb.rainAmount() : 0.6f) * zombie.client.module.impl.Optimazer.fxScale();
-        float wind = amb != null ? amb.rainWind() : 0.25f;
-        float lengthK = amb != null ? amb.dropLength() : 1f;
-        windAngle += (random.nextFloat() - 0.5f) * 0.01f;
-        double wx = (amb != null ? amb.windDirX() : Math.cos(windAngle)) * wind;
-        double wz = (amb != null ? amb.windDirZ() : Math.sin(windAngle)) * wind;
+        float td = WorldProjection.tickDelta();
+        float rainK = amb.rainIntensity(world, td);
+        boolean snowOn = amb.snowfallForced();
+        Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
+        double cx = cam.x;
+        double cy = cam.y;
+        double cz = cam.z;
+        float amount = amb.rainAmount();
+        float lengthK = amb.dropLength();
+        float windStrength = amb.rainWind();
+        float windAngle = amb.windAngle();
+        double wx = Math.cos(windAngle) * windStrength;
+        double wz = Math.sin(windAngle) * windStrength;
+        boolean cold = snowOn || world.getBiome(BlockPos.ofFloored(cx, cy, cz)).value()
+                .getPrecipitation(BlockPos.ofFloored(cx, cy, cz), world.getSeaLevel()) == Biome.Precipitation.SNOW;
 
         int target = 0;
         boolean spawnSnow = false;
-        if (rainK > 0f) {
-            target = Math.round(MAX * 0.8f * amount * rainK);
+        if (rainK > 0f && !snowOn) {
+            target = Math.round(MAX * 0.85f * amount * rainK);
             spawnSnow = cold;
         }
-        if (snowOn && target < MAX * 0.35f) {
-            target = Math.round(MAX * 0.35f * Math.max(amount, 0.5f));
+        if (snowOn || (cold && rainK > 0f)) {
+            target = Math.round(MAX * Math.max(0.45f, Math.min(1f, Math.max(amount, 0.55f))));
             spawnSnow = true;
         }
         if (count < target) {
-            float lifetime = spawnSnow ? 5f : 1.0f;
+            float lifetime = spawnSnow ? 5.2f : 0.92f;
             spawnDebt += dt * target / lifetime;
             int n = Math.min((int) spawnDebt, target - count);
             spawnDebt -= n;
@@ -121,40 +107,78 @@ public final class WeatherFx implements WorldFx.Source {
             spawnDebt = 0f;
         }
         if (!spawnSnow && count > 0) {
-            // Drop stale snowflakes immediately when switching out of Winter/Blizzard presets
             for (int i = count - 1; i >= 0; i--) {
                 if (snow[i]) {
                     count--;
                     copy(count, i);
                 }
             }
+        } else if (spawnSnow && count > 0) {
+            for (int i = count - 1; i >= 0; i--) {
+                if (!snow[i]) {
+                    count--;
+                    copy(count, i);
+                }
+            }
         }
 
-        boolean splash = amb != null && amb.splashesOn();
-        WorldFx.refract(true);
-        // one sun direction for the whole frame (baked into every drop's vertex colours)
+        boolean splash = amb.splashesOn();
+        boolean wetOn = amb.wetWorldActive();
+        float daylight = amb.daylightFactor(world, td);
+        // Realistic translucent sky-silver rain tint (never saturated plastic blue)
+        int dropR = Math.round(182f + 46f * daylight);
+        int dropG = Math.round(192f + 44f * daylight);
+        int dropB = Math.round(206f + 36f * daylight);
+        int baseDropRgb = (dropR << 16) | (dropG << 8) | dropB;
+        // Snow shifts softly blue-silver at night and crisp warm-white in daylight
+        int snowR = Math.round(194f + 56f * daylight);
+        int snowG = Math.round(206f + 46f * daylight);
+        int snowB = Math.round(228f + 26f * daylight);
+        int baseSnowRgb = (snowR << 16) | (snowG << 8) | snowB;
+
+        // Raindrops tilt strictly along the velocity vector: v = (wx * drift, -speed, wz * drift)
+        float rainWindGain = 2.6f;
+        float snowWindGain = 3.2f;
         float[] sun = WorldFx.sunDir(world.getTimeOfDay());
         for (int i = 0; i < count; i++) {
-            double drift = snow[i] ? 0.5 : 0.18;
-            y[i] -= speed[i] * dt;
-            x[i] += wx * drift * dt * (snow[i] ? 2.0 : 1.0);
-            z[i] += wz * drift * dt * (snow[i] ? 2.0 : 1.0);
             if (snow[i]) {
-                // flakes swing as they fall
-                phase[i] += dt * 1.6f;
-                x[i] += Math.sin(phase[i]) * 0.35 * dt;
-                z[i] += Math.cos(phase[i] * 0.8f) * 0.35 * dt;
+                int layer = flakeLayer[i];
+                float windFactor = layer == 0 ? 1.15f : (layer == 1 ? 0.90f : 0.65f);
+                y[i] -= speed[i] * dt;
+                x[i] += wx * snowWindGain * windFactor * dt;
+                z[i] += wz * snowWindGain * windFactor * dt;
+                // Gentle lateral sway (larger for fluffy slow flakes, tighter for brisk wind-blown powder)
+                float swayFreq = layer == 0 ? 2.4f : (layer == 1 ? 1.55f : 1.05f);
+                float swayAmp = (layer == 2 ? 0.62f : (layer == 1 ? 0.36f : 0.18f)) * (1.15f - 0.35f * Math.min(1f, windStrength));
+                phase[i] += dt * swayFreq;
+                x[i] += Math.sin(phase[i]) * swayAmp * dt;
+                z[i] += Math.cos(phase[i] * 0.78f + flakeSeed[i] * 0.1f) * swayAmp * dt;
+            } else {
+                y[i] -= speed[i] * dt;
+                x[i] += wx * rainWindGain * dt;
+                z[i] += wz * rainWindGain * dt;
             }
+
             double dx = x[i] - cx;
             double dz = z[i] - cz;
             boolean landed = y[i] <= ground[i];
-            if (landed || dx * dx + dz * dz > RADIUS * RADIUS * 1.2 || y[i] < cy - 24) {
-                if (landed && !snow[i]) {
-                    if (dx * dx + dz * dz < 22.0 * 22.0 && random.nextInt(4) == 0) {
-                        zombie.client.render.world.WetRipples.add(x[i], z[i], 0.20f);
-                    }
-                    if (splash && amb != null && random.nextInt(3) == 0) {
-                        amb.splashDroplet(x[i], ground[i], z[i]);
+            if (landed || dx * dx + dz * dz > RADIUS * RADIUS * 1.25 || y[i] < cy - 22) {
+                if (landed) {
+                    double d2 = dx * dx + dz * dz;
+                    if (!snow[i]) {
+                        if (d2 < 24.0 * 24.0) {
+                            float puddle = wetOn ? WetGround.puddleAt(x[i], z[i]) : 0f;
+                            boolean inPuddle = puddle > 0.22f;
+                            if (inPuddle || random.nextInt(3) == 0) {
+                                // Amplified ripple rings inside real WetWorld puddles
+                                WetRipples.add(x[i], z[i], inPuddle ? (0.34f + puddle * 0.34f) : 0.20f);
+                            }
+                            if (splash && (inPuddle ? d2 < 18.0 * 18.0 : random.nextInt(3) == 0)) {
+                                amb.puddleSplash(x[i], ground[i], z[i], puddle);
+                            }
+                        }
+                    } else if (d2 < 7.5 * 7.5 && random.nextInt(5) == 0) {
+                        amb.snowLandPuff(x[i], ground[i], z[i]);
                     }
                 }
                 count--;
@@ -162,43 +186,53 @@ public final class WeatherFx implements WorldFx.Source {
                 i--;
                 continue;
             }
-            double dist = Math.sqrt(dx * dx + dz * dz + (y[i] - cy) * (y[i] - cy));
-            float fade = (float) Math.max(0.0, Math.min(1.0, (RADIUS - dist) / 4.0)) * (float) Math.min(1.0, dist / 2.2);
-            if (fade <= 0.01f) {
-                continue;
-            }
             if (snow[i]) {
                 continue;
             }
-            // the drop leans only a little with the wind: the tail sits up and slightly upwind of the bead
-            double l = len[i];
-            double lean = 0.12;
-            double tx = x[i] - wx * lean * l;
-            double ty = y[i] + l;
-            double tz = z[i] - wz * lean * l;
-            int c = ((int) (fade * 0.52f * 255f) << 24) | 0xBFD8F4;
-            // Slender cinematic rain streaks (delicate near-camera fade so drops never look like thick pipes)
-            if (dist < NEAR_DETAIL) {
-                WorldFx.capsule(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i], z[i],
-                        width[i] * 0.11f, width[i] * 0.34f, 5, 2, sun, c);
-            } else if (dist < MID_DETAIL) {
-                WorldFx.capsule(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i], z[i],
-                        width[i] * 0.11f, width[i] * 0.34f, 4, 1, sun, c);
-            } else {
-                double ux = cx - x[i];
-                double uy = cy - y[i];
-                double uz = cz - z[i];
-                double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
-                float lit = ul > 1.0e-6 ? (float) ((ux * sun[0] + uy * sun[1] + uz * sun[2]) / ul) : 0f;
-                float k = 0.55f + 0.45f * Math.max(0f, lit);
-                int shaded = (c & 0xFF000000) | ((int) (0xBF * k) << 16) | ((int) (0xD8 * k) << 8) | (int) (0xF4 * k);
-                double drop = width[i] * 0.34f;
-                WorldFx.streak(false, WorldFx.RAIN_BODY, tx, ty, tz, x[i], y[i] - drop, z[i],
-                        width[i] * 0.55f, shaded, shaded);
+            double dist = Math.sqrt(dx * dx + dz * dz + (y[i] - cy) * (y[i] - cy));
+            float fade = (float) Math.max(0.0, Math.min(1.0, (RADIUS - dist) / 4.2))
+                    * (float) Math.min(1.0, (dist - 0.55) / 1.8);
+            if (fade <= 0.01f) {
+                continue;
+            }
+            // True motion-blur drop streak aligned with exact instantaneous fall+wind velocity
+            double dtStreak = Math.max(0.016, Math.min(0.048, len[i] / Math.max(1.0, speed[i])));
+            double vx = wx * rainWindGain;
+            double vy = -speed[i];
+            double vz = wz * rainWindGain;
+            double hx = x[i];
+            double hy = y[i];
+            double hz = z[i];
+            double tx = hx - vx * dtStreak;
+            double ty = hy - vy * dtStreak;
+            double tz = hz - vz * dtStreak;
+
+            // Sun/back-lighting makes drops gleam softly without ever looking like blue plastic rods
+            double ux = cx - hx;
+            double uy = cy - hy;
+            double uz = cz - hz;
+            double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+            float backLit = ul > 1.0e-5 ? Math.max(0f, (float) (-(ux * sun[0] + uy * sun[1] + uz * sun[2]) / ul)) : 0f;
+            float glint = 0.78f + 0.34f * backLit * daylight;
+            int r = Math.min(255, Math.round(dropR * glint));
+            int g = Math.min(255, Math.round(dropG * glint));
+            int b = Math.min(255, Math.round(dropB * glint));
+            int headAlpha = Math.round(fade * (0.34f + 0.14f * (1f - (float) Math.min(1.0, dist / RADIUS))) * 255f);
+            int tailAlpha = Math.round(headAlpha * 0.10f);
+            int cHead = (headAlpha << 24) | (r << 16) | (g << 8) | b;
+            int cTail = (tailAlpha << 24) | (r << 16) | (g << 8) | b;
+
+            float w = dist < NEAR_DROP ? width[i] * 0.85f : width[i];
+            // Soft translucent tapered rain streak: faint tail, brighter bead at bottom
+            WorldFx.streak(false, WorldFx.SPARK, tx, ty, tz, hx, hy, hz, w, cTail, cHead);
+            if (dist < NEAR_DROP + 3.5f) {
+                // Subtle delicate refracted drop glint right at the leading tip for close-up realism
+                int beadA = Math.round(fade * 0.28f * 255f);
+                WorldFx.billboard(false, WorldFx.GLOW, hx, hy, hz, w * 2.9f, 0f, (beadA << 24) | baseDropRgb);
             }
         }
-        WorldFx.refract(false);
-        // flakes are drawn normally (no refraction)
+
+        // Layered Minecraft-authentic snow rendering (crisp voxel specks, hexagonal crystals, fluffy puffs)
         for (int i = 0; i < count; i++) {
             if (!snow[i]) {
                 continue;
@@ -206,18 +240,22 @@ public final class WeatherFx implements WorldFx.Source {
             double dx = x[i] - cx;
             double dz = z[i] - cz;
             double dist = Math.sqrt(dx * dx + dz * dz + (y[i] - cy) * (y[i] - cy));
-            float fade = (float) Math.max(0.0, Math.min(1.0, (RADIUS - dist) / 4.0)) * (float) Math.min(1.0, dist / 0.8);
-            // flakes melt away in the last few centimetres above the ground
-            fade *= (float) Math.min(1.0, (y[i] - ground[i]) / 0.15 + 0.2);
+            float fade = (float) Math.max(0.0, Math.min(1.0, (RADIUS - dist) / 4.8))
+                    * (float) Math.min(1.0, dist / 0.85);
+            fade *= (float) Math.min(1.0, Math.max(0.0, (y[i] - ground[i]) / 0.25 + 0.18));
             if (fade <= 0.01f) {
                 continue;
             }
-            int c = ((int) (fade * 0.92f * 255f) << 24) | 0xF4F8FF;
-            // Unique seed per flake drives 5 distinct crystal morphologies in world_fx.fsh
-            WorldFx.param(1f, flakeSeed[i], 1f);
-            WorldFx.billboard(false, WorldFx.FLAKE, x[i], y[i], z[i], width[i], phase[i] * 0.7f, c);
+            int layer = flakeLayer[i];
+            float alphaMul = layer == 0 ? 0.72f : (layer == 1 ? 0.90f : 0.82f);
+            int c = (Math.round(fade * alphaMul * 255f) << 24) | baseSnowRgb;
+            // Bias flakeSeed per layer: layer 0 favours pixel-voxel MC specks, layer 2 favours soft puffs
+            float seed = flakeSeed[i];
+            WorldFx.param(1f, seed, 1f);
+            float spin = layer == 0 ? 0f : phase[i] * (layer == 1 ? 0.65f : 0.35f);
+            WorldFx.billboard(false, WorldFx.FLAKE, x[i], y[i], z[i], width[i], spin, c);
         }
-        // idle: the next start measures time afresh (resetting while it should spawn kept dt at 0 for ever)
+
         if (count == 0 && target == 0) {
             lastNanos = 0L;
         }
@@ -227,15 +265,13 @@ public final class WeatherFx implements WorldFx.Source {
         if (count >= MAX) {
             return;
         }
-        // uniform over the disc around the camera
         double r = Math.sqrt(random.nextDouble()) * RADIUS;
         double a = random.nextDouble() * Math.PI * 2;
         double px = cx + Math.cos(a) * r;
         double pz = cz + Math.sin(a) * r;
-        double py = cy + (asSnow ? 2 + random.nextDouble() * 12 : 3 + random.nextDouble() * 14);
+        double py = cy + (asSnow ? 1.5 + random.nextDouble() * 13.0 : 3.0 + random.nextDouble() * 15.0);
         int top = world.getTopY(Heightmap.Type.MOTION_BLOCKING, (int) Math.floor(px), (int) Math.floor(pz));
         if (top >= py) {
-            // a roof over this column: nothing falls here
             return;
         }
         int i = count++;
@@ -245,18 +281,37 @@ public final class WeatherFx implements WorldFx.Source {
         ground[i] = top;
         snow[i] = asSnow;
         phase[i] = random.nextFloat() * 6.283f;
-        flakeSeed[i] = random.nextFloat() * 997.0f;
         if (asSnow) {
-            speed[i] = 1.0f + random.nextFloat() * 1.1f;
-            width[i] = 0.05f + random.nextFloat() * 0.07f;
+            float roll = random.nextFloat();
+            if (roll < 0.55f) {
+                // Fine wind-driven Minecraft pixel powder
+                flakeLayer[i] = 0;
+                speed[i] = 1.15f + random.nextFloat() * 0.75f;
+                width[i] = 0.036f + random.nextFloat() * 0.024f;
+                flakeSeed[i] = random.nextInt(120) * 0.17f; // low hash -> pixel square/cross
+            } else if (roll < 0.85f) {
+                // Mid hexagonal & stellar crystal flakes
+                flakeLayer[i] = 1;
+                speed[i] = 0.90f + random.nextFloat() * 0.55f;
+                width[i] = 0.062f + random.nextFloat() * 0.042f;
+                flakeSeed[i] = 200f + random.nextFloat() * 650f;
+            } else {
+                // Slow large fluffy snowflakes drifting lazily in foreground
+                flakeLayer[i] = 2;
+                speed[i] = 0.62f + random.nextFloat() * 0.36f;
+                width[i] = 0.095f + random.nextFloat() * 0.055f;
+                flakeSeed[i] = 880f + random.nextFloat() * 110f;
+            }
             len[i] = 0f;
         } else {
-            // bigger drops fall faster and leave longer streaks
+            // Physically sized raindrops: fine needles & rare slightly fuller drops, short & translucent
             float big = random.nextFloat();
             big = big * big;
-            speed[i] = 10f + big * 7f;
-            width[i] = 0.011f + big * 0.013f;
-            len[i] = (0.48f + big * 0.62f + random.nextFloat() * 0.18f) * lengthK;
+            speed[i] = 13.5f + big * 6.5f;
+            width[i] = 0.0052f + big * 0.0052f;
+            len[i] = (0.28f + big * 0.24f + random.nextFloat() * 0.08f) * lengthK;
+            flakeLayer[i] = 0;
+            flakeSeed[i] = 0f;
         }
     }
 
@@ -273,6 +328,7 @@ public final class WeatherFx implements WorldFx.Source {
         width[to] = width[from];
         phase[to] = phase[from];
         flakeSeed[to] = flakeSeed[from];
+        flakeLayer[to] = flakeLayer[from];
         snow[to] = snow[from];
     }
 }

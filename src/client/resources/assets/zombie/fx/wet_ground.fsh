@@ -157,7 +157,7 @@ vec2 rainRipples(ivec2 bi, vec2 bf) {
             }
         }
     }
-    return acc / 9.0 * 0.22;
+    return acc / 9.0 * 0.44;
 }
 
 // Rings around the feet of walking and landing entities.
@@ -178,7 +178,7 @@ vec2 entityRipples(vec2 xz) {
         float x = len - radius;
         float envelope = exp(-x * x * 10.0) * fadeOut(0.0, 1.9, r.z) * smoothstep(0.0, 0.08, r.z);
         float wave = sin(x * 26.0);
-        acc += (v / len) * wave * envelope * r.w * 0.55;
+        acc += (v / len) * wave * envelope * r.w * 0.88;
     }
     return acc;
 }
