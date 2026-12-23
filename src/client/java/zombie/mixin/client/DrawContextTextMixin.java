@@ -15,12 +15,20 @@ import zombie.client.util.NameProtectText;
  */
 @Mixin(DrawContext.class)
 public class DrawContextTextMixin {
-    @ModifyVariable(method = "drawText", at = @At("HEAD"), argsOnly = true)
+    @ModifyVariable(
+            method = "drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/Text;IIIZ)V",
+            at = @At("HEAD"),
+            argsOnly = true,
+            ordinal = 0)
     private Text zombie$nameProtectText(Text text) {
         return NameProtectText.transform(text);
     }
 
-    @ModifyVariable(method = "drawText", at = @At("HEAD"), argsOnly = true)
+    @ModifyVariable(
+            method = "drawText(Lnet/minecraft/client/font/TextRenderer;Lnet/minecraft/text/OrderedText;IIIZ)V",
+            at = @At("HEAD"),
+            argsOnly = true,
+            ordinal = 0)
     private OrderedText zombie$nameProtectOrdered(OrderedText text) {
         return NameProtectText.transform(text);
     }

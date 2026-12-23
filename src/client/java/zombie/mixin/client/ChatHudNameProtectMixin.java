@@ -13,7 +13,7 @@ import zombie.client.util.NameProtectText;
  */
 @Mixin(ChatHud.class)
 public class ChatHudNameProtectMixin {
-    @ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true)
+    @ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private Text zombie$nameProtect(Text text) {
         return NameProtectText.transform(text);
     }
