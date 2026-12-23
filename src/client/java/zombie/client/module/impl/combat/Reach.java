@@ -77,6 +77,7 @@ public final class Reach extends Module {
             nextAt = now + 120L;
             return;
         }
+        zombie.client.util.Rotations.sendLookNow(player, player.getYaw(), player.getPitch());
         client.interactionManager.attackEntity(player, best);
         player.swingHand(Hand.MAIN_HAND);
         nextAt = now + 350L;

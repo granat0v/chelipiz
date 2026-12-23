@@ -49,6 +49,7 @@ public final class AutoClicker extends Module {
         if (client.crosshairTarget instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity target && target.isAlive()
                 && target != player && !Friends.protects(target)) {
+            zombie.client.util.Rotations.sendLookNow(player, player.getYaw(), player.getPitch());
             client.interactionManager.attackEntity(player, target);
         }
         player.swingHand(Hand.MAIN_HAND);
