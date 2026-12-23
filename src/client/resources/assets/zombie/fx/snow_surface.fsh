@@ -101,9 +101,8 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
     }
     vec3 src = texture(uScene, vUv).rgb;
     float maxRB = max(src.r, src.b);
-    float greenness = src.g - maxRB * 0.88;
-    // Also detect already-yellowish grass/dry patches so recolouring feels seamless
-    float foliageMask = smoothstep(0.022, 0.125, greenness);
+    float greenness = src.g - maxRB * 0.85;
+    float foliageMask = smoothstep(0.018, 0.105, greenness);
     if (foliageMask <= 0.01) {
         return vec4(0.0);
     }
