@@ -199,7 +199,7 @@ public final class SnowSurfacePass {
             broken = false;
         }
         if (broken || amb == null || !WorldProjection.isReady()
-                || (!amb.snowCoverActive() && !amb.snowFootprintsActive())) {
+                || (!amb.snowCoverActive() && !amb.snowFootprintsActive() && amb.seasonTintMode() <= 0)) {
             return;
         }
         MinecraftClient mc = MinecraftClient.getInstance();

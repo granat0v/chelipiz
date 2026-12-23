@@ -1021,11 +1021,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         activeSeason = resolveSeason(choice);
         if (next.skyMode != beforeMood || activeSeason != beforeSeason) {
             poolInit = false;
-        if (!leafMode.is("Always") && !leafMode.is("Sakura")
-                && activeSeason != SEASON_AUTUMN && activeSeason != SEASON_SAKURA) {
-            fallenCount = 0;
-            fallenHead = 0;
-        }
+            if (activeSeason != beforeSeason
+                    || (!leafMode.is("Always") && !leafMode.is("Sakura")
+                    && activeSeason != SEASON_AUTUMN && activeSeason != SEASON_SAKURA)) {
+                fallenCount = 0;
+                fallenHead = 0;
+            }
             if (!snowMode.is("Always") && activeSeason != SEASON_WINTER
                     && next != MOOD_BLIZZARD && next != MOOD_WINTER_FROST) {
                 SnowSurfacePass.clear();
@@ -2029,12 +2030,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 pLife[i] = 9f + random.nextFloat() * 5.5f;
             }
             case MODE_PETALS -> {
-                // 75% notched sakura petals, 25% full 5-petal cherry blossoms
+                // 75% notched sakura petals, 25% full 5-petal cherry blossoms (richer visible size)
                 pShape[i] = random.nextInt(4) == 0 ? WorldFx.BLOSSOM : WorldFx.PETAL;
-                pColor[i] = lerpColor(0xFFF472B6, 0xFFFFE4EE, random.nextFloat() * 0.85f);
+                pColor[i] = lerpColor(0xFFEC4899, 0xFFFFE4EE, random.nextFloat() * 0.78f);
                 pSize[i] = pShape[i] == WorldFx.BLOSSOM
-                        ? (0.14f + random.nextFloat() * 0.08f)
-                        : (0.11f + random.nextFloat() * 0.07f);
+                        ? (0.20f + random.nextFloat() * 0.11f)
+                        : (0.14f + random.nextFloat() * 0.09f);
                 pvy[i] = -0.65f - random.nextFloat() * 0.4f;
                 pvx[i] = (random.nextFloat() - 0.5f) * 0.5f;
                 pvz[i] = (random.nextFloat() - 0.5f) * 0.5f;

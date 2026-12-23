@@ -122,10 +122,10 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
         float p1 = fbm2(worldPos.xz * 0.075 + vec2(worldPos.y * 0.04, 0.0));
         float p2 = vnoise2(worldPos.xz * 0.24 + vec2(11.3, 4.7));
         float h = clamp(p1 * 0.72 + p2 * 0.28, 0.0, 1.0);
-        vec3 dryBrown = vec3(0.56, 0.42, 0.20);
-        vec3 goldYellow = vec3(0.86, 0.64, 0.14);
-        vec3 fieryOrange = vec3(0.84, 0.36, 0.10);
-        vec3 crimsonRed = vec3(0.68, 0.16, 0.12);
+        vec3 dryBrown = vec3(0.58, 0.39, 0.16);
+        vec3 goldYellow = vec3(0.94, 0.68, 0.12);
+        vec3 fieryOrange = vec3(0.90, 0.35, 0.08);
+        vec3 crimsonRed = vec3(0.74, 0.16, 0.11);
         if (h < 0.30) {
             targetCol = mix(dryBrown, goldYellow, h / 0.30);
         } else if (h < 0.62) {
@@ -137,9 +137,9 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
         }
         // Subtle scattered dried-leaf flecks across flat grass ground
         float canopy = smoothstep(uGroundY + 1.4, uGroundY + 3.2, worldPos.y);
-        float fleck = smoothstep(0.68, 0.90, vnoise2(worldPos.xz * 1.65 + 7.0)) * (1.0 - canopy);
-        targetCol = mix(targetCol, mix(fieryOrange, goldYellow, p2), fleck * 0.35);
-        alphaK = mix(0.76, 0.90, canopy) * uSeasonStrength;
+        float fleck = smoothstep(0.66, 0.88, vnoise2(worldPos.xz * 1.65 + 7.0)) * (1.0 - canopy);
+        targetCol = mix(targetCol, mix(fieryOrange, goldYellow, p2), fleck * 0.42);
+        alphaK = mix(0.84, 0.94, canopy) * uSeasonStrength;
     } else {
         // Sakura season: pastel cherry-blossom pink on tree canopies, soft spring meadow green on ground
         float canopy = smoothstep(uGroundY + 1.4, uGroundY + 3.0, worldPos.y);
