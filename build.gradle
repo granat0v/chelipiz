@@ -65,6 +65,11 @@ dependencies {
     include "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
 
     if (bundleOptMods) {
+        configurations {
+            optModSource {
+                transitive = false
+            }
+        }
         // Curated Fabric 1.21.11 FPS & optimization stack embedded via jar-in-jar (Fabric deduplicates by mod id).
         // EntityCulling (tr7zw Protective License) and MoreCulling (GPL-3.0, author forbids merging into clients)
         // are intentionally NOT embedded here; use scripts/build-opt-modpack.py to include them in a .mrpack.
@@ -94,9 +99,92 @@ dependencies {
                 "maven.modrinth:VSNURh3q:${project.c2me_version}"                   // C2ME 0.3.6.0.0
         ]
         optMods.each { dep ->
+            optModSource dep
             modLocalRuntime dep
             include dep
         }
+
+        // Fabric Loom strips nested META-INF/jars/ when remapping modLocalRuntime dependencies, which
+        // drops JiJ sub-modules (e.g. C2ME's c2me-base) in dev runClient. Extract nested JARs recursively
+        // for dev runtime only; production jar-in-jar via `include` keeps original nested JARs intact.
+        def nestedOutDir = layout.buildDirectory.dir("opt-nested-jars/${project.minecraft_version}").get().asFile
+        nestedOutDir.mkdirs()
+
+        def seenIds = new HashSet<String>([
+                "minecraft", "java", "fabricloader", "fabric-api", "zombie",
+                "org_jetbrains_kotlin_kotlin-stdlib",
+                "org_jetbrains_kotlinx_kotlinx-serialization-core-jvm"
+        ])
+        def seenFiles = new HashSet<String>()
+        def jsonSlurper = new groovy.json.JsonSlurper()
+
+        def topJars = configurations.optModSource.resolve()
+        topJars.each { File jarFile ->
+            new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+                def fmjEntry = zip.getEntry("fabric.mod.json")
+                if (fmjEntry != null) {
+                    def parsed = jsonSlurper.parse(zip.getInputStream(fmjEntry), "UTF-8")
+                    if (parsed instanceof Map && parsed.id) {
+                        seenIds.add(parsed.id.toString())
+                    }
+                }
+            }
+        }
+
+        def extractNested
+        extractNested = { File jarFile, int depth ->
+            if (depth > 4 || !jarFile.isFile()) return
+            new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+                def fmjEntry = zip.getEntry("fabric.mod.json")
+                if (fmjEntry == null) return
+                def fmj = jsonSlurper.parse(zip.getInputStream(fmjEntry), "UTF-8")
+                def jarsList = fmj instanceof Map ? fmj.jars : null
+                if (!(jarsList instanceof List)) return
+                jarsList.each { item ->
+                    if (!(item instanceof Map) || !item.file) return
+                    def entry = zip.getEntry(item.file.toString())
+                    if (entry == null) return
+                    def rawName = new File(item.file.toString()).name
+                    if (!rawName.endsWith(".jar") || !seenFiles.add(rawName)) return
+                    def outFile = new File(nestedOutDir, rawName)
+                    if (!outFile.exists() || (entry.size >= 0 && outFile.length() != entry.size)) {
+                        zip.getInputStream(entry).withCloseable { ins ->
+                            outFile.withOutputStream { outs -> ins.transferTo(outs) }
+                        }
+                    }
+                    boolean isMod = false
+                    String nestedId = null
+                    new java.util.zip.ZipFile(outFile).withCloseable { nzip ->
+                        def nfmj = nzip.getEntry("fabric.mod.json")
+                        if (nfmj != null) {
+                            isMod = true
+                            def parsed = jsonSlurper.parse(nzip.getInputStream(nfmj), "UTF-8")
+                            if (parsed instanceof Map && parsed.id) {
+                                nestedId = parsed.id.toString()
+                            }
+                        }
+                    }
+                    if (nestedId != null && (seenIds.contains(nestedId)
+                            || (nestedId.startsWith("fabric-")
+                            && nestedId != "fabric-language-kotlin"
+                            && nestedId != "fabric-permissions-api-v0"))) {
+                        return
+                    }
+                    if (nestedId != null) {
+                        seenIds.add(nestedId)
+                    }
+                    if (isMod) {
+                        logger.lifecycle("[optModCompat] dev nested mod: {} ({})", nestedId ?: rawName, rawName)
+                        modLocalRuntime files(outFile)
+                    } else {
+                        logger.lifecycle("[optModCompat] dev nested lib: {}", rawName)
+                        localRuntime files(outFile)
+                    }
+                    extractNested(outFile, depth + 1)
+                }
+            }
+        }
+        topJars.each { File jarFile -> extractNested(jarFile, 0) }
     }
 }
 
