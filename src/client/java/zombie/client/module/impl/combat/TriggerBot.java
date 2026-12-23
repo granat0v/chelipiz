@@ -69,6 +69,8 @@ public final class TriggerBot extends Module {
         if (player.getAttackCooldownProgress(0.5f) < cooldown.get() / 100.0) {
             return;
         }
+        // the crosshair was aimed with the camera — make the server have exactly that look now
+        zombie.client.util.Rotations.sendLookNow(player, player.getYaw(), player.getPitch());
         client.interactionManager.attackEntity(player, aimed);
         player.swingHand(Hand.MAIN_HAND);
         aimedSince = now;

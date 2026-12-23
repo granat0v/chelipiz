@@ -48,9 +48,11 @@ public final class AttackAura extends Module {
     private final NumberSetting fov = add(new NumberSetting("Обзор", 180, 1, 180, 5, "°"));
     private final ModeSetting bypass = add(new ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар")
             .describe("Свой античит только для этой функции"));
-    private final ModeSetting rotation = add(new ModeSetting("Повороты", "Тихие", "Выкл", "Камера", "Тихие"));
-    private final NumberSetting smoothness = add(new NumberSetting("Плавность", 0.85, 0.3, 1.0, 0.05, "x")
-            .describe("Множитель скорости поворота и рамп"));
+    private final ModeSetting rotation = add(new ModeSetting("Повороты", "Пакетные", "Пакетные", "Выкл"));
+    private final NumberSetting smoothness = add(new NumberSetting("Плавность", 1.0, 0.3, 1.5, 0.05, "x")
+            .describe("Множитель скорости поворота"));
+    private final NumberSetting snapCap = add(new NumberSetting("Дожим при ударе", 75, 10, 180, 5, "°")
+            .describe("Максимальный мгновенный дожим поворота пакетом прямо перед ударом"));
     private final NumberSetting aimNoise = add(new NumberSetting("Шум прицела", 2.5, 0.0, 6.0, 0.5, "°")
             .describe("Плавный дрейф точки прицеливания — против нейро-античитов"));
     private final BoolSetting smoothIn = add(new BoolSetting("Плавный вход", true)
@@ -158,8 +160,8 @@ public final class AttackAura extends Module {
             locked = hit.get(0);
             aimAt = visibleAimPoint(client, player, locked);
             acquireAt = now;
-            rampInMs = ThreadLocalRandom.current().nextLong(200, 460);
-            attackReadyAt = now + (smoothIn.enabled() ? (long) (rampInMs * 0.6) : 0);
+            rampInMs = ThreadLocalRandom.current().nextLong(90, 200);
+            attackReadyAt = now + (smoothIn.enabled() ? (long) (rampInMs * 0.35) : 0);
         }
 
         // Weapon: best hotbar weapon (axe preferred when the target blocks with a shield).
@@ -170,21 +172,22 @@ public final class AttackAura extends Module {
             return;
         }
 
-        // Rotation phase: always BEFORE the hit, like vanilla. Silent mode waits until the look
-        // actually sent to the server is on the target, so the hit validates against it. The aim
-        // carries a smooth noise drift and ramps in/out, so neither snap-factor nor a monotonic
-        // angle lock-on shows up in the features neural anticheats score.
+        // Rotation phase: packet rotations only. The gradual layer turns the sent look toward the
+        // target with momentum and GCD quantization; the hit itself sends the exact aim as a
+        // movement packet right before the attack — the vanilla order Grim validates against — so
+        // hits land every time instead of every other time. The aim carries a smooth noise drift
+        // and ramps in/out, so neither snap-factor nor a monotonic angle lock-on shows up in the
+        // features neural anticheats score.
         boolean settled = true;
         Vec3d noisy = withNoise(aimAt, player);
         float strength = aimStrength(now);
-        if (rotation.is("Тихие")) {
-            float maxStep = Anticheat.turnPerTick(bypass.get()) * smoothness.getFloat() * Math.max(0.25f, strength);
+        if (rotation.is("Пакетные")) {
+            float maxStep = Anticheat.turnPerTick(bypass.get()) * smoothness.getFloat() * Math.max(0.35f, strength);
             Rotations.aimAt(noisy.x, noisy.y, noisy.z, maxStep, Anticheat.gcdRotations(bypass.get()),
                     Anticheat.moveFixConeDeg(bypass.get()));
-            settled = Rotations.isSettled(settleTolerance(player, locked));
-        } else if (rotation.is("Камера")) {
-            face(player, noisy);
-            settled = angleTo(player, locked) <= settleTolerance(player, locked) * 2.0f;
+            settled = Rotations.sentLookError(locked.getBoundingBox().getCenter().x,
+                    locked.getBoundingBox().getCenter().y, locked.getBoundingBox().getCenter().z)
+                    <= attackTolerance(player, locked);
         }
 
         // Crit setup: a small jump makes the next hits land while falling (real crits).
@@ -213,6 +216,10 @@ public final class AttackAura extends Module {
         if (sprintReset.enabled() && wasSprinting) {
             player.setSprinting(false);
         }
+        if (rotation.is("Пакетные")) {
+            float[] ang = Rotations.anglesTo(noisy.x, noisy.y, noisy.z);
+            Rotations.sendLookNow(player, ang[0], ang[1]);
+        }
         for (LivingEntity victim : hit) {
             client.interactionManager.attackEntity(player, victim);
         }
@@ -228,9 +235,9 @@ public final class AttackAura extends Module {
             nextAttackAt = now + (long) (Clicks.intervalMs(minCps.getInt(), maxCps.getInt(), Anticheat.clickChaos(bypass.get())) / ramp);
         } else {
             // humans are not metronomes even with a full cooldown, and they hesitate sometimes
-            long extra = ThreadLocalRandom.current().nextLong(5, 60);
+            long extra = ThreadLocalRandom.current().nextLong(0, 30);
             if (ThreadLocalRandom.current().nextDouble() < 0.05) {
-                extra += ThreadLocalRandom.current().nextLong(180, 420);
+                extra += ThreadLocalRandom.current().nextLong(120, 280);
             }
             nextAttackAt = now + extra;
         }
@@ -247,7 +254,7 @@ public final class AttackAura extends Module {
 
     /** Smooth decaying aim back toward the camera when the target is gone. */
     private void releaseAim(ClientPlayerEntity player, long now) {
-        if (!smoothOut.enabled() || !rotation.is("Тихие") || aimAt == null) {
+        if (!smoothOut.enabled() || !rotation.is("Пакетные") || aimAt == null) {
             return;
         }
         if (releaseAt == 0) {
@@ -375,12 +382,15 @@ public final class AttackAura extends Module {
         return new Vec3d(x, y, z);
     }
 
-    /** How close the sent look must be before the hit, in degrees: the angular size of the target. */
-    private static float settleTolerance(ClientPlayerEntity player, LivingEntity target) {
+    /**
+     * How far the sent look may be from the target center for the hit to land: the snap cap plus
+     * the angular size of the hitbox. Stable against the aim noise, so the gate never flickers.
+     */
+    private double attackTolerance(ClientPlayerEntity player, LivingEntity target) {
         double size = target.getBoundingBox().maxX - target.getBoundingBox().minX;
         double distance = Math.max(0.6, target.getBoundingBox().getCenter().distanceTo(player.getEyePos()));
-        double degrees = Math.toDegrees(Math.atan(size * 0.6 / distance));
-        return (float) MathHelper.clamp(degrees, 2.0, 14.0);
+        double boxDeg = Math.toDegrees(Math.atan(size * 0.5 / distance));
+        return snapCap.get() + boxDeg;
     }
 
     private void prepareWeapon(ClientPlayerEntity player, LivingEntity target) {
@@ -458,15 +468,5 @@ public final class AttackAura extends Module {
         double dz = target.getZ() - player.getZ();
         double yawTo = Math.toDegrees(Math.atan2(dz, dx)) - 90.0;
         return Math.abs(MathHelper.wrapDegrees((float) (yawTo - player.getYaw())));
-    }
-
-    private static void face(ClientPlayerEntity player, Vec3d point) {
-        double dx = point.x - player.getX();
-        double dy = point.y - player.getEyePos().y;
-        double dz = point.z - player.getZ();
-        double flat = Math.sqrt(dx * dx + dz * dz);
-        player.setYaw(player.getYaw() + MathHelper.wrapDegrees(
-                (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0 - player.getYaw())));
-        player.setPitch(MathHelper.clamp((float) -Math.toDegrees(Math.atan2(dy, flat)), -90f, 90f));
     }
 }
