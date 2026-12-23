@@ -246,13 +246,14 @@ public final class SnowSurfacePass {
                 count++;
             }
         }
-        if (amb.snowCoverStrength() <= 0.01f && count == 0) {
+        boolean hasSeason = (seasonMode > 0 && seasonStrength > 0.01f);
+        if (amb.snowCoverStrength() <= 0.01f && count == 0 && !hasSeason) {
             return;
         }
         POS_BUF.flip();
         META_BUF.flip();
 
-        STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
+        STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
                 | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_STENCIL);
         try {
             GlStateBackup.neutral(false);
@@ -297,6 +298,10 @@ public final class SnowSurfacePass {
             if (seasonMode > 0 && seasonStrength > 0.01f) {
                 if (width != sceneW || height != sceneH) {
                     glBindTexture(GL_TEXTURE_2D, sceneTex);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
                     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0L);
                     glBindFramebuffer(GL_FRAMEBUFFER, sceneFbo);
                     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTex, 0);
