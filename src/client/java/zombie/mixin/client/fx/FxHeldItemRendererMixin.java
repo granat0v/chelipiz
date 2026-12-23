@@ -55,6 +55,7 @@ public abstract class FxHeldItemRendererMixin {
             at = @At("HEAD"), cancellable = true)
     private void zombie$item(LivingEntity entity, ItemStack stack, ItemDisplayContext context,
                                  MatrixStack matrices, OrderedRenderCommandQueue queue, int light, CallbackInfo ci) {
+        zombie.client.replay.ReplayRenderer.captureHeldItemRenderer((HeldItemRenderer) (Object) this);
         if (!HandChamsRenderer.drawItems()) {
             ci.cancel();
         }

@@ -294,36 +294,56 @@ vec4 flake(vec2 p, vec3 rgb, float seed) {
     float h1 = hash1(seed + 1.7);
     float h2 = hash1(seed + 3.3);
     float h3 = hash1(seed + 5.9);
-    float th = mix(0.035, 0.07, h1);
+    float th = mix(0.032, 0.062, h1);
     float d;
-    if (h0 < 0.22) {
-        // plate with inner ribs
+    if (h0 < 0.20) {
+        // Type 1: Hexagonal crystal plate with stepped inner ribs
         vec2 hq = abs(p);
-        float hex = max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.5, 0.7, h2);
+        float hex = max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.48, 0.72, h2);
         d = abs(hex) - th;
-        d = min(d, sdSeg(q, vec2(0.0), vec2(mix(0.45, 0.66, h2), 0.0)) - th * 0.8);
-        d = min(d, abs(max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.2, 0.32, h3)) - th * 0.6);
-    } else {
-        float len = mix(0.7, 0.9, h2);
+        d = min(d, sdSeg(q, vec2(0.0), vec2(mix(0.44, 0.68, h2), 0.0)) - th * 0.78);
+        d = min(d, abs(max(hq.x * 0.866 + hq.y * 0.5, hq.y) - mix(0.20, 0.34, h3)) - th * 0.55);
+    } else if (h0 < 0.40) {
+        // Type 2: Delicate needle-fern star (long crisp rays, sparse side barbs)
+        float len = mix(0.76, 0.96, h2);
+        d = sdSeg(q, vec2(0.0), vec2(len, 0.0)) - th * 0.62;
+        vec2 b1 = vec2(len * 0.52, 0.0);
+        vec2 b2 = vec2(len * 0.76, 0.0);
+        d = min(d, sdSeg(q, b1, b1 + vec2(0.5, 0.866) * len * 0.30) - th * 0.48);
+        d = min(d, sdSeg(q, b2, b2 + vec2(0.5, 0.866) * len * 0.18) - th * 0.42);
+        d = min(d, r - 0.10);
+    } else if (h0 < 0.60) {
+        // Type 3: Broad sector diamond plate (ornate floral arms)
+        vec2 dp = vec2(q.x - 0.44, q.y * 1.45);
+        float diamond = (abs(dp.x) + abs(dp.y)) - mix(0.24, 0.34, h2);
+        d = min(sdSeg(q, vec2(0.0), vec2(0.72, 0.0)) - th * 0.8, abs(diamond) - th * 0.65);
+        d = min(d, length(q - vec2(0.76, 0.0)) - th * 1.5);
+        d = min(d, r - 0.18);
+    } else if (h0 < 0.80) {
+        // Type 4: Classic stellar dendrite with asymmetric organic side branches
+        float len = mix(0.70, 0.92, h2);
         d = sdSeg(q, vec2(0.0), vec2(len, 0.0)) - th;
         int branches = 2 + int(h3 * 2.99);
         for (int i = 0; i < 4; i++) {
             if (i >= branches) {
                 break;
             }
-            float t = mix(0.25, 0.75, (float(i) + 0.5) / float(branches)) * len + (hash1(seed + float(i) * 9.1) - 0.5) * 0.06;
-            float bl = mix(0.12, 0.34, hash1(seed + float(i) * 4.7)) * (1.1 - t / len * 0.6);
+            float t = mix(0.24, 0.76, (float(i) + 0.5) / float(branches)) * len + (hash1(seed + float(i) * 9.1) - 0.5) * 0.06;
+            float bl = mix(0.14, 0.36, hash1(seed + float(i) * 4.7)) * (1.08 - t / len * 0.58);
             vec2 a = vec2(t, 0.0);
-            d = min(d, sdSeg(q, a, a + vec2(0.5, 0.866) * bl) - th * 0.75);
+            d = min(d, sdSeg(q, a, a + vec2(0.5, 0.866) * bl) - th * 0.72);
         }
-        if (h0 > 0.7) {
-            // tipped with small plates
-            d = min(d, length(q - vec2(len, 0.0)) - th * 1.8);
-        }
-        d = min(d, r - mix(0.08, 0.18, h1));
+        d = min(d, r - mix(0.09, 0.16, h1));
+    } else {
+        // Type 5: Soft fluffy snow-puff / graupel crystal for layered blizzard depth
+        float n = (vnoise(p * 4.5 + seed * 12.0) - 0.5) * 0.18;
+        float puff = r + n - mix(0.32, 0.52, h2);
+        float alpha = (1.0 - smoothstep(-0.18, 0.25, puff)) * 0.82;
+        vec3 col = rgb * (0.88 + 0.16 * (1.0 - r));
+        return vec4(col * vParam.x, alpha);
     }
-    float alpha = aa(d) + halo(d, 10.0, p) * 0.28;
-    vec3 col = rgb * (0.9 + 0.14 * (1.0 - r));
+    float alpha = aa(d) + halo(d, 10.0, p) * 0.30;
+    vec3 col = rgb * (0.90 + 0.15 * (1.0 - r));
     return vec4(col * vParam.x, alpha);
 }
 
@@ -345,18 +365,13 @@ vec4 snowball(vec2 p, vec3 rgb, float seed) {
 // ------------------------------------------------------------------ others
 
 vec4 footprint(vec2 p, vec3 rgb) {
-    if (vParam.x > 0.5) {
-        p.x = -p.x;
-    }
-    p.x += 0.06 * (p.y * p.y - 0.3);
-    float fore = sdEllipse(p - vec2(0.02, 0.32), vec2(0.36, 0.48));
-    float heel = sdEllipse(p - vec2(-0.02, -0.58), vec2(0.27, 0.3));
-    float arch = sdSeg(p, vec2(0.04, 0.1), vec2(0.0, -0.45)) - 0.17;
-    float d = smin(smin(fore, heel, 0.12), arch, 0.1);
-    float ridges = 0.85 + 0.15 * step(0.5, fract(p.y * 7.0));
-    float inner = aa(d) * ridges * 0.75;
-    float line = aa(abs(d + 0.02) - 0.035);
-    float alpha = max(inner, line) + halo(d, 9.0, p) * 0.45;
+    // Minecraft-authentic crisp square voxel footprint with slight beveled edge
+    vec2 ad = abs(p) - vec2(0.42, 0.54);
+    float d = length(max(ad, 0.0)) + min(max(ad.x, ad.y), 0.0) - 0.05;
+    float ridges = 0.86 + 0.14 * step(0.5, fract((p.x + p.y) * 4.0));
+    float inner = aa(d) * ridges * 0.76;
+    float line = aa(abs(d + 0.025) - 0.036);
+    float alpha = max(inner, line) + halo(d, 9.0, p) * 0.42;
     return vec4(mix(rgb, vec3(1.0), line * 0.35), alpha);
 }
 

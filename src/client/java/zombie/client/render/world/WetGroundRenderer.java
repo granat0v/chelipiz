@@ -161,8 +161,8 @@ public final class WetGroundRenderer {
             float nowSec = ((System.nanoTime() - START) / 1.0e9f) % 3600f;
             float[] fog = WorldProjection.fog();
             int reflMode = module.reflectionMode();
-            int steps = module.traceSteps();
-            boolean glossy = module.glossyTrace();
+            int steps = zombie.client.module.impl.Optimazer.wetTraceSteps(module.traceSteps());
+            boolean glossy = module.glossyTrace() && !zombie.client.module.impl.Optimazer.isLowPower();
             if (halfSsr) {
                 SSR.ensureSize(Math.max(1, width / 2), Math.max(1, height / 2));
                 SSR.bindAsOutput();

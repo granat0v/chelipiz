@@ -61,7 +61,12 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
     private volatile String statusText;
     private volatile float statusTimer;
     private boolean libraryOpen;
+    private boolean openLibraryPending;
     private List<ReplayStorage.SavedReplay> savedList = List.of();
+
+    public void openLibraryOnStart() {
+        this.openLibraryPending = true;
+    }
     private float libX, libY, libW, libH;
     private float libOpenFolderX, libOpenFolderY, libOpenFolderW, libOpenFolderH;
 
@@ -113,6 +118,11 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
         }
         current = this;
         client.options.hudHidden = true;
+        if (openLibraryPending) {
+            openLibraryPending = false;
+            libraryOpen = true;
+            savedList = ReplayStorage.list();
+        }
         syncPerspective();
     }
 
@@ -296,6 +306,17 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
         c.circle(lineX + lineW * k, cy, knob, 0xFFFFFFFF);
         c.circle(lineX + lineW * k, cy, knob - 2f, Theme.accent);
         c.popAlpha();
+
+        // golden-emerald totem flash overlay in POV mode when a totem popped during the recorded clip
+        if (cameraMode == 2) {
+            float f = frame();
+            int i = (int) Math.floor(f);
+            ReplayClip.HandState h = clip.frame(i).hand();
+            if (h != null && h.totemProgress() > 0.02f) {
+                float ta = Math.min(1f, h.totemProgress()) * 0.28f;
+                c.rect(0f, 0f, sw, sh, 0f, Colors.alpha(0xFFFDE047, ta));
+            }
+        }
 
         // saved recordings drawer
         if (libraryOpen) {
@@ -546,7 +567,7 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
             }
             case GLFW.GLFW_KEY_P, GLFW.GLFW_KEY_K -> togglePlay();
             case GLFW.GLFW_KEY_S -> {
-                if (cameraMode != 1) {
+                if (cameraMode != 1 || input.hasCtrl()) {
                     saveCurrentAsync();
                 }
             }

@@ -709,35 +709,61 @@ public final class TargetEsp extends VisualModule {
                         alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.90f), a * 0.92f));
                 continue;
             }
-            // the trail is the same path a moment earlier: always smooth, nothing to store
+            // Ethereal glowing ghosts with long silky comet ribbons and drifting soul wisps
             if (samples > 2) {
-                for (int k = 0; k < samples; k++) {
-                    float t = time - (samples - 1 - k) * trailTime;
+                int trailSteps = Math.max(samples, 10 + Math.round(trail.getFloat() / 100f * 24f));
+                if (pts.length < trailSteps * 3) {
+                    pts = new double[trailSteps * 3];
+                }
+                float stepDt = 0.032f;
+                for (int k = 0; k < trailSteps; k++) {
+                    float t = time - (trailSteps - 1 - k) * stepDt;
                     orbit(i, n, t, w, h, o);
                     pts[k * 3] = x + o[0] * s;
                     pts[k * 3 + 1] = cy + o[1] * s;
                     pts[k * 3 + 2] = z + o[2] * s;
                 }
-                float tw = 0.2f * s;
-                WorldFx.ribbon(true, WorldFx.STRIP, pts, samples, tw, k -> alpha(col, a * 0.5f * k * k));
-                WorldFx.ribbon(true, WorldFx.BEAM, pts, samples, tw * 0.25f, k -> alpha(ColorUtil.lerp(col,
-                        0xFFFFFFFF, 0.4f), a * 0.4f * k * k * k));
+                float tw = 0.30f * s;
+                WorldFx.param(1f, i * 1.9f, 1f);
+                // wide soft vapour wake
+                WorldFx.ribbon(true, WorldFx.WIND_MIST, pts, trailSteps, tw * 1.35f,
+                        k -> alpha(col, a * 0.42f * k * k));
+                // crisp luminous inner ribbon
+                WorldFx.ribbon(true, WorldFx.STRIP, pts, trailSteps, tw * 0.68f,
+                        k -> alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.25f * k), a * 0.62f * k * k));
+                // thin hot spine filament
+                WorldFx.ribbon(true, WorldFx.BEAM, pts, trailSteps, tw * 0.19f,
+                        k -> alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.72f), a * 0.75f * k * k * k));
+                WorldFx.resetParam();
+
+                // tiny drifting soul sparks trailing behind the ghost
+                int sparks = 4 + Math.round(trail.getFloat() / 100f * 5f);
+                for (int sp = 1; sp <= sparks; sp++) {
+                    int idx = Math.max(0, Math.min(trailSteps - 1,
+                            trailSteps - 1 - Math.round(sp * (trailSteps - 1f) / (sparks + 1f))));
+                    float q = 1f - sp / (float) (sparks + 1f);
+                    double sx = pts[idx * 3] + Math.sin(time * 5.2f + i * 3.1f + sp * 2.4f) * 0.055 * s;
+                    double sy = pts[idx * 3 + 1] + Math.cos(time * 4.1f + i * 1.7f + sp * 3.3f) * 0.065 * s;
+                    double sz = pts[idx * 3 + 2] + Math.sin(time * 3.7f + i * 2.3f + sp * 1.9f) * 0.055 * s;
+                    WorldFx.billboard(true, WorldFx.SPARK, sx, sy, sz, (0.045f + 0.04f * q) * s, 0f,
+                            alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.5f * q), a * q * 0.85f));
+                }
             }
             orbit(i, n, time, w, h, o);
             double gx = x + o[0] * s;
             double gy = cy + o[1] * s;
             double gz = z + o[2] * s;
-            // not a literal ghost: a small player-like silhouette (a rounded body with a head) so it reads
-            // as an ESP marker of a real client, with a soft glow behind it
-            float bodyR = 0.07f * s;
-            WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.6f * s, 0f, alpha(col, a * 0.3f));
-            WorldFx.param(1f, i * 1.7f, 1f);
-            // head
-            WorldFx.billboard(false, WorldFx.BUBBLE, gx, gy + 0.13f * s, gz, bodyR * 1.1f, 0f,
-                    alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.35f), a));
-            // body: a short vertical capsule
-            WorldFx.capsule(false, WorldFx.BUBBLE_3D, gx, gy - 0.18f * s, gz, gx, gy + 0.05f * s, gz,
-                    bodyR * 0.7f, bodyR, 6, 2, NEUTRAL_LIGHT, col);
+            orbit(i, n, time - 0.04f, w, h, o);
+            float tilt = (float) Math.max(-0.22, Math.min(0.22, (o[0] * s - (gx - x)) * 0.85));
+            float breath = 0.92f + 0.12f * (float) Math.sin(time * 3.8f + i * 1.7f);
+            // outer spectral aura
+            WorldFx.billboard(true, WorldFx.GLOW, gx, gy, gz, 0.86f * s * breath, 0f, alpha(col, a * 0.36f));
+            WorldFx.billboard(true, WorldFx.LENS, gx, gy, gz, 0.42f * s * breath, 0f,
+                    alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.35f), a * 0.52f));
+            // actual expressive shader ghost silhouette with flowing hem
+            WorldFx.param(1f, i * 2.13f, 1f);
+            WorldFx.billboard(true, WorldFx.GHOST, gx, gy + 0.03f * s, gz, 0.36f * s * breath, tilt,
+                    alpha(ColorUtil.lerp(col, 0xFFFFFFFF, 0.28f), a * 0.96f));
             WorldFx.resetParam();
         }
     }

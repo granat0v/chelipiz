@@ -41,10 +41,171 @@ public final class ReplayRenderer {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
     private static boolean broken;
+    private static boolean cachedActive;
+    private static net.minecraft.client.render.item.HeldItemRenderer heldItemRenderer;
     private static ReplayClip cachedClip;
     private static final Map<Integer, Entity> REBUILT = new HashMap<>();
+    private static final Map<String, ItemStack> STACK_CACHE = new HashMap<>();
 
     private ReplayRenderer() {
+    }
+
+    public static void captureHeldItemRenderer(net.minecraft.client.render.item.HeldItemRenderer renderer) {
+        if (renderer != null) {
+            heldItemRenderer = renderer;
+        }
+    }
+
+    /** True while a replay is open in first-person POV mode (replaces vanilla hand with recorded items/swings). */
+    public static boolean povHandActive() {
+        ReplayScreen s = ReplayScreen.current();
+        return s != null && s.cameraMode == 2;
+    }
+
+    private static ItemStack cachedStack(String id) {
+        if (id == null || id.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        return STACK_CACHE.computeIfAbsent(id, k -> {
+            Identifier parsed = Identifier.tryParse(k);
+            if (parsed != null && Registries.ITEM.containsId(parsed)) {
+                return new ItemStack(Registries.ITEM.get(parsed));
+            }
+            return ItemStack.EMPTY;
+        });
+    }
+
+    /**
+     * Renders the recorded first-person items (sword, totem, shield, food, bow...) locked to the camera
+     * orientation with swing, hurt-tilt, walk-bob, item-use and spinning totem-pop animations.
+     */
+    private static void renderReplayHands(ReplayScreen screen, MinecraftClient mc, WorldRenderState state,
+                                          OrderedRenderCommandQueueImpl queue, RenderDispatcher dispatcher,
+                                          VertexConsumerProvider.Immediate immediate) {
+        if (screen.cameraMode != 2 || mc.player == null || mc.world == null || heldItemRenderer == null) {
+            return;
+        }
+        float f = screen.frame();
+        int i = (int) Math.floor(f);
+        float a = f - i;
+        ReplayClip.Frame A = screen.clip.frame(i);
+        ReplayClip.Frame B = screen.clip.frame(i + 1);
+        ReplayClip.HandState h0 = A.hand() != null ? A.hand() : ReplayClip.HandState.EMPTY;
+        ReplayClip.HandState h1 = B.hand() != null ? B.hand() : h0;
+
+        ItemStack mainStack = cachedStack(h0.mainItem());
+        ItemStack offStack = cachedStack(h0.offItem());
+        float swing = h1.swing() < h0.swing() ? MathHelper.lerp(a, h0.swing(), 1f) : MathHelper.lerp(a, h0.swing(), h1.swing());
+        if (swing >= 0.999f) {
+            swing = 0f;
+        }
+        float useTicks = MathHelper.lerp(a, h0.useTicks(), h1.useTicks());
+        float hurt = Math.max(0f, h0.hurt()) / 10f;
+        float totem = MathHelper.lerp(a, h0.totemProgress(), h1.totemProgress());
+        if (mainStack.isEmpty() && offStack.isEmpty() && totem <= 0.01f) {
+            return;
+        }
+
+        try {
+            // Lock hand space directly to the camera rotation from WorldProjection (100% verified 1.21.11 API)
+            if (!zombie.client.render.world.WorldProjection.isReady()) {
+                return;
+            }
+            org.joml.Matrix4f invView = new org.joml.Matrix4f(zombie.client.render.world.WorldProjection.view()).invert();
+            org.joml.Quaternionf camRot = invView.getUnnormalizedRotation(new org.joml.Quaternionf());
+            int light = 0x00D000D0; // Crisp readable first-person light independent of sky occlusion
+
+            MatrixStack matrices = new MatrixStack();
+            matrices.push();
+            matrices.multiply(camRot);
+
+            double dx = B.selfX() - A.selfX();
+            double dz = B.selfZ() - A.selfZ();
+            float moveAmp = Math.min(1f, (float) Math.sqrt(dx * dx + dz * dz) * 3.8f);
+            float walkT = (screen.frame() * screen.clip.ticksPerFrame()) * 0.42f;
+            float bobX = (float) Math.cos(walkT) * 0.022f * moveAmp;
+            float bobY = (float) Math.abs(Math.sin(walkT)) * -0.018f * moveAmp;
+            float hurtRoll = hurt > 0f ? (float) Math.sin(hurt * Math.PI) * 0.14f : 0f;
+
+            // Right (main) hand
+            if (!mainStack.isEmpty()) {
+                matrices.push();
+                float sMain = !h0.swingOff() ? swing : 0f;
+                float sqrtS = (float) Math.sqrt(sMain);
+                float sx = -0.36f * (float) Math.sin(sqrtS * Math.PI);
+                float sy = 0.18f * (float) Math.sin(sqrtS * Math.PI * 2.0);
+                float sz = -0.18f * (float) Math.sin(sMain * Math.PI);
+                matrices.translate(0.50f + bobX + sx, -0.44f + bobY + sy, -0.68f + sz);
+                if (h0.using() && !h0.useOff()) {
+                    float eat = (float) Math.sin(useTicks * 1.4f) * 0.035f;
+                    matrices.translate(-0.08f, 0.07f + eat, 0.06f);
+                    matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(42f));
+                }
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(
+                        45f - 45f * (float) Math.sin(sMain * sMain * Math.PI)));
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(
+                        -20f * (float) Math.sin(sqrtS * Math.PI) + hurtRoll * 28f));
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_X.rotationDegrees(
+                        -78f * (float) Math.sin(sqrtS * Math.PI)));
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(-45f));
+                matrices.scale(0.85f, 0.85f, 0.85f);
+                heldItemRenderer.renderItem(mc.player, mainStack,
+                        net.minecraft.item.ItemDisplayContext.FIRST_PERSON_RIGHT_HAND,
+                        matrices, queue, light);
+                matrices.pop();
+            }
+
+            // Left (off) hand — totem, shield, golden apple
+            if (!offStack.isEmpty()) {
+                matrices.push();
+                float sOff = h0.swingOff() ? swing : 0f;
+                float sqrtS = (float) Math.sqrt(sOff);
+                float sx = 0.36f * (float) Math.sin(sqrtS * Math.PI);
+                float sy = 0.18f * (float) Math.sin(sqrtS * Math.PI * 2.0);
+                float sz = -0.18f * (float) Math.sin(sOff * Math.PI);
+                matrices.translate(-0.50f - bobX + sx, -0.44f + bobY + sy, -0.68f + sz);
+                if (h0.using() && h0.useOff()) {
+                    float eat = (float) Math.sin(useTicks * 1.4f) * 0.035f;
+                    matrices.translate(0.11f, 0.07f + eat, 0.06f);
+                    matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(-42f));
+                }
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(
+                        -45f + 45f * (float) Math.sin(sOff * sOff * Math.PI)));
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees(
+                        20f * (float) Math.sin(sqrtS * Math.PI) - hurtRoll * 28f));
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_X.rotationDegrees(
+                        -78f * (float) Math.sin(sqrtS * Math.PI)));
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(45f));
+                matrices.scale(0.85f, 0.85f, 0.85f);
+                heldItemRenderer.renderItem(mc.player, offStack,
+                        net.minecraft.item.ItemDisplayContext.FIRST_PERSON_LEFT_HAND,
+                        matrices, queue, light);
+                matrices.pop();
+            }
+
+            // Spinning 3D totem of undying pop animation in front of POV camera
+            if (totem > 0.01f) {
+                float p = 1f - totem;
+                float popScale = 0.10f + 0.56f * (float) Math.sin(Math.min(1f, p * 1.15f) * Math.PI);
+                matrices.push();
+                matrices.translate(0f, -0.04f + 0.06f * (float) Math.sin(p * Math.PI), -0.92f);
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Y.rotationDegrees(p * 360f * 2.2f));
+                matrices.multiply(net.minecraft.util.math.RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.sin(p * Math.PI * 3.0) * 14f));
+                matrices.scale(popScale, popScale, popScale);
+                heldItemRenderer.renderItem(mc.player, cachedStack("minecraft:totem_of_undying"),
+                        net.minecraft.item.ItemDisplayContext.FIXED,
+                        matrices, queue, 0x00F000F0);
+                matrices.pop();
+            }
+            matrices.pop();
+            dispatcher.render();
+            immediate.draw();
+        } catch (Throwable t) {
+            if (!cachedActive) {
+                cachedActive = true;
+                LOG.warn("Replay POV hand render failed once", t);
+            }
+        }
     }
 
     private static float swingOf(LivingEntityRenderState l) {
@@ -143,6 +304,7 @@ public final class ReplayRenderer {
                 }
                 manager.render(s, state.cameraRenderState, x - camera.x, y - camera.y, z - camera.z, matrices, queue);
             }
+            renderReplayHands(screen, mc, state, queue, dispatcher, immediate);
             dispatcher.render();
             immediate.draw();
         } catch (Throwable t) {

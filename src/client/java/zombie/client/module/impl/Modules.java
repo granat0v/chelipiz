@@ -18,7 +18,6 @@ import zombie.client.module.impl.render.FullBright;
 import zombie.client.module.impl.render.HandChams;
 import zombie.client.module.impl.render.ItemPhysic;
 import zombie.client.module.impl.render.MotionBlur;
-import zombie.client.module.impl.render.WetGround;
 import zombie.client.module.impl.render.Zoom;
 import zombie.client.module.impl.visual.Ambience;
 import zombie.client.module.impl.visual.ArrowTrails;
@@ -55,7 +54,7 @@ public final class Modules {
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(), new Tags(),
                 new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),
                 new Trails(), new JumpCircles(), new Halo(), new BlockOutline(),
-                new Ambience(), new Glint(), new FullBright(), new WetGround(), new MotionBlur(), new AspectRatio(),
+                new Ambience(), new Glint(), new FullBright(), new MotionBlur(), new AspectRatio(),
                 new BetterMinecraft(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(),
                 new AutoTool(), new FastPlace(), new NoFall(), new AutoArmor(), new AutoEat(), new ChestStealer(),

@@ -35,6 +35,7 @@ public final class WeatherFx implements WorldFx.Source {
     private final float[] len = new float[MAX];
     private final float[] width = new float[MAX];
     private final float[] phase = new float[MAX];
+    private final float[] flakeSeed = new float[MAX];
     private final boolean[] snow = new boolean[MAX];
     private int count;
     private float spawnDebt;
@@ -148,8 +149,13 @@ public final class WeatherFx implements WorldFx.Source {
             double dz = z[i] - cz;
             boolean landed = y[i] <= ground[i];
             if (landed || dx * dx + dz * dz > RADIUS * RADIUS * 1.2 || y[i] < cy - 24) {
-                if (landed && !snow[i] && splash && amb != null && random.nextInt(3) == 0) {
-                    amb.splashDroplet(x[i], ground[i], z[i]);
+                if (landed && !snow[i]) {
+                    if (dx * dx + dz * dz < 22.0 * 22.0 && random.nextInt(4) == 0) {
+                        zombie.client.render.world.WetRipples.add(x[i], z[i], 0.20f);
+                    }
+                    if (splash && amb != null && random.nextInt(3) == 0) {
+                        amb.splashDroplet(x[i], ground[i], z[i]);
+                    }
                 }
                 count--;
                 copy(count, i);
@@ -206,7 +212,9 @@ public final class WeatherFx implements WorldFx.Source {
             if (fade <= 0.01f) {
                 continue;
             }
-            int c = ((int) (fade * 0.9f * 255f) << 24) | 0xF4F8FF;
+            int c = ((int) (fade * 0.92f * 255f) << 24) | 0xF4F8FF;
+            // Unique seed per flake drives 5 distinct crystal morphologies in world_fx.fsh
+            WorldFx.param(1f, flakeSeed[i], 1f);
             WorldFx.billboard(false, WorldFx.FLAKE, x[i], y[i], z[i], width[i], phase[i] * 0.7f, c);
         }
         // idle: the next start measures time afresh (resetting while it should spawn kept dt at 0 for ever)
@@ -237,6 +245,7 @@ public final class WeatherFx implements WorldFx.Source {
         ground[i] = top;
         snow[i] = asSnow;
         phase[i] = random.nextFloat() * 6.283f;
+        flakeSeed[i] = random.nextFloat() * 997.0f;
         if (asSnow) {
             speed[i] = 1.0f + random.nextFloat() * 1.1f;
             width[i] = 0.05f + random.nextFloat() * 0.07f;
@@ -263,6 +272,7 @@ public final class WeatherFx implements WorldFx.Source {
         len[to] = len[from];
         width[to] = width[from];
         phase[to] = phase[from];
+        flakeSeed[to] = flakeSeed[from];
         snow[to] = snow[from];
     }
 }

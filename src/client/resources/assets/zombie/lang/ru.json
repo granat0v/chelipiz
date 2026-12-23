@@ -2246,5 +2246,15 @@
   "Attacks slightly beyond vanilla reach, probabilistically": "Бьёт чуть дальше ванильной досягаемости, вероятностно",
   "Equips the best armor from your inventory with human-like delays": "Надевает лучшую броню из инвентаря с человекоподобными задержками",
   "Eats when hungry or low on health, choosing better food when needed": "Ест при голоде или низком здоровье, выбирая лучшую еду",
-  "Moves container items into your inventory with human-like delays": "Перекладывает предметы из контейнера с человекоподобными задержками"
+  "Moves container items into your inventory with human-like delays": "Перекладывает предметы из контейнера с человекоподобными задержками",
+  "Optimize now": "Оптимизировать сейчас",
+  "Saved replays": "Сохранённые реплеи",
+  "Wet world": "Мокрый мир",
+  "Wet weather": "Условие намокания",
+  "Wet quality": "Качество отражений",
+  "Wet reflections": "Отражения в лужах",
+  "Wet radius": "Радиус намокания",
+  "Splash particles": "Частицы брызг",
+  "Rain-soaked glossy blocks, screen-space puddle reflections, leaf drips and foot splashes": "Мокрые глянцевые блоки после дождя, отражения в лужах, капли с листвы и брызги от шагов",
+  "One click profiles your hardware, battery, memory and GPU and tunes every safe client and vanilla setting for maximum FPS and frame pacing": "Одно нажатие анализирует железо, память, батарею и GPU и оптимально настраивает клиент и игру для максимального FPS и плавности"
 }

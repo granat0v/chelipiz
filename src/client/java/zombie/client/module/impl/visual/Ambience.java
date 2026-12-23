@@ -211,7 +211,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final NumberSetting wind = add(new NumberSetting("Wind", 40, 0, 100, 5).suffix("%"));
     private final BoolSetting dynamicWind = add(new BoolSetting("Dynamic wind gusts", true)
             .describe("Continuously shifts wind direction and gusts during storms and autumns"));
-    private final BoolSetting worldParticles = add(new BoolSetting("World particles", true));
+    private final BoolSetting worldParticles = add(new BoolSetting("World particles", false));
     private final ModeSetting particleMode = add(new ModeSetting("Particle mode", "Auto",
             "Auto", "Fireflies", "Petals", "Snow", "Blizzard snow", "Sandstorm dust",
             "Embers & Ash", "Leaves", "Dust & Orbs", "Sparks")
@@ -302,6 +302,37 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final BoolSetting fromTotem = add(new BoolSetting("From totem", true)
             .describe("Replaces vanilla totem particles with green/gold glowing crosses and spikes"));
 
+    // ------------------------------------------------------------------ Group 7: Wet World (merged from WetGround)
+    private final BoolSetting wetEnabled = add(new BoolSetting("Wet world", false)
+            .describe("Rain-soaked glossy blocks, screen-space puddle reflections, leaf drips and foot splashes"));
+    private final ModeSetting wetMode = add(new ModeSetting("Wet weather", "After rain", "After rain", "Always")
+            .visibleWhen(wetEnabled::isEnabled));
+    private final NumberSetting wetLevel = add(new NumberSetting("Wetness", 80, 0, 100, 1).suffix("%")
+            .visibleWhen(wetEnabled::isEnabled));
+    private final NumberSetting wetSpread = add(new NumberSetting("Puddle spread", 48, 0, 100, 1).suffix("%")
+            .visibleWhen(wetEnabled::isEnabled));
+    private final ModeSetting wetSize = add(new ModeSetting("Puddle size", "Medium", "Small", "Medium", "Large")
+            .visibleWhen(wetEnabled::isEnabled));
+    private final BoolSetting wetWalls = add(new BoolSetting("Wet walls", true)
+            .visibleWhen(wetEnabled::isEnabled));
+    private final BoolSetting wetLeafDrips = add(new BoolSetting("Leaf drips", true)
+            .visibleWhen(wetEnabled::isEnabled));
+    private final BoolSetting wetPhysics = add(new BoolSetting("Water physics", true)
+            .visibleWhen(wetEnabled::isEnabled));
+    private final BoolSetting wetParticles = add(new BoolSetting("Splash particles", true)
+            .visibleWhen(wetEnabled::isEnabled));
+    private final BoolSetting wetSounds = add(new BoolSetting("Splash sounds", true)
+            .visibleWhen(() -> wetEnabled.isEnabled() && wetPhysics.isEnabled()));
+    private final BoolSetting wetOthers = add(new BoolSetting("Mobs and players", true)
+            .visibleWhen(() -> wetEnabled.isEnabled() && wetPhysics.isEnabled()));
+    private final ModeSetting wetQuality = add(new ModeSetting("Wet quality", "Medium", "Low", "Medium", "High", "Ultra")
+            .visibleWhen(wetEnabled::isEnabled));
+    private final ModeSetting wetReflections = add(new ModeSetting("Wet reflections", "Screen space",
+            "Screen space", "Sky only", "Off")
+            .visibleWhen(wetEnabled::isEnabled));
+    private final NumberSetting wetRadius = add(new NumberSetting("Wet radius", 64, 32, 128, 16)
+            .visibleWhen(wetEnabled::isEnabled));
+
     // ------------------------------------------------------------------ Layer index constants (matches AmbiencePage left rail)
     public static final int LAYER_PRESET = 0;
     public static final int LAYER_SKY = 1;
@@ -310,10 +341,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int LAYER_SNOW = 4;
     public static final int LAYER_LEAVES = 5;
     public static final int LAYER_RAIN = 6;
-    public static final int LAYER_LIGHTNING = 7;
-    public static final int LAYER_PARTICLES = 8;
-    public static final int LAYER_GRADING = 9;
-    public static final int LAYER_EVENTS = 10;
+    public static final int LAYER_WET = 7;
+    public static final int LAYER_LIGHTNING = 8;
+    public static final int LAYER_PARTICLES = 9;
+    public static final int LAYER_GRADING = 10;
+    public static final int LAYER_EVENTS = 11;
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
     public Setting<?>[] presetSettings() {
@@ -345,6 +377,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         return new Setting<?>[]{rain3d, rainTrigger, rainAmount, dropLength, splashes};
     }
 
+    public Setting<?>[] wetSettings() {
+        return new Setting<?>[]{wetEnabled, wetMode, wetLevel, wetSpread, wetSize, wetWalls, wetLeafDrips,
+                wetPhysics, wetParticles, wetSounds, wetOthers, wetQuality, wetReflections, wetRadius};
+    }
+
     public Setting<?>[] lightningSettings() {
         return new Setting<?>[]{lightningEnabled, lightningMode, lightningRate, lightningFlash, boltThickness};
     }
@@ -371,6 +408,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case LAYER_SNOW -> snowSettings();
             case LAYER_LEAVES -> leavesSettings();
             case LAYER_RAIN -> rainSettings();
+            case LAYER_WET -> wetSettings();
             case LAYER_LIGHTNING -> lightningSettings();
             case LAYER_PARTICLES -> particlesSettings();
             case LAYER_GRADING -> gradingSettings();
@@ -387,6 +425,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case LAYER_SNOW -> snowCover.isEnabled();
             case LAYER_LEAVES -> autumnLeaves.isEnabled();
             case LAYER_RAIN -> rain3d.isEnabled();
+            case LAYER_WET -> wetEnabled.isEnabled();
             case LAYER_LIGHTNING -> lightningEnabled.isEnabled();
             case LAYER_PARTICLES -> worldParticles.isEnabled();
             case LAYER_GRADING -> postEnabled.isEnabled();
@@ -409,6 +448,10 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 if (!autumnLeaves.isEnabled()) { fallenCount = 0; fallenHead = 0; }
             }
             case LAYER_RAIN -> rain3d.set(!rain3d.isEnabled());
+            case LAYER_WET -> {
+                wetEnabled.set(!wetEnabled.isEnabled());
+                if (!wetEnabled.isEnabled()) zombie.client.module.impl.render.WetGround.tickFromAmbienceReset();
+            }
             case LAYER_LIGHTNING -> {
                 lightningEnabled.set(!lightningEnabled.isEnabled());
                 if (!lightningEnabled.isEnabled()) { bolts.clear(); flashStrength = 0f; }
@@ -430,6 +473,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (layer == LAYER_PRESET || layer == LAYER_SKY) syncVanillaClouds();
         if (layer == LAYER_SNOW) SnowSurfacePass.clear();
         if (layer == LAYER_LEAVES) { fallenCount = 0; fallenHead = 0; }
+        if (layer == LAYER_WET) zombie.client.module.impl.render.WetGround.tickFromAmbienceReset();
         if (layer == LAYER_LIGHTNING) { bolts.clear(); flashStrength = 0f; }
         if (layer == LAYER_PARTICLES) poolInit = false;
     }
@@ -849,6 +893,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             ecount = 0;
             bolts.clear();
             SnowSurfacePass.clear();
+            zombie.client.module.impl.render.WetGround.tickFromAmbienceReset();
             lastWorld = null;
             return;
         }
@@ -857,11 +902,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             fallenCount = 0;
             bolts.clear();
             SnowSurfacePass.clear();
+            zombie.client.module.impl.render.WetGround.tickFromAmbienceReset();
             poolInit = false;
             moodInit = false;
             lastWorld = mc.world;
         }
         SnowSurfacePass.tick(mc, this);
+        zombie.client.module.impl.render.WetGround.tickFromAmbience(this, rainActive());
 
         if (eventParticles.isEnabled() && WorldFx.worldVisible() && !mc.getWindow().isMinimized()) {
             boolean onGround = player.isOnGround();
@@ -1411,6 +1458,23 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         }
     }
 
+    // ------------------------------------------------------------------ Wet World bridge (merged from WetGround)
+
+    public boolean wetWorldActive() { return isEnabled() && wetEnabled.isEnabled(); }
+    public boolean wetAfterRain() { return wetMode.is("After rain"); }
+    public double wetLevelPct() { return wetLevel.get(); }
+    public double wetPuddlePct() { return wetSpread.get(); }
+    public String wetPuddleSize() { return wetSize.get(); }
+    public boolean wetWallsOn() { return wetWalls.isEnabled(); }
+    public boolean wetLeafDripsOn() { return wetLeafDrips.isEnabled(); }
+    public boolean wetPhysicsOn() { return wetPhysics.isEnabled(); }
+    public boolean wetParticlesOn() { return wetParticles.isEnabled(); }
+    public boolean wetSoundsOn() { return wetSounds.isEnabled(); }
+    public boolean wetOthersOn() { return wetOthers.isEnabled(); }
+    public String wetQuality() { return wetQuality.get(); }
+    public String wetReflections() { return wetReflections.get(); }
+    public double wetRadius() { return wetRadius.get(); }
+
     // ------------------------------------------------------------------ WeatherFx bridge (3D rain & snow)
 
     boolean rainActive() {
@@ -1821,55 +1885,74 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 final int fch = ch;
                 double[] pts = bolt.channels.get(ch);
                 int n = bolt.counts.get(ch);
-                float w = (ch == 0 ? 0.14f : ch <= 3 ? 0.075f : 0.04f) * thick;
-                WorldFx.glow(2.4f);
-                Tubes.tube(pts, n, false, w, 6, k -> alpha(0xFFF6F9FF, a * (fch == 0 ? 1f : 0.85f - 0.4f * k)), false);
-                WorldFx.glow(1.5f);
-                Tubes.tube(pts, n, false, w * 3.0f, 8, k -> alpha(0xFF8CA8FF, a * 0.30f * (fch == 0 ? 1f : 0.7f - 0.4f * k)), false);
+                float w = (ch == 0 ? 0.11f : ch <= 3 ? 0.062f : 0.032f) * thick;
+                // 3-layer physical plasma discharge: razor white core, cyan-blue arc sheath, soft wide corona
+                WorldFx.glow(2.8f);
+                Tubes.tube(pts, n, false, w, 6, k -> alpha(0xFFFFFFFF, a * (fch == 0 ? 1f : 0.88f - 0.38f * k)), false);
+                WorldFx.glow(1.9f);
+                Tubes.tube(pts, n, false, w * 2.8f, 7, k -> alpha(0xFF7CB4FF, a * 0.42f * (fch == 0 ? 1f : 0.72f - 0.4f * k)), false);
+                WorldFx.glow(1.3f);
+                Tubes.tube(pts, n, false, w * 6.8f, 8, k -> alpha(0xFF4B7BFF, a * 0.13f * (fch == 0 ? 1f : 0.6f - 0.4f * k)), false);
             }
             WorldFx.glow(0f);
-            WorldFx.ground(true, WorldFx.LIGHT_POOL, bolt.x, bolt.y + 0.05, bolt.z, 9.5f, 0f, alpha(0xFFB9CEFF, 0.72f * a));
+            WorldFx.ground(true, WorldFx.LIGHT_POOL, bolt.x, bolt.y + 0.05, bolt.z, 13.5f, 0f, alpha(0xFFB9CEFF, 0.78f * a));
         }
     }
 
     private void spawnSkyBolt(double tx, double ty, double tz) {
-        double topY = ty + 68.0 + random.nextDouble() * 24.0;
-        double sx = tx + (random.nextDouble() - 0.5) * 18.0;
-        double sz = tz + (random.nextDouble() - 0.5) * 18.0;
-        Bolt bolt = new Bolt(tx, ty, tz, random.nextFloat(), 0.46f + random.nextFloat() * 0.22f);
-        double[] trunk = channel(sx, topY, sz, tx, ty, tz, 5, 1.35);
+        double topY = ty + 74.0 + random.nextDouble() * 26.0;
+        double sx = tx + (random.nextDouble() - 0.5) * 20.0;
+        double sz = tz + (random.nextDouble() - 0.5) * 20.0;
+        Bolt bolt = new Bolt(tx, ty, tz, random.nextFloat(), 0.52f + random.nextFloat() * 0.24f);
+        double[] trunk = channel(sx, topY, sz, tx, ty, tz, 5, 1.45);
         int trunkCount = trunk.length / 3;
         bolt.channels.add(trunk);
         bolt.counts.add(trunkCount);
 
-        // 2..3 primary forked branches + secondary sub-twigs
-        int branches = 2 + random.nextInt(2);
+        // 3..4 primary forked branches + secondary hair-thin sub-twigs (real forked storm lightning)
+        int branches = 3 + random.nextInt(2);
         for (int i = 0; i < branches; i++) {
-            int idx = 6 + random.nextInt(Math.max(1, trunkCount - 14));
+            int idx = 4 + random.nextInt(Math.max(1, trunkCount - 12));
             double bx = trunk[idx * 3];
             double by = trunk[idx * 3 + 1];
             double bz = trunk[idx * 3 + 2];
-            double ex = bx + (random.nextDouble() - 0.5) * 18.0;
-            double ey = by - 14.0 - random.nextDouble() * 18.0;
-            double ez = bz + (random.nextDouble() - 0.5) * 18.0;
-            double[] br = channel(bx, by, bz, ex, ey, ez, 4, 1.25);
+            double ex = bx + (random.nextDouble() - 0.5) * 20.0;
+            double ey = by - 14.0 - random.nextDouble() * 20.0;
+            double ez = bz + (random.nextDouble() - 0.5) * 20.0;
+            double[] br = channel(bx, by, bz, ex, ey, ez, 4, 1.32);
+            int brCount = br.length / 3;
             bolt.channels.add(br);
-            bolt.counts.add(br.length / 3);
+            bolt.counts.add(brCount);
+            if (brCount > 8 && i < 2) {
+                int sidx = 3 + random.nextInt(Math.max(1, brCount - 6));
+                double sbx = br[sidx * 3];
+                double sby = br[sidx * 3 + 1];
+                double sbz = br[sidx * 3 + 2];
+                double[] twig = channel(sbx, sby, sbz,
+                        sbx + (random.nextDouble() - 0.5) * 10.0,
+                        sby - 7.0 - random.nextDouble() * 9.0,
+                        sbz + (random.nextDouble() - 0.5) * 10.0, 3, 1.25);
+                bolt.channels.add(twig);
+                bolt.counts.add(twig.length / 3);
+            }
         }
         bolts.add(bolt);
         if (lightningFlash.isEnabled()) {
-            flashStrength = Math.min(1f, flashStrength + 0.85f);
+            flashStrength = Math.min(1f, flashStrength + 0.92f);
         }
-        // Impact sparks where the bolt hits ground
-        for (int i = 0; i < 16; i++) {
+        // Subtle ionized strike sparks + ozone vapour (clean realism, no spammy shapes)
+        for (int i = 0; i < 14; i++) {
             int p = eslot();
             double a = random.nextDouble() * Math.PI * 2;
-            double v = 0.1 + random.nextDouble() * 0.22;
-            eset(p, tx, ty + 0.25, tz, Math.cos(a) * v, 0.12 + random.nextDouble() * 0.25, Math.sin(a) * v, ty + 0.05);
-            ekind[p] = random.nextInt(3) == 0 ? WorldFx.CROSS : WorldFx.SPARK;
-            ecolor[p] = random.nextBoolean() ? 0xFFF4F8FF : 0xFF93B4FF;
-            eage[p * 3 + 1] = 0.45f + random.nextFloat() * 0.5f;
-            eheavy[p] = true;
+            double v = 0.09 + random.nextDouble() * 0.24;
+            eset(p, tx, ty + 0.22, tz, Math.cos(a) * v, 0.14 + random.nextDouble() * 0.26, Math.sin(a) * v, ty + 0.05);
+            ekind[p] = i < 10 ? WorldFx.SPARK : WorldFx.WIND_MIST;
+            ecolor[p] = i < 10 ? (random.nextBoolean() ? 0xFFF4F8FF : 0xFF93B4FF) : 0x60CFE2FF;
+            eage[p * 3 + 1] = i < 10 ? (0.42f + random.nextFloat() * 0.45f) : (1.1f + random.nextFloat() * 0.6f);
+            eheavy[p] = i < 10;
+        }
+        if (wetWorldActive()) {
+            zombie.client.render.world.WetRipples.add(tx, tz, 1.4f);
         }
     }
 

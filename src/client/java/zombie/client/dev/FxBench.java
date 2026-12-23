@@ -131,9 +131,7 @@ public final class FxBench {
         }
         add("Ambience", "Atmosphere fog", true, "Volumetric shader fog", true);
         add("FullBright");
-        for (String q : new String[]{"Low", "Medium", "High", "Ultra"}) {
-            add("WetGround", "Quality", q);
-        }
+        add("Ambience", "Wet world", true, "Wet quality", "Medium");
         for (String q : new String[]{"Fast", "Normal", "High"}) {
             add("MotionBlur", "Quality", q);
         }

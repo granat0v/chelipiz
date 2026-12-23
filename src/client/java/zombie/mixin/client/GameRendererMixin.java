@@ -75,10 +75,10 @@ public abstract class GameRendererMixin {
         }
     }
 
-    /** No hand while zoomed. */
+    /** No hand while zoomed or while Replay renders its own recorded POV hands. */
     @Inject(method = "renderHand", at = @At("HEAD"), cancellable = true)
     private void zombie$hideHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
-        if (CameraController.hideHand()) {
+        if (CameraController.hideHand() || zombie.client.replay.ReplayRenderer.povHandActive()) {
             ci.cancel();
         }
     }

@@ -10,17 +10,22 @@ import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
+import net.minecraft.util.Hand;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
+import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BindSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.NumberSetting;
+import zombie.client.render.font.Icons;
 import zombie.client.replay.ReplayClip;
 import zombie.client.replay.ReplayScreen;
+import zombie.client.replay.ReplayStorage;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -50,11 +55,38 @@ public final class Replay extends Module {
             .describe("POV: first-person view. Orbit: circles the action. Free: fly with WASD and the mouse"));
     private final NumberSetting radius = add(new NumberSetting("Radius", 48, 16, 96, 4).suffix(" bl")
             .describe("Entities further than this are not recorded"));
+    @SuppressWarnings("unused")
+    private final ActionSetting openSaved = add(new ActionSetting("Saved replays", Icons.FOLDER, this::openLatestSaved)
+            .describe("Opens your saved replays folder or latest recorded .zrep clip"));
 
     private final ArrayDeque<ReplayClip.Frame> frames = new ArrayDeque<>();
     private final Map<Integer, ReplayClip.ActorMeta> metaCache = new HashMap<>();
     private long tick;
     private int currentStep = 1;
+    private int prevTotemCount;
+    private int totemAnimTicks;
+    private static int pendingTotemPopTicks;
+
+    /** Optional hook invoked when a totem of undying activates. */
+    public static void onTotemPop() {
+        pendingTotemPopTicks = 40;
+    }
+
+    private void openLatestSaved() {
+        var list = ReplayStorage.list();
+        if (list.isEmpty()) {
+            ReplayStorage.openFolder();
+            return;
+        }
+        try {
+            ReplayClip loaded = ReplayStorage.load(list.get(0).path());
+            ReplayScreen screen = new ReplayScreen(loaded, camera);
+            screen.openLibraryOnStart();
+            mc.setScreen(screen);
+        } catch (Exception ex) {
+            ReplayStorage.openFolder();
+        }
+    }
 
     public Replay() {
         super("Replay", "Up to 3 min playback in first-person, orbit or free camera, with saving to PC", Category.PLAYER);
@@ -133,8 +165,9 @@ public final class Replay extends Module {
             // a renderer that fails outside of a frame: skip this tick
         }
         Vec3d eye = mc.player.getEyePos();
+        ReplayClip.HandState hand = captureHandState(step);
         frames.addLast(new ReplayClip.Frame(tick, actors, eye.x, eye.y, eye.z, mc.player.getYaw(),
-                mc.player.getPitch(), mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+                mc.player.getPitch(), mc.player.getX(), mc.player.getY(), mc.player.getZ(), hand));
         int keep = (length.getInt() * 20) / step + 1;
         while (frames.size() > keep) {
             frames.pollFirst();
@@ -143,6 +176,36 @@ public final class Replay extends Module {
         if (metaCache.size() > 256) {
             metaCache.clear();
         }
+    }
+
+    private ReplayClip.HandState captureHandState(int step) {
+        ItemStack main = mc.player.getMainHandStack();
+        ItemStack off = mc.player.getOffHandStack();
+        String mainId = main.isEmpty() ? "" : Registries.ITEM.getId(main.getItem()).toString();
+        String offId = off.isEmpty() ? "" : Registries.ITEM.getId(off.getItem()).toString();
+
+        // Detect totem pop automatically when a held totem disappears right as player takes damage
+        int totemsNow = (main.isOf(Items.TOTEM_OF_UNDYING) ? main.getCount() : 0)
+                + (off.isOf(Items.TOTEM_OF_UNDYING) ? off.getCount() : 0);
+        if (pendingTotemPopTicks > 0) {
+            totemAnimTicks = Math.max(totemAnimTicks, pendingTotemPopTicks);
+            pendingTotemPopTicks = 0;
+        } else if (prevTotemCount > totemsNow && mc.player.hurtTime >= 6) {
+            totemAnimTicks = 40;
+        }
+        prevTotemCount = totemsNow;
+        float totemProg = totemAnimTicks > 0 ? Math.min(1f, totemAnimTicks / 40f) : 0f;
+        if (totemAnimTicks > 0) {
+            totemAnimTicks = Math.max(0, totemAnimTicks - step);
+        }
+
+        float swing = mc.player.getHandSwingProgress(1f);
+        boolean swingOff = mc.player.preferredHand == Hand.OFF_HAND;
+        boolean using = mc.player.isUsingItem();
+        boolean useOff = mc.player.getActiveHand() == Hand.OFF_HAND;
+        float useTicks = using ? mc.player.getItemUseTime() : 0f;
+        return new ReplayClip.HandState(mainId, offId, swing, swingOff, using, useOff, useTicks,
+                mc.player.hurtTime, totemProg);
     }
 
     private ReplayClip.ActorMeta captureMeta(Entity e) {

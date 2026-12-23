@@ -106,8 +106,82 @@ public final class WetGround extends Module {
     }
 
     public static WetGround active() {
-        WetGround self = instance;
-        return self != null && self.isEnabled() ? self : null;
+        zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+        if (amb == null || !amb.wetWorldActive()) {
+            return null;
+        }
+        if (instance == null) {
+            instance = new WetGround();
+            instance.appear = 1f;
+        }
+        return instance;
+    }
+
+    /** Called every client tick by {@code Ambience.onTick()} so WetWorld integrates directly with 3D rain and storms. */
+    public static void tickFromAmbience(zombie.client.module.impl.visual.Ambience amb, boolean rainingNow) {
+        if (!amb.wetWorldActive()) {
+            if (instance != null) {
+                instance.heightmap.invalidate();
+                instance.strides.clear();
+                WetRipples.clear();
+            }
+            return;
+        }
+        if (instance == null) {
+            instance = new WetGround();
+        }
+        instance.syncAndTick(amb, rainingNow);
+    }
+
+    private void syncAndTick(zombie.client.module.impl.visual.Ambience amb, boolean rainingNow) {
+        ClientWorld world = mc.world;
+        if (world == null || mc.player == null) {
+            heightmap.invalidate();
+            return;
+        }
+        weather.set(amb.wetAfterRain() ? "After rain" : "Always");
+        wetness.set(amb.wetLevelPct());
+        spread.set(amb.wetPuddlePct());
+        puddleSize.set(amb.wetPuddleSize());
+        walls.set(amb.wetWallsOn());
+        raindrops.set(false); // 3D raindrops in WeatherFx now feed WetRipples directly!
+        leafDrips.set(amb.wetLeafDripsOn());
+        physics.set(amb.wetPhysicsOn());
+        particles.set(amb.wetParticlesOn());
+        sounds.set(amb.wetSoundsOn());
+        others.set(amb.wetOthersOn());
+        quality.set(amb.wetQuality());
+        reflections.set(amb.wetReflections());
+        radius.set(amb.wetRadius());
+
+        appear = Math.min(1f, appear + 0.06f);
+        boolean wetNow = rainingNow || world.getRainGradient(1f) > 0.2f;
+        if (wetNow) {
+            weatherLevel = Math.min(1f, weatherLevel + 1f / (20f * 8f));
+        } else {
+            weatherLevel = Math.max(0f, weatherLevel - 1f / (20f * 160f));
+        }
+        if (weather.is("After rain") && weatherLevel <= 0.001f && !wetNow) {
+            return;
+        }
+        heightmap.update(world, mc.player.getX(), mc.player.getZ(), radius.getInt(), rowsPerTick());
+        if (wetness() < 0.05f) {
+            return;
+        }
+        if (leafDrips.isEnabled()) {
+            spawnLeafDrips(world);
+        }
+        if (physics.isEnabled()) {
+            tickPhysics(world);
+        }
+    }
+
+    public static void tickFromAmbienceReset() {
+        if (instance != null) {
+            instance.heightmap.invalidate();
+            instance.strides.clear();
+            WetRipples.clear();
+        }
     }
 
     @Override

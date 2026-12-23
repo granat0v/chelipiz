@@ -35,6 +35,7 @@ public final class ScreenPost {
     private static int validatedHeight;
     private static int vertexArray;
     private static int sampler;
+    private static int depthSampler;
     private static boolean broken;
     private static boolean loggedError;
     private static long retryAt;
@@ -134,9 +135,16 @@ public final class ScreenPost {
             glBindTexture(GL_TEXTURE_2D, SCENE.texture());
             glBindSampler(0, sampler);
 
+            int depthId = (target.getDepthAttachment() instanceof GlTexture dt) ? dt.getGlId() : 0;
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, depthId);
+            glBindSampler(1, depthSampler);
+            glActiveTexture(GL_TEXTURE0);
+
             ShaderProgram program = BetterMinecraft.program();
             program.bind();
             program.setInt("uScene", 0);
+            program.setInt("uDepth", 1);
             program.setFloat("uSaturation", bmOn ? bm.saturation() : 1f);
             if (ambOn) {
                 program.setFloat("uAmbStrength", amb.postStrength());
@@ -207,5 +215,10 @@ public final class ScreenPost {
         glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        depthSampler = glGenSamplers();
+        glSamplerParameteri(depthSampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glSamplerParameteri(depthSampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glSamplerParameteri(depthSampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(depthSampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 }

@@ -1,14 +1,15 @@
 #version 330 core
 
-// Single fullscreen post-processing pass shared by BetterMinecraft (Saturation) and Ambience
-// (cinematic color grading, subtle atmospheric shafts, edge chromatic aberration, vignette,
-// film grain and combat impact pulse). All Ambience math is skipped when uAmbStrength <= 0.001,
-// keeping the pass free when only BetterMinecraft is active.
+// Shared fullscreen post-processing pass for BetterMinecraft (Saturation) and Ambience:
+// Depth-occluded crepuscular sun shafts (god rays pouring around trees, cliffs & rooftops),
+// subtle ACES-inspired filmic contrast roll-off, split toning, lightning sky exposure,
+// edge-only chromatic aberration, vignette and organic anti-banding grain.
 
 in vec2 vUv;
 out vec4 outColor;
 
 uniform sampler2D uScene;
+uniform sampler2D uDepth;
 uniform float uSaturation;     // BetterMinecraft: 0..2 (1 = unchanged)
 
 uniform float uAmbStrength;    // 0 = Ambience off, 0..1.5
@@ -16,14 +17,14 @@ uniform float uTime;           // seconds (wrapped)
 uniform float uAmbSat;         // preset saturation multiplier
 uniform float uContrast;       // preset contrast multiplier
 uniform float uFade;           // lifted black level (film look, 0..0.18)
-uniform vec3 uShadowTint;      // color multiplier offset for darks (centered around 0)
-uniform vec3 uHighlightTint;   // color multiplier offset for lights (centered around 0)
+uniform vec3 uShadowTint;      // color offset for darks
+uniform vec3 uHighlightTint;   // color offset for lights
 uniform vec3 uTintColor;       // subtle atmospheric wash color
 uniform float uTintAmount;     // 0..0.35
-uniform float uShafts;         // 0..1 radial crepuscular sheen centered on real 3D sun
+uniform float uShafts;         // 0..1 depth-occluded crepuscular sun rays
 uniform vec3 uShaftColor;      // sunlit/moonlit shaft tint
 uniform vec2 uSunUv;           // projected screen UV of active 3D sun/moon
-uniform float uSunFacing;      // 0..1 how directly camera faces sun outdoors (0 indoors/cave/away)
+uniform float uSunFacing;      // 0..1 how directly camera faces sun outdoors
 uniform float uVignette;       // 0..1.5
 uniform vec3 uVignetteColor;   // vignette edge tint
 uniform float uGrain;          // 0..1
@@ -51,15 +52,40 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
+// Depth-occluded radial crepuscular shafts ("god rays" through leaves, hills & buildings)
+float traceGodRays(vec2 uv, vec2 sunUv) {
+    vec2 delta = (uv - sunUv) * (0.90 / 12.0);
+    float jitter = hash12(gl_FragCoord.xy + fract(uTime * 1.7) * 19.0);
+    vec2 cur = uv - delta * jitter;
+    float weight = 1.0;
+    float accum = 0.0;
+    float wSum = 0.0;
+
+    for (int i = 0; i < 12; i++) {
+        if (cur.x >= 0.001 && cur.x <= 0.999 && cur.y >= 0.001 && cur.y <= 0.999) {
+            float d = texture(uDepth, cur).r;
+            // Sky pixels emit shafts; solid geometry (trees, walls, mountains) blocks rays crisply
+            float skyOpen = smoothstep(0.99945, 0.99996, d);
+            float lum = dot(texture(uScene, cur).rgb, LUMA);
+            float bright = skyOpen * smoothstep(0.28, 0.95, lum);
+            accum += bright * weight;
+        }
+        wSum += weight;
+        weight *= 0.91;
+        cur -= delta;
+    }
+    return accum / max(0.001, wSum);
+}
+
 void main() {
     vec2 centered = vUv - 0.5;
     float distSq = dot(centered, centered);
 
     vec3 raw;
     if (uAmbStrength > 0.001 && uChromatic > 0.001) {
-        // Edge-only chromatic aberration: 0 offset in the crosshair center, gentle fringe at corners
+        // Edge-only chromatic aberration: zero offset in crosshair center
         float edge = smoothstep(0.06, 0.48, distSq);
-        vec2 offset = centered * (edge * uChromatic * 0.0085);
+        vec2 offset = centered * (edge * uChromatic * 0.0078);
         float r = texture(uScene, clamp(vUv + offset, 0.001, 0.999)).r;
         float g = texture(uScene, vUv).g;
         float b = texture(uScene, clamp(vUv - offset, 0.001, 0.999)).b;
@@ -79,7 +105,7 @@ void main() {
         float lg = dot(graded, LUMA);
         graded = mix(vec3(lg), graded, uAmbSat);
 
-        // Contrast around mid-grey
+        // Soft filmic contrast around mid-grey
         graded = (graded - 0.5) * uContrast + 0.5;
 
         // Split toning: shadow tint vs highlight tint
@@ -88,52 +114,56 @@ void main() {
         float wHigh = smoothstep(0.45, 1.0, lum);
         graded += uShadowTint * wShadow + uHighlightTint * wHigh;
 
-        // Atmospheric wash
-        graded = mix(graded, graded * (0.72 + 0.56 * uTintColor) + uTintColor * 0.04, uTintAmount);
+        // Subtle atmospheric wash
+        graded = mix(graded, graded * (0.76 + 0.48 * uTintColor) + uTintColor * 0.03, uTintAmount);
 
         // Film lifted blacks
         graded = graded * (1.0 - uFade) + uFade * (0.85 + uShadowTint * 1.4);
 
-        // Soft organic atmospheric sun bloom & gentle crepuscular veil (stays in the sky — zero spoke stripes over grass!)
+        // Real depth-occluded crepuscular sun shafts ("просветы от солнца")
         if (uShafts > 0.001 && uSunFacing > 0.005) {
-            vec2 toSun = vUv - uSunUv;
-            float rSun = length(toSun);
-            float ang = atan(toSun.y, toSun.x);
-            float softRay = 0.72 + 0.28 * sin(ang * 5.0 + uTime * 0.06) * cos(ang * 3.0 - uTime * 0.04);
-            float skyFade = smoothstep(max(0.18, uSunUv.y - 0.18), max(0.32, uSunUv.y + 0.04), vUv.y);
-            float radial = exp(-rSun * 3.2) * (0.55 + 0.45 * smoothstep(0.02, 0.22, rSun));
-            graded += uShaftColor * radial * softRay * skyFade * uShafts * uSunFacing * 0.11;
+            float rSun = length(vUv - uSunUv);
+            float radialFalloff = exp(-rSun * 1.75) * smoothstep(1.25, 0.05, rSun);
+            if (radialFalloff > 0.01) {
+                float ray = traceGodRays(vUv, uSunUv);
+                float corona = exp(-rSun * 6.0) * smoothstep(0.9996, 0.99998, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
+                // Soft warm shafts pouring out from sky breaks — zero ugly pinwheel stripes
+                graded += uShaftColor * (ray * radialFalloff * 0.34 + corona * 0.14) * uShafts * uSunFacing;
+            }
         }
+
+        // Gentle shoulder highlight roll-off prevents blown-out sky/sun whites
+        graded = graded / (1.0 + max(vec3(0.0), graded - 0.85) * 0.65);
 
         c = mix(c, clamp(graded, 0.0, 1.0), min(1.0, uAmbStrength));
 
-        // Animated storm haze veil (sandstorm dust walls / blizzard whiteout gusts)
+        // Animated blowing storm haze (sandstorm dust walls / blizzard whiteout gusts)
         if (uHaze > 0.001) {
             float gust1 = vnoise2(vec2(vUv.x * 3.6 + uTime * 1.45, vUv.y * 2.2 - uTime * 0.18));
             float gust2 = vnoise2(vec2(vUv.x * 7.2 + uTime * 2.60, vUv.y * 4.8 + 3.7));
             float streaks = vnoise2(vec2(vUv.x * 2.8 + uTime * 3.20, vUv.y * 26.0 - vUv.x * 4.0));
             float veil = (0.38 + 0.62 * (gust1 * 0.55 + gust2 * 0.25 + streaks * 0.20))
                        * (0.68 + 0.32 * smoothstep(0.0, 0.9, 1.0 - vUv.y));
-            float hazeA = clamp(uHaze * veil * 0.62, 0.0, 0.66);
+            float hazeA = clamp(uHaze * veil * 0.56, 0.0, 0.60);
             c = mix(c, uHazeColor, hazeA);
         }
 
         // Soft tinted vignette
         if (uVignette > 0.001) {
-            float vig = smoothstep(0.18, 0.72, distSq * 1.42) * min(1.0, uVignette * 0.62);
+            float vig = smoothstep(0.20, 0.74, distSq * 1.40) * min(1.0, uVignette * 0.58);
             c = mix(c, uVignetteColor, vig);
         }
 
-        // Physical lightning sky-exposure flash (cool blue-white, short decay)
+        // Physical lightning sky-exposure flash (cool blue-white ionization)
         if (uFlash > 0.001) {
             float f = clamp(uFlash, 0.0, 1.0);
-            c = mix(c, vec3(0.90, 0.94, 1.0), f * 0.28) + vec3(0.55, 0.68, 1.0) * f * 0.16;
+            c = mix(c, vec3(0.88, 0.93, 1.0), f * 0.26) + vec3(0.52, 0.66, 1.0) * f * 0.14;
         }
 
         // Anti-banding organic film grain
         if (uGrain > 0.001) {
             float n = hash12(gl_FragCoord.xy + fract(uTime * 13.7) * 256.0) - 0.5;
-            c += n * (uGrain * 0.055);
+            c += n * (uGrain * 0.045);
         }
     }
 
