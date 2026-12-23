@@ -157,28 +157,29 @@ void main() {
 
     // Rich style-dependent color palette: milky-amber morning mist, moody cobalt storm banks, cool valley haze
     float dayK = clamp(0.26 + 0.74 * uDaylight, 0.22, 1.0);
-    vec3 styleTint = (uFogStyle == 0) ? mix(uFogColor, vec3(0.88, 0.92, 0.98), 0.32 * dayK)
-                   : (uFogStyle == 1) ? mix(uFogColor, vec3(0.76, 0.83, 0.92), 0.28 * dayK)
-                   : (uFogStyle == 3) ? mix(uFogColor, vec3(0.32, 0.38, 0.50), 0.38)
+    // Avoid brightening dark storm / night fog into flat milky grey
+    vec3 styleTint = (uFogStyle == 0) ? mix(uFogColor, vec3(0.88, 0.92, 0.98), 0.30 * uDaylight * uDaylight)
+                   : (uFogStyle == 1) ? mix(uFogColor, vec3(0.76, 0.83, 0.92), 0.26 * uDaylight)
+                   : (uFogStyle == 3) ? mix(uFogColor, vec3(0.18, 0.24, 0.36), 0.48)
                                       : uFogColor;
-    vec3 baseCool = styleTint * vec3(0.85, 0.93, 1.08);
+    vec3 baseCool = styleTint * vec3(0.85, 0.93, 1.08) * (uKeepSpace > 0.5 ? 0.30 : (0.52 + 0.48 * dayK));
     vec3 baseWarm = (uFogStyle == 0)
-            ? mix(styleTint, mix(uScatterColor, vec3(1.0, 0.90, 0.74), 0.45), 0.82) * (1.0 + 0.22 * dayK)
-            : mix(styleTint, uScatterColor, 0.78) * (1.0 + 0.16 * dayK);
+            ? mix(styleTint, mix(uScatterColor, vec3(1.0, 0.90, 0.74), 0.45), 0.82) * (1.0 + 0.20 * uDaylight)
+            : mix(styleTint, uScatterColor, 0.78) * (1.0 + 0.14 * uDaylight);
     vec3 flashCol = vec3(0.74, 0.86, 1.0) * uFlash;
 
     // Sky horizon mist band (melts sky seamlessly with rolling drifting wave crest!)
     if (isSky) {
         float hSpan = (uFogStyle == 1) ? 4.2
-                    : (uFogStyle == 0) ? 5.6
-                    : (uFogStyle == 3) ? 5.0 : 6.6;
-        if (uKeepSpace > 0.5) hSpan = 14.0;
-        float band = exp(-max(0.0, rayDir.y + 0.025) * hSpan);
+                    : (uFogStyle == 0) ? 5.2
+                    : (uFogStyle == 3) ? 4.5 : 6.4;
+        if (uKeepSpace > 0.5) hSpan = 18.0;
+        float band = exp(-max(0.0, rayDir.y + 0.015) * hSpan);
         vec3 hPos = uCamPos + rayDir * 60.0 + vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * 2.8);
-        float hWave = uDrift > 0.01 ? mix(0.76, 1.32, mistNoise(hPos * vec3(0.036, 0.07, 0.036), vec3(0.0))) : 1.0;
+        float hWave = uDrift > 0.01 ? mix(0.78, 1.28, mistNoise(hPos * vec3(0.036, 0.07, 0.036), vec3(0.0))) : 1.0;
         float skyBoost = (uFogStyle == 1) ? 1.15 : (uFogStyle == 0 ? 1.06 : 1.0);
-        float skyA = clamp(band * hWave * uStrength * min(0.97, (0.42 + uDensity * 0.58) * skyBoost)
-                * (uKeepSpace > 0.5 ? 0.55 : 1.0), 0.0, 0.95);
+        float skyA = clamp(band * hWave * uStrength * min(0.98, (0.48 + uDensity * 0.54) * skyBoost)
+                * (uKeepSpace > 0.5 ? 0.22 : 1.0), 0.0, 0.97);
         if (skyA <= 0.004) {
             discard;
         }
@@ -263,7 +264,7 @@ void main() {
     float chunkMelt = smoothstep(edgeStart, edgeEnd, dist);
     if (chunkMelt > 0.005) {
         vec3 meltCol = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.68 * uRays) + flashCol * 0.60;
-        float meltStrength = chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.65 : 0.99), 0.0, 0.97);
+        float meltStrength = chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97);
         vec3 curCol = fogAlpha > 0.001 ? inScatter / fogAlpha : meltCol;
         float outA = max(fogAlpha, meltStrength);
         vec3 blended = mix(curCol, meltCol, smoothstep(0.0, 1.0, chunkMelt * 0.78));

@@ -236,16 +236,16 @@ public final class WeatherFx implements WorldFx.Source {
             int r = Math.min(255, Math.round(dropR * glint));
             int g = Math.min(255, Math.round(dropG * glint));
             int b = Math.min(255, Math.round(dropB * glint));
-            int headAlpha = Math.round(fade * (0.36f + 0.14f * (1f - (float) Math.min(1.0, dist / RADIUS))) * 255f);
-            int tailAlpha = Math.round(headAlpha * 0.08f);
+            int headAlpha = Math.round(fade * (0.58f + 0.16f * (1f - (float) Math.min(1.0, dist / RADIUS))) * 255f);
+            int tailAlpha = Math.round(headAlpha * 0.14f);
             int cHead = (headAlpha << 24) | (r << 16) | (g << 8) | b;
             int cTail = (tailAlpha << 24) | (r << 16) | (g << 8) | b;
 
-            float w = dist < NEAR_DROP ? width[i] * 0.85f : width[i];
+            float w = dist < NEAR_DROP ? width[i] * 0.88f : width[i];
             WorldFx.streak(false, WorldFx.SPARK, tx, ty, tz, hx, hy, hz, w, cTail, cHead);
             if (dist < NEAR_DROP + 3.0f) {
-                int beadA = Math.round(fade * 0.30f * 255f);
-                WorldFx.billboard(false, WorldFx.GLOW, hx, hy, hz, w * 2.8f, 0f, (beadA << 24) | baseDropRgb);
+                int beadA = Math.round(fade * 0.34f * 255f);
+                WorldFx.billboard(false, WorldFx.GLOW, hx, hy, hz, w * 2.4f, 0f, (beadA << 24) | baseDropRgb);
             }
         }
 
@@ -264,7 +264,7 @@ public final class WeatherFx implements WorldFx.Source {
                 continue;
             }
             int layer = flakeLayer[i];
-            float alphaMul = layer == 0 ? 0.74f : (layer == 1 ? 0.90f : 0.82f);
+            float alphaMul = layer == 0 ? 0.84f : (layer == 1 ? 0.96f : 0.90f);
             int c = (Math.round(fade * alphaMul * 255f) << 24) | baseSnowRgb;
             WorldFx.param(1f, flakeSeed[i], 1f);
             float spin = layer == 0 ? 0f : phase[i] * (layer == 1 ? 0.65f : 0.35f);
@@ -302,29 +302,29 @@ public final class WeatherFx implements WorldFx.Source {
                 // Fine wind-driven Minecraft pixel powder
                 flakeLayer[i] = 0;
                 speed[i] = 1.15f + random.nextFloat() * 0.75f;
-                width[i] = 0.036f + random.nextFloat() * 0.024f;
+                width[i] = 0.044f + random.nextFloat() * 0.028f;
                 flakeSeed[i] = random.nextInt(120) * 0.17f;
             } else if (roll < 0.85f) {
                 // Mid hexagonal & stellar crystal flakes
                 flakeLayer[i] = 1;
                 speed[i] = 0.90f + random.nextFloat() * 0.55f;
-                width[i] = 0.062f + random.nextFloat() * 0.042f;
+                width[i] = 0.074f + random.nextFloat() * 0.046f;
                 flakeSeed[i] = 200f + random.nextFloat() * 650f;
             } else {
                 // Slow large fluffy snowflakes drifting lazily in foreground
                 flakeLayer[i] = 2;
                 speed[i] = 0.62f + random.nextFloat() * 0.36f;
-                width[i] = 0.095f + random.nextFloat() * 0.055f;
+                width[i] = 0.112f + random.nextFloat() * 0.062f;
                 flakeSeed[i] = 880f + random.nextFloat() * 110f;
             }
             len[i] = 0f;
         } else {
-            // Physically sized raindrops: delicate short needles & rare fuller drops
+            // Realistic slender translucent rain streaks (clearly legible, angled by wind, never chunky blue pipes)
             float big = random.nextFloat();
             big = big * big;
             speed[i] = 13.5f + big * 6.5f;
-            width[i] = 0.0052f + big * 0.0052f;
-            len[i] = (0.28f + big * 0.24f + random.nextFloat() * 0.08f) * lengthK;
+            width[i] = 0.011f + big * 0.008f;
+            len[i] = (0.44f + big * 0.34f + random.nextFloat() * 0.12f) * lengthK;
             flakeLayer[i] = 0;
             flakeSeed[i] = 0f;
         }

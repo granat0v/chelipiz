@@ -1564,32 +1564,34 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     void puddleSplash(double x, double y, double z, float puddleDepth) {
         boolean inPuddle = puddleDepth > 0.22f;
         float k = inPuddle ? (1.0f + puddleDepth * 0.95f) : 0.72f;
-        // Expanding water surface ripple ring
-        int r = eslot();
-        eset(r, x, y + 0.025, z, 0, 0, 0, y);
-        erot[r * 2] = 0f;
-        erot[r * 2 + 1] = 0f;
-        eage[r * 3] = 0f;
-        eage[r * 3 + 1] = inPuddle ? (0.42f + random.nextFloat() * 0.22f) : (0.28f + random.nextFloat() * 0.14f);
-        eage[r * 3 + 2] = (inPuddle ? 1.55f : 0.85f) * k;
-        ekind[r] = WorldFx.RING;
-        ecolor[r] = inPuddle ? 0xD8E6F5FF : 0x90DCE8F5;
-        eheavy[r] = false;
+        // Expanding water surface ripple ring ONLY inside real WetWorld puddles (delicate & translucent, never cartoon white hoops)
+        if (inPuddle) {
+            int r = eslot();
+            eset(r, x, y + 0.022, z, 0, 0, 0, y);
+            erot[r * 2] = 0f;
+            erot[r * 2 + 1] = 0f;
+            eage[r * 3] = 0f;
+            eage[r * 3 + 1] = 0.38f + random.nextFloat() * 0.20f;
+            eage[r * 3 + 2] = (0.72f + puddleDepth * 0.45f);
+            ekind[r] = WorldFx.RING;
+            ecolor[r] = 0x52D8ECFF;
+            eheavy[r] = false;
+        }
 
-        // Fan of tiny silver splash droplets jumping upward out of the puddle
-        int drops = inPuddle ? (3 + random.nextInt(3)) : (1 + random.nextInt(2));
+        // Fine silver water crown micro-droplets jumping upward out of the puddle
+        int drops = inPuddle ? (2 + random.nextInt(3)) : (random.nextInt(2));
         for (int i = 0; i < drops; i++) {
             int p = eslot();
             double a = random.nextDouble() * Math.PI * 2;
-            double v = (0.018 + random.nextDouble() * 0.036) * k;
-            eset(p, x, y + 0.03, z, Math.cos(a) * v, (0.065 + random.nextDouble() * 0.075) * k, Math.sin(a) * v, y);
+            double v = (0.015 + random.nextDouble() * 0.028) * k;
+            eset(p, x, y + 0.025, z, Math.cos(a) * v, (0.055 + random.nextDouble() * 0.062) * k, Math.sin(a) * v, y);
             erot[p * 2] = 0f;
             erot[p * 2 + 1] = 0f;
             eage[p * 3] = 0f;
-            eage[p * 3 + 1] = 0.26f + random.nextFloat() * 0.18f;
-            eage[p * 3 + 2] = (0.14f + random.nextFloat() * 0.12f) * k;
+            eage[p * 3 + 1] = 0.22f + random.nextFloat() * 0.14f;
+            eage[p * 3 + 2] = (0.085f + random.nextFloat() * 0.075f) * k;
             ekind[p] = WorldFx.DROP;
-            ecolor[p] = inPuddle ? 0xFFE8F3FF : 0xB8DCE8F5;
+            ecolor[p] = inPuddle ? 0x98E4F1FF : 0x70D8E6F5;
             eheavy[p] = true;
         }
     }
@@ -1799,19 +1801,19 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                         final float fTrail = fade;
                         final int hC = headCol;
                         final int tC = tailCol;
-                        WorldFx.glow(1.5f);
+                        WorldFx.glow(0.85f);
                         WorldFx.ribbonCross(true, WorldFx.STRIP, trailPtsBuf, lenPts, trailWidthsBuf,
-                                u -> alpha(lerpColor(tC, hC, u), fTrail * (0.08f + 0.78f * u * u)));
+                                u -> alpha(lerpColor(tC, hC, u), fTrail * (0.04f + 0.54f * u * u)));
                     }
 
-                    // 2) Thick multi-layer glowing firefly body (wide soft halo + bright golden core + hot white spark)
-                    float s = pSize[i] * (0.95f + 0.25f * pulse);
-                    WorldFx.glow(2.2f);
-                    WorldFx.billboard(true, WorldFx.GLOW, px[i], py[i], pz[i], s * 4.4f, 0f, alpha(tailCol, fade * 0.42f));
-                    WorldFx.glow(1.7f);
-                    WorldFx.billboard(true, WorldFx.LENS, px[i], py[i], pz[i], s * 1.9f, 0f, alpha(headCol, fade * 0.92f));
-                    WorldFx.glow(1.2f);
-                    WorldFx.billboard(true, WorldFx.ORB, px[i], py[i], pz[i], s * 0.92f, 0f, alpha(0xFFFFFFE6, fade));
+                    // 2) Thick, warm, balanced glowing firefly body (never blows out into white comets)
+                    float s = pSize[i] * (0.92f + 0.20f * pulse);
+                    WorldFx.glow(0.80f);
+                    WorldFx.billboard(true, WorldFx.GLOW, px[i], py[i], pz[i], s * 2.4f, 0f, alpha(tailCol, fade * 0.24f));
+                    WorldFx.glow(1.05f);
+                    WorldFx.billboard(true, WorldFx.LENS, px[i], py[i], pz[i], s * 1.15f, 0f, alpha(headCol, fade * 0.72f));
+                    WorldFx.glow(0.75f);
+                    WorldFx.billboard(true, WorldFx.ORB, px[i], py[i], pz[i], s * 0.56f, 0f, alpha(0xFFFFFBEB, fade * 0.88f));
                 }
                 WorldFx.glow(0f);
             } else {
@@ -1879,6 +1881,10 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     private int pickParticleMode() {
+        if (!worldParticles.isEnabled() && autumnLeaves.isEnabled()
+                && (leafMode.is("Always") || activeSeason == SEASON_AUTUMN)) {
+            return MODE_LEAVES;
+        }
         String pm = particleMode.get();
         if (!pm.equals("Auto")) {
             return switch (pm) {
@@ -2266,8 +2272,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             int c = alpha(ecolor[i], fade);
             int kd = ekind[i];
             if (kd == WorldFx.RING) {
-                // Expanding water surface puddle splash ring lying flat on the ground/puddle
-                float grow = base * eage[i * 3 + 2] * (0.45f + 2.45f * t);
+                // Delicate translucent water ripple ring lying flat inside WetWorld puddles
+                float grow = base * eage[i * 3 + 2] * (0.30f + 1.65f * t);
                 float ringAlpha = (1f - t) * (1f - t);
                 WorldFx.ground(false, WorldFx.RING, epos[j], epos[j + 1], epos[j + 2], grow, 0f, alpha(ecolor[i], ringAlpha));
             } else if (kd == WorldFx.SPARK) {

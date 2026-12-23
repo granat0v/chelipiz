@@ -302,8 +302,8 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
 
     # Firefly showcase (night sky + glowing thick fireflies with tapering 3D trails)
     printf 'Clear Night|cam|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
-    sleep 1.6
-    capture "ambience_fireflies"
+    sleep 2.0
+    fast_shot "ambience_fireflies"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     # Third-person back (single F5 press) + walk forward across flat snow so our ACTUAL trail of 3D boot footprints runs right behind us!
     printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
