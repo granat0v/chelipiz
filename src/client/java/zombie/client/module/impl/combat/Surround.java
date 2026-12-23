@@ -55,12 +55,10 @@ public final class Surround extends Module {
                 continue;
             }
             if (rotate.enabled()) {
-                // Aim at the top face of the support block: the placement ray then
-                // hits the clicked face from this and the next tick's position.
-                Rotations.aimAt(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
-                if (!Rotations.isSettled(12f)) {
-                    return;
-                }
+                // Aim at the top face of the support block and send it as a movement packet right
+                // before the click: the placement ray then hits the clicked face, vanilla order.
+                float[] ang = Rotations.anglesTo(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
+                Rotations.sendLookNow(player, ang[0], ang[1]);
             }
             player.getInventory().setSelectedSlot(obsidianSlot);
             BlockHitResult hit = new BlockHitResult(

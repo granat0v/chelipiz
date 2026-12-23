@@ -74,10 +74,9 @@ public final class AutoCrystal extends Module {
             }
             if (best != null) {
                 if (rotate.enabled()) {
-                    Rotations.aimAt(best.getX(), best.getY() + 0.25, best.getZ());
-                    if (!Rotations.isSettled(25f)) {
-                        return; // the look the server has is not on the crystal yet
-                    }
+                    // vanilla order: the look packet goes out right before the hit
+                    float[] ang = Rotations.anglesTo(best.getX(), best.getY() + 0.25, best.getZ());
+                    Rotations.sendLookNow(player, ang[0], ang[1]);
                 }
                 client.interactionManager.attackEntity(player, best);
                 player.swingHand(Hand.MAIN_HAND);
@@ -126,10 +125,8 @@ public final class AutoCrystal extends Module {
         }
         Vec3d crystalPos = new Vec3d(bestBase.getX() + 0.5, bestBase.getY() + 1.0, bestBase.getZ() + 0.5);
         if (rotate.enabled()) {
-            Rotations.aimAt(crystalPos.x, crystalPos.y, crystalPos.z);
-            if (!Rotations.isSettled(12f)) {
-                return;
-            }
+            float[] ang = Rotations.anglesTo(crystalPos.x, crystalPos.y, crystalPos.z);
+            Rotations.sendLookNow(player, ang[0], ang[1]);
         }
         player.getInventory().setSelectedSlot(crystalSlot);
         BlockHitResult hit = new BlockHitResult(

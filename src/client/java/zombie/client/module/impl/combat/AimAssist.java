@@ -22,7 +22,7 @@ public final class AimAssist extends Module {
     private final BoolSetting vertical = add(new BoolSetting("Vertical", true));
     private final BoolSetting clickingOnly = add(new BoolSetting("Clicking only", false));
     private final zombie.client.module.setting.ModeSetting rotation =
-            add(new zombie.client.module.setting.ModeSetting("Rotation", "Camera", "Camera", "Silent"));
+            add(new zombie.client.module.setting.ModeSetting("Rotation", "Пакетные", "Пакетные", "Выкл"));
     private final zombie.client.module.setting.ModeSetting bypass =
             add(new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар"));
 
@@ -79,15 +79,14 @@ public final class AimAssist extends Module {
         if (bestScore == Float.MAX_VALUE) {
             return;
         }
-        if (rotation.is("Silent")) {
-            zombie.client.util.Rotations.aimAt(bestX, bestY, bestZ);
+        if (rotation.is("Выкл")) {
             return;
         }
-        player.setYaw(player.getYaw() + MathHelper.clamp(bestYaw, -cap, cap));
-        if (vertical.enabled()) {
-            player.setPitch(MathHelper.clamp(
-                    player.getPitch() + MathHelper.clamp(bestPitch, -cap, cap), -90f, 90f));
-        }
+        // packet rotations only: the camera never moves, the server sees a human turn instead
+        double aimY = vertical.enabled() ? bestY : player.getEyePos().y;
+        zombie.client.util.Rotations.aimAt(bestX, aimY, bestZ,
+                Anticheat.turnPerTick(bypass.get()) * speed.getFloat(),
+                Anticheat.gcdRotations(bypass.get()), Anticheat.moveFixConeDeg(bypass.get()));
     }
 
     private static float[] rotations(ClientPlayerEntity player, Entity target) {
