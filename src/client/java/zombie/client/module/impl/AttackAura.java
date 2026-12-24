@@ -26,6 +26,7 @@ import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.util.Clicks;
 import zombie.client.util.CombatRay;
+import zombie.client.util.ElytraSilentLook;
 import zombie.client.util.CombatAssist;
 import zombie.client.util.Rotations;
 import zombie.client.util.SprintReset;
@@ -37,16 +38,21 @@ import zombie.client.util.SprintReset;
  *
  * <p>Everything runs at the HEAD of the tick, in the vanilla order Grim validates: the click
  * first, then this tick's single movement packet carrying the look — never an extra look packet
- * (a second move packet per tick is a Timer/BadPackets violation by itself). Every hit is gated
- * on the attack ray: the look this tick's movement packet will actually carry (predicted exactly
- * by Rotations.lookThisTick) must pass through the target's hitbox — the same test the server
- * runs — so no impossible hit is ever thrown, and no snap turn ever happens under a bypass
- * profile (a snap IS the AimModulo360 detection). Reach is hard-capped to what the anticheat
- * tolerates (Grim flags anything past 3.0 instantly), nothing is hit through walls, the first
- * strike waits out a human reaction delay (130–280 ms per profile — an attack in the acquisition
- * tick is the first thing rhythm checks look for), and W-tap sprint resets never force sprint in
- * states where the game itself blocks it (blind, hungry, sneaking, colliding). The mace gets its
- * own brain: it picks the moment of a fall and strikes through the cooldown — same ray gate.
+ * (a second move packet per tick is a Timer/BadPackets violation by itself). The rotations are
+ * REAL silent tick rotations: the packet look turns onto the target every tick and may point
+ * ANYWHERE — 180° included, hit a target with your back to it — because a walking player's
+ * movement is explainable by strafing input under any look; the sprint guard releases sprint the
+ * moment the look diverges from the movement direction, which is what keeps a 180° turn legal
+ * under Grim's movement simulation instead of clamped away. Every hit is gated on the attack ray:
+ * the look this tick's movement packet will actually carry (predicted exactly by
+ * Rotations.lookThisTick) must pass through the target's hitbox — the same test the server runs
+ * — so no impossible hit is ever thrown, and no snap turn ever happens under a bypass profile (a
+ * snap IS the AimModulo360 detection). In flight the strikes are silent too: the elytra course
+ * flicks onto the target for the strike tick — physics and movement packets together — and back.
+ * Reach is hard-capped to what the anticheat tolerates (Grim flags anything past 3.0 instantly),
+ * nothing is hit through walls, the first strike waits out a human reaction delay (130–280 ms per
+ * profile — an attack in the acquisition tick is the first thing rhythm checks look for), and
+ * W-tap sprint resets never force sprint in states where the game itself blocks it.
  */
 public final class AttackAura extends Module {
     private final ModeSetting mode = add(new ModeSetting("Режим", "Одна цель", "Одна цель", "Переключение", "Несколько"));
@@ -58,7 +64,7 @@ public final class AttackAura extends Module {
     private final ModeSetting sort = add(new ModeSetting("Сначала", "Ближние", "Ближние", "Слабые", "По прицелу", "Броня", "Откат"));
     private final NumberSetting fov = add(new NumberSetting("Обзор", 180, 1, 180, 5, "°"));
     private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC")
-            .describe("Профиль поведения ротаций под конкретный античит"));
+            .describe("Профиль поведения ротаций под конкретный античит: реальные тиковые сайлент-ротации и обходы под каждый"));
     private final ModeSetting rotation = add(new ModeSetting("Повороты", "Пакетные", "Пакетные", "Выкл"));
     private final NumberSetting smoothness = add(new NumberSetting("Плавность", 1.0, 0.3, 1.5, 0.05, "x")
             .describe("Множитель скорости поворота"));
@@ -128,7 +134,7 @@ public final class AttackAura extends Module {
     }
 
     public AttackAura() {
-        super("AttackAura", "Бьёт цели: умные ротации во всех состояниях, умная булава с падения, профили GrimNew/PolarAC/ShardAC", Category.COMBAT);
+        super("AttackAura", "Бьёт цели: реальные тиковые сайлент-ротации — хоть в спину, камера свободна, умная булава, обходы GrimNew/PolarAC/ShardAC", Category.COMBAT);
     }
 
     @Override
@@ -144,6 +150,7 @@ public final class AttackAura extends Module {
         releaseAt = 0;
         SprintReset.cancel();
         SprintReset.restore(MinecraftClient.getInstance());
+        Rotations.dropAim(); // the packet look eases back to the camera — nothing stale lingers
     }
 
     @Override
@@ -201,16 +208,26 @@ public final class AttackAura extends Module {
         boolean settled = true;
         Vec3d noisy = withNoise(aimAt, player);
         float strength = aimStrength(now);
+        boolean silentFlight = player.isGliding() && ElytraSilentLook.active();
         boolean flightLook = player.isGliding() && zombie.client.module.impl.combat.ElytraTarget.steering();
-        if (flightLook) {
-            // ElytraTarget is steering the flight. A packet rotation mid-flight would desync the
-            // movement from the look under Grim — the hit goes along the flight look, and only
-            // when the camera's own ray actually passes through the target box.
+        if (silentFlight) {
+            // Silent flight strike: the course itself flicks onto the target for the strike tick
+            // — physics and movement packets together, so the flight never lies to Grim's elytra
+            // simulation — and the hit is gated on the ray that flick carries. The flight flies
+            // its own path the rest of the time; the camera is never involved at all.
+            settled = true; // the flick happens at strike time, below
+        } else if (flightLook) {
+            // Camera-steered flight: the hit goes along the flight look, only when the ray that
+            // look carries passes through the target box.
             settled = attackRayHits(player, locked, true);
         } else if (rotation.is("Пакетные")) {
+            // Real silent tick rotations: the packet look turns onto the target every tick and
+            // may point ANYWHERE — 180° included, hit a target with your back to it — because a
+            // walking player's movement is explainable by strafing under any look; the sprint
+            // guard (not a clamp) is what keeps it legal under Grim's movement simulation.
             float maxStep = profileTurnCap() * smoothness.getFloat() * Math.max(0.35f, strength);
             Vec3d goal = profileShapeGoal(player, noisy, now);
-            Rotations.aimAt(goal.x, goal.y, goal.z, maxStep, true, profileMoveFixCone());
+            Rotations.aimAt(goal.x, goal.y, goal.z, maxStep, true, profileSprintGuard());
             settled = attackRayHits(player, locked, false);
         } else {
             // «Выкл» — the movement packet carries the camera look; the same ray decides.
@@ -249,8 +266,28 @@ public final class AttackAura extends Module {
         if (timing.is("Кулдаун") && player.getAttackCooldownProgress(0.5f) < cooldown.get() / 100.0 && !critWindow) {
             return;
         }
+        // Shard Nano 2 reads the rotation window around every attack — under «Шард» the turn must be
+        // FINISHED before the attack tick, so the attack tick itself stays quiet: no rotation
+        // spike anywhere in the 32-tick window the model scores.
+        if (!silentFlight && bypass.is("ShardAC") && rotation.is("Пакетные") && !Rotations.isSettled(1.5f)) {
+            return;
+        }
         if (!settled) {
             return; // finish the turn first — the hit would fail or flag otherwise
+        }
+
+        // Silent flight strike: the course flicks onto the target RIGHT NOW — physics and the
+        // movement packet together, one tick — the ray gate proves the flick's look passes
+        // through the target box, and the strike lands. The course returns to the flight path on
+        // the next ticks; to the server it is a pilot glancing at the target and back.
+        if (silentFlight) {
+            Vec3d c = hit.get(0).getBoundingBox().getCenter();
+            float[] ang = Rotations.anglesTo(c.x, c.y, c.z);
+            ElytraSilentLook.setCourseLook(ang[0], ang[1]);
+            Rotations.setSilentLook(ang[0], ang[1]);
+            if (!attackRayHits(player, hit.get(0), false)) {
+                return; // the flick missed the box — no impossible strike, wait for the next tick
+            }
         }
 
         // The hit itself — vanilla already drops sprint server-side on every attack, so nothing
@@ -349,7 +386,8 @@ public final class AttackAura extends Module {
             return true;
         }
 
-        boolean flightLook = player.isGliding() && zombie.client.module.impl.combat.ElytraTarget.steering();
+        boolean flightLook = player.isGliding() && zombie.client.module.impl.combat.ElytraTarget.steering()
+                && !ElytraSilentLook.active();
         if (!attackRayHits(player, victim, flightLook)) {
             if (bypass.is("Выкл") && !flightLook && rotation.is("Пакетные")) {
                 float[] ang = Rotations.anglesTo(victim.getBoundingBox().getCenter().x,
@@ -382,26 +420,23 @@ public final class AttackAura extends Module {
 
     // ---------------------------------------------------------------- bypass profiles
 
-    /** Base per-tick turn cap for the gradual layer, per bypass profile. */
+    /** Base per-tick turn cap for the silent layer, per bypass profile — fast enough to stab
+     * a target in the back: a 180° turn lands in two ticks. */
     private float profileTurnCap() {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         return switch (bypass.get()) {
             // FunTime research: yaw delta cap ~60 + rand, pitch noticeably slower
-            case "PolarAC" -> 60f + random.nextFloat() * 8f;
-            case "ShardAC" -> 55f + random.nextFloat() * 10f;
-            case "GrimNew" -> 65f;
-            default -> 75f;
+            case "PolarAC" -> 90f + random.nextFloat() * 10f;
+            case "ShardAC" -> 80f + random.nextFloat() * 10f;
+            case "GrimNew" -> 100f;
+            default -> 180f; // «Выкл» — no limits at all
         };
     }
 
-    /** MoveFix cone per profile. Grim validates movement against the look — keep it honest. */
-    private float profileMoveFixCone() {
-        return switch (bypass.get()) {
-            case "GrimNew" -> 50f;
-            case "PolarAC" -> 45f;
-            case "ShardAC" -> 40f;
-            default -> 55f;
-        };
+    /** Sprint-guard angle per profile: past this divergence between the packet look and the
+     * movement direction, sprint is released so the walk stays explainable by strafing alone. */
+    private float profileSprintGuard() {
+        return CombatAssist.sprintGuardDeg(bypass.get());
     }
 
     /**
@@ -515,7 +550,7 @@ public final class AttackAura extends Module {
         }
         Vec3d camera = new Vec3d(player.getX(), player.getEyePos().y, player.getZ()).add(player.getRotationVector().multiply(3.0));
         Vec3d eased = releaseAim.lerp(camera, t);
-        Rotations.aimAt(eased.x, eased.y, eased.z, profileTurnCap() * smoothness.getFloat(), true, profileMoveFixCone());
+        Rotations.aimAt(eased.x, eased.y, eased.z, profileTurnCap() * smoothness.getFloat(), true, profileSprintGuard());
     }
 
     /** Smooth low-frequency noise on the aim point: humans drift, machines do not. */

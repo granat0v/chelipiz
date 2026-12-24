@@ -125,4 +125,25 @@ public final class CombatRay {
         double dp = Math.abs(pitchA - pitchB);
         return Math.max(dy, dp);
     }
+
+    /**
+     * LineOfSightPlace: the ray from the eye along the look THIS tick's movement packet carries
+     * must actually hit the clicked block on the clicked face. Grim raytraces every placement
+     * from the position of the following movement packet — a click whose ray misses the face is
+     * an impossible placement and gets flagged instantly. Every block click in this client passes
+     * this test first.
+     */
+    public static boolean placementRayHits(net.minecraft.client.MinecraftClient client,
+                                           net.minecraft.client.network.ClientPlayerEntity player,
+                                           net.minecraft.util.math.BlockPos block,
+                                           Vec3d clickPoint, net.minecraft.util.math.Direction face) {
+        float[] look = Rotations.lookThisTick();
+        Vec3d eye = player.getEyePos();
+        Vec3d lookPoint = eye.add(lookDir(look[0], look[1]).multiply(eye.distanceTo(clickPoint) + 0.5));
+        var hit = client.world.raycast(new net.minecraft.world.RaycastContext(eye, lookPoint,
+                net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                net.minecraft.world.RaycastContext.FluidHandling.ANY, player));
+        return hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK
+                && hit.getBlockPos().equals(block) && hit.getSide() == face;
+    }
 }

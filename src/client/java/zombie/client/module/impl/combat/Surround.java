@@ -14,6 +14,8 @@ import zombie.client.module.Module;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.util.Clicks;
+import zombie.client.util.CombatAssist;
+import zombie.client.util.CombatRay;
 import zombie.client.util.Rotations;
 
 /** Places obsidian around your feet with legitimate placement rotations. */
@@ -21,6 +23,8 @@ public final class Surround extends Module {
     private final NumberSetting delay = add(new NumberSetting("Delay", 60, 15, 400, 5, " ms"));
     private final BoolSetting rotate = add(new BoolSetting("Rotate", true));
     private final BoolSetting corners = add(new BoolSetting("Corners", false));
+    private final zombie.client.module.setting.ModeSetting bypass = add(
+            new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард"));
 
     private long nextPlaceAt;
 
@@ -54,17 +58,21 @@ public final class Surround extends Module {
                     || !client.world.getBlockState(pos.down()).isSolidBlock(client.world, pos.down())) {
                 continue;
             }
+            Vec3d clickPoint = new Vec3d(pos.down().getX() + 0.5, pos.down().getY() + 1.0, pos.down().getZ() + 0.5);
             if (rotate.enabled()) {
                 // Aim at the top face of the support block — the look rides THIS tick's
                 // movement packet (head-of-tick order), so the placement ray that Grim traces
                 // hits the clicked face, vanilla order, no extra packet
-                float[] ang = Rotations.anglesTo(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
-                Rotations.setFlickLook(ang[0], ang[1], 120f);
+                float[] ang = Rotations.anglesTo(clickPoint.x, clickPoint.y, clickPoint.z);
+                Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+                // LineOfSightPlace: the ray the packet carries must actually hit the clicked
+                // face — a click whose ray misses is an impossible placement under Grim
+                if (!CombatRay.placementRayHits(client, player, pos.down(), clickPoint, Direction.UP)) {
+                    continue;
+                }
             }
             player.getInventory().setSelectedSlot(obsidianSlot);
-            BlockHitResult hit = new BlockHitResult(
-                    new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5),
-                    Direction.UP, pos.down(), false);
+            BlockHitResult hit = new BlockHitResult(clickPoint, Direction.UP, pos.down(), false);
             client.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
             player.swingHand(Hand.MAIN_HAND);
             nextPlaceAt = now + (long) (delay.getInt() * (0.8 + Clicks.intervalMs(16, 22, 1.0) * 0.002));

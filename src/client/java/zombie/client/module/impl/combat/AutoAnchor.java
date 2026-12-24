@@ -17,6 +17,8 @@ import zombie.client.module.Module;
 import zombie.client.module.impl.combat.fake.DamageMath;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.NumberSetting;
+import zombie.client.util.CombatAssist;
+import zombie.client.util.CombatRay;
 import zombie.client.util.Rotations;
 
 /** Places, charges and breaks respawn anchors near the target (Crystal PvP style). */
@@ -27,6 +29,8 @@ public final class AutoAnchor extends Module {
     private final NumberSetting placeDelay = add(new NumberSetting("Place delay", 110, 20, 600, 10, " ms"));
     private final NumberSetting breakDelay = add(new NumberSetting("Break delay", 80, 20, 600, 10, " ms"));
     private final BoolSetting rotate = add(new BoolSetting("Rotate", true));
+    private final zombie.client.module.setting.ModeSetting bypass = add(
+            new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард"));
 
     private BlockPos placedPos;
     private long nextActionAt;
@@ -63,9 +67,13 @@ public final class AutoAnchor extends Module {
                     if (glowstone < 0) {
                         return;
                     }
+                    Vec3d clickPoint = new Vec3d(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
                     if (rotate.enabled()) {
-                        float[] ang = Rotations.anglesTo(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
-                        Rotations.setFlickLook(ang[0], ang[1], 120f);
+                        float[] ang = Rotations.anglesTo(clickPoint.x, clickPoint.y, clickPoint.z);
+                        Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+                        if (!CombatRay.placementRayHits(client, player, placedPos, clickPoint, Direction.UP)) {
+                            return; // the click's ray misses the face — an impossible placement under Grim
+                        }
                     }
                     player.getInventory().setSelectedSlot(glowstone);
                     client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(placedPos));
@@ -74,9 +82,13 @@ public final class AutoAnchor extends Module {
                     return;
                 }
                 if (charges > 0) {
+                    Vec3d clickPoint = new Vec3d(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
                     if (rotate.enabled()) {
-                        float[] ang = Rotations.anglesTo(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
-                        Rotations.setFlickLook(ang[0], ang[1], 120f);
+                        float[] ang = Rotations.anglesTo(clickPoint.x, clickPoint.y, clickPoint.z);
+                        Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+                        if (!CombatRay.placementRayHits(client, player, placedPos, clickPoint, Direction.UP)) {
+                            return; // the break's ray misses the face — impossible under Grim's raytrace
+                        }
                     }
                     client.interactionManager.attackBlock(placedPos, Direction.UP);
                     player.swingHand(Hand.MAIN_HAND);
@@ -97,7 +109,8 @@ public final class AutoAnchor extends Module {
         if (anchorSlot < 0) {
             return;
         }
-        double reach = range.get();
+        // real bypasses: block reach stays under Grim's own 4.5 limit
+        double reach = Math.min(range.get(), CombatAssist.blockReach(bypass.get()));
         double limit = reach * reach;
         BlockPos targetBase = target.getBlockPos();
         BlockPos best = null;
@@ -127,9 +140,13 @@ public final class AutoAnchor extends Module {
         if (best == null) {
             return;
         }
+        Vec3d clickPoint = new Vec3d(best.down().getX() + 0.5, best.down().getY() + 1.0, best.down().getZ() + 0.5);
         if (rotate.enabled()) {
-            float[] ang = Rotations.anglesTo(best.getX() + 0.5, best.getY() + 1.0, best.getZ() + 0.5);
-            Rotations.setFlickLook(ang[0], ang[1], 120f);
+            float[] ang = Rotations.anglesTo(clickPoint.x, clickPoint.y, clickPoint.z);
+            Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+            if (!CombatRay.placementRayHits(client, player, best.down(), clickPoint, Direction.UP)) {
+                return; // the placement ray misses the clicked face — an impossible placement
+            }
         }
         player.getInventory().setSelectedSlot(anchorSlot);
         client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(best.down()));
