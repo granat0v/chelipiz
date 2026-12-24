@@ -21,7 +21,8 @@ uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uCover;          // 0..1 snow coverage strength on block tops
 uniform float uSparkle;        // 0..1 micro crystal glint intensity
-uniform float uRadius;         // coverage radius (blocks)
+uniform float uRadius;         // world render-distance coverage edge (blocks)
+uniform float uLodScale;       // 0.65 on lowPower, 1.0 normal (shrinks high-detail radii, keeps full world cover!)
 uniform float uDepthScale;     // 0.3..1.8 3D footprint relief depth
 uniform float uDaylight;       // 0.18..1.0 ambient sunlight brightness
 uniform float uFlash;          // 0..1 lightning flash brightness
@@ -101,7 +102,8 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
     if (uSeasonMode <= 0 || uSeasonStrength <= 0.01) {
         return vec4(0.0);
     }
-    float distFade = 1.0 - smoothstep(72.0, 125.0, dist);
+    float maxDist = max(uRadius, 128.0);
+    float distFade = 1.0 - smoothstep(maxDist * 0.84, maxDist, dist);
     if (distFade <= 0.005) {
         return vec4(0.0);
     }
@@ -116,13 +118,15 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
     float lum = dot(src, vec3(0.299, 0.587, 0.114));
     // Relative shade preserves every pixel edge, shadow & torch pool from vanilla Minecraft!
     float shade = clamp(lum / 0.42, 0.18, 1.55);
+    float fineEnd = 45.0 * uLodScale;
+    float midEnd  = 90.0 * uLodScale;
 
     vec3 targetCol;
     float alphaK;
     if (uSeasonMode == 1) {
-        // Rich Autumn palette patches (fast 2-tap noise + hash flecks: 2.5x cheaper on GPU)
+        // Rich Autumn palette patches with progressive distance degradation (full world cover)
         float p1 = vnoise2(worldPos.xz * 0.075 + vec2(worldPos.y * 0.04, 0.0));
-        float p2 = vnoise2(worldPos.xz * 0.21 + vec2(11.3, 4.7));
+        float p2 = dist < midEnd ? vnoise2(worldPos.xz * 0.21 + vec2(11.3, 4.7)) : p1;
         float h = clamp(p1 * 0.68 + p2 * 0.32, 0.0, 1.0);
         vec3 dryBrown = vec3(0.58, 0.39, 0.16);
         vec3 goldYellow = vec3(0.94, 0.68, 0.12);
@@ -138,18 +142,22 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
             targetCol = mix(crimsonRed, dryBrown, (h - 0.85) / 0.15);
         }
         float canopy = smoothstep(uGroundY + 1.4, uGroundY + 3.2, worldPos.y);
-        float fleck = smoothstep(0.68, 0.90, vnoise2(worldPos.xz * 1.85 + 7.0)) * (1.0 - canopy);
-        targetCol = mix(targetCol, mix(fieryOrange, goldYellow, p2), fleck * 0.42);
+        if (dist < fineEnd) {
+            float fleck = smoothstep(0.68, 0.90, vnoise2(worldPos.xz * 1.85 + 7.0)) * (1.0 - canopy);
+            targetCol = mix(targetCol, mix(fieryOrange, goldYellow, p2), fleck * 0.42);
+        }
         alphaK = mix(0.84, 0.94, canopy) * uSeasonStrength;
     } else {
         // Sakura season: pastel cherry-blossom pink on tree canopies, soft spring meadow green on ground
         float canopy = smoothstep(uGroundY + 1.4, uGroundY + 3.0, worldPos.y);
-        float blossomN = vnoise2(worldPos.xz * 0.14 + worldPos.y * 0.09);
+        float blossomN = dist < midEnd ? vnoise2(worldPos.xz * 0.14 + worldPos.y * 0.09) : 0.5;
         vec3 deepSakura = vec3(0.92, 0.56, 0.72);
         vec3 paleSakura = vec3(1.00, 0.84, 0.90);
         vec3 sakuraCol = mix(deepSakura, paleSakura, smoothstep(0.20, 0.80, blossomN));
         vec3 springGrass = mix(vec3(0.38, 0.68, 0.30), vec3(0.56, 0.74, 0.36), blossomN);
-        float petalDust = smoothstep(0.76, 0.93, vnoise2(worldPos.xz * 2.4 + 3.1)) * (1.0 - canopy);
+        float petalDust = dist < fineEnd
+            ? smoothstep(0.76, 0.93, vnoise2(worldPos.xz * 2.4 + 3.1)) * (1.0 - canopy)
+            : 0.0;
         vec3 groundCol = mix(springGrass, paleSakura, petalDust * 0.72);
         targetCol = mix(groundCol, sakuraCol, canopy);
         alphaK = mix(0.48 + petalDust * 0.34, 0.86, canopy) * uSeasonStrength;
@@ -177,7 +185,7 @@ void main() {
     }
     vec3 viewPos = viewP.xyz / viewP.w;
     float dist = length(viewPos);
-    float maxDist = hasSeason ? max(uRadius + 8.0, 126.0) : (uRadius + 8.0);
+    float maxDist = max(uRadius, 128.0);
     if (dist > maxDist || dist < 0.35) {
         discard;
     }
@@ -208,36 +216,66 @@ void main() {
         n = -n;
     }
 
-    // Dense Tokyo Ghoul spider-lily meadow bed (uSeasonMode == 3): crisp porcelain-white &
-    // icy-silver petal/foliage carpet fully concealing blocky grass beneath, turning rich
-    // velvety crimson (zero dark charred bruise!) underneath the player's blooming wake.
+    // Dense Tokyo Ghoul spider-lily meadow bed (uSeasonMode == 3) across the ENTIRE loaded world
+    // with 3-tier distance texture LOD: crisp petals/blades near -> 2-tap mid -> 1-tap coarse far.
     if (uSeasonMode == 3 && !hasSnow) {
         float topMaskB = smoothstep(0.50, 0.74, n.y);
-        float distFadeB = 1.0 - smoothstep(82.0, 130.0, dist);
+        float distFadeB = 1.0 - smoothstep(maxDist * 0.84, maxDist, dist);
         if (topMaskB <= 0.01 || distFadeB <= 0.005) {
             discard;
         }
-        // Smoothly preserve broad daylight/shadow while eliminating 16x16 vanilla grass texel checkerboard
-        vec3 src = texture(uScene, vUv).rgb;
-        float lum = dot(src, vec3(0.299, 0.587, 0.114));
-        float shadowPreserve = 0.88 + 0.12 * clamp(lum / 0.45, 0.45, 1.15);
+        float nearEnd = 30.0 * uLodScale;
+        float midEnd  = 85.0 * uLodScale;
         float lightLv = clamp(uDaylight + uFlash * 0.65, 0.36, 1.05);
-
-        // Crisp high-frequency overlapping petal & blade carpet (eliminates blurry fog blobs)
         vec2 uv = worldPos.xz;
-        float macro = vnoise2(uv * 0.65 + vec2(3.1, 7.4));
-        float tuft = vnoise2(uv * 4.2 + macro * 1.1);
-        float petals = vnoise2(uv * 11.5 - vec2(macro * 1.6, tuft * 1.3));
-        float micro = vnoise2(uv * 24.0 + vec2(4.2, 9.7));
-        float bladeLine = smoothstep(0.32, 0.80, petals * 0.58 + micro * 0.42);
-        float budDot = smoothstep(0.58, 0.86, micro * 0.52 + tuft * 0.48);
 
-        // Match BloodFlowersPass wild crimson islands + player's live crimson trail
-        float patchN = vnoise2(uv * 0.14 + vec2(12.3, 4.7)) * 0.65
-                     + vnoise2(uv * 0.37 + vec2(2.1, 21.4)) * 0.35;
-        float wildBloom = smoothstep(0.65, 0.82, patchN) * (0.55 + 0.45 * bladeLine);
+        // Ultra-fast Far world carpet (zero uScene sample, 1 coarse noise tap -> covers whole horizon!)
+        if (dist >= midEnd) {
+            float farPatch = vnoise2(uv * 0.14 + vec2(12.3, 4.7));
+            float farWild = smoothstep(0.66, 0.84, farPatch);
+            vec3 farWhite = vec3(0.84, 0.89, 0.95);
+            vec3 farRed   = vec3(0.76, 0.09, 0.13);
+            vec3 farCol = mix(farWhite, farRed, farWild) * lightLv;
+            float alpha = clamp(topMaskB * distFadeB * 0.985 * (0.88 + 0.12 * uSeasonStrength), 0.0, 1.0);
+            fragColor = vec4(clamp(farCol, 0.0, 1.0), alpha);
+            return;
+        }
+
+        float shadowPreserve = 1.0;
+        float bladeLine = 0.52;
+        float budDot = 0.32;
+        float tuft = 0.5;
+        float wildBloom = 0.0;
+
+        if (dist < nearEnd) {
+            // Near: full crisp 4-layer petal & blade carpet + scene shadow preservation + wake trail
+            vec3 src = texture(uScene, vUv).rgb;
+            float lum = dot(src, vec3(0.299, 0.587, 0.114));
+            shadowPreserve = 0.88 + 0.12 * clamp(lum / 0.45, 0.45, 1.15);
+
+            float macro = vnoise2(uv * 0.65 + vec2(3.1, 7.4));
+            tuft = vnoise2(uv * 4.2 + macro * 1.1);
+            float petals = vnoise2(uv * 11.5 - vec2(macro * 1.6, tuft * 1.3));
+            float micro = vnoise2(uv * 24.0 + vec2(4.2, 9.7));
+            bladeLine = smoothstep(0.32, 0.80, petals * 0.58 + micro * 0.42);
+            budDot = smoothstep(0.58, 0.86, micro * 0.52 + tuft * 0.48);
+
+            float patchN = vnoise2(uv * 0.14 + vec2(12.3, 4.7)) * 0.65
+                         + vnoise2(uv * 0.37 + vec2(2.1, 21.4)) * 0.35;
+            wildBloom = smoothstep(0.65, 0.82, patchN) * (0.55 + 0.45 * bladeLine);
+        } else {
+            // Mid: degraded 2-tap texture (skips uScene read, high-freq micro noise & wake trail)
+            float macro = vnoise2(uv * 0.55 + vec2(3.1, 7.4));
+            tuft = vnoise2(uv * 2.1 + macro * 0.8);
+            bladeLine = smoothstep(0.28, 0.82, tuft);
+            budDot = smoothstep(0.60, 0.88, macro * 0.5 + tuft * 0.5);
+            float patchN = vnoise2(uv * 0.14 + vec2(12.3, 4.7)) * 0.65
+                         + vnoise2(uv * 0.37 + vec2(2.1, 21.4)) * 0.35;
+            wildBloom = smoothstep(0.65, 0.82, patchN) * (0.65 + 0.35 * tuft);
+        }
+
         float trailBloom = 0.0;
-        if (uBloodTrailInfo.w > 0.5) {
+        if (dist < nearEnd && uBloodTrailInfo.w > 0.5) {
             vec2 tUv = (uv - uBloodTrailInfo.xy) * uBloodTrailInfo.z;
             if (tUv.x > 0.005 && tUv.x < 0.995 && tUv.y > 0.005 && tUv.y < 0.995) {
                 trailBloom = texture(uBloodTrail, tUv).b;
@@ -265,7 +303,9 @@ void main() {
 
         vec3 carpet = mix(whiteCarpet, bloodCarpet, b);
         carpet *= (0.82 + 0.18 * shadowPreserve) * lightLv;
-        carpet += (hash12(gl_FragCoord.xy) - 0.5) * (0.9 / 255.0);
+        if (dist < nearEnd) {
+            carpet += (hash12(gl_FragCoord.xy) - 0.5) * (0.9 / 255.0);
+        }
         if (any(isnan(carpet)) || any(isinf(carpet))) {
             discard;
         }
@@ -286,15 +326,45 @@ void main() {
         }
         discard;
     }
-    float distFade = 1.0 - smoothstep(uRadius * 0.72, uRadius, dist);
+    float distFade = 1.0 - smoothstep(maxDist * 0.84, maxDist, dist);
     if (distFade <= 0.005) {
         discard;
+    }
+
+    float snowNear = 26.0 * uLodScale;
+    float snowMid  = 72.0 * uLodScale;
+    float lightLevel = clamp(uDaylight + uFlash * 0.70, 0.22, 1.02);
+    vec3 deepShadow = vec3(0.58, 0.69, 0.85) * lightLevel;
+    vec3 litSnow = vec3(0.86, 0.89, 0.94) * min(1.0, lightLevel + 0.04);
+    float blanketMask = smoothstep(0.04, 0.42, uCover);
+
+    // Ultra-fast Far world snow (covers ENTIRE loaded world with zero circle cutoff!)
+    if (dist >= snowMid) {
+        float hFar = vnoise2(worldPos.xz * 0.08);
+        float wrapFar = max(0.0, (dot(n, uSunDir) + 0.38) / 1.38);
+        vec3 farSnow = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapFar) * (0.91 + 0.14 * hFar);
+        float farAlpha = clamp(uCover * 1.24, 0.0, 0.98) * blanketMask * topMask * distFade;
+        if (farAlpha <= 0.01) discard;
+        fragColor = vec4(clamp(farSnow, 0.0, 1.0), farAlpha);
+        return;
+    }
+
+    // Mid-distance snow (degraded 2-tap texture: skips parallax, fbm2, footprints, sparkles, SSS & spec)
+    if (dist >= snowNear) {
+        float hM = vnoise2(worldPos.xz * 0.22) * 0.65 + vnoise2(worldPos.xz * 0.75 + 3.7) * 0.35;
+        float wrapMid = max(0.0, (dot(n, uSunDir) + 0.38) / 1.38);
+        vec3 midSnow = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapMid) * (0.89 + 0.17 * hM);
+        float midThick = 0.88 + 0.12 * smoothstep(0.15, 0.85, hM);
+        float midAlpha = clamp(uCover * 1.26, 0.0, 0.98) * blanketMask * midThick * topMask * distFade;
+        if (midAlpha <= 0.01) discard;
+        fragColor = vec4(clamp(midSnow, 0.0, 1.0), midAlpha);
+        return;
     }
 
     vec3 viewDir = normalize(-relPos);
     float hBase = snowHeight(worldPos.xz);
     vec2 parallaxDir = viewDir.xz / max(0.38, viewDir.y);
-    float parallaxScale = 0.036 * uCover * clamp(1.0 - dist / 28.0, 0.0, 1.0);
+    float parallaxScale = 0.036 * uCover * clamp(1.0 - dist / snowNear, 0.0, 1.0);
     vec2 wUv = worldPos.xz - parallaxDir * (hBase - 0.45) * parallaxScale;
 
     float hC = snowHeight(wUv);
@@ -309,8 +379,8 @@ void main() {
     float totalRim = 0.0;
     float totalDeep = 0.0;
 
-    // HUGE FPS win: skip the 64-footprint loop beyond 26 blocks (footprints are sub-pixel past 26m anyway!)
-    if (uPrintCount > 0 && dist < 26.0) {
+    // 64-footprint 3D SDF loop runs ONLY in the Near zone (already guaranteed dist < snowNear <= 26!)
+    if (uPrintCount > 0) {
         int count = min(uPrintCount, 64);
         for (int i = 0; i < 64; i++) {
             if (i >= count) break;
@@ -355,23 +425,21 @@ void main() {
     float spec = pow(max(0.0, dot(finalN, halfVec)), 58.0) * 0.075;
     float sss = pow(max(0.0, dot(viewDir, -uSunDir + finalN * 0.45)), 3.0) * (0.4 + 0.6 * hC) * 0.14;
 
-    float lightLevel = clamp(uDaylight + uFlash * 0.70, 0.22, 1.02);
-    vec3 deepShadow = vec3(0.58, 0.69, 0.85) * lightLevel;
-    vec3 litSnow = vec3(0.86, 0.89, 0.94) * min(1.0, lightLevel + 0.04);
     vec3 snowCol = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapNdl);
 
     snowCol *= 0.88 + 0.18 * hC;
     snowCol += vec3(0.78, 0.89, 1.0) * sss * lightLevel;
     snowCol += vec3(0.95, 0.98, 1.0) * spec;
 
-    if (uSparkle > 0.01 && dist < 24.0) {
+    if (uSparkle > 0.01 && dist < snowNear * 0.92) {
+        float spMax = snowNear * 0.92;
         vec3 spCell = floor(vec3(wUv.x, worldPos.y, wUv.y) * 24.0);
         float sh = hash13(spCell);
         if (sh > 0.948) {
             vec3 jDir = normalize(vec3(hash13(spCell + 7.1) - 0.5, 0.85, hash13(spCell + 13.7) - 0.5));
             float glint = pow(max(0.0, dot(reflect(-viewDir, jDir), uSunDir)), 32.0);
             float twinkle = 0.62 + 0.38 * sin(uTime * 4.5 + sh * 80.0);
-            snowCol += vec3(0.98, 0.99, 1.0) * glint * twinkle * uSparkle * (1.0 - dist / 24.0) * 1.1;
+            snowCol += vec3(0.98, 0.99, 1.0) * glint * twinkle * uSparkle * (1.0 - dist / spMax) * 1.1;
         }
     }
 
@@ -389,7 +457,6 @@ void main() {
         }
     }
 
-    float blanketMask = smoothstep(0.04, 0.42, uCover);
     float driftThickness = 0.86 + 0.14 * smoothstep(0.10, 0.85, hC);
     float coverAlpha = clamp(uCover * 1.28, 0.0, 0.98) * blanketMask * driftThickness * topMask * distFade;
     float printAlpha = clamp(totalCavity * 0.88 + totalRim * 0.22, 0.0, 0.94) * topMask * distFade;

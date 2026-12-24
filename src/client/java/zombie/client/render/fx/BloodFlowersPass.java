@@ -44,9 +44,12 @@ public final class BloodFlowersPass {
     private static final int TIER_HERO = 0;
     private static final int TIER_MID = 1;
     private static final int TIER_FAR = 2;
+    private static final int TIER_HORIZON = 3;
 
     private static final int HEIGHT_RES = 128;            // 128x128 blocks @ 1.0m (±64m radius)
     private static final float HEIGHT_SIZE = 128f;
+    private static final int HORIZON_RES = 72;            // 72x72 cells @ 4m = 288x288m (±144m radius, O(1) Heightmap!)
+    private static final int HORIZON_CELL = 4;
     private static final int TRAIL_RES = 64;              // 32x32 blocks @ 0.5m
     private static final float TRAIL_CELL = 0.5f;
     private static final float TRAIL_SIZE = TRAIL_RES * TRAIL_CELL;
@@ -62,6 +65,12 @@ public final class BloodFlowersPass {
     private static int heightOriginZ = Integer.MIN_VALUE;
     private static int heightGen;
     private static boolean heightDirty;
+
+    // Coarse O(1) horizon heightmap (CPU-only, feeds TIER_HORIZON tufts out to ~136 m)
+    private static final float[] horizonData = new float[HORIZON_RES * HORIZON_RES];
+    private static int horizonOriginX = Integer.MIN_VALUE;
+    private static int horizonOriginZ = Integer.MIN_VALUE;
+    private static int horizonGen;
 
     // Spring-damper wake trail (R=pushX, G=pushZ, B=bloom, A=excite)
     private static final float[] trailTexel = new float[TRAIL_RES * TRAIL_RES * 4];
@@ -96,6 +105,7 @@ public final class BloodFlowersPass {
     private static Mesh heroMesh;
     private static Mesh midMesh;
     private static Mesh farMesh;
+    private static Mesh horizonMesh;
     private static boolean builtLowPower;
 
     private static boolean broken;
@@ -143,6 +153,8 @@ public final class BloodFlowersPass {
     public static void clear() {
         heightOriginX = Integer.MIN_VALUE;
         heightOriginZ = Integer.MIN_VALUE;
+        horizonOriginX = Integer.MIN_VALUE;
+        horizonOriginZ = Integer.MIN_VALUE;
         trailOriginCellX = Integer.MIN_VALUE;
         trailOriginCellZ = Integer.MIN_VALUE;
         lastTickNs = 0L;
@@ -150,6 +162,7 @@ public final class BloodFlowersPass {
         hasPetalAnchor = false;
         lastWorld = null;
         java.util.Arrays.fill(heightData, INVALID_Y);
+        java.util.Arrays.fill(horizonData, INVALID_Y);
         java.util.Arrays.fill(trailTexel, 0f);
         java.util.Arrays.fill(velX, 0f);
         java.util.Arrays.fill(velZ, 0f);
@@ -211,7 +224,10 @@ public final class BloodFlowersPass {
             smoothedGroundY += ((float) py - smoothedGroundY) * 0.25f;
         }
 
-        updateHeightmap(mc.world, (int) Math.floor(px), (int) Math.floor(pz), py);
+        int cx = (int) Math.floor(px);
+        int cz = (int) Math.floor(pz);
+        updateHeightmap(mc.world, cx, cz, py);
+        updateHorizonHeightmap(mc.world, cx, cz);
 
         long now = System.nanoTime();
         float dt = lastTickNs == 0L ? 0.05f : Math.min(0.12f, Math.max(0.01f, (now - lastTickNs) / 1.0e9f));
@@ -265,6 +281,65 @@ public final class BloodFlowersPass {
     }
 
     private static final BlockPos.Mutable MUT = new BlockPos.Mutable();
+
+    private static void updateHorizonHeightmap(ClientWorld world, int centerX, int centerZ) {
+        int snapX = Math.floorDiv(centerX, HORIZON_CELL) * HORIZON_CELL;
+        int snapZ = Math.floorDiv(centerZ, HORIZON_CELL) * HORIZON_CELL;
+        int newOx = snapX - (HORIZON_RES / 2) * HORIZON_CELL;
+        int newOz = snapZ - (HORIZON_RES / 2) * HORIZON_CELL;
+        if (horizonOriginX == Integer.MIN_VALUE
+                || Math.abs(newOx - horizonOriginX) >= HORIZON_RES * HORIZON_CELL
+                || Math.abs(newOz - horizonOriginZ) >= HORIZON_RES * HORIZON_CELL) {
+            horizonOriginX = newOx;
+            horizonOriginZ = newOz;
+            for (int iz = 0; iz < HORIZON_RES; iz++) {
+                int bz = newOz + iz * HORIZON_CELL + HORIZON_CELL / 2;
+                for (int ix = 0; ix < HORIZON_RES; ix++) {
+                    horizonData[iz * HORIZON_RES + ix] = sampleHorizonY(world, newOx + ix * HORIZON_CELL + HORIZON_CELL / 2, bz);
+                }
+            }
+            horizonGen++;
+            return;
+        }
+        int dx = (newOx - horizonOriginX) / HORIZON_CELL;
+        int dz = (newOz - horizonOriginZ) / HORIZON_CELL;
+        if (dx == 0 && dz == 0) return;
+
+        for (int z = 0; z < HORIZON_RES; z++) {
+            int dstZ = dz >= 0 ? z : (HORIZON_RES - 1 - z);
+            int srcZ = dstZ + dz;
+            int bz = newOz + dstZ * HORIZON_CELL + HORIZON_CELL / 2;
+            for (int x = 0; x < HORIZON_RES; x++) {
+                int dstX = dx >= 0 ? x : (HORIZON_RES - 1 - x);
+                int srcX = dstX + dx;
+                int dstIdx = dstZ * HORIZON_RES + dstX;
+                if (srcX >= 0 && srcX < HORIZON_RES && srcZ >= 0 && srcZ < HORIZON_RES) {
+                    horizonData[dstIdx] = horizonData[srcZ * HORIZON_RES + srcX];
+                } else {
+                    horizonData[dstIdx] = sampleHorizonY(world, newOx + dstX * HORIZON_CELL + HORIZON_CELL / 2, bz);
+                }
+            }
+        }
+        horizonOriginX = newOx;
+        horizonOriginZ = newOz;
+        horizonGen++;
+    }
+
+    private static float sampleHorizonY(ClientWorld world, int bx, int bz) {
+        if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
+            return INVALID_Y;
+        }
+        int surfY = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, bx, bz);
+        if (surfY <= world.getBottomY()) {
+            return INVALID_Y;
+        }
+        MUT.set(bx, surfY - 1, bz);
+        BlockState bs = world.getBlockState(MUT);
+        if (!bs.getFluidState().isEmpty() || bs.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)) {
+            return INVALID_Y;
+        }
+        return (float) surfY;
+    }
 
     private static float sampleColumnY(ClientWorld world, int bx, int bz, double refY) {
         if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
@@ -626,22 +701,24 @@ public final class BloodFlowersPass {
             program.setFloat("uFlash", amb.flashStrength());
             float[] fog = WorldProjection.fog();
             program.setVec3("uFogColor", fog[0], fog[1], fog[2]);
-            program.setFloat("uFogStart", lowPower ? 16f : 28f);
-            program.setFloat("uFogEnd", lowPower ? 40f : 64f);
+            program.setFloat("uFogStart", lowPower ? 24f : 38f);
+            program.setFloat("uFogEnd", lowPower ? 98f : 148f);
 
-            // Cull & draw 3 LOD rings (Hero -> Mid -> Far horizon carpet)
+            // Cull & draw 4 LOD rings (Hero -> Mid -> Far -> Horizon tufts out to 136 m)
             drawMesh(heroMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
             drawMesh(midMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
             drawMesh(farMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
+            drawMesh(horizonMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
 
             if (!loggedFirstDraw) {
                 loggedFirstDraw = true;
                 int err = glGetError();
-                LOGGER.info("BloodFlowers first draw: lowPower={} cullCos={} hero=(vc={},ic={},vis={}) mid=(vc={},ic={},vis={}) far=(vc={},ic={},vis={}) groundY={} err=0x{}",
+                LOGGER.info("BloodFlowers first draw: lowPower={} cullCos={} hero=(vc={},ic={},vis={}) mid=(vc={},ic={},vis={}) far=(vc={},ic={},vis={}) hor=(vc={},ic={},vis={}) groundY={} err=0x{}",
                         lowPower, String.format("%.3f", cullCos),
                         heroMesh.vertexCount, heroMesh.indexCount, heroMesh.visibleInstances,
                         midMesh.vertexCount, midMesh.indexCount, midMesh.visibleInstances,
                         farMesh.vertexCount, farMesh.indexCount, farMesh.visibleInstances,
+                        horizonMesh.vertexCount, horizonMesh.indexCount, horizonMesh.visibleInstances,
                         smoothedGroundY, Integer.toHexString(err));
             }
             if (prevPolyMode != GL_FILL) {
@@ -685,9 +762,11 @@ public final class BloodFlowersPass {
 
     private static void cullAndUpload(Mesh mesh, float camX, float camZ,
                                       float fwdX, float fwdZ, float cullCos, float densityKeep) {
-        if (mesh.lastHeightGen == heightGen
-                && Math.abs(camX - mesh.lastCamX) < 0.08f
-                && Math.abs(camZ - mesh.lastCamZ) < 0.08f
+        boolean isHorizon = (mesh.tier == TIER_HORIZON);
+        int curGen = isHorizon ? horizonGen : heightGen;
+        if (mesh.lastHeightGen == curGen
+                && Math.abs(camX - mesh.lastCamX) < (isHorizon ? 0.45f : 0.08f)
+                && Math.abs(camZ - mesh.lastCamZ) < (isHorizon ? 0.45f : 0.08f)
                 && Math.abs(fwdX - mesh.lastFwdX) < 0.015f
                 && Math.abs(fwdZ - mesh.lastFwdZ) < 0.015f
                 && Math.abs(cullCos - mesh.lastCullCos) < 0.02f
@@ -700,7 +779,7 @@ public final class BloodFlowersPass {
         mesh.lastFwdZ = fwdZ;
         mesh.lastCullCos = cullCos;
         mesh.lastDensity = densityKeep;
-        mesh.lastHeightGen = heightGen;
+        mesh.lastHeightGen = curGen;
 
         float s = mesh.spacing;
         float rMax = mesh.ringRadius + s * 0.52f;
@@ -720,42 +799,83 @@ public final class BloodFlowersPass {
         int maxOut = mesh.maxInstances;
         int count = 0;
 
-        for (int iz = minIz; iz <= maxIz && count < maxOut; iz++) {
-            float bz = iz * s;
-            float dz = bz - camZ;
-            float dz2 = dz * dz;
-            if (dz2 > rMax2) continue;
-            int hz = (int) Math.floor(bz) - heightOriginZ;
-            if (hz < 1 || hz >= HEIGHT_RES - 1) continue;
-            int hRow = hz * HEIGHT_RES;
+        if (isHorizon) {
+            for (int iz = minIz; iz <= maxIz && count < maxOut; iz++) {
+                float bz = iz * s;
+                float dz = bz - camZ;
+                float dz2 = dz * dz;
+                if (dz2 > rMax2) continue;
+                int hz = Math.floorDiv((int) Math.floor(bz) - horizonOriginZ, HORIZON_CELL);
+                if (hz < 0 || hz >= HORIZON_RES) continue;
+                int hRow = hz * HORIZON_RES;
 
-            for (int ix = minIx; ix <= maxIx; ix++) {
-                float bx = ix * s;
-                float dx = bx - camX;
-                float d2 = dx * dx + dz2;
-                if (d2 > rMax2 || d2 < rMin2) continue;
+                for (int ix = minIx; ix <= maxIx; ix++) {
+                    float bx = ix * s;
+                    float dx = bx - camX;
+                    float d2 = dx * dx + dz2;
+                    if (d2 > rMax2 || d2 < rMin2) continue;
 
-                if (coneCull && d2 > keepNear2) {
-                    float dot = dx * fwdX + dz * fwdZ;
-                    if (dot < 0f && positiveCos) continue;
-                    if (dot < cullCos * (float) Math.sqrt(d2)) continue;
+                    if (coneCull) {
+                        float dot = dx * fwdX + dz * fwdZ;
+                        if (dot < 0f && positiveCos) continue;
+                        if (dot < cullCos * (float) Math.sqrt(d2)) continue;
+                    }
+
+                    int hx = Math.floorDiv((int) Math.floor(bx) - horizonOriginX, HORIZON_CELL);
+                    if (hx < 0 || hx >= HORIZON_RES) continue;
+                    float groundY = horizonData[hRow + hx];
+                    if (groundY <= INVALID_Y + 1f) continue;
+
+                    float keepHash = cellHash01(ix, iz);
+                    if (keepHash > densityKeep) continue;
+
+                    int o = count * 4;
+                    out[o] = ix;
+                    out[o + 1] = iz;
+                    out[o + 2] = groundY;
+                    out[o + 3] = keepHash;
+                    count++;
+                    if (count >= maxOut) break;
                 }
+            }
+        } else {
+            for (int iz = minIz; iz <= maxIz && count < maxOut; iz++) {
+                float bz = iz * s;
+                float dz = bz - camZ;
+                float dz2 = dz * dz;
+                if (dz2 > rMax2) continue;
+                int hz = (int) Math.floor(bz) - heightOriginZ;
+                if (hz < 1 || hz >= HEIGHT_RES - 1) continue;
+                int hRow = hz * HEIGHT_RES;
 
-                int hx = (int) Math.floor(bx) - heightOriginX;
-                if (hx < 1 || hx >= HEIGHT_RES - 1) continue;
-                float groundY = heightData[hRow + hx];
-                if (groundY <= INVALID_Y + 1f) continue;
+                for (int ix = minIx; ix <= maxIx; ix++) {
+                    float bx = ix * s;
+                    float dx = bx - camX;
+                    float d2 = dx * dx + dz2;
+                    if (d2 > rMax2 || d2 < rMin2) continue;
 
-                float keepHash = cellHash01(ix, iz);
-                if (keepHash > densityKeep) continue;
+                    if (coneCull && d2 > keepNear2) {
+                        float dot = dx * fwdX + dz * fwdZ;
+                        if (dot < 0f && positiveCos) continue;
+                        if (dot < cullCos * (float) Math.sqrt(d2)) continue;
+                    }
 
-                int o = count * 4;
-                out[o] = ix;
-                out[o + 1] = iz;
-                out[o + 2] = groundY;
-                out[o + 3] = keepHash;
-                count++;
-                if (count >= maxOut) break;
+                    int hx = (int) Math.floor(bx) - heightOriginX;
+                    if (hx < 1 || hx >= HEIGHT_RES - 1) continue;
+                    float groundY = heightData[hRow + hx];
+                    if (groundY <= INVALID_Y + 1f) continue;
+
+                    float keepHash = cellHash01(ix, iz);
+                    if (keepHash > densityKeep) continue;
+
+                    int o = count * 4;
+                    out[o] = ix;
+                    out[o + 1] = iz;
+                    out[o + 2] = groundY;
+                    out[o + 3] = keepHash;
+                    count++;
+                    if (count >= maxOut) break;
+                }
             }
         }
 
@@ -801,17 +921,20 @@ public final class BloodFlowersPass {
             if (heroMesh != null) heroMesh.dispose();
             if (midMesh != null) midMesh.dispose();
             if (farMesh != null) farMesh.dispose();
+            if (horizonMesh != null) horizonMesh.dispose();
             builtLowPower = lowPower;
             if (lowPower) {
-                // ~4.8k active flowers out to 38 m, cone-culled + indexed EBO
+                // ~7.2k active 3D plants/tufts out to 92 m + full-world degraded carpet in snow_surface.fsh
                 heroMesh = buildLilyMesh(TIER_HERO, 0.42f, 8.4f, 0f, 1600);
                 midMesh = buildLilyMesh(TIER_MID, 0.78f, 19.0f, 6.8f, 2048);
                 farMesh = buildLilyMesh(TIER_FAR, 1.40f, 38.0f, 16.0f, 2400);
+                horizonMesh = buildLilyMesh(TIER_HORIZON, 3.20f, 92.0f, 32.0f, 2816);
             } else {
-                // ~18k active 3D flowers out to 59 m (~4.5x more, >2.2x farther, ~3x fewer GPU VS calls!)
+                // ~24.6k active 3D plants/tufts out to 136 m + full-world degraded carpet in snow_surface.fsh
                 heroMesh = buildLilyMesh(TIER_HERO, 0.32f, 11.4f, 0f, 4608);
                 midMesh = buildLilyMesh(TIER_MID, 0.58f, 26.5f, 9.4f, 6656);
                 farMesh = buildLilyMesh(TIER_FAR, 1.08f, 59.0f, 23.0f, 9216);
+                horizonMesh = buildLilyMesh(TIER_HORIZON, 2.80f, 136.0f, 50.0f, 7680);
             }
         }
     }
@@ -873,6 +996,16 @@ public final class BloodFlowersPass {
         float twoPi = (float) (Math.PI * 2.0);
         boolean isHero = (tier == TIER_HERO);
         boolean isFar = (tier == TIER_FAR);
+        boolean isHorizon = (tier == TIER_HORIZON);
+
+        if (isHorizon) {
+            // Ultra-cheap 3-plane crossed floral tuft silhouette (12 verts / 6 tris) for 50..136 m horizon!
+            for (int p = 0; p < 3; p++) {
+                float ang = twoPi * p / 3.0f;
+                float seed = detHash(p * 2.13f + 0.71f);
+                addRibbon(g, 1f, ang, seed, 0f, 1);
+            }
+        } else {
 
         // 0: Tapered hollow curved stem
         int stemSides = isHero ? 5 : 3;
@@ -955,6 +1088,7 @@ public final class BloodFlowersPass {
             float seed = detHash(i * 4.19f + 2.8f);
             float ang = twoPi * i / leaves + (seed - 0.5f) * 0.55f;
             addRibbon(g, 5f, ang, seed, 0f, leafSegs);
+        }
         }
 
         Mesh mesh = new Mesh();

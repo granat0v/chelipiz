@@ -328,8 +328,16 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         done
         sleep 1.4
         fast_shot "ambience_blood_closeup"
+        # Quick 4s Winter Frost horizon shot to verify full-world snow LOD with zero circle cutoff
+        printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+        for _ in 1 2; do
+            xdotool mousemove_relative -- 0 -18 2>/dev/null || true
+            sleep 0.15
+        done
+        sleep 3.0
+        fast_shot "ambience_winter_horizon"
         rm -f "$RUN/config/zombie/ambience_shot.txt"
-        ls -l "$CAP"/ambience_blood*.png 2>&1 || true
+        ls -l "$CAP"/ambience_blood*.png "$CAP"/ambience_winter_horizon.png 2>&1 || true
         exit 0
     fi
     capture_ambience "Black Hole"       "black_hole"

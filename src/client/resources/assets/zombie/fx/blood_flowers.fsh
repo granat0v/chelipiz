@@ -43,7 +43,7 @@ void main() {
     float lightLevel = clamp(uDaylight + uFlash * 0.65, 0.34, 1.08);
     float wrapNdl = clamp((dot(N, uSunDir) + 0.52) / 1.52, 0.0, 1.0);
     float skyFill = 0.5 + 0.5 * N.y;
-    bool farFrag = vFogT > 0.38;
+    bool farFrag = vFogT > 0.25;
 
     float veinWave = farFrag ? 0.0 : sin(vAlong * 19.0 + vAcross * 5.0 + vFlowerSeed * 18.0) * 0.04;
     float edgePos;

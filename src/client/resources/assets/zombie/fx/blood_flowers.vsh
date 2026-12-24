@@ -20,7 +20,7 @@ uniform float uGridSpacing;
 uniform float uRingRadius;
 uniform float uInnerCut;
 uniform float uGroundY;
-uniform float uRingTier;    // 0=Hero, 1=Mid, 2=Far
+uniform float uRingTier;    // 0=Hero, 1=Mid, 2=Far, 3=Horizon
 uniform float uFogStart;
 uniform float uFogEnd;
 
@@ -118,7 +118,8 @@ vec3 evalStamenCenter(float t, float b, float len, float archBias, float sSeed) 
 }
 
 void main() {
-    float isFar = step(1.5, uRingTier);
+    float isHorizon = step(2.5, uRingTier);
+    float isFar = step(1.5, uRingTier); // includes Horizon
     float isMid = step(0.5, uRingTier) * (1.0 - isFar);
     float isMidOrFar = step(0.5, uRingTier);
 
@@ -135,9 +136,11 @@ void main() {
         return;
     }
 
-    float outerStart = mix(0.68, 0.72, isFar) * uRingRadius;
+    float outerStart = mix(mix(0.68, 0.72, isFar), 0.78, isHorizon) * uRingRadius;
     float outerFade = 1.0 - smoothstep(outerStart, uRingRadius, dist);
-    float innerFade = uInnerCut > 0.01 ? smoothstep(uInnerCut, uInnerCut + mix(2.0, 3.0, isFar), dist) : 1.0;
+    float innerFade = uInnerCut > 0.01
+        ? smoothstep(uInnerCut, uInnerCut + mix(mix(2.0, 3.0, isFar), 8.0, isHorizon), dist)
+        : 1.0;
     float edgeScale = outerFade * innerFade;
     if (edgeScale <= 0.02) {
         cullVertex();
@@ -146,7 +149,7 @@ void main() {
 
     float groundY;
     if (isFar > 0.5) {
-        // CPU culling already verified and packed groundY into aInst.z (zero texture fetch for Far ring!)
+        // CPU culling already verified and packed groundY into aInst.z (zero texture fetch for Far & Horizon!)
         groundY = aInst.z;
     } else {
         vec2 hUv = (worldXZ - uHeightInfo.xy) * uHeightInfo.z;
@@ -156,7 +159,7 @@ void main() {
         }
         groundY = texture(uHeightTex, hUv).r;
     }
-    if (groundY < -500.0 || abs(groundY - uGroundY) > 15.0) {
+    if (groundY < -500.0 || abs(groundY - uGroundY) > mix(18.0, 48.0, isHorizon)) {
         cullVertex();
         return;
     }
@@ -176,7 +179,7 @@ void main() {
 
     // Sparse poetic wild crimson islands amidst the icy-white sea (matches snow_surface.fsh)
     float patchN = vnoise2(worldXZ * 0.14 + vec2(12.3, 4.7)) * 0.65
-                 + vnoise2(worldXZ * 0.37 + vec2(2.1, 21.4)) * 0.35;
+                 + (isHorizon > 0.5 ? 0.35 * fSeed3 : vnoise2(worldXZ * 0.37 + vec2(2.1, 21.4)) * 0.35);
     float wildBloom = smoothstep(0.64, 0.81, patchN) * smoothstep(0.14, 0.70, fSeed3);
     float colorBloom = clamp(max(trail.b, wildBloom), 0.0, 1.0);
 
@@ -184,6 +187,36 @@ void main() {
     // so every unfurled blazing crimson spider lily pops cleanly above the misty sea!
     float restOpen = mix(0.05, 0.56, fSeed2 * fSeed2);
     float shapeBloom = clamp(mix(restOpen, 1.0, smoothstep(0.04, 0.68, colorBloom)), 0.0, 1.0);
+
+    // Ultra-fast Horizon ring path (50..136 m crossed floral tufts, zero trig/bend/stem overhead!)
+    if (isHorizon > 0.5) {
+        float t = clamp(aPart.y, 0.0, 1.0);
+        float s = aPart.z;
+        float yaw = fSeed * 6.2831853 + aPart.w;
+        float ca = cos(yaw);
+        float sa = sin(yaw);
+        float hH = mix(0.46, 0.90, fSeed2) * uHeightScale * edgeScale;
+        float hW = mix(0.65, 1.18, fSeed3) * mix(0.86, 1.18, shapeBloom) * edgeScale;
+        float sway = sin(dot(worldXZ, uWindDir) * 0.25 - uTime * 1.1 + fSeed * 5.0) * 0.08 * t;
+        float leanR = t * 0.26 * hW * mix(0.35, 1.0, shapeBloom);
+        vec3 p = vec3(leanR, t * hH, s * hW * mix(0.65, 1.15, t));
+        vec3 wPos = vec3(worldXZ.x + p.x * ca - p.z * sa + uWindDir.x * sway,
+                         groundY + p.y,
+                         worldXZ.y + p.x * sa + p.z * ca + uWindDir.y * sway);
+        vec3 camRel = wPos - uCamPos;
+        gl_Position = uProj * uView * vec4(camRel, 1.0);
+        vWorldPos = wPos;
+        vNormal = safeNorm(vec3(ca * 0.22, 0.97, sa * 0.22), vec3(0.0, 1.0, 0.0));
+        vPartType = 1.0;
+        vAlong = t;
+        vAcross = s;
+        vBloom = colorBloom;
+        vHeight01 = t;
+        vFlowerSeed = fSeed;
+        vFogT = smoothstep(uFogStart, uFogEnd, length(camRel));
+        vBaseAo = mix(0.68, 1.0, t);
+        return;
+    }
 
     float clumpH = isFar > 0.5 ? (0.88 + 0.24 * fSeed3) : (0.80 + 0.36 * vnoise2(worldXZ * 0.24 + 5.2));
     float stemH = mix(0.30, 0.80, fSeed) * clumpH * uHeightScale * edgeScale * (1.0 + 0.10 * isFar);
