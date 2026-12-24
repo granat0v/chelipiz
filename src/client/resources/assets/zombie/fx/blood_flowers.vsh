@@ -82,33 +82,35 @@ void cullVertex() {
     vBaseAo = 1.0;
 }
 
-// Evaluates centerline of a Lycoris radiata ribbon petal in crown-local space (+X radial, +Y up, +Z width).
-// Smoothly morphs from sleek upright pale bud (b=0) to dramatic ~235 deg recurved spider lily hook (b=1).
+// Evaluates centerline of a narrow, airy Lycoris radiata ribbon petal in crown-local space (+X radial, +Y up, +Z width).
+// Smoothly morphs from sleek upright porcelain bud (b=0) to dramatic ~255 deg recurved spider lily hook (b=1).
 vec3 evalPetalCenter(float t, float b, float len, float curlMul, float tierBias, float pSeed) {
     float bCurve = b * sqrt(max(b, 0.0001));
-    float startAngle = mix(1.32, 0.34 + tierBias * 0.30, b);
-    float curlTotal  = mix(-0.24, 3.95 * curlMul, mix(b, bCurve, 0.5));
-    float waveAmt    = mix(0.004, 0.024, b);
+    float startAngle = mix(1.40, 0.36 + tierBias * 0.28, b);
+    float curlTotal  = mix(-0.18, 4.55 * curlMul, mix(b, bCurve, 0.52));
+    float waveAmt    = mix(0.003, 0.028, b);
     float segL = len * t;
-    float aMid = startAngle - curlTotal * (t * t * 0.56);
-    float aEnd = startAngle - curlTotal * (t * t * 0.92);
-    float r = segL * (0.48 * cos(startAngle * (1.0 - t * 0.45)) + 0.52 * cos(aMid))
-            + sin(t * 6.28318 * 1.15 + pSeed * 6.0) * waveAmt * (1.0 - abs(t - 0.5) * 1.4);
-    float y = segL * (0.45 * sin(startAngle) + 0.55 * sin(mix(aMid, aEnd, 0.42)))
-            - b * t * t * t * len * 0.25 * curlMul;
-    float z = sin(t * 4.5 + pSeed * 9.0) * mix(0.003, 0.028, b) * t;
+    float aMid = startAngle - curlTotal * (t * t * 0.54);
+    float aEnd = startAngle - curlTotal * (t * t * 0.94);
+    float r = segL * (0.46 * cos(startAngle * (1.0 - t * 0.42)) + 0.54 * cos(aMid))
+            + sin(t * 6.28318 * 1.25 + pSeed * 6.0) * waveAmt * (1.0 - abs(t - 0.5) * 1.35);
+    float y = segL * (0.44 * sin(startAngle) + 0.56 * sin(mix(aMid, aEnd, 0.44)))
+            - b * t * t * t * len * 0.28 * curlMul;
+    float z = sin(t * 5.2 + pSeed * 9.0) * mix(0.002, 0.032, b) * t;
     return vec3(r, y, z);
 }
 
-// Evaluates centerline of a long sweeping upward-arching whisker stamen filament.
+// Evaluates centerline of a graceful sweeping upward-curling whisker stamen (bowing outward, then soaring skyward).
 vec3 evalStamenCenter(float t, float b, float len, float archBias, float sSeed) {
-    float reach = len * mix(0.32, 1.06, b);
-    float flare = mix(0.24, 0.96 + archBias * 0.16, b);
-    float r = reach * flare * safePow(t, 0.78) * (1.0 + 0.12 * sin(t * 2.2));
-    float y = reach * mix(0.84 * t,
-                          0.06 * sin(t * 3.14159) + (0.64 + archBias * 0.26) * (t * t) - 0.12 * t,
-                          b);
-    float z = sin(t * 3.2 + sSeed * 11.0) * mix(0.004, 0.036, b) * t;
+    float reach = len * mix(0.28, 1.04, b);
+    float flare = mix(0.18, 0.88 + archBias * 0.22, b);
+    float rOpen = reach * flare * sin(t * 1.36) * (0.95 + 0.14 * archBias);
+    float yOpen = reach * (-0.08 * sin(t * 3.14159) + (0.68 + archBias * 0.30) * safePow(t, 2.25) - 0.04 * t);
+    float rBud  = reach * 0.22 * t;
+    float yBud  = reach * 0.90 * t;
+    float r = mix(rBud, rOpen, b);
+    float y = mix(yBud, yOpen, b);
+    float z = sin(t * 3.8 + sSeed * 11.0) * mix(0.002, 0.028, b) * t;
     return vec3(r, y, z);
 }
 
@@ -144,8 +146,8 @@ void main() {
         return;
     }
 
-    float outerFade = 1.0 - smoothstep(uRingRadius * 0.80, uRingRadius, dist);
-    float innerFade = uInnerCut > 0.01 ? smoothstep(uInnerCut, uInnerCut + 1.8, dist) : 1.0;
+    float outerFade = 1.0 - smoothstep(uRingRadius * 0.62, uRingRadius, dist);
+    float innerFade = uInnerCut > 0.01 ? smoothstep(uInnerCut, uInnerCut + 2.2, dist) : 1.0;
     float edgeScale = outerFade * innerFade;
     if (edgeScale <= 0.02) {
         cullVertex();
@@ -163,20 +165,20 @@ void main() {
     float fSeed3 = hash12(cellId * 0.77 + vec2(83.2, 11.4));
 
     // Sparse poetic wild crimson islands amidst the icy-white sea (matching IMG_6045 mood)
-    float patchN = vnoise2(worldXZ * 0.14 + vec2(12.3, 4.7)) * 0.65
-                 + vnoise2(worldXZ * 0.37 + vec2(2.1, 21.4)) * 0.35;
-    float wildBloom = smoothstep(0.65, 0.82, patchN) * smoothstep(0.14, 0.72, fSeed3);
+    float patchN = vnoise2(worldXZ * 0.13 + vec2(12.3, 4.7)) * 0.65
+                 + vnoise2(worldXZ * 0.35 + vec2(2.1, 21.4)) * 0.35;
+    float wildBloom = smoothstep(0.62, 0.80, patchN) * smoothstep(0.14, 0.70, fSeed3);
     float colorBloom = clamp(max(trail.b, wildBloom), 0.0, 1.0);
 
-    // Resting white lilies mix closed tulip buds with graceful half-opened blossoms;
-    // walking through unfurls every single flower to 1.0 blazing curled crimson crown!
-    float restOpen = mix(0.10, 0.82, fSeed2 * (0.65 + 0.35 * fSeed2));
-    float shapeBloom = clamp(mix(restOpen, 1.0, smoothstep(0.04, 0.72, colorBloom)), 0.0, 1.0);
+    // Resting white lilies stay predominantly sleek upright tulip buds & airy half-blooms
+    // so every unfurled blazing crimson spider lily pops cleanly above the misty sea!
+    float restOpen = mix(0.06, 0.60, fSeed2 * fSeed2);
+    float shapeBloom = clamp(mix(restOpen, 1.0, smoothstep(0.04, 0.68, colorBloom)), 0.0, 1.0);
 
-    float clumpH = 0.82 + 0.34 * vnoise2(worldXZ * 0.24 + 5.2);
-    float stemH = mix(0.42, 0.78, fSeed) * clumpH * uHeightScale * edgeScale;
-    float midWiden = mix(1.0, 1.38, uIsMid);
-    float headScale = mix(0.95, 1.34, fSeed2) * mix(0.90, 1.08, uHeightScale * 0.5 + 0.5) * edgeScale * midWiden;
+    float clumpH = 0.80 + 0.36 * vnoise2(worldXZ * 0.24 + 5.2);
+    float stemH = mix(0.32, 0.78, fSeed) * clumpH * uHeightScale * edgeScale;
+    float midWiden = mix(1.0, 1.32, uIsMid);
+    float headScale = mix(0.84, 1.18, fSeed2) * mix(0.90, 1.06, uHeightScale * 0.5 + 0.5) * edgeScale * midWiden;
 
     // Travelling meadow wind waves + subtle spring flutter after feet pass
     float windPhase = dot(worldXZ, uWindDir) * 0.42 - uTime * (1.25 + uWindStrength * 0.95);
@@ -231,15 +233,15 @@ void main() {
         baseAo = mix(0.56, 1.0, smoothstep(0.0, 0.35, t));
     } else if (partType < 2.5) {
         // 1: Main outer recurved ruffled ribbon petal (2 quads wide w/ V-crease midrib)
-        // 2: Secondary inner staggered narrow petal (lush tangled Tokyo Ghoul umbel head)
+        // 2: Secondary inner staggered narrow petal (airy tangled Tokyo Ghoul umbel head)
         bool inner = partType > 1.5;
         float t = uAlong;
         float s = vAcross;
-        float pLen = (inner ? mix(0.20, 0.26, mSeed) : mix(0.25, 0.34, mSeed)) * headScale;
+        float pLen = (inner ? mix(0.20, 0.25, mSeed) : mix(0.24, 0.32, mSeed)) * headScale;
         float archW = sin(clamp(sqrt(max(t, 0.0001)) * 3.14159, 0.0, 3.14159));
-        float halfW = (inner ? 0.0235 : 0.034) * headScale
-                    * (0.36 + 0.86 * archW)
-                    * (1.0 - smoothstep(0.84, 1.0, t) * 0.62);
+        float halfW = (inner ? 0.0155 : 0.0225) * headScale
+                    * (0.34 + 0.84 * archW)
+                    * (1.0 - smoothstep(0.80, 1.0, t) * 0.68);
 
         float tierBias = inner ? 0.42 : (tier * 0.22);
         vec3 c0 = evalPetalCenter(t, shapeBloom, pLen, curlMul, tierBias, mSeed + fSeed);
@@ -248,10 +250,10 @@ void main() {
         vec3 side = vec3(0.0, 0.0, 1.0);
         vec3 upN = safeNorm(cross(side, tang), vec3(0.0, 1.0, 0.0));
 
-        float ruffle = sin(t * 20.0 + mSeed * 15.0 + s * 1.4) * abs(s) * 0.013 * headScale * (0.28 + 0.72 * shapeBloom);
-        float vCrease = (1.0 - abs(s)) * 0.009 * headScale;
-        float floretR = mix(0.004, inner ? 0.009 : 0.014, shapeBloom) * headScale;
-        float floretY = (inner ? 0.018 : 0.004) * headScale;
+        float ruffle = sin(t * 22.0 + mSeed * 15.0 + s * 1.4) * abs(s) * 0.016 * headScale * (0.28 + 0.72 * shapeBloom);
+        float vCrease = (1.0 - abs(s)) * 0.007 * headScale;
+        float floretR = mix(0.004, inner ? 0.008 : 0.012, shapeBloom) * headScale;
+        float floretY = (inner ? 0.016 : 0.004) * headScale;
         vec3 p = c0 + vec3(floretR, floretY, 0.0)
                + side * (s * halfW)
                + upN * (ruffle + vCrease);
@@ -265,18 +267,18 @@ void main() {
         hFactor = 1.0 + 0.14 * t;
         baseAo = mix(0.68, 1.0, smoothstep(0.0, 0.45, t));
     } else if (partType < 3.5) {
-        // 3: Long sweeping upward-arching whisker stamen
+        // 3: Delicate hair-thin upward-curling whisker stamen (matching IMG_6045.jpeg)
         float t = uAlong;
         float s = vAcross;
-        float sLen = mix(0.36, 0.52, mSeed) * headScale;
-        float halfW = mix(0.0068, 0.0038, t) * headScale * mix(1.0, 1.35, uIsMid);
+        float sLen = mix(0.32, 0.48, mSeed) * headScale;
+        float halfW = mix(0.0036, 0.0019, t) * headScale * mix(1.0, 1.35, uIsMid);
         vec3 c0 = evalStamenCenter(t, shapeBloom, sLen, tier, mSeed + fSeed2);
         vec3 c1 = evalStamenCenter(min(1.0, t + 0.05), shapeBloom, sLen, tier, mSeed + fSeed2);
         vec3 tang = safeNorm(c1 - c0, vec3(1.0, 0.3, 0.0));
         float tw = t * 1.4 + mSeed * 6.0;
         vec3 side = safeNorm(vec3(-tang.y * sin(tw), tang.x * sin(tw), cos(tw)), vec3(0.0, 0.0, 1.0));
         vec3 upN = safeNorm(cross(side, tang), vec3(0.0, 1.0, 0.0));
-        vec3 p = c0 + vec3(0.006 * headScale, 0.014 * headScale, 0.0) + side * (s * halfW);
+        vec3 p = c0 + vec3(0.005 * headScale, 0.012 * headScale, 0.0) + side * (s * halfW);
         float ca = cos(rAng);
         float sa = sin(rAng);
         localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);
@@ -284,18 +286,18 @@ void main() {
         hFactor = 1.0 + 0.22 * t;
         baseAo = mix(0.80, 1.0, t);
     } else if (partType < 4.5) {
-        // 4: Pollen anther capsule pinned to each whisker tip
-        float sLen = mix(0.36, 0.52, mSeed) * headScale;
+        // 4: Tiny delicate pollen anther tip pinned to each whisker
+        float sLen = mix(0.32, 0.48, mSeed) * headScale;
         vec3 tip = evalStamenCenter(1.0, shapeBloom, sLen, tier, mSeed + fSeed2);
         vec3 prev = evalStamenCenter(0.94, shapeBloom, sLen, tier, mSeed + fSeed2);
         vec3 tang = safeNorm(tip - prev, vec3(0.5, 0.86, 0.0));
         vec3 side = vec3(0.0, 0.0, 1.0);
         vec3 upN = safeNorm(cross(side, tang), vec3(0.0, 1.0, 0.0));
-        float aSize = 0.016 * headScale * mix(0.45, 1.0, shapeBloom);
-        vec3 p = tip + vec3(0.006 * headScale, 0.014 * headScale, 0.0)
-               + side * (vAcross * aSize * 0.72)
-               + tang * (aPart.y * aSize * 1.55)
-               + upN * (aMeta.z * aSize * 0.38);
+        float aSize = 0.0072 * headScale * mix(0.42, 1.0, shapeBloom);
+        vec3 p = tip + vec3(0.005 * headScale, 0.012 * headScale, 0.0)
+               + side * (vAcross * aSize * 0.62)
+               + tang * (aPart.y * aSize * 1.45)
+               + upN * (aMeta.z * aSize * 0.35);
         float ca = cos(rAng);
         float sa = sin(rAng);
         localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);

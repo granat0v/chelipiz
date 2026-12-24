@@ -68,58 +68,58 @@ void main() {
 
     if (vPartType > 4.5) {
         // Sculpted icy-blue-silver leaves (IMG_6045 left) -> dark wine-crimson when bloomed
-        vec3 whiteLeaf = mix(vec3(0.62, 0.72, 0.84), vec3(0.86, 0.91, 0.97), vAlong);
-        vec3 bloodLeaf = mix(vec3(0.30, 0.04, 0.07), vec3(0.58, 0.075, 0.11), vAlong);
+        vec3 whiteLeaf = mix(vec3(0.68, 0.78, 0.89), vec3(0.90, 0.94, 0.99), vAlong);
+        vec3 bloodLeaf = mix(vec3(0.28, 0.028, 0.055), vec3(0.56, 0.06, 0.10), vAlong);
         baseCol = mix(whiteLeaf, bloodLeaf, b);
         specPow = 16.0;
         specAmt = 0.05;
         sssAmt = 0.10;
     } else if (vPartType < 0.5) {
         // Slender stem: pale silver-blue-ivory -> rich deep wine-crimson
-        vec3 whiteStem = mix(vec3(0.66, 0.75, 0.85), vec3(0.88, 0.92, 0.97), vAlong);
-        vec3 bloodStem = mix(vec3(0.32, 0.025, 0.05), vec3(0.66, 0.055, 0.095), vAlong);
+        vec3 whiteStem = mix(vec3(0.72, 0.81, 0.91), vec3(0.93, 0.96, 0.99), vAlong);
+        vec3 bloodStem = mix(vec3(0.30, 0.02, 0.042), vec3(0.68, 0.048, 0.088), vAlong);
         baseCol = mix(whiteStem, bloodStem, b);
         specPow = 32.0;
         specAmt = 0.11;
         sssAmt = 0.06;
     } else if (vPartType < 2.5) {
         // Recurved ruffled petals: porcelain alabaster & sky-blue fold -> vivid Lycoris radiata crimson
-        float midrib = 1.0 - smoothstep(0.0, 0.34, abs(vAcross));
+        float midrib = 1.0 - smoothstep(0.0, 0.36, abs(vAcross));
         float fineVein = 0.94 + 0.06 * sin(vAcross * 18.0 + vAlong * 10.0);
-        vec3 wShadow = vec3(0.70, 0.79, 0.90);
-        vec3 wLit    = vec3(0.97, 0.985, 1.00);
-        vec3 whitePet = mix(wShadow, wLit, 0.32 + 0.68 * vAlong) * fineVein;
-        whitePet = mix(whitePet, vec3(1.0), midrib * 0.25);
+        vec3 wShadow = vec3(0.76, 0.85, 0.95);
+        vec3 wLit    = vec3(0.985, 0.992, 1.00);
+        vec3 whitePet = mix(wShadow, wLit, 0.35 + 0.65 * vAlong) * fineVein;
+        whitePet = mix(whitePet, vec3(1.0), midrib * 0.28);
 
-        vec3 rCore = vec3(0.46, 0.025, 0.055);
-        vec3 rMid  = vec3(0.85, 0.048, 0.105);
-        vec3 rTip  = vec3(0.97, 0.135, 0.185);
+        vec3 rCore = vec3(0.42, 0.016, 0.045);
+        vec3 rMid  = vec3(0.89, 0.038, 0.082);
+        vec3 rTip  = vec3(1.00, 0.155, 0.175);
         vec3 bloodPet = mix(rCore, rMid, smoothstep(0.0, 0.42, vAlong));
         bloodPet = mix(bloodPet, rTip, smoothstep(0.42, 0.98, vAlong));
         bloodPet *= fineVein;
-        bloodPet = mix(bloodPet, vec3(0.62, 0.03, 0.065), midrib * 0.20 * (1.0 - vAlong));
+        bloodPet = mix(bloodPet, vec3(0.58, 0.02, 0.055), midrib * 0.22 * (1.0 - vAlong));
 
-        float tintShift = 0.94 + 0.12 * vFlowerSeed;
+        float tintShift = 0.93 + 0.14 * vFlowerSeed;
         baseCol = mix(whitePet, bloodPet * tintShift, b);
         specPow = 28.0;
-        specAmt = 0.14;
-        sssAmt = 0.46;
+        specAmt = 0.15;
+        sssAmt = 0.50;
     } else if (vPartType < 3.5) {
-        // Soaring whisker stamens
-        vec3 whiteSt = mix(vec3(0.76, 0.84, 0.93), vec3(0.96, 0.98, 1.00), vAlong);
-        vec3 bloodSt = mix(vec3(0.72, 0.04, 0.09), vec3(0.98, 0.18, 0.22), vAlong);
+        // Soaring hair-thin whisker stamens
+        vec3 whiteSt = mix(vec3(0.82, 0.89, 0.96), vec3(0.98, 0.99, 1.00), vAlong);
+        vec3 bloodSt = mix(vec3(0.78, 0.035, 0.08), vec3(1.00, 0.20, 0.22), vAlong);
         baseCol = mix(whiteSt, bloodSt, b);
         specPow = 34.0;
         specAmt = 0.12;
-        sssAmt = 0.40;
+        sssAmt = 0.42;
     } else {
-        // Pollen anthers
-        vec3 whiteAnt = vec3(0.90, 0.86, 0.72);
-        vec3 bloodAnt = vec3(0.98, 0.64, 0.56);
+        // Delicate luminous rose-coral pollen anthers (never muddy gray-brown!)
+        vec3 whiteAnt = vec3(0.95, 0.96, 0.99);
+        vec3 bloodAnt = vec3(1.00, 0.52, 0.38);
         baseCol = mix(whiteAnt, bloodAnt, b);
         specPow = 18.0;
-        specAmt = 0.06;
-        sssAmt = 0.28;
+        specAmt = 0.08;
+        sssAmt = 0.35;
     }
 
     vec3 skyTint = mix(vec3(0.80, 0.88, 0.98), vec3(0.96, 0.86, 0.88), b * 0.45);
@@ -142,7 +142,7 @@ void main() {
 
     // Blend cleanly into misty porcelain horizon fog (never muddies red into grey close up)
     float fogT = smoothstep(uFogStart, uFogEnd, vFogDist);
-    vec3 outCol = mix(lit, uFogColor, fogT * 0.72);
+    vec3 outCol = mix(lit, uFogColor, fogT * 0.88);
     outCol = outCol / (1.0 + outCol * 0.16);
     outCol += (hash12(gl_FragCoord.xy) - 0.5) * (0.8 / 255.0);
 

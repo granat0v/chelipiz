@@ -555,8 +555,8 @@ public final class BloodFlowersPass {
             program.setFloat("uFlash", amb.flashStrength());
             float[] fog = WorldProjection.fog();
             program.setVec3("uFogColor", fog[0], fog[1], fog[2]);
-            program.setFloat("uFogStart", lowPower ? 12f : 22f);
-            program.setFloat("uFogEnd", lowPower ? 26f : 48f);
+            program.setFloat("uFogStart", lowPower ? 10f : 16f);
+            program.setFloat("uFogEnd", lowPower ? 21f : 32f);
 
             // Draw near high-detail Hero spider lilies
             drawMesh(heroMesh, 0f);
@@ -639,13 +639,13 @@ public final class BloodFlowersPass {
             if (midMesh != null) midMesh.dispose();
             builtLowPower = lowPower;
             if (lowPower) {
-                // Tight ultra-dense foreground on software/low-power GPUs (6.25 flowers/m^2!)
-                heroMesh = buildLilyMesh(false, 32, 0.40f, 6.6f, 0f);
-                midMesh = buildLilyMesh(true, 30, 0.78f, 12.2f, 4.8f);
+                // Airy foreground + seamless horizon on software/low-power GPUs
+                heroMesh = buildLilyMesh(false, 32, 0.52f, 8.4f, 0f);
+                midMesh = buildLilyMesh(true, 32, 0.96f, 16.0f, 6.2f);
             } else {
-                // Ultra-dense cinematic meadow on real GPUs (~4,420 3D flowers, 6.9/m^2 hero!)
-                heroMesh = buildLilyMesh(false, 46, 0.38f, 9.2f, 0f);
-                midMesh = buildLilyMesh(true, 48, 0.78f, 20.6f, 7.2f);
+                // Lush cinematic meadow on real GPUs (~4,420 3D flowers, airy spacing matching IMG_6045!)
+                heroMesh = buildLilyMesh(false, 46, 0.50f, 11.8f, 0f);
+                midMesh = buildLilyMesh(true, 48, 0.94f, 26.5f, 9.2f);
             }
         }
     }
@@ -725,7 +725,7 @@ public final class BloodFlowersPass {
 
         // 1: Main outer recurved ruffled ribbon petals (2 quads across on Hero for crisp V-crease midrib!)
         int mainPetals = mid ? 5 : 6;
-        int mainSegs = mid ? 4 : 6;
+        int mainSegs = mid ? 4 : 7;
         for (int p = 0; p < mainPetals; p++) {
             float seed = detHash(p * 1.73f + 0.31f);
             float ang = twoPi * p / mainPetals + (seed - 0.5f) * 0.22f;
@@ -748,9 +748,9 @@ public final class BloodFlowersPass {
             }
         }
 
-        // 2: Secondary inner staggered narrow petals (creates lush tangled umbel head!)
+        // 2: Secondary inner staggered narrow petals (creates lush tangled Tokyo Ghoul umbel head!)
         int innerPetals = mid ? 4 : 6;
-        int innerSegs = mid ? 3 : 5;
+        int innerSegs = mid ? 3 : 6;
         for (int p = 0; p < innerPetals; p++) {
             float seed = detHash(p * 2.41f + 4.7f);
             float ang = twoPi * (p + 0.5f) / innerPetals + (seed - 0.5f) * 0.28f;
@@ -759,7 +759,7 @@ public final class BloodFlowersPass {
 
         // 3: Long sweeping upward-arching whisker stamens + 4: tiny pollen anther tips
         int stamens = mid ? 5 : 10;
-        int stSegs = mid ? 3 : 5;
+        int stSegs = mid ? 3 : 7;
         for (int i = 0; i < stamens; i++) {
             float seed = detHash(i * 3.17f + 9.2f);
             float ang = twoPi * i / stamens + (seed - 0.5f) * 0.34f;
