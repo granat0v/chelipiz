@@ -245,7 +245,7 @@ public final class AimAssist extends Module {
 
         // exponential approach: the step is a fraction of the remaining error, capped — this is
         // what makes the deceleration buttery smooth near the target
-        float approach = 0.32f + 0.22f * (1f - rand * 0.5f);
+        float approach = (float) (0.32 + 0.22 * (1.0 - rand * 0.5));
         float yawStep = yawDiff * approach;
         float pitchStep = pitchDiff * approach;
         yawStep = MathHelper.clamp(yawStep, -yawCap, yawCap);
