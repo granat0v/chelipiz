@@ -1,0 +1,49 @@
+
+Welcome to Gradle 9.8.0!
+
+Here are the highlights of this release:
+ - Java 27 support
+ - Maven mirror settings reuse
+ - Linked problem locations in build output
+
+For more details see https://docs.gradle.org/9.8.0/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+Fabric Loom: 1.19.7
+[optModCompat] dev nested mod: net_lenni0451_reflect (Reflect-1.6.2.jar)
+[optModCompat] dev nested mod: cloth-basic-math (basic-math-0.6.1.jar)
+[optModCompat] dev nested mod: net_lostluma_battery (battery-2.0.0.jar)
+[optModCompat] dev nested mod: com_github_llamalad7_mixinextras (fabric-mixinextras-fabric-0.2.2.jar)
+[optModCompat] dev nested mod: mixinextras (mixinextras-fabric-0.4.1.jar)
+[optModCompat] dev nested mod: com_velocitypowered_velocity-native (velocity-native-3.4.0-SNAPSHOT.jar)
+[optModCompat] dev nested mod: com_ibm_async_asyncutil (asyncutil-0.1.0.jar)
+[optModCompat] dev nested mod: c2me-base (c2me-base-mc1.21.11-0.3.6.0.0-all.jar)
+[optModCompat] dev nested mod: c2me-client-uncapvd (c2me-client-uncapvd-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-fixes-chunkio-threading-issues (c2me-fixes-chunkio-threading-issues-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-fixes-general-threading-issues (c2me-fixes-general-threading-issues-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-fixes-worldgen-threading-issues (c2me-fixes-worldgen-threading-issues-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-fixes-worldgen-vanilla-bugs (c2me-fixes-worldgen-vanilla-bugs-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-notickvd (c2me-notickvd-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-allocs (c2me-opts-allocs-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-chunkio (c2me-opts-chunkio-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-dfc (c2me-opts-dfc-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-math (c2me-opts-math-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-natives-math (c2me-opts-natives-math-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-scheduling (c2me-opts-scheduling-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-worldgen-general (c2me-opts-worldgen-general-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-opts-worldgen-vanilla (c2me-opts-worldgen-vanilla-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-rewrites-chunk-serializer (c2me-rewrites-chunk-serializer-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-rewrites-chunk-system (c2me-rewrites-chunk-system-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-rewrites-chunkio (c2me-rewrites-chunkio-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-server-utils (c2me-server-utils-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: c2me-threading-lighting (c2me-threading-lighting-mc1.21.11-0.3.6.0.0.jar)
+[optModCompat] dev nested mod: com_electronwill_night-config_core (core-3.6.5.jar)
+[optModCompat] dev nested mod: net_objecthunter_exp4j (exp4j-0.4.8.jar)
+[optModCompat] dev nested mod: org_jctools_jctools-core (jctools-core-4.0.5.jar)
+[optModCompat] dev nested mod: mixinsquared (mixinsquared-fabric-0.2.0-beta.6.jar)
+[optModCompat] dev nested mod: org_reactivestreams_reactive-streams (reactive-streams-1.0.4.jar)
+[optModCompat] dev nested mod: io_reactivex_rxjava3_rxjava (rxjava-3.1.12.jar)
+[optModCompat] dev nested mod: com_electronwill_night-config_toml (toml-3.6.5.jar)
