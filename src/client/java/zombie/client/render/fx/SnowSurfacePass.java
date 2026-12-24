@@ -342,6 +342,7 @@ public final class SnowSurfacePass {
             program.setFloat("uTime", WorldFx.time());
             program.setFloat("uCover", amb.snowCoverStrength());
             program.setFloat("uSparkle", amb.snowSparkle());
+            program.setFloat("uFrost", amb.frostEdges());
             float worldMaxDist = Math.min(512f, Math.max(192f, (mc.options.getViewDistance().getValue() + 2) * 16f));
             program.setFloat("uRadius", worldMaxDist);
             program.setFloat("uLodScale", Optimazer.isLowPower() ? 0.65f : 1.0f);

@@ -149,6 +149,87 @@ float cloudPlane(vec3 dir, float scale, vec2 drift, float coverage) {
     return smoothstep(1.0 - coverage, 1.0 - coverage + 0.32, shape);
 }
 
+// Fast 3-octave billowing noise for Atmospheric Clouds 2.0 volumetric raymarch
+float fbmCloud(vec2 p) {
+    float v = 0.0;
+    float a = 0.54;
+    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+    for (int i = 0; i < 3; i++) {
+        v += a * vnoise2(p);
+        p = rot * p * 2.08 + vec2(4.7, 2.3);
+        a *= 0.48;
+    }
+    return v;
+}
+
+float evalCloudShape(vec2 pUv, float coverage) {
+    float base = fbmCloud(pUv);
+    float billow = 1.0 - abs(vnoise2(pUv * 2.15 + vec2(1.9, 5.1)) * 2.0 - 1.0);
+    float shape = base * 0.74 + billow * billow * 0.26;
+    return smoothstep(1.0 - coverage, 1.0 - coverage + 0.34, shape);
+}
+
+// Atmospheric Clouds 2.0: 6-step volumetric cumulus shell (vertical billowing profile,
+// 1-tap directional Beer-Lambert self-shadowing, powder brightening, silver-lining forward
+// scattering) layered seamlessly in front of a high-altitude windswept cirrus veil.
+vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage,
+                   vec3 shadowCol, vec3 litCol, vec3 rimCol,
+                   float cirrusAmt, float silverGain, float maxAlpha) {
+    if (dir.y <= 0.005) {
+        return vec4(0.0);
+    }
+    float sunDot = max(0.0, dot(dir, sunDir));
+    float elev = max(dir.y, 0.048);
+    vec2 baseUv = dir.xz / (elev + 0.165) * scale;
+    vec2 sunHor = vec2(sunDir.x, sunDir.z);
+    float sunLen = length(sunHor);
+    vec2 sunStep = (sunLen > 1e-4 ? sunHor / sunLen : vec2(0.0, -1.0)) * (0.11 * scale);
+
+    float trans = 1.0;
+    vec3 accum = vec3(0.0);
+    float hg = pow(sunDot, 5.0);
+
+    for (int i = 0; i < 6; i++) {
+        float h = (float(i) + 0.5) / 6.0;
+        vec2 pUv = baseUv * mix(1.07, 0.84, h) + wind * (1.0 + h * 0.22);
+        float profile = smoothstep(0.0, 0.22, h) * (1.0 - smoothstep(0.56, 1.0, h));
+        float d = evalCloudShape(pUv, coverage) * profile;
+        if (d > 0.01) {
+            float sD = evalCloudShape(pUv + sunStep * (0.95 + h * 0.55), coverage);
+            float beer = exp(-sD * 2.55);
+            float powder = 1.0 - exp(-d * 3.5);
+            float light = clamp(beer * (0.58 + 0.42 * h) * (0.64 + 0.36 * powder) + 0.14 * h, 0.0, 1.0);
+            float silver = hg * exp(-d * 1.65) * silverGain * (0.45 + 0.55 * h);
+            vec3 stepCol = mix(shadowCol, litCol, light) + rimCol * silver;
+            float stepA = clamp(d * 0.62, 0.0, 0.86);
+            accum += trans * stepCol * stepA;
+            trans *= (1.0 - stepA);
+            if (trans < 0.04) {
+                break;
+            }
+        }
+    }
+
+    float horFade = smoothstep(0.005, 0.135, dir.y);
+    float cirrus = 0.0;
+    vec3 cirrusCol = litCol;
+    if (cirrusAmt > 0.01) {
+        vec2 cUv = dir.xz / (dir.y + 0.23) * (scale * 0.92) + wind * 0.32;
+        float streak = ridged2(vec2(cUv.x * 1.55, cUv.y * 0.62) + vec2(uTime * 0.004, 0.0));
+        float wisp = fbmCloud(cUv * 2.1 - wind * 0.16);
+        cirrus = smoothstep(0.46, 0.86, streak * 0.62 + wisp * 0.38) * cirrusAmt * horFade * 0.55;
+        cirrusCol = mix(litCol, rimCol, 0.28 + 0.45 * hg);
+    }
+
+    float cumA = (1.0 - trans) * horFade;
+    float alpha = clamp((cumA + cirrus * trans) * maxAlpha, 0.0, maxAlpha);
+    if (alpha <= 0.004) {
+        return vec4(0.0);
+    }
+    vec3 premul = (accum * horFade + cirrusCol * (cirrus * trans)) * maxAlpha;
+    return vec4(clamp(premul / alpha, 0.0, 4.0), alpha);
+}
+
 // ------------------------------------------------------------------ hero sky scenes
 
 vec3 renderBlackHole(vec3 dir) {
@@ -401,12 +482,11 @@ vec3 renderBlizzard(vec3 dir) {
     vec3 zenithCol = vec3(0.11, 0.17, 0.29);
     vec3 col = mix(horizonCol, zenithCol, smoothstep(0.04, 0.65, elev));
 
-    // Heavy brooding winter clouds
-    float c1 = cloudPlane(dir, 1.45, vec2(uTime * 0.16, uTime * 0.06), 0.80);
-    float c2 = cloudPlane(dir, 3.2, vec2(uTime * 0.30, uTime * 0.11), 0.62);
-    vec3 cDark = vec3(0.10, 0.15, 0.25);
-    vec3 cLit = vec3(0.64, 0.74, 0.86);
-    col = mix(col, mix(cDark, cLit, 0.25 + 0.50 * c2 + pow(sunDot, 5.0) * 0.42), c1 * 0.86);
+    // Volumetric brooding winter storm clouds (Clouds 2.0) moving fast with wind
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.14, uTime * 0.05), 1.32, 0.80,
+                            vec3(0.09, 0.14, 0.24), vec3(0.60, 0.70, 0.82), vec3(0.84, 0.91, 1.0),
+                            0.35, 0.45, 0.90);
+    col = mix(col, cl.rgb, cl.a);
 
     // Muted icy glow through storm ceiling
     col += vec3(0.76, 0.88, 1.0) * pow(sunDot, 14.0) * 0.48;
@@ -437,8 +517,7 @@ vec3 renderMorningDawn(vec3 dir) {
                                       normalize(vec3(sunDir.x, 0.0, sunDir.z)))), 2.8);
     col = mix(col, gold, exp(-max(0.0, elev) * 7.8) * (0.38 + 0.62 * sunAz));
 
-    // Layered morning clouds first so crepuscular rays emerge organically from cloud gaps!
-    float c1 = cloudPlane(dir, 1.15, vec2(uTime * 0.008, -uTime * 0.003), 0.56);
+    // Layered cloud-gap check so crepuscular rays emerge organically from cloud breaks
     float cloudSample = cloudPlane(normalize(mix(dir, sunDir, 0.42)), 1.15, vec2(uTime * 0.008, -uTime * 0.003), 0.56);
     float gap = 1.0 - smoothstep(0.25, 0.85, cloudSample);
 
@@ -450,15 +529,13 @@ vec3 renderMorningDawn(vec3 dir) {
     col += vec3(1.0, 0.82, 0.50) * pow(sunDot, 95.0) * 0.90;
     col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9988, 0.9995, sunDot) * 2.8;
 
-    // Sculpted morning clouds with deep indigo shadows and molten coral-gold undersides
-    if (c1 > 0.01 && dir.y > 0.01) {
-        vec3 shadowC = vec3(0.24, 0.22, 0.40);
-        vec3 rimC = mix(vec3(0.96, 0.48, 0.34), vec3(1.0, 0.86, 0.54), pow(sunDot, 2.2));
-        float silver = pow(sunDot, 7.0) * (1.0 - c1 * 0.58);
-        vec3 cCol = mix(shadowC, rimC, smoothstep(0.0, 0.82, 0.25 + pow(sunDot, 1.9) * 0.90 - c1 * 0.40))
-                  + vec3(1.0, 0.82, 0.50) * silver * 0.65;
-        col = mix(col, cCol, c1 * smoothstep(0.0, 0.12, dir.y) * 0.82);
-    }
+    // Volumetric morning clouds (Clouds 2.0) with deep indigo bases, coral-gold rims & silver lining
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.010, -uTime * 0.004), 1.12, 0.58,
+                            vec3(0.20, 0.18, 0.36),
+                            mix(vec3(0.95, 0.48, 0.34), vec3(1.0, 0.86, 0.54), pow(sunDot, 2.0)),
+                            vec3(1.0, 0.86, 0.56),
+                            0.48, 0.78, 0.88);
+    col = mix(col, cl.rgb, cl.a);
 
     col += starField(dir, 0.50, 0.30 * smoothstep(0.42, 0.88, elev));
     return aces(col);
@@ -569,13 +646,13 @@ vec3 renderSakuraDawn(vec3 dir) {
     col += vec3(1.0, 0.92, 0.82) * pow(sunDot, 90.0) * 0.80;
     col += vec3(1.0, 0.96, 0.90) * smoothstep(0.9986, 0.9994, sunDot) * 2.2;
 
-    float c1 = cloudPlane(dir, 1.10, vec2(uTime * 0.009, uTime * 0.003), 0.62);
-    if (c1 > 0.01 && dir.y > 0.01) {
-        vec3 base = vec3(0.46, 0.34, 0.58);
-        vec3 lit = mix(vec3(1.0, 0.70, 0.76), vec3(1.0, 0.90, 0.82), pow(sunDot, 2.2));
-        col = mix(col, mix(base, lit, smoothstep(0.0, 0.80, 0.35 + pow(sunDot, 1.6) * 0.65 - c1 * 0.30)),
-                  c1 * smoothstep(0.0, 0.12, dir.y) * 0.84);
-    }
+    // Volumetric pastel rose-apricot spring cumulus + airy pink cirrus (Clouds 2.0)
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.010, uTime * 0.004), 1.08, 0.62,
+                            vec3(0.42, 0.30, 0.56),
+                            mix(vec3(1.0, 0.68, 0.76), vec3(1.0, 0.90, 0.82), pow(sunDot, 2.0)),
+                            vec3(1.0, 0.92, 0.86),
+                            0.44, 0.62, 0.88);
+    col = mix(col, cl.rgb, cl.a);
 
     return aces(col);
 }
@@ -615,13 +692,13 @@ vec3 renderAmberSunset(vec3 dir) {
     col += vec3(1.0, 0.78, 0.34) * pow(sunDot, 75.0) * 1.10;
     col += vec3(1.0, 0.92, 0.70) * smoothstep(0.9982, 0.9992, sunDot) * 3.0;
 
-    float c1 = cloudPlane(dir, 1.30, vec2(uTime * 0.014, uTime * 0.004), 0.62);
-    if (c1 > 0.01 && dir.y > 0.01) {
-        vec3 darkC = vec3(0.14, 0.05, 0.10);
-        vec3 goldEdge = vec3(1.0, 0.58, 0.18);
-        float rim = (1.0 - c1 * 0.66) * (0.22 + 0.95 * pow(sunDot, 2.2));
-        col = mix(col, mix(darkC, goldEdge, clamp(rim, 0.0, 1.0)), c1 * smoothstep(0.0, 0.12, dir.y) * 0.88);
-    }
+    // Volumetric sunset storm decks with blazing gold-crimson silver lining (Clouds 2.0)
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.014, uTime * 0.005), 1.24, 0.62,
+                            vec3(0.11, 0.04, 0.09),
+                            mix(vec3(0.84, 0.34, 0.16), vec3(1.0, 0.62, 0.22), pow(sunDot, 1.8)),
+                            vec3(1.0, 0.80, 0.38),
+                            0.42, 0.92, 0.90);
+    col = mix(col, cl.rgb, cl.a);
 
     return aces(col * 1.04);
 }
@@ -681,28 +758,19 @@ vec3 renderThunderstorm(vec3 dir) {
     col = mix(col, zenithCol, smoothstep(0.16, 0.72, up));
 
     if (dir.y > -0.06) {
-        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.14);
-        float d1 = fbm2(uv * 0.85 + vec2(uTime * 0.042, -uTime * 0.020));
-        float d2 = fbm2(uv * 2.05 + vec2(uTime * 0.078, uTime * 0.030) + d1 * 0.65);
-        float anvil = smoothstep(0.20, 0.76, d1 * 0.60 + d2 * 0.40);
-
-        vec3 cloudBelly = vec3(0.020, 0.026, 0.046);
-        vec3 cloudMid = vec3(0.095, 0.118, 0.175);
-        vec3 cloudEdge = vec3(0.26, 0.33, 0.45);
-        vec3 cCol = mix(cloudBelly, cloudMid, smoothstep(0.22, 0.76, d1 * 0.5 + d2 * 0.5));
-        float rimBreak = smoothstep(0.42, 0.18, d2) * smoothstep(0.0, 0.35, up);
-        cCol += cloudEdge * (exp(-max(0.0, dir.y) * 5.2) * (1.0 - d2 * 0.5) * 0.48 + rimBreak * 0.28);
-
-        float pulseCycle = 0.5 + 0.5 * sin(uTime * 1.15 + d1 * 4.5);
+        vec3 stormSun = normalize(vec3(-0.18, 0.32, -0.93));
+        vec4 volStorm = evalVolClouds(dir, stormSun, vec2(uTime * 0.042, -uTime * 0.018), 1.05, 0.78,
+                                      vec3(0.018, 0.024, 0.044), vec3(0.11, 0.14, 0.21), vec3(0.30, 0.38, 0.52),
+                                      0.18, 0.48, 0.94);
+        float pulseCycle = 0.5 + 0.5 * sin(uTime * 1.15 + dir.x * 3.5);
         float sheetGate = smoothstep(0.92, 0.99, pulseCycle) * 0.45 + uFlash * 1.35;
-        float pocket = smoothstep(0.38, 0.84, fbm2(uv * 0.82 + vec2(floor(uTime * 1.6) * 2.3, 1.9)));
-        float innerGlow = (1.0 - smoothstep(0.22, 0.72, d2)) * anvil;
-        cCol += vec3(0.58, 0.74, 1.0) * (innerGlow * pocket * 1.85 + 0.22 * anvil) * sheetGate;
-
-        col = mix(col, cCol, anvil * smoothstep(-0.06, 0.12, dir.y) * 0.95);
+        vec2 uv = dir.xz / (max(0.05, dir.y) + 0.14);
+        float pocket = smoothstep(0.36, 0.82, fbmCloud(uv * 0.82 + vec2(floor(uTime * 1.6) * 2.3, 1.9)));
+        vec3 stormCol = volStorm.rgb + vec3(0.58, 0.74, 1.0) * (pocket * 1.65 + 0.20) * sheetGate * volStorm.a;
+        col = mix(col, stormCol, volStorm.a);
 
         // Distant slanting rain curtains falling smoothly from cloud base into horizon haze
-        float curtain = fbm2(vec2(dir.x * 7.5 + dir.z * 3.8 + dir.y * 2.2 + uTime * 0.18, dir.y * 1.4));
+        float curtain = fbmCloud(vec2(dir.x * 7.5 + dir.z * 3.8 + dir.y * 2.2 + uTime * 0.18, dir.y * 1.4));
         float rainBand = smoothstep(0.24, -0.02, dir.y) * smoothstep(-0.08, 0.04, dir.y);
         col = mix(col, vec3(0.11, 0.15, 0.22), rainBand * (0.35 + 0.55 * curtain) * 0.65);
     }
@@ -771,7 +839,6 @@ vec3 renderGoldenAutumn(vec3 dir) {
     col = mix(col, vec3(1.0, 0.68, 0.30), exp(-up * 6.8) * (0.30 + 0.60 * sunAz));
 
     // Cloud-occluded golden autumn crepuscular rays
-    float c1 = cloudPlane(dir, 1.15, vec2(uTime * 0.012, -uTime * 0.004), 0.58);
     float cSun = cloudPlane(normalize(mix(dir, sunDir, 0.45)), 1.15, vec2(uTime * 0.012, -uTime * 0.004), 0.58);
     float gap = 1.0 - smoothstep(0.25, 0.82, cSun);
     col += vec3(1.0, 0.72, 0.36) * gap * pow(sunDot, 5.2) * smoothstep(-0.02, 0.16, up) * 0.46;
@@ -781,15 +848,13 @@ vec3 renderGoldenAutumn(vec3 dir) {
     col += vec3(1.0, 0.86, 0.56) * pow(sunDot, 90.0) * 0.90;
     col += vec3(1.0, 0.95, 0.82) * smoothstep(0.9984, 0.9994, sunDot) * 2.7;
 
-    // Sculpted copper-rimmed autumn clouds
-    if (c1 > 0.01 && dir.y > 0.01) {
-        vec3 shadowC = vec3(0.28, 0.22, 0.30);
-        vec3 rimC = mix(vec3(0.92, 0.50, 0.26), vec3(1.0, 0.84, 0.50), pow(sunDot, 2.0));
-        float silver = pow(sunDot, 6.0) * (1.0 - c1 * 0.55);
-        vec3 cloudCol = mix(shadowC, rimC, smoothstep(0.0, 0.85, 0.24 + pow(sunDot, 1.8) * 0.82 - c1 * 0.38))
-                      + vec3(1.0, 0.78, 0.42) * silver * 0.58;
-        col = mix(col, cloudCol, c1 * smoothstep(0.01, 0.12, dir.y) * 0.84);
-    }
+    // Volumetric copper-rimmed autumn clouds + wispy cirrus veil (Clouds 2.0)
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.012, -uTime * 0.005), 1.12, 0.58,
+                            vec3(0.24, 0.18, 0.26),
+                            mix(vec3(0.90, 0.48, 0.24), vec3(1.0, 0.82, 0.48), pow(sunDot, 1.9)),
+                            vec3(1.0, 0.82, 0.48),
+                            0.45, 0.72, 0.88);
+    col = mix(col, cl.rgb, cl.a);
 
     return aces(col * 1.04);
 }
@@ -834,14 +899,13 @@ vec3 renderWinterFrost(vec3 dir) {
     float topArc = exp(-pow((ang - 0.384) / 0.024, 2.0)) * smoothstep(sunDir.y + 0.25, sunDir.y + 0.38, dir.y);
     col += vec3(0.96, 0.92, 1.0) * topArc * 0.45;
 
-    // Delicate sweeping ice cirrus clouds
-    if (dir.y > 0.02) {
-        vec2 uv = dir.xz / (dir.y + 0.18);
-        float c1 = fbm2(uv * 1.35 + vec2(uTime * 0.010, 1.3));
-        float c2 = ridged2(uv * 2.4 - vec2(uTime * 0.006, 0.4));
-        float cirrus = smoothstep(0.46, 0.86, c1 * 0.7 + c2 * 0.3);
-        col = mix(col, vec3(0.90, 0.95, 1.0), cirrus * 0.38 * smoothstep(0.02, 0.20, dir.y));
-    }
+    // Sweeping arctic ice cumulus + delicate high-altitude windswept cirrus (Clouds 2.0)
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.014, 0.006 * uTime), 1.08, 0.44,
+                            vec3(0.46, 0.60, 0.78),
+                            vec3(0.90, 0.95, 1.00),
+                            vec3(1.00, 0.98, 0.96),
+                            0.72, 0.55, 0.66);
+    col = mix(col, cl.rgb, cl.a);
     return aces(col * 1.03);
 }
 
@@ -932,19 +996,19 @@ vec3 renderEmeraldMist(vec3 dir) {
 
     vec3 sunDir = normalize(vec3(-0.06, 0.23, -0.97));
     float s = max(0.0, dot(dir, sunDir));
-    float c1 = cloudPlane(dir, 1.12, vec2(uTime * 0.016, -uTime * 0.006), 0.64);
     float cSun = cloudPlane(normalize(mix(dir, sunDir, 0.42)), 1.12, vec2(uTime * 0.016, -uTime * 0.006), 0.64);
     float gap = 1.0 - smoothstep(0.25, 0.80, cSun);
 
     col += vec3(0.66, 0.98, 0.84) * gap * pow(s, 5.5) * 0.52;
     col += vec3(0.92, 1.0, 0.96) * smoothstep(0.997, 0.9994, s) * 2.1;
 
-    if (dir.y > 0.01) {
-        vec3 baseC = vec3(0.06, 0.16, 0.19);
-        vec3 mintC = mix(vec3(0.42, 0.78, 0.70), vec3(0.84, 1.0, 0.92), pow(s, 2.2));
-        col = mix(col, mix(baseC, mintC, smoothstep(0.0, 0.85, 0.28 + pow(s, 1.8) * 0.72 - c1 * 0.35)),
-                  c1 * 0.76 * smoothstep(0.01, 0.16, dir.y));
-    }
+    // Volumetric mint-lit emerald cumulus decks (Clouds 2.0)
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.015, -uTime * 0.006), 1.10, 0.64,
+                            vec3(0.05, 0.14, 0.18),
+                            mix(vec3(0.38, 0.74, 0.66), vec3(0.84, 1.0, 0.92), pow(s, 2.0)),
+                            vec3(0.84, 1.0, 0.92),
+                            0.40, 0.65, 0.82);
+    col = mix(col, cl.rgb, cl.a);
     return aces(col * 1.04);
 }
 

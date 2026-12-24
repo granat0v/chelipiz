@@ -222,6 +222,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(() -> snowCover.isEnabled() && snowFootprints.isEnabled()));
     private final NumberSetting snowSparkle = add(new NumberSetting("Snow sparkle", 65, 0, 100, 5).suffix("%")
             .visibleWhen(snowCover::isEnabled));
+    private final NumberSetting frostEdges = add(new NumberSetting("Frost edges", 70, 0, 100, 5).suffix("%")
+            .visibleWhen(snowCover::isEnabled)
+            .describe("Delicate hoarfrost, hanging icicle fringe and rim ice along shaded block edges in winter"));
+    private final BoolSetting breathSteam = add(new BoolSetting("Breath steam", true)
+            .visibleWhen(snowCover::isEnabled)
+            .describe("Soft translucent puffs of frosty breath exhaled by you and nearby living entities in cold weather"));
     private final BoolSetting autumnLeaves = add(new BoolSetting("Autumn leaves", true)
             .describe("Tumbling 3D maple, oak & birch leaves plus wind-drifted piles on ground blocks"));
     private final ModeSetting leafMode = add(new ModeSetting("Leaf mode", "Season", "Season", "Always", "Sakura")
@@ -418,8 +424,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] snowSettings() {
-        return new Setting<?>[]{snowCover, snowMode, snowAmount, snowSparkle, wind, windDirection, dynamicWind,
-                snowFootprints, footprintDepth, footprintFade};
+        return new Setting<?>[]{snowCover, snowMode, snowAmount, snowSparkle, frostEdges, breathSteam,
+                wind, windDirection, dynamicWind, snowFootprints, footprintDepth, footprintFade};
     }
 
     public Setting<?>[] leavesSettings() {
@@ -1502,6 +1508,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float footprintDepth() { return footprintDepth.getFloat(); }
     public float footprintFadeSeconds() { return footprintFade.getFloat(); }
     public float snowSparkle() { return snowSparkle.getFloat() / 100f; }
+    public float frostEdges() { return frostEdges.getFloat() / 100f; }
 
     private final float[] sunBuf = new float[3];
     private final float[] sunProjBuf = new float[3];
@@ -2090,7 +2097,142 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
         // 4) Event particles (hits, steps, jumps, totem pops, snow kicks, splash droplets)
         renderEventParticles(dt);
+
+        // 5) Frosty breath steam exhaled by player & nearby living entities in winter / cold biomes
+        tickAndRenderBreathSteam(dt, cx, cy, cz);
         WorldFx.glow(0f);
+    }
+
+    // ------------------------------------------------------------------ Frosty breath steam (zero-GC ring buffer)
+    private static final int MAX_BREATH = 160;
+    private final double[] bX = new double[MAX_BREATH];
+    private final double[] bY = new double[MAX_BREATH];
+    private final double[] bZ = new double[MAX_BREATH];
+    private final float[] bVx = new float[MAX_BREATH];
+    private final float[] bVy = new float[MAX_BREATH];
+    private final float[] bVz = new float[MAX_BREATH];
+    private final float[] bAge = new float[MAX_BREATH];
+    private final float[] bLife = new float[MAX_BREATH];
+    private final float[] bSize = new float[MAX_BREATH];
+    private final float[] bRot = new float[MAX_BREATH];
+    private final float[] bSeed = new float[MAX_BREATH];
+    private int bHead;
+    private int bCount;
+    private final WeakHashMap<Entity, Float> breathTimers = new WeakHashMap<>();
+
+    private void spawnBreathBurst(double mx, double my, double mz, double fwdX, double fwdZ, boolean sprinting) {
+        int puffs = sprinting ? 4 : 3;
+        for (int k = 0; k < puffs; k++) {
+            int idx = bHead;
+            bHead = (bHead + 1) % MAX_BREATH;
+            if (bCount < MAX_BREATH) bCount++;
+            double jx = (random.nextDouble() - 0.5) * 0.06;
+            double jy = (random.nextDouble() - 0.5) * 0.04;
+            double jz = (random.nextDouble() - 0.5) * 0.06;
+            float fwdSpd = (sprinting ? 0.58f : 0.42f) + random.nextFloat() * 0.22f + k * 0.09f;
+            bX[idx] = mx + fwdX * (k * 0.055) + jx;
+            bY[idx] = my + jy;
+            bZ[idx] = mz + fwdZ * (k * 0.055) + jz;
+            bVx[idx] = (float) (fwdX * fwdSpd) + (random.nextFloat() - 0.5f) * 0.09f;
+            bVy[idx] = -0.04f + random.nextFloat() * 0.07f;
+            bVz[idx] = (float) (fwdZ * fwdSpd) + (random.nextFloat() - 0.5f) * 0.09f;
+            bAge[idx] = 0f;
+            bLife[idx] = (sprinting ? 0.95f : 1.35f) + random.nextFloat() * 0.55f;
+            bSize[idx] = (sprinting ? 0.16f : 0.135f) + random.nextFloat() * 0.05f;
+            bRot[idx] = random.nextFloat() * 6.283f;
+            bSeed[idx] = random.nextFloat() * 50f;
+        }
+    }
+
+    private void tickAndRenderBreathSteam(float dt, double cx, double cy, double cz) {
+        boolean active = breathSteam.isEnabled() && snowCover.isEnabled() && snow3dActive()
+                && mc.world != null && mc.player != null;
+        if (!active && bCount == 0) {
+            breathTimers.clear();
+            return;
+        }
+
+        if (active && dt > 0f) {
+            int maxEntities = Optimazer.isLowPower() ? 6 : 12;
+            int emitted = 0;
+            for (Entity e : mc.world.getEntities()) {
+                if (!(e instanceof LivingEntity) || !e.isAlive() || e.isRemoved()) continue;
+                boolean isSelf = e == mc.player;
+                double ex = e.getX();
+                double ez = e.getZ();
+                double dx = ex - cx;
+                double dz = ez - cz;
+                if (!isSelf && dx * dx + dz * dz > 18.0 * 18.0) continue;
+                if (!isSelf && emitted >= maxEntities) continue;
+                emitted++;
+
+                Float prev = breathTimers.get(e);
+                float timer = prev == null ? (0.4f + random.nextFloat() * 1.4f) : prev - dt;
+                if (timer <= 0f) {
+                    boolean sprint = e.isSprinting();
+                    double radYaw = Math.toRadians(e.getYaw());
+                    double fwdX = -Math.sin(radYaw);
+                    double fwdZ = Math.cos(radYaw);
+                    double camDistSq = (cx - ex) * (cx - ex) + (cz - ez) * (cz - ez);
+                    double ahead = (isSelf && camDistSq < 0.72) ? 0.46 : 0.28;
+                    double mouthY = e.getY() + e.getHeight() * (isSelf && camDistSq < 0.72 ? 0.80 : 0.84);
+                    spawnBreathBurst(ex + fwdX * ahead, mouthY, ez + fwdZ * ahead, fwdX, fwdZ, sprint);
+                    timer = (sprint ? 1.25f : 2.35f) + random.nextFloat() * 0.65f;
+                }
+                breathTimers.put(e, timer);
+            }
+        }
+
+        if (bCount == 0) return;
+
+        float daylight = mc.world != null
+                ? daylightFactor(mc.world, zombie.client.render.world.WorldProjection.tickDelta())
+                : 0.8f;
+        float bright = 0.72f + 0.28f * daylight;
+        int cr = Math.round(224f * bright);
+        int cg = Math.round(238f * bright);
+        int cb = Math.round(255f * bright);
+        int rgb = (cr << 16) | (cg << 8) | cb;
+
+        float windX = windDirX * windStrengthNow * 0.85f;
+        float windZ = windDirZ * windStrengthNow * 0.85f;
+        float drag = (float) Math.pow(0.28, dt);
+
+        WorldFx.glow(0f);
+        int start = (bHead - bCount + MAX_BREATH) % MAX_BREATH;
+        int aliveCount = 0;
+        for (int n = 0; n < bCount; n++) {
+            int i = (start + n) % MAX_BREATH;
+            float age = bAge[i] + dt;
+            float life = bLife[i];
+            if (age >= life) {
+                bAge[i] = life;
+                continue;
+            }
+            aliveCount++;
+            bAge[i] = age;
+            bVx[i] *= drag;
+            bVz[i] *= drag;
+            bVy[i] = bVy[i] * drag + 0.30f * dt;
+            bX[i] += (bVx[i] + windX) * dt;
+            bY[i] += bVy[i] * dt;
+            bZ[i] += (bVz[i] + windZ) * dt;
+            bRot[i] += dt * 0.35f;
+
+            float t = age / life;
+            float fadeIn = Math.min(1f, t / 0.14f);
+            float fadeOut = (1f - t) * (1f - t);
+            float a = fadeIn * fadeOut * 0.32f;
+            if (a <= 0.008f) continue;
+
+            float size = bSize[i] * (0.42f + 1.65f * t);
+            WorldFx.param(1f, bSeed[i], 1f);
+            WorldFx.billboard(false, WorldFx.SMOKE, bX[i], bY[i], bZ[i], size, bRot[i], alpha(rgb, a));
+        }
+        WorldFx.resetParam();
+        if (aliveCount == 0) {
+            bCount = 0;
+        }
     }
 
     private void addFallenLeaf(double x, double y, double z, float rot, float size, int shape, int color) {

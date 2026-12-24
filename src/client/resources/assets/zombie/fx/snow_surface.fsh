@@ -21,6 +21,7 @@ uniform vec3 uCamPos;
 uniform float uTime;
 uniform float uCover;          // 0..1 snow coverage strength on block tops
 uniform float uSparkle;        // 0..1 micro crystal glint intensity
+uniform float uFrost;          // 0..1 hoarfrost, icicle fringe & rim ice on shaded block edges
 uniform float uRadius;         // world render-distance coverage edge (blocks)
 uniform float uLodScale;       // 0.65 on lowPower, 1.0 normal (shrinks high-detail radii, keeps full world cover!)
 uniform float uDepthScale;     // 0.3..1.8 3D footprint relief depth
@@ -165,6 +166,60 @@ vec4 evalSeasonTint(vec3 worldPos, float dist) {
 
     vec3 outCol = clamp(targetCol * shade * (0.85 + 0.15 * uDaylight), 0.0, 1.0);
     return vec4(outCol, clamp(foliageMask * alphaK * distFade, 0.0, 0.92));
+}
+
+// Delicate winter hoarfrost, hanging icicle scallops & shaded-side crystalline rime on vertical block edges
+vec4 evalFrostEdge(vec3 worldPos, vec3 relPos, vec3 n, float dist, float maxDist, float lightLevel, float frostEnd) {
+    if (uFrost <= 0.01 || dist >= frostEnd) {
+        return vec4(0.0);
+    }
+    float sideMask = (1.0 - smoothstep(0.30, 0.62, n.y)) * smoothstep(-0.35, -0.02, n.y);
+    if (sideMask <= 0.01) {
+        return vec4(0.0);
+    }
+    float fadeDist = (1.0 - smoothstep(frostEnd * 0.68, frostEnd, dist))
+                   * (1.0 - smoothstep(maxDist * 0.84, maxDist, dist));
+    if (fadeDist <= 0.01) {
+        return vec4(0.0);
+    }
+
+    float edgeX = dot(worldPos.xz, abs(n.x) > abs(n.z) ? vec2(0.0, 1.0) : vec2(1.0, 0.0));
+    float yInBlock = fract(worldPos.y);
+    float blockHash = hash12(floor(worldPos.xz - n.xz * 0.08) + floor(worldPos.y) * 17.3);
+
+    // Top-lip snow cornice + delicate jagged hanging icicle scallops (0.07..0.28 blocks down)
+    float dripWave = abs(sin(edgeX * 18.5 + blockHash * 6.283));
+    float dripTooth = smoothstep(0.35, 0.92, dripWave)
+                    * (0.55 + 0.45 * vnoise2(vec2(edgeX * 9.5, floor(worldPos.y) * 3.1)));
+    float lipLen = 0.07 + 0.21 * dripTooth * (0.45 + 0.55 * blockHash);
+    float icicleMask = smoothstep(1.0 - lipLen, 1.0 - lipLen * 0.35, yInBlock)
+                     * smoothstep(0.999, 0.96, yInBlock * 0.995);
+
+    // Crystalline rime frost dusting along shaded / north-facing walls & bottom splash rim
+    float shadeSide = 0.35 + 0.65 * smoothstep(0.20, -0.55, dot(n, uSunDir));
+    float crystal1 = vnoise2(vec2(edgeX, worldPos.y) * 22.0 + blockHash * 7.0);
+    float crystal2 = vnoise2(vec2(edgeX, worldPos.y) * 48.0 - 4.3);
+    float rime = smoothstep(0.48, 0.84, crystal1 * 0.62 + crystal2 * 0.38) * shadeSide;
+    float edgeBand = max(smoothstep(0.82, 0.99, yInBlock), smoothstep(0.16, 0.01, yInBlock) * 0.65);
+    float frostAmt = max(icicleMask * 0.92, rime * (0.28 + 0.58 * edgeBand));
+    if (frostAmt <= 0.01) {
+        return vec4(0.0);
+    }
+
+    vec3 viewDir = normalize(-relPos);
+    vec3 halfV = normalize(uSunDir + viewDir);
+    float sb = max(0.0, dot(n, halfV));
+    float s2 = sb * sb;
+    float iceSpec = s2 * s2 * s2 * s2 * 0.42;
+
+    float lit = clamp(0.48 + 0.52 * max(0.0, (dot(n, uSunDir) + 0.35) / 1.35), 0.0, 1.0);
+    vec3 iceShadow = vec3(0.60, 0.76, 0.96);
+    vec3 iceBright = vec3(0.95, 0.985, 1.00);
+    vec3 frostCol = mix(iceShadow, iceBright, clamp(lit * 0.78 + icicleMask * 0.30, 0.0, 1.0)) * lightLevel;
+    frostCol += vec3(0.96, 0.99, 1.00) * iceSpec * (0.4 + 0.6 * uDaylight);
+
+    float alpha = clamp(frostAmt * sideMask * fadeDist * uFrost * clamp(uCover * 1.35, 0.0, 1.0) * 0.78, 0.0, 0.82);
+    return vec4(clamp(frostCol, 0.0, 1.0), alpha);
 }
 
 void main() {
@@ -316,7 +371,16 @@ void main() {
     }
 
     float topMask = smoothstep(0.62, 0.82, n.y);
+    float snowNearEarly = 26.0 * uLodScale;
+    float lightEarly = clamp(uDaylight + uFlash * 0.70, 0.22, 1.02);
     if (topMask <= 0.01) {
+        if (uCover > 0.005 && uFrost > 0.01) {
+            vec4 fr = evalFrostEdge(worldPos, relPos, n, dist, maxDist, lightEarly, snowNearEarly * 1.45);
+            if (fr.a > 0.008) {
+                fragColor = fr;
+                return;
+            }
+        }
         if (hasSeason) {
             vec4 st = evalSeasonTint(worldPos, dist);
             if (st.a > 0.008) {
@@ -431,15 +495,30 @@ void main() {
     snowCol += vec3(0.78, 0.89, 1.0) * sss * lightLevel;
     snowCol += vec3(0.95, 0.98, 1.0) * spec;
 
-    if (uSparkle > 0.01 && dist < snowNear * 0.92) {
-        float spMax = snowNear * 0.92;
-        vec3 spCell = floor(vec3(wUv.x, worldPos.y, wUv.y) * 24.0);
-        float sh = hash13(spCell);
-        if (sh > 0.948) {
-            vec3 jDir = normalize(vec3(hash13(spCell + 7.1) - 0.5, 0.85, hash13(spCell + 13.7) - 0.5));
-            float glint = pow(max(0.0, dot(reflect(-viewDir, jDir), uSunDir)), 32.0);
-            float twinkle = 0.62 + 0.38 * sin(uTime * 4.5 + sh * 80.0);
-            snowCol += vec3(0.98, 0.99, 1.0) * glint * twinkle * uSparkle * (1.0 - dist / spMax) * 1.1;
+    if (uSparkle > 0.01 && dist < snowNear * 0.95) {
+        float spMax = snowNear * 0.95;
+        float spFade = (1.0 - dist / spMax) * uSparkle;
+        // Dual-scale crystalline diamond-dust micro-glints (zero pow()!)
+        vec3 spCell1 = floor(vec3(wUv.x, worldPos.y, wUv.y) * 19.0);
+        float sh1 = hash13(spCell1);
+        if (sh1 > 0.956) {
+            vec3 jDir = normalize(vec3(hash13(spCell1 + 7.1) - 0.5, 0.88, hash13(spCell1 + 13.7) - 0.5));
+            float g = max(0.0, dot(reflect(-viewDir, jDir), uSunDir));
+            float g2 = g * g; float g4 = g2 * g2; float g8 = g4 * g4;
+            float glint = g8 * g8;
+            float tw = 0.60 + 0.40 * sin(uTime * 4.2 + sh1 * 86.0);
+            vec3 spTint = mix(vec3(0.90, 0.96, 1.00), vec3(1.00, 0.95, 0.88), fract(sh1 * 19.3));
+            snowCol += spTint * glint * tw * spFade * 1.35;
+        }
+        vec3 spCell2 = floor(vec3(wUv.x, worldPos.y, wUv.y) * 38.0);
+        float sh2 = hash13(spCell2 + 4.7);
+        if (sh2 > 0.942) {
+            vec3 jDir2 = normalize(vec3(hash13(spCell2 + 3.3) - 0.5, 0.90, hash13(spCell2 + 11.1) - 0.5));
+            float g = max(0.0, dot(reflect(-viewDir, jDir2), uSunDir));
+            float g2 = g * g; float g4 = g2 * g2;
+            float glint = g4 * g4 * g2;
+            float tw = 0.55 + 0.45 * sin(uTime * 5.8 + sh2 * 112.0);
+            snowCol += vec3(0.96, 0.99, 1.00) * glint * tw * spFade * 0.85;
         }
     }
 
