@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -193,6 +193,65 @@ EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
+elif [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": true},
+  "Ambience": {"enabled": true},
+  "Crosshair": {"enabled": true},
+  "FullBright": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "SwingAnimation": {
+    "enabled": true,
+    "settings": {
+      "Swing mode": "Self",
+      "Swing speed": 0.35,
+      "Swing power": 120
+    }
+  },
+  "CustomHand": {
+    "enabled": true,
+    "settings": {
+      "Hand preset": "Sword 1.8",
+      "Shield scale": 0.72,
+      "Shield Y": -0.14
+    }
+  },
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
+    cat > "$RUN/config/zombie/hud.json" <<'EOF'
+{
+  "target": {
+    "x": 0.5,
+    "y": 0.56,
+    "visible": true,
+    "settings": {
+      "Стиль": "Кольцо HP"
+    }
+  },
+  "lyrics": {
+    "x": 0.5,
+    "y": 0.78,
+    "visible": true,
+    "settings": {
+      "Режим": "В строчку",
+      "Ширина": 300,
+      "Размер шрифта": 10.0,
+      "Фон": true
+    }
+  },
+  "media": {
+    "x": 0.02,
+    "y": 0.25,
+    "visible": true,
+    "settings": {
+      "Стиль текста": "Отдельно"
+    }
+  }
+}
+EOF
 elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
@@ -259,6 +318,73 @@ sleep 20
 
 focus_window
 shot hud_ingame
+
+if [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
+    echo "=== Running showcase for SwingAnimation, CustomHand, Lyrics, TargetHUD Ring, Seasons & F5 exclusion ==="
+    focus_window
+    run_cmd() {
+        xdotool key --clearmodifiers t 2>/dev/null || true
+        sleep 0.5
+        xdotool type --delay 25 "$1" 2>/dev/null || true
+        sleep 0.3
+        xdotool key --clearmodifiers Return 2>/dev/null || true
+        sleep 0.8
+    }
+    run_cmd "/time set day"
+    run_cmd "/item replace entity @s weapon.mainhand with diamond_sword"
+    run_cmd "/item replace entity @s weapon.offhand with shield"
+    sleep 1.4
+    # 1) CustomHand idle Sword 1.8 pose + compact Shield
+    fast_shot "new_hand_custom"
+    # 2) SwingAnimation mid-swing capture (slowed to 0.35x so llvmpipe snaps right mid-slash!)
+    xdotool click 1 2>/dev/null || true
+    sleep 0.28
+    fast_shot "new_swing_self"
+    sleep 1.0
+    # 3) Open chat -> HUD Editor previews: TargetHUD Кольцо HP (zero gap) + standalone inline Lyrics + Media without duplicate text
+    xdotool key --clearmodifiers t 2>/dev/null || true
+    sleep 3.5
+    fast_shot "new_hud_lyrics_ring"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 1.0
+    # 4) Open ClickGUI -> Визуал tab (shows SwingAnimation & CustomHand) + Атмосфера tab (shows Сезоны)
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 3.5
+    xdotool mousemove --sync 505 596 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "new_clickgui_visuals"
+    xdotool mousemove --sync 672 596 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "new_clickgui_seasons"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 1.0
+    # 5) F5 third-person back on Winter Frost snow (verify ZERO snow/frost/icicles on player)
+    printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.4
+    xdotool key --clearmodifiers F5 2>/dev/null || true
+    sleep 0.8
+    for _ in 1 2 3; do
+        xdotool mousemove_relative -- 0 32 2>/dev/null || true
+        sleep 0.2
+    done
+    sleep 3.5
+    fast_shot "new_f5_winter_player"
+    # 6) F5 third-person back on Blood flowers meadow (verify ZERO red carpet on player)
+    printf 'Morning Dawn|cam|blood\n' > "$RUN/config/zombie/ambience_shot.txt"
+    xdotool keydown w 2>/dev/null || true
+    sleep 3.0
+    xdotool keyup w 2>/dev/null || true
+    sleep 2.0
+    fast_shot "new_f5_blood_player"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
+    ls -l "$CAP"/new_*.png 2>&1 || true
+    exit 0
+fi
 
 if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     echo "=== Running Ambience v2 photorealistic sky & weather showcase ==="
