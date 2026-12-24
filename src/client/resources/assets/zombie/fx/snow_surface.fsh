@@ -14,6 +14,7 @@ out vec4 fragColor;
 
 uniform sampler2D uDepth;
 uniform sampler2D uScene;
+uniform sampler2D uBloodTrail;
 uniform mat4 uInvProj;
 uniform mat4 uInvView;
 uniform vec3 uCamPos;
@@ -25,9 +26,10 @@ uniform float uDepthScale;     // 0.3..1.8 3D footprint relief depth
 uniform float uDaylight;       // 0.18..1.0 ambient sunlight brightness
 uniform float uFlash;          // 0..1 lightning flash brightness
 uniform vec3 uSunDir;          // normalized sun/moon direction
-uniform int uSeasonMode;       // 0 none, 1 autumn, 2 sakura
+uniform int uSeasonMode;       // 0 none, 1 autumn, 2 sakura, 3 blood flowers undergrowth
 uniform float uSeasonStrength; // 0..1 tint intensity
 uniform float uGroundY;        // smoothed player/terrain ground Y (separates canopies from grass)
+uniform vec4 uBloodTrailInfo;  // xy=worldMinXZ, z=invSize (1/32), w=active (0/1)
 uniform int uPrintCount;       // active footprints (0..64)
 uniform vec4 uPrintPos[64];    // xyz = world foot center, w = yaw radians
 uniform vec4 uPrintMeta[64];   // x = age01, y = depth, z = side, w = scale
@@ -183,8 +185,8 @@ void main() {
     vec3 relPos = (uInvView * vec4(viewPos, 0.0)).xyz;
     vec3 worldPos = uCamPos + relPos;
 
-    // Fast path: Autumn / Sakura foliage & ground recolouring (when winter snow is off)
-    if (!hasSnow) {
+    // Fast path: Autumn / Sakura foliage & ground recolouring (when winter snow & blood carpet are off)
+    if (!hasSnow && uSeasonMode != 3) {
         vec4 st = evalSeasonTint(worldPos, dist);
         if (st.a <= 0.008) {
             discard;
@@ -204,6 +206,73 @@ void main() {
     n /= nLen;
     if (dot(n, -relPos) < 0.0) {
         n = -n;
+    }
+
+    // Dense Tokyo Ghoul spider-lily meadow bed (uSeasonMode == 3): blankets upward-facing ground
+    // seamlessly in pale porcelain-white/silvery-jade foliage & petals so bare grass/dirt barely
+    // shows underneath or beyond the 3D instanced rings, turning deep velvety crimson in the
+    // player's wake trail and sparse wild patches.
+    if (uSeasonMode == 3 && !hasSnow) {
+        float topMaskB = smoothstep(0.54, 0.78, n.y);
+        float distFadeB = 1.0 - smoothstep(78.0, 128.0, dist);
+        if (topMaskB <= 0.01 || distFadeB <= 0.005) {
+            discard;
+        }
+        vec3 src = texture(uScene, vUv).rgb;
+        float lum = dot(src, vec3(0.299, 0.587, 0.114));
+        float shadowPreserve = clamp(lum / 0.44, 0.34, 1.24);
+        float lightLv = clamp(uDaylight + uFlash * 0.65, 0.22, 1.04);
+
+        // Multi-scale woven petal & blade carpet noise (soft, organic, zero blocky tiling)
+        vec2 uv = worldPos.xz;
+        float macro = fbm2(uv * 0.24 + vec2(3.1, 7.4));
+        float tuft = vnoise2(uv * 2.1 + macro * 1.4);
+        float petals = vnoise2(uv * 5.8 - vec2(macro * 1.8, tuft * 1.2));
+        float micro = vnoise2(uv * 13.5 + vec2(4.2, 9.7));
+        float petalCap = smoothstep(0.42, 0.80, petals * 0.68 + tuft * 0.32);
+        float budDot = smoothstep(0.68, 0.90, micro * 0.55 + petals * 0.45);
+
+        // Sample player's crimson wake trail + sparse wild crimson clusters matching BloodFlowersPass
+        float patchN = vnoise2(uv * 0.14 + vec2(12.3, 4.7)) * 0.65
+                     + vnoise2(uv * 0.37 + vec2(2.1, 21.4)) * 0.35;
+        float wildBloom = smoothstep(0.67, 0.84, patchN) * (0.45 + 0.55 * petalCap);
+        float trailBloom = 0.0;
+        if (uBloodTrailInfo.w > 0.5) {
+            vec2 tUv = (uv - uBloodTrailInfo.xy) * uBloodTrailInfo.z;
+            if (tUv.x > 0.005 && tUv.x < 0.995 && tUv.y > 0.005 && tUv.y < 0.995) {
+                trailBloom = texture(uBloodTrail, tUv).b;
+            }
+        }
+        float b = clamp(max(trailBloom, wildBloom), 0.0, 1.0);
+
+        // Resting porcelain-white/silver-sage mat (matches IMG_6045 muted cool-blue shadows)
+        vec3 wBase = vec3(0.28, 0.35, 0.37);   // deep undergrowth soil shadow
+        vec3 wBlade = vec3(0.56, 0.65, 0.69);  // muted silver-jade foliage
+        vec3 wPetal = vec3(0.84, 0.88, 0.93);  // fallen ivory petals
+        vec3 wTip = vec3(0.95, 0.97, 0.99);    // sunlit porcelain buds
+        vec3 whiteCarpet = mix(wBase, wBlade, smoothstep(0.18, 0.72, tuft));
+        whiteCarpet = mix(whiteCarpet, wPetal, petalCap * 0.82);
+        whiteCarpet = mix(whiteCarpet, wTip, budDot * 0.58);
+
+        // Bloomed velvety blood-crimson mat underneath red 3D spider lilies
+        vec3 rBase = vec3(0.10, 0.015, 0.028); // deep wine earth shadow
+        vec3 rBlade = vec3(0.32, 0.032, 0.052);// dark blood-stained foliage
+        vec3 rPetal = vec3(0.66, 0.045, 0.088);// fallen Lycoris crimson petals
+        vec3 rTip = vec3(0.86, 0.11, 0.155);   // sunlit scarlet tips
+        vec3 bloodCarpet = mix(rBase, rBlade, smoothstep(0.18, 0.72, tuft));
+        bloodCarpet = mix(bloodCarpet, rPetal, petalCap * 0.86);
+        bloodCarpet = mix(bloodCarpet, rTip, budDot * 0.62);
+
+        vec3 carpet = mix(whiteCarpet, bloodCarpet, b);
+        carpet *= (0.78 + 0.24 * shadowPreserve) * lightLv;
+        carpet += (hash12(gl_FragCoord.xy) - 0.5) * (0.9 / 255.0);
+        if (any(isnan(carpet)) || any(isinf(carpet))) {
+            discard;
+        }
+        // Very high ground coverage (0.91..0.96) so bare grass/dirt is virtually invisible
+        float carpetAlpha = clamp(topMaskB * distFadeB * mix(0.88, 0.96, max(petalCap, 0.4)) * (0.75 + 0.25 * uSeasonStrength), 0.0, 0.97);
+        fragColor = vec4(clamp(carpet, 0.0, 1.0), carpetAlpha);
+        return;
     }
 
     float topMask = smoothstep(0.62, 0.82, n.y);

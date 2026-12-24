@@ -19,6 +19,7 @@ import org.joml.Vector4f;
 import zombie.client.combat.TotemPops;
 import zombie.client.module.impl.Optimazer;
 import zombie.client.module.setting.*;
+import zombie.client.render.fx.BloodFlowersPass;
 import zombie.client.render.fx.FxEvents;
 import zombie.client.render.fx.SnowSurfacePass;
 import zombie.client.render.fx.Tubes;
@@ -93,6 +94,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int SEASON_AUTUMN = 3;
     public static final int SEASON_WINTER = 4;
     public static final int SEASON_SAKURA = 5;
+    public static final int SEASON_BLOOD_FLOWERS = 6;
 
     private static final int MAX_PARTICLES = 620;
     private static final int MAX_FALLEN_LEAVES = 160;
@@ -198,8 +200,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group 3: Seasons, Snow & Autumn
     private final ModeSetting season = add(new ModeSetting("Season", "Auto",
-            "Off", "Auto", "Spring", "Summer", "Autumn", "Sakura", "Winter")
-            .describe("Drives autumn foliage/ground colouring & curled leaves, sakura blossoms, winter snow & 3D prints"));
+            "Off", "Auto", "Spring", "Summer", "Autumn", "Sakura", "Blood flowers", "Winter")
+            .describe("Drives autumn foliage/ground colouring & curled leaves, sakura blossoms, blood spider lilies, winter snow & 3D prints"));
     private final BoolSetting seasonTint = add(new BoolSetting("Season foliage tint", true)
             .describe("Instantly recolours grass and tree canopies for Autumn (yellow/orange/red/dry) and Sakura (pink)"));
     private final NumberSetting seasonTintStrength = add(new NumberSetting("Tint strength", 85, 10, 100, 5).suffix("%")
@@ -358,6 +360,29 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final NumberSetting wetRadius = add(new NumberSetting("Wet radius", 64, 32, 128, 16)
             .visibleWhen(wetEnabled::isEnabled));
 
+    // ------------------------------------------------------------------ Group 8: Blood Flowers (Lycoris radiata)
+    private final BoolSetting bloodFlowers = add(new BoolSetting("Blood flowers", true)
+            .describe("Dense 3D Tokyo Ghoul spider lily meadow: porcelain-white buds sway and part underfoot, blooming vivid crimson behind you"));
+    private final ModeSetting bloodMode = add(new ModeSetting("Flower mode", "Season", "Season", "Always")
+            .visibleWhen(bloodFlowers::isEnabled)
+            .describe("Season shows blood flowers in the Blood flowers season; Always keeps the meadow active anywhere"));
+    private final NumberSetting bloodDensity = add(new NumberSetting("Flower density", 100, 40, 100, 5).suffix("%")
+            .visibleWhen(bloodFlowers::isEnabled));
+    private final NumberSetting bloodHeight = add(new NumberSetting("Flower height", 100, 60, 150, 5).suffix("%")
+            .visibleWhen(bloodFlowers::isEnabled));
+    private final NumberSetting bloodFade = add(new NumberSetting("Bloom fade", 28, 8, 90, 2).suffix(" s")
+            .visibleWhen(bloodFlowers::isEnabled));
+    private final NumberSetting bloodRadius = add(new NumberSetting("Bloom radius", 2.4, 1.0, 5.0, 0.2).suffix(" бл")
+            .visibleWhen(bloodFlowers::isEnabled));
+    private final NumberSetting bloodWind = add(new NumberSetting("Flower sway", 100, 0, 200, 10).suffix("%")
+            .visibleWhen(bloodFlowers::isEnabled));
+    private final BoolSetting bloodGround = add(new BoolSetting("Meadow cover", true)
+            .visibleWhen(bloodFlowers::isEnabled)
+            .describe("Thick porcelain-to-crimson lily undergrowth bed hiding bare grass and dirt across the meadow"));
+    private final BoolSetting bloodPetals = add(new BoolSetting("Crimson petals", true)
+            .visibleWhen(bloodFlowers::isEnabled)
+            .describe("Soft drifting crimson and white spider-lily petals lifted from the wake as you walk"));
+
     // ------------------------------------------------------------------ Layer index constants (matches AmbiencePage left rail)
     public static final int LAYER_PRESET = 0;
     public static final int LAYER_SKY = 1;
@@ -371,6 +396,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int LAYER_PARTICLES = 9;
     public static final int LAYER_GRADING = 10;
     public static final int LAYER_EVENTS = 11;
+    public static final int LAYER_BLOOD = 12;
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
     public Setting<?>[] presetSettings() {
@@ -427,6 +453,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 stepAmount, jumpAmount, eventSize, eventRandom, eventSpeed, eventLife, eventGravity, eventGlow, fromTotem};
     }
 
+    public Setting<?>[] bloodSettings() {
+        return new Setting<?>[]{bloodFlowers, season, bloodMode, bloodDensity, bloodHeight,
+                bloodFade, bloodRadius, bloodWind, bloodGround, bloodPetals};
+    }
+
     public Setting<?>[] layerSettings(int layer) {
         return switch (layer) {
             case LAYER_SKY -> skySettings();
@@ -434,6 +465,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case LAYER_FOG -> fogSettings();
             case LAYER_SNOW -> snowSettings();
             case LAYER_LEAVES -> leavesSettings();
+            case LAYER_BLOOD -> bloodSettings();
             case LAYER_RAIN -> rainSettings();
             case LAYER_WET -> wetSettings();
             case LAYER_LIGHTNING -> lightningSettings();
@@ -451,6 +483,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case LAYER_FOG -> fogEnabled.isEnabled();
             case LAYER_SNOW -> snowCover.isEnabled();
             case LAYER_LEAVES -> autumnLeaves.isEnabled();
+            case LAYER_BLOOD -> bloodFlowers.isEnabled();
             case LAYER_RAIN -> rain3d.isEnabled();
             case LAYER_WET -> wetEnabled.isEnabled();
             case LAYER_LIGHTNING -> lightningEnabled.isEnabled();
@@ -473,6 +506,10 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case LAYER_LEAVES -> {
                 autumnLeaves.set(!autumnLeaves.isEnabled());
                 if (!autumnLeaves.isEnabled()) { fallenCount = 0; fallenHead = 0; }
+            }
+            case LAYER_BLOOD -> {
+                bloodFlowers.set(!bloodFlowers.isEnabled());
+                if (!bloodFlowers.isEnabled()) BloodFlowersPass.clear();
             }
             case LAYER_RAIN -> rain3d.set(!rain3d.isEnabled());
             case LAYER_WET -> {
@@ -500,6 +537,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (layer == LAYER_PRESET || layer == LAYER_SKY) syncVanillaClouds();
         if (layer == LAYER_SNOW) SnowSurfacePass.clear();
         if (layer == LAYER_LEAVES) { fallenCount = 0; fallenHead = 0; }
+        if (layer == LAYER_BLOOD) BloodFlowersPass.clear();
         if (layer == LAYER_WET) zombie.client.module.impl.render.WetGround.tickFromAmbienceReset();
         if (layer == LAYER_LIGHTNING) { bolts.clear(); flashStrength = 0f; }
         if (layer == LAYER_PARTICLES) poolInit = false;
@@ -545,12 +583,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         bolts.clear();
         flashStrength = 0f;
         SnowSurfacePass.clear();
+        BloodFlowersPass.clear();
         syncVanillaClouds();
     }
 
     public boolean isSkyOn() { return skyDome.isEnabled() || nightSky.isEnabled(); }
     public boolean isFogOn() { return fogEnabled.isEnabled(); }
-    public boolean isSeasonOn() { return !season.is("Off") || snowCover.isEnabled() || autumnLeaves.isEnabled(); }
+    public boolean isSeasonOn() { return !season.is("Off") || snowCover.isEnabled() || autumnLeaves.isEnabled() || bloodFlowersActive(); }
     public boolean isWeatherOn() { return worldParticles.isEnabled() || rainActive() || lightningEnabled.isEnabled(); }
     public boolean isCinemaOn() { return postEnabled.isEnabled(); }
     public boolean isEventsOn() { return eventParticles.isEnabled() || fromTotem.isEnabled(); }
@@ -680,6 +719,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private long lastShotPollNs;
     private String shotOverride;
     private boolean shotFireflies;
+    private boolean shotBlood;
     private int activeSeason = SEASON_SUMMER;
 
     private float curSat = 1f, curContrast = 1f, curFade;
@@ -825,6 +865,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         ecount = 0;
         bolts.clear();
         SnowSurfacePass.clear();
+        BloodFlowersPass.clear();
         syncVanillaClouds();
     }
 
@@ -837,6 +878,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         pulse = 0f;
         flashStrength = 0f;
         SnowSurfacePass.clear();
+        BloodFlowersPass.clear();
         restoreVanillaClouds();
     }
 
@@ -953,6 +995,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             lastWorld = mc.world;
         }
         SnowSurfacePass.tick(mc, this);
+        BloodFlowersPass.tick(mc, this);
         zombie.client.module.impl.render.WetGround.tickFromAmbience(this, rainActive());
 
         if (eventParticles.isEnabled() && WorldFx.worldVisible() && !mc.getWindow().isMinimized()) {
@@ -991,13 +1034,16 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 String s = (bar >= 0 ? raw.substring(0, bar) : raw).trim();
                 shotOverride = s.isEmpty() ? null : s;
                 shotFireflies = raw.contains("|ff");
+                shotBlood = raw.contains("|blood");
             } else {
                 shotOverride = null;
                 shotFireflies = false;
+                shotBlood = false;
             }
         } catch (Throwable ignored) {
             shotOverride = null;
             shotFireflies = false;
+            shotBlood = false;
         }
     }
 
@@ -1160,12 +1206,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     private int resolveSeason(String choice) {
+        if (shotBlood) return SEASON_BLOOD_FLOWERS;
         String s = season.get();
         if (s.equals("Off")) return SEASON_OFF;
         if (s.equals("Spring")) return SEASON_SPRING;
         if (s.equals("Summer")) return SEASON_SUMMER;
         if (s.equals("Autumn")) return SEASON_AUTUMN;
         if (s.equals("Sakura")) return SEASON_SAKURA;
+        if (s.equals("Blood flowers")) return SEASON_BLOOD_FLOWERS;
         if (s.equals("Winter")) return SEASON_WINTER;
         // Auto season follows the active preset cleanly so non-winter skies never inherit stale snow
         if (choice.equals("Blizzard") || choice.equals("Winter Frost") || choice.equals("Aurora Borealis")) {
@@ -1340,12 +1388,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         };
     }
     public int seasonTintMode() {
-        if (!isEnabled() || !seasonTint.isEnabled()) return 0;
+        if (!isEnabled()) return 0;
+        if (bloodFlowersActive() && bloodGround.isEnabled()) return 3;
+        if (!seasonTint.isEnabled()) return 0;
         if (activeSeason == SEASON_AUTUMN) return 1;
         if (activeSeason == SEASON_SAKURA) return 2;
         return 0;
     }
     public float seasonTintStrength() {
+        if (bloodFlowersActive() && bloodGround.isEnabled()) return 1f;
         return seasonTintStrength.getFloat() / 100f;
     }
     public float windAngle() { return windAngle; }
@@ -1563,6 +1614,42 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             eage[p * 3 + 1] = 0.35f + random.nextFloat() * 0.3f;
             eage[p * 3 + 2] = 0.35f + random.nextFloat() * 0.25f;
             eheavy[p] = true;
+        }
+    }
+
+    // ------------------------------------------------------------------ Blood Flowers bridge (Lycoris radiata)
+
+    public boolean bloodFlowersActive() {
+        return isEnabled() && bloodFlowers.isEnabled()
+                && (bloodMode.is("Always") || activeSeason == SEASON_BLOOD_FLOWERS || shotBlood);
+    }
+
+    public float bloodDensity() { return bloodDensity.getFloat() / 100f; }
+    public float bloodHeight() { return bloodHeight.getFloat() / 100f; }
+    public float bloodFadeSeconds() { return bloodFade.getFloat(); }
+    public float bloodBloomRadius() { return bloodRadius.getFloat(); }
+    public float bloodSway() { return bloodWind.getFloat() / 100f; }
+    public boolean bloodGroundActive() { return bloodGround.isEnabled(); }
+    public boolean bloodPetalsActive() { return bloodPetals.isEnabled(); }
+
+    /** Spawns delicate drifting crimson/ivory spider-lily petals from the player's blooming wake. */
+    public void spawnBloodPetal(double x, double y, double z, boolean sprint) {
+        if (!WorldFx.worldVisible()) return;
+        int n = sprint ? 4 : 2;
+        for (int i = 0; i < n; i++) {
+            int p = eslot();
+            double a = random.nextDouble() * Math.PI * 2;
+            double off = 0.15 + random.nextDouble() * 0.55;
+            double v = (sprint ? 0.026 : 0.015) + random.nextDouble() * 0.018;
+            eset(p, x + Math.cos(a) * off, y + random.nextDouble() * 0.35, z + Math.sin(a) * off,
+                    Math.cos(a) * v + windDirX * 0.018, 0.024 + random.nextDouble() * 0.026,
+                    Math.sin(a) * v + windDirZ * 0.018, y - 0.36);
+            ekind[p] = WorldFx.PETAL;
+            float roll = random.nextFloat();
+            ecolor[p] = roll < 0.72f ? 0xFFD01626 : (roll < 0.90f ? 0xFF8C0D1A : 0xFFF2F5FA);
+            eage[p * 3 + 1] = 1.4f + random.nextFloat() * 1.1f;
+            eage[p * 3 + 2] = 0.32f + random.nextFloat() * 0.24f;
+            eheavy[p] = false;
         }
     }
 

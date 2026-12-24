@@ -35,6 +35,7 @@ final class AmbiencePage extends Page {
             new LayerRow("Туман", Icons.LAYERS, Ambience.LAYER_FOG, "Объёмный туман"),
             new LayerRow("Снег и следы", Icons.DROP, Ambience.LAYER_SNOW, "3D-снег и квадратные следы"),
             new LayerRow("Листва", Icons.SPARKLES, Ambience.LAYER_LEAVES, "Листва и сезоны"),
+            new LayerRow("Кровавые цветы", Icons.SPARKLES, Ambience.LAYER_BLOOD, "Кровавые цветы (Хиганбана)"),
             new LayerRow("3D-дождь", Icons.RAIN, Ambience.LAYER_RAIN, "3D-дождь"),
             new LayerRow("Мокрый мир", Icons.DROP, Ambience.LAYER_WET, "Мокрый мир и лужи"),
             new LayerRow("Молнии", Icons.BOLT, Ambience.LAYER_LIGHTNING, "Молнии"),

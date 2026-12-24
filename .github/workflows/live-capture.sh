@@ -291,6 +291,47 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         ls -l "$CAP"/ambience_black_hole*.png 2>&1 || true
         exit 0
     fi
+    # Fast showcase for Blood Flowers (Lycoris radiata) season: wide meadow + walking crimson wake + close-up
+    if [ "${AQUA_ONLY_BLOOD:-}" = "1" ]; then
+        printf 'Morning Dawn|cam|blood\n' > "$RUN/config/zombie/ambience_shot.txt"
+        # Level camera slightly down so meadow fills lower 70% of frame
+        for _ in 1 2 3 4 5; do
+            xdotool mousemove_relative -- 0 36 2>/dev/null || true
+            sleep 0.2
+        done
+        sleep 4.5
+        fast_shot "ambience_blood_meadow"
+        # Third-person back + walk forward to carve a swaying crimson river behind our boots
+        xdotool key --clearmodifiers F5 2>/dev/null || true
+        sleep 0.8
+        for _ in 1 2; do
+            xdotool mousemove_relative -- 0 38 2>/dev/null || true
+            sleep 0.2
+        done
+        xdotool keydown w 2>/dev/null || true
+        sleep 5.2
+        xdotool keyup w 2>/dev/null || true
+        sleep 0.6
+        fast_shot "ambience_blood_wake"
+        # Turn around in first-person looking low down into the fresh crimson blooms right behind us
+        xdotool key --clearmodifiers F5 2>/dev/null || true
+        sleep 0.35
+        xdotool key --clearmodifiers F5 2>/dev/null || true
+        sleep 0.35
+        for _ in 1 2 3 4 5 6; do
+            xdotool mousemove_relative -- 155 0 2>/dev/null || true
+            sleep 0.14
+        done
+        for _ in 1 2; do
+            xdotool mousemove_relative -- 0 26 2>/dev/null || true
+            sleep 0.15
+        done
+        sleep 1.4
+        fast_shot "ambience_blood_closeup"
+        rm -f "$RUN/config/zombie/ambience_shot.txt"
+        ls -l "$CAP"/ambience_blood*.png 2>&1 || true
+        exit 0
+    fi
     capture_ambience "Black Hole"       "black_hole"
     capture_ambience "Thunderstorm"     "thunderstorm"
     capture_ambience "Deep Space"       "deep_space"

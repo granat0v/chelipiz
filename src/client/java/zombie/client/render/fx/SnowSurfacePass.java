@@ -252,7 +252,7 @@ public final class SnowSurfacePass {
         POS_BUF.flip();
         META_BUF.flip();
 
-        STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
+        STATE.save(3, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
             if (program == null) {
@@ -261,6 +261,7 @@ public final class SnowSurfacePass {
                 program.bind();
                 program.setInt("uDepth", 0);
                 program.setInt("uScene", 1);
+                program.setInt("uBloodTrail", 2);
                 uPrintPosLoc = program.uniform("uPrintPos[0]");
                 if (uPrintPosLoc < 0) {
                     uPrintPosLoc = program.uniform("uPrintPos");
@@ -327,6 +328,9 @@ public final class SnowSurfacePass {
             glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, sceneTex);
             glBindSampler(1, nearest);
+            glActiveTexture(GL_TEXTURE2);
+            glBindTexture(GL_TEXTURE_2D, seasonMode == 3 ? BloodFlowersPass.trailTexture() : sceneTex);
+            glBindSampler(2, 0);
 
             program.bind();
             WorldProjection.projection().invert(INV_PROJ);
@@ -345,6 +349,11 @@ public final class SnowSurfacePass {
             program.setInt("uSeasonMode", seasonMode);
             program.setFloat("uSeasonStrength", seasonStrength);
             program.setFloat("uGroundY", amb.fogBaseHeight());
+            program.setVec4("uBloodTrailInfo",
+                    BloodFlowersPass.trailOriginX(),
+                    BloodFlowersPass.trailOriginZ(),
+                    BloodFlowersPass.trailInvSize(),
+                    seasonMode == 3 ? 1f : 0f);
             float[] sun = amb.effectiveSunDirection(mc.world, WorldProjection.tickDelta());
             program.setVec3("uSunDir", sun[0], sun[1], sun[2]);
             program.setInt("uPrintCount", count);
@@ -358,6 +367,9 @@ public final class SnowSurfacePass {
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
+            glActiveTexture(GL_TEXTURE2);
+            glBindSampler(2, 0);
+            glBindTexture(GL_TEXTURE_2D, 0);
             glActiveTexture(GL_TEXTURE1);
             glBindSampler(1, 0);
             glBindTexture(GL_TEXTURE_2D, 0);
