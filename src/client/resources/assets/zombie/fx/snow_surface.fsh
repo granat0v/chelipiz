@@ -208,34 +208,33 @@ void main() {
         n = -n;
     }
 
-    // Dense Tokyo Ghoul spider-lily meadow bed (uSeasonMode == 3): blankets upward-facing ground
-    // seamlessly in pale porcelain-white/silvery-jade foliage & petals so bare grass/dirt barely
-    // shows underneath or beyond the 3D instanced rings, turning deep velvety crimson in the
-    // player's wake trail and sparse wild patches.
+    // Dense Tokyo Ghoul spider-lily meadow bed (uSeasonMode == 3): crisp porcelain-white &
+    // icy-silver petal/foliage carpet fully concealing blocky grass beneath, turning rich
+    // velvety crimson (zero dark charred bruise!) underneath the player's blooming wake.
     if (uSeasonMode == 3 && !hasSnow) {
-        float topMaskB = smoothstep(0.54, 0.78, n.y);
-        float distFadeB = 1.0 - smoothstep(78.0, 128.0, dist);
+        float topMaskB = smoothstep(0.50, 0.74, n.y);
+        float distFadeB = 1.0 - smoothstep(82.0, 130.0, dist);
         if (topMaskB <= 0.01 || distFadeB <= 0.005) {
             discard;
         }
         vec3 src = texture(uScene, vUv).rgb;
         float lum = dot(src, vec3(0.299, 0.587, 0.114));
-        float shadowPreserve = clamp(lum / 0.44, 0.34, 1.24);
-        float lightLv = clamp(uDaylight + uFlash * 0.65, 0.22, 1.04);
+        float shadowPreserve = clamp(lum / 0.45, 0.62, 1.15);
+        float lightLv = clamp(uDaylight + uFlash * 0.65, 0.36, 1.05);
 
-        // Multi-scale woven petal & blade carpet noise (soft, organic, zero blocky tiling)
+        // Crisp high-frequency overlapping petal & blade carpet (eliminates blurry fog blobs)
         vec2 uv = worldPos.xz;
-        float macro = fbm2(uv * 0.24 + vec2(3.1, 7.4));
-        float tuft = vnoise2(uv * 2.1 + macro * 1.4);
-        float petals = vnoise2(uv * 5.8 - vec2(macro * 1.8, tuft * 1.2));
-        float micro = vnoise2(uv * 13.5 + vec2(4.2, 9.7));
-        float petalCap = smoothstep(0.42, 0.80, petals * 0.68 + tuft * 0.32);
-        float budDot = smoothstep(0.68, 0.90, micro * 0.55 + petals * 0.45);
+        float macro = vnoise2(uv * 0.65 + vec2(3.1, 7.4));
+        float tuft = vnoise2(uv * 4.2 + macro * 1.1);
+        float petals = vnoise2(uv * 11.5 - vec2(macro * 1.6, tuft * 1.3));
+        float micro = vnoise2(uv * 24.0 + vec2(4.2, 9.7));
+        float bladeLine = smoothstep(0.32, 0.80, petals * 0.58 + micro * 0.42);
+        float budDot = smoothstep(0.58, 0.86, micro * 0.52 + tuft * 0.48);
 
-        // Sample player's crimson wake trail + sparse wild crimson clusters matching BloodFlowersPass
+        // Match BloodFlowersPass wild crimson islands + player's live crimson trail
         float patchN = vnoise2(uv * 0.14 + vec2(12.3, 4.7)) * 0.65
                      + vnoise2(uv * 0.37 + vec2(2.1, 21.4)) * 0.35;
-        float wildBloom = smoothstep(0.67, 0.84, patchN) * (0.45 + 0.55 * petalCap);
+        float wildBloom = smoothstep(0.65, 0.82, patchN) * (0.55 + 0.45 * bladeLine);
         float trailBloom = 0.0;
         if (uBloodTrailInfo.w > 0.5) {
             vec2 tUv = (uv - uBloodTrailInfo.xy) * uBloodTrailInfo.z;
@@ -245,32 +244,32 @@ void main() {
         }
         float b = clamp(max(trailBloom, wildBloom), 0.0, 1.0);
 
-        // Resting porcelain-white/silver-sage mat (matches IMG_6045 muted cool-blue shadows)
-        vec3 wBase = vec3(0.28, 0.35, 0.37);   // deep undergrowth soil shadow
-        vec3 wBlade = vec3(0.56, 0.65, 0.69);  // muted silver-jade foliage
-        vec3 wPetal = vec3(0.84, 0.88, 0.93);  // fallen ivory petals
-        vec3 wTip = vec3(0.95, 0.97, 0.99);    // sunlit porcelain buds
-        vec3 whiteCarpet = mix(wBase, wBlade, smoothstep(0.18, 0.72, tuft));
-        whiteCarpet = mix(whiteCarpet, wPetal, petalCap * 0.82);
-        whiteCarpet = mix(whiteCarpet, wTip, budDot * 0.58);
+        // Luminous icy porcelain-white mat matching IMG_6045.jpeg background silhouettes
+        vec3 wBase  = vec3(0.66, 0.74, 0.84);  // soft icy sky-blue shadow
+        vec3 wBlade = vec3(0.81, 0.86, 0.93);  // pale silver foliage
+        vec3 wPetal = vec3(0.92, 0.95, 0.985); // porcelain petals
+        vec3 wTip   = vec3(0.98, 0.99, 1.00);  // sunlit ivory tips
+        vec3 whiteCarpet = mix(wBase, wBlade, smoothstep(0.15, 0.78, tuft));
+        whiteCarpet = mix(whiteCarpet, wPetal, bladeLine * 0.78);
+        whiteCarpet = mix(whiteCarpet, wTip, budDot * 0.62);
 
-        // Bloomed velvety blood-crimson mat underneath red 3D spider lilies
-        vec3 rBase = vec3(0.10, 0.015, 0.028); // deep wine earth shadow
-        vec3 rBlade = vec3(0.32, 0.032, 0.052);// dark blood-stained foliage
-        vec3 rPetal = vec3(0.66, 0.045, 0.088);// fallen Lycoris crimson petals
-        vec3 rTip = vec3(0.86, 0.11, 0.155);   // sunlit scarlet tips
-        vec3 bloodCarpet = mix(rBase, rBlade, smoothstep(0.18, 0.72, tuft));
-        bloodCarpet = mix(bloodCarpet, rPetal, petalCap * 0.86);
-        bloodCarpet = mix(bloodCarpet, rTip, budDot * 0.62);
+        // Rich velvety scarlet-crimson mat (no dark black smudge!)
+        vec3 rBase  = vec3(0.38, 0.035, 0.065);// deep ruby fold shadow
+        vec3 rBlade = vec3(0.62, 0.045, 0.088);// rich crimson undergrowth
+        vec3 rPetal = vec3(0.84, 0.075, 0.130);// fallen Lycoris crimson petals
+        vec3 rTip   = vec3(0.96, 0.165, 0.215);// sunlit scarlet tips
+        vec3 bloodCarpet = mix(rBase, rBlade, smoothstep(0.15, 0.78, tuft));
+        bloodCarpet = mix(bloodCarpet, rPetal, bladeLine * 0.84);
+        bloodCarpet = mix(bloodCarpet, rTip, budDot * 0.60);
 
         vec3 carpet = mix(whiteCarpet, bloodCarpet, b);
-        carpet *= (0.78 + 0.24 * shadowPreserve) * lightLv;
+        carpet *= (0.76 + 0.24 * shadowPreserve) * lightLv;
         carpet += (hash12(gl_FragCoord.xy) - 0.5) * (0.9 / 255.0);
         if (any(isnan(carpet)) || any(isinf(carpet))) {
             discard;
         }
-        // Very high ground coverage (0.91..0.96) so bare grass/dirt is virtually invisible
-        float carpetAlpha = clamp(topMaskB * distFadeB * mix(0.88, 0.96, max(petalCap, 0.4)) * (0.75 + 0.25 * uSeasonStrength), 0.0, 0.97);
+        // Fully opaque meadow bed so blocky 16x16 grass squares never bleed through
+        float carpetAlpha = clamp(topMaskB * distFadeB * mix(0.97, 1.0, bladeLine) * (0.85 + 0.15 * uSeasonStrength), 0.0, 0.995);
         fragColor = vec4(clamp(carpet, 0.0, 1.0), carpetAlpha);
         return;
     }

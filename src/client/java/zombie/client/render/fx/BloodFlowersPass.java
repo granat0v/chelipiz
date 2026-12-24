@@ -95,6 +95,7 @@ public final class BloodFlowersPass {
     private static boolean broken;
     private static int failures;
     private static long retryAt;
+    private static boolean loggedFirstDraw;
 
     private BloodFlowersPass() {
     }
@@ -518,6 +519,8 @@ public final class BloodFlowersPass {
                 validatedDepthId = depthId;
             }
 
+            int prevPolyMode = glGetInteger(GL_POLYGON_MODE);
+            glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
             glViewport(0, 0, width, height);
             glEnable(GL_DEPTH_TEST);
             glDepthFunc(GL_LEQUAL);
@@ -562,6 +565,18 @@ public final class BloodFlowersPass {
             drawMesh(heroMesh, 0f);
             // Draw outer seamless Mid meadow spider lilies
             drawMesh(midMesh, 1f);
+            if (!loggedFirstDraw) {
+                loggedFirstDraw = true;
+                int err = glGetError();
+                LOGGER.info("BloodFlowers first draw: lowPower={} prevPoly=0x{} hero=(idx={},inst={}) mid=(idx={},inst={}) groundY={} hOrigin=({},{}) err=0x{}",
+                        lowPower, Integer.toHexString(prevPolyMode),
+                        heroMesh.indexCount, heroMesh.instanceCount,
+                        midMesh.indexCount, midMesh.instanceCount,
+                        smoothedGroundY, heightOriginX, heightOriginZ, Integer.toHexString(err));
+            }
+            if (prevPolyMode != GL_FILL) {
+                glPolygonMode(GL_FRONT_AND_BACK, prevPolyMode);
+            }
 
             glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, 0);
@@ -628,13 +643,13 @@ public final class BloodFlowersPass {
             if (midMesh != null) midMesh.dispose();
             builtLowPower = lowPower;
             if (lowPower) {
-                // Tight dense foreground on software/low-power GPUs (5.2 flowers/m^2!)
-                heroMesh = buildLilyMesh(false, 28, 0.44f, 6.2f, 0f);
-                midMesh = buildLilyMesh(true, 26, 0.86f, 11.4f, 4.6f);
+                // Tight ultra-dense foreground on software/low-power GPUs (6.25 flowers/m^2!)
+                heroMesh = buildLilyMesh(false, 32, 0.40f, 6.6f, 0f);
+                midMesh = buildLilyMesh(true, 30, 0.78f, 12.2f, 4.8f);
             } else {
-                // Ultra-dense cinematic meadow on real GPUs (~4,240 3D flowers, 5.7/m^2 hero!)
-                heroMesh = buildLilyMesh(false, 44, 0.42f, 9.4f, 0f);
-                midMesh = buildLilyMesh(true, 48, 0.85f, 20.6f, 7.4f);
+                // Ultra-dense cinematic meadow on real GPUs (~4,420 3D flowers, 6.9/m^2 hero!)
+                heroMesh = buildLilyMesh(false, 46, 0.38f, 9.2f, 0f);
+                midMesh = buildLilyMesh(true, 48, 0.78f, 20.6f, 7.2f);
             }
         }
     }
