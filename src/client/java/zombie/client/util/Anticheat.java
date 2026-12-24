@@ -10,6 +10,7 @@ public final class Anticheat {
     public static final String OFF = "Выкл";
     public static final String GRIM = "Грим";
     public static final String POLAR = "Полар";
+    public static final String SHARD = "Шард";
 
     private Anticheat() {
     }
@@ -18,6 +19,7 @@ public final class Anticheat {
     public static float turnPerTick(String mode) {
         return switch (mode) {
             case POLAR -> 18f;
+            case SHARD -> 22f;
             case OFF -> 120f;
             default -> 32f;
         };
@@ -41,6 +43,7 @@ public final class Anticheat {
     public static double clickChaos(String mode) {
         return switch (mode) {
             case POLAR -> 1.35;
+            case SHARD -> 1.5;
             case OFF -> 0.6;
             default -> 1.0;
         };
@@ -51,6 +54,7 @@ public final class Anticheat {
         return switch (mode) {
             case GRIM -> 3.0;
             case POLAR -> 3.05;
+            case SHARD -> 3.0;
             default -> 3.2;
         };
     }
@@ -59,6 +63,9 @@ public final class Anticheat {
     public static long[] triggerDelayMs(String mode) {
         return switch (mode) {
             case POLAR -> new long[]{90, 180};
+            // Shard Nano 2 reads attack TIMING as its main signal — the cadence is slower and
+            // far less regular on purpose, so "ticks since attack" never falls into a pattern
+            case SHARD -> new long[]{120, 260};
             case OFF -> new long[]{15, 50};
             default -> new long[]{60, 130};
         };

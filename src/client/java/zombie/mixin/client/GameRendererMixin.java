@@ -33,6 +33,7 @@ public abstract class GameRendererMixin {
         }
         zombie.client.dev.FxBench.frame();
         CameraController.frame();
+        zombie.client.module.impl.combat.AimAssist.frame(); // the aim hand turns per rendered frame
     }
 
     /**
