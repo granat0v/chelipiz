@@ -13,6 +13,7 @@ import zombie.client.module.setting.BindSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
+import zombie.client.util.CombatAssist;
 import zombie.client.util.ItemSwap;
 import zombie.client.util.Rotations;
 
@@ -79,7 +80,7 @@ public final class Phase extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()
@@ -158,10 +159,14 @@ public final class Phase extends Module {
             }
         }
 
-        // 3. the look packet right before the throw: the vanilla order Grim validates, and the
-        // server flies the pearl along exactly this look — into the corner
-        Rotations.sendLookNow(player, ang[0], ang[1]);
-        client.interactionManager.interactItem(player, hand);
+        // 3. the throw rides THIS tick's movement packet — the head-of-tick order vanilla uses,
+        // the one Grim validates; the flick is GCD-quantized and capped like a human hand's.
+        // And the pearl flies TRUE: vanilla puts the rotation INSIDE the use packet and the
+        // server flies the pearl along exactly it — so the use packet and the following
+        // movement packet carry the very same look, both into the corner
+        Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+        float[] thrownLook = Rotations.lookThisTick();
+        Rotations.interactItemWithLook(client, player, hand, thrownLook[0], thrownLook[1]);
 
         // 4. hand the slot back a beat later — the swap must never linger
         if (restoreSlot.enabled() && hand == Hand.MAIN_HAND) {

@@ -25,21 +25,27 @@ import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.NumberSetting;
 import zombie.client.util.Clicks;
+import zombie.client.util.CombatRay;
 import zombie.client.util.CombatAssist;
 import zombie.client.util.Rotations;
 
 /**
- * Melee aura with state-aware rotations and smart timing — built from what GrimNew, PolarAC
- * (FunTime, neural) and ShardAC (SpaceTime, Shard Nano 2 — a transformer over 32-tick windows of
- * delta yaw/pitch, attack tick, ticks since attack and second differences) actually score.
+ * Melee aura built from what GrimNew, PolarAC (FunTime, neural) and ShardAC (SpaceTime, Shard
+ * Nano 2 — a transformer over 32-tick windows of delta yaw/pitch, attack tick, ticks since attack
+ * and second differences) actually enforce — not from names.
  *
- * <p>Rotations work in every state — standing, in a jump, off a ladder, falling — because they
- * are pure packets, and the attack order is the vanilla one (look, then hit). Each bypass profile
- * changes how the look is sent around the attack tick: GrimNew keeps the classic server-order
- * snap; PolarAC never snaps on the attack tick (partial turn, correlated non-linear axis deltas,
- * post-hit look-aways); ShardAC finishes the turn BEFORE the attack tick and keeps that tick quiet
- * (micro-drift only, no spike in the attack-centred window). The mace gets its own brain: it
- * picks the moment of a fall and strikes through the cooldown. Sprint resets are real W-taps.
+ * <p>Everything runs at the HEAD of the tick, in the vanilla order Grim validates: the click
+ * first, then this tick's single movement packet carrying the look — never an extra look packet
+ * (a second move packet per tick is a Timer/BadPackets violation by itself). Every hit is gated
+ * on the attack ray: the look this tick's movement packet will actually carry (predicted exactly
+ * by Rotations.lookThisTick) must pass through the target's hitbox — the same test the server
+ * runs — so no impossible hit is ever thrown, and no snap turn ever happens under a bypass
+ * profile (a snap IS the AimModulo360 detection). Reach is hard-capped to what the anticheat
+ * tolerates (Grim flags anything past 3.0 instantly), nothing is hit through walls, the first
+ * strike waits out a human reaction delay (130–280 ms per profile — an attack in the acquisition
+ * tick is the first thing rhythm checks look for), and W-tap sprint resets never force sprint in
+ * states where the game itself blocks it (blind, hungry, sneaking, colliding). The mace gets its
+ * own brain: it picks the moment of a fall and strikes through the cooldown — same ray gate.
  */
 public final class AttackAura extends Module {
     private final ModeSetting mode = add(new ModeSetting("Режим", "Одна цель", "Одна цель", "Переключение", "Несколько"));
@@ -56,8 +62,8 @@ public final class AttackAura extends Module {
     private final NumberSetting smoothness = add(new NumberSetting("Плавность", 1.0, 0.3, 1.5, 0.05, "x")
             .describe("Множитель скорости поворота"));
     private final NumberSetting snapCap = add(new NumberSetting("Дожим при ударе", 75, 10, 180, 5, "°")
-            .describe("Максимальный дожим поворота пакетом прямо перед ударом")
-            .visibleWhen(() -> !bypass.is("ShardAC") && !bypass.is("PolarAC")));
+            .describe("Только для «Выкл»: максимальный флик поворота в тик удара (GCD-квантованный, в одном movement-пакете)")
+            .visibleWhen(() -> bypass.is("Выкл")));
     private final NumberSetting aimNoise = add(new NumberSetting("Шум прицела", 2.5, 0.0, 6.0, 0.5, "°")
             .describe("Плавный дрейф точки прицеливания — против нейро-античитов"));
     private final BoolSetting smoothIn = add(new BoolSetting("Плавный вход", true)
@@ -139,7 +145,7 @@ public final class AttackAura extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || player.isSpectator()
@@ -176,7 +182,7 @@ public final class AttackAura extends Module {
             aimAt = pickAimPoint(client, player, locked);
             acquireAt = now;
             rampInMs = ThreadLocalRandom.current().nextLong(90, 200);
-            attackReadyAt = now + (smoothIn.enabled() ? (long) (rampInMs * 0.35) : 0);
+            attackReadyAt = now + (smoothIn.enabled() ? CombatAssist.reactionDelayMs(bypass.get()) : 0L);
         }
 
         // Shield breaker: an axe against a raised shield. Never while the mace is in hand — a swap
@@ -195,16 +201,17 @@ public final class AttackAura extends Module {
         boolean flightLook = player.isGliding() && zombie.client.module.impl.combat.ElytraTarget.steering();
         if (flightLook) {
             // ElytraTarget is steering the flight. A packet rotation mid-flight would desync the
-            // movement from the look under Grim — so the hit goes along the flight look when the
-            // sweep lines the crosshair up, and no rotation packet is sent at all.
-            settled = lookErrorTo(player, locked) <= attackTolerance(player, locked);
+            // movement from the look under Grim — the hit goes along the flight look, and only
+            // when the camera's own ray actually passes through the target box.
+            settled = attackRayHits(player, locked, true);
         } else if (rotation.is("Пакетные")) {
             float maxStep = profileTurnCap() * smoothness.getFloat() * Math.max(0.35f, strength);
             Vec3d goal = profileShapeGoal(player, noisy, now);
             Rotations.aimAt(goal.x, goal.y, goal.z, maxStep, true, profileMoveFixCone());
-            settled = Rotations.sentLookError(locked.getBoundingBox().getCenter().x,
-                    locked.getBoundingBox().getCenter().y, locked.getBoundingBox().getCenter().z)
-                    <= attackTolerance(player, locked);
+            settled = attackRayHits(player, locked, false);
+        } else {
+            // «Выкл» — the movement packet carries the camera look; the same ray decides.
+            settled = attackRayHits(player, locked, true);
         }
 
         // The mace owns its own attacks while falling: it understands the moment and ignores the
@@ -262,52 +269,20 @@ public final class AttackAura extends Module {
 
     /** The look packet on the attack tick — this is where the bypass profiles really differ. */
     private void executeAttack(MinecraftClient client, ClientPlayerEntity player, List<LivingEntity> hit, Vec3d noisy, boolean flightLook) {
-        if (rotation.is("Пакетные") && !flightLook) {
-            if (bypass.is("PolarAC")) {
-                // FunTime-style: never a full snap on the attack tick — lerp 0.85 toward the
-                // needed angle, capped, so the neural delta/accel features stay smooth.
-                sendLookPartial(player, noisy, 0.85f);
-            } else if (bypass.is("ShardAC")) {
-                // Shard Nano centres its 32-tick window on the attack tick — so that tick stays
-                // quiet: no packet at all, the turn finished earlier, the movement packet carries
-                // only the micro-drift. The attack lands because the sent look is already valid.
-            } else {
-                // Выкл / GrimNew: the vanilla order — exact aim as a movement packet right
-                // before the hit. GrimNew keeps the snap capped and wrap-safe (AimModulo360).
-                float[] ang = Rotations.anglesTo(noisy.x, noisy.y, noisy.z);
-                if (bypass.is("GrimNew")) {
-                    sendLookCapped(player, ang[0], ang[1], Math.min(100f, snapCap.getFloat()));
-                } else {
-                    Rotations.sendLookNow(player, ang[0], ang[1]);
-                }
-            }
+        if (rotation.is("Пакетные") && !flightLook && bypass.is("Выкл")) {
+            // «Выкл» may snap — but as a GCD-quantized human flick riding this tick's own
+            // movement packet, never as an extra packet (a second move packet per tick is a
+            // Timer/BadPackets violation in itself). Under GrimNew/PolarAC/ShardAC NO look
+            // packet is sent at the attack tick at all: the ray gate already proved that the
+            // look this tick's movement packet carries passes through the target — the attack
+            // and that packet go out in exactly the vanilla order.
+            float[] ang = Rotations.anglesTo(noisy.x, noisy.y, noisy.z);
+            Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
         }
         for (LivingEntity victim : hit) {
             client.interactionManager.attackEntity(player, victim);
         }
         player.swingHand(Hand.MAIN_HAND);
-    }
-
-    /** A partial turn sent as one movement packet: fraction of the remaining delta, hard-capped. */
-    private static void sendLookPartial(ClientPlayerEntity player, Vec3d point, float fraction) {
-        float[] ang = Rotations.anglesTo(point.x, point.y, point.z);
-        float baseYaw = Rotations.hasSent() ? Rotations.sentYaw() : player.getYaw();
-        float basePitch = Rotations.hasSent() ? Rotations.sentPitch() : player.getPitch();
-        float dy = MathHelper.wrapDegrees(ang[0] - baseYaw);
-        float dp = ang[1] - basePitch;
-        float newYaw = baseYaw + clampAbs(dy * fraction, 65f);
-        float newPitch = MathHelper.clamp(basePitch + clampAbs(dp * fraction, 26f), -89f, 90f);
-        Rotations.sendLookNow(player, newYaw, newPitch);
-    }
-
-    /** Server-order snap with a hard cap on the turn — wrap-safe, AimModulo360-safe. */
-    private static void sendLookCapped(ClientPlayerEntity player, float yaw, float pitch, float cap) {
-        float baseYaw = Rotations.hasSent() ? Rotations.sentYaw() : player.getYaw();
-        float basePitch = Rotations.hasSent() ? Rotations.sentPitch() : player.getPitch();
-        float dy = MathHelper.wrapDegrees(yaw - baseYaw);
-        float dp = pitch - basePitch;
-        Rotations.sendLookNow(player, baseYaw + clampAbs(dy, cap),
-                MathHelper.clamp(basePitch + clampAbs(dp, cap * 0.5f), -89f, 90f));
     }
 
     private static float clampAbs(float value, float max) {
@@ -375,8 +350,14 @@ public final class AttackAura extends Module {
         }
 
         boolean flightLook = player.isGliding() && zombie.client.module.impl.combat.ElytraTarget.steering();
-        if (flightLook && lookErrorTo(player, victim) > attackTolerance(player, victim)) {
-            return true; // riding the dive — the smash waits for the crosshair to line up
+        if (!attackRayHits(player, victim, flightLook)) {
+            if (bypass.is("Выкл") && !flightLook && rotation.is("Пакетные")) {
+                float[] ang = Rotations.anglesTo(victim.getBoundingBox().getCenter().x,
+                        victim.getBoundingBox().getCenter().y, victim.getBoundingBox().getCenter().z);
+                Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+            } else {
+                return true; // the smash waits for the ray to line up — a hit whose ray misses is exactly what Grim flags
+            }
         }
         Vec3d aim = locked != null ? withNoise(aimAt, player) : noisy;
         executeAttack(client, player, List.of(victim), aim, flightLook);
@@ -606,6 +587,13 @@ public final class AttackAura extends Module {
     private List<LivingEntity> collect(MinecraftClient client, ClientPlayerEntity player) {
         double reach = range.get();
         double wallReach = wallRange.get();
+        String byp = bypass.get();
+        if (!"Выкл".equals(byp)) {
+            // real bypasses: hard reach caps (Grim flags anything past 3.0 instantly) and never
+            // a hit through a wall — rewound raytraces make wall attacks impossible to hide
+            reach = Math.min(reach, CombatAssist.entityReach(byp, !player.isOnGround()));
+            wallReach = 0.0;
+        }
         Vec3d eyes = player.getEyePos();
         List<LivingEntity> list = new ArrayList<>();
         for (Entity entity : client.world.getEntities()) {
@@ -659,6 +647,20 @@ public final class AttackAura extends Module {
         return found.isEmpty() ? null : found.get(0);
     }
 
+    /**
+     * The true attack gate: the ray THIS tick's movement packet will carry (or the camera's own
+     * look when nothing rotates) must pass through the target's hitbox, inflated by the 0.1
+     * vanilla's own crosshair ray uses. This is exactly the test the server runs — a hit whose
+     * ray misses is impossible for a vanilla client and is flagged instantly.
+     */
+    private boolean attackRayHits(ClientPlayerEntity player, LivingEntity target, boolean cameraLook) {
+        // the movement packet this tick is what the server judges every hit against — and
+        // lookThisTick() predicts it exactly, steered or not (with nothing steering it converges
+        // on the camera look the packets already carry). One truth, always.
+        float[] look = Rotations.lookThisTick();
+        return CombatRay.hitsBox(player.getEyePos(), look[0], look[1], target.getBoundingBox(), 0.1);
+    }
+
     /** Angular error between the CURRENT look and the target center, degrees — for flight hits. */
     private static double lookErrorTo(ClientPlayerEntity player, LivingEntity target) {
         Vec3d c = target.getBoundingBox().getCenter();
@@ -700,6 +702,9 @@ public final class AttackAura extends Module {
             if (!stack.isEmpty() && String.valueOf(net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath()).contains("axe")) {
                 if (player.getInventory().getSelectedSlot() != slot) {
                     player.getInventory().setSelectedSlot(slot);
+                    // a real hand scrolls, then hits — never in the same instant as the switch
+                    nextAttackAt = Math.max(nextAttackAt,
+                            System.currentTimeMillis() + CombatAssist.slotSwapGapMs(bypass.get()));
                 }
                 return;
             }

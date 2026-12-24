@@ -87,7 +87,7 @@ public final class ElytraSwap extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()

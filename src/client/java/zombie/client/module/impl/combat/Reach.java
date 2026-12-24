@@ -31,7 +31,7 @@ public final class Reach extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()
@@ -77,7 +77,13 @@ public final class Reach extends Module {
             nextAt = now + 120L;
             return;
         }
-        zombie.client.util.Rotations.sendLookNow(player, player.getYaw(), player.getPitch());
+        // no extra look packet — and the hit is gated on the ray this tick's movement packet
+        // will actually carry: the server judges the attack against exactly that packet
+        float[] packetLook = zombie.client.util.Rotations.lookThisTick();
+        if (!zombie.client.util.CombatRay.hitsBox(player.getEyePos(), packetLook[0], packetLook[1],
+                best.getBoundingBox(), 0.1)) {
+            return;
+        }
         client.interactionManager.attackEntity(player, best);
         player.swingHand(Hand.MAIN_HAND);
         nextAt = now + 350L;

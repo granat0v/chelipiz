@@ -15,6 +15,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
@@ -25,6 +26,8 @@ import zombie.client.module.impl.Friends;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
+import zombie.client.util.CombatAssist;
+import zombie.client.util.CombatRay;
 import zombie.client.util.Rotations;
 
 /**
@@ -88,7 +91,7 @@ public final class AutoCrystal extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || player.isSpectator()
@@ -148,7 +151,15 @@ public final class AutoCrystal extends Module {
         if (crystal != null && now >= nextBreakAt) {
             if (rotate.enabled()) {
                 float[] ang = Rotations.anglesTo(crystal.getX(), crystal.getY(), crystal.getZ());
-                Rotations.sendLookNow(player, ang[0], ang[1]);
+                // the look rides THIS tick's movement packet (head-of-tick order — the vanilla
+                // one Grim validates against), as a GCD-quantized human flick, never an extra
+                // packet; and the attack only fires when the ray that packet carries actually
+                // passes through the crystal's box — the server's own test, run by us first
+                Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+                float[] look = Rotations.lookThisTick();
+                if (!CombatRay.hitsBox(player.getEyePos(), look[0], look[1], crystal.getBoundingBox(), 0.1)) {
+                    return;
+                }
             }
             client.interactionManager.attackEntity(player, crystal);
             player.swingHand(Hand.MAIN_HAND);
@@ -174,14 +185,29 @@ public final class AutoCrystal extends Module {
             return;
         }
         Vec3d placePos = new Vec3d(base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
+        Vec3d clickPoint = new Vec3d(base.getX() + 0.5, base.getY() + 0.5, base.getZ() + 0.5);
         selectSlot(player, slot);
         if (rotate.enabled()) {
             float[] ang = Rotations.anglesTo(placePos.x, placePos.y, placePos.z);
-            Rotations.sendLookNow(player, ang[0], ang[1]);
+            Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
+            float[] look = Rotations.lookThisTick();
+            // LineOfSightPlace: the ray from the eye along the look THIS tick's packet carries
+            // must actually hit the clicked block's top face — Grim raytraces every placement
+            // from the position of the following movement packet, and the eye must be on the
+            // outer side of that face's plane (we only ever place on faces below eye level)
+            Vec3d eye = player.getEyePos();
+            if (eye.y <= base.getY() + 1.0 + 1.0e-3) {
+                return;
+            }
+            Vec3d lookPoint = eye.add(CombatRay.lookDir(look[0], look[1]).multiply(eye.distanceTo(clickPoint) + 0.5));
+            var rayHit = client.world.raycast(new RaycastContext(eye, lookPoint,
+                    RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.ANY, player));
+            if (rayHit.getType() != HitResult.Type.BLOCK || !rayHit.getBlockPos().equals(base)
+                    || rayHit.getSide() != Direction.UP) {
+                return;
+            }
         }
-        BlockHitResult hit = new BlockHitResult(
-                new Vec3d(base.getX() + 0.5, base.getY() + 0.5, base.getZ() + 0.5),
-                Direction.UP, base, false);
+        BlockHitResult hit = new BlockHitResult(clickPoint, Direction.UP, base, false);
         client.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
         player.swingHand(Hand.MAIN_HAND);
         combatUntil = now + combatWindow.getInt() * 1000L;
@@ -246,12 +272,19 @@ public final class AutoCrystal extends Module {
     private EndCrystalEntity findCrystalToBreak(MinecraftClient client, ClientPlayerEntity player, PlayerEntity target) {
         EndCrystalEntity best = null;
         double bestDamage = 0.0;
-        double reach = range.get() + 1.0;
+        // breaking a crystal is an entity attack — under Grim that is hard-capped at 3.0
+        double reach = Math.min(range.get() + 1.0,
+                CombatAssist.entityReach(bypass.get(), !player.isOnGround()) + 0.5);
         for (var entity : client.world.getEntities()) {
             if (!(entity instanceof EndCrystalEntity crystal) || !crystal.isAlive()) {
                 continue;
             }
             if (crystal.squaredDistanceTo(player) > reach * reach) {
+                continue;
+            }
+            // occlusion: a crystal behind a wall is an impossible attack — the server raytraces
+            // every hit, and a wall-hitting attack is flagged instantly
+            if (!visible(client, player, new Vec3d(crystal.getX(), crystal.getY(), crystal.getZ()))) {
                 continue;
             }
             double toTarget = damageAt(target, crystal.getX(), crystal.getY(), crystal.getZ());
@@ -281,8 +314,20 @@ public final class AutoCrystal extends Module {
                     if (!client.world.getBlockState(base.up()).isAir()) {
                         continue;
                     }
+                    // PositionPlace: the eye must be on the outer side of the top face's plane
+                    if (player.getEyePos().y <= base.getY() + 1.0 + 1.0e-3) {
+                        continue;
+                    }
+                    // vanilla never places a crystal into an entity — and neither may we: an
+                    // entity in the spawn box is an impossible placement the server flags
+                    Box spawnBox = new Box(base.getX(), base.getY() + 1.0, base.getZ(),
+                            base.getX() + 1.0, base.getY() + 2.0, base.getZ() + 1.0);
+                    if (!client.world.getOtherEntities(null, spawnBox).isEmpty()) {
+                        continue;
+                    }
                     Vec3d crystalPos = new Vec3d(base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
-                    if (player.squaredDistanceTo(crystalPos.x, crystalPos.y, crystalPos.z) > range.get() * range.get()) {
+                    double placeReach = Math.min(range.get(), CombatAssist.blockReach(bypass.get()));
+                    if (player.squaredDistanceTo(crystalPos.x, crystalPos.y, crystalPos.z) > placeReach * placeReach) {
                         continue;
                     }
                     if (!visible(client, player, crystalPos)) {

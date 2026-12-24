@@ -12,6 +12,7 @@ import zombie.client.module.setting.BindSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
+import zombie.client.util.CombatAssist;
 import zombie.client.util.ItemSwap;
 import zombie.client.util.Rotations;
 
@@ -92,7 +93,7 @@ public final class ClickPearl extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()
@@ -196,14 +197,13 @@ public final class ClickPearl extends Module {
             return;
         }
 
-        // GrimNew/ShardAC: the look the server must have at use time goes out right before the
-        // use — the vanilla order Grim validates. PolarAC/Выкл: the movement packets already
-        // carry the look, so no extra packet lands on the use tick (nothing for a neural model
-        // to score as a spike).
-        if ("GrimNew".equals(byp) || "ShardAC".equals(byp)) {
-            Rotations.sendLookNow(player, player.getYaw(), player.getPitch());
-        }
-        client.interactionManager.interactItem(player, hand);
+        // No extra look packet, and the pearl flies true: the use packet itself carries the look
+        // this tick's movement packet will carry (vanilla puts the rotation INSIDE the interact
+        // packet — the server flies the pearl along exactly it), while Grim judges the use
+        // against the FOLLOWING movement packet — both now hold the very same flick, in the
+        // vanilla order, one movement packet per tick
+        float[] thrownLook = Rotations.lookThisTick();
+        Rotations.interactItemWithLook(client, player, hand, thrownLook[0], thrownLook[1]);
 
         if (restoreSlot.enabled() && hand == Hand.MAIN_HAND && pendingPrevSlot >= 0) {
             restoreToSlot = pendingPrevSlot;

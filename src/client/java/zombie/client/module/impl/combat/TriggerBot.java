@@ -15,6 +15,7 @@ import zombie.client.module.setting.NumberSetting;
 import zombie.client.util.Anticheat;
 import zombie.client.util.Clicks;
 import zombie.client.util.CombatAssist;
+import zombie.client.util.CombatRay;
 import zombie.client.util.Rotations;
 
 /**
@@ -59,18 +60,21 @@ public final class TriggerBot extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()
                 || client.currentScreen != null && !(client.currentScreen instanceof zombie.client.ui.clickgui.ClickGuiScreen)) {
             return;
         }
+        // real bypasses: Grim hard-flags hits past 3.0 blocks — the profile caps the reach
+        double effRange = "Выкл".equals(bypass.get()) ? range.get()
+                : Math.min(range.get(), CombatAssist.entityReach(bypass.get(), !player.isOnGround()));
         LivingEntity target = null;
         if (client.crosshairTarget instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity living && living.isAlive() && living != player
                 && !Friends.protects(living) && !AntiBot.isBot(living)
-                && living.getBoundingBox().squaredMagnitude(player.getEyePos()) <= range.get() * range.get()) {
+                && living.getBoundingBox().squaredMagnitude(player.getEyePos()) <= effRange * effRange) {
             boolean allowed = living instanceof PlayerEntity p ? players.enabled() && !p.isSpectator()
                     : mobs.enabled();
             if (allowed) {
@@ -81,7 +85,10 @@ public final class TriggerBot extends Module {
         if (target != aimed) {
             aimed = target;
             aimedSince = now;
-            delayMs = triggerDelay() + (long) (Clicks.intervalMs(12, 16, 1.0) * 0.35);
+            // human reaction: a real hand needs this long after the target appears — attacking
+            // in the acquisition tick is the first thing every combat rhythm check looks for
+            long reaction = CombatAssist.reactionDelayMs(bypass.get());
+            delayMs = Math.max(triggerDelay() + (long) (Clicks.intervalMs(12, 16, 1.0) * 0.35), reaction);
             return;
         }
         if (aimed == null) {
@@ -116,9 +123,17 @@ public final class TriggerBot extends Module {
         if (player.getAttackCooldownProgress(0.5f) < cooldown.get() / 100.0 && !critWindow) {
             return;
         }
+        // the crosshair ray already proved the look passes through the target — that is exactly
+        // the server's own validation; the movement packet this tick carries this very look
 
-        // the crosshair was aimed with the camera — make the server have exactly that look now
-        Rotations.sendLookNow(player, player.getYaw(), player.getPitch());
+        // no look packet is sent — and the hit is gated on the ray the movement packet will
+        // actually carry (this tick's predicted look): the server judges the attack against
+        // exactly that packet, so a hit that would miss it is never thrown, whoever steers
+        float[] packetLook = Rotations.lookThisTick();
+        if (!CombatRay.hitsBox(player.getEyePos(), packetLook[0], packetLook[1],
+                aimed.getBoundingBox(), 0.1)) {
+            return;
+        }
         if (sprintReset.enabled()) {
             CombatAssist.sprintBefore(player);
         }
