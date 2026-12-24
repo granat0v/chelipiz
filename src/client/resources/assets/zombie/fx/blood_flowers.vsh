@@ -7,7 +7,7 @@
 
 layout(location = 0) in vec4 aPart;     // x=partType (0 stem, 1 mainPetal, 2 innerPetal, 3 stamen, 4 anther, 5 basalLeaf), y=uAlong, z=vAcross, w=radialAngle
 layout(location = 1) in vec4 aMeta;     // x=memberSeed, y=tierOrFloret, z=ringRadiusOrCross, w=extra
-layout(location = 2) in vec4 aInst;     // xy=gridOffsetXZ (world-snap multiples), z=densityRoll (0..1), w=instSeed
+layout(location = 2) in vec4 aInst;     // xy=world integer cellId (cellIx, cellIz), z=baseGroundY (for Far fast-path), w=keepHash (0..1)
 
 uniform mat4 uView;
 uniform mat4 uProj;
@@ -16,15 +16,16 @@ uniform float uTime;
 uniform vec2 uWindDir;
 uniform float uWindStrength;
 uniform float uHeightScale;
-uniform float uDensityKeep;
 uniform float uGridSpacing;
 uniform float uRingRadius;
 uniform float uInnerCut;
 uniform float uGroundY;
-uniform float uIsMid;
+uniform float uRingTier;    // 0=Hero, 1=Mid, 2=Far
+uniform float uFogStart;
+uniform float uFogEnd;
 
 uniform sampler2D uHeightTex;
-uniform vec4 uHeightInfo;   // xy=worldMinXZ, z=invWorldSize (1/64)
+uniform vec4 uHeightInfo;   // xy=worldMinXZ, z=invWorldSize (1/128)
 uniform sampler2D uTrailTex;
 uniform vec4 uTrailInfo;    // xy=worldMinXZ, z=invWorldSize (1/32)
 
@@ -36,11 +37,13 @@ out float vAcross;
 out float vBloom;
 out float vHeight01;
 out float vFlowerSeed;
-out float vFogDist;
+out float vFogT;
 out float vBaseAo;
 
-float safePow(float x, float y) {
-    return pow(max(x, 0.0001), y);
+// Fast power ~x^2.5 without log2/exp2 transcendentals
+float fastPow25(float x) {
+    float c = max(x, 0.0001);
+    return c * c * sqrt(c);
 }
 
 vec3 safeNorm(vec3 v, vec3 fallback) {
@@ -78,7 +81,7 @@ void cullVertex() {
     vBloom = 0.0;
     vHeight01 = 0.0;
     vFlowerSeed = 0.0;
-    vFogDist = 999.0;
+    vFogT = 1.0;
     vBaseAo = 1.0;
 }
 
@@ -105,7 +108,7 @@ vec3 evalStamenCenter(float t, float b, float len, float archBias, float sSeed) 
     float reach = len * mix(0.28, 1.04, b);
     float flare = mix(0.18, 0.88 + archBias * 0.22, b);
     float rOpen = reach * flare * sin(t * 1.36) * (0.95 + 0.14 * archBias);
-    float yOpen = reach * (-0.08 * sin(t * 3.14159) + (0.68 + archBias * 0.30) * safePow(t, 2.25) - 0.04 * t);
+    float yOpen = reach * (-0.08 * sin(t * 3.14159) + (0.68 + archBias * 0.30) * fastPow25(t) - 0.04 * t);
     float rBud  = reach * 0.22 * t;
     float yBud  = reach * 0.90 * t;
     float r = mix(rBud, rOpen, b);
@@ -115,12 +118,15 @@ vec3 evalStamenCenter(float t, float b, float len, float archBias, float sSeed) 
 }
 
 void main() {
-    vec2 cellOrigin = floor(uCamPos.xz / uGridSpacing) * uGridSpacing;
-    vec2 baseXZ = cellOrigin + aInst.xy;
-    vec2 cellId = floor(baseXZ / uGridSpacing + 0.5);
+    float isFar = step(1.5, uRingTier);
+    float isMid = step(0.5, uRingTier) * (1.0 - isFar);
+    float isMidOrFar = step(0.5, uRingTier);
 
-    vec2 jit = hash22(cellId + vec2(uIsMid * 71.3, 19.7)) - 0.5;
-    float clump = (vnoise2(cellId * 0.34 + 3.1) - 0.5) * 0.42;
+    vec2 cellId = aInst.xy;
+    vec2 baseXZ = cellId * uGridSpacing;
+
+    vec2 jit = hash22(cellId + vec2(uRingTier * 71.3, 19.7)) - 0.5;
+    float clump = isFar > 0.5 ? 0.0 : (vnoise2(cellId * 0.34 + 3.1) - 0.5) * 0.42;
     vec2 worldXZ = baseXZ + (jit * 0.86 + vec2(clump, -clump) * 0.35) * uGridSpacing;
 
     float dist = length(worldXZ - uCamPos.xz);
@@ -129,64 +135,69 @@ void main() {
         return;
     }
 
-    float keepHash = hash12(cellId * 1.37 + vec2(aInst.w * 13.0, 5.1));
-    if (keepHash > uDensityKeep) {
-        cullVertex();
-        return;
-    }
-
-    vec2 hUv = (worldXZ - uHeightInfo.xy) * uHeightInfo.z;
-    if (hUv.x < 0.01 || hUv.x > 0.99 || hUv.y < 0.01 || hUv.y > 0.99) {
-        cullVertex();
-        return;
-    }
-    float groundY = texture(uHeightTex, hUv).r;
-    if (groundY < -500.0 || abs(groundY - uGroundY) > 15.0) {
-        cullVertex();
-        return;
-    }
-
-    float outerFade = 1.0 - smoothstep(uRingRadius * 0.62, uRingRadius, dist);
-    float innerFade = uInnerCut > 0.01 ? smoothstep(uInnerCut, uInnerCut + 2.2, dist) : 1.0;
+    float outerStart = mix(0.68, 0.72, isFar) * uRingRadius;
+    float outerFade = 1.0 - smoothstep(outerStart, uRingRadius, dist);
+    float innerFade = uInnerCut > 0.01 ? smoothstep(uInnerCut, uInnerCut + mix(2.0, 3.0, isFar), dist) : 1.0;
     float edgeScale = outerFade * innerFade;
     if (edgeScale <= 0.02) {
         cullVertex();
         return;
     }
 
-    vec2 tUv = (worldXZ - uTrailInfo.xy) * uTrailInfo.z;
+    float groundY;
+    if (isFar > 0.5) {
+        // CPU culling already verified and packed groundY into aInst.z (zero texture fetch for Far ring!)
+        groundY = aInst.z;
+    } else {
+        vec2 hUv = (worldXZ - uHeightInfo.xy) * uHeightInfo.z;
+        if (hUv.x < 0.01 || hUv.x > 0.99 || hUv.y < 0.01 || hUv.y > 0.99) {
+            cullVertex();
+            return;
+        }
+        groundY = texture(uHeightTex, hUv).r;
+    }
+    if (groundY < -500.0 || abs(groundY - uGroundY) > 15.0) {
+        cullVertex();
+        return;
+    }
+
+    // Skip wake trail sample beyond 16.5 m (trail texture covers 32x32 m around player)
     vec4 trail = vec4(0.0);
-    if (tUv.x > 0.005 && tUv.x < 0.995 && tUv.y > 0.005 && tUv.y < 0.995) {
-        trail = texture(uTrailTex, tUv);
+    if (isFar < 0.5 && dist < 16.5) {
+        vec2 tUv = (worldXZ - uTrailInfo.xy) * uTrailInfo.z;
+        if (tUv.x > 0.005 && tUv.x < 0.995 && tUv.y > 0.005 && tUv.y < 0.995) {
+            trail = texture(uTrailTex, tUv);
+        }
     }
 
     float fSeed = hash12(cellId + vec2(aInst.w * 17.3, 41.9));
     float fSeed2 = hash12(cellId * 2.13 + vec2(7.4, aInst.w * 29.1));
     float fSeed3 = hash12(cellId * 0.77 + vec2(83.2, 11.4));
 
-    // Sparse poetic wild crimson islands amidst the icy-white sea (matching IMG_6045 mood)
-    float patchN = vnoise2(worldXZ * 0.13 + vec2(12.3, 4.7)) * 0.65
-                 + vnoise2(worldXZ * 0.35 + vec2(2.1, 21.4)) * 0.35;
-    float wildBloom = smoothstep(0.62, 0.80, patchN) * smoothstep(0.14, 0.70, fSeed3);
+    // Sparse poetic wild crimson islands amidst the icy-white sea (matches snow_surface.fsh)
+    float patchN = vnoise2(worldXZ * 0.14 + vec2(12.3, 4.7)) * 0.65
+                 + vnoise2(worldXZ * 0.37 + vec2(2.1, 21.4)) * 0.35;
+    float wildBloom = smoothstep(0.64, 0.81, patchN) * smoothstep(0.14, 0.70, fSeed3);
     float colorBloom = clamp(max(trail.b, wildBloom), 0.0, 1.0);
 
     // Resting white lilies stay predominantly sleek upright tulip buds & airy half-blooms
     // so every unfurled blazing crimson spider lily pops cleanly above the misty sea!
-    float restOpen = mix(0.06, 0.60, fSeed2 * fSeed2);
+    float restOpen = mix(0.05, 0.56, fSeed2 * fSeed2);
     float shapeBloom = clamp(mix(restOpen, 1.0, smoothstep(0.04, 0.68, colorBloom)), 0.0, 1.0);
 
-    float clumpH = 0.80 + 0.36 * vnoise2(worldXZ * 0.24 + 5.2);
-    float stemH = mix(0.32, 0.78, fSeed) * clumpH * uHeightScale * edgeScale;
-    float midWiden = mix(1.0, 1.32, uIsMid);
-    float headScale = mix(0.84, 1.18, fSeed2) * mix(0.90, 1.06, uHeightScale * 0.5 + 0.5) * edgeScale * midWiden;
+    float clumpH = isFar > 0.5 ? (0.88 + 0.24 * fSeed3) : (0.80 + 0.36 * vnoise2(worldXZ * 0.24 + 5.2));
+    float stemH = mix(0.30, 0.80, fSeed) * clumpH * uHeightScale * edgeScale * (1.0 + 0.10 * isFar);
+    float midWiden = mix(mix(1.0, 1.36, isMid), 1.92, isFar);
+    float headScale = mix(0.76, 1.12, fSeed2) * mix(0.90, 1.06, uHeightScale * 0.5 + 0.5) * edgeScale * midWiden;
 
     // Travelling meadow wind waves + subtle spring flutter after feet pass
     float windPhase = dot(worldXZ, uWindDir) * 0.42 - uTime * (1.25 + uWindStrength * 0.95);
     float wave1 = sin(windPhase + fSeed * 4.5);
-    float wave2 = sin(windPhase * 2.15 + dot(worldXZ, vec2(-uWindDir.y, uWindDir.x)) * 0.65 - uTime * 1.9);
+    float wave2 = isFar > 0.5 ? 0.0
+        : sin(windPhase * 2.15 + dot(worldXZ, vec2(-uWindDir.y, uWindDir.x)) * 0.65 - uTime * 1.9);
     float windAmt = (0.042 + 0.072 * uWindStrength) * (0.55 + 0.45 * wave1 + 0.28 * wave2);
     float excite = trail.a;
-    float flutter = sin(uTime * 11.5 + fSeed * 42.0) * excite * 0.095;
+    float flutter = excite > 0.001 ? sin(uTime * 11.5 + fSeed * 42.0) * excite * 0.095 : 0.0;
 
     float leanAng = fSeed3 * 6.2831853;
     vec2 leanDir = vec2(cos(leanAng), sin(leanAng));
@@ -200,7 +211,6 @@ void main() {
     float maxDisp = max(0.05, stemH * 0.84);
     if (dispLen > maxDisp && dispLen > 0.0001) {
         totalDisp *= maxDisp / dispLen;
-        dispLen = maxDisp;
     }
 
     float yaw = fSeed * 6.2831853 + fSeed2 * 2.1;
@@ -222,9 +232,9 @@ void main() {
     float baseAo = 1.0;
 
     if (partType < 0.5) {
-        // 0: Hollow tapered stem (slender botanical stalk, crisp close up without blocky thickness)
+        // 0: Hollow tapered stem
         float t = uAlong;
-        float rad = mix(0.0155, 0.0105, t) * mix(1.0, 1.30, uIsMid);
+        float rad = mix(0.0155, 0.0105, t) * mix(mix(1.0, 1.32, isMid), 1.85, isFar);
         float cA = cos(rAng);
         float sA = sin(rAng);
         localOffset = vec3(cA * rad, t * stemH, sA * rad);
@@ -232,61 +242,90 @@ void main() {
         hFactor = t * sqrt(max(t, 0.0001));
         baseAo = mix(0.56, 1.0, smoothstep(0.0, 0.35, t));
     } else if (partType < 2.5) {
-        // 1: Main outer recurved ruffled ribbon petal (2 quads wide w/ V-crease midrib)
-        // 2: Secondary inner staggered narrow petal (airy tangled Tokyo Ghoul umbel head)
+        // 1: Main outer recurved ruffled ribbon petal (2 quads wide on Hero for V-crease midrib)
+        // 2: Secondary inner staggered narrow petal
         bool inner = partType > 1.5;
         float t = uAlong;
         float s = vAcross;
         float pLen = (inner ? mix(0.20, 0.25, mSeed) : mix(0.24, 0.32, mSeed)) * headScale;
-        float archW = sin(clamp(sqrt(max(t, 0.0001)) * 3.14159, 0.0, 3.14159));
-        float halfW = (inner ? 0.0155 : 0.0225) * headScale
-                    * (0.34 + 0.84 * archW)
-                    * (1.0 - smoothstep(0.80, 1.0, t) * 0.68);
-
-        float tierBias = inner ? 0.42 : (tier * 0.22);
-        vec3 c0 = evalPetalCenter(t, shapeBloom, pLen, curlMul, tierBias, mSeed + fSeed);
-        vec3 c1 = evalPetalCenter(min(1.0, t + 0.045), shapeBloom, pLen, curlMul, tierBias, mSeed + fSeed);
-        vec3 tang = safeNorm(c1 - c0, vec3(1.0, 0.0, 0.0));
-        vec3 side = vec3(0.0, 0.0, 1.0);
-        vec3 upN = safeNorm(cross(side, tang), vec3(0.0, 1.0, 0.0));
-
-        float ruffle = sin(t * 22.0 + mSeed * 15.0 + s * 1.4) * abs(s) * 0.016 * headScale * (0.28 + 0.72 * shapeBloom);
-        float vCrease = (1.0 - abs(s)) * 0.007 * headScale;
-        float floretR = mix(0.004, inner ? 0.008 : 0.012, shapeBloom) * headScale;
-        float floretY = (inner ? 0.016 : 0.004) * headScale;
-        vec3 p = c0 + vec3(floretR, floretY, 0.0)
-               + side * (s * halfW)
-               + upN * (ruffle + vCrease);
-
         float ca = cos(rAng);
         float sa = sin(rAng);
-        localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);
-        vec3 nP = safeNorm(upN - side * (s * 0.42), vec3(0.0, 1.0, 0.0));
-        localN = vec3(nP.x * ca - nP.z * sa, nP.y, nP.x * sa + nP.z * ca);
-        localOffset.y += (0.06 * sin(rAng + fSeed * 6.0)) * p.x;
-        hFactor = 1.0 + 0.14 * t;
-        baseAo = mix(0.68, 1.0, smoothstep(0.0, 0.45, t));
+
+        if (isFar > 0.5) {
+            // Ultra-lean analytic flared silhouette for distant horizon carpet (23..56 m)
+            float reach = mix(0.26, 0.96, shapeBloom) * pLen;
+            float r = reach * t;
+            float y = pLen * mix(0.92 * t, 0.34 * sin(t * 2.35) - 0.18 * t * t, shapeBloom);
+            float halfW = 0.026 * headScale * (0.42 + 0.68 * sin(t * 3.14159));
+            vec3 p = vec3(r, y, s * halfW);
+            localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);
+            localN = safeNorm(vec3(ca * 0.38, 0.92, sa * 0.38), vec3(0.0, 1.0, 0.0));
+            hFactor = 1.0 + 0.10 * t;
+            baseAo = mix(0.70, 1.0, t);
+        } else {
+            float archW = sin(clamp(sqrt(max(t, 0.0001)) * 3.14159, 0.0, 3.14159));
+            float halfW = (inner ? 0.0155 : 0.0225) * headScale
+                        * (0.34 + 0.84 * archW)
+                        * (1.0 - smoothstep(0.80, 1.0, t) * 0.68);
+
+            float tierBias = inner ? 0.42 : (tier * 0.22);
+            vec3 c0 = evalPetalCenter(t, shapeBloom, pLen, curlMul, tierBias, mSeed + fSeed);
+            vec3 c1 = evalPetalCenter(min(1.0, t + 0.045), shapeBloom, pLen, curlMul, tierBias, mSeed + fSeed);
+            vec3 tang = safeNorm(c1 - c0, vec3(1.0, 0.0, 0.0));
+            vec3 side = vec3(0.0, 0.0, 1.0);
+            vec3 upN = safeNorm(cross(side, tang), vec3(0.0, 1.0, 0.0));
+
+            float microOff = 0.0;
+            if (isMidOrFar < 0.5) {
+                float ruffle = sin(t * 22.0 + mSeed * 15.0 + s * 1.4) * abs(s) * 0.016 * headScale * (0.28 + 0.72 * shapeBloom);
+                float vCrease = (1.0 - abs(s)) * 0.007 * headScale;
+                microOff = ruffle + vCrease;
+            }
+            float floretR = mix(0.004, inner ? 0.008 : 0.012, shapeBloom) * headScale;
+            float floretY = (inner ? 0.016 : 0.004) * headScale;
+            vec3 p = c0 + vec3(floretR, floretY, 0.0)
+                   + side * (s * halfW)
+                   + upN * microOff;
+
+            localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);
+            vec3 nP = safeNorm(upN - side * (s * 0.42), vec3(0.0, 1.0, 0.0));
+            localN = vec3(nP.x * ca - nP.z * sa, nP.y, nP.x * sa + nP.z * ca);
+            localOffset.y += (0.06 * sin(rAng + fSeed * 6.0)) * p.x;
+            hFactor = 1.0 + 0.14 * t;
+            baseAo = mix(0.68, 1.0, smoothstep(0.0, 0.45, t));
+        }
     } else if (partType < 3.5) {
         // 3: Delicate hair-thin upward-curling whisker stamen (matching IMG_6045.jpeg)
         float t = uAlong;
         float s = vAcross;
         float sLen = mix(0.32, 0.48, mSeed) * headScale;
-        float halfW = mix(0.0036, 0.0019, t) * headScale * mix(1.0, 1.35, uIsMid);
-        vec3 c0 = evalStamenCenter(t, shapeBloom, sLen, tier, mSeed + fSeed2);
-        vec3 c1 = evalStamenCenter(min(1.0, t + 0.05), shapeBloom, sLen, tier, mSeed + fSeed2);
-        vec3 tang = safeNorm(c1 - c0, vec3(1.0, 0.3, 0.0));
-        float tw = t * 1.4 + mSeed * 6.0;
-        vec3 side = safeNorm(vec3(-tang.y * sin(tw), tang.x * sin(tw), cos(tw)), vec3(0.0, 0.0, 1.0));
-        vec3 upN = safeNorm(cross(side, tang), vec3(0.0, 1.0, 0.0));
-        vec3 p = c0 + vec3(0.005 * headScale, 0.012 * headScale, 0.0) + side * (s * halfW);
         float ca = cos(rAng);
         float sa = sin(rAng);
-        localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);
-        localN = vec3(upN.x * ca - upN.z * sa, upN.y, upN.x * sa + upN.z * ca);
+        if (isFar > 0.5) {
+            float halfW = 0.0060 * headScale * (1.0 - t * 0.35);
+            float r = sLen * mix(0.16, 0.72, shapeBloom) * t;
+            float y = sLen * mix(0.95 * t, 0.70 * t * t + 0.08 * t, shapeBloom);
+            vec3 p = vec3(r, y, s * halfW);
+            localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);
+            localN = vec3(0.0, 1.0, 0.0);
+        } else {
+            float halfW = mix(0.0036, 0.0019, t) * headScale * mix(1.0, 1.38, isMid);
+            vec3 c0 = evalStamenCenter(t, shapeBloom, sLen, tier, mSeed + fSeed2);
+            vec3 c1 = evalStamenCenter(min(1.0, t + 0.05), shapeBloom, sLen, tier, mSeed + fSeed2);
+            vec3 tang = safeNorm(c1 - c0, vec3(1.0, 0.3, 0.0));
+            float tw = t * 1.4 + mSeed * 6.0;
+            vec3 side = isMid < 0.5
+                ? safeNorm(vec3(-tang.y * sin(tw), tang.x * sin(tw), cos(tw)), vec3(0.0, 0.0, 1.0))
+                : vec3(0.0, 0.0, 1.0);
+            vec3 upN = safeNorm(cross(side, tang), vec3(0.0, 1.0, 0.0));
+            vec3 p = c0 + vec3(0.005 * headScale, 0.012 * headScale, 0.0) + side * (s * halfW);
+            localOffset = vec3(p.x * ca - p.z * sa, p.y + stemH, p.x * sa + p.z * ca);
+            localN = vec3(upN.x * ca - upN.z * sa, upN.y, upN.x * sa + upN.z * ca);
+        }
         hFactor = 1.0 + 0.22 * t;
         baseAo = mix(0.80, 1.0, t);
     } else if (partType < 4.5) {
-        // 4: Tiny delicate pollen anther tip pinned to each whisker
+        // 4: Tiny delicate pollen anther tip pinned to each whisker (Hero only)
         float sLen = mix(0.32, 0.48, mSeed) * headScale;
         vec3 tip = evalStamenCenter(1.0, shapeBloom, sLen, tier, mSeed + fSeed2);
         vec3 prev = evalStamenCenter(0.94, shapeBloom, sLen, tier, mSeed + fSeed2);
@@ -305,18 +344,18 @@ void main() {
         hFactor = 1.24;
         baseAo = 1.0;
     } else {
-        // 5: Sculpted upright-arching basal sword leaves framing the stem base (like IMG_6045 left)
+        // 5: Sculpted upright-arching basal sword leaves framing the stem base
         float t = uAlong;
         float s = vAcross;
         float bLen = mix(0.24, 0.42, mSeed) * uHeightScale * edgeScale;
-        float halfW = 0.028 * (1.0 - t * 0.72) * (0.70 + 0.45 * sin(t * 2.3)) * mix(1.0, 1.25, uIsMid);
+        float halfW = 0.028 * (1.0 - t * 0.72) * (0.70 + 0.45 * sin(t * 2.3)) * mix(mix(1.0, 1.25, isMid), 1.75, isFar);
         float r = t * 0.56 * bLen + 0.015;
         float y = sin(t * 1.95) * 0.54 * bLen + 0.020;
         vec3 p = vec3(r, y, s * halfW);
         float ca = cos(rAng);
         float sa = sin(rAng);
         localOffset = vec3(p.x * ca - p.z * sa, p.y, p.x * sa + p.z * ca);
-        localN = safeNorm(vec3(cos(rAng) * 0.55, 0.80, sin(rAng) * 0.55), vec3(0.0, 1.0, 0.0));
+        localN = safeNorm(vec3(ca * 0.55, 0.80, sa * 0.55), vec3(0.0, 1.0, 0.0));
         hFactor = t * 0.34;
         baseAo = mix(0.55, 0.96, t);
     }
@@ -344,6 +383,6 @@ void main() {
     vBloom = colorBloom;
     vHeight01 = clamp(localOffset.y / max(0.05, stemH), 0.0, 1.6);
     vFlowerSeed = fSeed;
-    vFogDist = length(camRel);
+    vFogT = smoothstep(uFogStart, uFogEnd, length(camRel));
     vBaseAo = baseAo;
 }
