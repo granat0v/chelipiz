@@ -12,11 +12,15 @@ import zombie.client.module.setting.NumberSetting;
 import zombie.client.fxutil.ColorUtil;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.component.type.ChargedProjectilesComponent;
+import net.minecraft.component.type.FireworksComponent;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.FlyingItemEntity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.projectile.FireworkRocketEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.entity.projectile.TridentEntity;
+import net.minecraft.entity.projectile.WitherSkullEntity;
 import net.minecraft.entity.projectile.thrown.ExperienceBottleEntity;
 import net.minecraft.entity.projectile.thrown.PotionEntity;
 import net.minecraft.entity.projectile.thrown.ThrownEntity;
@@ -68,7 +72,18 @@ public final class Trajectories extends VisualModule {
     private final BoolSetting pearls = add(new BoolSetting("Pearl predict", true)
             .describe("Ender pearls: a silhouette where the thrower will appear and a countdown; warns on the island "
                     + "when someone else's pearl lands near you"));
+    private final BoolSetting fireworks = add(new BoolSetting("Fireworks", true)
+            .describe("Predict firework rockets (crossbow, hand and elytra boosts) with a flight timer cycle"));
+    private final BoolSetting witherSkulls = add(new BoolSetting("Wither skulls", true)
+            .describe("Predict wither skeleton skulls (flying and in hand) with an impact timer cycle"));
+    private final BoolSetting timerRing = add(new BoolSetting("Timer circle", true)
+            .describe("Circular timer cycle on fireworks and wither skulls while used or flying"));
     private final java.util.Set<Integer> pearlAlerts = new java.util.HashSet<>();
+    private final Map<Integer, Integer> lifeMax = new HashMap<>();
+    private int activeBoostId = -1;
+    private float activeBoostRemain;
+    private float activeBoostMax = 1f;
+    private ItemStack activeBoostStack = ItemStack.EMPTY;
 
     private static final int STEPS = 160;
     private static final int RING = 44;
@@ -111,6 +126,15 @@ public final class Trajectories extends VisualModule {
         int colour;
         boolean mine;
         boolean pearl;
+        boolean firework;
+        boolean witherSkull;
+        boolean chargedSkull;
+        boolean flyingEntity;
+        int remainTicks;
+        int maxTicks;
+        double ex;
+        double ey;
+        double ez;
     }
 
     private final Sim[] own = {new Sim(), new Sim(), new Sim()};
@@ -144,10 +168,19 @@ public final class Trajectories extends VisualModule {
             int count = Math.max(1, Math.min(3, loaded.size()));
             ItemStack first = loaded.isEmpty() ? new ItemStack(Items.ARROW) : loaded.get(0);
             if (first.isOf(Items.FIREWORK_ROCKET)) {
-                // rockets fly straight and speed up; a straight line is the honest prediction
+                if (!fireworks.isEnabled()) {
+                    return null;
+                }
+                // rockets fly straight and burst when their flight duration expires
                 return new Kind(1.6, 0.0, 1.0, 0f, count, first);
             }
             return new Kind(3.15, 0.05, 0.99, 0f, count, first);
+        }
+        if (stack.isOf(Items.FIREWORK_ROCKET)) {
+            return fireworks.isEnabled() ? new Kind(1.6, 0.0, 1.0, 0f, 1, stack) : null;
+        }
+        if (stack.isOf(Items.WITHER_SKELETON_SKULL)) {
+            return witherSkulls.isEnabled() ? new Kind(1.15, 0.0, 0.99, 0f, 1, stack) : null;
         }
         if (stack.isOf(Items.TRIDENT)) {
             return using ? new Kind(2.5, 0.05, 0.99, 0f, 1, stack) : null;
@@ -180,10 +213,25 @@ public final class Trajectories extends VisualModule {
         return k != null ? k : kind(mc.player.getOffHandStack(), false);
     }
 
+    private static int fireworkLifeTicks(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return 25;
+        }
+        FireworksComponent fw = stack.get(DataComponentTypes.FIREWORKS);
+        int duration = fw != null ? Math.max(1, fw.flightDuration()) : 1;
+        // Vanilla rocket lifetime: 10 * (flightDuration + 1) + random(0..5) + random(0..6) ticks
+        return 10 * (duration + 1) + 5;
+    }
+
     // ------------------------------------------------------------------ simulation
 
     private void simulate(Sim s, double x, double y, double z, double vx, double vy, double vz, double gravity,
                           double drag, Entity ignore, double sideX, double sideZ) {
+        simulate(s, x, y, z, vx, vy, vz, gravity, drag, ignore, sideX, sideZ, STEPS, false);
+    }
+
+    private void simulate(Sim s, double x, double y, double z, double vx, double vy, double vz, double gravity,
+                          double drag, Entity ignore, double sideX, double sideZ, int maxSteps, boolean burstAtEnd) {
         int n = 0;
         s.pts[0] = x + sideX;
         s.pts[1] = y;
@@ -192,7 +240,8 @@ public final class Trajectories extends VisualModule {
         s.landed = false;
         s.entity = null;
         s.ticks = 0;
-        for (int i = 0; i < STEPS; i++) {
+        int limit = Math.max(1, Math.min(STEPS, maxSteps));
+        for (int i = 0; i < limit; i++) {
             Vec3d from = new Vec3d(x, y, z);
             Vec3d to = new Vec3d(x + vx, y + vy, z + vz);
             BlockHitResult block = mc.world.raycast(new RaycastContext(from, to, RaycastContext.ShapeType.COLLIDER,
@@ -221,6 +270,11 @@ public final class Trajectories extends VisualModule {
             n++;
             s.ticks = i + 1;
             if (hitBlock || s.entity != null) {
+                s.landed = true;
+                break;
+            }
+            if (burstAtEnd && i == limit - 1) {
+                s.side = Direction.UP;
                 s.landed = true;
                 break;
             }
@@ -264,16 +318,24 @@ public final class Trajectories extends VisualModule {
             drawn.clear();
             flyingSims.clear();
             pearlAlerts.clear();
+            lifeMax.clear();
+            activeBoostId = -1;
+            activeBoostRemain = 0f;
             lastWorld = null;
             return;
         }
         if (mc.world != lastWorld) {
             flyingSims.clear();
             pearlAlerts.clear();
+            lifeMax.clear();
+            activeBoostId = -1;
+            activeBoostRemain = 0f;
             lastWorld = mc.world;
         }
         drawn.clear();
         ownCount = 0;
+        activeBoostId = -1;
+        activeBoostRemain = 0f;
         Kind kind = current();
         if (kind != null) {
             simulateOwn(kind, tickDelta);
@@ -310,12 +372,24 @@ public final class Trajectories extends VisualModule {
             double vy = dy * kind.speed() + (mc.player.isOnGround() ? 0 : ownV.y);
             double vz = dz * kind.speed() + ownV.z;
             Sim s = own[i];
-            simulate(s, x, y, z, vx, vy, vz, kind.gravity(), kind.drag(), mc.player, sideX, sideZ);
+            boolean isFw = kind.icon().isOf(Items.FIREWORK_ROCKET);
+            boolean isSkull = kind.icon().isOf(Items.WITHER_SKELETON_SKULL);
+            int maxSteps = isFw ? fireworkLifeTicks(kind.icon()) : isSkull ? 72 : STEPS;
+            simulate(s, x, y, z, vx, vy, vz, kind.gravity(), kind.drag(), mc.player, sideX, sideZ, maxSteps, isFw);
             s.stack = kind.icon();
             s.pearl = kind.icon().isOf(Items.ENDER_PEARL);
+            s.firework = isFw;
+            s.witherSkull = isSkull;
+            s.chargedSkull = false;
+            s.flyingEntity = false;
+            s.maxTicks = maxSteps;
+            s.remainTicks = s.ticks;
+            s.ex = x;
+            s.ey = y;
+            s.ez = z;
             s.thrower = mc.player.getName().getString();
             s.mine = true;
-            s.colour = colorA();
+            s.colour = isSkull ? 0xFFA855F7 : isFw ? 0xFFFF9F43 : colorA();
             if (s.n >= 2) {
                 drawn.add(s);
                 ownCount++;
@@ -334,6 +408,14 @@ public final class Trajectories extends VisualModule {
                 break;
             }
             double gravity;
+            double drag = 0.99;
+            int maxSteps = STEPS;
+            boolean burstAtEnd = false;
+            boolean isFw = false;
+            boolean isSkull = false;
+            boolean chargedSkull = false;
+            int maxLife = 0;
+            int remainLife = 0;
             ItemStack stack;
             if (p instanceof PersistentProjectileEntity arrow) {
                 gravity = 0.05;
@@ -341,24 +423,88 @@ public final class Trajectories extends VisualModule {
             } else if (p instanceof ThrownEntity thrown) {
                 gravity = thrown instanceof PotionEntity ? 0.05 : thrown instanceof ExperienceBottleEntity ? 0.07 : 0.03;
                 stack = thrown instanceof ThrownItemEntity item ? item.getStack() : ItemStack.EMPTY;
+            } else if (p instanceof FireworkRocketEntity fw) {
+                if (!fireworks.isEnabled()) {
+                    continue;
+                }
+                isFw = true;
+                gravity = 0.0;
+                drag = 1.0;
+                burstAtEnd = true;
+                stack = fw instanceof FlyingItemEntity fi ? fi.getStack() : FIREWORK_ICON;
+                if (stack == null || stack.isEmpty()) {
+                    stack = FIREWORK_ICON;
+                }
+                int est = fireworkLifeTicks(stack);
+                maxLife = lifeMax.compute(fw.getId(), (k, prev) -> prev == null ? Math.max(est, fw.age + 4)
+                        : Math.max(prev, fw.age + 1));
+                remainLife = Math.max(0, maxLife - fw.age);
+                maxSteps = Math.max(1, remainLife);
+                aliveIds.add(fw.getId());
+                Entity fwOwner = fw.getOwner();
+                boolean selfBoost = fwOwner == mc.player
+                        || (mc.player.isGliding() && fw.squaredDistanceTo(mc.player) < 9.0);
+                if (selfBoost && remainLife > 0) {
+                    activeBoostId = fw.getId();
+                    activeBoostRemain = Math.max(0f, remainLife - tickDelta);
+                    activeBoostMax = Math.max(1f, maxLife);
+                    activeBoostStack = stack;
+                }
+            } else if (p instanceof WitherSkullEntity skull) {
+                if (!witherSkulls.isEnabled()) {
+                    continue;
+                }
+                isSkull = true;
+                chargedSkull = skull.isCharged();
+                gravity = 0.0;
+                drag = 0.99;
+                maxSteps = 80;
+                stack = WITHER_SKULL_ICON;
             } else {
                 continue;
             }
             Vec3d v = p.getVelocity();
-            // stuck in a block or lying still: nothing to predict
+            // stuck in a block or lying still: nothing to predict (fireworks boosting close to player still keep timer)
             boolean still = Math.abs(p.getX() - p.lastX) + Math.abs(p.getY() - p.lastY) + Math.abs(p.getZ() - p.lastZ)
                     < 1.0e-3;
-            if (v.lengthSquared() < 0.004 || still || p.age < 1) {
+            if (!isFw && (v.lengthSquared() < 0.004 || still || p.age < 1)) {
+                continue;
+            }
+            if (isFw && (v.lengthSquared() < 0.002 || remainLife <= 0)) {
                 continue;
             }
             aliveIds.add(p.getId());
             Sim s = flyingSims.computeIfAbsent(p.getId(), id -> new Sim());
-            simulate(s, ix(p, tickDelta), iy(p, tickDelta), iz(p, tickDelta), v.x, v.y, v.z, gravity, 0.99, p, 0, 0);
+            double ex = ix(p, tickDelta);
+            double ey = iy(p, tickDelta);
+            double ez = iz(p, tickDelta);
+            simulate(s, ex, ey, ez, v.x, v.y, v.z, gravity, drag, p, 0, 0, maxSteps, burstAtEnd);
             Entity owner = p.getOwner();
             s.mine = owner == mc.player;
             s.thrower = owner != null ? owner.getName().getString() : "";
             s.stack = stack;
             s.pearl = p instanceof net.minecraft.entity.projectile.thrown.EnderPearlEntity;
+            s.firework = isFw;
+            s.witherSkull = isSkull;
+            s.chargedSkull = chargedSkull;
+            s.flyingEntity = true;
+            s.ex = ex;
+            s.ey = ey;
+            s.ez = ez;
+            if (isFw) {
+                s.maxTicks = Math.max(1, maxLife);
+                s.remainTicks = Math.min(remainLife, s.ticks);
+            } else if (isSkull) {
+                int skullMax = lifeMax.compute(p.getId(), (k, prev) -> {
+                    int total = Math.max(20, p.age + s.ticks);
+                    return prev == null ? total : Math.max(prev, total);
+                });
+                s.maxTicks = skullMax;
+                s.remainTicks = Math.max(0, s.ticks);
+            } else {
+                s.maxTicks = Math.max(1, s.ticks);
+                s.remainTicks = Math.max(0, s.ticks);
+            }
             double dx = s.hx - mc.player.getX();
             double dz = s.hz - mc.player.getZ();
             if (s.pearl && !s.mine && pearls.isEnabled() && s.landed && dx * dx + dz * dz < 64.0
@@ -370,7 +516,13 @@ public final class Trajectories extends VisualModule {
                         0xFFB278FF);
             }
             boolean danger = !s.mine && (s.entity == mc.player || dx * dx + dz * dz < 9.0);
-            s.colour = s.mine ? colorA() : danger ? 0xFFFF4D5E : colorB();
+            if (isSkull) {
+                s.colour = chargedSkull ? 0xFF38BDF8 : 0xFFA855F7;
+            } else if (isFw) {
+                s.colour = s.mine ? colorA() : danger ? 0xFFFF4D5E : 0xFFFF9F43;
+            } else {
+                s.colour = s.mine ? colorA() : danger ? 0xFFFF4D5E : colorB();
+            }
             if (s.n >= 2) {
                 drawn.add(s);
                 count++;
@@ -378,6 +530,7 @@ public final class Trajectories extends VisualModule {
         }
         flyingSims.keySet().retainAll(aliveIds);
         pearlAlerts.retainAll(aliveIds);
+        lifeMax.keySet().retainAll(aliveIds);
     }
 
     /** Catmull-Rom subdivision of the tick points, so fast arrows draw a smooth arc instead of a polyline. */
@@ -449,6 +602,14 @@ public final class Trajectories extends VisualModule {
         }
         if (s.pearl && pearls.isEnabled()) {
             arrival(s, base);
+        }
+        if ((s.firework || s.witherSkull) && timerRing.isEnabled()) {
+            float frac = s.maxTicks > 0 ? Math.max(0f, Math.min(1f, s.remainTicks / (float) s.maxTicks)) : 0f;
+            float ringR = (s.witherSkull && s.chargedSkull ? 1.55f : 1.15f) * (0.35f + 0.65f * frac);
+            WorldFx.ground(true, WorldFx.RING, s.hx, s.hy + 0.04, s.hz, ringR * 2f, WorldFx.time() * 1.4f,
+                    alpha(base, 0.85f));
+            WorldFx.billboard(true, WorldFx.ORB, s.hx, s.hy + 0.12, s.hz, 0.34f + 0.22f * (1f - frac), 0f,
+                    alpha(base, 0.50f));
         }
     }
 
@@ -611,9 +772,27 @@ public final class Trajectories extends VisualModule {
 
     // ------------------------------------------------------------------ landing tag
 
+    private boolean hasSpecialCooldown(float tickDelta) {
+        if (mc.player == null) {
+            return false;
+        }
+        if (fireworks.isEnabled() && (activeBoostId >= 0 && activeBoostRemain > 0f
+                || mc.player.getItemCooldownManager().getCooldownProgress(FIREWORK_ICON, tickDelta) > 0.01f)) {
+            return true;
+        }
+        return witherSkulls.isEnabled()
+                && mc.player.getItemCooldownManager().getCooldownProgress(WITHER_SKULL_ICON, tickDelta) > 0.01f;
+    }
+
     @Override
     public boolean overlayActive() {
-        return isEnabled() && tag.isEnabled() && !drawn.isEmpty();
+        if (!isEnabled()) {
+            return false;
+        }
+        if (tag.isEnabled() && !drawn.isEmpty()) {
+            return true;
+        }
+        return timerRing.isEnabled() && (!drawn.isEmpty() || hasSpecialCooldown(0f));
     }
 
     @Override
@@ -621,7 +800,17 @@ public final class Trajectories extends VisualModule {
         // only one tag for the multishot fan: the middle arrow speaks for all three
         for (int i = 0; i < drawn.size(); i++) {
             Sim s = drawn.get(i);
-            if (!s.landed || (i > 0 && i < ownCount)) {
+            boolean special = s.firework || s.witherSkull;
+            if (special && s.flyingEntity && timerRing.isEnabled()) {
+                if (FxOverlay.toScreen(s.ex, s.ey + 0.35, s.ez, screen)) {
+                    float progress = s.maxTicks > 0
+                            ? Math.max(0f, Math.min(1f, (s.remainTicks - (s.firework ? tickDelta : 0f)) / s.maxTicks))
+                            : 0f;
+                    drawTimerRing(s.stack, screen[0], screen[1], Math.max(0.65f, Math.min(1.05f, 8f / Math.max(1f, screen[2]))),
+                            progress, Math.max(0f, s.remainTicks / 20f), s.colour);
+                }
+            }
+            if (!tag.isEnabled() || !s.landed || (i > 0 && i < ownCount)) {
                 continue;
             }
             double ty = s.entity != null ? s.entity.getBoundingBox().maxY + 0.45 : s.hy + 0.55;
@@ -630,9 +819,56 @@ public final class Trajectories extends VisualModule {
             }
             drawTag(s, screen[0], screen[1], screen[2]);
         }
+
+        // Dedicated screen-space timer circle when using a firework (e.g. elytra boost behind camera) or wither skull cooldown
+        if (timerRing.isEnabled() && mc.player != null) {
+            float cy = height * 0.5f + 42f;
+            int count = 0;
+            float fwBoost = activeBoostId >= 0 ? activeBoostRemain / Math.max(1f, activeBoostMax) : 0f;
+            float fwCd = fireworks.isEnabled()
+                    ? mc.player.getItemCooldownManager().getCooldownProgress(FIREWORK_ICON, tickDelta) : 0f;
+            float skCd = witherSkulls.isEnabled()
+                    ? mc.player.getItemCooldownManager().getCooldownProgress(WITHER_SKULL_ICON, tickDelta) : 0f;
+            boolean showFw = fireworks.isEnabled() && (fwBoost > 0.01f || fwCd > 0.01f);
+            boolean showSk = witherSkulls.isEnabled() && skCd > 0.01f;
+            if (showFw) count++;
+            if (showSk) count++;
+            if (count > 0) {
+                float gap = 40f;
+                float startX = width * 0.5f - (count - 1) * gap * 0.5f;
+                int idx = 0;
+                if (showFw) {
+                    float frac = fwBoost > 0.01f ? fwBoost : fwCd;
+                    float sec = fwBoost > 0.01f ? activeBoostRemain / 20f : -1f;
+                    drawTimerRing(activeBoostStack.isEmpty() ? FIREWORK_ICON : activeBoostStack,
+                            startX + idx * gap, cy, 1.0f, frac, sec, 0xFFFF9F43);
+                    idx++;
+                }
+                if (showSk) {
+                    drawTimerRing(WITHER_SKULL_ICON, startX + idx * gap, cy, 1.0f, skCd, -1f, 0xFFA855F7);
+                }
+            }
+        }
+    }
+
+    private void drawTimerRing(ItemStack stack, float cx, float cy, float k, float progress, float remainSec, int accent) {
+        float r = 13.5f * k;
+        float iconS = 14f * k;
+        Render2D.circle(cx, cy, r + 2.5f * k, 0xB80B1018);
+        Render2D.circleStroke(cx, cy, r, 2.2f * k, 0x38FFFFFF);
+        float p = Math.max(0f, Math.min(1f, progress));
+        float start = (float) (-Math.PI * 0.5);
+        Render2D.arc(cx, cy, r, start, start + (float) (Math.PI * 2.0 * p), 2.5f * k, accent);
+        Render2D.item(stack == null || stack.isEmpty() ? ARROW : stack, cx - iconS * 0.5f, cy - iconS * 0.5f, iconS);
+        if (remainSec >= 0f) {
+            String txt = String.format(Locale.ROOT, "%.1fs", remainSec);
+            Render2D.text(txt, cx, cy + r + 7.5f * k, Fonts.TEXT_BOLD, 8.2f * k, accent, Render2D.CENTER);
+        }
     }
 
     private static final net.minecraft.item.ItemStack ARROW = new net.minecraft.item.ItemStack(net.minecraft.item.Items.ARROW);
+    private static final net.minecraft.item.ItemStack FIREWORK_ICON = new net.minecraft.item.ItemStack(net.minecraft.item.Items.FIREWORK_ROCKET);
+    private static final net.minecraft.item.ItemStack WITHER_SKULL_ICON = new net.minecraft.item.ItemStack(net.minecraft.item.Items.WITHER_SKELETON_SKULL);
 
     private void drawTag(Sim s, float x, float y, float dist) {
         float k = Math.max(0.6f, Math.min(1.1f, 9f / Math.max(1f, dist)));
@@ -658,11 +894,14 @@ public final class Trajectories extends VisualModule {
         float small = 9f * k;
         float pad = 6f * k;
         float iconS = showIcon ? 16f * k : 0f;
+        boolean ring = timerRing.isEnabled() && (s.firework || s.witherSkull);
+        float ringR = 10.5f * k;
+        float lead = showIcon ? (ring ? ringR * 2f : iconS) : 0f;
         float tw = Math.max(top.isEmpty() ? 0f : Render2D.textWidth(top.toString(), Fonts.TEXT_BOLD, fs),
                 who.isEmpty() ? 0f : Render2D.textWidth(who, Fonts.TEXT, small));
         float lines = (top.isEmpty() ? 0 : fs) + (who.isEmpty() ? 0 : small + 2f * k);
-        float h = Math.max(iconS, lines) + pad * 2f;
-        float w = pad * 2f + iconS + (tw > 0 ? (iconS > 0 ? 5f * k : 0f) + tw : 0f);
+        float h = Math.max(lead, lines) + pad * 2f;
+        float w = pad * 2f + lead + (tw > 0 ? (lead > 0 ? 5f * k : 0f) + tw : 0f);
         float bx = x - w / 2f;
         float by = y - h;
         int accent = s.colour;
@@ -670,8 +909,21 @@ public final class Trajectories extends VisualModule {
         Tags.plate(Render2D.canvas(), bx, by, w, h, k, accent, 1f);
         float cx = bx + pad;
         if (showIcon) {
-            Render2D.item(s.stack == null || s.stack.isEmpty() ? ARROW : s.stack, cx, by + (h - iconS) / 2f, iconS);
-            cx += iconS + 5f * k;
+            ItemStack icon = s.stack == null || s.stack.isEmpty() ? ARROW : s.stack;
+            if (ring) {
+                float rcx = cx + ringR;
+                float rcy = by + h * 0.5f;
+                float frac = s.maxTicks > 0 ? Math.max(0f, Math.min(1f, s.remainTicks / (float) s.maxTicks)) : 0f;
+                Render2D.circleStroke(rcx, rcy, ringR, 2.0f * k, 0x38FFFFFF);
+                float start = (float) (-Math.PI * 0.5);
+                Render2D.arc(rcx, rcy, ringR, start, start + (float) (Math.PI * 2.0 * frac), 2.1f * k, accent);
+                float innerIcon = 13f * k;
+                Render2D.item(icon, rcx - innerIcon * 0.5f, rcy - innerIcon * 0.5f, innerIcon);
+                cx += ringR * 2f + 5f * k;
+            } else {
+                Render2D.item(icon, cx, by + (h - iconS) / 2f, iconS);
+                cx += iconS + 5f * k;
+            }
         }
         float ly = by + (h - lines) / 2f;
         if (!top.isEmpty()) {
@@ -689,5 +941,9 @@ public final class Trajectories extends VisualModule {
     protected void onDisable() {
         flyingSims.clear();
         drawn.clear();
+        lifeMax.clear();
+        pearlAlerts.clear();
+        activeBoostId = -1;
+        activeBoostRemain = 0f;
     }
 }
