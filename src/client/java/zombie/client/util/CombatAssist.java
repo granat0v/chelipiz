@@ -17,8 +17,8 @@ import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
  * per profile.
  *
  * <p>Sprint — Grim validates sprint blockage: sprinting while blind, hungry, sneaking or
- * colliding is an impossible state and gets flagged. The W-tap only fires when sprint itself
- * is legal, so the reset never creates an illegal state.
+ * colliding is an impossible state and gets flagged. The sprint reset itself (SprintReset) only
+ * ever acts when sprint is legal, so it never creates an illegal state.
  */
 public final class CombatAssist {
 
@@ -64,36 +64,24 @@ public final class CombatAssist {
                 && !player.hasStatusEffect(StatusEffects.BLINDNESS);
     }
 
-    /** W-tap: tell the server sprint is off, so the coming hit is a sprint-reset hit. */
-    public static void sprintBefore(ClientPlayerEntity player) {
-        if (!player.isSprinting()) {
-            return;
-        }
-        player.setSprinting(false);
-        player.networkHandler.sendPacket(new ClientCommandC2SPacket(player,
-                ClientCommandC2SPacket.Mode.STOP_SPRINTING));
-    }
+    // Sprint resetting lives in SprintReset now — a real human W-tap after the hit, never the
+    // old pre-hit STOP/START twitching (see SprintReset for the full mechanics).
 
-    /** Back to sprinting right after the hit — but only when sprint itself is legal. */
-    public static void sprintAfter(ClientPlayerEntity player) {
-        if (player.isSprinting() || !sprintAllowed(player)
-                || player.getVelocity().horizontalLengthSquared() <= 1.0e-3) {
-            return;
+    /**
+     * The profile name in either spelling. Some modules carry localized profile names («Грим»,
+     * «Полар») while others use the original ones — both mean the same anticheat, and every
+     * limit below must hold regardless of how the module spells it.
+     */
+    public static String normalizeBypass(String bypass) {
+        if (bypass == null) {
+            return "Выкл";
         }
-        player.setSprinting(true);
-        player.networkHandler.sendPacket(new ClientCommandC2SPacket(player,
-                ClientCommandC2SPacket.Mode.START_SPRINTING));
-    }
-
-    /** Restore sprint after any interruption (module off, screen opened) — legally. */
-    public static void restoreSprint(MinecraftClient client) {
-        ClientPlayerEntity player = client.player;
-        if (player != null && !player.isSprinting() && sprintAllowed(player)
-                && player.getVelocity().horizontalLengthSquared() > 1.0e-3) {
-            player.setSprinting(true);
-            player.networkHandler.sendPacket(new ClientCommandC2SPacket(player,
-                    ClientCommandC2SPacket.Mode.START_SPRINTING));
-        }
+        return switch (bypass) {
+            case "Грим", "GrimNew" -> "GrimNew";
+            case "Полар", "PolarAC" -> "PolarAC";
+            case "Шард", "ShardAC" -> "ShardAC";
+            default -> "Выкл";
+        };
     }
 
     /**
@@ -101,7 +89,7 @@ public final class CombatAssist {
      * Grim flags anything past 3.0 on the ground (3.1 in the air) the moment it happens.
      */
     public static double entityReach(String bypass, boolean airborne) {
-        return switch (bypass) {
+        return switch (normalizeBypass(bypass)) {
             case "GrimNew" -> airborne ? 3.1 : 3.0;
             case "PolarAC" -> airborne ? 3.15 : 3.05;
             case "ShardAC" -> airborne ? 3.1 : 3.0;
@@ -111,7 +99,7 @@ public final class CombatAssist {
 
     /** Block interaction reach per profile — Grim's own block range is 4.5, we stay under it. */
     public static double blockReach(String bypass) {
-        return switch (bypass) {
+        return switch (normalizeBypass(bypass)) {
             case "GrimNew", "PolarAC", "ShardAC" -> 4.3;
             default -> 6.0;
         };
@@ -123,7 +111,7 @@ public final class CombatAssist {
      * "acquisition→attack" feature) score — a real hand needs this long.
      */
     public static long reactionDelayMs(String bypass) {
-        return switch (bypass) {
+        return switch (normalizeBypass(bypass)) {
             case "GrimNew" -> ItemSwap.randomMs(130, 260);
             case "PolarAC" -> ItemSwap.randomMs(110, 240);
             case "ShardAC" -> ItemSwap.randomMs(140, 280);
@@ -137,7 +125,7 @@ public final class CombatAssist {
      * nothing ever lands in the same instant as the switch.
      */
     public static long slotSwapGapMs(String bypass) {
-        return switch (bypass) {
+        return switch (normalizeBypass(bypass)) {
             case "GrimNew" -> ItemSwap.randomMs(50, 110);
             case "PolarAC" -> ItemSwap.randomMs(40, 120);
             case "ShardAC" -> ItemSwap.randomMs(60, 130);
@@ -151,7 +139,7 @@ public final class CombatAssist {
      * teleporting snap, because a snap IS the AimModulo360/AimInvalid detection.
      */
     public static float flickCapDeg(String bypass) {
-        return switch (bypass) {
+        return switch (normalizeBypass(bypass)) {
             case "GrimNew" -> 120f;
             case "PolarAC" -> 90f;
             case "ShardAC" -> 70f;

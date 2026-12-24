@@ -15,11 +15,18 @@ import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.NumberSetting;
 
 /**
- * Legit aim assist: the camera itself always eases toward the opponent — smoothly, at human turn
- * speeds, with randomized speed and aim point, smooth aim noise and random entries and exits. A
- * new target never snaps the crosshair: the assist ramps in over a random moment, and when the
- * target is gone the turn hands control back over a random moment too. It never fights the player
- * — every tick is capped and every correction is the size a real hand makes.
+ * Legit aim assist built as a model of a real hand on a real mouse — maximum smoothness.
+ *
+ * <p>The turn follows a human velocity profile: it accelerates into a turn, cruises, and decelerates
+ * exponentially into the target — never a linear clamp that arrives at full speed and stops dead. The
+ * target itself is tracked with a human reaction lag, so the crosshair trails a moving opponent the way
+ * an honest hand does instead of locking perfectly. When the crosshair arrives, it goes quiet: inside the
+ * dead zone nothing twitches — a real hand holds still and corrects in small, rare increments. On top sit
+ * the small imperfections every human aim has: a faint non-correlated tremor, a slow breathing drift, the
+ * occasional overshoot that is eased back, a jerk limit so speed never changes in a step, and rare micro
+ * pauses where the hand "regrips" the mouse. Every step is quantized to the mouse GCD grid, so the
+ * server only ever sees increments a real sensor at this sensitivity can physically produce — and never
+ * an impossibly small movement. Entry and exit follow smoothstep curves; nothing ever snaps.
  */
 public final class AimAssist extends Module {
     private final NumberSetting range = add(new NumberSetting("Радиус", 3.6, 2.5, 6.0, 0.1, " бл."));
@@ -46,9 +53,20 @@ public final class AimAssist extends Module {
     private long releaseAt;
     private long rampOutMs = 200;
     private float strength;
+
+    // human hand state
     private double noiseSeed = ThreadLocalRandom.current().nextDouble() * 100.0;
     private float lastYawStep;
     private float lastPitchStep;
+    private Vec3d trackedPoint;          // where the assist THINKS the target is (human reaction lag)
+    private long trackLagMs = 90;
+    private long nextMicroAt;            // rare small corrections while holding the target
+    private long regripUntil;            // rare micro pause — the hand regrips the mouse
+    private long nextRegripAt;
+    private double tremorPhase;
+    private float overshootYaw;          // a gentle, decaying overshoot — never a snap back
+    private float overshootPitch;
+    private float verticalScale = 0.62f; // humans turn slower vertically
 
     // shared with TriggerBot: how fast the camera is being driven this tick
     private static float appliedYawDelta;
@@ -59,7 +77,7 @@ public final class AimAssist extends Module {
     }
 
     public AimAssist() {
-        super("AimAssist", "Легитно и плавно доводит прицел до противника: шум, рандомизация, мягкие входы и выходы", Category.COMBAT);
+        super("AimAssist", "Легитно и плавно доводит прицел до противника: человеческая модель мыши, шум, рандомизация, мягкие входы и выходы", Category.COMBAT);
     }
 
     @Override
@@ -68,6 +86,16 @@ public final class AimAssist extends Module {
         releaseAt = 0;
         strength = 0f;
         appliedYawDelta = 0f;
+        trackedPoint = null;
+        lastYawStep = 0f;
+        lastPitchStep = 0f;
+        overshootYaw = 0f;
+        overshootPitch = 0f;
+        long now = System.currentTimeMillis();
+        nextRegripAt = now + ThreadLocalRandom.current().nextLong(1800, 4200);
+        nextMicroAt = now + ThreadLocalRandom.current().nextLong(150, 500);
+        verticalScale = 0.5f + ThreadLocalRandom.current().nextFloat() * 0.25f;
+        trackLagMs = 60 + ThreadLocalRandom.current().nextLong(0, 90);
     }
 
     @Override
@@ -85,6 +113,7 @@ public final class AimAssist extends Module {
             return;
         }
         long now = System.currentTimeMillis();
+        ThreadLocalRandom dice = ThreadLocalRandom.current();
         double rand = randomness.get() / 100.0;
 
         PlayerEntity target = findTarget(client, player);
@@ -92,14 +121,19 @@ public final class AimAssist extends Module {
             if (target != null) {
                 locked = target;
                 acquireAt = now;
-                rampInMs = (long) (150 + ThreadLocalRandom.current().nextDouble() * (200 + rand * 150));
+                rampInMs = (long) (200 + dice.nextDouble() * (220 + rand * 160));
                 releaseAt = 0;
+                trackedPoint = null;
+                overshootYaw = 0f;
+                overshootPitch = 0f;
+                trackLagMs = (long) (60 + rand * 60 + dice.nextDouble() * 70);
+                verticalScale = 0.5f + dice.nextFloat() * 0.25f;
             } else {
                 // target gone: ease out instead of letting go instantly
                 if (smoothOut.enabled() && locked != null && strength > 0.02f) {
                     if (releaseAt == 0) {
                         releaseAt = now;
-                        rampOutMs = (long) (150 + ThreadLocalRandom.current().nextDouble() * (150 + rand * 150));
+                        rampOutMs = (long) (200 + dice.nextDouble() * (180 + rand * 160));
                     }
                 } else {
                     locked = null;
@@ -110,16 +144,16 @@ public final class AimAssist extends Module {
             locked = null;
         }
 
-        // strength ramp: in over a random moment, out over a random moment
+        // strength ramp: smoothstep in over a random moment, smoothstep out over a random moment
         float goal;
         if (target != null && locked != null) {
             if (smoothIn.enabled()) {
-                goal = MathHelper.clamp((now - acquireAt) / (float) rampInMs, 0f, 1f);
+                goal = smoothstep(MathHelper.clamp((now - acquireAt) / (float) rampInMs, 0f, 1f));
             } else {
                 goal = 1f;
             }
         } else if (releaseAt != 0) {
-            goal = MathHelper.clamp(1f - (now - releaseAt) / (float) rampOutMs, 0f, 1f);
+            goal = smoothstep(MathHelper.clamp(1f - (now - releaseAt) / (float) rampOutMs, 0f, 1f));
             if (goal <= 0f) {
                 releaseAt = 0;
                 locked = null;
@@ -128,7 +162,7 @@ public final class AimAssist extends Module {
         } else {
             return;
         }
-        strength = MathHelper.lerp(0.45f, strength, goal);
+        strength = MathHelper.lerp(0.35f, strength, goal);
 
         PlayerEntity aimTarget = target != null ? target : locked;
         if (aimTarget == null || !aimTarget.isAlive()) {
@@ -136,58 +170,143 @@ public final class AimAssist extends Module {
             return;
         }
 
-        // aim point: a random point inside the hitbox, with a smooth drift on top
+        // Where the hand believes the target is. A human does not see the target's position this
+        // very tick — perception lags by a random few dozen milliseconds, so the crosshair trails
+        // a moving opponent slightly, exactly like honest tracking.
         Vec3d point = visiblePoints(client, player, aimTarget);
-        double seconds = (now % 100000L) / 1000.0;
-        double distance = point.distanceTo(player.getEyePos());
-        double amplitude = Math.tan(Math.toRadians(noise.get())) * Math.max(1.0, distance);
-        double nx = smoothNoise(seconds, noiseSeed);
-        double ny = smoothNoise(seconds, noiseSeed + 31.7);
-        double nz = smoothNoise(seconds, noiseSeed + 67.3);
-        point = point.add(nx * amplitude, ny * amplitude * 0.5, nz * amplitude);
+        if (trackedPoint == null || trackedPoint.distanceTo(point) > 3.0) {
+            trackedPoint = point;
+        } else {
+            double lag = 1.0 - Math.exp(-50.0 / Math.max(20.0, trackLagMs));
+            lag *= 1.0 + (dice.nextDouble() - 0.5) * 0.5 * rand; // the lag itself wobbles
+            lag = MathHelper.clamp(lag, 0.08, 0.9);
+            trackedPoint = trackedPoint.add(point.subtract(trackedPoint).multiply(lag));
+        }
 
-        // desired turn toward the point
-        float[] ang = zombie.client.util.Rotations.anglesTo(point.x, point.y, point.z);
+        // breathing drift on the aim point: slow, low-frequency, different per axis
+        double seconds = (now % 100000L) / 1000.0;
+        double distance = trackedPoint.distanceTo(player.getEyePos());
+        double amplitude = Math.tan(Math.toRadians(noise.get())) * Math.max(1.0, distance);
+        double nx = smoothNoise(seconds * 0.55, noiseSeed);
+        double ny = smoothNoise(seconds * 0.47, noiseSeed + 31.7);
+        double nz = smoothNoise(seconds * 0.51, noiseSeed + 67.3);
+        Vec3d aimPoint = trackedPoint.add(nx * amplitude, ny * amplitude * 0.5, nz * amplitude);
+
+        // desired turn toward the perceived point
+        float[] ang = zombie.client.util.Rotations.anglesTo(aimPoint.x, aimPoint.y, aimPoint.z);
         float yawDiff = MathHelper.wrapDegrees(ang[0] - player.getYaw());
         float pitchDiff = ang[1] - player.getPitch();
         if (!vertical.enabled()) {
             pitchDiff = 0f;
         }
 
-        // human turn: randomized speed, per-tick hard cap, momentum between ticks, rare overshoot
-        float speedJitter = 1f + (float) ((ThreadLocalRandom.current().nextDouble() - 0.5) * 0.6 * rand);
-        float maxStep = 14f * speed.getFloat() * Math.max(0.15f, strength) * speedJitter;
-        float yawStep = MathHelper.clamp(yawDiff, -maxStep, maxStep);
-        float pitchStep = MathHelper.clamp(pitchDiff, -maxStep * 0.6f, maxStep * 0.6f);
-        float momentum = 0.45f + ThreadLocalRandom.current().nextFloat() * 0.4f;
-        yawStep = lastYawStep + (yawStep - lastYawStep) * momentum;
-        pitchStep = lastPitchStep + (pitchStep - lastPitchStep) * momentum;
-        // humans sometimes swing a touch past the target and come back
-        if (Math.abs(yawDiff) > 8f && ThreadLocalRandom.current().nextDouble() < 0.06 + rand * 0.06) {
-            yawStep *= 1.15f;
+        // rare regrip pause: a real hand holds the mouse still for a beat now and then
+        if (now >= nextRegripAt) {
+            regripUntil = now + dice.nextLong(40, 110);
+            nextRegripAt = now + (long) (1800 + dice.nextDouble() * 2600 + rand * 1500);
         }
-        yawStep = MathHelper.clamp(yawStep, -maxStep * 1.15f, maxStep * 1.15f);
-        pitchStep = MathHelper.clamp(pitchStep, -maxStep * 0.75f, maxStep * 0.75f);
+        if (now < regripUntil) {
+            return; // the hand is still — no movement at all, not even tremor
+        }
+
+        float gcd = (float) zombie.client.util.Rotations.mouseGcd();
+
+        // dead zone: when the crosshair is on target, a real hand does NOT twitch every tick —
+        // it holds still and corrects in small, rare increments.
+        double deadZone = 0.35 + rand * 0.35;
+        double angularError = Math.max(Math.abs(yawDiff), Math.abs(pitchDiff));
+        if (angularError < deadZone * 2.0 && strength > 0.6f) {
+            if (now < nextMicroAt) {
+                return; // holding steady — perfectly smooth
+            }
+            nextMicroAt = now + (long) (140 + dice.nextDouble() * 420 + rand * 260);
+            // one small correction — often deliberately a bit short, like a careful hand
+            float micro = (float) (0.10 + dice.nextDouble() * 0.30);
+            float yawStep = Math.signum(yawDiff) * Math.min(Math.abs(yawDiff), micro) * (0.6f + dice.nextFloat() * 0.5f);
+            float pitchStep = Math.signum(pitchDiff) * Math.min(Math.abs(pitchDiff), micro * 0.7f) * (0.6f + dice.nextFloat() * 0.5f);
+            yawStep = quantizeKeep(yawStep, yawDiff, gcd);
+            pitchStep = quantizeKeep(pitchStep, pitchDiff, gcd);
+            lastYawStep = yawStep;
+            lastPitchStep = pitchStep;
+            player.setYaw(player.getYaw() + yawStep);
+            player.setPitch(MathHelper.clamp(player.getPitch() + pitchStep, -90f, 90f));
+            appliedYawDelta = Math.abs(yawStep);
+            return;
+        }
+
+        // human velocity profile: accelerate into the turn, cruise, then decelerate
+        // EXPONENTIALLY into the target — speed falls off smoothly as the error shrinks,
+        // so the crosshair settles instead of arriving at full speed and stopping dead.
+        float speedJitter = 1f + (float) ((dice.nextDouble() - 0.5) * 0.5 * rand);
+        float baseSpeed = 14f * speed.getFloat() * Math.max(0.12f, strength) * speedJitter;
+        // distance-proportional speed: big turns are faster (a real arm swings), small turns gentle
+        float yawCap = baseSpeed * MathHelper.clamp(Math.abs(yawDiff) / 22f, 0.12f, 1f);
+        float pitchCap = baseSpeed * verticalScale * MathHelper.clamp(Math.abs(pitchDiff) / 14f, 0.12f, 1f);
+
+        // exponential approach: the step is a fraction of the remaining error, capped — this is
+        // what makes the deceleration buttery smooth near the target
+        float approach = 0.32f + 0.22f * (1f - rand * 0.5f);
+        float yawStep = yawDiff * approach;
+        float pitchStep = pitchDiff * approach;
+        yawStep = MathHelper.clamp(yawStep, -yawCap, yawCap);
+        pitchStep = MathHelper.clamp(pitchStep, -pitchCap, pitchCap);
+
+        // jerk limit: a hand cannot change its speed instantly — the step itself is smoothed
+        float maxJerk = Math.max(1.2f, baseSpeed * 0.55f);
+        yawStep = MathHelper.clamp(yawStep, lastYawStep - maxJerk, lastYawStep + maxJerk);
+        pitchStep = MathHelper.clamp(pitchStep, lastPitchStep - maxJerk * 0.7f, lastPitchStep + maxJerk * 0.7f);
+
+        // occasional natural overshoot on big, committed turns — eased back over the next ticks,
+        // never a snap back
+        if (Math.abs(yawDiff) > 14f && Math.abs(lastYawStep) > 3f && dice.nextDouble() < 0.05 + rand * 0.05) {
+            overshootYaw += Math.signum(yawStep) * Math.abs(yawStep) * (0.15f + dice.nextFloat() * 0.25f);
+        }
+        if (Math.abs(pitchDiff) > 8f && Math.abs(lastPitchStep) > 2f && dice.nextDouble() < 0.04 + rand * 0.04) {
+            overshootPitch += Math.signum(pitchStep) * Math.abs(pitchStep) * (0.12f + dice.nextFloat() * 0.2f);
+        }
+        // the overshoot decays smoothly — it is eased back, not snapped back
+        yawStep += overshootYaw * 0.35f;
+        pitchStep += overshootPitch * 0.35f;
+        overshootYaw *= 0.6f;
+        overshootPitch *= 0.6f;
+
+        // faint tremor: a real hand always carries a tiny, non-correlated shake — never a clean line
+        tremorPhase += 0.9f + dice.nextFloat() * 0.5f;
+        float tremorYaw = (float) Math.sin(tremorPhase * 2.3 + noiseSeed) * (0.02f + 0.03f * (float) rand);
+        float tremorPitch = (float) Math.sin(tremorPhase * 2.9 + noiseSeed * 1.7) * (0.015f + 0.025f * (float) rand);
+        yawStep += tremorYaw;
+        pitchStep += tremorPitch;
+
+        // whatever the imperfections add, the step itself stays inside the human envelope
+        yawStep = MathHelper.clamp(yawStep, -yawCap * 1.25f, yawCap * 1.25f);
+        pitchStep = MathHelper.clamp(pitchStep, -pitchCap * 1.25f, pitchCap * 1.25f);
 
         // Real-mouse quantization: every camera step is a whole number of mouse counts — the
         // server sees deltas a real sensor could produce, and never an "impossibly small"
         // movement (Grim's AimInvalidYaw/AimInvalidPitch and off-grid aim analysis score
         // exactly this). A remaining error always moves at least one count, like a real hand.
-        float gcd = (float) zombie.client.util.Rotations.mouseGcd();
-        yawStep = zombie.client.util.Rotations.quantize(yawStep, gcd);
-        pitchStep = zombie.client.util.Rotations.quantize(pitchStep, gcd);
-        if (Math.abs(yawStep) < 1.0e-4f && Math.abs(yawDiff) > 0.05f) {
-            yawStep = Math.signum(yawDiff) * gcd;
-        }
-        if (Math.abs(pitchStep) < 1.0e-4f && Math.abs(pitchDiff) > 0.05f) {
-            pitchStep = Math.signum(pitchDiff) * gcd;
-        }
+        yawStep = quantizeKeep(yawStep, yawDiff, gcd);
+        pitchStep = quantizeKeep(pitchStep, pitchDiff, gcd);
+
         lastYawStep = yawStep;
         lastPitchStep = pitchStep;
-
         player.setYaw(player.getYaw() + yawStep);
         player.setPitch(MathHelper.clamp(player.getPitch() + pitchStep, -90f, 90f));
         appliedYawDelta = Math.abs(yawStep);
+    }
+
+    /** Quantize to the mouse grid, but a real remaining error always moves at least one count. */
+    private static float quantizeKeep(float step, float diff, float gcd) {
+        float quantized = zombie.client.util.Rotations.quantize(step, gcd);
+        if (Math.abs(quantized) < 1.0e-4f && Math.abs(diff) > 0.05f) {
+            return Math.signum(diff) * gcd;
+        }
+        return quantized;
+    }
+
+    /** Smoothstep ramp — acceleration and deceleration are eased, never linear. */
+    private static float smoothstep(float t) {
+        return t * t * (3f - 2f * t);
     }
 
     /** Best target in the cone, respecting friends and bots. */

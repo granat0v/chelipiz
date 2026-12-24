@@ -17,6 +17,7 @@ import zombie.client.util.Clicks;
 import zombie.client.util.CombatAssist;
 import zombie.client.util.CombatRay;
 import zombie.client.util.Rotations;
+import zombie.client.util.SprintReset;
 
 /**
  * Hits the target under the crosshair after a human-like delay — with the same smart crits and
@@ -56,7 +57,8 @@ public final class TriggerBot extends Module {
 
     @Override
     protected void onDisable() {
-        CombatAssist.restoreSprint(MinecraftClient.getInstance());
+        SprintReset.cancel();
+        SprintReset.restore(MinecraftClient.getInstance());
     }
 
     @Override
@@ -82,6 +84,7 @@ public final class TriggerBot extends Module {
             }
         }
         long now = System.currentTimeMillis();
+        SprintReset.tick(client); // the human W-tap presses "W" back in, in its own time
         if (target != aimed) {
             aimed = target;
             aimedSince = now;
@@ -134,13 +137,11 @@ public final class TriggerBot extends Module {
                 aimed.getBoundingBox(), 0.1)) {
             return;
         }
-        if (sprintReset.enabled()) {
-            CombatAssist.sprintBefore(player);
-        }
         client.interactionManager.attackEntity(player, aimed);
         player.swingHand(Hand.MAIN_HAND);
+        // vanilla drops sprint server-side on the hit itself; the reset is the human W-tap after it
         if (sprintReset.enabled()) {
-            CombatAssist.sprintAfter(player);
+            SprintReset.afterHit(player);
         }
         aimedSince = now;
         delayMs = triggerDelay();

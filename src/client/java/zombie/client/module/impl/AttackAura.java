@@ -28,6 +28,7 @@ import zombie.client.util.Clicks;
 import zombie.client.util.CombatRay;
 import zombie.client.util.CombatAssist;
 import zombie.client.util.Rotations;
+import zombie.client.util.SprintReset;
 
 /**
  * Melee aura built from what GrimNew, PolarAC (FunTime, neural) and ShardAC (SpaceTime, Shard
@@ -97,7 +98,7 @@ public final class AttackAura extends Module {
             .describe("Бить с падения даже если кулдаун булавы не готов"));
     private final BoolSetting shieldBreaker = add(new BoolSetting("Ломать щит", true));
     private final BoolSetting sprintReset = add(new BoolSetting("Сброс спринта", true)
-            .describe("Настоящий W-tap пакетами: STOP_SPRINTING перед ударом, START_SPRINTING после"));
+            .describe("Человеческий W-tap ПОСЛЕ удара: спринт мягко отпускается и возвращается, как у живого игрока — редко и плавно"));
     private final BoolSetting lockTarget = add(new BoolSetting("Держать цель", true));
     private final BoolSetting pauseUsing = add(new BoolSetting("Пауза в еде", false));
 
@@ -141,7 +142,8 @@ public final class AttackAura extends Module {
         aimAt = null;
         prevAimPoint = null;
         releaseAt = 0;
-        CombatAssist.restoreSprint(MinecraftClient.getInstance());
+        SprintReset.cancel();
+        SprintReset.restore(MinecraftClient.getInstance());
     }
 
     @Override
@@ -156,6 +158,7 @@ public final class AttackAura extends Module {
             return;
         }
         long now = System.currentTimeMillis();
+        SprintReset.tick(client); // a pending human W-tap presses "W" back in, in its own time
 
         List<LivingEntity> found = collect(client, player);
         LivingEntity target = pick(player, found);
@@ -250,15 +253,12 @@ public final class AttackAura extends Module {
             return; // finish the turn first — the hit would fail or flag otherwise
         }
 
-        // Sprint reset: a real W-tap at packet level — the server sees STOP_SPRINTING before the
-        // hit and START_SPRINTING right after, so knockback lands like a proper sprint-reset hit
-        // and the sprint is never lost.
-        if (sprintReset.enabled()) {
-            CombatAssist.sprintBefore(player);
-        }
+        // The hit itself — vanilla already drops sprint server-side on every attack, so nothing
+        // needs to be sent before it. After the hit comes the human part: a real W-tap, rare and
+        // gentle, which restores sprint for the NEXT hit's bonus without any twitching.
         executeAttack(client, player, hit, noisy, flightLook);
         if (sprintReset.enabled()) {
-            CombatAssist.sprintAfter(player);
+            SprintReset.afterHit(player);
         }
 
         lastTarget = hit.get(0);
