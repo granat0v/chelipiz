@@ -185,14 +185,14 @@ public final class TargetHudElement extends HudElement {
         float nameW = Math.min(Fonts.TEXT_BOLD.width(name, mini ? 7.6f : 8.7f), 104f);
         float tw;
         if (mini) {
-            tw = (hasPortrait() ? 24f : 8f) + nameW + 34f;
+            tw = (hasPortrait() ? 24f : 8f) + nameW + 46f;
         } else {
             // Minimalist split silhouette: crisp portrait square + air gap + restrained info card
-            float infoW = Math.max(122f, Math.min(148f, nameW + 58f));
+            float infoW = Math.max(124f, Math.min(154f, nameW + 66f));
             tw = hasPortrait() ? PORTRAIT_PANEL + SPLIT_GAP + infoW : infoW;
         }
-        float targetW = mini ? Math.max(92f, Math.min(148f, tw))
-                : Math.max(hasPortrait() ? 165f : 122f, Math.min(191f, tw));
+        float targetW = mini ? Math.max(106f, Math.min(168f, tw))
+                : Math.max(hasPortrait() ? 167f : 124f, Math.min(197f, tw));
         panelW.snap(targetW);
         width = targetW;
         boolean armorAbove = !mini && !ring && bottom.is(EQUIPMENT) && !gear.isEmpty();
@@ -234,9 +234,14 @@ public final class TargetHudElement extends HudElement {
                 HudChrome.gaugeRing(c, cx, cy, 8.2f, 1.5f, ratio, color);
                 tx = x + 24f;
             }
-            String hpStr = String.format(Locale.ROOT, "%.0f", e.getHealth());
-            health.draw(c, Fonts.TEXT_BOLD, hpStr, x + width - 9f, y + height * 0.5f + 0.05f, 7.6f, color, frame.dt);
-            float maxNw = Math.max(20f, x + width - 26f - tx);
+            String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
+            String hpUnit = "hp";
+            float unitW = Fonts.TEXT_BOLD.width(hpUnit, 7.6f);
+            float hpRight = x + width - 9f - unitW;
+            health.draw(c, Fonts.TEXT_BOLD, hpStr, hpRight, y + height * 0.5f + 0.05f, 7.6f, color, frame.dt);
+            c.text(Fonts.TEXT_BOLD, hpUnit, hpRight, y + height * 0.5f + 0.05f, 7.6f, color);
+            float hpW = Fonts.TEXT_BOLD.width(hpStr, 7.6f) + unitW;
+            float maxNw = Math.max(20f, x + width - 9f - hpW - 6f - tx);
             c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(name, 7.6f, maxNw), tx, y + height * 0.5f + 0.05f, 7.6f, Theme.TEXT);
             return;
         }
@@ -259,8 +264,12 @@ public final class TargetHudElement extends HudElement {
                     || (bottom.is(EQUIPMENT) && !gear.isEmpty());
             float topCy = y + (hasSub ? 13.5f : height * 0.5f);
             String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
-            health.draw(c, Fonts.TEXT_BOLD, hpStr, right, topCy + 0.05f, 8.8f, color, frame.dt);
-            float hpW = Fonts.TEXT_BOLD.width(hpStr, 8.8f);
+            String hpUnit = "hp";
+            float unitW = Fonts.TEXT_BOLD.width(hpUnit, 8.8f);
+            float hpRight = right - unitW;
+            health.draw(c, Fonts.TEXT_BOLD, hpStr, hpRight, topCy + 0.05f, 8.8f, color, frame.dt);
+            c.text(Fonts.TEXT_BOLD, hpUnit, hpRight, topCy + 0.05f, 8.8f, color);
+            float hpW = Fonts.TEXT_BOLD.width(hpStr, 8.8f) + unitW;
             String shownName = Fonts.TEXT_BOLD.trim(name, 8.8f, Math.max(24f, right - hpW - 6f - textLeft));
             c.text(Fonts.TEXT_BOLD, shownName, textLeft, topCy + 0.05f, 8.8f, Theme.TEXT);
             float lw = lower.get();
@@ -313,16 +322,12 @@ public final class TargetHudElement extends HudElement {
         // Line 1: Name lifted slightly higher; HP readout tucked lower, closer to the health bar
         float nameCy = cardY + (hasDist ? 8.6f : 11.4f);
         float hpCy = cardY + (hasDist ? 12.6f : 19.6f);
-        String hpStr = String.format(Locale.ROOT, "%.1f", e.getHealth());
-        String hpUnit = " HP";
-        float unitW = Fonts.TEXT.width(hpUnit, 5.7f);
-        float hpNumW = Fonts.TEXT_BOLD.width(hpStr, 9.0f);
-        float hpRight = right - unitW;
+        String hpStr = String.format(Locale.ROOT, "%.1fhp", e.getHealth());
+        float hpW = Fonts.TEXT_BOLD.width(hpStr, 9.0f);
         int hpColor = ratio < 0.3f ? Theme.WARN : (Theme.DARK ? 0xFFF2F5F8 : Theme.TEXT);
-        c.textRight(Fonts.TEXT_BOLD, hpStr, hpRight, hpCy + 0.05f, 9.0f, hpColor);
-        c.text(Fonts.TEXT, hpUnit, hpRight, hpCy + 0.8f, 5.7f, Colors.alpha(Theme.TEXT_DIM, 0.72f));
+        c.textRight(Fonts.TEXT_BOLD, hpStr, right, hpCy + 0.05f, 9.0f, hpColor);
 
-        float nameRightLimit = hpRight - hpNumW - 6f;
+        float nameRightLimit = right - hpW - 6f;
         float abVal = e.getAbsorptionAmount();
         if (abVal > 0.05f) {
             String abTxt = "+" + String.format(Locale.ROOT, "%.0f", abVal);

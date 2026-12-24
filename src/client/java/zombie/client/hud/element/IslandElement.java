@@ -519,7 +519,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
     private float healthWidth() {
         return Fonts.TEXT_BOLD.digitAdvance() * 10f / Fonts.TEXT_BOLD.base() * 3f
-                + Fonts.TEXT_BOLD.width(".", 10f) + 4f + 9f;
+                + Fonts.TEXT_BOLD.width(".hp", 10f) + 4f + 9f;
     }
 
     private float wordmarkWidth() {
@@ -1063,8 +1063,11 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
 
         float value = target == null ? 0f : target.getHealth();
         String text = String.format(Locale.ROOT, "%.1f", value);
+        String hpUnit = "hp";
+        float unitW = Fonts.TEXT_BOLD.width(hpUnit, 10.2f);
         float right = tx + barW + 14f + healthWidth() - 10f;
-        health.draw(c, Fonts.TEXT_BOLD, text, right, cy, 10.2f, color, frame.dt);
+        health.draw(c, Fonts.TEXT_BOLD, text, right - unitW, cy, 10.2f, color, frame.dt);
+        c.text(Fonts.TEXT_BOLD, hpUnit, right - unitW, cy, 10.2f, color);
     }
 
     /** Boss bar: clean title and smooth gradient bar in the boss color. */
