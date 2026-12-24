@@ -32,7 +32,7 @@ import zombie.client.util.Rotations;
 public final class Phase extends Module {
     private final BindSetting throwKey = add(new BindSetting("Бинд", GLFW.GLFW_KEY_V)
             .describe("Нажми — жемчуг улетит в угол ближайшего блока"));
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "GrimNew", "Выкл")
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC")
             .describe("GrimNew: пакет поворота перед броском, клики инвентаря только стоя"));
     private final ModeSetting swap = add(new ModeSetting("Свап", "Умный", "Умный", "Хотбар", "Инвентарь")
             .describe("Умный: хотбар, а если жемчуг в инвентаре — свап оттуда"));

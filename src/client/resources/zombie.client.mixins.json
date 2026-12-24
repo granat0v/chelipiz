@@ -12,6 +12,7 @@
     "ChatScreenMixin",
     "ClientPlayerEntityMixin",
     "ClientPlayerRotMixin",
+    "ElytraLookMixin",
     "ClientPlayerInteractionManagerMixin",
     "ClientPlayNetworkHandlerMixin",
     "ClientPlayNetworkHandlerRotMixin",

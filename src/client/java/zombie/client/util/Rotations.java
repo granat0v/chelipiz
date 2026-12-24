@@ -8,7 +8,11 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 
 /**
- * Packet rotations: the server sees a human-looking turn while the camera stays yours.
+ * Packet rotations: real, silent, tick-by-tick — the server sees a human-looking turn while the
+ * camera stays yours. Hit a target with your back to it: the packet look may point ANYWHERE, all
+ * the way round to 180° from the camera, because a walking player's movement is explainable by
+ * strafing input under ANY look — the only state where the look and the movement direction are
+ * locked together is sprint, and that is guarded (see below), not clamped.
  *
  * <p>The look never leaves as its own packet — it only ever rides the movement packet of the
  * current tick, swapped in while {@code sendMovementPackets} builds its packets and restored
@@ -20,6 +24,12 @@ import net.minecraft.util.math.MathHelper;
  * with the very formula {@link #beginSend} uses, so a validated hit and the sent look can never
  * disagree. Turn steps are momentum-driven and GCD-quantized — the increments a real mouse at
  * this sensitivity can physically produce.
+ *
+ * <p>The sprint guard is what makes a 180° silent look legal under Grim's movement simulation:
+ * sprinting locks the input to forward, so sprinting while the look points elsewhere is an
+ * impossible combination — the moment the packet look diverges from the movement direction past
+ * the guard angle, sprint is released (client and server together) and the movement becomes a
+ * plain walk, which ANY look can legally produce.
  */
 public final class Rotations {
 
@@ -66,10 +76,13 @@ public final class Rotations {
 
     /**
      * Ask for the gradual server-side turn toward a world point; stays fresh for ~400 ms. The
-     * limits are the module's own anticheat choice: max turn per tick, GCD quantization and the
-     * MoveFix cone.
+     * limits are the module's own anticheat choice: max turn per tick and GCD quantization. The
+     * third number is the sprint-guard angle: the packet look is NEVER clamped to the camera —
+     * it may point anywhere, 180° included — but when it diverges from the movement direction
+     * past this angle, sprint is released so the movement stays explainable by strafing alone
+     * (0 or more than 180 disables the guard entirely — «Выкл» freedom).
      */
-    public static void aimAt(double x, double y, double z, float maxTurnPerTick, boolean gcdSnap, float moveFixConeDeg) {
+    public static void aimAt(double x, double y, double z, float maxTurnPerTick, boolean gcdSnap, float sprintGuardDeg) {
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (player == null) {
             return;
@@ -79,10 +92,33 @@ public final class Rotations {
         wantPitch = ang[1];
         requestMaxStep = Math.max(5f, maxTurnPerTick);
         requestGcd = gcdSnap;
-        requestCone = MathHelper.clamp(moveFixConeDeg, 5f, 180f);
+        requestCone = MathHelper.clamp(sprintGuardDeg, 0f, 200f);
         aiming = true;
         aimUntil = System.currentTimeMillis() + 400L;
         cachedStep = null; // the goal moved — the prediction is recomputed on next demand
+    }
+
+    /**
+     * Sets the silent look outright — the packet look becomes exactly this, this tick, no cone,
+     * no guard, no quantization beyond what the caller already applied. Used by the elytra
+     * course control, where the physical flight and the movement packets must carry the very
+     * same look or Grim's elytra simulation sees a lie.
+     */
+    public static void setSilentLook(float yaw, float pitch) {
+        ClientPlayerEntity player = MinecraftClient.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        sentYaw = MathHelper.wrapDegrees(yaw);
+        sentPitch = MathHelper.clamp(pitch, -90f, 90f);
+        haveSent = true;
+        wantYaw = sentYaw;
+        wantPitch = sentPitch;
+        aiming = true;
+        aimUntil = System.currentTimeMillis() + 400L;
+        lastYawStep = 0f;
+        lastPitchStep = 0f;
+        cachedStep = null;
     }
 
     /**
@@ -176,6 +212,20 @@ public final class Rotations {
         lastPitchStep = step[1];
         sentYaw = MathHelper.wrapDegrees(sentYaw + step[0]);
         sentPitch = MathHelper.clamp(sentPitch + step[1], -90f, 90f);
+
+        // Sprint guard: sprinting locks the input to forward, so sprinting while the packet look
+        // points away from the movement direction is an impossible state Grim's simulation
+        // flags. The moment the silent look diverges past the guard angle, sprint is released —
+        // client and server together — and the walk that follows is explainable by strafing
+        // under ANY look. This is what makes a 180° silent turn legal instead of flagged.
+        if (live && requestCone > 0f && requestCone <= 180f && player.isSprinting()) {
+            float divergence = Math.abs(MathHelper.wrapDegrees(sentYaw - player.getYaw()));
+            if (divergence > requestCone) {
+                player.setSprinting(false);
+                player.networkHandler.sendPacket(new net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket(
+                        player, net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+            }
+        }
         player.setYaw(sentYaw);
         player.setPitch(sentPitch);
     }
@@ -191,13 +241,11 @@ public final class Rotations {
         float goalYaw = live ? wantYaw : realYaw;
         float goalPitch = live ? wantPitch : player.getPitch();
 
-        // MoveFix safety: the packet look never drifts too far from the camera-driven look.
-        // While SPRINTING the input is constrained to forward, so a large divergence between
-        // look and movement is explainable by no legal input — the cone tightens (Grim's
-        // sprint/MoveFix simulation is exactly what would flag it).
-        float cone = player.isSprinting() ? Math.min(requestCone, 30f) : requestCone;
-        float drift = clampAbs(MathHelper.wrapDegrees(goalYaw - realYaw), cone);
-        goalYaw = realYaw + drift;
+        // The packet look is NEVER clamped to the camera — that is the whole point of silent
+        // rotations: hit a target with your back to it. A walking player's movement is
+        // explainable by strafing input under ANY look, so nothing needs clamping. The one
+        // impossible combination is sprinting while looking elsewhere (sprint locks the input
+        // to forward), and that is handled by the sprint guard below, not by limiting the look.
 
         float step = requestMaxStep;
         float yawStep = clampAbs(MathHelper.wrapDegrees(goalYaw - sentYaw), step);
@@ -309,11 +357,8 @@ public final class Rotations {
         lastYawStep = 0f;
         lastPitchStep = 0f;
         cachedStep = null;
-        // the packet may diverge from the camera by the size of the flick — widen the cone to
-        // exactly that (the flick is legal strafe-range motion, and the camera stays put)
-        float realYaw = player.getYaw();
-        float needed = Math.abs(MathHelper.wrapDegrees(sentYaw - realYaw)) + 2f;
-        requestCone = Math.max(requestCone, needed);
+        // no cone widening needed — the packet look may point anywhere, 180° included; the
+        // sprint guard in beginSend is what keeps the movement legal, not a clamp on the look
     }
 
     /**
@@ -333,6 +378,23 @@ public final class Rotations {
         float yaw = MathHelper.wrapDegrees(sentYaw + step[0]);
         float pitch = MathHelper.clamp(sentPitch + step[1], -90f, 90f);
         return new float[]{yaw, pitch};
+    }
+
+    /** True while a silent look is active — the packets are steering, not the camera. */
+    public static boolean silentActive() {
+        return isAiming();
+    }
+
+    /**
+     * Stops steering the packet look — it eases back toward the camera over the next ticks.
+     * Called when the module that owned the silent look turns off, so no stale look ever lingers.
+     */
+    public static void dropAim() {
+        aiming = false;
+        aimUntil = 0L;
+        wantYaw = sentYaw;
+        wantPitch = sentPitch;
+        cachedStep = null;
     }
 
     /**

@@ -80,6 +80,7 @@ public final class CombatAssist {
             case "Грим", "GrimNew" -> "GrimNew";
             case "Полар", "PolarAC" -> "PolarAC";
             case "Шард", "ShardAC" -> "ShardAC";
+            case "DonutSMP" -> "DonutSMP";
             default -> "Выкл";
         };
     }
@@ -90,7 +91,7 @@ public final class CombatAssist {
      */
     public static double entityReach(String bypass, boolean airborne) {
         return switch (normalizeBypass(bypass)) {
-            case "GrimNew" -> airborne ? 3.1 : 3.0;
+            case "GrimNew", "DonutSMP" -> airborne ? 3.1 : 3.0;
             case "PolarAC" -> airborne ? 3.15 : 3.05;
             case "ShardAC" -> airborne ? 3.1 : 3.0;
             default -> 6.0; // «Выкл» — the module's own range rules
@@ -100,7 +101,7 @@ public final class CombatAssist {
     /** Block interaction reach per profile — Grim's own block range is 4.5, we stay under it. */
     public static double blockReach(String bypass) {
         return switch (normalizeBypass(bypass)) {
-            case "GrimNew", "PolarAC", "ShardAC" -> 4.3;
+            case "GrimNew", "PolarAC", "ShardAC", "DonutSMP" -> 4.3;
             default -> 6.0;
         };
     }
@@ -112,7 +113,7 @@ public final class CombatAssist {
      */
     public static long reactionDelayMs(String bypass) {
         return switch (normalizeBypass(bypass)) {
-            case "GrimNew" -> ItemSwap.randomMs(130, 260);
+            case "GrimNew", "DonutSMP" -> ItemSwap.randomMs(130, 260);
             case "PolarAC" -> ItemSwap.randomMs(110, 240);
             case "ShardAC" -> ItemSwap.randomMs(140, 280);
             default -> ItemSwap.randomMs(0, 30);
@@ -126,7 +127,7 @@ public final class CombatAssist {
      */
     public static long slotSwapGapMs(String bypass) {
         return switch (normalizeBypass(bypass)) {
-            case "GrimNew" -> ItemSwap.randomMs(50, 110);
+            case "GrimNew", "DonutSMP" -> ItemSwap.randomMs(50, 110);
             case "PolarAC" -> ItemSwap.randomMs(40, 120);
             case "ShardAC" -> ItemSwap.randomMs(60, 130);
             default -> 0L;
@@ -140,10 +141,24 @@ public final class CombatAssist {
      */
     public static float flickCapDeg(String bypass) {
         return switch (normalizeBypass(bypass)) {
-            case "GrimNew" -> 120f;
+            case "GrimNew", "DonutSMP" -> 120f;
             case "PolarAC" -> 90f;
             case "ShardAC" -> 70f;
             default -> 180f;
+        };
+    }
+
+    /**
+     * The sprint-guard angle for silent rotations, per profile: when the packet look diverges
+     * from the movement direction past this angle, sprint is released so the walk stays
+     * explainable by strafing alone. «Выкл» returns 200 — the guard is off, total freedom.
+     */
+    public static float sprintGuardDeg(String bypass) {
+        return switch (normalizeBypass(bypass)) {
+            case "GrimNew", "DonutSMP" -> 40f;
+            case "PolarAC" -> 50f;
+            case "ShardAC" -> 35f;
+            default -> 200f;
         };
     }
 }
