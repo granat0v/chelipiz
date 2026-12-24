@@ -559,9 +559,48 @@ public final class BloodFlowersPass {
             program.setFloat("uFogEnd", lowPower ? 26f : 48f);
 
             // Draw near high-detail Hero spider lilies
+            program.setFloat("uDebugMode", 0f);
+            program.setVec3("uDebugPos", 0f, 0f, 0f);
             drawMesh(heroMesh, 0f);
             // Draw outer seamless Mid meadow spider lilies
             drawMesh(midMesh, 1f);
+
+            // TEMPORARY diagnostic probes 2.8m ahead along camera horizontal look:
+            //   left  (-0.9m): plain magenta quad via gl_VertexID (depth=ON)
+            //   center (0.0m): non-instanced glDrawArrays flower (depth=ON, msaa=ON)
+            //   right (+0.9m): non-instanced glDrawArrays flower (depth=OFF, msaa=OFF)
+            float fwdX = -view.m02();
+            float fwdZ = -view.m22();
+            float fwdLen = (float) Math.hypot(fwdX, fwdZ);
+            if (fwdLen > 0.001f) { fwdX /= fwdLen; fwdZ /= fwdLen; } else { fwdX = 0f; fwdZ = -1f; }
+            float rtX = -fwdZ;
+            float rtZ = fwdX;
+            float cx = (float) WorldProjection.cameraX() + fwdX * 2.8f;
+            float cz = (float) WorldProjection.cameraZ() + fwdZ * 2.8f;
+            float gy = smoothedGroundY;
+            program.setFloat("uGridSpacing", heroMesh.spacing);
+            program.setFloat("uRingRadius", heroMesh.ringRadius);
+            program.setFloat("uInnerCut", 0f);
+            program.setFloat("uIsMid", 0f);
+            glBindVertexArray(heroMesh.vao);
+            // Probe A: non-instanced flower (depth ON, msaa ON)
+            program.setFloat("uDebugMode", 1f);
+            program.setVec3("uDebugPos", cx, gy, cz);
+            glDrawArrays(GL_TRIANGLES, 0, heroMesh.vertexCount);
+            // Probe B: plain magenta quad (depth ON, msaa ON)
+            program.setFloat("uDebugMode", 3f);
+            program.setVec3("uDebugPos", cx - rtX * 0.95f, gy, cz - rtZ * 0.95f);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
+            // Probe C: non-instanced flower (depth OFF, msaa OFF)
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_MULTISAMPLE);
+            program.setFloat("uDebugMode", 2f);
+            program.setVec3("uDebugPos", cx + rtX * 0.95f, gy, cz + rtZ * 0.95f);
+            glDrawArrays(GL_TRIANGLES, 0, heroMesh.vertexCount);
+            glEnable(GL_MULTISAMPLE);
+            glEnable(GL_DEPTH_TEST);
+            program.setFloat("uDebugMode", 0f);
+
             if (!loggedFirstDraw) {
                 loggedFirstDraw = true;
                 int err = glGetError();
@@ -586,16 +625,27 @@ public final class BloodFlowersPass {
                 LOGGER.info("BloodFlowers first draw: lowPower={} prevPoly=0x{} vp=({}x{}) err=0x{} "
                                 + "hero=(vc={},inst={}) mid=(vc={},inst={}) locs=({},{},{}) "
                                 + "attribs=[0:(e={},s={},d={}) 1:(e={},s={},d={}) 2:(e={},s={},d={})] "
-                                + "proj=({},{},{},{}) cam=({},{},{}) groundY={} hCenter={} maxBloom={} "
+                                + "view=[{},{},{},{} | {},{},{},{} | {},{},{},{} | {},{},{},{}] "
+                                + "proj=({},{},{},{}) cam=({},{},{}) fwd=({},{}) groundY={} hCenter={} maxBloom={} "
+                                + "samples={} polyOff={} polySm={} logicOp={} sCov={} depthFunc=0x{} front=0x{} "
                                 + "msaa={} a2c={} pr={} cull={} blend={} depthT={} depthM={} scissor={}",
                         lowPower, Integer.toHexString(prevPolyMode), vp[2], vp[3], Integer.toHexString(err),
                         heroMesh.vertexCount, heroMesh.instanceCount,
                         midMesh.vertexCount, midMesh.instanceCount,
                         loc0, loc1, loc2,
                         e0, s0, d0, e1, s1, d1, e2, s2, d2,
+                        view.m00(), view.m01(), view.m02(), view.m03(),
+                        view.m10(), view.m11(), view.m12(), view.m13(),
+                        view.m20(), view.m21(), view.m22(), view.m23(),
+                        view.m30(), view.m31(), view.m32(), view.m33(),
                         proj.m00(), proj.m11(), proj.m22(), proj.m32(),
                         WorldProjection.cameraX(), WorldProjection.cameraY(), WorldProjection.cameraZ(),
+                        fwdX, fwdZ,
                         smoothedGroundY, hCenter, maxBloom,
+                        glGetInteger(GL_SAMPLES), glIsEnabled(GL_POLYGON_OFFSET_FILL),
+                        glIsEnabled(GL_POLYGON_SMOOTH), glIsEnabled(GL_COLOR_LOGIC_OP),
+                        glIsEnabled(GL_SAMPLE_COVERAGE),
+                        glGetInteger(GL_DEPTH_FUNC), glGetInteger(GL_FRONT_FACE),
                         glIsEnabled(GL_MULTISAMPLE), glIsEnabled(GL_SAMPLE_ALPHA_TO_COVERAGE),
                         glIsEnabled(GL_PRIMITIVE_RESTART), glIsEnabled(GL_CULL_FACE),
                         glIsEnabled(GL_BLEND), glIsEnabled(GL_DEPTH_TEST),
