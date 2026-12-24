@@ -65,6 +65,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int SKY_SYNTHWAVE = 15;
     public static final int SKY_TOXIC_HAZE = 16;
     public static final int SKY_EMERALD_MIST = 17;
+    public static final int SKY_COSMIC_WEB = 18;
+    public static final int SKY_RADIANT_WHITE = 19;
 
     // Preset names (shared with AmbiencePage quick-picker tiles)
     public static final String[] PRESETS = {
@@ -72,7 +74,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Morning Dawn", "Aurora Borealis", "Blood Eclipse", "Sakura Dawn",
             "Tokyo Rain", "Amber Sunset", "Supernova", "Golden Autumn",
             "Winter Frost", "Blizzard", "Sandstorm", "Synthwave Sunset",
-            "Toxic Haze", "Emerald Mist", "Clear Night", "VHS 2004", "B&W Cinema"
+            "Toxic Haze", "Emerald Mist", "Cosmic Web", "Radiant White",
+            "Clear Night", "VHS 2004", "B&W Cinema"
     };
 
     // Atmospheric particle modes
@@ -110,7 +113,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Preset", "Black Hole", "Sandstorm", "Blizzard", "Morning Dawn", "Aurora Borealis",
             "Blood Eclipse", "Sakura Dawn", "Tokyo Rain", "Amber Sunset", "Supernova",
             "Thunderstorm", "Deep Space", "Golden Autumn", "Winter Frost", "Synthwave Sunset",
-            "Toxic Haze", "Emerald Mist"
+            "Toxic Haze", "Emerald Mist", "Cosmic Web", "Radiant White"
     };
 
     // ------------------------------------------------------------------ card button (shown in VISUALS)
@@ -624,6 +627,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Synthwave Sunset" -> "Синтвейв";
             case "Toxic Haze" -> "Дымка";
             case "Emerald Mist" -> "Изумруд";
+            case "Cosmic Web" -> "Паутина";
+            case "Radiant White" -> "Белый свет";
             case "Clear Night" -> "Ночь";
             case "VHS 2004" -> "VHS";
             case "B&W Cinema" -> "Ч/Б";
@@ -652,6 +657,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Synthwave Sunset" -> new int[]{0xFF160836, 0xFFDC3A8A, 0xFFFACC15};
             case "Toxic Haze" -> new int[]{0xFF131A12, 0xFF4F5526, 0xFFA3B848};
             case "Emerald Mist" -> new int[]{0xFF0D2D36, 0xFF4EA697, 0xFF99F6E4};
+            case "Cosmic Web" -> new int[]{0xFF05070F, 0xFF162138, 0xFFE2F1FF};
+            case "Radiant White" -> new int[]{0xFFD8E2EE, 0xFFF8FAFC, 0xFFFFFFFF};
             case "Clear Night" -> new int[]{0xFF060D21, 0xFF182957, 0xFFBAE6FD};
             case "VHS 2004" -> new int[]{0xFF3F3B36, 0xFF8C847A, 0xFFE7D3A4};
             case "B&W Cinema" -> new int[]{0xFF121215, 0xFF8C8C94, 0xFFF4F4F5};
@@ -714,6 +721,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static final Mood MOOD_SYNTHWAVE = new Mood(SKY_SYNTHWAVE, 1.24f, 1.16f, 0.018f, 0.03f, -0.02f, 0.08f, 0.08f, -0.01f, 0.06f, 0.82f, 0.24f, 0.62f, 0.18f, 1.0f, 0.32f, 0.72f, 0.90f, 0.08f, 0.02f, 0.10f, 0.46f, 0.14f, 0.44f, 0.52f, 0f, 0f, 0f, 0f, 0xFFF472B6, 0xFF22D3EE, MODE_SPARKS, 0.06f, 0.22f);
     private static final Mood MOOD_TOXIC_HAZE = new Mood(SKY_TOXIC_HAZE, 1.10f, 1.12f, 0.035f, -0.03f, 0.05f, -0.03f, 0.02f, 0.06f, -0.025f, 0.30f, 0.68f, 0.26f, 0.22f, 0.55f, 1.0f, 0.32f, 0.72f, 0.04f, 0.10f, 0.03f, 0.24f, 0.48f, 0.22f, 0.68f, 0.28f, 0.28f, 0.54f, 0.20f, 0xFF84CC16, 0xFF22C55E, MODE_EMBERS, 0.08f, 0.10f);
     private static final Mood MOOD_EMERALD_MIST = new Mood(SKY_EMERALD_MIST, 1.08f, 1.06f, 0.02f, -0.025f, 0.03f, 0.03f, 0.02f, 0.055f, 0.035f, 0.32f, 0.68f, 0.60f, 0.14f, 0.62f, 0.96f, 0.84f, 0.86f, 0.03f, 0.09f, 0.08f, 0.36f, 0.62f, 0.56f, 0.48f, 0f, 0f, 0f, 0f, 0xFF34D399, 0xFF5EEAD4, MODE_FIREFLIES, 0.03f, 0f);
+    private static final Mood MOOD_COSMIC_WEB = new Mood(SKY_COSMIC_WEB, 1.14f, 1.16f, 0.015f, -0.02f, -0.01f, 0.045f, 0.035f, 0.045f, 0.075f, 0.24f, 0.38f, 0.62f, 0.13f, 0.72f, 0.88f, 1.0f, 0.52f, 0.012f, 0.020f, 0.050f, 0.045f, 0.068f, 0.125f, 0.46f, 0f, 0f, 0f, 0f, 0xFFE2F1FF, 0xFFA78BFA, MODE_SPARKS, 0.04f, 0.10f);
+    private static final Mood MOOD_RADIANT_WHITE = new Mood(SKY_RADIANT_WHITE, 0.78f, 1.04f, 0.035f, -0.005f, 0.002f, 0.025f, 0.055f, 0.055f, 0.065f, 0.90f, 0.93f, 0.98f, 0.14f, 1.0f, 0.99f, 0.96f, 1.15f, 0.04f, 0.05f, 0.08f, 0.90f, 0.92f, 0.95f, 0.42f, 0f, 0f, 0f, 0f, 0xFFFFFFFF, 0xFFE0F2FE, MODE_DUST, 0f, 0f);
     private static final Mood MOOD_CLEAR_NIGHT = new Mood(SKY_NONE, 1.02f, 1.08f, 0.015f, -0.02f, 0.005f, 0.04f, 0.02f, 0.025f, 0.04f, 0.18f, 0.26f, 0.44f, 0.10f, 0.68f, 0.80f, 1.0f, 0.35f, 0.01f, 0.02f, 0.05f, 0.06f, 0.09f, 0.18f, 0.36f, 0f, 0f, 0f, 0f, 0xFFBFDBFE, 0xFFE0E7FF, MODE_FIREFLIES, 0.02f, 0f);
     private static final Mood MOOD_VHS = new Mood(SKY_NONE, 0.90f, 1.02f, 0.085f, -0.015f, 0.02f, 0.035f, 0.055f, 0.02f, -0.02f, 0.80f, 0.74f, 0.62f, 0.12f, 0.98f, 0.88f, 0.72f, 0.50f, 0.07f, 0.05f, 0.06f, 0.56f, 0.52f, 0.48f, 0.25f, 0f, 0f, 0f, 0f, 0xFFFDE68A, 0xFF93C5FD, MODE_DUST, 0.36f, 0.48f);
     private static final Mood MOOD_BW = new Mood(SKY_NONE, 0.0f, 1.24f, 0.035f, 0f, 0f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 0.5f, 0f, 0.92f, 0.92f, 0.92f, 0.65f, 0.01f, 0.01f, 0.01f, 0.52f, 0.52f, 0.52f, 0.28f, 0f, 0f, 0f, 0f, 0xFFF8FAFC, 0xFF94A3B8, MODE_DUST, 0.28f, 0f);
@@ -1160,6 +1169,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Synthwave Sunset" -> MOOD_SYNTHWAVE;
             case "Toxic Haze" -> MOOD_TOXIC_HAZE;
             case "Emerald Mist" -> MOOD_EMERALD_MIST;
+            case "Cosmic Web" -> MOOD_COSMIC_WEB;
+            case "Radiant White" -> MOOD_RADIANT_WHITE;
             case "Clear Night" -> MOOD_CLEAR_NIGHT;
             case "VHS 2004" -> MOOD_VHS;
             case "B&W Cinema" -> MOOD_BW;
@@ -1283,6 +1294,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Synthwave Sunset" -> SKY_SYNTHWAVE;
             case "Toxic Haze" -> SKY_TOXIC_HAZE;
             case "Emerald Mist" -> SKY_EMERALD_MIST;
+            case "Cosmic Web" -> SKY_COSMIC_WEB;
+            case "Radiant White" -> SKY_RADIANT_WHITE;
             default -> SKY_NONE;
         };
     }
@@ -1519,7 +1532,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         int m = skyMode();
         return m == SKY_BLACK_HOLE || m == SKY_DEEP_SPACE || m == SKY_SUPERNOVA
                 || m == SKY_BLOOD_ECLIPSE || m == SKY_AURORA || m == SKY_THUNDERSTORM
-                || m == SKY_TOKYO_RAIN || m == SKY_SYNTHWAVE || preset.is("Clear Night");
+                || m == SKY_TOKYO_RAIN || m == SKY_SYNTHWAVE || m == SKY_COSMIC_WEB
+                || preset.is("Clear Night");
     }
 
     /** Real direction toward the sun/celestial light source of the active sky preset (or vanilla sun). */
@@ -1542,6 +1556,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case SKY_SYNTHWAVE -> { sx = 0f; sy = 0.155f; sz = -0.988f; }
             case SKY_TOXIC_HAZE -> { sx = 0.06f; sy = 0.22f; sz = -0.97f; }
             case SKY_EMERALD_MIST -> { sx = -0.06f; sy = 0.23f; sz = -0.97f; }
+            case SKY_COSMIC_WEB -> { sx = 0f; sy = 0.36f; sz = -0.93f; }
+            case SKY_RADIANT_WHITE -> { sx = 0.08f; sy = 0.42f; sz = -0.90f; }
             default -> {
                 return WorldFx.sunDir(world.getTimeOfDay());
             }
@@ -1568,7 +1584,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (world == null || mc.player == null || !zombie.client.render.world.WorldProjection.isReady()
                 || m == SKY_BLACK_HOLE || m == SKY_DEEP_SPACE || m == SKY_SUPERNOVA
                 || m == SKY_THUNDERSTORM || m == SKY_AURORA || m == SKY_TOKYO_RAIN
-                || targetMood == MOOD_BW || targetMood == MOOD_VHS) {
+                || m == SKY_COSMIC_WEB || targetMood == MOOD_BW || targetMood == MOOD_VHS) {
             return sunProjBuf;
         }
         BlockPos eye = BlockPos.ofFloored(mc.player.getEyePos());
