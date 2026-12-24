@@ -38,15 +38,6 @@ vec3 safeNorm(vec3 v, vec3 fb) {
 }
 
 void main() {
-    // TEMPORARY diagnostic coloring per partType to pinpoint missing petals/stamens
-    if (vPartType > 8.5) { fragColor = vec4(1.0, 0.0, 1.0, 1.0); return; }
-    if (vPartType < 0.5) { fragColor = vec4(0.1, 0.25, 1.0, 1.0); return; }
-    if (vPartType < 1.5) { fragColor = vec4(0.0, 1.0, 0.0, 1.0); return; }
-    if (vPartType < 2.5) { fragColor = vec4(0.0, 1.0, 1.0, 1.0); return; }
-    if (vPartType < 3.5) { fragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
-    if (vPartType < 4.5) { fragColor = vec4(1.0, 0.0, 0.8, 1.0); return; }
-    fragColor = vec4(1.0, 0.5, 0.0, 1.0);
-    return;
     vec3 viewDir = safeNorm(uCamPos - vWorldPos, vec3(0.0, 0.0, 1.0));
     vec3 N = safeNorm(vNormal, vec3(0.0, 1.0, 0.0));
     if (!gl_FrontFacing) N = -N;
