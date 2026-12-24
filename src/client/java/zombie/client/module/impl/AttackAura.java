@@ -192,7 +192,13 @@ public final class AttackAura extends Module {
         boolean settled = true;
         Vec3d noisy = withNoise(aimAt, player);
         float strength = aimStrength(now);
-        if (rotation.is("Пакетные")) {
+        boolean flightLook = player.isGliding() && zombie.client.module.impl.combat.ElytraTarget.steering();
+        if (flightLook) {
+            // ElytraTarget is steering the flight. A packet rotation mid-flight would desync the
+            // movement from the look under Grim — so the hit goes along the flight look when the
+            // sweep lines the crosshair up, and no rotation packet is sent at all.
+            settled = lookErrorTo(player, locked) <= attackTolerance(player, locked);
+        } else if (rotation.is("Пакетные")) {
             float maxStep = profileTurnCap() * smoothness.getFloat() * Math.max(0.35f, strength);
             Vec3d goal = profileShapeGoal(player, noisy, now);
             Rotations.aimAt(goal.x, goal.y, goal.z, maxStep, true, profileMoveFixCone());
@@ -210,11 +216,11 @@ public final class AttackAura extends Module {
         // Crit logic — works in a jump and off a ladder: in the crit window (falling) the strike
         // fires immediately, no random extra delay; on the ground a smart crit holds a beat when
         // a jump is coming, and "only crits" holds until the window opens.
-        if (smartCrit.enabled() && autoJump.enabled() && player.isOnGround()) {
+        if (!flightLook && smartCrit.enabled() && autoJump.enabled() && player.isOnGround()) {
             CombatAssist.critAutoJump(player);
         }
-        boolean critWindow = CombatAssist.canCrit(player);
-        if (onlyCrit.enabled() && !critWindow) {
+        boolean critWindow = !flightLook && CombatAssist.canCrit(player);
+        if (!flightLook && onlyCrit.enabled() && !critWindow) {
             return;
         }
 
@@ -243,7 +249,7 @@ public final class AttackAura extends Module {
         if (sprintReset.enabled()) {
             CombatAssist.sprintBefore(player);
         }
-        executeAttack(client, player, hit, noisy);
+        executeAttack(client, player, hit, noisy, flightLook);
         if (sprintReset.enabled()) {
             CombatAssist.sprintAfter(player);
         }
@@ -255,8 +261,8 @@ public final class AttackAura extends Module {
     }
 
     /** The look packet on the attack tick — this is where the bypass profiles really differ. */
-    private void executeAttack(MinecraftClient client, ClientPlayerEntity player, List<LivingEntity> hit, Vec3d noisy) {
-        if (rotation.is("Пакетные")) {
+    private void executeAttack(MinecraftClient client, ClientPlayerEntity player, List<LivingEntity> hit, Vec3d noisy, boolean flightLook) {
+        if (rotation.is("Пакетные") && !flightLook) {
             if (bypass.is("PolarAC")) {
                 // FunTime-style: never a full snap on the attack tick — lerp 0.85 toward the
                 // needed angle, capped, so the neural delta/accel features stay smooth.
@@ -368,8 +374,12 @@ public final class AttackAura extends Module {
             return true;
         }
 
+        boolean flightLook = player.isGliding() && zombie.client.module.impl.combat.ElytraTarget.steering();
+        if (flightLook && lookErrorTo(player, victim) > attackTolerance(player, victim)) {
+            return true; // riding the dive — the smash waits for the crosshair to line up
+        }
         Vec3d aim = locked != null ? withNoise(aimAt, player) : noisy;
-        executeAttack(client, player, List.of(victim), aim);
+        executeAttack(client, player, List.of(victim), aim, flightLook);
         lastTarget = victim;
         lastTargetAt = now;
         lastHitAt = now;
@@ -637,10 +647,25 @@ public final class AttackAura extends Module {
     }
 
     private LivingEntity pick(ClientPlayerEntity player, List<LivingEntity> found) {
+        if (player.isGliding()) {
+            LivingEntity fly = zombie.client.module.impl.combat.ElytraTarget.flyTarget();
+            if (fly != null && fly.isAlive() && found.contains(fly)) {
+                return fly; // in the air the aura and ElytraTarget hunt the same player
+            }
+        }
         if (lockTarget.enabled() && locked != null && found.contains(locked)) {
             return locked;
         }
         return found.isEmpty() ? null : found.get(0);
+    }
+
+    /** Angular error between the CURRENT look and the target center, degrees — for flight hits. */
+    private static double lookErrorTo(ClientPlayerEntity player, LivingEntity target) {
+        Vec3d c = target.getBoundingBox().getCenter();
+        float[] ang = Rotations.anglesTo(c.x, c.y, c.z);
+        double dy = Math.abs(MathHelper.wrapDegrees(ang[0] - player.getYaw()));
+        double dp = Math.abs(ang[1] - player.getPitch());
+        return Math.sqrt(dy * dy + dp * dp);
     }
 
     /** A point inside the target box — real players do not stare at box centers. */

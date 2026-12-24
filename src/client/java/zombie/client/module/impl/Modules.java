@@ -5,6 +5,10 @@ import zombie.client.module.impl.combat.AimAssist;
 import zombie.client.module.impl.combat.AutoAnchor;
 import zombie.client.module.impl.combat.AutoClicker;
 import zombie.client.module.impl.combat.AutoCrystal;
+import zombie.client.module.impl.combat.ClickPearl;
+import zombie.client.module.impl.combat.ElystraSwap;
+import zombie.client.module.impl.combat.ElytraTarget;
+import zombie.client.module.impl.combat.Phase;
 import zombie.client.module.impl.combat.FakePlayer;
 import zombie.client.module.impl.combat.Reach;
 import zombie.client.module.impl.combat.Surround;
@@ -53,6 +57,7 @@ public final class Modules {
                 new AttackAura(), new AntiBot(), new Velocity(), new Criticals(), new AutoTotem(), new FakePlayer(),
                 new TriggerBot(), new AutoClicker(), new AimAssist(), new Reach(),
                 new AutoCrystal(), new AutoAnchor(), new Surround(),
+                new ClickPearl(), new Phase(), new ElytraTarget(), new ElytraSwap(),
                 new Sprint(), new Speed(), new NoSlow(), new WTap(), new NoRotate(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(), new Tags(),
