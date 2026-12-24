@@ -41,7 +41,7 @@ public final class AutoAnchor extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()
@@ -65,7 +65,7 @@ public final class AutoAnchor extends Module {
                     }
                     if (rotate.enabled()) {
                         float[] ang = Rotations.anglesTo(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
-                        Rotations.sendLookNow(player, ang[0], ang[1]);
+                        Rotations.setFlickLook(ang[0], ang[1], 120f);
                     }
                     player.getInventory().setSelectedSlot(glowstone);
                     client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(placedPos));
@@ -76,7 +76,7 @@ public final class AutoAnchor extends Module {
                 if (charges > 0) {
                     if (rotate.enabled()) {
                         float[] ang = Rotations.anglesTo(placedPos.getX() + 0.5, placedPos.getY() + 1.0, placedPos.getZ() + 0.5);
-                        Rotations.sendLookNow(player, ang[0], ang[1]);
+                        Rotations.setFlickLook(ang[0], ang[1], 120f);
                     }
                     client.interactionManager.attackBlock(placedPos, Direction.UP);
                     player.swingHand(Hand.MAIN_HAND);
@@ -129,7 +129,7 @@ public final class AutoAnchor extends Module {
         }
         if (rotate.enabled()) {
             float[] ang = Rotations.anglesTo(best.getX() + 0.5, best.getY() + 1.0, best.getZ() + 0.5);
-            Rotations.sendLookNow(player, ang[0], ang[1]);
+            Rotations.setFlickLook(ang[0], ang[1], 120f);
         }
         player.getInventory().setSelectedSlot(anchorSlot);
         client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(best.down()));

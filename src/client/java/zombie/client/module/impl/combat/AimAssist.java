@@ -76,7 +76,7 @@ public final class AimAssist extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         appliedYawDelta = 0f;
@@ -168,6 +168,20 @@ public final class AimAssist extends Module {
         }
         yawStep = MathHelper.clamp(yawStep, -maxStep * 1.15f, maxStep * 1.15f);
         pitchStep = MathHelper.clamp(pitchStep, -maxStep * 0.75f, maxStep * 0.75f);
+
+        // Real-mouse quantization: every camera step is a whole number of mouse counts — the
+        // server sees deltas a real sensor could produce, and never an "impossibly small"
+        // movement (Grim's AimInvalidYaw/AimInvalidPitch and off-grid aim analysis score
+        // exactly this). A remaining error always moves at least one count, like a real hand.
+        float gcd = (float) zombie.client.util.Rotations.mouseGcd();
+        yawStep = zombie.client.util.Rotations.quantize(yawStep, gcd);
+        pitchStep = zombie.client.util.Rotations.quantize(pitchStep, gcd);
+        if (Math.abs(yawStep) < 1.0e-4f && Math.abs(yawDiff) > 0.05f) {
+            yawStep = Math.signum(yawDiff) * gcd;
+        }
+        if (Math.abs(pitchStep) < 1.0e-4f && Math.abs(pitchDiff) > 0.05f) {
+            pitchStep = Math.signum(pitchDiff) * gcd;
+        }
         lastYawStep = yawStep;
         lastPitchStep = pitchStep;
 

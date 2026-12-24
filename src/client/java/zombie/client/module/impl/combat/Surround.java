@@ -29,7 +29,7 @@ public final class Surround extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()
@@ -55,10 +55,11 @@ public final class Surround extends Module {
                 continue;
             }
             if (rotate.enabled()) {
-                // Aim at the top face of the support block and send it as a movement packet right
-                // before the click: the placement ray then hits the clicked face, vanilla order.
+                // Aim at the top face of the support block — the look rides THIS tick's
+                // movement packet (head-of-tick order), so the placement ray that Grim traces
+                // hits the clicked face, vanilla order, no extra packet
                 float[] ang = Rotations.anglesTo(pos.getX() + 0.5, pos.getY() + 0.1, pos.getZ() + 0.5);
-                Rotations.sendLookNow(player, ang[0], ang[1]);
+                Rotations.setFlickLook(ang[0], ang[1], 120f);
             }
             player.getInventory().setSelectedSlot(obsidianSlot);
             BlockHitResult hit = new BlockHitResult(

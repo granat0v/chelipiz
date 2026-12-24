@@ -29,7 +29,7 @@ public final class AutoClicker extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || !player.isAlive()
@@ -49,8 +49,13 @@ public final class AutoClicker extends Module {
         if (client.crosshairTarget instanceof EntityHitResult hit
                 && hit.getEntity() instanceof LivingEntity target && target.isAlive()
                 && target != player && !Friends.protects(target)) {
-            zombie.client.util.Rotations.sendLookNow(player, player.getYaw(), player.getPitch());
-            client.interactionManager.attackEntity(player, target);
+            // no extra look packet — and the hit is gated on the ray this tick's movement packet
+            // will actually carry: the server judges the attack against exactly that packet
+            float[] packetLook = zombie.client.util.Rotations.lookThisTick();
+            if (zombie.client.util.CombatRay.hitsBox(player.getEyePos(), packetLook[0], packetLook[1],
+                    target.getBoundingBox(), 0.1)) {
+                client.interactionManager.attackEntity(player, target);
+            }
         }
         player.swingHand(Hand.MAIN_HAND);
     }

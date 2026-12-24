@@ -104,7 +104,7 @@ public final class ElytraTarget extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onTickStart() {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.world == null || client.interactionManager == null || player.isSpectator()
@@ -213,6 +213,19 @@ public final class ElytraTarget extends Module {
         float momentum = 0.5f + ThreadLocalRandom.current().nextFloat() * 0.35f;
         yawStep = lastYawStep + (yawStep - lastYawStep) * momentum;
         pitchStep = lastPitchStep + (pitchStep - lastPitchStep) * momentum;
+
+        // Real-mouse quantization: the camera — and therefore the look the flight's movement
+        // packets carry — turns in whole mouse counts, exactly like a real hand on a mouse
+        // (Grim's aim GCD / off-grid analysis has nothing to catch)
+        float gcd = (float) Rotations.mouseGcd();
+        yawStep = Rotations.quantize(yawStep, gcd);
+        pitchStep = Rotations.quantize(pitchStep, gcd);
+        if (Math.abs(yawStep) < 1.0e-4f && Math.abs(dy) > 0.05f) {
+            yawStep = Math.signum(dy) * gcd;
+        }
+        if (Math.abs(pitchStep) < 1.0e-4f && Math.abs(dp) > 0.05f) {
+            pitchStep = Math.signum(dp) * gcd;
+        }
         lastYawStep = yawStep;
         lastPitchStep = pitchStep;
 
