@@ -54,6 +54,8 @@
     "DrawContextAccessor",
     "TagsLabelMixin",
     "MinecraftClientTitleMixin",
+    "MultiplayerScreenMixin",
+    "TitleScreenMixin",
     "WindowIconMixin"
   ],
   "injectors": {
