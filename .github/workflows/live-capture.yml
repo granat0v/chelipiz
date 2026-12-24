@@ -35,6 +35,11 @@ on:
         required: false
         default: false
         type: boolean
+      only_skies:
+        description: Fast-capture all upgraded/new surreal skies, TargetHUD hp suffix, Sword/Shield hand+swing, and ClickGui Skies/Accounts
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -80,6 +85,7 @@ jobs:
           AQUA_ONLY_BH: ${{ inputs.only_bh && '1' || '' }}
           AQUA_ONLY_BLOOD: ${{ inputs.only_blood && '1' || '' }}
           AQUA_ONLY_NEW: ${{ inputs.only_new && '1' || '' }}
+          AQUA_ONLY_SKIES: ${{ inputs.only_skies && '1' || '' }}
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +render -noreset" \
             bash .github/workflows/live-capture.sh

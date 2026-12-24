@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -193,7 +193,7 @@ EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
-elif [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
+elif [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
   "Hud": {"enabled": true},
@@ -318,6 +318,78 @@ sleep 20
 
 focus_window
 shot hud_ingame
+
+if [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
+    echo "=== Running fresh showcase for surreal/cosmic skies, TargetHUD hp, Swing/Hand & AltManager ==="
+    focus_window
+    run_slash_cmd() {
+        # Press '/' directly so Minecraft opens command input with slash pre-filled even under llvmpipe
+        xdotool key --clearmodifiers slash 2>/dev/null || true
+        sleep 0.9
+        xdotool type --delay 30 "$1" 2>/dev/null || true
+        sleep 0.35
+        xdotool key --clearmodifiers Return 2>/dev/null || true
+        sleep 1.0
+    }
+    run_slash_cmd "time set day"
+    run_slash_cmd "item replace entity @s weapon.mainhand with diamond_sword"
+    run_slash_cmd "item replace entity @s weapon.offhand with shield"
+    sleep 1.6
+    # 1) CustomHand idle Sword 1.8 pose + compact Shield
+    fast_shot "fresh_hand_custom"
+    # 2) SwingAnimation mid-swing capture (slowed to 0.35x)
+    xdotool click 1 2>/dev/null || true
+    sleep 0.32
+    fast_shot "fresh_swing_self"
+    sleep 1.0
+    # 3) Chat HUD editor preview: TargetHUD Ring with lowercase 'hp' suffix + standalone inline Lyrics
+    xdotool key --clearmodifiers t 2>/dev/null || true
+    sleep 3.5
+    fast_shot "fresh_hud_ring_hp"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 1.0
+    # 4) ClickGui -> Ambience (11-slot dock, slot 5 = x=649, y=596) + Accounts (slot 9 = x=819, y=596)
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 3.5
+    xdotool mousemove --sync 649 596 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.2
+    fast_shot "fresh_clickgui_skies"
+    xdotool mousemove --sync 819 596 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.2
+    fast_shot "fresh_clickgui_accounts"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 1.0
+    # 5) Pure cinematic sky frames (F1 hidden, tilted up to show full sky dome + horizon)
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    for _ in 1 2 3 4; do
+        xdotool mousemove_relative -- 0 -36 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.0
+    capture_sky() {
+        local preset_name="$1"
+        local slug="$2"
+        printf '%s|cam\n' "$preset_name" > "$RUN/config/zombie/ambience_shot.txt"
+        # Wait long enough for mood interpolation to settle + shaders to render a crisp frame
+        sleep 7.5
+        fast_shot "sky_${slug}"
+    }
+    capture_sky "Black Hole"       "black_hole"
+    capture_sky "Blood Eclipse"    "blood_eclipse"
+    capture_sky "Supernova"        "supernova"
+    capture_sky "Deep Space"       "deep_space"
+    capture_sky "Synthwave Sunset" "synthwave"
+    capture_sky "Cosmic Web"       "cosmic_web"
+    capture_sky "Radiant White"    "radiant_white"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
+    ls -l "$CAP"/fresh_*.png "$CAP"/sky_*.png 2>&1 || true
+    exit 0
+fi
 
 if [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
     echo "=== Running showcase for SwingAnimation, CustomHand, Lyrics, TargetHUD Ring, Seasons & F5 exclusion ==="
