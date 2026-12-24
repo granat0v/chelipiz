@@ -31,12 +31,15 @@ import static org.lwjgl.opengl.GL33C.*;
 public final class SnowSurfacePass {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/SnowSurface");
     private static final int MAX_PRINTS = 64;
+    private static final int MAX_EXCLUDED = 24;
     private static final GlStateBackup STATE = new GlStateBackup();
     private static final Matrix4f INV_PROJ = new Matrix4f();
     private static final Matrix4f INV_VIEW = new Matrix4f();
     private static final FloatBuffer MAT_BUF = MemoryUtil.memAllocFloat(16);
     private static final FloatBuffer POS_BUF = MemoryUtil.memAllocFloat(MAX_PRINTS * 4);
     private static final FloatBuffer META_BUF = MemoryUtil.memAllocFloat(MAX_PRINTS * 4);
+    private static final FloatBuffer EXCL_MIN_BUF = MemoryUtil.memAllocFloat(MAX_EXCLUDED * 4);
+    private static final FloatBuffer EXCL_MAX_BUF = MemoryUtil.memAllocFloat(MAX_EXCLUDED * 4);
 
     private static ShaderProgram program;
     private static int framebuffer;
@@ -51,6 +54,8 @@ public final class SnowSurfacePass {
     private static int nearest;
     private static int uPrintPosLoc = -1;
     private static int uPrintMetaLoc = -1;
+    private static int uExcludeMinLoc = -1;
+    private static int uExcludeMaxLoc = -1;
     private static boolean broken;
     private static long retryAt;
     private static int failures;
@@ -270,6 +275,14 @@ public final class SnowSurfacePass {
                 if (uPrintMetaLoc < 0) {
                     uPrintMetaLoc = program.uniform("uPrintMeta");
                 }
+                uExcludeMinLoc = program.uniform("uExcludeMin[0]");
+                if (uExcludeMinLoc < 0) {
+                    uExcludeMinLoc = program.uniform("uExcludeMin");
+                }
+                uExcludeMaxLoc = program.uniform("uExcludeMax[0]");
+                if (uExcludeMaxLoc < 0) {
+                    uExcludeMaxLoc = program.uniform("uExcludeMax");
+                }
                 framebuffer = glGenFramebuffers();
                 sceneFbo = glGenFramebuffers();
                 sceneTex = glGenTextures();
@@ -368,6 +381,16 @@ public final class SnowSurfacePass {
                     glUniform4fv(uPrintMetaLoc, META_BUF);
                 }
             }
+            int exclCount = collectExcludedEntities(mc, WorldProjection.tickDelta());
+            program.setInt("uExcludeCount", exclCount);
+            if (exclCount > 0) {
+                if (uExcludeMinLoc >= 0) {
+                    glUniform4fv(uExcludeMinLoc, EXCL_MIN_BUF);
+                }
+                if (uExcludeMaxLoc >= 0) {
+                    glUniform4fv(uExcludeMaxLoc, EXCL_MAX_BUF);
+                }
+            }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
             glActiveTexture(GL_TEXTURE2);
@@ -392,5 +415,53 @@ public final class SnowSurfacePass {
             }
             STATE.restore();
         }
+    }
+
+    /**
+     * Collects the local player (slot 0) and nearest visible living/player entities so snow, frost,
+     * icicles, blood-flower undergrowth and season recolouring never paint over entity models.
+     * Each box's bottom is lifted slightly (+0.045) so snow/carpet right beneath shoes stays intact.
+     */
+    private static int collectExcludedEntities(MinecraftClient mc, float td) {
+        EXCL_MIN_BUF.clear();
+        EXCL_MAX_BUF.clear();
+        int n = 0;
+        if (mc.player != null) {
+            double px = mc.player.lastX + (mc.player.getX() - mc.player.lastX) * td;
+            double py = mc.player.lastY + (mc.player.getY() - mc.player.lastY) * td;
+            double pz = mc.player.lastZ + (mc.player.getZ() - mc.player.lastZ) * td;
+            float hw = Math.min(2.0f, mc.player.getWidth() * 0.5f + (mc.player.isGliding() ? 0.36f : 0.20f));
+            float h = mc.player.getHeight() + 0.16f;
+            EXCL_MIN_BUF.put((float) (px - hw)).put((float) (py + 0.045)).put((float) (pz - hw)).put(0f);
+            EXCL_MAX_BUF.put((float) (px + hw)).put((float) (py + h)).put((float) (pz + hw)).put(0f);
+            n++;
+        }
+        if (mc.world != null && mc.player != null) {
+            double cx = WorldProjection.cameraX();
+            double cy = WorldProjection.cameraY();
+            double cz = WorldProjection.cameraZ();
+            for (Entity e : mc.world.getEntities()) {
+                if (n >= MAX_EXCLUDED) {
+                    break;
+                }
+                if (e == mc.player || !(e instanceof LivingEntity) || !e.isAlive() || e.isInvisible()) {
+                    continue;
+                }
+                if (e.squaredDistanceTo(cx, cy, cz) > 36.0 * 36.0) {
+                    continue;
+                }
+                double ex = e.lastX + (e.getX() - e.lastX) * td;
+                double ey = e.lastY + (e.getY() - e.lastY) * td;
+                double ez = e.lastZ + (e.getZ() - e.lastZ) * td;
+                float hw = Math.min(3.5f, e.getWidth() * 0.5f + 0.14f);
+                float h = e.getHeight() + 0.14f;
+                EXCL_MIN_BUF.put((float) (ex - hw)).put((float) (ey + 0.045)).put((float) (ez - hw)).put(0f);
+                EXCL_MAX_BUF.put((float) (ex + hw)).put((float) (ey + h)).put((float) (ez + hw)).put(0f);
+                n++;
+            }
+        }
+        EXCL_MIN_BUF.flip();
+        EXCL_MAX_BUF.flip();
+        return n;
     }
 }

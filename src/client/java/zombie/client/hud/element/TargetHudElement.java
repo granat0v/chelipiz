@@ -247,8 +247,8 @@ public final class TargetHudElement extends HudElement {
                 float r = height * 0.5f;
                 float cx = x + r;
                 float cy = y + r;
-                HudChrome.plate(c, Shape.circle(cx, cy, r), true);
-                HudChrome.gaugeRing(c, cx, cy, r - 3.0f, 2.1f, ratio, color);
+                HudChrome.plate(c, Shape.circle(cx, cy, r), false);
+                HudChrome.gaugeRing(c, cx, cy, r - 1.15f, 2.3f, ratio, color);
                 infoX = x + PORTRAIT_PANEL + SPLIT_GAP;
             }
             float infoW = x + width - infoX;

@@ -469,7 +469,9 @@ public final class HudChrome {
         float full = (float) (Math.PI * 2.0);
         c.ring(cx, cy, radius, strokeW, Theme.DARK ? 0x22FFFFFF : 0x18000000);
         float v = Math.max(0f, Math.min(1f, ratio));
-        if (v > 0.01f) {
+        if (v >= 0.998f) {
+            c.ring(cx, cy, radius, strokeW, color);
+        } else if (v > 0.01f) {
             c.arc(cx, cy, radius, start, start + full * v, strokeW, color);
         }
     }

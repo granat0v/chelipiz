@@ -166,6 +166,19 @@ public final class AmbienceFogPass {
             program.setVec3("uSunDir", sun[0], sun[1], sun[2]);
             program.setVec3("uFogColor", amb.fogR(), amb.fogG(), amb.fogB());
             program.setVec3("uScatterColor", amb.scatterR(), amb.scatterG(), amb.scatterB());
+            if (mc.player != null && !mc.options.getPerspective().isFirstPerson()) {
+                float td = WorldProjection.tickDelta();
+                double px = mc.player.lastX + (mc.player.getX() - mc.player.lastX) * td;
+                double py = mc.player.lastY + (mc.player.getY() - mc.player.lastY) * td;
+                double pz = mc.player.lastZ + (mc.player.getZ() - mc.player.lastZ) * td;
+                float hw = Math.min(2.0f, mc.player.getWidth() * 0.5f + (mc.player.isGliding() ? 0.36f : 0.20f));
+                float h = mc.player.getHeight() + 0.16f;
+                program.setVec4("uPlayerMin", (float) (px - hw), (float) (py + 0.045), (float) (pz - hw), 1f);
+                program.setVec4("uPlayerMax", (float) (px + hw), (float) (py + h), (float) (pz + hw), 1f);
+            } else {
+                program.setVec4("uPlayerMin", 0f, 0f, 0f, 0f);
+                program.setVec4("uPlayerMax", 0f, 0f, 0f, 0f);
+            }
             glDrawArrays(GL_TRIANGLES, 0, 3);
 
             // Pass 2: composite half-res fog onto full-res framebuffer with smooth bilinear filter

@@ -44,6 +44,9 @@ public final class MediaPlayerElement extends HudElement {
     public static final String MODE_CARD = "Карточка";
     public static final String MODE_ISLAND = "В островке";
     public static final String MODE_UNDER_ISLAND = "Под островком";
+    public static final String STYLE_LINES = "По строкам";
+    public static final String STYLE_INLINE = "В строчку";
+    public static final String STYLE_SEPARATE = "Отдельно";
     private static final String BY_WORD = "По словам";
 
     private static final float PAD = 5.5f;
@@ -57,12 +60,15 @@ public final class MediaPlayerElement extends HudElement {
 
     private final ModeSetting mode = add(new ModeSetting("Режим", MODE_CARD, MODE_CARD, MODE_ISLAND, MODE_UNDER_ISLAND));
     private final BoolSetting lyricsOn = add(new BoolSetting("Текст песни", true));
+    private final ModeSetting lyricStyle = add(new ModeSetting("Стиль текста", STYLE_LINES, STYLE_LINES, STYLE_INLINE, STYLE_SEPARATE))
+            .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode())
+            .describe("По строкам — внутри карточки; В строчку — плавная лента по песне; Отдельно — отдельный блок Lyrics");
     private final BoolSetting plainLyrics = add(new BoolSetting("Текст без тайминга", true))
             .visibleWhen(lyricsOn::enabled);
     private final NumberSetting lyricLines = add(new NumberSetting("Строк текста", 1, 1, 3, 1))
-            .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
+            .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode() && lyricStyle.is(STYLE_LINES));
     private final NumberSetting lyricSize = add(new NumberSetting("Размер текста", 7.2, 6.5, 11, 0.5))
-            .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode());
+            .visibleWhen(() -> lyricsOn.enabled() && !inIslandMode() && !lyricStyle.is(STYLE_SEPARATE));
     private final ModeSetting highlight = add(new ModeSetting("Подсветка", BY_WORD, BY_WORD, "По строкам"))
             .visibleWhen(lyricsOn::enabled);
     private final NumberSetting offset = add(new NumberSetting("Сдвиг текста", 0, -2000, 2000, 50, " мс"))
@@ -87,6 +93,8 @@ public final class MediaPlayerElement extends HudElement {
     /** First line in the lyric window; before the current one only near the end of the song. */
     private int windowFirst;
     private final MediaDraw.Levels levels = new MediaDraw.Levels();
+    private final MediaDraw.Stream inlineStream = new MediaDraw.Stream();
+    private boolean wasSeparate;
 
     /** What is drawn: the live state, the last one while fading out, or the editor sample. */
     private MediaState shown = MediaState.NONE;
@@ -136,7 +144,7 @@ public final class MediaPlayerElement extends HudElement {
     private record LineLayout(float[] x, int[] row, int rows) {
     }
 
-    private static final Lyrics SAMPLE_LYRICS = LrcParser.parseLrc(String.join("\n",
+    static final Lyrics SAMPLE_LYRICS = LrcParser.parseLrc(String.join("\n",
             "[00:00.60]Текст песни в такт музыке",
             "[00:04.20]Слово за словом, без шума",
             "[00:07.80]Слова подсвечиваются по такту",
@@ -200,6 +208,14 @@ public final class MediaPlayerElement extends HudElement {
 
     public boolean byWord() {
         return highlight.is(BY_WORD) && (lyrics == null || lyrics.synced());
+    }
+
+    boolean lyricsEnabled() {
+        return lyricsOn.enabled();
+    }
+
+    boolean plainLyricsEnabled() {
+        return plainLyrics.enabled();
     }
 
     /** Active line index for both synced lyrics (timestamped) and plain lyrics (proportional to playback progress). */
@@ -274,7 +290,15 @@ public final class MediaPlayerElement extends HudElement {
         if (visible() && HudManager.isActive()) {
             MediaSession.want();
         }
-        LyricsService.configure(lyricsOn.enabled() && (visible() || (inIslandMode() && HudManager.ISLAND.visible())), plainLyrics.enabled());
+        boolean sep = lyricsOn.enabled() && !inIslandMode() && lyricStyle.is(STYLE_SEPARATE);
+        if (sep && !wasSeparate) {
+            HudManager.LYRICS.setVisible(true);
+        }
+        wasSeparate = sep;
+        boolean lyricsWanted = lyricsOn.enabled() && (visible() || (inIslandMode() && HudManager.ISLAND.visible()));
+        boolean standaloneWanted = HudManager.LYRICS.wantsLyrics();
+        LyricsService.configure(lyricsWanted || standaloneWanted,
+                (lyricsWanted && plainLyrics.enabled()) || (standaloneWanted && HudManager.LYRICS.wantsPlainLyrics()));
         MediaState now = MediaSession.state();
         sample = false;
         live = now.present();
@@ -301,6 +325,7 @@ public final class MediaPlayerElement extends HudElement {
             artIn.snap(0f);
             artVersion = -1;
             scroll.snap(0f);
+            inlineStream.reset();
             seeking = false;
         }
         if (change.get() >= 0.999f) {
@@ -387,11 +412,14 @@ public final class MediaPlayerElement extends HudElement {
 
     /** Height of the lyric window: the configured number of lines from the current one, or 0 to keep it closed. */
     private float lyricsTarget() {
-        if (lyrics == null || lyrics.empty()) {
+        if (lyrics == null || lyrics.empty() || lyricStyle.is(STYLE_SEPARATE)) {
             return 0f;
         }
         float s = lyricSizeNow();
         layoutLyrics(paneW, s);
+        if (lyricStyle.is(STYLE_INLINE)) {
+            return Math.max(s * 1.75f, 13.5f);
+        }
         float rowH = s * 1.3f;
         float gap = s * 0.42f;
         int n = lyricLines.get().intValue();
@@ -521,6 +549,9 @@ public final class MediaPlayerElement extends HudElement {
     private int lyricAt(float lx, float ly) {
         if (!chat || lyrics == null || !MediaSession.canSeek() || lyricsH.get() < 4f
                 || lx < PAD || lx > cardW - PAD || ly < lyricsTop || ly > lyricsTop + lyricsH.get()) {
+            return -1;
+        }
+        if (!lyricStyle.is(STYLE_LINES)) {
             return -1;
         }
         float rowH = rowH();
@@ -802,6 +833,13 @@ public final class MediaPlayerElement extends HudElement {
      * and the old line fades out over the top edge. Breaks open as three dots while they last.
      */
     private void drawLyrics(Canvas c, float ox, float oy, float paneH) {
+        if (lyricStyle.is(STYLE_INLINE)) {
+            int faint = Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, 0.42f);
+            inlineStream.draw(c, lyrics, ox, oy + paneH * 0.5f - 1.0f, paneW, laidSize, dt,
+                    lyricTime(), positionMs(), shown.durationMs(), byWord(),
+                    Theme.TEXT, faint, MediaDraw.coverAccent(hasArt()), true);
+            return;
+        }
         float s = laidSize;
         float rowH = s * 1.3f;
         float lineGap = s * 0.42f;

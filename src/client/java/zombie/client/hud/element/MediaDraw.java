@@ -212,4 +212,266 @@ final class MediaDraw {
             }
         }
     }
+
+    /**
+     * Continuous horizontal lyric tape ("в строчку"): joins all lines of a song end-to-end with subtle
+     * separators and glides smoothly forward with the song rather than jumping line by line.
+     */
+    static final class Stream {
+        private static final String SEP = "   ·   ";
+
+        private Lyrics cached;
+        private float cachedSize = -1f;
+        private float totalWidth;
+        private float sepWidth;
+        private float[] lineStartX = new float[0];
+        private float[] lineEndX = new float[0];
+        private float[][] wordX = new float[0][];
+        private float[][] wordInkW = new float[0][];
+        private boolean[] hasLine = new boolean[0];
+        private float scrollX;
+        private boolean initialized;
+
+        void reset() {
+            cached = null;
+            cachedSize = -1f;
+            scrollX = 0f;
+            initialized = false;
+        }
+
+        private void ensureLayout(Lyrics lyrics, float size) {
+            if (lyrics == cached && Math.abs(size - cachedSize) < 0.01f) {
+                return;
+            }
+            cached = lyrics;
+            cachedSize = size;
+            SdfFont font = Fonts.TEXT_BOLD;
+            List<Lyrics.Line> lines = lyrics.lines();
+            int n = lines.size();
+            lineStartX = new float[n];
+            lineEndX = new float[n];
+            wordX = new float[n][];
+            wordInkW = new float[n][];
+            hasLine = new boolean[n];
+            sepWidth = font.width(SEP, size);
+
+            float cursor = 0f;
+            boolean any = false;
+            for (int i = 0; i < n; i++) {
+                Lyrics.Line line = lines.get(i);
+                if (line.gap()) {
+                    lineStartX[i] = cursor;
+                    lineEndX[i] = cursor;
+                    wordX[i] = new float[0];
+                    wordInkW[i] = new float[0];
+                    continue;
+                }
+                if (any) {
+                    cursor += sepWidth;
+                }
+                any = true;
+                hasLine[i] = true;
+                lineStartX[i] = cursor;
+                List<Lyrics.Word> words = line.words();
+                int wc = words.size();
+                wordX[i] = new float[wc];
+                wordInkW[i] = new float[wc];
+                if (wc == 0) {
+                    cursor += font.width(line.text(), size);
+                } else {
+                    for (int k = 0; k < wc; k++) {
+                        String raw = words.get(k).text();
+                        wordX[i][k] = cursor;
+                        wordInkW[i][k] = font.width(raw.stripTrailing(), size);
+                        cursor += font.width(raw, size);
+                    }
+                }
+                lineEndX[i] = cursor;
+            }
+            totalWidth = cursor;
+            initialized = false;
+        }
+
+        private float targetScroll(Lyrics lyrics, long lyricTime, long posMs, long durMs) {
+            if (totalWidth <= 0.1f) {
+                return 0f;
+            }
+            if (!lyrics.synced()) {
+                return durMs > 0L ? totalWidth * Easing.clamp01(posMs / (float) durMs) : 0f;
+            }
+            List<Lyrics.Line> lines = lyrics.lines();
+            int n = lines.size();
+            int first = -1;
+            int last = -1;
+            for (int i = 0; i < n; i++) {
+                if (hasLine[i]) {
+                    if (first < 0) {
+                        first = i;
+                    }
+                    last = i;
+                }
+            }
+            if (first < 0) {
+                return 0f;
+            }
+            if (lyricTime <= lines.get(first).start()) {
+                return lineStartX[first];
+            }
+            if (lyricTime >= lines.get(last).end()) {
+                return lineEndX[last];
+            }
+            int prev = first;
+            for (int i = first; i <= last; i++) {
+                if (!hasLine[i]) {
+                    continue;
+                }
+                Lyrics.Line line = lines.get(i);
+                if (lyricTime < line.start()) {
+                    // Smooth glide across the separator between the previous line and this one
+                    long gapStart = lines.get(prev).end();
+                    long gapEnd = line.start();
+                    float p = gapEnd > gapStart ? Easing.clamp01((lyricTime - gapStart) / (float) (gapEnd - gapStart)) : 1f;
+                    return lineEndX[prev] + (lineStartX[i] - lineEndX[prev]) * Easing.inOutCubic(p);
+                }
+                if (lyricTime <= line.end()) {
+                    List<Lyrics.Word> words = line.words();
+                    if (!words.isEmpty()) {
+                        float pos = lineStartX[i];
+                        for (int k = 0; k < words.size(); k++) {
+                            Lyrics.Word w = words.get(k);
+                            if (lyricTime < w.start()) {
+                                if (k > 0) {
+                                    long g0 = words.get(k - 1).end();
+                                    long g1 = w.start();
+                                    float gp = g1 > g0 ? Easing.clamp01((lyricTime - g0) / (float) (g1 - g0)) : 1f;
+                                    float prevEnd = wordX[i][k - 1] + wordInkW[i][k - 1];
+                                    return prevEnd + (wordX[i][k] - prevEnd) * gp;
+                                }
+                                return lineStartX[i];
+                            }
+                            if (lyricTime <= w.end()) {
+                                return wordX[i][k] + wordInkW[i][k] * wordProgress(w, lyricTime);
+                            }
+                            pos = wordX[i][k] + wordInkW[i][k];
+                        }
+                        return pos;
+                    }
+                    float lp = line.end() > line.start()
+                            ? Easing.clamp01((lyricTime - line.start()) / (float) (line.end() - line.start()))
+                            : 1f;
+                    return lineStartX[i] + (lineEndX[i] - lineStartX[i]) * lp;
+                }
+                prev = i;
+            }
+            return lineEndX[last];
+        }
+
+        void draw(Canvas c, Lyrics lyrics, float x, float cy, float viewW, float size, float dt,
+                  long lyricTime, long posMs, long durMs, boolean byWord,
+                  int bright, int faint, int accent, boolean showMarker) {
+            if (lyrics == null || lyrics.empty() || viewW <= 8f) {
+                return;
+            }
+            ensureLayout(lyrics, size);
+            if (totalWidth <= 0.1f) {
+                return;
+            }
+            float target = targetScroll(lyrics, lyricTime, posMs, durMs);
+            if (!initialized || Math.abs(target - scrollX) > Math.max(viewW * 1.4f, 180f)) {
+                scrollX = target;
+                initialized = true;
+            } else {
+                float k = 1f - (float) Math.exp(-Math.max(0f, dt) * 14f);
+                scrollX += (target - scrollX) * k;
+            }
+
+            SdfFont font = Fonts.TEXT_BOLD;
+            float anchor = x + viewW * 0.36f;
+            float ox = anchor - scrollX;
+            float fadeL = Math.min(28f, viewW * 0.18f);
+            float fadeR = Math.min(28f, viewW * 0.20f);
+            int sepCol = Colors.alpha(faint, 0.52f);
+            int activeCol = Colors.lerp(bright, accent, 0.28f);
+
+            c.pushClip(x, cy - size, viewW, size * 2.1f);
+            List<Lyrics.Line> lines = lyrics.lines();
+            boolean firstDrawn = false;
+            float prevEnd = 0f;
+            for (int i = 0; i < lines.size(); i++) {
+                if (!hasLine[i]) {
+                    continue;
+                }
+                float ls = ox + lineStartX[i];
+                float le = ox + lineEndX[i];
+                if (firstDrawn) {
+                    float sx = ox + prevEnd;
+                    if (sx + sepWidth > x - 4f && sx < x + viewW + 4f) {
+                        int sc = (ox + prevEnd + sepWidth * 0.5f) <= anchor ? Colors.alpha(bright, 0.42f) : sepCol;
+                        edgeText(c, font, SEP.trim(), sx + (sepWidth - font.width(SEP.trim(), size)) * 0.5f,
+                                cy, size, sc, x, viewW, fadeL, fadeR);
+                    }
+                }
+                firstDrawn = true;
+                prevEnd = lineEndX[i];
+                if (le < x - 6f || ls > x + viewW + 6f) {
+                    continue;
+                }
+
+                Lyrics.Line line = lines.get(i);
+                List<Lyrics.Word> words = line.words();
+                boolean wordSweep = byWord && lyrics.synced() && !words.isEmpty();
+                if (!wordSweep) {
+                    boolean active = lyrics.synced() ? (lyricTime >= line.start() && lyricTime <= line.end()) : false;
+                    boolean passed = lyrics.synced() ? (lyricTime > line.end()) : (le <= anchor);
+                    int col = active ? activeCol : (passed ? bright : faint);
+                    if (words.isEmpty()) {
+                        edgeText(c, font, line.text(), ls, cy, size, col, x, viewW, fadeL, fadeR);
+                    } else {
+                        for (int k = 0; k < words.size(); k++) {
+                            String ink = words.get(k).text().stripTrailing();
+                            float wx = ox + wordX[i][k];
+                            float iw = wordInkW[i][k];
+                            if (ink.isEmpty() || wx + iw < x - 4f || wx > x + viewW + 4f) {
+                                continue;
+                            }
+                            int wc = !lyrics.synced() ? ((wx + iw * 0.5f <= anchor) ? bright : faint) : col;
+                            edgeText(c, font, ink, wx, cy, size, wc, x, viewW, fadeL, fadeR);
+                        }
+                    }
+                    continue;
+                }
+                for (int k = 0; k < words.size(); k++) {
+                    Lyrics.Word w = words.get(k);
+                    String ink = w.text().stripTrailing();
+                    float wx = ox + wordX[i][k];
+                    float iw = wordInkW[i][k];
+                    if (ink.isEmpty() || wx + iw < x - 4f || wx > x + viewW + 4f) {
+                        continue;
+                    }
+                    float p = wordProgress(w, lyricTime);
+                    float lift = -0.65f * Easing.outCubic(Easing.clamp01((lyricTime - w.start()) / 240f));
+                    boolean insideFade = wx < x + fadeL || wx + iw > x + viewW - fadeR;
+                    if (p >= 1f) {
+                        edgeText(c, font, ink, wx, cy + lift, size, bright, x, viewW, fadeL, fadeR);
+                    } else if (p <= 0f) {
+                        edgeText(c, font, ink, wx, cy, size, faint, x, viewW, fadeL, fadeR);
+                    } else if (insideFade) {
+                        edgeText(c, font, ink, wx, cy + lift, size, activeCol, x, viewW, fadeL, fadeR);
+                    } else {
+                        float feather = Math.max(3f, size * 0.6f);
+                        float sw = wx - feather + (iw + feather * 2f) * p;
+                        c.beginGradient(sw - feather, cy, sw + feather, cy, faint);
+                        c.text(font, ink, wx, cy + lift, size, activeCol);
+                        c.endGradient();
+                    }
+                }
+            }
+            c.popClip();
+
+            if (showMarker) {
+                float my = cy + size * 0.68f;
+                c.rect(anchor - 4f, my - 0.65f, 8f, 1.3f, 0.65f, Colors.alpha(accent, 0.72f));
+            }
+        }
+    }
 }

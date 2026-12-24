@@ -35,6 +35,24 @@ uniform vec4 uBloodTrailInfo;  // xy=worldMinXZ, z=invSize (1/32), w=active (0/1
 uniform int uPrintCount;       // active footprints (0..64)
 uniform vec4 uPrintPos[64];    // xyz = world foot center, w = yaw radians
 uniform vec4 uPrintMeta[64];   // x = age01, y = depth, z = side, w = scale
+uniform int uExcludeCount;     // player + nearby entities excluded from surface shaders (0..24)
+uniform vec4 uExcludeMin[24];  // xyz = world AABB min (lifted off ground so floor stays covered)
+uniform vec4 uExcludeMax[24];  // xyz = world AABB max
+
+bool isExcludedEntity(vec3 wp) {
+    int count = min(uExcludeCount, 24);
+    for (int i = 0; i < 24; i++) {
+        if (i >= count) break;
+        vec3 mn = uExcludeMin[i].xyz;
+        vec3 mx = uExcludeMax[i].xyz;
+        if (wp.x >= mn.x && wp.x <= mx.x
+                && wp.y >= mn.y && wp.y <= mx.y
+                && wp.z >= mn.z && wp.z <= mx.z) {
+            return true;
+        }
+    }
+    return false;
+}
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -247,6 +265,11 @@ void main() {
 
     vec3 relPos = (uInvView * vec4(viewPos, 0.0)).xyz;
     vec3 worldPos = uCamPos + relPos;
+
+    // Never paint snow, frost, icicles, blood-flower undergrowth or season tint onto the player or entities
+    if (uExcludeCount > 0 && isExcludedEntity(worldPos)) {
+        discard;
+    }
 
     // Fast path: Autumn / Sakura foliage & ground recolouring (when winter snow & blood carpet are off)
     if (!hasSnow && uSeasonMode != 3) {

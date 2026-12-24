@@ -42,6 +42,8 @@ uniform vec2 uWindDir;
 uniform vec3 uSunDir;
 uniform vec3 uFogColor;
 uniform vec3 uScatterColor;
+uniform vec4 uPlayerMin;    // xyz = F5 player world AABB min, w = active (0/1)
+uniform vec4 uPlayerMax;    // xyz = F5 player world AABB max
 
 float ign(vec2 px) {
     return fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
@@ -145,6 +147,15 @@ void main() {
     if (isSky && uKeepSpace > 0.5 && rayDir.y > 0.045) {
         fragColor = vec4(0.0);
         return;
+    }
+    if (!isSky && uPlayerMin.w > 0.5) {
+        vec3 wp = uCamPos + relPos;
+        if (wp.x >= uPlayerMin.x && wp.x <= uPlayerMax.x
+                && wp.y >= uPlayerMin.y && wp.y <= uPlayerMax.y
+                && wp.z >= uPlayerMin.z && wp.z <= uPlayerMax.z) {
+            fragColor = vec4(0.0);
+            return;
+        }
     }
 
     float cosTheta = dot(rayDir, uSunDir);
