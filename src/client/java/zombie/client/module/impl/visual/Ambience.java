@@ -772,7 +772,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final float[] pRot = new float[MAX_PARTICLES];
     private final float[] pSpin = new float[MAX_PARTICLES];
     private final float[] pPhase = new float[MAX_PARTICLES];
-    private static final int FIREFLY_TRAIL = 14;
+    private static final int FIREFLY_TRAIL = 6;
     private final int[] pShape = new int[MAX_PARTICLES];
     private final int[] pColor = new int[MAX_PARTICLES];
     private final double[] pTrail = new double[MAX_PARTICLES * FIREFLY_TRAIL * 3];
@@ -788,7 +788,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private int curTrailTail;
     private float curTrailFade;
     private final WorldFx.Gradient trailGrad = u ->
-            alpha(lerpColor(curTrailTail, curTrailHead, u), curTrailFade * (0.04f + 0.54f * u * u));
+            alpha(lerpColor(curTrailTail, curTrailHead, u), curTrailFade * (0.02f + 0.24f * u * u * u));
     private static final boolean SHOT_POLL_ENABLED =
             "true".equals(System.getenv("GITHUB_ACTIONS")) || Boolean.getBoolean("zombie.ambienceShot");
     private boolean poolInit;
@@ -1685,10 +1685,50 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         return moodRain || (mc.world != null && mc.world.isRaining());
     }
 
-    boolean snowfallForced() {
+    private long lastColdCheckNs;
+    private boolean cachedColdBiome;
+
+    public boolean snowfallForced() {
         return snowCover.isEnabled() && (snowMode.is("Always")
                 || (presetApplies.isEnabled("Season")
                 && (activeSeason == SEASON_WINTER || targetMood == MOOD_BLIZZARD || targetMood == MOOD_WINTER_FROST)));
+    }
+
+    /** True when the GPU-instanced 3D falling snow + 3D crystalline snowflake pass should render. */
+    public boolean snow3dActive() {
+        if (!isEnabled()) {
+            return false;
+        }
+        if (snowfallForced()) {
+            return true;
+        }
+        if (worldParticles.isEnabled()) {
+            int pm = pickParticleMode();
+            if (pm == MODE_SNOW || pm == MODE_BLIZZARD) {
+                return true;
+            }
+        }
+        if (rainActive() && mc.world != null && mc.player != null) {
+            long now = System.nanoTime();
+            if (now - lastColdCheckNs > 750_000_000L) {
+                lastColdCheckNs = now;
+                BlockPos pos = mc.player.getBlockPos();
+                cachedColdBiome = mc.world.getBiome(pos).value()
+                        .getPrecipitation(pos, mc.world.getSeaLevel()) == net.minecraft.world.biome.Biome.Precipitation.SNOW;
+            }
+            return cachedColdBiome;
+        }
+        return false;
+    }
+
+    public boolean snowBlizzard() {
+        return targetMood == MOOD_BLIZZARD
+                || (worldParticles.isEnabled() && pickParticleMode() == MODE_BLIZZARD);
+    }
+
+    public float snowDensity() {
+        float base = Math.max(0.45f, Math.min(1.45f, Math.max(rainAmount.getFloat(), particleAmount.getFloat()) / 100f));
+        return snowBlizzard() ? Math.min(1.65f, base * 1.45f) : base;
     }
 
     float rainAmount() {
@@ -1921,9 +1961,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                         respawnParticle(i, pMode, cx, cy, cz, radius, height, false);
                     }
 
-                    // Sample ring buffer trail history every ~0.032s
+                    // Sample ring buffer trail history every ~0.028s (short delicate wake)
                     pTrailTimer[i] += dt;
-                    if (pTrailTimer[i] >= 0.032f || pTrailLen[i] == 0) {
+                    if (pTrailTimer[i] >= 0.028f || pTrailLen[i] == 0) {
                         pTrailTimer[i] = 0f;
                         int h = (pTrailHead[i] + 1) % FIREFLY_TRAIL;
                         pTrailHead[i] = h;
@@ -1941,7 +1981,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     int headCol = pColor[i];
                     int tailCol = lerpColor(headCol, 0xFF65A30D, 0.55f);
 
-                    // 1) Tapering 3D luminous trail (thick behind the firefly, shrinking smoothly to a fine tip)
+                    // 1) Short, subtle tapering 3D trail (keeps the glowing firefly head crisp, never smeared comets)
                     int lenPts = pTrailLen[i];
                     if (lenPts >= 2) {
                         int head = pTrailHead[i];
@@ -1952,12 +1992,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                             trailPtsBuf[k * 3 + 1] = (k == lenPts - 1) ? py[i] : pTrail[src + 1];
                             trailPtsBuf[k * 3 + 2] = (k == lenPts - 1) ? pz[i] : pTrail[src + 2];
                             float u = (float) k / (float) (lenPts - 1); // 0 = old tail tip, 1 = firefly head
-                            trailWidthsBuf[k] = pSize[i] * (0.04f + 0.82f * u * u);
+                            trailWidthsBuf[k] = pSize[i] * (0.02f + 0.30f * u * u);
                         }
                         curTrailFade = fade;
                         curTrailHead = headCol;
                         curTrailTail = tailCol;
-                        WorldFx.glow(0.85f);
+                        WorldFx.glow(0.28f);
                         WorldFx.ribbonCross(true, WorldFx.STRIP, trailPtsBuf, lenPts, trailWidthsBuf, trailGrad);
                     }
 
@@ -1971,6 +2011,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     WorldFx.billboard(true, WorldFx.ORB, px[i], py[i], pz[i], s * 0.56f, 0f, alpha(0xFFFFFBEB, fade * 0.88f));
                 }
                 WorldFx.glow(0f);
+            } else if (pMode == MODE_SNOW || pMode == MODE_BLIZZARD) {
+                // Rendered as GPU-instanced tiny 3D snow & 3D dendritic crystals by Snow3DPass
             } else {
                 boolean isLeafOrPetal = (pMode == MODE_LEAVES || pMode == MODE_PETALS);
                 for (int i = 0; i < target; i++) {

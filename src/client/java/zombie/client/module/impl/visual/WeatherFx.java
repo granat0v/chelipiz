@@ -110,8 +110,12 @@ public final class WeatherFx implements WorldFx.Source {
             target = Math.round(MAX * 0.72f * Math.max(0.2f, Math.min(1f, amount)) * Math.max(0.2f, Math.min(1f, rainK)));
             spawnSnow = false;
         } else if (snowOn || (cold && rainK > 0f)) {
-            target = Math.round(MAX * 0.52f * Math.max(0.35f, Math.min(1f, Math.max(amount, 0.55f))));
+            // Falling snow is rendered as true GPU-instanced 3D grains & 3D dendritic crystals by Snow3DPass
+            target = 0;
             spawnSnow = true;
+            count = 0;
+            spawnDebt = 0f;
+            return;
         }
         if (count < target) {
             float lifetime = spawnSnow ? 5.2f : 0.90f;

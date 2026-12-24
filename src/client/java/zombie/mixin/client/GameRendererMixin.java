@@ -51,6 +51,7 @@ public abstract class GameRendererMixin {
         zombie.client.render.fx.SnowSurfacePass.render();
         zombie.client.render.fx.BloodFlowersPass.render();
         zombie.client.render.fx.AmbienceFogPass.render();
+        zombie.client.render.fx.Snow3DPass.render();
         WorldFx.render();
         FxProfiler.end(FxProfiler.WORLD_FX);
         FxProfiler.begin(FxProfiler.MOTION_BLUR);

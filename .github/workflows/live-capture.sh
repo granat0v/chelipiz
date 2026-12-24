@@ -328,7 +328,7 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         done
         sleep 1.4
         fast_shot "ambience_blood_closeup"
-        # Quick 4s Winter Frost horizon shot to verify full-world snow LOD with zero circle cutoff
+        # Quick Winter Frost horizon shot + Blizzard 3D snow/crystal close-up + Clear Night short-trail fireflies
         printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
         for _ in 1 2; do
             xdotool mousemove_relative -- 0 -18 2>/dev/null || true
@@ -336,8 +336,18 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         done
         sleep 3.0
         fast_shot "ambience_winter_horizon"
+        printf 'Blizzard|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+        for _ in 1 2; do
+            xdotool mousemove_relative -- 0 -12 2>/dev/null || true
+            sleep 0.15
+        done
+        sleep 3.2
+        fast_shot "ambience_snow3d_blizzard"
+        printf 'Clear Night|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
+        sleep 3.2
+        fast_shot "ambience_fireflies"
         rm -f "$RUN/config/zombie/ambience_shot.txt"
-        ls -l "$CAP"/ambience_blood*.png "$CAP"/ambience_winter_horizon.png 2>&1 || true
+        ls -l "$CAP"/ambience_blood*.png "$CAP"/ambience_winter_horizon.png "$CAP"/ambience_snow3d_blizzard.png "$CAP"/ambience_fireflies.png 2>&1 || true
         exit 0
     fi
     capture_ambience "Black Hole"       "black_hole"
