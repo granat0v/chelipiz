@@ -115,6 +115,40 @@ vec3 evalStamenCenter(float t, float b, float len, float archBias, float sSeed) 
 }
 
 void main() {
+    if (uDebugMode > 4.5) {
+        // Probe C (uDebugMode=5): pure gl_VertexID procedural 6-petal spider lily calling evalPetalCenter (NO aPart/aMeta/aInst)
+        int vid = gl_VertexID;
+        int petal = (vid / 36) % 6;
+        int lv = vid % 36;
+        int seg = lv / 6;
+        int c = lv % 6;
+        int ci[6] = int[6](0, 1, 2, 0, 2, 3);
+        int k = ci[c];
+        float t = float(seg + ((k == 2 || k == 3) ? 1 : 0)) / 6.0;
+        float s = (k == 0 || k == 3) ? -1.0 : 1.0;
+        float rAng = float(petal) * 1.0471975;
+        vec3 c0 = evalPetalCenter(t, 1.0, 0.36, 1.0, 0.1, float(petal) * 0.17);
+        vec3 c1 = evalPetalCenter(min(1.0, t + 0.05), 1.0, 0.36, 1.0, 0.1, float(petal) * 0.17);
+        vec3 tang = safeNorm(c1 - c0, vec3(1.0, 0.0, 0.0));
+        vec3 upN = safeNorm(cross(vec3(0.0, 0.0, 1.0), tang), vec3(0.0, 1.0, 0.0));
+        vec3 p = c0 + vec3(0.0, 0.0, s * 0.05) + upN * 0.01;
+        float ca = cos(rAng), sa = sin(rAng);
+        vec3 wp = uDebugPos + vec3(p.x * ca - p.z * sa, p.y + 0.55, p.x * sa + p.z * ca);
+        gl_Position = uProj * uView * vec4(wp - uCamPos, 1.0);
+        vWorldPos = wp; vNormal = vec3(0.0, 1.0, 0.0); vPartType = 1.0;
+        vAlong = t; vAcross = s; vBloom = 1.0; vHeight01 = 0.5; vFlowerSeed = 0.5; vFogDist = 1.0; vBaseAo = 1.0;
+        return;
+    }
+    if (uDebugMode > 3.5) {
+        // Probe B (uDebugMode=4): raw aPart layout columns (0=BLUE, 1=GREEN, 2=CYAN, 3=YELLOW, 4=MAGENTA, 5=ORANGE)
+        float px = (aPart.x - 2.5) * 0.22 + aPart.z * 0.06 + cos(aPart.w) * 0.04;
+        float py = max(0.0, aPart.y) * 0.72 + 0.05;
+        vec3 wp = uDebugPos + vec3(px, py, sin(aPart.w) * 0.04);
+        gl_Position = uProj * uView * vec4(wp - uCamPos, 1.0);
+        vWorldPos = wp; vNormal = vec3(0.0, 0.0, 1.0); vPartType = aPart.x;
+        vAlong = aPart.y; vAcross = aPart.z; vBloom = 1.0; vHeight01 = 0.5; vFlowerSeed = 0.5; vFogDist = 1.0; vBaseAo = 1.0;
+        return;
+    }
     if (uDebugMode > 2.5) {
         // Plain 2-triangle quad using only gl_VertexID (no mesh attributes, no instancing)
         vec2 q[6] = vec2[6](

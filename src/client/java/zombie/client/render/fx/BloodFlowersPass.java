@@ -565,10 +565,10 @@ public final class BloodFlowersPass {
             // Draw outer seamless Mid meadow spider lilies
             drawMesh(midMesh, 1f);
 
-            // TEMPORARY diagnostic probes 2.8m ahead along camera horizontal look:
-            //   left  (-0.9m): plain magenta quad via gl_VertexID (depth=ON)
-            //   center (0.0m): non-instanced glDrawArrays flower (depth=ON, msaa=ON)
-            //   right (+0.9m): non-instanced glDrawArrays flower (depth=OFF, msaa=OFF)
+            // TEMPORARY diagnostic probes 2.8m ahead (depth=OFF so nothing occludes):
+            //   left  (-1.0m): raw aPart 6 colored columns (uDebugMode=4)
+            //   center (0.0m): pure gl_VertexID 6-petal lily calling evalPetalCenter (uDebugMode=5)
+            //   right (+1.0m): plain magenta quad (uDebugMode=3)
             float fwdX = -view.m02();
             float fwdZ = -view.m22();
             float fwdLen = (float) Math.hypot(fwdX, fwdZ);
@@ -583,21 +583,19 @@ public final class BloodFlowersPass {
             program.setFloat("uInnerCut", 0f);
             program.setFloat("uIsMid", 0f);
             glBindVertexArray(heroMesh.vao);
-            // Probe A: non-instanced flower (depth ON, msaa ON)
-            program.setFloat("uDebugMode", 1f);
-            program.setVec3("uDebugPos", cx, gy, cz);
-            glDrawArrays(GL_TRIANGLES, 0, heroMesh.vertexCount);
-            // Probe B: plain magenta quad (depth ON, msaa ON)
-            program.setFloat("uDebugMode", 3f);
-            program.setVec3("uDebugPos", cx - rtX * 0.95f, gy, cz - rtZ * 0.95f);
-            glDrawArrays(GL_TRIANGLES, 0, 6);
-            // Probe C: non-instanced flower (depth OFF, msaa OFF)
             glDisable(GL_DEPTH_TEST);
-            glDisable(GL_MULTISAMPLE);
-            program.setFloat("uDebugMode", 2f);
-            program.setVec3("uDebugPos", cx + rtX * 0.95f, gy, cz + rtZ * 0.95f);
+            // Left: raw aPart 6 colored columns
+            program.setFloat("uDebugMode", 4f);
+            program.setVec3("uDebugPos", cx - rtX * 1.15f, gy, cz - rtZ * 1.15f);
             glDrawArrays(GL_TRIANGLES, 0, heroMesh.vertexCount);
-            glEnable(GL_MULTISAMPLE);
+            // Center: pure gl_VertexID 6-petal flower calling evalPetalCenter
+            program.setFloat("uDebugMode", 5f);
+            program.setVec3("uDebugPos", cx, gy, cz);
+            glDrawArrays(GL_TRIANGLES, 0, 216);
+            // Right: solid magenta quad
+            program.setFloat("uDebugMode", 3f);
+            program.setVec3("uDebugPos", cx + rtX * 1.15f, gy, cz + rtZ * 1.15f);
+            glDrawArrays(GL_TRIANGLES, 0, 6);
             glEnable(GL_DEPTH_TEST);
             program.setFloat("uDebugMode", 0f);
 
@@ -605,51 +603,29 @@ public final class BloodFlowersPass {
                 loggedFirstDraw = true;
                 int err = glGetError();
                 glBindVertexArray(heroMesh.vao);
-                int s0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_STRIDE);
-                int e0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_ENABLED);
-                int d0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_DIVISOR);
-                int s1 = glGetVertexAttribi(1, GL_VERTEX_ATTRIB_ARRAY_STRIDE);
-                int e1 = glGetVertexAttribi(1, GL_VERTEX_ATTRIB_ARRAY_ENABLED);
-                int d1 = glGetVertexAttribi(1, GL_VERTEX_ATTRIB_ARRAY_DIVISOR);
-                int s2 = glGetVertexAttribi(2, GL_VERTEX_ATTRIB_ARRAY_STRIDE);
-                int e2 = glGetVertexAttribi(2, GL_VERTEX_ATTRIB_ARRAY_ENABLED);
-                int d2 = glGetVertexAttribi(2, GL_VERTEX_ATTRIB_ARRAY_DIVISOR);
-                int[] vp = new int[4];
-                glGetIntegerv(GL_VIEWPORT, vp);
-                int loc0 = glGetAttribLocation(program.id(), "aPart");
-                int loc1 = glGetAttribLocation(program.id(), "aMeta");
-                int loc2 = glGetAttribLocation(program.id(), "aInst");
-                float hCenter = heightData[(HEIGHT_RES / 2) * HEIGHT_RES + (HEIGHT_RES / 2)];
-                float maxBloom = 0f;
-                for (int i = 2; i < trailTexel.length; i += 4) if (trailTexel[i] > maxBloom) maxBloom = trailTexel[i];
-                LOGGER.info("BloodFlowers first draw: lowPower={} prevPoly=0x{} vp=({}x{}) err=0x{} "
-                                + "hero=(vc={},inst={}) mid=(vc={},inst={}) locs=({},{},{}) "
-                                + "attribs=[0:(e={},s={},d={}) 1:(e={},s={},d={}) 2:(e={},s={},d={})] "
-                                + "view=[{},{},{},{} | {},{},{},{} | {},{},{},{} | {},{},{},{}] "
-                                + "proj=({},{},{},{}) cam=({},{},{}) fwd=({},{}) groundY={} hCenter={} maxBloom={} "
-                                + "samples={} polyOff={} polySm={} logicOp={} sCov={} depthFunc=0x{} front=0x{} "
-                                + "msaa={} a2c={} pr={} cull={} blend={} depthT={} depthM={} scissor={}",
-                        lowPower, Integer.toHexString(prevPolyMode), vp[2], vp[3], Integer.toHexString(err),
-                        heroMesh.vertexCount, heroMesh.instanceCount,
-                        midMesh.vertexCount, midMesh.instanceCount,
-                        loc0, loc1, loc2,
-                        e0, s0, d0, e1, s1, d1, e2, s2, d2,
-                        view.m00(), view.m01(), view.m02(), view.m03(),
-                        view.m10(), view.m11(), view.m12(), view.m13(),
-                        view.m20(), view.m21(), view.m22(), view.m23(),
-                        view.m30(), view.m31(), view.m32(), view.m33(),
-                        proj.m00(), proj.m11(), proj.m22(), proj.m32(),
-                        WorldProjection.cameraX(), WorldProjection.cameraY(), WorldProjection.cameraZ(),
-                        fwdX, fwdZ,
-                        smoothedGroundY, hCenter, maxBloom,
-                        glGetInteger(GL_SAMPLES), glIsEnabled(GL_POLYGON_OFFSET_FILL),
-                        glIsEnabled(GL_POLYGON_SMOOTH), glIsEnabled(GL_COLOR_LOGIC_OP),
-                        glIsEnabled(GL_SAMPLE_COVERAGE),
-                        glGetInteger(GL_DEPTH_FUNC), glGetInteger(GL_FRONT_FACE),
-                        glIsEnabled(GL_MULTISAMPLE), glIsEnabled(GL_SAMPLE_ALPHA_TO_COVERAGE),
-                        glIsEnabled(GL_PRIMITIVE_RESTART), glIsEnabled(GL_CULL_FACE),
-                        glIsEnabled(GL_BLEND), glIsEnabled(GL_DEPTH_TEST),
-                        glGetInteger(GL_DEPTH_WRITEMASK), glIsEnabled(GL_SCISSOR_TEST));
+                glBindBuffer(GL_ARRAY_BUFFER, heroMesh.vbo);
+                FloatBuffer rb = BufferUtils.createFloatBuffer(32);
+                glGetBufferSubData(GL_ARRAY_BUFFER, 0L, rb);
+                StringBuilder vboHead = new StringBuilder();
+                for (int i = 0; i < 32; i++) vboHead.append(String.format("%.2f%s", rb.get(i), i % 8 == 7 ? " | " : ","));
+                int na = glGetProgrami(program.id(), GL_ACTIVE_ATTRIBUTES);
+                StringBuilder act = new StringBuilder();
+                java.nio.IntBuffer sz = BufferUtils.createIntBuffer(1);
+                java.nio.IntBuffer tp = BufferUtils.createIntBuffer(1);
+                for (int i = 0; i < na; i++) {
+                    String nm = glGetActiveAttrib(program.id(), i, sz, tp);
+                    act.append(nm).append("@").append(glGetAttribLocation(program.id(), nm))
+                            .append(":0x").append(Integer.toHexString(tp.get(0))).append(" ");
+                }
+                int b0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING);
+                int b1 = glGetVertexAttribi(1, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING);
+                int b2 = glGetVertexAttribi(2, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING);
+                int t0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_TYPE);
+                int n0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_SIZE);
+                LOGGER.info("BloodFlowers diag2: err=0x{} active=[{}] heroVbo={} instVbo={} "
+                                + "bufBind=({},{},{}) a0=(size={},type=0x{}) vboHead=[{}]",
+                        Integer.toHexString(err), act, heroMesh.vbo, heroMesh.instVbo,
+                        b0, b1, b2, n0, Integer.toHexString(t0), vboHead);
             }
             if (prevPolyMode != GL_FILL) {
                 glPolygonMode(GL_FRONT_AND_BACK, prevPolyMode);
