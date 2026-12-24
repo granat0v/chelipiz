@@ -105,6 +105,10 @@ public final class ShaderProgram {
         glUniform2f(uniform(name), x, y);
     }
 
+    public void setVec4(String name, float x, float y, float z, float w) {
+        glUniform4f(uniform(name), x, y, z, w);
+    }
+
     public void delete() {
         glDeleteProgram(id);
     }

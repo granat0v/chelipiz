@@ -1,6 +1,6 @@
 package zombie.client.render.fx;
 
-import com.mojang.blaze3d.textures.GlTexture;
+import net.minecraft.client.texture.GlTexture;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gl.Framebuffer;

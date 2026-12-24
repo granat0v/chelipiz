@@ -1402,6 +1402,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float windAngle() { return windAngle; }
     public float windDirX() { return windDirX; }
     public float windDirZ() { return windDirZ; }
+    public float windStrength() { return windStrengthNow; }
 
     private int resolveFogHex() {
         if (fogColorMode.is("Theme")) {
