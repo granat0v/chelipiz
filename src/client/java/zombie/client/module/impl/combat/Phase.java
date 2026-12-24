@@ -5,7 +5,6 @@ import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.item.Items;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import zombie.client.module.Category;
@@ -195,8 +194,12 @@ public final class Phase extends Module {
                     if (center.squaredDistanceTo(eyes) > limit) {
                         continue;
                     }
-                    if (player.getBoundingBox().intersects(new Box(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1.0, pos.getY() + 1.0, pos.getZ() + 1.0))) {
-                        continue; // never the block we are standing inside
+                    // never the block we are standing inside (manual AABB overlap check)
+                    var pb = player.getBoundingBox();
+                    if (pb.maxX > pos.getX() && pb.minX < pos.getX() + 1.0
+                            && pb.maxY > pos.getY() && pb.minY < pos.getY() + 1.0
+                            && pb.maxZ > pos.getZ() && pb.minZ < pos.getZ() + 1.0) {
+                        continue;
                     }
                     // the corner of this block closest to our eyes
                     double cx = eyes.x < center.x ? pos.getX() : pos.getX() + 1.0;
