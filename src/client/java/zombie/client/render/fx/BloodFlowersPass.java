@@ -73,7 +73,10 @@ public final class BloodFlowersPass {
     private static int horizonGen;
 
     // Spring-damper wake trail (R=pushX, G=pushZ, B=bloom, A=excite)
+    // Driven smoothly per render frame against a soft target field so flowers never snap at 20 Hz or fight the spring.
     private static final float[] trailTexel = new float[TRAIL_RES * TRAIL_RES * 4];
+    private static final float[] targetX = new float[TRAIL_RES * TRAIL_RES];
+    private static final float[] targetZ = new float[TRAIL_RES * TRAIL_RES];
     private static final float[] velX = new float[TRAIL_RES * TRAIL_RES];
     private static final float[] velZ = new float[TRAIL_RES * TRAIL_RES];
     private static final float[] tmpTexel = new float[TRAIL_RES * TRAIL_RES * 4];
@@ -83,7 +86,10 @@ public final class BloodFlowersPass {
     private static int trailOriginCellX = Integer.MIN_VALUE;
     private static int trailOriginCellZ = Integer.MIN_VALUE;
     private static boolean trailDirty;
-    private static long lastTickNs;
+    private static long lastTrailFrameNs;
+    private static float smoothWindStr = 0.35f;
+    private static float smoothWindDirX = 0.86f;
+    private static float smoothWindDirZ = 0.51f;
     private static double lastPetalX;
     private static double lastPetalZ;
     private static boolean hasPetalAnchor;
@@ -157,13 +163,15 @@ public final class BloodFlowersPass {
         horizonOriginZ = Integer.MIN_VALUE;
         trailOriginCellX = Integer.MIN_VALUE;
         trailOriginCellZ = Integer.MIN_VALUE;
-        lastTickNs = 0L;
+        lastTrailFrameNs = 0L;
         hasGroundY = false;
         hasPetalAnchor = false;
         lastWorld = null;
         java.util.Arrays.fill(heightData, INVALID_Y);
         java.util.Arrays.fill(horizonData, INVALID_Y);
         java.util.Arrays.fill(trailTexel, 0f);
+        java.util.Arrays.fill(targetX, 0f);
+        java.util.Arrays.fill(targetZ, 0f);
         java.util.Arrays.fill(velX, 0f);
         java.util.Arrays.fill(velZ, 0f);
         heightDirty = true;
@@ -229,10 +237,21 @@ public final class BloodFlowersPass {
         updateHeightmap(mc.world, cx, cz, py);
         updateHorizonHeightmap(mc.world, cx, cz);
 
-        long now = System.nanoTime();
-        float dt = lastTickNs == 0L ? 0.05f : Math.min(0.12f, Math.max(0.01f, (now - lastTickNs) / 1.0e9f));
-        lastTickNs = now;
-        updateTrail(mc, amb, px, py, pz, dt);
+        // Subtle drifting crimson petals rising from the player's blooming wake (kept on game tick)
+        if (amb.bloodPetalsActive()) {
+            if (!hasPetalAnchor) {
+                lastPetalX = px;
+                lastPetalZ = pz;
+                hasPetalAnchor = true;
+            } else {
+                double moved = Math.hypot(px - lastPetalX, pz - lastPetalZ);
+                if (moved > 0.35) {
+                    lastPetalX = px;
+                    lastPetalZ = pz;
+                    amb.spawnBloodPetal(px, py + 0.38, pz, mc.player.isSprinting());
+                }
+            }
+        }
     }
 
     private static void updateHeightmap(ClientWorld world, int centerX, int centerZ, double playerY) {
@@ -390,7 +409,8 @@ public final class BloodFlowersPass {
         return INVALID_Y;
     }
 
-    private static void updateTrail(MinecraftClient mc, Ambience amb, double px, double py, double pz, float dt) {
+    private static void updateTrail(MinecraftClient mc, Ambience amb, double px, double py, double pz,
+                                    float tickDelta, float dt) {
         int newOx = (int) Math.floor(px / TRAIL_CELL) - TRAIL_RES / 2;
         int newOz = (int) Math.floor(pz / TRAIL_CELL) - TRAIL_RES / 2;
         boolean changed = false;
@@ -433,90 +453,107 @@ public final class BloodFlowersPass {
             changed = true;
         }
 
-        // Damped spring physics so parted stems bounce back gracefully; slow natural crimson fade
-        float stiffness = 14.5f;
-        float damping = 4.6f;
-        float bloomDecay = dt / Math.max(6f, amb.bloodFadeSeconds());
-        float exciteDecay = dt * 0.62f;
+        // 1) Build clean per-frame soft target displacement field (no position overwrite fighting the spring!)
+        java.util.Arrays.fill(targetX, 0f);
+        java.util.Arrays.fill(targetZ, 0f);
 
-        int n = TRAIL_RES * TRAIL_RES;
-        for (int i = 0; i < n; i++) {
-            int o = i * 4;
-            float rx = trailTexel[o];
-            float rz = trailTexel[o + 1];
-            float bl = trailTexel[o + 2];
-            float ex = trailTexel[o + 3];
-            if (Math.abs(rx) > 0.0005f || Math.abs(rz) > 0.0005f || Math.abs(velX[i]) > 0.0005f || Math.abs(velZ[i]) > 0.0005f) {
-                float ax = -stiffness * rx - damping * velX[i];
-                float az = -stiffness * rz - damping * velZ[i];
-                float nvx = velX[i] + ax * dt;
-                float nvz = velZ[i] + az * dt;
-                float nrx = rx + nvx * dt;
-                float nrz = rz + nvz * dt;
-                if (Math.abs(nrx) < 0.001f && Math.abs(nrz) < 0.001f && Math.abs(nvx) < 0.005f && Math.abs(nvz) < 0.005f) {
-                    nrx = nrz = nvx = nvz = 0f;
-                }
-                velX[i] = nvx;
-                velZ[i] = nvz;
-                nrx = Math.max(-1.0f, Math.min(1.0f, nrx));
-                nrz = Math.max(-1.0f, Math.min(1.0f, nrz));
-                if (Math.abs(nrx - rx) > 1e-4f || Math.abs(nrz - rz) > 1e-4f) {
-                    changed = true;
-                }
-                trailTexel[o] = nrx;
-                trailTexel[o + 1] = nrz;
-            }
-            if (bl > 0f) {
-                float nbl = Math.max(0f, bl - bloomDecay);
-                if (Math.abs(nbl - bl) > 1e-4f) changed = true;
-                trailTexel[o + 2] = nbl;
-            }
-            if (ex > 0f) {
-                float nex = Math.max(0f, ex - exciteDecay);
-                if (Math.abs(nex - ex) > 1e-4f) changed = true;
-                trailTexel[o + 3] = nex;
-            }
-        }
-
-        // Stamp player wake (parting push + smooth crimson unfurling!)
         float bloomR = amb.bloodBloomRadius();
-        float pushR = Math.max(1.35f, bloomR * 0.78f);
-        double vx = mc.player.getVelocity().x;
-        double vz = mc.player.getVelocity().z;
-        float speed = (float) Math.hypot(vx, vz);
-        float movingBoost = Math.min(1.5f, 0.72f + speed * 3.8f);
-        if (stampEntity(px, pz, pushR, bloomR, movingBoost, dt, true)) {
+        float pushR = Math.max(1.35f, Math.min(2.35f, bloomR * 0.78f));
+        double pvx = mc.player.getVelocity().x;
+        double pvz = mc.player.getVelocity().z;
+        float speed = (float) Math.hypot(pvx, pvz);
+        float movingBoost = Math.min(1.25f, 0.76f + speed * 2.2f);
+        float fwdX = speed > 0.02f ? (float) (pvx / speed) : 0f;
+        float fwdZ = speed > 0.02f ? (float) (pvz / speed) : 0f;
+        float fwdBias = Math.min(0.45f, speed * 1.4f);
+        if (stampEntity(px, pz, fwdX, fwdZ, fwdBias, pushR, bloomR, movingBoost, dt, true)) {
             changed = true;
         }
 
-        // Subtle drifting crimson petals rising from the player's blooming wake
-        if (amb.bloodPetalsActive()) {
-            if (!hasPetalAnchor) {
-                lastPetalX = px;
-                lastPetalZ = pz;
-                hasPetalAnchor = true;
-            } else {
-                double moved = Math.hypot(px - lastPetalX, pz - lastPetalZ);
-                if (moved > 0.35) {
-                    lastPetalX = px;
-                    lastPetalZ = pz;
-                    amb.spawnBloodPetal(px, py + 0.38, pz, mc.player.isSprinting());
-                }
-            }
-        }
-
-        // Nearby living entities also gently sway and stain the lilies they walk through
+        // Nearby living entities also gently part and bloom lilies they walk through
         Box area = new Box(px - 10, py - 3, pz - 10, px + 10, py + 3, pz + 10);
         List<Entity> ents = mc.world.getOtherEntities(mc.player, area,
                 e -> e instanceof LivingEntity && !e.isSpectator() && e.isAlive());
         int count = 0;
         for (Entity e : ents) {
             if (++count > 10) break;
-            float er = Math.max(0.95f, e.getWidth() * 1.6f);
-            float eBloom = er * 1.45f;
-            float es = (float) Math.hypot(e.getVelocity().x, e.getVelocity().z);
-            if (stampEntity(e.getX(), e.getZ(), er, eBloom, 0.65f + Math.min(0.8f, es * 3f), dt, false)) {
+            double ex = e.lastX + (e.getX() - e.lastX) * tickDelta;
+            double ez = e.lastZ + (e.getZ() - e.lastZ) * tickDelta;
+            float er = Math.max(0.95f, e.getWidth() * 1.55f);
+            float eBloom = er * 1.40f;
+            float evx = (float) e.getVelocity().x;
+            float evz = (float) e.getVelocity().z;
+            float es = (float) Math.hypot(evx, evz);
+            float eFx = es > 0.02f ? evx / es : 0f;
+            float eFz = es > 0.02f ? evz / es : 0f;
+            if (stampEntity(ex, ez, eFx, eFz, Math.min(0.35f, es * 1.1f), er, eBloom,
+                    0.62f + Math.min(0.55f, es * 1.9f), dt, false)) {
                 changed = true;
+            }
+        }
+
+        // 2) Critically-damped semi-implicit Euler spring (sub-stepped for unconditional stability at any FPS).
+        // stiffness = 10.5, damping = 6.2 => zeta ≈ 0.96: silky parting, graceful upright return, zero jitter/shake.
+        int subSteps = dt > 0.025f ? 2 : 1;
+        float h = dt / subSteps;
+        float stiffness = 10.5f;
+        float damping = 6.2f;
+        float bloomDecay = dt / Math.max(6f, amb.bloodFadeSeconds());
+        float exciteDecay = dt * 0.95f;
+
+        int n = TRAIL_RES * TRAIL_RES;
+        for (int i = 0; i < n; i++) {
+            int o = i * 4;
+            float rx = trailTexel[o];
+            float rz = trailTexel[o + 1];
+            float tx = targetX[i];
+            float tz = targetZ[i];
+            float vx = velX[i];
+            float vz = velZ[i];
+            if (Math.abs(rx) > 0.0004f || Math.abs(rz) > 0.0004f
+                    || Math.abs(tx) > 0.0004f || Math.abs(tz) > 0.0004f
+                    || Math.abs(vx) > 0.0004f || Math.abs(vz) > 0.0004f) {
+                for (int s = 0; s < subSteps; s++) {
+                    float ax = stiffness * (tx - rx) - damping * vx;
+                    float az = stiffness * (tz - rz) - damping * vz;
+                    vx += ax * h;
+                    vz += az * h;
+                    rx += vx * h;
+                    rz += vz * h;
+                }
+                // Soft radial cap so bent stems never kink hard
+                float mag2 = rx * rx + rz * rz;
+                if (mag2 > 0.7225f) {
+                    float inv = 0.85f / (float) Math.sqrt(mag2);
+                    rx *= inv;
+                    rz *= inv;
+                    vx *= 0.6f;
+                    vz *= 0.6f;
+                }
+                if (Math.abs(rx) < 0.0006f && Math.abs(rz) < 0.0006f
+                        && Math.abs(tx) < 0.0006f && Math.abs(tz) < 0.0006f
+                        && Math.abs(vx) < 0.003f && Math.abs(vz) < 0.003f) {
+                    rx = rz = vx = vz = 0f;
+                }
+                if (Math.abs(rx - trailTexel[o]) > 1e-4f || Math.abs(rz - trailTexel[o + 1]) > 1e-4f) {
+                    changed = true;
+                }
+                trailTexel[o] = rx;
+                trailTexel[o + 1] = rz;
+                velX[i] = vx;
+                velZ[i] = vz;
+            }
+            float bl = trailTexel[o + 2];
+            if (bl > 0f) {
+                float nbl = Math.max(0f, bl - bloomDecay);
+                if (Math.abs(nbl - bl) > 1e-4f) changed = true;
+                trailTexel[o + 2] = nbl;
+            }
+            float ex = trailTexel[o + 3];
+            if (ex > 0f) {
+                float nex = Math.max(0f, ex - exciteDecay);
+                if (Math.abs(nex - ex) > 1e-4f) changed = true;
+                trailTexel[o + 3] = nex;
             }
         }
 
@@ -525,8 +562,8 @@ public final class BloodFlowersPass {
         }
     }
 
-    private static boolean stampEntity(double ex, double ez, float pushR, float bloomR, float strength,
-                                       float dt, boolean isPlayer) {
+    private static boolean stampEntity(double ex, double ez, float fwdX, float fwdZ, float fwdBias,
+                                       float pushR, float bloomR, float strength, float dt, boolean isPlayer) {
         float maxR = Math.max(pushR, bloomR);
         float ox = trailOriginCellX * TRAIL_CELL;
         float oz = trailOriginCellZ * TRAIL_CELL;
@@ -536,7 +573,7 @@ public final class BloodFlowersPass {
         int maxZ = Math.min(TRAIL_RES - 1, (int) Math.ceil((ez + maxR - oz) / TRAIL_CELL));
 
         boolean mutated = false;
-        float bloomRate = dt * (isPlayer ? 2.4f : 1.7f) * strength;
+        float bloomRate = dt * (isPlayer ? 2.6f : 1.8f) * strength;
         for (int z = minZ; z <= maxZ; z++) {
             float wz = oz + (z + 0.5f) * TRAIL_CELL;
             float dz = wz - (float) ez;
@@ -558,27 +595,24 @@ public final class BloodFlowersPass {
                 }
                 if (dist < pushR && dist > 0.02f) {
                     float f = 1f - dist / pushR;
-                    float fall = f * f;
+                    // Smooth cubic falloff so stems start bowing gently at the outer ring without a sharp edge
+                    float fall = f * f * (3f - 2f * f);
                     float nx = dx / dist;
                     float nz = dz / dist;
-                    float pushAmt = fall * 0.58f * strength;
-                    float tx = nx * pushAmt;
-                    float tz = nz * pushAmt;
-                    // Blend outward push smoothly so stems bend cleanly away from legs
-                    float prevRx = trailTexel[o];
-                    float prevRz = trailTexel[o + 1];
-                    float prevEx = trailTexel[o + 3];
-                    float nextRx = Math.max(-0.92f, Math.min(0.92f, prevRx + (tx - prevRx) * Math.min(1f, dt * 11f)));
-                    float nextRz = Math.max(-0.92f, Math.min(0.92f, prevRz + (tz - prevRz) * Math.min(1f, dt * 11f)));
-                    float nextEx = Math.max(prevEx, fall * (isPlayer ? 0.95f : 0.6f));
-                    if (Math.abs(nextRx - prevRx) > 1e-4f || Math.abs(nextRz - prevRz) > 1e-4f
-                            || Math.abs(nextEx - prevEx) > 1e-4f) {
-                        mutated = true;
+                    // Combine radial leg parting with a gentle forward bow in the direction of movement
+                    float pxDir = nx + fwdX * fwdBias;
+                    float pzDir = nz + fwdZ * fwdBias;
+                    float dLen = (float) Math.hypot(pxDir, pzDir);
+                    if (dLen > 0.001f) {
+                        pxDir /= dLen;
+                        pzDir /= dLen;
                     }
-                    trailTexel[o] = nextRx;
-                    trailTexel[o + 1] = nextRz;
-                    velX[idx] += nx * fall * strength * dt * 4.5f;
-                    velZ[idx] += nz * fall * strength * dt * 4.5f;
+                    float pushAmt = fall * 0.54f * strength;
+                    targetX[idx] += pxDir * pushAmt;
+                    targetZ[idx] += pzDir * pushAmt;
+                    float prevEx = trailTexel[o + 3];
+                    float nextEx = Math.max(prevEx, fall * (isPlayer ? 0.55f : 0.35f));
+                    if (Math.abs(nextEx - prevEx) > 1e-4f) mutated = true;
                     trailTexel[o + 3] = nextEx;
                 }
             }
@@ -619,6 +653,28 @@ public final class BloodFlowersPass {
         }
 
         boolean lowPower = Optimazer.isLowPower();
+        long frameNs = System.nanoTime();
+        float frameDt = lastTrailFrameNs == 0L ? 0.016f
+                : Math.min(0.05f, Math.max(0.001f, (frameNs - lastTrailFrameNs) / 1.0e9f));
+        lastTrailFrameNs = frameNs;
+        float td = WorldProjection.tickDelta();
+        double ipx = mc.player.lastX + (mc.player.getX() - mc.player.lastX) * td;
+        double ipy = mc.player.lastY + (mc.player.getY() - mc.player.lastY) * td;
+        double ipz = mc.player.lastZ + (mc.player.getZ() - mc.player.lastZ) * td;
+        updateTrail(mc, amb, ipx, ipy, ipz, td, frameDt);
+
+        // Smooth wind direction & strength so sudden gusts glide peacefully across the meadow
+        float rawWind = Math.min(1.0f, (0.28f + 0.52f * amb.windStrength()) * amb.bloodSway());
+        float wk = 1f - (float) Math.exp(-frameDt * 1.8);
+        smoothWindStr += (rawWind - smoothWindStr) * wk;
+        smoothWindDirX += (amb.windDirX() - smoothWindDirX) * wk;
+        smoothWindDirZ += (amb.windDirZ() - smoothWindDirZ) * wk;
+        float wLen = (float) Math.hypot(smoothWindDirX, smoothWindDirZ);
+        if (wLen > 1e-4f) {
+            smoothWindDirX /= wLen;
+            smoothWindDirZ /= wLen;
+        }
+
         STATE.save(3, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND
                 | GlStateBackup.FLAG_CULL | GlStateBackup.FLAG_PIXEL_STORE);
         try {
@@ -688,9 +744,8 @@ public final class BloodFlowersPass {
             glUniformMatrix4fv(program.uniform("uProj"), false, proj.get(MAT_BUF));
             program.setVec3("uCamPos", camX, camY, camZ);
             program.setFloat("uTime", WorldFx.time());
-            float windMul = (0.35f + 0.65f * amb.windStrength()) * amb.bloodSway();
-            program.setVec2("uWindDir", amb.windDirX(), amb.windDirZ());
-            program.setFloat("uWindStrength", windMul);
+            program.setVec2("uWindDir", smoothWindDirX, smoothWindDirZ);
+            program.setFloat("uWindStrength", smoothWindStr);
             program.setFloat("uHeightScale", amb.bloodHeight());
             program.setFloat("uGroundY", smoothedGroundY);
             program.setVec4("uHeightInfo", heightOriginX, heightOriginZ, 1f / HEIGHT_SIZE, 0f);

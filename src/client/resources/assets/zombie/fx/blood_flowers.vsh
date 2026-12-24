@@ -197,7 +197,8 @@ void main() {
         float sa = sin(yaw);
         float hH = mix(0.38, 0.72, fSeed2) * uHeightScale * edgeScale;
         float hW = mix(0.68, 1.22, fSeed3) * mix(0.86, 1.18, shapeBloom) * edgeScale;
-        float sway = sin(dot(worldXZ, uWindDir) * 0.25 - uTime * 1.1 + fSeed * 5.0) * 0.08 * t;
+        float sway = sin(dot(worldXZ, uWindDir) * 0.14 - uTime * (0.56 + uWindStrength * 0.22) + fSeed * 1.1)
+                   * (0.032 + 0.045 * uWindStrength) * t;
         float leanR = t * 0.26 * hW * mix(0.35, 1.0, shapeBloom);
         vec3 p = vec3(leanR, t * hH, s * hW * mix(0.65, 1.15, t));
         vec3 wPos = vec3(worldXZ.x + p.x * ca - p.z * sa + uWindDir.x * sway,
@@ -223,27 +224,41 @@ void main() {
     float midWiden = mix(mix(1.0, 1.36, isMid), 1.92, isFar);
     float headScale = mix(0.76, 1.12, fSeed2) * mix(0.90, 1.06, uHeightScale * 0.5 + 0.5) * edgeScale * midWiden;
 
-    // Travelling meadow wind waves + subtle spring flutter after feet pass
-    float windPhase = dot(worldXZ, uWindDir) * 0.42 - uTime * (1.25 + uWindStrength * 0.95);
-    float wave1 = sin(windPhase + fSeed * 4.5);
-    float wave2 = isFar > 0.5 ? 0.0
-        : sin(windPhase * 2.15 + dot(worldXZ, vec2(-uWindDir.y, uWindDir.x)) * 0.65 - uTime * 1.9);
-    float windAmt = (0.042 + 0.072 * uWindStrength) * (0.55 + 0.45 * wave1 + 0.28 * wave2);
+    // Gentle serene meadow breeze: each flower sways smoothly on its own soft rhythm along uWindDir,
+    // without erratic high-frequency beating or frantic post-step shaking.
+    float wSpeed = 0.62 + uWindStrength * 0.28;
+    float windPhase = dot(worldXZ, uWindDir) * 0.18 - uTime * wSpeed;
+    // Small per-flower phase offset (1.1 rad) keeps neighbors flowing harmoniously while still moving individually
+    float indPhase = windPhase + fSeed * 1.15;
+    float swell = 0.50 + 0.50 * sin(indPhase);
+    float breath = isFar > 0.5 ? 0.0
+        : sin(uTime * (0.48 + 0.22 * fSeed2) + fSeed * 6.28318) * 0.016 * (0.45 + 0.55 * uWindStrength);
+    float windAmp = (0.026 + 0.068 * uWindStrength) * (0.72 + 0.42 * fSeed3);
+    float windAlong = windAmp * (0.28 + 0.72 * swell) + breath;
+    vec2 windCrossDir = vec2(-uWindDir.y, uWindDir.x);
+    float windCross = isFar > 0.5 ? 0.0
+        : sin(indPhase * 0.65 + fSeed2 * 6.28318) * (0.008 + 0.018 * uWindStrength);
+
+    // Subtle silky settle after feet pass (replaces the frantic 11.5 rad/s flutter!)
     float excite = trail.a;
-    float flutter = excite > 0.001 ? sin(uTime * 11.5 + fSeed * 42.0) * excite * 0.095 : 0.0;
+    float softSettle = excite > 0.001
+        ? sin(uTime * 2.35 + fSeed * 6.28318) * excite * 0.011
+        : 0.0;
 
     float leanAng = fSeed3 * 6.2831853;
     vec2 leanDir = vec2(cos(leanAng), sin(leanAng));
-    float leanMag = mix(0.03, 0.13, fSeed2) * uHeightScale;
-    vec2 pushXZ = trail.rg * (0.85 + 0.30 * fSeed);
+    float leanMag = mix(0.022, 0.095, fSeed2) * uHeightScale;
+    vec2 pushXZ = trail.rg * (0.90 + 0.22 * fSeed);
     vec2 totalDisp = leanDir * leanMag
-                   + uWindDir * (windAmt + flutter)
-                   + vec2(-uWindDir.y, uWindDir.x) * (wave2 * 0.025 * (0.5 + uWindStrength))
+                   + uWindDir * (windAlong + softSettle)
+                   + windCrossDir * windCross
                    + pushXZ;
+    // Soft rational saturation prevents hard kinks or lighting snaps at max bend
     float dispLen = length(totalDisp);
-    float maxDisp = max(0.05, stemH * 0.84);
-    if (dispLen > maxDisp && dispLen > 0.0001) {
-        totalDisp *= maxDisp / dispLen;
+    float maxDisp = max(0.06, stemH * 0.80);
+    if (dispLen > 0.0001) {
+        float softLen = dispLen / (1.0 + dispLen / maxDisp);
+        totalDisp *= softLen / dispLen;
     }
 
     float yaw = fSeed * 6.2831853 + fSeed2 * 2.1;
