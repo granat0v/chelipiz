@@ -6,7 +6,7 @@ import zombie.client.module.impl.combat.AutoAnchor;
 import zombie.client.module.impl.combat.AutoClicker;
 import zombie.client.module.impl.combat.AutoCrystal;
 import zombie.client.module.impl.combat.ClickPearl;
-import zombie.client.module.impl.combat.ElystraSwap;
+import zombie.client.module.impl.combat.ElytraSwap;
 import zombie.client.module.impl.combat.ElytraTarget;
 import zombie.client.module.impl.combat.Phase;
 import zombie.client.module.impl.combat.FakePlayer;
