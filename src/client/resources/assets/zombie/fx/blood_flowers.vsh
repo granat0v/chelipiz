@@ -139,7 +139,7 @@ void main() {
     float outerStart = mix(mix(0.68, 0.72, isFar), 0.78, isHorizon) * uRingRadius;
     float outerFade = 1.0 - smoothstep(outerStart, uRingRadius, dist);
     float innerFade = uInnerCut > 0.01
-        ? smoothstep(uInnerCut, uInnerCut + mix(mix(2.0, 3.0, isFar), 8.0, isHorizon), dist)
+        ? smoothstep(uInnerCut, uInnerCut + mix(mix(2.0, 3.0, isFar), 16.0, isHorizon), dist)
         : 1.0;
     float edgeScale = outerFade * innerFade;
     if (edgeScale <= 0.02) {
@@ -195,8 +195,8 @@ void main() {
         float yaw = fSeed * 6.2831853 + aPart.w;
         float ca = cos(yaw);
         float sa = sin(yaw);
-        float hH = mix(0.46, 0.90, fSeed2) * uHeightScale * edgeScale;
-        float hW = mix(0.65, 1.18, fSeed3) * mix(0.86, 1.18, shapeBloom) * edgeScale;
+        float hH = mix(0.38, 0.72, fSeed2) * uHeightScale * edgeScale;
+        float hW = mix(0.68, 1.22, fSeed3) * mix(0.86, 1.18, shapeBloom) * edgeScale;
         float sway = sin(dot(worldXZ, uWindDir) * 0.25 - uTime * 1.1 + fSeed * 5.0) * 0.08 * t;
         float leanR = t * 0.26 * hW * mix(0.35, 1.0, shapeBloom);
         vec3 p = vec3(leanR, t * hH, s * hW * mix(0.65, 1.15, t));

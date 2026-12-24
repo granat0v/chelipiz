@@ -924,17 +924,17 @@ public final class BloodFlowersPass {
             if (horizonMesh != null) horizonMesh.dispose();
             builtLowPower = lowPower;
             if (lowPower) {
-                // ~7.2k active 3D plants/tufts out to 92 m + full-world degraded carpet in snow_surface.fsh
+                // ~8.5k active 3D plants/tufts out to 92 m + full-world degraded carpet in snow_surface.fsh
                 heroMesh = buildLilyMesh(TIER_HERO, 0.42f, 8.4f, 0f, 1600);
                 midMesh = buildLilyMesh(TIER_MID, 0.78f, 19.0f, 6.8f, 2048);
                 farMesh = buildLilyMesh(TIER_FAR, 1.40f, 38.0f, 16.0f, 2400);
-                horizonMesh = buildLilyMesh(TIER_HORIZON, 3.20f, 92.0f, 32.0f, 2816);
+                horizonMesh = buildLilyMesh(TIER_HORIZON, 2.60f, 92.0f, 28.0f, 4096);
             } else {
-                // ~24.6k active 3D plants/tufts out to 136 m + full-world degraded carpet in snow_surface.fsh
+                // ~29k active 3D plants/tufts out to 136 m + full-world degraded carpet in snow_surface.fsh
                 heroMesh = buildLilyMesh(TIER_HERO, 0.32f, 11.4f, 0f, 4608);
                 midMesh = buildLilyMesh(TIER_MID, 0.58f, 26.5f, 9.4f, 6656);
                 farMesh = buildLilyMesh(TIER_FAR, 1.08f, 59.0f, 23.0f, 9216);
-                horizonMesh = buildLilyMesh(TIER_HORIZON, 2.80f, 136.0f, 50.0f, 7680);
+                horizonMesh = buildLilyMesh(TIER_HORIZON, 2.20f, 136.0f, 42.0f, 12288);
             }
         }
     }

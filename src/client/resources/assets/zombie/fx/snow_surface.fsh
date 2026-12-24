@@ -233,10 +233,10 @@ void main() {
         if (dist >= midEnd) {
             float farPatch = vnoise2(uv * 0.14 + vec2(12.3, 4.7));
             float farWild = smoothstep(0.66, 0.84, farPatch);
-            vec3 farWhite = vec3(0.84, 0.89, 0.95);
-            vec3 farRed   = vec3(0.76, 0.09, 0.13);
+            vec3 farWhite = vec3(0.89, 0.93, 0.975);
+            vec3 farRed   = vec3(0.82, 0.085, 0.135);
             vec3 farCol = mix(farWhite, farRed, farWild) * lightLv;
-            float alpha = clamp(topMaskB * distFadeB * 0.985 * (0.88 + 0.12 * uSeasonStrength), 0.0, 1.0);
+            float alpha = clamp(topMaskB * distFadeB * 0.995 * (0.88 + 0.12 * uSeasonStrength), 0.0, 1.0);
             fragColor = vec4(clamp(farCol, 0.0, 1.0), alpha);
             return;
         }
@@ -342,8 +342,8 @@ void main() {
     if (dist >= snowMid) {
         float hFar = vnoise2(worldPos.xz * 0.08);
         float wrapFar = max(0.0, (dot(n, uSunDir) + 0.38) / 1.38);
-        vec3 farSnow = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapFar) * (0.91 + 0.14 * hFar);
-        float farAlpha = clamp(uCover * 1.24, 0.0, 0.98) * blanketMask * topMask * distFade;
+        vec3 farSnow = mix(deepShadow, litSnow, 0.34 + 0.66 * wrapFar) * (0.93 + 0.13 * hFar);
+        float farAlpha = clamp(uCover * 1.40, 0.0, 0.995) * blanketMask * topMask * distFade;
         if (farAlpha <= 0.01) discard;
         fragColor = vec4(clamp(farSnow, 0.0, 1.0), farAlpha);
         return;
@@ -353,9 +353,9 @@ void main() {
     if (dist >= snowNear) {
         float hM = vnoise2(worldPos.xz * 0.22) * 0.65 + vnoise2(worldPos.xz * 0.75 + 3.7) * 0.35;
         float wrapMid = max(0.0, (dot(n, uSunDir) + 0.38) / 1.38);
-        vec3 midSnow = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapMid) * (0.89 + 0.17 * hM);
-        float midThick = 0.88 + 0.12 * smoothstep(0.15, 0.85, hM);
-        float midAlpha = clamp(uCover * 1.26, 0.0, 0.98) * blanketMask * midThick * topMask * distFade;
+        vec3 midSnow = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapMid) * (0.90 + 0.16 * hM);
+        float midThick = 0.90 + 0.10 * smoothstep(0.15, 0.85, hM);
+        float midAlpha = clamp(uCover * 1.34, 0.0, 0.995) * blanketMask * midThick * topMask * distFade;
         if (midAlpha <= 0.01) discard;
         fragColor = vec4(clamp(midSnow, 0.0, 1.0), midAlpha);
         return;
