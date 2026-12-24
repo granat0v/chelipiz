@@ -43,18 +43,20 @@ void main() {
     float s4 = s2 * s2;
     float glint = s4 * s4 * mix(0.28, 0.72, vTier);
 
-    // Subtle real-world snow palette: cool sky-shadow blue -> diamond white
-    vec3 coolCol = vec3(0.74, 0.85, 0.98);
-    vec3 warmCol = vec3(0.99, 0.995, 1.00);
-    float brightness = mix(0.62, 1.0, uDaylight);
-    vec3 col = mix(coolCol, warmCol, clamp(wrapLight + rim * 0.25 + vSeedW * 0.14, 0.0, 1.0)) * brightness;
-    col += vec3(0.95, 0.98, 1.00) * glint * (0.45 + 0.55 * uDaylight);
+    // Crisp real-world ice contrast: cool frosty shadow bevels -> bright diamond sunlit facets
+    // Reads cleanly both over bright white winter snow AND against dark night skies
+    vec3 coolCol = vTier > 0.5 ? vec3(0.58, 0.73, 0.93) : vec3(0.68, 0.79, 0.94);
+    vec3 warmCol = vec3(1.00, 1.00, 1.00);
+    float brightness = mix(0.68, 1.04, uDaylight);
+    float lit = clamp(wrapLight * 0.92 + rim * 0.28 + vSeedW * 0.14 - 0.16, 0.0, 1.0);
+    vec3 col = mix(coolCol, warmCol, lit) * brightness;
+    col += vec3(0.95, 0.98, 1.00) * glint * (0.50 + 0.60 * uDaylight);
 
-    // Tiny delicate translucency (crystals feel icy & glassy, snow grains slightly softer & fuller)
+    // Crisp delicate translucency (facets sparkle brightly while keeping true tiny winter feel)
     float dist = length(vCamRel);
-    float distBoost = mix(1.0, 1.18, smoothstep(4.0, 13.0, dist));
-    float baseAlpha = vTier > 0.5 ? (0.72 + 0.20 * rim + glint * 0.24) : (0.68 + 0.18 * vSeedW);
-    float finalAlpha = clamp(a * baseAlpha * distBoost * (1.0 + uBlizzard * 0.08), 0.0, 0.94);
+    float distBoost = mix(1.0, 1.16, smoothstep(3.5, 10.0, dist));
+    float baseAlpha = vTier > 0.5 ? (0.86 + 0.14 * rim + glint * 0.22) : (0.80 + 0.18 * vSeedW);
+    float finalAlpha = clamp(a * baseAlpha * distBoost * (1.0 + uBlizzard * 0.08), 0.0, 0.96);
 
     fragColor = vec4(col, finalAlpha);
 }

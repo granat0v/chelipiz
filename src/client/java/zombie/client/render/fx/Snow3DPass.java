@@ -39,12 +39,12 @@ import static org.lwjgl.opengl.GL33C.*;
 public final class Snow3DPass {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/Snow3D");
 
-    private static final int GRAIN_MAX = 3600;
-    private static final int CRYSTAL_MAX = 680;
-    private static final float GRAIN_BOX_XZ = 28.0f;
-    private static final float GRAIN_BOX_Y = 14.0f;
-    private static final float CRYSTAL_BOX_XZ = 16.0f;
-    private static final float CRYSTAL_BOX_Y = 10.0f;
+    private static final int GRAIN_MAX = 4000;
+    private static final int CRYSTAL_MAX = 760;
+    private static final float GRAIN_BOX_XZ = 16.0f;
+    private static final float GRAIN_BOX_Y = 10.0f;
+    private static final float CRYSTAL_BOX_XZ = 11.0f;
+    private static final float CRYSTAL_BOX_Y = 7.5f;
     private static final double WRAP_PERIOD = 4.0;
 
     private static final float[] SPEED_TIERS = {0.75f, 1.0f, 1.25f, 1.5f};
@@ -159,8 +159,8 @@ public final class Snow3DPass {
 
         boolean lowPower = Optimazer.isLowPower();
         float dens = amb.snowDensity();
-        int grainCount = Math.min(GRAIN_MAX, Math.round((lowPower ? 920f : 2250f) * dens));
-        int crystalCount = Math.min(CRYSTAL_MAX, Math.round((lowPower ? 165f : 420f) * dens));
+        int grainCount = Math.min(GRAIN_MAX, Math.round((lowPower ? 1150f : 2650f) * dens));
+        int crystalCount = Math.min(CRYSTAL_MAX, Math.round((lowPower ? 195f : 480f) * dens));
         if (grainCount <= 0 && crystalCount <= 0) {
             return;
         }
@@ -220,7 +220,7 @@ public final class Snow3DPass {
             program.setFloat("uDaylight", daylight);
             program.setFloat("uOutdoor", outdoorFade);
 
-            // 1) Fine real 3D faceted snow grains (0.8 - 2.0 cm) across 28x14x28m volume
+            // 1) Fine real 3D faceted snow grains (1.4 - 2.8 cm) across tight 16x10x16m volume (4.3x denser, 0 extra verts!)
             if (grainCount > 0) {
                 program.setVec3("uBoxSize", GRAIN_BOX_XZ, GRAIN_BOX_Y, GRAIN_BOX_XZ);
                 program.setVec3("uCamWrap", fracDouble(camX / GRAIN_BOX_XZ),
@@ -228,15 +228,15 @@ public final class Snow3DPass {
                 program.setVec2("uWindOff", (float) grainWindX, (float) grainWindZ);
                 program.setFloat("uFallOff", (float) grainFall);
                 program.setFloat("uTier", 0f);
-                program.setFloat("uSizeMin", 0.0085f);
-                program.setFloat("uSizeMax", 0.0205f);
-                program.setFloat("uSwayAmp", 0.42f);
+                program.setFloat("uSizeMin", 0.014f);
+                program.setFloat("uSizeMax", 0.028f);
+                program.setFloat("uSwayAmp", 0.34f);
 
                 glBindVertexArray(grainMesh.vao);
                 glDrawElementsInstanced(GL_TRIANGLES, grainMesh.indexCount, GL_UNSIGNED_INT, 0L, grainCount);
             }
 
-            // 2) True 3D dendritic hexagonal crystal snowflakes (2.2 - 4.8 cm) in 16x10x16m foreground
+            // 2) True 3D dendritic hexagonal crystal snowflakes (3.6 - 7.2 cm) in 11x7.5x11m foreground
             if (crystalCount > 0) {
                 program.setVec3("uBoxSize", CRYSTAL_BOX_XZ, CRYSTAL_BOX_Y, CRYSTAL_BOX_XZ);
                 program.setVec3("uCamWrap", fracDouble(camX / CRYSTAL_BOX_XZ),
@@ -244,9 +244,9 @@ public final class Snow3DPass {
                 program.setVec2("uWindOff", (float) crystalWindX, (float) crystalWindZ);
                 program.setFloat("uFallOff", (float) crystalFall);
                 program.setFloat("uTier", 1f);
-                program.setFloat("uSizeMin", 0.022f);
-                program.setFloat("uSizeMax", 0.048f);
-                program.setFloat("uSwayAmp", 0.65f);
+                program.setFloat("uSizeMin", 0.036f);
+                program.setFloat("uSizeMax", 0.072f);
+                program.setFloat("uSwayAmp", 0.48f);
 
                 glBindVertexArray(crystalMesh.vao);
                 glDrawElementsInstanced(GL_TRIANGLES, crystalMesh.indexCount, GL_UNSIGNED_INT, 0L, crystalCount);
@@ -340,7 +340,7 @@ public final class Snow3DPass {
             b.tri(bot, rim[n], rim[k]);
         }
 
-        // 6 primary beveled 3D arms + 12 symmetric side dendrite spurs
+        // 6 primary beveled 3D arms + 12 symmetric side dendrite spurs (crisp miniature ice thickness)
         for (int k = 0; k < 6; k++) {
             float a = (float) (k * Math.PI / 3.0);
             float dirX = (float) Math.cos(a);
@@ -348,16 +348,16 @@ public final class Snow3DPass {
             float perpX = -dirZ;
             float perpZ = dirX;
 
-            addCrystalShard(b, dirX * 0.08f, dirZ * 0.08f, dirX, dirZ, perpX, perpZ, 0.42f, 0.036f, 0.024f);
+            addCrystalShard(b, dirX * 0.07f, dirZ * 0.07f, dirX, dirZ, perpX, perpZ, 0.44f, 0.052f, 0.036f);
 
-            // Side V-branches radiating outward at +-56 deg from r = 0.28
-            float bx = dirX * 0.28f;
-            float bz = dirZ * 0.28f;
+            // Side V-branches radiating outward at +-56 deg from r = 0.27
+            float bx = dirX * 0.27f;
+            float bz = dirZ * 0.27f;
             for (int s = -1; s <= 1; s += 2) {
                 float sa = a + s * (float) Math.toRadians(56.0);
                 float sdx = (float) Math.cos(sa);
                 float sdz = (float) Math.sin(sa);
-                addCrystalShard(b, bx, bz, sdx, sdz, -sdz, sdx, 0.175f, 0.024f, 0.017f);
+                addCrystalShard(b, bx, bz, sdx, sdz, -sdz, sdx, 0.205f, 0.036f, 0.026f);
             }
         }
         return uploadMesh(b.toVertArray(), b.toIndexArray(), CRYSTAL_MAX, 0xC12E98A4L);

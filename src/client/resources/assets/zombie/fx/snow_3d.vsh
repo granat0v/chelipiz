@@ -47,8 +47,8 @@ void main() {
 
     // Soft box-edge fade + near-camera clip fade (prevents giant flakes flashing into eyeballs)
     vec3 edgeDist = halfBox - abs(wrapped * uBoxSize);
-    float boxFade = smoothstep(0.25, 2.8, min(min(edgeDist.x, edgeDist.z), edgeDist.y * 1.25));
-    float nearFade = uTier > 0.5 ? smoothstep(0.35, 0.98, dist) : smoothstep(0.18, 0.62, dist);
+    float boxFade = smoothstep(0.15, 1.55, min(min(edgeDist.x, edgeDist.z), edgeDist.y * 1.25));
+    float nearFade = uTier > 0.5 ? smoothstep(0.32, 0.78, dist) : smoothstep(0.18, 0.50, dist);
     float alpha = boxFade * nearFade;
 
     if (alpha <= 0.008) {
