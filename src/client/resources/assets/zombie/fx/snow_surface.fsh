@@ -217,9 +217,10 @@ void main() {
         if (topMaskB <= 0.01 || distFadeB <= 0.005) {
             discard;
         }
+        // Smoothly preserve broad daylight/shadow while eliminating 16x16 vanilla grass texel checkerboard
         vec3 src = texture(uScene, vUv).rgb;
         float lum = dot(src, vec3(0.299, 0.587, 0.114));
-        float shadowPreserve = clamp(lum / 0.45, 0.62, 1.15);
+        float shadowPreserve = 0.88 + 0.12 * clamp(lum / 0.45, 0.45, 1.15);
         float lightLv = clamp(uDaylight + uFlash * 0.65, 0.36, 1.05);
 
         // Crisp high-frequency overlapping petal & blade carpet (eliminates blurry fog blobs)
@@ -254,22 +255,22 @@ void main() {
         whiteCarpet = mix(whiteCarpet, wTip, budDot * 0.62);
 
         // Rich velvety scarlet-crimson mat (no dark black smudge!)
-        vec3 rBase  = vec3(0.38, 0.035, 0.065);// deep ruby fold shadow
-        vec3 rBlade = vec3(0.62, 0.045, 0.088);// rich crimson undergrowth
-        vec3 rPetal = vec3(0.84, 0.075, 0.130);// fallen Lycoris crimson petals
-        vec3 rTip   = vec3(0.96, 0.165, 0.215);// sunlit scarlet tips
+        vec3 rBase  = vec3(0.46, 0.042, 0.075);// deep ruby fold shadow
+        vec3 rBlade = vec3(0.68, 0.055, 0.098);// rich crimson undergrowth
+        vec3 rPetal = vec3(0.87, 0.088, 0.140);// fallen Lycoris crimson petals
+        vec3 rTip   = vec3(0.98, 0.195, 0.240);// sunlit scarlet tips
         vec3 bloodCarpet = mix(rBase, rBlade, smoothstep(0.15, 0.78, tuft));
         bloodCarpet = mix(bloodCarpet, rPetal, bladeLine * 0.84);
         bloodCarpet = mix(bloodCarpet, rTip, budDot * 0.60);
 
         vec3 carpet = mix(whiteCarpet, bloodCarpet, b);
-        carpet *= (0.76 + 0.24 * shadowPreserve) * lightLv;
+        carpet *= (0.82 + 0.18 * shadowPreserve) * lightLv;
         carpet += (hash12(gl_FragCoord.xy) - 0.5) * (0.9 / 255.0);
         if (any(isnan(carpet)) || any(isinf(carpet))) {
             discard;
         }
         // Fully opaque meadow bed so blocky 16x16 grass squares never bleed through
-        float carpetAlpha = clamp(topMaskB * distFadeB * mix(0.97, 1.0, bladeLine) * (0.85 + 0.15 * uSeasonStrength), 0.0, 0.995);
+        float carpetAlpha = clamp(topMaskB * distFadeB * 0.995 * (0.88 + 0.12 * uSeasonStrength), 0.0, 1.0);
         fragColor = vec4(clamp(carpet, 0.0, 1.0), carpetAlpha);
         return;
     }

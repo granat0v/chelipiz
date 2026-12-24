@@ -23,7 +23,6 @@ import zombie.client.render.gl.ShaderProgram;
 import zombie.client.render.world.WorldProjection;
 
 import java.nio.FloatBuffer;
-import java.nio.IntBuffer;
 import java.util.List;
 
 import static org.lwjgl.opengl.GL33C.*;
@@ -103,9 +102,8 @@ public final class BloodFlowersPass {
     private static final class Mesh {
         int vao;
         int vbo;
-        int ebo;
         int instVbo;
-        int indexCount;
+        int vertexCount;
         int instanceCount;
         float spacing;
         float ringRadius;
@@ -114,9 +112,8 @@ public final class BloodFlowersPass {
         void dispose() {
             if (vao != 0) glDeleteVertexArrays(vao);
             if (vbo != 0) glDeleteBuffers(vbo);
-            if (ebo != 0) glDeleteBuffers(ebo);
             if (instVbo != 0) glDeleteBuffers(instVbo);
-            vao = vbo = ebo = instVbo = 0;
+            vao = vbo = instVbo = 0;
         }
     }
 
@@ -568,11 +565,41 @@ public final class BloodFlowersPass {
             if (!loggedFirstDraw) {
                 loggedFirstDraw = true;
                 int err = glGetError();
-                LOGGER.info("BloodFlowers first draw: lowPower={} prevPoly=0x{} hero=(idx={},inst={}) mid=(idx={},inst={}) groundY={} hOrigin=({},{}) err=0x{}",
-                        lowPower, Integer.toHexString(prevPolyMode),
-                        heroMesh.indexCount, heroMesh.instanceCount,
-                        midMesh.indexCount, midMesh.instanceCount,
-                        smoothedGroundY, heightOriginX, heightOriginZ, Integer.toHexString(err));
+                glBindVertexArray(heroMesh.vao);
+                int s0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_STRIDE);
+                int e0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_ENABLED);
+                int d0 = glGetVertexAttribi(0, GL_VERTEX_ATTRIB_ARRAY_DIVISOR);
+                int s1 = glGetVertexAttribi(1, GL_VERTEX_ATTRIB_ARRAY_STRIDE);
+                int e1 = glGetVertexAttribi(1, GL_VERTEX_ATTRIB_ARRAY_ENABLED);
+                int d1 = glGetVertexAttribi(1, GL_VERTEX_ATTRIB_ARRAY_DIVISOR);
+                int s2 = glGetVertexAttribi(2, GL_VERTEX_ATTRIB_ARRAY_STRIDE);
+                int e2 = glGetVertexAttribi(2, GL_VERTEX_ATTRIB_ARRAY_ENABLED);
+                int d2 = glGetVertexAttribi(2, GL_VERTEX_ATTRIB_ARRAY_DIVISOR);
+                int[] vp = new int[4];
+                glGetIntegerv(GL_VIEWPORT, vp);
+                int loc0 = glGetAttribLocation(program.id(), "aPart");
+                int loc1 = glGetAttribLocation(program.id(), "aMeta");
+                int loc2 = glGetAttribLocation(program.id(), "aInst");
+                float hCenter = heightData[(HEIGHT_RES / 2) * HEIGHT_RES + (HEIGHT_RES / 2)];
+                float maxBloom = 0f;
+                for (int i = 2; i < trailTexel.length; i += 4) if (trailTexel[i] > maxBloom) maxBloom = trailTexel[i];
+                LOGGER.info("BloodFlowers first draw: lowPower={} prevPoly=0x{} vp=({}x{}) err=0x{} "
+                                + "hero=(vc={},inst={}) mid=(vc={},inst={}) locs=({},{},{}) "
+                                + "attribs=[0:(e={},s={},d={}) 1:(e={},s={},d={}) 2:(e={},s={},d={})] "
+                                + "proj=({},{},{},{}) cam=({},{},{}) groundY={} hCenter={} maxBloom={} "
+                                + "msaa={} a2c={} pr={} cull={} blend={} depthT={} depthM={} scissor={}",
+                        lowPower, Integer.toHexString(prevPolyMode), vp[2], vp[3], Integer.toHexString(err),
+                        heroMesh.vertexCount, heroMesh.instanceCount,
+                        midMesh.vertexCount, midMesh.instanceCount,
+                        loc0, loc1, loc2,
+                        e0, s0, d0, e1, s1, d1, e2, s2, d2,
+                        proj.m00(), proj.m11(), proj.m22(), proj.m32(),
+                        WorldProjection.cameraX(), WorldProjection.cameraY(), WorldProjection.cameraZ(),
+                        smoothedGroundY, hCenter, maxBloom,
+                        glIsEnabled(GL_MULTISAMPLE), glIsEnabled(GL_SAMPLE_ALPHA_TO_COVERAGE),
+                        glIsEnabled(GL_PRIMITIVE_RESTART), glIsEnabled(GL_CULL_FACE),
+                        glIsEnabled(GL_BLEND), glIsEnabled(GL_DEPTH_TEST),
+                        glGetInteger(GL_DEPTH_WRITEMASK), glIsEnabled(GL_SCISSOR_TEST));
             }
             if (prevPolyMode != GL_FILL) {
                 glPolygonMode(GL_FRONT_AND_BACK, prevPolyMode);
@@ -606,7 +633,7 @@ public final class BloodFlowersPass {
         program.setFloat("uInnerCut", mesh.innerCut);
         program.setFloat("uIsMid", isMid);
         glBindVertexArray(mesh.vao);
-        glDrawElementsInstanced(GL_TRIANGLES, mesh.indexCount, GL_UNSIGNED_INT, 0L, mesh.instanceCount);
+        glDrawArraysInstanced(GL_TRIANGLES, 0, mesh.vertexCount, mesh.instanceCount);
     }
 
     private static void ensureGlResources(boolean lowPower) {
@@ -805,8 +832,15 @@ public final class BloodFlowersPass {
             }
         }
 
+        // Unroll indexed geometry into flat triangles for maximum GL3.3/driver compatibility
+        float[] flat = new float[g.ic * 8];
+        for (int i = 0; i < g.ic; i++) {
+            int src = g.idx[i] * 8;
+            System.arraycopy(g.verts, src, flat, i * 8, 8);
+        }
+
         Mesh mesh = new Mesh();
-        mesh.indexCount = g.ic;
+        mesh.vertexCount = g.ic;
         mesh.instanceCount = instCount;
         mesh.spacing = spacing;
         mesh.ringRadius = ringRadius;
@@ -815,22 +849,18 @@ public final class BloodFlowersPass {
         mesh.vao = glGenVertexArrays();
         glBindVertexArray(mesh.vao);
 
-        FloatBuffer vb = BufferUtils.createFloatBuffer(g.vc * 8);
-        vb.put(g.verts, 0, g.vc * 8).flip();
+        FloatBuffer vb = BufferUtils.createFloatBuffer(flat.length);
+        vb.put(flat).flip();
         mesh.vbo = glGenBuffers();
         glBindBuffer(GL_ARRAY_BUFFER, mesh.vbo);
         glBufferData(GL_ARRAY_BUFFER, vb, GL_STATIC_DRAW);
         int stride = 8 * Float.BYTES;
         glEnableVertexAttribArray(0);
         glVertexAttribPointer(0, 4, GL_FLOAT, false, stride, 0L);
+        glVertexAttribDivisor(0, 0);
         glEnableVertexAttribArray(1);
         glVertexAttribPointer(1, 4, GL_FLOAT, false, stride, 4L * Float.BYTES);
-
-        IntBuffer eb = BufferUtils.createIntBuffer(g.ic);
-        eb.put(g.idx, 0, g.ic).flip();
-        mesh.ebo = glGenBuffers();
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, mesh.ebo);
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, eb, GL_STATIC_DRAW);
+        glVertexAttribDivisor(1, 0);
 
         FloatBuffer ib = BufferUtils.createFloatBuffer(instData.length);
         ib.put(instData).flip();

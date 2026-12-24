@@ -71,6 +71,10 @@ public final class ShaderProgram {
         return shader;
     }
 
+    public int id() {
+        return id;
+    }
+
     public void bind() {
         glUseProgram(id);
     }
