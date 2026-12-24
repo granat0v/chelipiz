@@ -379,7 +379,7 @@ public final class AttackAura extends Module {
 
     /** Distance from the player's feet straight down to the first solid block (capped). */
     private static double groundDistance(MinecraftClient client, ClientPlayerEntity player) {
-        Vec3d from = player.getPos();
+        Vec3d from = new Vec3d(player.getX(), player.getY(), player.getZ());
         Vec3d to = from.subtract(0.0, 24.0, 0.0);
         var hit = client.world.raycast(new RaycastContext(from, to, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.ANY, player));

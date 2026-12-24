@@ -282,7 +282,7 @@ public final class AutoCrystal extends Module {
                         continue;
                     }
                     Vec3d crystalPos = new Vec3d(base.getX() + 0.5, base.getY() + 1.0, base.getZ() + 0.5);
-                    if (crystalPos.squaredDistanceTo(player.getPos()) > range.get() * range.get()) {
+                    if (player.squaredDistanceTo(crystalPos.x, crystalPos.y, crystalPos.z) > range.get() * range.get()) {
                         continue;
                     }
                     if (!visible(client, player, crystalPos)) {
