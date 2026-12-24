@@ -16,12 +16,14 @@ import zombie.client.module.impl.combat.TriggerBot;
 import zombie.client.module.impl.render.AspectRatio;
 import zombie.client.module.impl.render.BetterMinecraft;
 import zombie.client.module.impl.render.Chams;
+import zombie.client.module.impl.render.CustomHand;
 import zombie.client.module.impl.render.FreeLook;
 import zombie.client.module.impl.render.FuckTrash;
 import zombie.client.module.impl.render.FullBright;
 import zombie.client.module.impl.render.HandChams;
 import zombie.client.module.impl.render.ItemPhysic;
 import zombie.client.module.impl.render.MotionBlur;
+import zombie.client.module.impl.render.SwingAnimation;
 import zombie.client.module.impl.render.Zoom;
 import zombie.client.module.impl.visual.Ambience;
 import zombie.client.module.impl.visual.ArrowTrails;
@@ -60,7 +62,7 @@ public final class Modules {
                 new ClickPearl(), new Phase(), new ElytraTarget(), new ElytraSwap(),
                 new Sprint(), new Speed(), new NoSlow(), new WTap(), new NoRotate(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
-                new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new Crosshair(), new DamageNumbers(), new Tags(),
+                new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new SwingAnimation(), new CustomHand(), new Crosshair(), new DamageNumbers(), new Tags(),
                 new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),
                 new Trails(), new JumpCircles(), new Halo(), new BlockOutline(), new BlockEsp(), new HoleEsp(), new TnTTimer(),
                 new Ambience(), new Glint(), new FullBright(), new MotionBlur(), new AspectRatio(),

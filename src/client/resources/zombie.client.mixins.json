@@ -32,6 +32,7 @@
     "fx.FxCameraMixin",
     "fx.FxClientWorldWeatherMixin",
     "fx.FxEntityMixin",
+    "fx.FxLivingEntityMixin",
     "fx.FxEntityRenderManagerMixin",
     "fx.FxFogRendererMixin",
     "fx.FxFuckTrashParticleMixin",
