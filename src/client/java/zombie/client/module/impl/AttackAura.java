@@ -13,7 +13,6 @@ import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.MathHelper;
@@ -25,17 +24,22 @@ import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.NumberSetting;
-import zombie.client.util.Anticheat;
 import zombie.client.util.Clicks;
+import zombie.client.util.CombatAssist;
 import zombie.client.util.Rotations;
 
 /**
- * Melee aura with server-order-safe timing: the rotation is sent before the hit (like vanilla),
- * the hit fires only when the look the server already has is on the target. Built against what
- * Grim, Polar and the neural anticheats (WepAC/DaynAC-style ML over aim/timing features) look
- * for: no snap-tightening (smooth aim-in and aim-out), no monotonic angle lock-on (smooth aim
- * noise and drift), no metronome timing, random visible aim points inside the hitbox, and
- * per-module anticheat limits.
+ * Melee aura with state-aware rotations and smart timing — built from what GrimNew, PolarAC
+ * (FunTime, neural) and ShardAC (SpaceTime, Shard Nano 2 — a transformer over 32-tick windows of
+ * delta yaw/pitch, attack tick, ticks since attack and second differences) actually score.
+ *
+ * <p>Rotations work in every state — standing, in a jump, off a ladder, falling — because they
+ * are pure packets, and the attack order is the vanilla one (look, then hit). Each bypass profile
+ * changes how the look is sent around the attack tick: GrimNew keeps the classic server-order
+ * snap; PolarAC never snaps on the attack tick (partial turn, correlated non-linear axis deltas,
+ * post-hit look-aways); ShardAC finishes the turn BEFORE the attack tick and keeps that tick quiet
+ * (micro-drift only, no spike in the attack-centred window). The mace gets its own brain: it
+ * picks the moment of a fall and strikes through the cooldown. Sprint resets are real W-taps.
  */
 public final class AttackAura extends Module {
     private final ModeSetting mode = add(new ModeSetting("Режим", "Одна цель", "Одна цель", "Переключение", "Несколько"));
@@ -46,13 +50,14 @@ public final class AttackAura extends Module {
     private final MultiSetting targets = add(new MultiSetting("Цели", List.of("Игроки", "Мобы", "Животные", "Невидимые"), "Игроки", "Мобы"));
     private final ModeSetting sort = add(new ModeSetting("Сначала", "Ближние", "Ближние", "Слабые", "По прицелу", "Броня", "Откат"));
     private final NumberSetting fov = add(new NumberSetting("Обзор", 180, 1, 180, 5, "°"));
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар")
-            .describe("Свой античит только для этой функции"));
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC")
+            .describe("Профиль поведения ротаций под конкретный античит"));
     private final ModeSetting rotation = add(new ModeSetting("Повороты", "Пакетные", "Пакетные", "Выкл"));
     private final NumberSetting smoothness = add(new NumberSetting("Плавность", 1.0, 0.3, 1.5, 0.05, "x")
             .describe("Множитель скорости поворота"));
     private final NumberSetting snapCap = add(new NumberSetting("Дожим при ударе", 75, 10, 180, 5, "°")
-            .describe("Максимальный мгновенный дожим поворота пакетом прямо перед ударом"));
+            .describe("Максимальный дожим поворота пакетом прямо перед ударом")
+            .visibleWhen(() -> !bypass.is("ShardAC") && !bypass.is("PolarAC")));
     private final NumberSetting aimNoise = add(new NumberSetting("Шум прицела", 2.5, 0.0, 6.0, 0.5, "°")
             .describe("Плавный дрейф точки прицеливания — против нейро-античитов"));
     private final BoolSetting smoothIn = add(new BoolSetting("Плавный вход", true)
@@ -69,23 +74,33 @@ public final class AttackAura extends Module {
             .visibleWhen(() -> timing.is("Клики")));
     private final NumberSetting maxCps = add(new NumberSetting("Макс. CPS", 11, 1, 20, 1)
             .visibleWhen(() -> timing.is("Клики")));
-    private final BoolSetting smartCrit = add(new BoolSetting("Умные криты", true));
+    private final BoolSetting smartCrit = add(new BoolSetting("Умные криты", true)
+            .describe("Держать удар ради крита, бить сразу в окне крита, работает в прыжке и с лестницы"));
     private final BoolSetting autoJump = add(new BoolSetting("Прыжок для критов", false)
             .visibleWhen(smartCrit::enabled));
     private final BoolSetting onlyCrit = add(new BoolSetting("Только криты", false));
-    private final ModeSetting weapon = add(new ModeSetting("Оружие", "Тихая", "Выкл", "Обычная", "Тихая"));
-    private final BoolSetting onlyWeapon = add(new BoolSetting("Только с оружием", false));
+    private final BoolSetting maceSmart = add(new BoolSetting("Умная булава", true)
+            .describe("Удары булавой с падения: сама выбирает лучший момент и бьёт даже при КД"));
+    private final NumberSetting maceMinFall = add(new NumberSetting("Булава: мин. падение", 2.0, 0.5, 8.0, 0.5, " бл.")
+            .visibleWhen(maceSmart::enabled));
+    private final ModeSetting maceMoment = add(new ModeSetting("Булава: момент", "Авто", "Авто", "Быстро", "Макс. урон")
+            .visibleWhen(maceSmart::enabled)
+            .describe("Авто: сама понимает, быстрое падение или медленное"));
+    private final BoolSetting maceIgnoreCd = add(new BoolSetting("Булава: игнор КД", true)
+            .visibleWhen(maceSmart::enabled)
+            .describe("Бить с падения даже если кулдаун булавы не готов"));
     private final BoolSetting shieldBreaker = add(new BoolSetting("Ломать щит", true));
-    private final BoolSetting sprintReset = add(new BoolSetting("Сброс спринта", true));
+    private final BoolSetting sprintReset = add(new BoolSetting("Сброс спринта", true)
+            .describe("Настоящий W-tap пакетами: STOP_SPRINTING перед ударом, START_SPRINTING после"));
     private final BoolSetting lockTarget = add(new BoolSetting("Держать цель", true));
     private final BoolSetting pauseUsing = add(new BoolSetting("Пауза в еде", false));
 
     private LivingEntity locked;
     private Vec3d aimAt;
+    private Vec3d prevAimPoint;
     private long nextAttackAt;
+    private long nextMaceAt;
     private int switchIndex;
-    private int weaponSlot = -1;
-    private long weaponSetAt;
 
     // smooth in/out state
     private long acquireAt;
@@ -94,6 +109,8 @@ public final class AttackAura extends Module {
     private long releaseAt;
     private Vec3d releaseAim;
     private double noiseSeed = ThreadLocalRandom.current().nextDouble() * 100.0;
+    private long lastHitAt;
+    private double shakeSeed = ThreadLocalRandom.current().nextDouble() * 100.0;
 
     private static LivingEntity lastTarget;
     private static long lastTargetAt;
@@ -104,7 +121,7 @@ public final class AttackAura extends Module {
     }
 
     public AttackAura() {
-        super("AttackAura", "Бьёт цели с человекоподобными поворотами, шумами и безопасным порядком пакетов", Category.COMBAT);
+        super("AttackAura", "Бьёт цели: умные ротации во всех состояниях, умная булава с падения, профили GrimNew/PolarAC/ShardAC", Category.COMBAT);
     }
 
     @Override
@@ -116,8 +133,9 @@ public final class AttackAura extends Module {
     protected void onDisable() {
         locked = null;
         aimAt = null;
+        prevAimPoint = null;
         releaseAt = 0;
-        restoreWeapon();
+        CombatAssist.restoreSprint(MinecraftClient.getInstance());
     }
 
     @Override
@@ -139,9 +157,6 @@ public final class AttackAura extends Module {
             releaseAim(player, now);
             locked = null;
             aimAt = null;
-            if (now - weaponSetAt > 600L) {
-                restoreWeapon();
-            }
             return;
         }
         releaseAt = 0;
@@ -158,90 +173,331 @@ public final class AttackAura extends Module {
         }
         if (hit.get(0) != locked || aimAt == null) {
             locked = hit.get(0);
-            aimAt = visibleAimPoint(client, player, locked);
+            aimAt = pickAimPoint(client, player, locked);
             acquireAt = now;
             rampInMs = ThreadLocalRandom.current().nextLong(90, 200);
             attackReadyAt = now + (smoothIn.enabled() ? (long) (rampInMs * 0.35) : 0);
         }
 
-        // Weapon: best hotbar weapon (axe preferred when the target blocks with a shield).
-        if (!weapon.is("Выкл") || shieldBreaker.enabled()) {
-            prepareWeapon(player, locked);
-        }
-        if (onlyWeapon.enabled() && weaponScore(current(player)) < 0) {
-            return;
+        // Shield breaker: an axe against a raised shield. Never while the mace is in hand — a swap
+        // mid-fall would throw the whole smash away.
+        if (shieldBreaker.enabled() && !holdingMace(player) && isBlocking(locked)) {
+            swapToAxe(player);
         }
 
-        // Rotation phase: packet rotations only. The gradual layer turns the sent look toward the
-        // target with momentum and GCD quantization; the hit itself sends the exact aim as a
-        // movement packet right before the attack — the vanilla order Grim validates against — so
-        // hits land every time instead of every other time. The aim carries a smooth noise drift
-        // and ramps in/out, so neither snap-factor nor a monotonic angle lock-on shows up in the
-        // features neural anticheats score.
+        // Rotation phase: packet rotations only, working in every state — on the ground, in a jump,
+        // climbing a ladder, falling. The gradual layer turns the sent look toward the aim point
+        // with momentum and GCD quantization; how the attack tick itself looks depends on the
+        // bypass profile (see executeAttack).
         boolean settled = true;
         Vec3d noisy = withNoise(aimAt, player);
         float strength = aimStrength(now);
         if (rotation.is("Пакетные")) {
-            float maxStep = Anticheat.turnPerTick(bypass.get()) * smoothness.getFloat() * Math.max(0.35f, strength);
-            Rotations.aimAt(noisy.x, noisy.y, noisy.z, maxStep, Anticheat.gcdRotations(bypass.get()),
-                    Anticheat.moveFixConeDeg(bypass.get()));
+            float maxStep = profileTurnCap() * smoothness.getFloat() * Math.max(0.35f, strength);
+            Vec3d goal = profileShapeGoal(player, noisy, now);
+            Rotations.aimAt(goal.x, goal.y, goal.z, maxStep, true, profileMoveFixCone());
             settled = Rotations.sentLookError(locked.getBoundingBox().getCenter().x,
                     locked.getBoundingBox().getCenter().y, locked.getBoundingBox().getCenter().z)
                     <= attackTolerance(player, locked);
         }
 
-        // Crit setup: a small jump makes the next hits land while falling (real crits).
-        if (autoJump.enabled() && smartCrit.enabled() && player.isOnGround()
-                && player.getVelocity().horizontalLengthSquared() > 1.0e-3) {
-            player.jump();
-        }
-        boolean canCrit = player.fallDistance > 0.35 && !player.isTouchingWater() && !player.isInLava()
-                && !player.hasVehicle() && player.getVelocity().y < 0.1;
-        if (onlyCrit.enabled() && !canCrit) {
+        // The mace owns its own attacks while falling: it understands the moment and ignores the
+        // cooldown. Everything below only runs when the mace did not take over this tick.
+        if (tryMaceStrike(client, player, hit, noisy, now)) {
             return;
         }
 
-        // Timing gate (cooldown pacing or humanized CPS model).
-        if (now < nextAttackAt || now < attackReadyAt) {
+        // Crit logic — works in a jump and off a ladder: in the crit window (falling) the strike
+        // fires immediately, no random extra delay; on the ground a smart crit holds a beat when
+        // a jump is coming, and "only crits" holds until the window opens.
+        if (smartCrit.enabled() && autoJump.enabled() && player.isOnGround()) {
+            CombatAssist.critAutoJump(player);
+        }
+        boolean critWindow = CombatAssist.canCrit(player);
+        if (onlyCrit.enabled() && !critWindow) {
             return;
         }
-        if (timing.is("Кулдаун") && player.getAttackCooldownProgress(0.5f) < cooldown.get() / 100.0) {
+
+        // Timing gate (cooldown pacing or humanized CPS model). The crit window skips the extras
+        // but still keeps a real gap between hits.
+        if (now < nextAttackAt && !(critWindow && now - lastHitAt >= 90L)) {
+            return;
+        }
+        if (now < attackReadyAt && !critWindow) {
+            return;
+        }
+        if (smartCrit.enabled() && !critWindow
+                && CombatAssist.holdForCrit(player, true, onlyCrit.enabled())) {
+            return;
+        }
+        if (timing.is("Кулдаун") && player.getAttackCooldownProgress(0.5f) < cooldown.get() / 100.0 && !critWindow) {
             return;
         }
         if (!settled) {
             return; // finish the turn first — the hit would fail or flag otherwise
         }
 
-        boolean wasSprinting = player.isSprinting();
-        if (sprintReset.enabled() && wasSprinting) {
-            player.setSprinting(false);
+        // Sprint reset: a real W-tap at packet level — the server sees STOP_SPRINTING before the
+        // hit and START_SPRINTING right after, so knockback lands like a proper sprint-reset hit
+        // and the sprint is never lost.
+        if (sprintReset.enabled()) {
+            CombatAssist.sprintBefore(player);
         }
+        executeAttack(client, player, hit, noisy);
+        if (sprintReset.enabled()) {
+            CombatAssist.sprintAfter(player);
+        }
+
+        lastTarget = hit.get(0);
+        lastTargetAt = now;
+        lastHitAt = now;
+        scheduleNext(now, critWindow);
+    }
+
+    /** The look packet on the attack tick — this is where the bypass profiles really differ. */
+    private void executeAttack(MinecraftClient client, ClientPlayerEntity player, List<LivingEntity> hit, Vec3d noisy) {
         if (rotation.is("Пакетные")) {
-            float[] ang = Rotations.anglesTo(noisy.x, noisy.y, noisy.z);
-            Rotations.sendLookNow(player, ang[0], ang[1]);
+            if (bypass.is("PolarAC")) {
+                // FunTime-style: never a full snap on the attack tick — lerp 0.85 toward the
+                // needed angle, capped, so the neural delta/accel features stay smooth.
+                sendLookPartial(player, noisy, 0.85f);
+            } else if (bypass.is("ShardAC")) {
+                // Shard Nano centres its 32-tick window on the attack tick — so that tick stays
+                // quiet: no packet at all, the turn finished earlier, the movement packet carries
+                // only the micro-drift. The attack lands because the sent look is already valid.
+            } else {
+                // Выкл / GrimNew: the vanilla order — exact aim as a movement packet right
+                // before the hit. GrimNew keeps the snap capped and wrap-safe (AimModulo360).
+                float[] ang = Rotations.anglesTo(noisy.x, noisy.y, noisy.z);
+                if (bypass.is("GrimNew")) {
+                    sendLookCapped(player, ang[0], ang[1], Math.min(100f, snapCap.getFloat()));
+                } else {
+                    Rotations.sendLookNow(player, ang[0], ang[1]);
+                }
+            }
         }
         for (LivingEntity victim : hit) {
             client.interactionManager.attackEntity(player, victim);
         }
         player.swingHand(Hand.MAIN_HAND);
-        if (sprintReset.enabled() && wasSprinting && player.getVelocity().horizontalLengthSquared() > 1.0e-3) {
-            player.setSprinting(true);
+    }
+
+    /** A partial turn sent as one movement packet: fraction of the remaining delta, hard-capped. */
+    private static void sendLookPartial(ClientPlayerEntity player, Vec3d point, float fraction) {
+        float[] ang = Rotations.anglesTo(point.x, point.y, point.z);
+        float baseYaw = Rotations.hasSent() ? Rotations.sentYaw() : player.getYaw();
+        float basePitch = Rotations.hasSent() ? Rotations.sentPitch() : player.getPitch();
+        float dy = MathHelper.wrapDegrees(ang[0] - baseYaw);
+        float dp = ang[1] - basePitch;
+        float newYaw = baseYaw + clampAbs(dy * fraction, 65f);
+        float newPitch = MathHelper.clamp(basePitch + clampAbs(dp * fraction, 26f), -89f, 90f);
+        Rotations.sendLookNow(player, newYaw, newPitch);
+    }
+
+    /** Server-order snap with a hard cap on the turn — wrap-safe, AimModulo360-safe. */
+    private static void sendLookCapped(ClientPlayerEntity player, float yaw, float pitch, float cap) {
+        float baseYaw = Rotations.hasSent() ? Rotations.sentYaw() : player.getYaw();
+        float basePitch = Rotations.hasSent() ? Rotations.sentPitch() : player.getPitch();
+        float dy = MathHelper.wrapDegrees(yaw - baseYaw);
+        float dp = pitch - basePitch;
+        Rotations.sendLookNow(player, baseYaw + clampAbs(dy, cap),
+                MathHelper.clamp(basePitch + clampAbs(dp, cap * 0.5f), -89f, 90f));
+    }
+
+    private static float clampAbs(float value, float max) {
+        return MathHelper.clamp(value, -max, max);
+    }
+
+    // ---------------------------------------------------------------- mace
+
+    private static boolean holdingMace(ClientPlayerEntity player) {
+        return player.getMainHandStack().isOf(Items.MACE);
+    }
+
+    /**
+     * Smart mace strikes from a fall. Returns true when the mace owns this tick (falling with the
+     * mace in hand), false to let the normal flow run. It strikes even through the mace cooldown —
+     * but it is not a dumb jump-hit: it understands whether the fall is fast or slow, predicts the
+     * landing, and picks the best moment on its own.
+     */
+    private boolean tryMaceStrike(MinecraftClient client, ClientPlayerEntity player, List<LivingEntity> hit,
+                                  Vec3d noisy, long now) {
+        if (!maceSmart.enabled() || !holdingMace(player) || player.isOnGround()) {
+            return false;
+        }
+        double fall = player.fallDistance;
+        if (fall < maceMinFall.getFloat() && !player.isGliding()) {
+            return false;
+        }
+        // the best victim in reach right now
+        LivingEntity victim = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (LivingEntity candidate : hit) {
+            double distance = candidate.getBoundingBox().squaredMagnitude(player.getEyePos());
+            if (distance <= (range.get() + 0.3) * (range.get() + 0.3) && distance < bestDistance) {
+                bestDistance = distance;
+                victim = candidate;
+            }
+        }
+        if (victim == null) {
+            return true; // falling with the mace, nobody in reach — keep the normal hit from wasting the fall
+        }
+        if (now < nextMaceAt) {
+            return true;
         }
 
-        lastTarget = hit.get(0);
+        // How fast is the fall, and how long until the ground? The strike must fit the moment:
+        // a fast fall has a short window — hit as soon as reachable; a slow fall is where the big
+        // damage lives — ride it down and strike right before landing; a target slipping out of
+        // reach ends the waiting either way.
+        double groundBelow = groundDistance(client, player);
+        double fallSpeed = Math.max(0.05, -player.getVelocity().y);
+        double ticksToLand = groundBelow / fallSpeed;
+        double distanceToTarget = Math.sqrt(bestDistance);
+        boolean targetEscaping = distanceToTarget > range.get() - 0.35;
+        boolean moment;
+        switch (maceMoment.get()) {
+            case "Быстро" -> moment = true;
+            case "Макс. урон" -> moment = ticksToLand <= 2.0 || targetEscaping || fall >= 20.0;
+            default -> moment = ticksToLand <= 3.0 || fallSpeed >= 0.35 || fall >= 6.0 || targetEscaping;
+        }
+        if (!moment) {
+            return true; // wait — the moment is coming, the damage grows
+        }
+        if (!maceIgnoreCd.enabled() && player.getAttackCooldownProgress(0.5f) < 0.9f) {
+            return true;
+        }
+
+        Vec3d aim = locked != null ? withNoise(aimAt, player) : noisy;
+        executeAttack(client, player, List.of(victim), aim);
+        lastTarget = victim;
         lastTargetAt = now;
+        lastHitAt = now;
+        nextMaceAt = now + ThreadLocalRandom.current().nextLong(220, 320);
+        return true;
+    }
+
+    /** Distance from the player's feet straight down to the first solid block (capped). */
+    private static double groundDistance(MinecraftClient client, ClientPlayerEntity player) {
+        Vec3d from = player.getPos();
+        Vec3d to = from.subtract(0.0, 24.0, 0.0);
+        var hit = client.world.raycast(new RaycastContext(from, to, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.ANY, player));
+        if (hit.getType() == HitResult.Type.MISS) {
+            return 24.0;
+        }
+        return Math.max(0.0, from.y - hit.getPos().y);
+    }
+
+    // ---------------------------------------------------------------- bypass profiles
+
+    /** Base per-tick turn cap for the gradual layer, per bypass profile. */
+    private float profileTurnCap() {
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        return switch (bypass.get()) {
+            // FunTime research: yaw delta cap ~60 + rand, pitch noticeably slower
+            case "PolarAC" -> 60f + random.nextFloat() * 8f;
+            case "ShardAC" -> 55f + random.nextFloat() * 10f;
+            case "GrimNew" -> 65f;
+            default -> 75f;
+        };
+    }
+
+    /** MoveFix cone per profile. Grim validates movement against the look — keep it honest. */
+    private float profileMoveFixCone() {
+        return switch (bypass.get()) {
+            case "GrimNew" -> 50f;
+            case "PolarAC" -> 45f;
+            case "ShardAC" -> 40f;
+            default -> 55f;
+        };
+    }
+
+    /**
+     * Shapes the aim goal per profile — this is where the "real bypasses" live, not in names:
+     * correlated non-linear axis deltas (humans never move one axis in perfect isolation and never
+     * at constant speed), and the idle behaviour after a hit.
+     */
+    private Vec3d profileShapeGoal(ClientPlayerEntity player, Vec3d goal, long now) {
+        if (!bypass.is("PolarAC") && !bypass.is("ShardAC")) {
+            return goal;
+        }
+        float[] ang = Rotations.anglesTo(goal.x, goal.y, goal.z);
+        float baseYaw = Rotations.hasSent() ? Rotations.sentYaw() : player.getYaw();
+        float basePitch = Rotations.hasSent() ? Rotations.sentPitch() : player.getPitch();
+        float dy = MathHelper.wrapDegrees(ang[0] - baseYaw);
+        float dp = ang[1] - basePitch;
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+
+        // correlated deltas: if one axis barely moves while the other does, humans still drift the
+        // quiet axis a little — exactly what FunTime-style guides demand against neural checks
+        if (Math.abs(dy) > 1.0f && Math.abs(dp) < 0.12f) {
+            dp += (random.nextBoolean() ? 1 : -1) * (0.1f + random.nextFloat() * 0.4f);
+        } else if (Math.abs(dp) > 0.6f && Math.abs(dy) < 0.12f) {
+            dy += (random.nextBoolean() ? 1 : -1) * (0.1f + random.nextFloat() * 0.4f);
+        }
+        // per-tick speed jitter — never two identical deltas in a row (non-linear rotation)
+        float jitter = 0.9f + random.nextFloat() * 0.25f;
+        float yawCap = bypass.is("PolarAC") ? 60f + random.nextFloat() * 8f : 55f + random.nextFloat() * 10f;
+        float pitchCap = bypass.is("PolarAC") ? 23.1f + random.nextFloat() * 3.4f : 20f + random.nextFloat() * 4f;
+        dy = clampAbs(dy * jitter, yawCap);
+        dp = clampAbs(dp * jitter, pitchCap);
+
+        float newYaw = baseYaw + dy;
+        float newPitch = MathHelper.clamp(basePitch + dp, -89f, 90f);
+
+        // idle behaviour after a hit (PolarAC, from the FunTimeRotation guide): right after a hit
+        // a real hand holds the aim steady for a moment, then shakes softly. ShardAC instead
+        // keeps a permanent micro-drift — a frozen look would show as zero deltas in its window.
+        long sinceHit = now - lastHitAt;
+        if (bypass.is("PolarAC") && sinceHit < 535L) {
+            newYaw = baseYaw + clampAbs(dy, 0.6f);
+            newPitch = basePitch + clampAbs(dp, 0.4f);
+        } else if (bypass.is("PolarAC")) {
+            double t = (now % 100000L) / 1000.0;
+            newYaw += (float) Math.sin(t * 2.1 + shakeSeed) * 1.4f;
+            newPitch += (float) Math.sin(t * 1.7 + shakeSeed * 1.3) * 0.9f;
+        } else if (bypass.is("ShardAC")) {
+            newYaw += (float) Math.sin((now % 100000L) / 1000.0 * 2.3 + shakeSeed) * 0.6f;
+            newPitch += (float) Math.sin((now % 100000L) / 1000.0 * 1.9 + shakeSeed * 0.7) * 0.4f;
+        }
+
+        // rebuild the world point from the shaped angles, at the original distance
+        double distance = Math.max(1.0, goal.distanceTo(player.getEyePos()));
+        Vec3d eyes = player.getEyePos();
+        double yawRad = Math.toRadians(newYaw);
+        double pitchRad = Math.toRadians(newPitch);
+        double cosP = Math.cos(pitchRad);
+        return eyes.add(-Math.sin(yawRad) * cosP * distance, -Math.sin(pitchRad) * distance,
+                Math.cos(yawRad) * cosP * distance);
+    }
+
+    private void scheduleNext(long now, boolean critWindow) {
         if (timing.is("Клики")) {
             double ramp = smoothIn.enabled() ? 0.55 + 0.45 * aimStrength(now) : 1.0;
-            nextAttackAt = now + (long) (Clicks.intervalMs(minCps.getInt(), maxCps.getInt(), Anticheat.clickChaos(bypass.get())) / ramp);
-        } else {
-            // humans are not metronomes even with a full cooldown, and they hesitate sometimes
-            long extra = ThreadLocalRandom.current().nextLong(0, 30);
-            if (ThreadLocalRandom.current().nextDouble() < 0.05) {
-                extra += ThreadLocalRandom.current().nextLong(120, 280);
-            }
-            nextAttackAt = now + extra;
+            long interval = (long) (Clicks.intervalMs(minCps.getInt(), maxCps.getInt(), clickChaos()) / ramp);
+            nextAttackAt = now + (critWindow ? Math.min(interval, 90L) : interval);
+            return;
         }
+        long extra = critWindow ? ThreadLocalRandom.current().nextLong(0, 12) : ThreadLocalRandom.current().nextLong(0, 30);
+        double roll = ThreadLocalRandom.current().nextDouble();
+        // irregular attack cadence — no periodicity in "ticks since attack" (ShardAC's window
+        // feature): occasional hesitation, and the crit window never hesitates
+        if (!critWindow && roll < (bypass.is("ShardAC") ? 0.10 : 0.05)) {
+            extra += ThreadLocalRandom.current().nextLong(120, 280);
+        }
+        nextAttackAt = now + extra;
     }
+
+    private double clickChaos() {
+        return switch (bypass.get()) {
+            case "GrimNew" -> 0.35;
+            case "PolarAC", "ShardAC" -> 0.5;
+            default -> 0.25;
+        };
+    }
+
+    // ---------------------------------------------------------------- aim helpers (unchanged behaviour)
 
     /** 0..1 — how "into" the fight the aura is (ramp-in after acquisition). */
     private float aimStrength(long now) {
@@ -268,8 +524,7 @@ public final class AttackAura extends Module {
         }
         Vec3d camera = new Vec3d(player.getX(), player.getEyePos().y, player.getZ()).add(player.getRotationVector().multiply(3.0));
         Vec3d eased = releaseAim.lerp(camera, t);
-        Rotations.aimAt(eased.x, eased.y, eased.z, Anticheat.turnPerTick(bypass.get()) * smoothness.getFloat(),
-                Anticheat.gcdRotations(bypass.get()), Anticheat.moveFixConeDeg(bypass.get()));
+        Rotations.aimAt(eased.x, eased.y, eased.z, profileTurnCap() * smoothness.getFloat(), true, profileMoveFixCone());
     }
 
     /** Smooth low-frequency noise on the aim point: humans drift, machines do not. */
@@ -293,23 +548,42 @@ public final class AttackAura extends Module {
                 + Math.sin(t * 5.3 + seed * 2.3) * 0.3) / 1.9;
     }
 
-    /** A visible point inside the target box — real players do not stare at box centers or through walls. */
-    private Vec3d visibleAimPoint(MinecraftClient client, ClientPlayerEntity player, LivingEntity target) {
+    /**
+     * A visible point inside the hitbox. PolarAC/ShardAC add the FunTime guides' rule: the new
+     * point is never right next to the previous one and both axes move together when it changes.
+     */
+    private Vec3d pickAimPoint(MinecraftClient client, ClientPlayerEntity player, LivingEntity target) {
         Vec3d eyes = player.getEyePos();
         if (!visiblePoints.enabled()) {
             return aimPoint(target);
         }
+        boolean shaped = bypass.is("PolarAC") || bypass.is("ShardAC");
         Vec3d first = aimPoint(target);
-        if (visible(client, player, eyes, first)) {
-            return first;
-        }
         for (int i = 0; i < 6; i++) {
-            Vec3d alt = aimPoint(target);
-            if (visible(client, player, eyes, alt)) {
-                return alt;
+            Vec3d candidate = i == 0 ? first : aimPoint(target);
+            if (!visible(client, player, eyes, candidate)) {
+                continue;
+            }
+            if (!shaped || prevAimPoint == null || pointMoveOk(player, candidate)) {
+                prevAimPoint = candidate;
+                return candidate;
             }
         }
-        return target.getBoundingBox().getCenter();
+        prevAimPoint = target.getBoundingBox().getCenter();
+        return prevAimPoint;
+    }
+
+    /** FunTime aim-point rule: move both axes, keep a minimum distance from the previous point. */
+    private boolean pointMoveOk(ClientPlayerEntity player, Vec3d candidate) {
+        if (prevAimPoint == null) {
+            return true;
+        }
+        if (candidate.distanceTo(prevAimPoint) < 0.12) {
+            return false;
+        }
+        float[] a = Rotations.anglesTo(prevAimPoint.x, prevAimPoint.y, prevAimPoint.z);
+        float[] b = Rotations.anglesTo(candidate.x, candidate.y, candidate.z);
+        return Math.abs(MathHelper.wrapDegrees(b[0] - a[0])) > 0.15f && Math.abs(b[1] - a[1]) > 0.15f;
     }
 
     /** True when no block stands between the eyes and the point. */
@@ -390,77 +664,25 @@ public final class AttackAura extends Module {
         double size = target.getBoundingBox().maxX - target.getBoundingBox().minX;
         double distance = Math.max(0.6, target.getBoundingBox().getCenter().distanceTo(player.getEyePos()));
         double boxDeg = Math.toDegrees(Math.atan(size * 0.5 / distance));
-        return snapCap.get() + boxDeg;
+        double cap = bypass.is("ShardAC") || bypass.is("PolarAC") ? 4.0 : snapCap.get();
+        return cap + boxDeg;
     }
 
-    private void prepareWeapon(ClientPlayerEntity player, LivingEntity target) {
-        boolean needAxe = shieldBreaker.enabled() && isBlocking(target);
-        int best = findBestWeapon(player, needAxe);
-        if (best < 0) {
-            return;
-        }
-        int selected = player.getInventory().getSelectedSlot();
-        if (selected == best) {
-            return;
-        }
-        if (!weapon.is("Выкл")) {
-            if (weaponSlot < 0) {
-                weaponSlot = selected;
+    /** Shield breaker only: an axe from the hotbar while the target blocks. No sword swaps. */
+    private void swapToAxe(ClientPlayerEntity player) {
+        for (int slot = 0; slot < 9; slot++) {
+            ItemStack stack = player.getInventory().getStack(slot);
+            if (!stack.isEmpty() && String.valueOf(net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath()).contains("axe")) {
+                if (player.getInventory().getSelectedSlot() != slot) {
+                    player.getInventory().setSelectedSlot(slot);
+                }
+                return;
             }
-            player.getInventory().setSelectedSlot(best);
-            weaponSetAt = System.currentTimeMillis();
         }
-    }
-
-    private void restoreWeapon() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (weaponSlot >= 0 && client.player != null && weapon.is("Тихая")) {
-            client.player.getInventory().setSelectedSlot(weaponSlot);
-        }
-        weaponSlot = -1;
     }
 
     private static boolean isBlocking(LivingEntity target) {
         return target instanceof PlayerEntity p && p.isUsingItem() && p.getActiveItem().isOf(Items.SHIELD);
-    }
-
-    private static ItemStack current(ClientPlayerEntity player) {
-        return player.getInventory().getStack(player.getInventory().getSelectedSlot());
-    }
-
-    private static int findBestWeapon(ClientPlayerEntity player, boolean needAxe) {
-        int best = -1;
-        int bestScore = -1;
-        for (int slot = 0; slot < 9; slot++) {
-            ItemStack stack = player.getInventory().getStack(slot);
-            int score = weaponScore(stack);
-            if (score < 0) {
-                continue;
-            }
-            if (needAxe && Registries.ITEM.getId(stack.getItem()).getPath().contains("axe")) {
-                score += 100;
-            }
-            if (score > bestScore) {
-                bestScore = score;
-                best = slot;
-            }
-        }
-        return best;
-    }
-
-    private static int weaponScore(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return -1;
-        }
-        String id = Registries.ITEM.getId(stack.getItem()).getPath();
-        boolean sword = id.contains("sword");
-        boolean axe = id.contains("axe");
-        if (!sword && !axe) {
-            return -1;
-        }
-        int tier = id.contains("netherite") ? 5 : id.contains("diamond") ? 4 : id.contains("iron") ? 3
-                : id.contains("stone") ? 2 : id.contains("wooden") || id.contains("golden") ? 1 : 0;
-        return tier * 2 + (sword ? 2 : 1);
     }
 
     private static double angleTo(ClientPlayerEntity player, Entity target) {
