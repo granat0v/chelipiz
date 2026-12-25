@@ -331,6 +331,9 @@ public final class EspModelRenderer {
 
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                return;
+            }
             glViewport(0, 0, width, height);
             glBindVertexArray(vertexArray);
             bind(0, SCENE.texture(), linear);

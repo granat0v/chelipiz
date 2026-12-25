@@ -61,6 +61,9 @@ public final class ScreenPost {
             amb.tickPost();
         }
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null || mc.player == null) {
+            return;
+        }
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)) {
             return;
@@ -118,6 +121,12 @@ public final class ScreenPost {
             glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glReadBuffer(GL_COLOR_ATTACHMENT0);
+            if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+                    || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("post-incomplete");
+                validatedColorId = 0;
+                return;
+            }
             CrashBreadcrumb.mark("post-blit");
             glBlitFramebuffer(0, 0, width, height, 0, 0, rw, rh, GL_COLOR_BUFFER_BIT, scaled ? GL_LINEAR : GL_NEAREST);
 
@@ -183,6 +192,11 @@ public final class ScreenPost {
                 program.setFloat("uSunFacing", 0f);
                 program.setFloat("uGlareStrength", 0f);
             }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("post-incomplete");
+                validatedColorId = 0;
+                return;
+            }
             CrashBreadcrumb.mark("post-grade");
             glDrawArrays(GL_TRIANGLES, 0, 3);
             if (scaled) {
@@ -193,6 +207,12 @@ public final class ScreenPost {
                 glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
                 glDrawBuffer(GL_COLOR_ATTACHMENT0);
                 glColorMask(true, true, true, true);
+                if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+                        || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    CrashBreadcrumb.mark("post-incomplete");
+                    validatedColorId = 0;
+                    return;
+                }
                 glBlitFramebuffer(0, 0, rw, rh, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
                 glColorMask(true, true, true, false);
             }

@@ -28,7 +28,7 @@ public final class CrashBreadcrumb {
         ENTRIES[head & (RING - 1)] = phase + "@" + (now / 1_000_000L % 100_000L);
         head++;
         boolean urgent = phase.contains("incomplete") || phase.contains("resize");
-        if (urgent || now - lastFlushNs > 16_000_000L) {
+        if (urgent || now - lastFlushNs > 100_000_000L) {
             flush(now);
         }
     }

@@ -325,7 +325,10 @@ public final class SnowSurfacePass {
                 }
                 glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sceneFbo);
-                glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+                if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE
+                        && glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+                    glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+                }
                 glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             }
 

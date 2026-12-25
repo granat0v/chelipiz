@@ -232,6 +232,12 @@ public final class MotionBlurPass {
             }
             SCENE.bindAsOutput();
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+            if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+                    || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                validatedColorRef = null;
+                havePrev = false;
+                return;
+            }
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -256,6 +262,11 @@ public final class MotionBlurPass {
             program.setFloat("uScale", module.strength() * 1.6f);
             program.setFloat("uMaxLen", module.maxLength());
             program.setFloat("uAspect", (float) width / Math.max(1, height));
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                validatedColorRef = null;
+                havePrev = false;
+                return;
+            }
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glBindSampler(1, 0);
             glActiveTexture(GL_TEXTURE1);
