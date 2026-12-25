@@ -581,10 +581,13 @@ vec3 renderSandstorm(vec3 dir) {
     vec3 darkDust = vec3(0.32, 0.14, 0.06);
     vec3 brightDust = vec3(0.86, 0.54, 0.26);
     col = mix(col, mix(darkDust, brightDust, w1 * 0.58 + w2 * 0.28 + pow(sunDot, 3.0) * 0.32),
-              clamp(wall * (0.48 + 0.44 * w1), 0.0, 0.88));
-    col = mix(col, vec3(0.88, 0.58, 0.30), smoothstep(0.45, 0.82, streaks) * wall * 0.32);
+              clamp(wall * (0.62 + 0.55 * w1), 0.0, 0.94));
+    col = mix(col, vec3(0.88, 0.58, 0.30), smoothstep(0.45, 0.82, streaks) * wall * 0.48);
     float gustWall = smoothstep(0.55, 0.95, 0.5 + 0.5 * sin(atan(dir.z, dir.x) * 3.0 - uTime * 0.85 + elev * 6.0));
-    col = mix(col, vec3(0.30, 0.13, 0.05), gustWall * wall * 0.38);
+    col = mix(col, vec3(0.26, 0.11, 0.045), gustWall * wall * 0.50);
+    // Second counter-scrolling dust sheet overhead so the storm has a ceiling, not just a wall
+    float sheet = smoothstep(0.35, 0.80, fbm2(vec2(dir.x * 2.6 - uTime * 0.22, dir.z * 2.2 + elev * 5.0 - uTime * 0.05)));
+    col = mix(col, vec3(0.38, 0.20, 0.09), sheet * smoothstep(0.18, 0.65, elev) * 0.42);
 
     return aces(col * 1.04);
 }
@@ -1074,6 +1077,13 @@ vec3 renderToxicHaze(vec3 dir) {
         float edge = clamp((1.0 - w2 * 0.6) * (0.35 + 0.65 * pow(sd, 1.4)), 0.0, 1.0);
         col = mix(col, mix(heavySmoke, sulfurGlow, edge), smog * smoothstep(-0.05, 0.14, dir.y) * 0.88);
     }
+    // Volumetric sulfur smoke decks: billowing 3D banks lit from behind by the veiled sun
+    vec4 smoke = evalVolClouds(dir, sunDir, vec2(uTime * 0.030, -uTime * 0.012), 1.30, 0.66,
+                               vec3(0.030, 0.045, 0.030),
+                               mix(vec3(0.20, 0.26, 0.10), vec3(0.55, 0.60, 0.24), pow(sd, 1.5)),
+                               vec3(0.62, 0.66, 0.30),
+                               0.25, 0.50, 0.85);
+    col = mix(col, smoke.rgb, smoke.a * 0.90);
     return aces(col * 1.04);
 }
 
