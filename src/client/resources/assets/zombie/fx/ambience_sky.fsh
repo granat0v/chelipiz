@@ -273,10 +273,10 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
             float beer = exp(-od * 4.2);
             float hgt = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
             float powder = 1.0 - exp(-d * 4.5);
-            float light = clamp(beer * (0.16 + 0.84 * hgt) * (0.42 + 0.58 * powder) * phaseK + 0.05 * hgt, 0.0, 1.35);
+            float light = clamp(beer * (0.10 + 0.95 * hgt) * (0.42 + 0.58 * powder) * phaseK + 0.04 * hgt, 0.0, 1.4);
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt);
-            vec3 stepCol = mix(shadowCol, litCol, clamp(light, 0.0, 1.0)) + rimCol * silver * 0.8;
-            float stepA = 1.0 - exp(-d * stepLen * 4.0);
+            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.2, 0.0, 1.0)) * (0.68 + 0.42 * hgt) + rimCol * silver * 0.8;
+            float stepA = 1.0 - exp(-d * stepLen * 6.0);
             accum += trans * stepCol * stepA;
             trans *= (1.0 - stepA);
             if (trans < 0.03) {
@@ -1238,9 +1238,9 @@ vec3 renderRealisticSky(vec3 dir) {
     col += vec3(0.82, 0.88, 1.0) * pow(md, 180.0) * 0.18 * nightK * (1.0 - cloud * 0.70);
 
     // Sculpted volumetric clouds lit by the same sun (dusk decks burn toward the sun azimuth)
-    vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.47, 0.57, 0.76), dayK);
+    vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.35, 0.46, 0.66), dayK);
     cloudShadow = mix(cloudShadow, vec3(0.36, 0.24, 0.30), duskK * 0.55);
-    vec3 cloudLit = mix(vec3(0.30, 0.36, 0.50), vec3(1.02, 1.00, 0.98), dayK);
+    vec3 cloudLit = mix(vec3(0.30, 0.36, 0.50), vec3(1.24, 1.19, 1.08), dayK);
     cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));
     vec3 cloudRim = mix(vec3(0.45, 0.55, 0.80), vec3(1.0, 0.85, 0.62), dayK);
     cloudRim = mix(cloudRim, vec3(1.1, 0.5, 0.25), duskK * 0.8);
