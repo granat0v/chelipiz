@@ -1948,8 +1948,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         puddleSplash(x, y, z, 0.35f);
     }
 
-    boolean rainMistOn() { return rainMist.isEnabled(); }
-    boolean walkSplashOn() { return isEnabled() && walkSplash.isEnabled(); }
+    public boolean rainMistOn() { return rainMist.isEnabled(); }
+    public boolean walkSplashOn() { return isEnabled() && walkSplash.isEnabled(); }
 
     /** Fine rebound spray where a raindrop strikes wet earth: tiny mist wisps plus 1-2 micro droplets. */
     void rainMistPuff(double x, double y, double z) {
@@ -1983,7 +1983,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             erot[r * 2 + 1] = 0f;
             eage[r * 3] = 0f;
             eage[r * 3 + 1] = (0.45f + random.nextFloat() * 0.20f) * k;
-            eage[r * 3 + 2] = (0.55f + puddle * 0.55f + speed * 0.5f) * k;
+            eage[r * 3 + 2] = (float) ((0.55f + puddle * 0.55f + speed * 0.5) * k);
             ekind[r] = WorldFx.RING;
             ecolor[r] = 0x63D8ECFF;
             eheavy[r] = false;
