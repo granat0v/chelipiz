@@ -190,18 +190,18 @@ float cloudProfile(float shape, float h, float coverage) {
 float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     if (p.y < CL_BASE - 0.04 || p.y > CL_TOP + 0.04) return 0.0;
     float h = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
-    vec3 q = vec3(p.x * scale + wind.x, p.y * 1.45, p.z * scale + wind.y);
+    vec3 q = vec3(p.x * scale * 1.55 + wind.x, p.y * 1.45, p.z * scale * 1.55 + wind.y);
     // Evolution: the field itself flows through the noise domain over time (morphing puffs)
     q += vec3(uTime * 0.010, uTime * 0.017, -uTime * 0.008);
     // Domain warp -> cauliflower billows with real 3D structure
-    vec3 warp = vec3(fbm3warp(q * 0.52 + vec3(4.7, 1.3, 8.2)),
-                     fbm3warp(q * 0.52 + vec3(9.2, 5.5, 2.8)),
-                     fbm3warp(q * 0.52 + vec3(1.9, 7.4, 4.1)));
-    vec3 wq = q + (warp - 0.5) * 1.5;
+    vec3 warp = vec3(fbm3warp(q * 0.85 + vec3(4.7, 1.3, 8.2)),
+                     fbm3warp(q * 0.85 + vec3(9.2, 5.5, 2.8)),
+                     fbm3warp(q * 0.85 + vec3(1.9, 7.4, 4.1)));
+    vec3 wq = q + (warp - 0.5) * 1.9;
     float shape = fbm3light(wq);
     // Fine erosion detail carves lacy edges, stronger toward the tops
-    float erode = vnoise3(q * 3.3 + vec3(0.0, -uTime * 0.025, 0.0));
-    shape = shape * (0.82 - 0.14 * h) + erode * (0.18 + 0.10 * h);
+    float erode = vnoise3(q * 5.0 + vec3(0.0, -uTime * 0.025, 0.0));
+    shape = shape * (0.78 - 0.16 * h) + erode * (0.22 + 0.14 * h);
     return cloudProfile(shape, h, coverage);
 }
 
@@ -209,7 +209,7 @@ float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
 float cloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
     if (p.y < CL_BASE - 0.04 || p.y > CL_TOP + 0.04) return 0.0;
     float h = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
-    vec3 q = vec3(p.x * scale + wind.x, p.y * 1.45, p.z * scale + wind.y);
+    vec3 q = vec3(p.x * scale * 1.55 + wind.x, p.y * 1.45, p.z * scale * 1.55 + wind.y);
     q += vec3(uTime * 0.010, uTime * 0.017, -uTime * 0.008);
     return cloudProfile(fbm3light(q), h, coverage);
 }
@@ -270,10 +270,10 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
                 lp += sunN * ldt;
                 od += cloudDensityLight(lp, scale, wind, coverage) * ldt;
             }
-            float beer = exp(-od * 3.2);
+            float beer = exp(-od * 4.2);
             float hgt = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
             float powder = 1.0 - exp(-d * 4.5);
-            float light = clamp(beer * (0.30 + 0.70 * hgt) * (0.45 + 0.55 * powder) * phaseK + 0.12 * hgt, 0.0, 1.35);
+            float light = clamp(beer * (0.16 + 0.84 * hgt) * (0.42 + 0.58 * powder) * phaseK + 0.05 * hgt, 0.0, 1.35);
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt);
             vec3 stepCol = mix(shadowCol, litCol, clamp(light, 0.0, 1.0)) + rimCol * silver * 0.8;
             float stepA = 1.0 - exp(-d * stepLen * 4.0);
@@ -1238,7 +1238,7 @@ vec3 renderRealisticSky(vec3 dir) {
     col += vec3(0.82, 0.88, 1.0) * pow(md, 180.0) * 0.18 * nightK * (1.0 - cloud * 0.70);
 
     // Sculpted volumetric clouds lit by the same sun (dusk decks burn toward the sun azimuth)
-    vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.62, 0.70, 0.82), dayK);
+    vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.47, 0.57, 0.76), dayK);
     cloudShadow = mix(cloudShadow, vec3(0.36, 0.24, 0.30), duskK * 0.55);
     vec3 cloudLit = mix(vec3(0.30, 0.36, 0.50), vec3(1.02, 1.00, 0.98), dayK);
     cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));
