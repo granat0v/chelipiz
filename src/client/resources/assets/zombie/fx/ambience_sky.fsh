@@ -182,11 +182,12 @@ float fbm3warp(vec3 p) {
 float cloudProfile(float shape, float h, float coverage) {
     // Contrast-stretch the field, then map coverage onto a reachable threshold range:
     // 0.30 (clear-day scatter) -> sparse cumulus, 0.6 -> broken deck, 0.85+ -> overcast
-    shape = clamp(shape * 1.38 - 0.19, 0.0, 1.0);
+    shape = clamp(shape * 1.62 - 0.30, 0.0, 1.0);
     float thresh = mix(0.78, 0.23, pow(clamp(coverage, 0.0, 1.0), 0.75));
-    // Taller puffs: density survives higher into the slab, bases stay defined
-    float prof = smoothstep(0.0, 0.20, h) * (1.0 - smoothstep(0.62, 1.0, h) * 0.45);
-    return smoothstep(thresh, thresh + 0.33, shape) * prof;
+    // Taller puffs: density survives higher into the slab, bases stay defined.
+    // R26: narrower threshold band (0.20 was 0.33) -> crisp silhouettes, not cotton smear.
+    float prof = smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.62, 1.0, h) * 0.45);
+    return smoothstep(thresh, thresh + 0.20, shape) * prof;
 }
 
 // Large weather cells (R25): patches where coverage collapses open real
@@ -214,12 +215,12 @@ float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     vec3 warp = vec3(fbm3warp(q * 0.85 + vec3(4.7, 1.3, 8.2)),
                      fbm3warp(q * 0.85 + vec3(9.2, 5.5, 2.8)),
                      fbm3warp(q * 0.85 + vec3(1.9, 7.4, 4.1)));
-    vec3 wq = q + (warp - 0.5) * 1.9;
+    vec3 wq = q + (warp - 0.5) * 2.2;
     float shape = fbm3light(wq);
     // Fine erosion detail carves lacy edges, stronger toward the tops
     float erode = vnoise3(q * 3.3 + vec3(0.0, -uTime * 0.018, 0.0));
-    float erodeFine = vnoise3(q * 6.8 + vec3(3.1, -uTime * 0.030, 1.7));
-    shape = shape * (0.84 - 0.12 * h) + (erode * 0.80 + erodeFine * 0.20) * (0.16 + 0.13 * h) - 0.04;
+    float erodeFine = vnoise3(q * 5.6 + vec3(3.1, -uTime * 0.030, 1.7));
+    shape = shape * (0.80 - 0.10 * h) + (erode * 0.72 + erodeFine * 0.28) * (0.20 + 0.16 * h) - 0.05;
     return cloudProfile(shape, h, cloudClearing(q, coverage));
 }
 
@@ -266,7 +267,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     float stepsF = clamp(uCloudSteps, 4.0, 12.0);
     float stepLen = (t1 - t0) / stepsF;
     // Per-pixel march jitter hides stepping banding without temporal shimmer
-    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.65 + 0.17;
+    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.85 + 0.07;
 
     float sunLen = length(sunDir);
     vec3 sunN = sunLen > 1e-4 ? sunDir / sunLen : vec3(0.0, 0.4, -1.0);
@@ -300,20 +301,20 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
             od += cloudDensityLight(lp, scale, wind, coverage) * 0.30;
             lp += sunN * (CL_TOP - CL_BASE) * 0.34;
             od += cloudDensityLight(lp, scale, wind, coverage) * 0.42;
-            float beer = exp(-od * 5.4);
+            float beer = exp(-od * 6.4);
             float hgt = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
             float powder = 1.0 - exp(-d * 4.5);
             // Sun-slope relief: density rising toward the sun = sun-facing billow slope (bright),
             // falling away = self-shadowed lee side. This is what sells the 3D puff shading.
             vec3 sp5 = p + vec3(sunN.x, 0.0, sunN.z) * 0.055 + vec3(0.0, 0.025, 0.0);
-            float slope = clamp(0.55 + (cloudDensityLight(sp5, scale, wind, coverage) - d) * 3.1, 0.0, 1.0);
-            float baseAO = 0.48 + 0.52 * smoothstep(0.0, 0.42, hgt);
+            float slope = clamp(0.55 + (cloudDensityLight(sp5, scale, wind, coverage) - d) * 4.0, 0.0, 1.0);
+            float baseAO = 0.40 + 0.60 * smoothstep(0.0, 0.36, hgt);
             float light = clamp(beer * (0.08 + 1.02 * hgt) * (0.38 + 0.62 * powder) * phaseK * baseAO
-                               + slope * 0.46 * (0.25 + 0.75 * hgt) + 0.05 * hgt, 0.0, 1.45);
+                               + slope * 0.58 * (0.25 + 0.75 * hgt) + 0.05 * hgt, 0.0, 1.45);
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt) * (0.62 + 0.62 * slope);
             float thru = hg * exp(-d * 2.6) * silverGain * 0.22;
             vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.2, 0.0, 1.0)) * (0.68 + 0.42 * hgt) + rimCol * (silver * 0.95 + thru);
-            float stepA = 1.0 - exp(-d * stepLen * 6.0);
+            float stepA = 1.0 - exp(-d * stepLen * 7.5);
             accum += trans * stepCol * stepA;
             trans *= (1.0 - stepA);
             if (trans < 0.03) {
@@ -330,7 +331,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
         float streak = ridged2(vec2(cUv.x * 1.55, cUv.y * 0.62) + vec2(uTime * 0.004, 0.0));
         float streak2 = ridged2(vec2(cUv.x * 0.85 + 3.7, cUv.y * 2.4) - vec2(uTime * 0.007, uTime * 0.002));
         float wisp = fbmCloud(cUv * 2.1 - wind * 0.16);
-        cirrus = smoothstep(0.48, 0.88, streak * 0.52 + streak2 * 0.24 + wisp * 0.24) * cirrusAmt * horFade * 0.5;
+        cirrus = smoothstep(0.55, 0.85, streak * 0.52 + streak2 * 0.24 + wisp * 0.24) * cirrusAmt * horFade * 0.38;
         cirrusCol = mix(litCol, rimCol, 0.28 + 0.45 * hg);
     }
 

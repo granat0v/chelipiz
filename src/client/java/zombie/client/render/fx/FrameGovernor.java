@@ -77,12 +77,14 @@ public final class FrameGovernor {
         return level == 0 ? 1 : 2;
     }
 
-    /** Volumetric cloud raymarch steps (shader loop cap is 12). */
+    /** Volumetric cloud raymarch steps (shader loop cap is 12).
+     *  R26: the floor is 10 (was 8) -- at 8 steps the long march segments average
+     *  puffs into smeared streaks; 10 at half-res costs about the old level-1 tier. */
     public static int cloudSteps() {
         return switch (level) {
             case 0 -> 12;
-            case 1 -> 10;
-            default -> 8;
+            case 1 -> 11;
+            default -> 10;
         };
     }
 
@@ -100,9 +102,12 @@ public final class FrameGovernor {
         return level >= 2 ? 1 : 2;
     }
 
-    /** Fullscreen post divisor: grading stays full-res except at the lowest tier. */
+    /** Fullscreen post divisor: always full-res now (R26). The old half-res low tier
+     *  downscaled the whole graded frame and bilinear-upscaled it, smearing the
+     *  entire image (clouds included) on exactly the machines the tier exists for.
+     *  The post pass is cheap next to the volumetric raymarches, so it stays full-res. */
     public static int postDiv() {
-        return level >= 2 ? 2 : 1;
+        return 1;
     }
 
     /** Share of the ambient particle pool kept alive (deterministic per-slot gate). */
