@@ -376,22 +376,7 @@ public final class Optimazer extends Module {
             return;
         }
         long now = System.nanoTime();
-        if (renderScale.enabled() && now - lastScaleCheckNs > 1_000_000_000L) {
-            lastScaleCheckNs = now;
-            Window win = mc.getWindow();
-            if (win != null && !win.isMinimized() && mc.getFramebuffer() != null) {
-                float want = desiredRenderScale();
-                if (Math.abs(want - appliedRenderScale) > 0.001f) {
-                    // Also performs the deferred first application (world-gated above)
-                    applyRenderScale(want, false);
-                } else {
-                    int wantW = Math.max(160, Math.round(win.getFramebufferWidth() * appliedRenderScale));
-                    if (mc.getFramebuffer().textureWidth != wantW) {
-                        applyRenderScale(appliedRenderScale, true);
-                    }
-                }
-            }
-        }
+
         if (mc.world != lastWorld) {
             lastWorld = mc.world;
             lastJoinNs = now;
@@ -408,22 +393,7 @@ public final class Optimazer extends Module {
         long adjustCooldown = (compat && OptModCompat.hasChunkSpeedMods() && tier == 0)
                 ? 4_000_000_000L : 8_000_000_000L;
 
-        // Safe view/simulation distance tuning strictly outside combat & after world warmup
-        if (!inCombat && mc.currentScreen == null && !mc.getWindow().isMinimized()
-                && now - lastJoinNs > 6_000_000_000L
-                && now - lastChunkAdjustNs > adjustCooldown) {
-            adjustDistancesCalmly(now);
-        }
-
-        // Unfocused FPS throttle (delegated to Dynamic FPS when installed so they never fight over maxFps)
-        GameOptions o = mc.options;
-        if (o != null && !(compat && OptModCompat.hasDynamicFps())) {
-            int wantCap = (mc.getWindow() != null && mc.getWindow().isMinimized()) ? 15
-                    : onBattery ? Math.min(90, Math.max(60, refreshHz))
-                    : (dedicatedGpu && tier == 0 && !softwareGl) ? Math.min(260, Math.max(240, refreshHz * 2))
-                    : Math.min(260, Math.max(120, refreshHz * 2));
-            setIfDiff(o.getMaxFps(), wantCap);
-        }
+        // Optimazer no longer adjusts view distances or caps fps: visuals are the user's.
 
         // Preventive GC strictly outside combat when heap climbs high; FerriteCore/ModernFix keep churn low
         // so raise the threshold and cooldown to avoid unnecessary stop-the-world pauses.
@@ -468,11 +438,6 @@ public final class Optimazer extends Module {
             return;
         }
 
-        GameOptions opt = mc.options;
-        if (opt != null && AmbienceSkyPass.replacesSky()
-                && !(syncMods.enabled() && OptModCompat.hasVulkanMod())) {
-            setIfDiff(opt.getCloudRenderMode(), CloudRenderMode.OFF);
-        }
         float goalFps = effectiveTargetFps();
         float goalMs = 1000f / Math.max(30f, goalFps);
         float avgRatio = emaMs / goalMs;
@@ -517,7 +482,6 @@ public final class Optimazer extends Module {
         if (wanted != tier && now - lastTierChangeNs > cooldown) {
             tier = wanted;
             lastTierChangeNs = now;
-            applyInstantToggles();
         }
     }
 
@@ -810,57 +774,11 @@ public final class Optimazer extends Module {
     }
 
     private void applyUnifiedOptions() {
-        GameOptions o = mc.options;
-        if (o == null) {
-            return;
-        }
-        saveOriginalOptions(o);
-
-        boolean compat = syncMods.enabled();
-        boolean sodium = compat && OptModCompat.hasSodium();
-        boolean sodiumExtra = compat && OptModCompat.hasSodiumExtra();
-        boolean dynamicFps = compat && OptModCompat.hasDynamicFps();
-        boolean vulkan = compat && OptModCompat.hasVulkanMod();
-
-        boolean high = hwPower >= 0.72f && !onBattery;
-        boolean mid = hwPower >= 0.42f && !softwareGl;
-
-        setIfDiff(o.getViewDistance(), baseViewDistance);
-        setIfDiff(o.getSimulationDistance(), baseSimDistance);
-        double entityScale = high ? 0.85 : mid ? 0.72 : 0.55;
-        if (compat && OptModCompat.hasZakoOpt()) {
-            entityScale = Math.max(entityScale, 0.85);
-        }
-        setIfDiff(o.getEntityDistanceScaling(), entityScale);
-        if (!(compat && OptModCompat.hasZakoOpt() && high)) {
-            setIfDiff(o.getParticles(), high ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL);
-        }
-        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && high)) {
-            setIfDiff(o.getCloudRenderMode(), high ? CloudRenderMode.FAST : CloudRenderMode.OFF);
-        }
-        if (!sodiumExtra) {
-            setIfDiff(o.getCloudRenderDistance(), high ? 16 : 6);
-            setIfDiff(o.getBiomeBlendRadius(), high ? 1 : 0);
-        }
-        if (mipmapScale.enabled() && !vulkan) {
-            int mip = softwareGl ? 1 : hwPower >= 0.72f ? 4 : hwPower >= 0.42f ? 3 : 2;
-            setIfDiff(o.getMipmapLevels(), mip);
-        }
-        setIfDiff(o.getEntityShadows(), false);
-        if (!vulkan) {
-            // Sodium keeps AO much cheaper than vanilla
-            setIfDiff(o.getAo(), sodium ? (hwPower >= 0.30f && !softwareGl) : mid);
-            setIfDiff(o.getCutoutLeaves(), sodium && high);
-            setIfDiff(o.getVignette(), false);
-            setIfDiff(o.getEnableVsync(), false);
-        }
-        if (!dynamicFps || (!onBattery && (mc.getWindow() == null || !mc.getWindow().isMinimized()))) {
-            int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
-                    : (dedicatedGpu && !softwareGl) ? Math.min(260, Math.max(240, refreshHz * 2))
-                    : Math.min(260, Math.max(120, refreshHz * 2));
-            setIfDiff(o.getMaxFps(), cap);
-        }
-        applyRenderScale(desiredRenderScale(), true);
+        // Optimazer no longer writes ANY graphics option. Its unified writes
+        // (distances, mipmaps, particles, clouds, shadows, AO, vignette, vsync,
+        // fps cap, render scale) tanked quality under pressure right at world
+        // entry (soapy sky, cut steps) and are implicated in the native crash
+        // there. The module measures and reports now; the user's settings rule.
     }
 
     private void restoreOriginalOptions() {
@@ -873,38 +791,9 @@ public final class Optimazer extends Module {
             gpuActiveQuery = -1;
             gpuEndedQuery = -1;
         }
-        Window win = mc.getWindow();
-        if (win != null && mc.getFramebuffer() != null && appliedRenderScale != 1f) {
-            if (mc.world != null && mc.player != null) {
-                mc.getFramebuffer().resize(Math.max(160, win.getFramebufferWidth()),
-                        Math.max(90, win.getFramebufferHeight()));
-            }
-            // In a menu the restore resize is deferred; back in-world the 1s
-            // correction sees the size mismatch (appliedRenderScale == 1f) and
-            // restores full size then. Never resize during reload/unload flux.
-            appliedRenderScale = 1f;
-            appliedFbW = -1;
-            appliedFbH = -1;
-        }
-        if (!optionsSaved || mc.options == null) {
-            return;
-        }
-        GameOptions o = mc.options;
-        setIfDiff(o.getViewDistance(), origViewDistance);
-        setIfDiff(o.getSimulationDistance(), origSimDistance);
-        setIfDiff(o.getEntityDistanceScaling(), origEntityScale);
-        setIfDiff(o.getParticles(), origParticles);
-        setIfDiff(o.getCloudRenderMode(), origClouds);
-        setIfDiff(o.getCloudRenderDistance(), origCloudDistance);
-        setIfDiff(o.getEntityShadows(), origEntityShadows);
-        setIfDiff(o.getAo(), origAo);
-        setIfDiff(o.getBiomeBlendRadius(), origBiomeBlend);
-        setIfDiff(o.getCutoutLeaves(), origCutoutLeaves);
-        setIfDiff(o.getVignette(), origVignette);
-        setIfDiff(o.getMaxFps(), origMaxFps);
-        setIfDiff(o.getEnableVsync(), origVsync);
-        setIfDiff(o.getMipmapLevels(), origMipmap);
-        optionsSaved = false;
+        // Optimazer writes no options anymore (see applyUnifiedOptions), so there
+        // is nothing to restore: reverting here would undo settings the user
+        // changed by hand while the module was on.
     }
 
     private static <T> void setIfDiff(net.minecraft.client.option.SimpleOption<T> opt, T value) {
@@ -913,283 +802,92 @@ public final class Optimazer extends Module {
         }
     }
 
-    // ------------------------------------------------------------------ deep culling & scaling hooks
+    // ------------------------------------------------------------------ pass bridges
+    // Optimazer no longer scales ANY visual: every bridge below returns its
+    // module-inactive neutral value unconditionally, so pressure can never
+    // soften, skip or cull anything (sky/fog/post divisors, cloud steps, snow
+    // and particle budgets, wet traces, blur shift, static-skip, footprints,
+    // low-power flags, entity culling, particle dropping, fx scale).
 
-    /** Smart entity culling (never hides players, bosses, crystals or projectiles). */
+    /** No entity culling: everything renders. */
     public static boolean cullEntity(Entity entity) {
-        Optimazer self = active();
-        if (self == null || entity == null || mc.player == null) {
-            return false;
-        }
-        if (entity == mc.player || entity instanceof PlayerEntity || entity instanceof ProjectileEntity
-                || entity instanceof EndCrystalEntity || entity instanceof EnderDragonEntity
-                || entity instanceof WitherEntity || entity instanceof WardenEntity) {
-            return false;
-        }
-        double d2 = entity.squaredDistanceTo(mc.player);
-        if (d2 < 100.0) {
-            return false;
-        }
-        float q = self.qualityFactor;
-        boolean pvp = self.inCombat;
-        boolean compat = self.syncMods.enabled();
-        boolean hasEntityCulling = compat && OptModCompat.hasEntityCulling();
-        boolean hasZako = compat && OptModCompat.hasZakoOpt();
-        boolean hasClumps = compat && OptModCompat.hasClumps();
-
-        if (entity instanceof ArmorStandEntity || entity instanceof ItemFrameEntity || entity instanceof AmbientEntity) {
-            double max = pvp ? 14.0 : 12.0 + 24.0 * q;
-            return d2 > max * max;
-        }
-        if (entity instanceof ExperienceOrbEntity) {
-            // Clumps merges XP orbs into fewer entities — keep a wider range so merged orbs stay visible
-            double max = hasClumps ? (24.0 + 14.0 * q) : (pvp ? 10.0 : 9.0 + 18.0 * q);
-            return d2 > max * max;
-        }
-        if (entity instanceof ItemEntity) {
-            double base = hasZako && self.tier <= 1 ? 24.0 : 12.0;
-            double max = pvp ? (hasZako ? 24.0 : 18.0) : base + 26.0 * q;
-            return d2 > max * max;
-        }
-        if (entity instanceof PassiveEntity) {
-            double max = (hasZako && self.tier <= 1 ? 26.0 : 14.0) + 40.0 * q;
-            if (d2 > max * max) {
-                return true;
-            }
-            if (!hasEntityCulling && d2 > 18.0 * 18.0 && self.tier >= 1 && !inFront(entity)) {
-                return true;
-            }
-        }
-        if (entity instanceof Monster && self.tier >= (hasZako ? 2 : 1)) {
-            double max = 20.0 + 26.0 * q;
-            if (d2 > max * max && !inFront(entity)) {
-                return true;
-            }
-        }
-        // Behind-camera clutter cull; delegate wall/occlusion raytracing to EntityCulling when present at low tier
-        if ((!hasEntityCulling || self.tier >= 2)
-                && d2 > 16.0 * 16.0 && !inFront(entity) && !(entity instanceof Monster)) {
-            return true;
-        }
         return false;
     }
 
-    private static boolean inFront(Entity entity) {
-        Vec3d look = mc.player.getRotationVec(1f);
-        Vec3d delta = entity.getBoundingBox().getCenter().subtract(mc.player.getEyePos());
-        double len = delta.length();
-        return len < 0.001 || look.dotProduct(delta) / len > 0.05;
-    }
-
-    /** Adaptive vanilla particle throttling. */
+    /** No particle dropping. */
     public static boolean dropParticle() {
-        Optimazer self = active();
-        if (self == null) {
-            return false;
-        }
-        boolean compat = self.syncMods.enabled();
-        boolean externalParticles = compat && (OptModCompat.hasZakoOpt() || OptModCompat.hasParticleCore());
-        float base = (externalParticles && self.tier == 0 && !self.inCombat) ? 0.0f : 0.15f;
-        float dropChance = Math.max(0f, Math.min(0.94f,
-                base + self.pressure * 0.80f + (self.inCombat ? 0.16f : 0f) - (self.hwPower >= 0.85f ? 0.15f : 0f)));
-        return dropChance > 0.02f && ThreadLocalRandom.current().nextFloat() < dropChance;
+        return false;
     }
 
+    /** Global FX scale: full. */
     public static float fxScale() {
-        Optimazer self = active();
-        return self == null ? 1f : self.qualityFactor;
+        return 1f;
     }
 
+    /** Fog quality: full. */
     public static int fogQuality() {
-        Optimazer self = active();
-        if (self == null) {
-            return 2;
-        }
-        if (self.softwareGl || self.tier >= 3 || self.qualityFactor < 0.42f) {
-            return 0;
-        }
-        return self.tier >= 1 || self.qualityFactor < 0.75f ? 1 : 2;
-    }
-
-    /** Sky-pass resolution divisor: 2 = half res, 3 = third, 4 = quarter (16x fewer pixels). */
-    public static int skyDiv() {
-        Optimazer self = active();
-        if (self == null || !self.adaptivePasses.enabled()) {
-            return 2;
-        }
-        if (self.softwareGl || self.tier >= 3) {
-            return 4;
-        }
-        if (self.tier >= 2 || self.onBattery || self.qualityFactor < 0.60f) {
-            return 3;
-        }
         return 2;
     }
 
-    /** Cloud raymarch step budget for the 3D sky shader (12 full .. 5 minimal). */
+    /** Sky-pass resolution divisor: 2 = half res (the pass's own default). */
+    public static int skyDiv() {
+        return 2;
+    }
+
+    /** Cloud raymarch step budget for the 3D sky shader: full. */
     public static int cloudSteps() {
-        Optimazer self = active();
-        if (self == null || !self.adaptivePasses.enabled()) {
-            return 12;
-        }
-        if (self.softwareGl) {
-            return 5;
-        }
-        if (self.tier >= 3) {
-            return 6;
-        }
-        if (self.tier == 2) {
-            return 8;
-        }
-        if (self.tier == 1 || self.onBattery) {
-            return 10;
-        }
         return 12;
     }
 
-    /** Fog-pass resolution divisor (2 = half res .. 4 = quarter). */
+    /** Fog-pass resolution divisor: pass default. */
     public static int fogDiv() {
-        Optimazer self = active();
-        if (self == null || !self.adaptivePasses.enabled()) {
-            return 2;
-        }
-        if (self.softwareGl || self.tier >= 3) {
-            return 4;
-        }
-        if (self.tier >= 1 || self.onBattery) {
-            return 3;
-        }
         return 2;
     }
 
-    /** Screen-post grade resolution divisor: 2 renders the whole grade at quarter pixels when pressed. */
+    /** Screen-post grade resolution divisor: 1 = full res. */
     public static int postDiv() {
-        Optimazer self = active();
-        if (self == null || !self.adaptivePasses.enabled()) {
-            return 1;
-        }
-        return (self.softwareGl || self.tier >= 2) ? 2 : 1;
+        return 1;
     }
 
-    /** 3D snowflake budget multiplier for Snow3DPass (1 = full). */
+    /** 3D snowflake budget multiplier for Snow3DPass: full. */
     public static float snowScale() {
-        Optimazer self = active();
-        if (self == null) {
-            return 1f;
-        }
-        if (self.softwareGl) {
-            return 0.25f;
-        }
-        if (self.tier >= 3) {
-            return 0.35f;
-        }
-        if (self.tier == 2) {
-            return 0.55f;
-        }
-        if (self.tier == 1) {
-            return 0.75f;
-        }
-        return self.onBattery ? 0.6f : 1f;
+        return 1f;
     }
 
-    /** Far horizon flower ring: the first thing to drop under pressure (CPU cull + instances). */
+    /** Far horizon flower ring: always drawn. */
     public static boolean flowersHorizon() {
-        Optimazer self = active();
-        if (self == null) {
-            return true;
-        }
-        return !self.softwareGl && self.tier < 2 && !self.onBattery;
+        return true;
     }
 
-    /** Blood-flowers instance density multiplier by tier. */
+    /** Blood-flowers instance density multiplier: full. */
     public static float flowerDensity() {
-        Optimazer self = active();
-        if (self == null) {
-            return 1f;
-        }
-        if (self.softwareGl) {
-            return 0.35f;
-        }
-        return switch (self.tier) {
-            case 3, 4 -> 0.45f;
-            case 2 -> 0.6f;
-            case 1 -> 0.8f;
-            default -> 1f;
-        };
+        return 1f;
     }
 
-    /** Ambience ambient-particle budget (respawn gate). 1 = full pool. */
+    /** Ambience ambient-particle budget: full pool. */
     public static float particleBudget() {
-        Optimazer self = active();
-        if (self == null) {
-            return 1f;
-        }
-        if (self.softwareGl) {
-            return 0.35f;
-        }
-        if (self.tier >= 3) {
-            return 0.45f;
-        }
-        if (self.tier == 2) {
-            return 0.6f;
-        }
-        if (self.tier == 1) {
-            return 0.8f;
-        }
-        return self.onBattery ? 0.7f : 1f;
+        return 1f;
     }
 
-    /** True when expensive passes may skip their raymarch in menus (static camera, stale texture reused). */
+    /** Expensive passes never skip their raymarch on a static camera. */
     public static boolean staticPassSkip() {
-        Optimazer self = active();
-        return self != null && self.adaptivePasses.enabled();
+        return false;
     }
 
     public static int maxSnowFootprints() {
-        Optimazer self = active();
-        if (self == null) {
-            return 48;
-        }
-        if (self.softwareGl || self.tier >= 3) {
-            return 16;
-        }
-        if (self.tier >= 1 || self.onBattery || self.qualityFactor < 0.72f) {
-            return 32;
-        }
-        return 64;
+        return 48;
     }
 
     public static int wetTraceSteps(int userSteps) {
-        Optimazer self = active();
-        if (self == null) {
-            return userSteps;
-        }
-        if (self.softwareGl || self.tier >= 3) {
-            return Math.min(userSteps, 10);
-        }
-        if (self.tier >= 1 || self.onBattery) {
-            return Math.min(userSteps, 18);
-        }
         return userSteps;
     }
 
     public static int blurQualityShift() {
-        Optimazer self = active();
-        if (self == null) {
-            return 0;
-        }
-        if (self.tier >= 3 || self.softwareGl) {
-            return 2;
-        }
-        if (self.tier >= 1 || self.onBattery || self.integratedGpu || self.inCombat) {
-            return 1;
-        }
         return 0;
     }
 
     public static boolean isLowPower() {
-        Optimazer self = active();
-        return self != null && (self.onBattery || self.softwareGl || self.hwPower < 0.35f);
+        return false;
     }
 
     public String summary() {
