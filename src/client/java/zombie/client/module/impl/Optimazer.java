@@ -117,7 +117,11 @@ public final class Optimazer extends Module {
     private static final int[] GPU_QUERIES = new int[2];
     private static final java.nio.IntBuffer GPU_SCRATCH = java.nio.IntBuffer.allocate(1);
     private static int gpuQueryIdx;
-    private static boolean gpuQueryPending;
+    private static int gpuIssuedMask;
+    private static long lastGpuTimestamp = -1L;
+    private static long gpuFrameNo;
+    private static long gpuLastHarvestFrame = -1L;
+    private static long gpuUnusedPad;
     private static float gpuMs = 16.67f;
     private static long gpuSamples;
     private static long lastGpuSampleNs;
@@ -286,38 +290,46 @@ public final class Optimazer extends Module {
     }
 
     /**
-     * Ping-pong GL_TIME_ELAPSED queries bracketing the whole frame. The query from two frames
-     * ago is harvested only when its result is already available, so the readback never stalls
-     * the render thread. GPU time then joins CPU frame time in the adaptive pressure model.
+     * Timestamp counters (glQueryCounter) sampled once per frame — deliberately NOT
+     * begin/end GL_TIME_ELAPSED queries: several subsystems measure overlapping GPU
+     * regions, and counters have no "one active query per target" restriction
+     * (overlapping begin/end pairs caused GL_INVALID_OPERATION + a driver crash).
+     * Results are harvested only when already available, so readback never stalls.
      */
     private static void pollGpuTiming() {
+        gpuFrameNo++;
         try {
             if (GPU_QUERIES[0] == 0) {
                 GPU_QUERIES[0] = GL33.glGenQueries();
                 GPU_QUERIES[1] = GL33.glGenQueries();
+                gpuIssuedMask = 0;
+                lastGpuTimestamp = -1L;
+                gpuLastHarvestFrame = -1L;
             }
-            if (!gpuQueryPending) {
-                GL33.glBeginQuery(GL33.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
-                gpuQueryPending = true;
-                return;
-            }
-            GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
-            int done = 1 - gpuQueryIdx;
-            GL33.glGetQueryObjectuiv(GPU_QUERIES[done], GL33.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
-            if (GPU_SCRATCH.get(0) != 0) {
-                GL33.glGetQueryObjectuiv(GPU_QUERIES[done], GL33.GL_QUERY_RESULT, GPU_SCRATCH);
-                long ns = Integer.toUnsignedLong(GPU_SCRATCH.get(0));
-                float ms = ns / 1_000_000f;
-                if (ms > 0.1f && ms < 500f) {
-                    gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
-                    gpuSamples++;
-                    lastGpuSampleNs = System.nanoTime();
+            int cur = gpuQueryIdx;
+            int prev = 1 - cur;
+            if ((gpuIssuedMask & (1 << prev)) != 0) {
+                GL33.glGetQueryObjectuiv(GPU_QUERIES[prev], GL33.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
+                if (GPU_SCRATCH.get(0) != 0) {
+                    GL33.glGetQueryObjectuiv(GPU_QUERIES[prev], GL33.GL_QUERY_RESULT, GPU_SCRATCH);
+                    long ts = Integer.toUnsignedLong(GPU_SCRATCH.get(0));
+                    if (lastGpuTimestamp >= 0 && gpuFrameNo - gpuLastHarvestFrame == 1) {
+                        float ms = ((ts - lastGpuTimestamp) & 0xFFFFFFFFL) / 1_000_000f;
+                        if (ms > 0.1f && ms < 500f) {
+                            gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
+                            gpuSamples++;
+                            lastGpuSampleNs = System.nanoTime();
+                        }
+                    }
+                    lastGpuTimestamp = ts;
+                    gpuLastHarvestFrame = gpuFrameNo;
                 }
             }
-            gpuQueryIdx = done;
-            GL33.glBeginQuery(GL33.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
+            GL33.glQueryCounter(GPU_QUERIES[cur], GL33.GL_TIMESTAMP);
+            gpuIssuedMask |= (1 << cur);
+            gpuQueryIdx = prev;
         } catch (Throwable ignored) {
-            gpuQueryPending = false;
+            // Timestamp telemetry is best-effort; never disturb the frame
         }
     }
 
@@ -390,7 +402,7 @@ public final class Optimazer extends Module {
         if (o != null && !(compat && OptModCompat.hasDynamicFps())) {
             int wantCap = (mc.getWindow() != null && mc.getWindow().isMinimized()) ? 15
                     : onBattery ? Math.min(90, Math.max(60, refreshHz))
-                    : (dedicatedGpu && tier == 0 && !softwareGl) ? Math.min(540, Math.max(240, refreshHz * 3))
+                    : (dedicatedGpu && tier == 0 && !softwareGl) ? Math.min(260, Math.max(240, refreshHz * 2))
                     : Math.min(260, Math.max(120, refreshHz * 2));
             setIfDiff(o.getMaxFps(), wantCap);
         }
@@ -807,7 +819,7 @@ public final class Optimazer extends Module {
         }
         if (!dynamicFps || (!onBattery && (mc.getWindow() == null || !mc.getWindow().isMinimized()))) {
             int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
-                    : (dedicatedGpu && !softwareGl) ? Math.min(540, Math.max(240, refreshHz * 3))
+                    : (dedicatedGpu && !softwareGl) ? Math.min(260, Math.max(240, refreshHz * 2))
                     : Math.min(260, Math.max(120, refreshHz * 2));
             setIfDiff(o.getMaxFps(), cap);
         }

@@ -60,8 +60,10 @@ public final class AmbienceSkyPass {
     }
 
     // Self-tuning sky GPU budget (GL_TIME_ELAPSED around pass 1) + static-camera skip state
-    private static int skyQuery;
-    private static boolean skyQueryPending;
+    private static int skyQueryBefore;
+    private static int skyQueryAfter;
+    private static boolean skyStampArmed;
+    private static boolean skyStampPairPending;
     private static float skyGpuMs;
     private static int autoDivBias;
     private static long lastAutoAdjustNs;
@@ -85,40 +87,53 @@ public final class AmbienceSkyPass {
         return Math.min(4, base + autoDivBias);
     }
 
+    /**
+     * Timestamp counters around pass 1 (glQueryCounter pair). Counters have no
+     * active-query restriction, so this safely overlaps Optimazer's own frame
+     * counters (begin/end GL_TIME_ELAPSED pairs must never overlap — driver crash).
+     */
     private static void skyQueryBegin() {
         if (Optimazer.active() == null) {
             return;
         }
         try {
-            if (skyQueryPending) {
-                glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT_AVAILABLE, QUERY_SCRATCH);
+            if (skyStampPairPending) {
+                glGetQueryObjectuiv(skyQueryAfter, GL_QUERY_RESULT_AVAILABLE, QUERY_SCRATCH);
                 if (QUERY_SCRATCH.get(0) != 0) {
-                    glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT, QUERY_SCRATCH);
-                    float ms = Integer.toUnsignedLong(QUERY_SCRATCH.get(0)) / 1_000_000f;
+                    glGetQueryObjectuiv(skyQueryAfter, GL_QUERY_RESULT, QUERY_SCRATCH);
+                    long after = Integer.toUnsignedLong(QUERY_SCRATCH.get(0));
+                    glGetQueryObjectuiv(skyQueryBefore, GL_QUERY_RESULT, QUERY_SCRATCH);
+                    long before = Integer.toUnsignedLong(QUERY_SCRATCH.get(0));
+                    float ms = ((after - before) & 0xFFFFFFFFL) / 1_000_000f;
                     if (ms > 0.05f && ms < 500f) {
                         skyGpuMs = skyGpuMs <= 0f ? ms : skyGpuMs + (ms - skyGpuMs) * 0.15f;
                     }
-                    skyQueryPending = false;
+                    skyStampPairPending = false;
                 }
             }
-            if (!skyQueryPending) {
-                if (skyQuery == 0) {
-                    skyQuery = glGenQueries();
+            if (!skyStampArmed && !skyStampPairPending) {
+                if (skyQueryBefore == 0) {
+                    skyQueryBefore = glGenQueries();
+                    skyQueryAfter = glGenQueries();
                 }
-                glBeginQuery(GL_TIME_ELAPSED, skyQuery);
-                skyQueryPending = true;
+                glQueryCounter(skyQueryBefore, GL_TIMESTAMP);
+                skyStampArmed = true;
             }
         } catch (Throwable ignored) {
-            skyQueryPending = false;
+            skyStampArmed = false;
+            skyStampPairPending = false;
         }
     }
 
     private static void skyQueryEnd() {
-        if (skyQueryPending) {
+        if (skyStampArmed) {
             try {
-                glEndQuery(GL_TIME_ELAPSED);
+                glQueryCounter(skyQueryAfter, GL_TIMESTAMP);
+                skyStampArmed = false;
+                skyStampPairPending = true;
             } catch (Throwable ignored) {
-                skyQueryPending = false;
+                skyStampArmed = false;
+                skyStampPairPending = false;
             }
         }
     }
