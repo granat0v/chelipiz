@@ -20,7 +20,7 @@ import static org.lwjgl.opengl.GL33C.*;
 /**
  * Half-resolution procedural 3D sky pass for {@link Ambience}: renders expensive skies
  * (Black Hole Gargantua, Sandstorm, Blizzard, Morning Dawn, Aurora Borealis, Blood Eclipse,
- * Sakura Dawn, Tokyo Rain, Amber Sunset, Supernova, etc.) at 1/2&times;1/2 (or 1/3 on low power)
+ * Sakura Dawn, Tokyo Rain, Amber Sunset, Bloody Sun, etc.) at 1/2&times;1/2 (or 1/3 on low power)
  * with a 5-tap depth-aware early-out, then composites onto the full framebuffer using a
  * razor-sharp depth mask so block silhouettes stay crisp while GPU cost drops ~4-9&times;.
  */

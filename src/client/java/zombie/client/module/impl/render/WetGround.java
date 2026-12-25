@@ -314,7 +314,10 @@ public final class WetGround extends Module {
             if (Float.isNaN(top)) {
                 continue;
             }
-            world.addParticleClient(ParticleTypes.RAIN, x, top + 0.02, z, 0, 0, 0);
+            // No vanilla RAIN particles: a shader ripple ring in the puddle is the whole effect
+            if (random.nextInt(3) == 0) {
+                WetRipples.add(x, z, 0.35f);
+            }
         }
     }
 
@@ -342,8 +345,12 @@ public final class WetGround extends Module {
             if (!world.getBlockState(cursor.set(bx, bottom - 1, bz)).isAir()) {
                 continue;
             }
-            world.addParticleClient(ParticleTypes.DRIPPING_WATER, bx + 0.15 + random.nextDouble() * 0.7,
-                    bottom - 0.05, bz + 0.15 + random.nextDouble() * 0.7, 0, 0, 0);
+            zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+            if (amb != null) {
+                // Custom droplet released from rest under the leaf, falling with real gravity
+                amb.leafDrip(bx + 0.15 + random.nextDouble() * 0.7, bottom - 0.05,
+                        bz + 0.15 + random.nextDouble() * 0.7);
+            }
         }
     }
 
@@ -425,16 +432,8 @@ public final class WetGround extends Module {
         if (amb != null && amb.walkSplashOn()) {
             // Smooth custom droplets + expanding ring (far prettier than vanilla square SPLASH particles)
             amb.puddleStepSplash(x, y, z, dirX, dirZ, speed, puddle, entity.isSprinting());
-        } else {
-            int count = particles.isEnabled()
-                    ? (inPuddle ? 2 + random.nextInt(3) + (speed > 0.25 ? 2 : 0) : (random.nextFloat() < 0.35f ? 1 : 0)) : 0;
-            for (int i = 0; i < count; i++) {
-                double a = random.nextDouble() * Math.PI * 2;
-                double sp = 0.03 + random.nextDouble() * 0.06;
-                world.addParticleClient(ParticleTypes.SPLASH, x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2,
-                        Math.cos(a) * sp + dirX * speed * 0.25, 0, Math.sin(a) * sp + dirZ * speed * 0.25);
-            }
         }
+        // Walk splashes off (or no Ambience droplets): silence — never vanilla square SPLASH particles
         if (inPuddle && sounds.isEnabled()) {
             boolean self = entity == mc.player;
             world.playSoundClient(x, y, z, SoundEvents.ENTITY_PLAYER_SWIM,
@@ -455,15 +454,8 @@ public final class WetGround extends Module {
         zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
         if (amb != null && amb.walkSplashOn()) {
             amb.puddleStepSplash(x, y, z, 0, 0, strength * 0.7, puddle, true);
-        } else {
-            int count = particles.isEnabled() ? (int) (5 + 16 * strength * (0.25f + puddle)) : 0;
-            for (int i = 0; i < count; i++) {
-                double a = (i + random.nextDouble() * 0.6) / count * Math.PI * 2;
-                double sp = (0.06 + random.nextDouble() * 0.12) * strength;
-                world.addParticleClient(ParticleTypes.SPLASH, x + Math.cos(a) * 0.3, y + 0.05, z + Math.sin(a) * 0.3,
-                        Math.cos(a) * sp, 0, Math.sin(a) * sp);
-            }
         }
+        // Landing splashes off: silence — never vanilla square SPLASH particles
         if (puddle > 0.3f && sounds.isEnabled()) {
             boolean self = entity == mc.player;
             world.playSoundClient(x, y, z, SoundEvents.ENTITY_PLAYER_SPLASH,

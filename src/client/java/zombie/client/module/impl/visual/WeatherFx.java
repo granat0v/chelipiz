@@ -49,6 +49,12 @@ public final class WeatherFx implements WorldFx.Source {
     private WeatherFx() {
     }
 
+    /** True while our realistic rain/wet/snow systems own precipitation: vanilla water particles must stay silent. */
+    public static boolean suppressVanillaParticles() {
+        Ambience amb = Ambience.active();
+        return amb != null && (amb.rainActive() || amb.wetWorldActive() || amb.snow3dActive());
+    }
+
     /** Whether our drops replace the vanilla rain and snow right now. */
     public static boolean replacesVanilla() {
         Ambience amb = Ambience.active();

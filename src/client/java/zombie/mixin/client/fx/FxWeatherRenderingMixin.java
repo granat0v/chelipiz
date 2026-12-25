@@ -28,7 +28,8 @@ public abstract class FxWeatherRenderingMixin {
     @Inject(method = "addParticlesAndSound", at = @At("HEAD"), cancellable = true)
     private void zombie$hideParticlesAndSound(ClientWorld world, Camera camera, int ticks,
                                               ParticlesMode particlesMode, int radius, CallbackInfo ci) {
-        if (FuckTrash.hideVanillaWeather()) {
+        if (FuckTrash.hideVanillaWeather() || WeatherFx.suppressVanillaParticles()) {
+            // No Minecraft water splash particles: our ballistic 3D droplets own every impact instead
             ci.cancel();
         }
     }

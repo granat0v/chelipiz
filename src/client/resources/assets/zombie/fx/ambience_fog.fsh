@@ -34,7 +34,7 @@ uniform float uRays;        // 0..1 sun/moon Mie scatter
 uniform float uSunWarmth;   // 0..1.5 warmth boost on sunlit crests
 uniform float uFlash;       // 0..1 lightning flash illumination
 uniform float uGlare;       // 0..2 sun-glare forward-scatter boost
-uniform float uKeepSpace;   // 1 on Black Hole / Deep Space
+uniform float uKeepSpace;   // 1 on Black Hole (space skies keep their own clear air)
 uniform float uViewDist;
 uniform float uDaylight;
 uniform int uFogStyle;

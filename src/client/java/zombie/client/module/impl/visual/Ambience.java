@@ -57,26 +57,25 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int SKY_SAKURA_DAWN = 7;
     public static final int SKY_TOKYO_RAIN = 8;
     public static final int SKY_AMBER_SUNSET = 9;
-    public static final int SKY_SUPERNOVA = 10;
     public static final int SKY_THUNDERSTORM = 11;
-    public static final int SKY_DEEP_SPACE = 12;
     public static final int SKY_GOLDEN_AUTUMN = 13;
     public static final int SKY_WINTER_FROST = 14;
     public static final int SKY_SYNTHWAVE = 15;
     public static final int SKY_TOXIC_HAZE = 16;
     public static final int SKY_EMERALD_MIST = 17;
-    public static final int SKY_COSMIC_WEB = 18;
+    /** Bloody Sun: huge blood-red sun low over a crimson horizon. */
+    public static final int SKY_BLOODY_SUN = 21;
     public static final int SKY_RADIANT_WHITE = 19;
     /** Unified realistic sky: one dome whose sun, colours, clouds, stars & moon all follow the time of day. */
     public static final int SKY_REALISTIC = 20;
 
     // Preset names (shared with AmbiencePage quick-picker tiles)
     public static final String[] PRESETS = {
-            "Auto", "Black Hole", "Thunderstorm", "Deep Space",
+            "Auto", "Black Hole", "Thunderstorm",
             "Morning Dawn", "Aurora Borealis", "Blood Eclipse", "Sakura Dawn",
-            "Tokyo Rain", "Amber Sunset", "Supernova", "Golden Autumn",
+            "Tokyo Rain", "Amber Sunset", "Golden Autumn",
             "Winter Frost", "Blizzard", "Sandstorm", "Synthwave Sunset",
-            "Toxic Haze", "Emerald Mist", "Cosmic Web", "Radiant White",
+            "Toxic Haze", "Emerald Mist", "Radiant White", "Bloody Sun",
             "Clear Night", "VHS 2004", "B&W Cinema"
     };
 
@@ -113,9 +112,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Sky", "Fog", "Season", "Weather", "Grading", "Particles");
     private static final String[] SKY_OVERRIDES = {
             "Preset", "Realistic Sky", "Black Hole", "Sandstorm", "Blizzard", "Morning Dawn", "Aurora Borealis",
-            "Blood Eclipse", "Sakura Dawn", "Tokyo Rain", "Amber Sunset", "Supernova",
-            "Thunderstorm", "Deep Space", "Golden Autumn", "Winter Frost", "Synthwave Sunset",
-            "Toxic Haze", "Emerald Mist", "Cosmic Web", "Radiant White"
+            "Blood Eclipse", "Sakura Dawn", "Tokyo Rain", "Amber Sunset",
+            "Thunderstorm", "Golden Autumn", "Winter Frost", "Synthwave Sunset",
+            "Toxic Haze", "Emerald Mist", "Radiant White", "Bloody Sun"
     };
 
     // ------------------------------------------------------------------ card button (shown in VISUALS)
@@ -640,14 +639,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Auto" -> "Авто";
             case "Black Hole" -> "Чёрная дыра";
             case "Thunderstorm" -> "Гроза";
-            case "Deep Space" -> "Космос";
             case "Morning Dawn" -> "Рассвет";
             case "Aurora Borealis" -> "Сияние";
             case "Blood Eclipse" -> "Затмение";
             case "Sakura Dawn" -> "Сакура";
             case "Tokyo Rain" -> "Токио";
             case "Amber Sunset" -> "Закат";
-            case "Supernova" -> "Сверхновая";
             case "Golden Autumn" -> "Осень";
             case "Winter Frost" -> "Иней";
             case "Blizzard" -> "Метель";
@@ -655,8 +652,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Synthwave Sunset" -> "Синтвейв";
             case "Toxic Haze" -> "Дымка";
             case "Emerald Mist" -> "Изумруд";
-            case "Cosmic Web" -> "Паутина";
             case "Radiant White" -> "Белый свет";
+            case "Bloody Sun" -> "Кровавое солнце";
             case "Clear Night" -> "Ночь";
             case "VHS 2004" -> "VHS";
             case "B&W Cinema" -> "Ч/Б";
@@ -670,14 +667,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Auto" -> new int[]{0xFF1E3A5F, 0xFFD08C60, 0xFF60D5B8};
             case "Black Hole" -> new int[]{0xFF04050B, 0xFF1E1210, 0xFFFB923C};
             case "Thunderstorm" -> new int[]{0xFF080D1B, 0xFF28354C, 0xFF93C5FD};
-            case "Deep Space" -> new int[]{0xFF050816, 0xFF1C2342, 0xFFE6C28B};
             case "Morning Dawn" -> new int[]{0xFF1D4ED8, 0xFFF49D6E, 0xFFFDE68A};
             case "Aurora Borealis" -> new int[]{0xFF050D1E, 0xFF0C3A45, 0xFF34D399};
             case "Blood Eclipse" -> new int[]{0xFF140407, 0xFF6B0E11, 0xFFF97316};
             case "Sakura Dawn" -> new int[]{0xFF5B63A6, 0xFFF5A9CE, 0xFFFCE7F3};
             case "Tokyo Rain" -> new int[]{0xFF090B26, 0xFF2F1754, 0xFF22D3EE};
             case "Amber Sunset" -> new int[]{0xFF21173E, 0xFFD95B26, 0xFFFBBF24};
-            case "Supernova" -> new int[]{0xFF050614, 0xFF1B1230, 0xFF38BDF8};
             case "Golden Autumn" -> new int[]{0xFF1E3A8A, 0xFFEA9A3E, 0xFFF59E0B};
             case "Winter Frost" -> new int[]{0xFF22519E, 0xFFD8E8F8, 0xFFFFFFFF};
             case "Blizzard" -> new int[]{0xFF2D3C52, 0xFFC8D6E6, 0xFFE2E8F0};
@@ -685,8 +680,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Synthwave Sunset" -> new int[]{0xFF160836, 0xFFDC3A8A, 0xFFFACC15};
             case "Toxic Haze" -> new int[]{0xFF131A12, 0xFF4F5526, 0xFFA3B848};
             case "Emerald Mist" -> new int[]{0xFF0D2D36, 0xFF4EA697, 0xFF99F6E4};
-            case "Cosmic Web" -> new int[]{0xFF05070F, 0xFF162138, 0xFFE2F1FF};
             case "Radiant White" -> new int[]{0xFFD8E2EE, 0xFFF8FAFC, 0xFFFFFFFF};
+            case "Bloody Sun" -> new int[]{0xFF1A0507, 0xFFDC2626, 0xFFFF7A33};
             case "Clear Night" -> new int[]{0xFF060D21, 0xFF182957, 0xFFBAE6FD};
             case "VHS 2004" -> new int[]{0xFF3F3B36, 0xFF8C847A, 0xFFE7D3A4};
             case "B&W Cinema" -> new int[]{0xFF121215, 0xFF8C8C94, 0xFFF4F4F5};
@@ -734,7 +729,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static final Mood MOOD_FOREST = new Mood(SKY_MORNING_DAWN, 1.06f, 1.05f, 0.015f, -0.015f, 0.01f, 0.02f, 0.03f, 0.025f, -0.015f, 0.46f, 0.62f, 0.50f, 0.07f, 0.98f, 0.88f, 0.62f, 0.72f, 0.03f, 0.05f, 0.04f, 0.55f, 0.65f, 0.62f, 0.35f, 0f, 0f, 0f, 0f, 0xFFD9F99D, 0xFF5EEAD4, MODE_FIREFLIES, 0f, 0f);
     private static final Mood MOOD_BLACK_HOLE = new Mood(SKY_BLACK_HOLE, 1.06f, 1.15f, 0.01f, -0.02f, -0.015f, 0.03f, 0.075f, 0.032f, -0.02f, 0.22f, 0.16f, 0.28f, 0.12f, 1.00f, 0.68f, 0.30f, 0.36f, 0.015f, 0.01f, 0.025f, 0.045f, 0.038f, 0.068f, 0.92f, 0f, 0f, 0f, 0f, 0xFFFDBA74, 0xFFFEF3C7, MODE_EMBERS, 0.05f, 0.08f);
     private static final Mood MOOD_THUNDERSTORM = new Mood(SKY_THUNDERSTORM, 0.88f, 1.14f, 0.02f, -0.03f, -0.01f, 0.045f, 0.02f, 0.035f, 0.06f, 0.22f, 0.28f, 0.42f, 0.22f, 0.66f, 0.78f, 1.0f, 0.45f, 0.03f, 0.04f, 0.08f, 0.15f, 0.18f, 0.25f, 0.76f, 0.22f, 0.16f, 0.20f, 0.28f, 0xFFB8CEFF, 0xFF64748B, MODE_SPARKS, 0.08f, 0.06f);
-    private static final Mood MOOD_DEEP_SPACE = new Mood(SKY_DEEP_SPACE, 1.12f, 1.18f, 0.01f, -0.025f, -0.01f, 0.055f, 0.04f, 0.03f, 0.06f, 0.14f, 0.18f, 0.38f, 0.18f, 0.54f, 0.76f, 1.0f, 0.35f, 0.01f, 0.01f, 0.03f, 0.04f, 0.05f, 0.11f, 0.82f, 0f, 0f, 0f, 0f, 0xFF93C5FD, 0xFFC084FC, MODE_DUST, 0.04f, 0.05f);
     private static final Mood MOOD_SANDSTORM = new Mood(SKY_SANDSTORM, 1.12f, 0.96f, 0.055f, 0.06f, 0.01f, -0.045f, 0.07f, 0.03f, -0.045f, 0.84f, 0.52f, 0.24f, 0.28f, 1.00f, 0.68f, 0.30f, 0.62f, 0.22f, 0.10f, 0.03f, 0.78f, 0.48f, 0.24f, 0.95f, 0.72f, 0.78f, 0.49f, 0.26f, 0xFFF59E0B, 0xFFB45309, MODE_SANDSTORM, 0.12f, 0f);
     private static final Mood MOOD_BLIZZARD = new Mood(SKY_BLIZZARD, 0.72f, 0.97f, 0.055f, -0.025f, 0.005f, 0.055f, 0.01f, 0.025f, 0.045f, 0.76f, 0.84f, 0.94f, 0.26f, 0.84f, 0.92f, 1.00f, 0.40f, 0.20f, 0.27f, 0.36f, 0.78f, 0.85f, 0.93f, 0.95f, 0.68f, 0.82f, 0.89f, 0.96f, 0xFFFFFFFF, 0xFFBFDBFE, MODE_BLIZZARD, 0.08f, 0f);
     private static final Mood MOOD_MORNING_DAWN = new Mood(SKY_MORNING_DAWN, 1.12f, 1.06f, 0.025f, -0.01f, 0.005f, 0.035f, 0.075f, 0.04f, -0.025f, 0.96f, 0.74f, 0.56f, 0.15f, 1.00f, 0.82f, 0.52f, 1.15f, 0.09f, 0.06f, 0.08f, 0.90f, 0.72f, 0.58f, 0.42f, 0f, 0f, 0f, 0f, 0xFFFEF08A, 0xFFFDBA74, MODE_DUST, 0.03f, 0f);
@@ -743,14 +737,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static final Mood MOOD_SAKURA_DAWN = new Mood(SKY_SAKURA_DAWN, 1.10f, 1.04f, 0.03f, 0.025f, -0.01f, 0.03f, 0.065f, 0.025f, 0.045f, 0.98f, 0.74f, 0.84f, 0.15f, 1.00f, 0.84f, 0.90f, 0.95f, 0.11f, 0.05f, 0.09f, 0.92f, 0.76f, 0.82f, 0.36f, 0f, 0f, 0f, 0f, 0xFFF9A8D4, 0xFFFDE68A, MODE_PETALS, 0.03f, 0f);
     private static final Mood MOOD_TOKYO_RAIN = new Mood(SKY_TOKYO_RAIN, 1.18f, 1.13f, 0.02f, -0.025f, -0.01f, 0.085f, 0.06f, -0.005f, 0.065f, 0.36f, 0.26f, 0.76f, 0.18f, 0.28f, 0.86f, 1.00f, 0.80f, 0.03f, 0.02f, 0.10f, 0.16f, 0.16f, 0.36f, 0.56f, 0f, 0f, 0f, 0f, 0xFF38BDF8, 0xFFE879F9, MODE_SPARKS, 0.08f, 0.20f);
     private static final Mood MOOD_AMBER_SUNSET = new Mood(SKY_AMBER_SUNSET, 1.15f, 1.09f, 0.025f, 0.05f, -0.008f, -0.03f, 0.08f, 0.03f, -0.04f, 0.96f, 0.56f, 0.26f, 0.17f, 1.00f, 0.68f, 0.32f, 1.15f, 0.12f, 0.04f, 0.02f, 0.88f, 0.46f, 0.24f, 0.46f, 0f, 0f, 0f, 0f, 0xFFFBBF24, 0xFFFB7185, MODE_DUST, 0.04f, 0f);
-    private static final Mood MOOD_SUPERNOVA = new Mood(SKY_SUPERNOVA, 1.22f, 1.14f, 0.015f, -0.02f, 0.01f, 0.065f, 0.05f, 0.03f, 0.075f, 0.34f, 0.62f, 0.86f, 0.15f, 0.50f, 0.90f, 1.00f, 0.85f, 0.03f, 0.02f, 0.08f, 0.14f, 0.12f, 0.28f, 0.40f, 0f, 0f, 0f, 0f, 0xFF22D3EE, 0xFFE879F9, MODE_SPARKS, 0.06f, 0.16f);
     private static final Mood MOOD_GOLDEN_AUTUMN = new Mood(SKY_GOLDEN_AUTUMN, 1.14f, 1.08f, 0.02f, 0.04f, 0.01f, -0.035f, 0.07f, 0.038f, -0.03f, 0.92f, 0.62f, 0.30f, 0.16f, 1.0f, 0.78f, 0.40f, 0.98f, 0.10f, 0.05f, 0.02f, 0.84f, 0.58f, 0.34f, 0.45f, 0f, 0f, 0f, 0f, 0xFFEA580C, 0xFFFACC15, MODE_LEAVES, 0.03f, 0f);
     private static final Mood MOOD_WINTER_FROST = new Mood(SKY_WINTER_FROST, 0.86f, 1.06f, 0.025f, -0.02f, 0.01f, 0.045f, 0.02f, 0.03f, 0.04f, 0.74f, 0.86f, 0.96f, 0.14f, 0.88f, 0.94f, 1.0f, 0.82f, 0.12f, 0.18f, 0.28f, 0.74f, 0.84f, 0.94f, 0.55f, 0f, 0f, 0f, 0f, 0xFFF8FAFC, 0xFFBAE6FD, MODE_SNOW, 0.03f, 0f);
     private static final Mood MOOD_SYNTHWAVE = new Mood(SKY_SYNTHWAVE, 1.24f, 1.16f, 0.018f, 0.03f, -0.02f, 0.08f, 0.08f, -0.01f, 0.06f, 0.82f, 0.24f, 0.62f, 0.18f, 1.0f, 0.32f, 0.72f, 0.90f, 0.08f, 0.02f, 0.10f, 0.46f, 0.14f, 0.44f, 0.52f, 0f, 0f, 0f, 0f, 0xFFF472B6, 0xFF22D3EE, MODE_SPARKS, 0.06f, 0.22f);
     private static final Mood MOOD_TOXIC_HAZE = new Mood(SKY_TOXIC_HAZE, 1.10f, 1.12f, 0.035f, -0.03f, 0.05f, -0.03f, 0.02f, 0.06f, -0.025f, 0.30f, 0.68f, 0.26f, 0.22f, 0.55f, 1.0f, 0.32f, 0.72f, 0.04f, 0.10f, 0.03f, 0.24f, 0.48f, 0.22f, 0.68f, 0.28f, 0.28f, 0.54f, 0.20f, 0xFF84CC16, 0xFF22C55E, MODE_EMBERS, 0.08f, 0.10f);
     private static final Mood MOOD_EMERALD_MIST = new Mood(SKY_EMERALD_MIST, 1.08f, 1.06f, 0.02f, -0.025f, 0.03f, 0.03f, 0.02f, 0.055f, 0.035f, 0.32f, 0.68f, 0.60f, 0.14f, 0.62f, 0.96f, 0.84f, 0.86f, 0.03f, 0.09f, 0.08f, 0.36f, 0.62f, 0.56f, 0.48f, 0f, 0f, 0f, 0f, 0xFF34D399, 0xFF5EEAD4, MODE_FIREFLIES, 0.03f, 0f);
-    private static final Mood MOOD_COSMIC_WEB = new Mood(SKY_COSMIC_WEB, 1.14f, 1.16f, 0.015f, -0.02f, -0.01f, 0.045f, 0.035f, 0.045f, 0.075f, 0.24f, 0.38f, 0.62f, 0.13f, 0.72f, 0.88f, 1.0f, 0.52f, 0.012f, 0.020f, 0.050f, 0.045f, 0.068f, 0.125f, 0.46f, 0f, 0f, 0f, 0f, 0xFFE2F1FF, 0xFFA78BFA, MODE_SPARKS, 0.04f, 0.10f);
     private static final Mood MOOD_RADIANT_WHITE = new Mood(SKY_RADIANT_WHITE, 0.78f, 1.04f, 0.035f, -0.005f, 0.002f, 0.025f, 0.055f, 0.055f, 0.065f, 0.90f, 0.93f, 0.98f, 0.14f, 1.0f, 0.99f, 0.96f, 1.15f, 0.04f, 0.05f, 0.08f, 0.90f, 0.92f, 0.95f, 0.42f, 0f, 0f, 0f, 0f, 0xFFFFFFFF, 0xFFE0F2FE, MODE_DUST, 0f, 0f);
+    private static final Mood MOOD_BLOODY_SUN = new Mood(SKY_BLOODY_SUN, 1.18f, 1.12f, 0.02f, 0.06f, -0.01f, -0.02f, 0.08f, 0.005f, -0.03f, 0.85f, 0.18f, 0.12f, 0.20f, 1.0f, 0.38f, 0.22f, 0.95f, 0.14f, 0.02f, 0.02f, 0.62f, 0.14f, 0.11f, 0.55f, 0.18f, 0.55f, 0.16f, 0.12f, 0xFFFF6B4A, 0xFFB91C1C, MODE_EMBERS, 0.06f, 0.08f);
     private static final Mood MOOD_CLEAR_NIGHT = new Mood(SKY_NONE, 1.02f, 1.08f, 0.015f, -0.02f, 0.005f, 0.04f, 0.02f, 0.025f, 0.04f, 0.18f, 0.26f, 0.44f, 0.10f, 0.68f, 0.80f, 1.0f, 0.35f, 0.01f, 0.02f, 0.05f, 0.06f, 0.09f, 0.18f, 0.36f, 0f, 0f, 0f, 0f, 0xFFBFDBFE, 0xFFE0E7FF, MODE_FIREFLIES, 0.02f, 0f);
     private static final Mood MOOD_VHS = new Mood(SKY_NONE, 0.90f, 1.02f, 0.085f, -0.015f, 0.02f, 0.035f, 0.055f, 0.02f, -0.02f, 0.80f, 0.74f, 0.62f, 0.12f, 0.98f, 0.88f, 0.72f, 0.50f, 0.07f, 0.05f, 0.06f, 0.56f, 0.52f, 0.48f, 0.25f, 0f, 0f, 0f, 0f, 0xFFFDE68A, 0xFF93C5FD, MODE_DUST, 0.36f, 0.48f);
     private static final Mood MOOD_BW = new Mood(SKY_NONE, 0.0f, 1.24f, 0.035f, 0f, 0f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 0.5f, 0f, 0.92f, 0.92f, 0.92f, 0.65f, 0.01f, 0.01f, 0.01f, 0.52f, 0.52f, 0.52f, 0.28f, 0f, 0f, 0f, 0f, 0xFFF8FAFC, 0xFF94A3B8, MODE_DUST, 0.28f, 0f);
@@ -1198,7 +1191,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         return switch (choice) {
             case "Black Hole" -> MOOD_BLACK_HOLE;
             case "Thunderstorm" -> MOOD_THUNDERSTORM;
-            case "Deep Space" -> MOOD_DEEP_SPACE;
             case "Sandstorm" -> MOOD_SANDSTORM;
             case "Blizzard" -> MOOD_BLIZZARD;
             case "Morning Dawn" -> MOOD_MORNING_DAWN;
@@ -1207,14 +1199,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Sakura Dawn" -> MOOD_SAKURA_DAWN;
             case "Tokyo Rain" -> MOOD_TOKYO_RAIN;
             case "Amber Sunset" -> MOOD_AMBER_SUNSET;
-            case "Supernova" -> MOOD_SUPERNOVA;
             case "Golden Autumn" -> MOOD_GOLDEN_AUTUMN;
             case "Winter Frost" -> MOOD_WINTER_FROST;
             case "Synthwave Sunset" -> MOOD_SYNTHWAVE;
             case "Toxic Haze" -> MOOD_TOXIC_HAZE;
             case "Emerald Mist" -> MOOD_EMERALD_MIST;
-            case "Cosmic Web" -> MOOD_COSMIC_WEB;
             case "Radiant White" -> MOOD_RADIANT_WHITE;
+            case "Bloody Sun" -> MOOD_BLOODY_SUN;
             case "Clear Night" -> MOOD_CLEAR_NIGHT;
             case "VHS 2004" -> MOOD_VHS;
             case "B&W Cinema" -> MOOD_BW;
@@ -1330,16 +1321,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Sakura Dawn" -> SKY_SAKURA_DAWN;
             case "Tokyo Rain" -> SKY_TOKYO_RAIN;
             case "Amber Sunset" -> SKY_AMBER_SUNSET;
-            case "Supernova" -> SKY_SUPERNOVA;
             case "Thunderstorm" -> SKY_THUNDERSTORM;
-            case "Deep Space" -> SKY_DEEP_SPACE;
             case "Golden Autumn" -> SKY_GOLDEN_AUTUMN;
             case "Winter Frost" -> SKY_WINTER_FROST;
             case "Synthwave Sunset" -> SKY_SYNTHWAVE;
             case "Toxic Haze" -> SKY_TOXIC_HAZE;
             case "Emerald Mist" -> SKY_EMERALD_MIST;
-            case "Cosmic Web" -> SKY_COSMIC_WEB;
             case "Radiant White" -> SKY_RADIANT_WHITE;
+            case "Bloody Sun" -> SKY_BLOODY_SUN;
             case "Realistic Sky" -> SKY_REALISTIC;
             default -> SKY_NONE;
         };
@@ -1634,9 +1623,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (m == SKY_REALISTIC) {
             return effectiveSunDirection(mc.world, 0f)[1] < 0.06f;
         }
-        return m == SKY_BLACK_HOLE || m == SKY_DEEP_SPACE || m == SKY_SUPERNOVA
+        return m == SKY_BLACK_HOLE
                 || m == SKY_BLOOD_ECLIPSE || m == SKY_AURORA || m == SKY_THUNDERSTORM
-                || m == SKY_TOKYO_RAIN || m == SKY_SYNTHWAVE || m == SKY_COSMIC_WEB
+                || m == SKY_TOKYO_RAIN || m == SKY_SYNTHWAVE
                 || preset.is("Clear Night");
     }
 
@@ -1663,7 +1652,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return sunBuf;
         }
         switch (m) {
-            case SKY_BLACK_HOLE, SKY_SUPERNOVA -> { sx = 0f; sy = 0.34f; sz = -0.94f; }
+            case SKY_BLACK_HOLE -> { sx = 0f; sy = 0.34f; sz = -0.94f; }
             case SKY_SANDSTORM -> { sx = 0.24f; sy = 0.24f; sz = -0.94f; }
             case SKY_BLIZZARD -> { sx = -0.20f; sy = 0.38f; sz = -0.90f; }
             case SKY_MORNING_DAWN -> { sx = 0.04f; sy = 0.175f; sz = -0.984f; }
@@ -1675,7 +1664,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case SKY_SYNTHWAVE -> { sx = 0f; sy = 0.155f; sz = -0.988f; }
             case SKY_TOXIC_HAZE -> { sx = 0.06f; sy = 0.22f; sz = -0.97f; }
             case SKY_EMERALD_MIST -> { sx = -0.06f; sy = 0.23f; sz = -0.97f; }
-            case SKY_COSMIC_WEB -> { sx = 0f; sy = 0.36f; sz = -0.93f; }
+            case SKY_BLOODY_SUN -> { sx = 0f; sy = 0.145f; sz = -0.989f; }
             case SKY_RADIANT_WHITE -> { sx = 0.08f; sy = 0.42f; sz = -0.90f; }
             default -> {
                 return WorldFx.sunDir(world.getTimeOfDay());
@@ -1701,9 +1690,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         sunProjBuf[2] = 0f;
         int m = skyMode();
         if (world == null || mc.player == null || !zombie.client.render.world.WorldProjection.isReady()
-                || m == SKY_BLACK_HOLE || m == SKY_DEEP_SPACE || m == SKY_SUPERNOVA
+                || m == SKY_BLACK_HOLE
                 || m == SKY_THUNDERSTORM || m == SKY_AURORA || m == SKY_TOKYO_RAIN
-                || m == SKY_COSMIC_WEB || targetMood == MOOD_BW || targetMood == MOOD_VHS) {
+                || targetMood == MOOD_BW || targetMood == MOOD_VHS) {
             return sunProjBuf;
         }
         BlockPos eye = BlockPos.ofFloored(mc.player.getEyePos());
@@ -1948,7 +1937,22 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         puddleSplash(x, y, z, 0.35f);
     }
 
-    public boolean rainMistOn() { return rainMist.isEnabled(); }
+    boolean rainMistOn() { return rainMist.isEnabled(); }
+
+    /** A leaf drip released from rest: falls under real gravity and dies into a tiny wet spray. */
+    public void leafDrip(double x, double y, double z) {
+        if (!WorldFx.worldVisible()) return;
+        int p = eslot();
+        eset(p, x, y, z, windDirX * windStrengthNow * 0.004, -0.012, windDirZ * windStrengthNow * 0.004, y - 6.0);
+        erot[p * 2] = 0f;
+        erot[p * 2 + 1] = 0f;
+        eage[p * 3] = 0f;
+        eage[p * 3 + 1] = 0.85f;
+        eage[p * 3 + 2] = 0.11f;
+        ekind[p] = WorldFx.DROP;
+        ecolor[p] = 0xB8DCEFF5;
+        eheavy[p] = true;
+    }
     public boolean walkSplashOn() { return isEnabled() && walkSplash.isEnabled(); }
 
     /** Fine rebound spray where a raindrop strikes wet earth: tiny mist wisps plus 1-2 micro droplets. */
@@ -2837,7 +2841,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             }
             int j = i * 3;
             if (gravOn || eheavy[i]) {
-                evel[j + 1] -= 0.012 * k;
+                // Water droplets fall at full gravity (~9.6 b/s^2 in velocity units); sparks/dust drift far lighter
+                evel[j + 1] -= (ekind[i] == WorldFx.DROP ? 0.024 : 0.012) * k;
             }
             evel[j] *= drag;
             evel[j + 1] *= drag;
@@ -2846,7 +2851,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             double ny = epos[j + 1] + evel[j + 1] * k;
             double nz = epos[j + 2] + evel[j + 2] * k;
             if (blockSolid(i, nx, ny, nz)) {
-                evel[j + 1] = Math.abs(evel[j + 1]) * 0.42;
+                // Droplets splash to rest on impact (tiny rebound only); dry particles bounce as before
+                evel[j + 1] = Math.abs(evel[j + 1]) * (ekind[i] == WorldFx.DROP ? 0.16 : 0.42);
                 evel[j] *= 0.65;
                 evel[j + 2] *= 0.65;
                 ny = epos[j + 1];

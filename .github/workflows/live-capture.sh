@@ -448,10 +448,8 @@ if [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
     }
     capture_sky "Black Hole"       "black_hole"
     capture_sky "Blood Eclipse"    "blood_eclipse"
-    capture_sky "Supernova"        "supernova"
-    capture_sky "Deep Space"       "deep_space"
     capture_sky "Synthwave Sunset" "synthwave"
-    capture_sky "Cosmic Web"       "cosmic_web"
+    capture_sky "Bloody Sun"       "bloody_sun"
     capture_sky "Radiant White"    "radiant_white"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     ls -l "$CAP"/fresh_*.png "$CAP"/sky_*.png 2>&1 || true
@@ -617,7 +615,7 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     fi
     capture_ambience "Black Hole"       "black_hole"
     capture_ambience "Thunderstorm"     "thunderstorm"
-    capture_ambience "Deep Space"       "deep_space"
+    capture_ambience "Black Hole"       "black_hole"
     capture_ambience "Golden Autumn"    "golden_autumn"
     capture_ambience "Sakura Dawn"      "sakura"
     capture_ambience "Synthwave Sunset" "synthwave"

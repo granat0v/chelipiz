@@ -15,8 +15,7 @@
 //  7 = Sakura Dawn (rich pastel rose-apricot spring clouds, glowing low sun)
 //  8 = Tokyo Rain (dark moody indigo clouds lit from below by cyan/magenta neon city haze)
 //  9 = Amber Sunset (crimson-gold horizon, sculpted dark storm decks with blazing gold silver-lining)
-// 10 = Supernova (JWST-style filamentary expanding shell, ejecta knots, helical pulsar jets, 6-spike core)
-// 18 = Cosmic Web (morphing 3D Voronoi/Worley web where strands emerge, merge & breathe inside each other)
+// 21 = Bloody Sun (huge limb-darkened blood-red sun low over a crimson horizon, maroon storm decks)
 // 19 = Radiant White (bright luminous pearlescent dynamic white sky with silk light waves & 3D white clouds)
 
 in vec2 vUv;
@@ -392,11 +391,13 @@ vec3 renderBlackHole(vec3 dir) {
         exitDir = normalize(dir + toBh * bend * smoothstep(-0.34, 0.32, fwd));
     }
 
-    // Razor-thin golden photon ring (n=1 + whisper-fine n=2 inner edge) grazing the shadow silhouette
+    // Soft golden photon ring (n=1 only) grazing the shadow silhouette. Its width is floored by
+    // both the pixel footprint (fwidth) and the integrator step, so it always renders as ONE
+    // continuous glow — the old whisper-fine n=2 ring broke into a dotted/dashed arc and is gone.
     if (!captured && minR < 2.25) {
-        float ring1 = exp(-pow((minR - 1.505) / 0.044, 2.0));
-        float ring2 = exp(-pow((minR - 1.460) / 0.016, 2.0));
-        accCol += transmittance * (vec3(1.0, 0.86, 0.62) * ring1 * 0.72 + vec3(1.0, 0.96, 0.88) * ring2 * 0.55);
+        float ringW = max(0.085, fwidth(minR) * 1.6);
+        float ring1 = exp(-pow((minR - 1.505) / ringW, 2.0));
+        accCol += transmittance * vec3(1.0, 0.86, 0.62) * ring1 * 0.55;
     }
 
     // Deep pitch-black cosmic backdrop warped into silky Einstein arcs
@@ -750,74 +751,6 @@ vec3 renderAmberSunset(vec3 dir) {
     return aces(col * 1.04);
 }
 
-vec3 renderSupernova(vec3 dir) {
-    // JWST Cassiopeia A / Crab / Veil remnant astrophotography: multi-shell shock filaments,
-    // clumpy ejecta knots, helical bipolar pulsar jets & authentic 6-spike diffraction core
-    vec3 col = vec3(0.004, 0.0045, 0.014);
-    col += starField(dir, 1.65, 1.22);
-
-    vec3 snDir = normalize(vec3(0.0, 0.34, -0.94));
-    vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), snDir));
-    vec3 up = cross(snDir, right);
-    float fwd = dot(dir, snDir);
-    if (fwd > 0.05) {
-        vec2 p = vec2(dot(dir, right), dot(dir, up)) / max(0.32, fwd);
-        float r = length(p);
-        float ang = atan(p.y, p.x);
-
-        // Domain-warped organic shock radius (non-circular exploding remnant like Cas A)
-        float radiusWarp = (fbm2(vec2(cos(ang) * 1.8, sin(ang) * 1.8) + 2.3) - 0.5) * 0.085;
-        float rw = r + radiusWarp;
-
-        // Multi-scale lacy plasma filaments & dense clumpy ejecta knots
-        vec2 flow = vec2(fbm2(p * 4.2 + vec2(uTime * 0.025, -uTime * 0.018)),
-                         fbm2(p * 4.2 - vec2(uTime * 0.018, uTime * 0.022) + 5.7)) - 0.5;
-        vec2 pw = p + flow * 0.08;
-        float webOuter = ridged2(vec2(ang * 5.2 + rw * 3.8, rw * 8.2 - uTime * 0.075));
-        float webFine  = ridged2(pw * 10.5 + vec2(uTime * 0.035, -uTime * 0.028));
-        float knots    = pow(max(0.0, fbm2(pw * 14.0 + 3.4)), 2.2);
-
-        // Outer O-III ionized teal/cyan shock front bow wave
-        float bowRim   = exp(-pow((rw - 0.34) * 11.5, 2.0));
-        float outerEnv = exp(-pow((rw - 0.285) * 5.2, 2.0));
-        // Mid H-alpha / S-II tangled coral-crimson & magenta ejecta shell
-        float innerEnv = exp(-pow((rw - 0.165) * 7.8, 2.0));
-
-        vec3 oiiiShock = mix(vec3(0.05, 0.58, 0.88), vec3(0.24, 0.94, 0.98), smoothstep(0.30, 0.86, webFine));
-        vec3 haShell   = mix(vec3(0.84, 0.14, 0.44), vec3(1.0, 0.46, 0.16), smoothstep(0.28, 0.78, webOuter));
-        vec3 synchCol  = mix(vec3(0.14, 0.24, 0.62), vec3(0.32, 0.09, 0.44), smoothstep(-0.2, 0.2, p.y));
-
-        // Subtle synchrotron interior cavity glow carved by dark dusty pillars
-        float dustCarve = smoothstep(0.46, 0.80, fbm2(pw * 7.5 + 1.9));
-        col += synchCol * exp(-rw * 3.6) * (0.30 + 0.32 * (1.0 - dustCarve));
-        col += oiiiShock * (outerEnv * pow(webOuter, 1.55) * 0.82 + bowRim * pow(webFine, 1.35) * 0.58);
-        col += haShell * (innerEnv * pow(webFine, 1.45) * 0.80 + outerEnv * knots * 0.65);
-
-        // Bright shock-front bow knots glowing at the rim
-        col += vec3(1.0, 0.84, 0.64) * bowRim * smoothstep(0.28, 0.72, knots) * 0.55;
-
-        // Relativistic twisted helical bipolar pulsar jets with Doppler-asymmetric traveling knots
-        vec2 jp = vec2(p.x * 0.84 - p.y * 0.54, p.x * 0.54 + p.y * 0.84);
-        float wobble = sin(jp.y * 18.0 - uTime * 2.2) * 0.008 * clamp(abs(jp.y) * 3.5, 0.0, 1.0);
-        float jetWidth = 0.011 + abs(jp.y) * 0.048;
-        float jetEnv = exp(-pow((jp.x - wobble) / jetWidth, 2.0)) * exp(-abs(jp.y) * 3.4);
-        float knotWave = pow(0.5 + 0.5 * sin(abs(jp.y) * 28.0 - uTime * 4.0 + vnoise2(jp * 12.0) * 1.8), 2.0);
-        float dopplerJet = jp.y >= 0.0 ? 1.15 : 0.72; // approaching upper jet glows brighter
-        col += mix(vec3(0.32, 0.66, 1.0), vec3(0.76, 0.94, 1.0), knotWave) * jetEnv * (0.45 + 0.75 * knotWave) * dopplerJet * 0.92;
-
-        // Crisp neutron star pulsar core + authentic JWST 6-point hexagonal diffraction spikes
-        float core = exp(-r * 44.0);
-        float h1 = exp(-abs(p.y) * 175.0) * exp(-abs(p.x) * 5.2);
-        float h2 = exp(-abs(p.x * 0.866 + p.y * 0.5) * 175.0) * exp(-r * 5.8);
-        float h3 = exp(-abs(p.x * 0.866 - p.y * 0.5) * 175.0) * exp(-r * 5.8);
-        float hSoft = exp(-abs(p.x) * 220.0) * exp(-r * 9.5) * 0.35;
-        vec3 spikeTint = mix(vec3(0.95, 0.98, 1.0), vec3(0.46, 0.82, 1.0), smoothstep(0.04, 0.24, r));
-        col += vec3(0.98, 0.99, 1.0) * core * 2.1 + spikeTint * (h1 + h2 + h3 + hSoft) * 0.44;
-    }
-
-    col = mix(vec3(0.018, 0.015, 0.040), col, smoothstep(-0.02, 0.14, dir.y));
-    return aces(col * 1.05);
-}
 
 // ------------------------------------------------------------------ 11: Thunderstorm
 vec3 renderThunderstorm(vec3 dir) {
@@ -851,92 +784,6 @@ vec3 renderThunderstorm(vec3 dir) {
     return aces(col * 1.10);
 }
 
-// ------------------------------------------------------------------ 12: Deep Space (Bortle-1 Astrophotography)
-vec3 renderDeepSpace(vec3 dir) {
-    vec3 col = vec3(0.0025, 0.0035, 0.011);
-    // Crisp multi-temperature 3-layer astronomical starfield
-    col += starField(dir, 1.95, 1.38);
-
-    // Subtle atmospheric horizon scintillation sparkle band
-    float lowBand = exp(-max(0.0, dir.y) * 14.0) * smoothstep(-0.02, 0.06, dir.y);
-
-    // Diagonal Milky Way galactic plane rising cleanly across the forward (-Z) sky
-    vec3 mwN = normalize(vec3(-0.72, 0.66, 0.20));
-    float planeDist = dot(dir, mwN);
-    float wideBand = exp(-planeDist * planeDist * 8.2);
-    float tightBand = exp(-planeDist * planeDist * 30.0);
-    if (wideBand > 0.004) {
-        vec3 p = dir * 3.5 + vec3(0.0, 0.0, uTime * 0.0018);
-        float c1 = fbm3(p);
-        float c2 = fbm3(p * 2.6 + vec3(2.9, -1.7, 4.1));
-        float c3 = fbm3(p * 5.2 + vec3(-1.3, 3.2, 1.7));
-        float fineCloud = fbm3(p * 9.5 + vec3(4.2, -2.8, 1.1));
-
-        vec3 coreDir = normalize(vec3(-0.10, 0.26, -0.96));
-        float coreGlow = pow(max(0.0, dot(dir, coreDir)), 4.6);
-
-        vec3 outerIndigo = vec3(0.075, 0.13, 0.34);
-        vec3 silverBlue  = vec3(0.28, 0.37, 0.58);
-        vec3 goldBulge   = vec3(1.0, 0.78, 0.50);
-        vec3 mwCol = mix(outerIndigo, silverBlue, smoothstep(0.26, 0.76, c1 * 0.58 + c2 * 0.42));
-        mwCol = mix(mwCol, goldBulge, clamp(coreGlow * (0.50 + 0.50 * c2), 0.0, 0.92));
-
-        // Realistic H-II emission knots & subtle glowing star-cloud clumps
-        float hii = smoothstep(0.60, 0.82, c3) * smoothstep(0.32, 0.74, c1) * tightBand;
-        float clumps = smoothstep(0.45, 0.86, fineCloud) * wideBand;
-        col += mwCol * wideBand * (0.24 + 0.84 * c1 + 0.22 * clumps) * 0.70;
-        col += vec3(0.98, 0.76, 0.50) * coreGlow * tightBand * (0.45 + 0.55 * c2) * 0.56;
-        col += vec3(0.64, 0.24, 0.42) * hii * 0.48;
-
-        // Great Rift dark molecular dust lanes with translucent warm-brown dust edges
-        float dustField = fbm3(dir * 5.4 + vec3(1.1, 3.7, 0.4));
-        float dust = smoothstep(0.42, 0.74, dustField) * tightBand;
-        float dustEdge = smoothstep(0.36, 0.48, dustField) * (1.0 - smoothstep(0.48, 0.62, dustField)) * tightBand;
-        col += vec3(0.24, 0.14, 0.09) * dustEdge * 0.28;
-        col *= 1.0 - 0.78 * dust;
-    }
-
-    // Distant faint spiral galaxy (Andromeda-inspired) tucked quietly off-axis
-    vec3 galDir = normalize(vec3(0.46, 0.44, -0.77));
-    vec3 gRight = normalize(cross(vec3(0.0, 1.0, 0.0), galDir));
-    vec3 gUp = cross(galDir, gRight);
-    float gFwd = dot(dir, galDir);
-    if (gFwd > 0.25) {
-        vec2 gp = vec2(dot(dir, gRight), dot(dir, gUp)) / max(0.35, gFwd);
-        vec2 gr = vec2(gp.x * 0.82 + gp.y * 0.57, (-gp.x * 0.57 + gp.y * 0.82) * 2.8);
-        float gd = length(gr);
-        if (gd < 0.26) {
-            float gAng = atan(gr.y, gr.x);
-            float arm = 0.55 + 0.45 * sin(gAng * 2.0 - gd * 38.0 + fbm2(gr * 18.0) * 2.4);
-            float gDisc = exp(-gd * 18.0) * arm;
-            float gCore = exp(-gd * 42.0);
-            col += vec3(0.38, 0.52, 0.82) * gDisc * 0.34 + vec3(1.0, 0.86, 0.64) * gCore * 0.65;
-        }
-    }
-
-    // Occasional faint high-altitude ionized meteor streak
-    float mCycle = uTime * 0.14;
-    float mId = floor(mCycle);
-    float mAge = fract(mCycle) * 7.1;
-    if (mAge < 0.75) {
-        vec3 rM = hash33(vec3(mId, 3.1, 11.7));
-        vec3 mStart = normalize(vec3((rM.x - 0.5) * 1.4, 0.38 + 0.45 * rM.y, -0.92 + (rM.z - 0.5) * 0.6));
-        vec3 mDir = normalize(vec3(0.65, -0.45, 0.12));
-        float prog = mAge / 0.75;
-        vec3 head = normalize(mStart + mDir * (0.34 * prog));
-        vec3 tail = normalize(mStart + mDir * (0.34 * max(0.0, prog - 0.18)));
-        vec3 seg = head - tail;
-        float q = clamp(dot(dir - tail, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
-        float md = length(dir - (tail + seg * q));
-        float mAlpha = smoothstep(0.0022, 0.0, md) * q * q * sin(prog * 3.14159);
-        col += mix(vec3(0.35, 0.95, 0.72), vec3(1.0, 0.98, 0.95), q) * mAlpha * 1.45;
-    }
-
-    // Authentic subtle green-teal atmospheric oxygen airglow hugging the horizon
-    col += vec3(0.018, 0.044, 0.048) * lowBand * 0.68;
-    col += vec3(0.012, 0.022, 0.050) * exp(-max(0.0, dir.y) * 9.0) * 0.42;
-    return aces(col * 1.10);
-}
 
 // ------------------------------------------------------------------ 13: Golden Autumn
 vec3 renderGoldenAutumn(vec3 dir) {
@@ -1149,90 +996,6 @@ vec3 renderEmeraldMist(vec3 dir) {
     return aces(col * 1.04);
 }
 
-// ------------------------------------------------------------------ 18: Cosmic Web (interlocking morphing 3D web)
-// 3D animated Worley/Voronoi cellular membrane: returns vec4(f1, f2 - f1, tripleJunctionGlow, cellHash)
-vec4 worleyWeb3(vec3 p, float t) {
-    vec3 n = floor(p);
-    vec3 f = fract(p);
-    float f1 = 8.0;
-    float f2 = 8.0;
-    float f3 = 8.0;
-    float bestHash = 0.0;
-    for (int z = -1; z <= 1; z++) {
-        for (int y = -1; y <= 1; y++) {
-            for (int x = -1; x <= 1; x++) {
-                vec3 g = vec3(float(x), float(y), float(z));
-                vec3 rnd = hash33(n + g);
-                vec3 orbit = 0.5 + 0.34 * sin(t * (0.45 + 0.55 * rnd) + 6.28318 * rnd.yzx);
-                vec3 r = g + orbit - f;
-                float d = sqrt(dot(r, r) + 1e-5);
-                if (d < f1) {
-                    f3 = f2;
-                    f2 = f1;
-                    f1 = d;
-                    bestHash = rnd.x;
-                } else if (d < f2) {
-                    f3 = f2;
-                    f2 = d;
-                } else if (d < f3) {
-                    f3 = d;
-                }
-            }
-        }
-    }
-    float edge = f2 - f1;
-    float junction = exp(-(edge * 11.5 + (f3 - f2) * 9.5));
-    return vec4(f1, edge, junction, bestHash);
-}
-
-vec3 renderCosmicWeb(vec3 dir) {
-    // Deep obsidian-indigo void with subtle twinkling stars behind breathing interlocking webs
-    vec3 col = mix(vec3(0.012, 0.016, 0.032), vec3(0.004, 0.005, 0.014), smoothstep(-0.05, 0.65, dir.y));
-    col += starField(dir, 0.95, 0.58 * smoothstep(-0.02, 0.25, dir.y));
-
-    float t = uTime * 0.62;
-    // Smooth spherical domain warp so filaments continuously flex, emerge & pass into one another
-    vec3 wFlow = vec3(
-        fbm3(dir * 2.3 + vec3(t * 0.09, -t * 0.06, 1.4)),
-        fbm3(dir * 2.3 + vec3(-t * 0.07, t * 0.08, 4.9)),
-        fbm3(dir * 2.3 + vec3(2.8, t * 0.05, -t * 0.09))
-    ) - 0.5;
-    float breathe = 0.5 + 0.5 * sin(t * 0.55);
-
-    // Layer 1: deep inner gossamer web (smaller scale, counter-rotating drift)
-    vec3 dInner = rotY(dir, -uTime * 0.016);
-    vec4 web2 = worleyWeb3(dInner * 7.2 - wFlow * 0.85, t * 0.88 + 3.1);
-    float strand2 = exp(-web2.y * 24.0);
-    float halo2 = exp(-web2.y * 7.5);
-    float pulse2 = 0.45 + 0.55 * sin(web2.x * 16.0 - t * 2.6 + web2.w * 20.0);
-    vec3 tint2 = mix(vec3(0.24, 0.48, 0.82), vec3(0.62, 0.42, 0.88), web2.w);
-    col += tint2 * (strand2 * (0.45 + 0.55 * pulse2) * 0.52 + halo2 * 0.10);
-    col += vec3(0.76, 0.88, 1.0) * web2.z * (0.45 + 0.55 * pulse2) * 0.58;
-
-    // Layer 2: hero foreground luminous web (strands pinch, fuse into bright hubs, split & re-merge!)
-    vec3 dHero = rotY(dir, uTime * 0.012);
-    float warpAmt = 0.52 + 0.28 * breathe;
-    vec4 web1 = worleyWeb3(dHero * 3.9 + wFlow * warpAmt, t);
-    float strandCore = exp(-web1.y * 34.0);
-    float strandSilk = exp(-web1.y * 12.0);
-    float membrane   = exp(-web1.y * 3.6) * smoothstep(0.18, 0.72, fbm3(dHero * 5.0 + wFlow * 1.4));
-    float travel = pow(0.5 + 0.5 * sin(web1.x * 14.0 - t * 3.4 + web1.w * 18.0), 2.0);
-    float mergeGlow = web1.z * (0.65 + 0.65 * travel);
-
-    // Subtle pearlescent silver-cyan filament palette with warm-violet junction iridescence
-    vec3 rimHue = mix(vec3(0.32, 0.74, 1.0), vec3(0.78, 0.56, 1.0), 0.5 + 0.5 * sin(web1.w * 6.283 + uTime * 0.22));
-    vec3 heroWhite = vec3(0.96, 0.98, 1.0);
-
-    // Interpenetration glint where foreground and inner webs cross paths
-    float crossSpark = smoothstep(0.28, 0.85, strandSilk * (strand2 + web2.z));
-    col += rimHue * (membrane * 0.22 + strandSilk * (0.34 + 0.36 * travel));
-    col += heroWhite * (strandCore * (0.95 + 0.65 * travel) + mergeGlow * 1.35 + crossSpark * 1.15);
-
-    // Soft cool abyssal horizon veil
-    col = mix(vec3(0.012, 0.018, 0.036), col, smoothstep(-0.04, 0.14, dir.y));
-    return aces(col * 1.08);
-}
-
 // ------------------------------------------------------------------ 19: Radiant White (luminous dynamic pearlescent white)
 vec3 renderRadiantWhite(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
@@ -1300,6 +1063,54 @@ vec3 renderRadiantWhite(vec3 dir) {
     return clamp(mapped, 0.0, 1.0);
 }
 
+
+
+// ------------------------------------------------------------------ 21: Bloody Sun (кровавое солнце)
+vec3 renderBloodySun(vec3 dir) {
+    vec3 sunDir = normalize(vec3(0.0, 0.145, -0.989));
+    float cosT = dot(dir, sunDir);
+    float sunDot = max(cosT, 0.0);
+    float up = clamp(dir.y, 0.0, 1.0);
+    vec2 dirAz = normalize(dir.xz + vec2(1e-5, 0.0));
+    vec2 sunAz = normalize(sunDir.xz + vec2(1e-5, 0.0));
+    float azSun = pow(max(dot(dirAz, sunAz), 0.0), 2.0);
+
+    // Crimson gradient: dark wine zenith -> blood-red mid sky -> scarlet horizon toward the sun
+    vec3 hor = mix(vec3(0.50, 0.09, 0.13), vec3(1.05, 0.25, 0.09), azSun);
+    vec3 col = mix(hor, vec3(0.36, 0.045, 0.085), smoothstep(0.0, 0.22, up));
+    col = mix(col, vec3(0.09, 0.015, 0.045), smoothstep(0.18, 0.65, up));
+    col += starField(dir, 0.7, 0.5) * smoothstep(0.25, 0.7, up) * (1.0 - azSun * 0.7) * 0.6;
+
+    // The bloody sun itself: huge low disc, limb-darkened, granulated surface churn
+    vec3 sr = normalize(cross(sunDir, vec3(0.0, 1.0, 0.0)));
+    vec3 su = cross(sr, sunDir);
+    vec2 dp = vec2(dot(dir, sr), dot(dir, su)) / max(cosT, 0.2);
+    float ang = acos(clamp(cosT, -1.0, 1.0));
+    float discT = 1.0 - smoothstep(0.085, 0.115, ang);
+    float gran = fbm2(dp * 38.0 + vec2(uTime * 0.03, 0.0)) * 0.6 + fbm2(dp * 120.0 - uTime * 0.02) * 0.4;
+    float limbK = mix(0.42, 1.18, pow(clamp(1.0 - pow(length(dp) / 0.115, 2.0), 0.0, 1.0), 0.6));
+    vec3 discCol = mix(vec3(0.82, 0.075, 0.028), vec3(1.28, 0.40, 0.12), gran) * limbK;
+    col += discCol * discT * smoothstep(-0.08, 0.01, dir.y);
+    col += vec3(1.25, 0.52, 0.20) * smoothstep(0.9993, 0.9998, sunDot) * smoothstep(-0.05, 0.02, dir.y);
+
+    // Corona rays + wide blood halo (strength follows the Sun glare setting)
+    float rayWave = 0.75 + 0.45 * sin(atan(dp.y, dp.x + 1e-5) * 9.0 + gran * 4.0 - uTime * 0.15);
+    float corona = pow(sunDot, 90.0) * 0.9 + pow(sunDot, 10.0) * 0.35 + pow(sunDot, 3.0) * 0.12;
+    col += vec3(1.0, 0.24, 0.08) * corona * rayWave * (0.35 + 0.65 * clamp(uGlareStrength, 0.0, 2.0)) * smoothstep(-0.06, 0.02, dir.y);
+
+    // Dark maroon storm decks, blood-lit toward the sun, crimson silver-lining
+    vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.012, uTime * 0.004), 1.2, 0.62,
+                            vec3(0.16, 0.03, 0.05), vec3(0.72, 0.16, 0.10), vec3(1.05, 0.42, 0.18),
+                            0.30, 0.9, 0.92);
+    col = mix(col, cl.rgb, cl.a * 0.92);
+    // Forward scatter burning through thin cloud near the corona
+    col += vec3(1.0, 0.30, 0.10) * pow(sunDot, 18.0) * 0.30 * (1.0 - cl.a * 0.5);
+
+    // Ash-dust horizon band
+    float ash = exp(-max(dir.y, 0.0) * 7.0);
+    col = mix(col, vec3(0.62, 0.16, 0.10), ash * 0.35);
+    return aces(col * 1.06);
+}
 
 // ------------------------------------------------------------------ Unified Realistic Sky (mode 20)
 // ONE dome driven purely by the clock (uDayPhase) + weather (uCloudCover): the sun arcs dawn->noon->
@@ -1400,22 +1211,20 @@ void main() {
     else if (uMode == 7)  col = renderSakuraDawn(dir);
     else if (uMode == 8)  col = renderTokyoRain(dir);
     else if (uMode == 9)  col = renderAmberSunset(dir);
-    else if (uMode == 10) col = renderSupernova(dir);
     else if (uMode == 11) col = renderThunderstorm(dir);
-    else if (uMode == 12) col = renderDeepSpace(dir);
     else if (uMode == 13) col = renderGoldenAutumn(dir);
     else if (uMode == 14) col = renderWinterFrost(dir);
     else if (uMode == 15) col = renderSynthwave(dir);
     else if (uMode == 16) col = renderToxicHaze(dir);
     else if (uMode == 17) col = renderEmeraldMist(dir);
-    else if (uMode == 18) col = renderCosmicWeb(dir);
     else if (uMode == 19) col = renderRadiantWhite(dir);
+    else if (uMode == 21) col = renderBloodySun(dir);
     else                  col = renderRealisticSky(dir);
 
     if (any(isnan(col)) || any(isinf(col))) {
         col = uFogColor;
     }
-    if (uFlash > 0.001 && uMode != 1 && uMode != 11 && uMode != 18 && uMode != 19) {
+    if (uFlash > 0.001 && uMode != 1 && uMode != 11 && uMode != 19 && uMode != 21) {
         col += vec3(0.55, 0.70, 1.0) * uFlash * 0.35;
     }
     // Each sky blends naturally into its OWN horizon atmosphere — NEVER raw mismatched vanilla grey-blue fog!
@@ -1428,15 +1237,13 @@ void main() {
                     : uMode == 7  ? vec3(0.92, 0.62, 0.70)
                     : uMode == 8  ? vec3(0.06, 0.08, 0.22)
                     : uMode == 9  ? vec3(0.84, 0.34, 0.14)
-                    : uMode == 10 ? vec3(0.018, 0.014, 0.042)
                     : uMode == 11 ? vec3(0.08, 0.11, 0.17)
-                    : uMode == 12 ? vec3(0.006, 0.009, 0.022)
                     : uMode == 13 ? vec3(0.84, 0.52, 0.26)
                     : uMode == 14 ? vec3(0.72, 0.84, 0.94)
                     : uMode == 15 ? vec3(0.45, 0.14, 0.42)
                     : uMode == 16 ? vec3(0.24, 0.26, 0.12)
                     : uMode == 17 ? vec3(0.24, 0.52, 0.48)
-                    : uMode == 18 ? vec3(0.010, 0.016, 0.034)
+                    : uMode == 21 ? vec3(0.78, 0.20, 0.09)
                     :               vec3(0.91, 0.92, 0.94);
 
     if (uMode == 20) {
