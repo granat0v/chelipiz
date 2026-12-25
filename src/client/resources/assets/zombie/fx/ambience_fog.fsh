@@ -1,7 +1,8 @@
 #version 330 core
 
 // Ultra-fast, flexible volumetric height fog (rendered at HALF resolution with linear upsampling -> 4x faster!):
-// - Adaptive 5 / 7 / 10 step raymarch with Interleaved Gradient Noise jitter (smooth & zero banding)
+// - Adaptive 8 / 11 / 14 step raymarch with Interleaved Gradient Noise jitter (smooth & zero banding)
+// - Dynamics v3: travelling gust waves roll banks + ceiling, patchy horizon melt, counter-scrolling sky patches
 // - Rich fog styles (uFogStyle):
 //     0 = Morning mist   (milky-amber ground waves hugging grass & valleys)
 //     1 = Dense valley   (heavy tall cinematic valley fog wall)
@@ -99,6 +100,12 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     // Billowing fog top surface: the layer's ceiling undulates with the same drifting noise field,
     // so the mist rolls in waves instead of ending at one dead-flat virtual plane.
     float topWave = fastShadow ? 0.0 : (vnoise3(vec3(pos.xz * 0.030 + windSlow.xz * 0.35, 7.31)) - 0.5) * hScale * 0.55;
+    if (!fastShadow) {
+        // Second travelling wave so the fog ceiling rolls downwind instead of sitting on one noise octave
+        float perp = dot(pos.xz, vec2(-uWindDir.y, uWindDir.x));
+        topWave += sin(dot(pos.xz, uWindDir) * 0.045 - uTime * (0.25 + 0.55 * max(0.0, uWindSpeed))
+                     + sin(perp * 0.030 + uTime * 0.17) * 1.3) * hScale * 0.16;
+    }
     float relYT = relY - topWave;
     float groundBand = exp(-max(0.0, relYT + 1.2) / groundH);
     float atmosH = (uFogStyle == 6) ? hScale * 3.0 : (uFogStyle == 1 ? hScale * 2.2 : hScale * 1.35);
@@ -113,7 +120,7 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
                      : (uFogStyle == 7) ? (groundBand * 0.85 + atmosBand * 0.45)
                      : (uFogStyle == 8) ? (groundBand * 1.00 + atmosBand * 0.55)
                                         : (groundBand * 0.55 + atmosBand * 0.24);
-    if (baseWeight < 0.02) {
+    if (baseWeight < 0.03) {
         return 0.0;
     }
     if (uDrift <= 0.01) {
@@ -130,10 +137,12 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     float n = fastShadow ? vnoise3(q) : mistNoise(q, windFast);
     float halfW = mix(0.40, 0.14, clamp(uContrast, 0.0, 1.5) / 1.5);
     float sculpted = smoothstep(0.5 - halfW, 0.5 + halfW, n);
-    float minP = (uFogStyle == 6) ? 0.62 : (uFogStyle == 1 ? 0.42 : 0.14);
-    float maxP = (uFogStyle == 0 || uFogStyle == 5) ? 2.25 : (uFogStyle == 1 || uFogStyle == 6 ? 2.35 : 2.05);
+    // Wider bank/gap contrast: clear lanes between rolling banks become visible 3D structure
+    float minP = (uFogStyle == 6) ? 0.45 : (uFogStyle == 1 ? 0.24 : (uFogStyle == 0 || uFogStyle == 5) ? 0.07 : 0.12);
+    float maxP = (uFogStyle == 0 || uFogStyle == 5) ? 2.55 : (uFogStyle == 1 || uFogStyle == 6 ? 2.55 : 2.15);
     float wisp = mix(1.0, mix(minP, maxP, sculpted), uDrift * (0.68 + 0.32 * groundBand));
-    float swell = 0.88 + 0.18 * sin(uTime * 0.28 * max(0.2, uWindSpeed) + dot(pos.xz, uWindDir) * 0.045);
+    float swell = 0.86 + 0.20 * sin(uTime * 0.28 * max(0.2, uWindSpeed) + dot(pos.xz, uWindDir) * 0.045)
+                       + 0.11 * sin(dot(pos.xz, vec2(-uWindDir.y, uWindDir.x)) * 0.081 - uTime * 0.19 * max(0.2, uWindSpeed));
     return baseWeight * wisp * swell;
 }
 
@@ -200,7 +209,12 @@ void main() {
         float band = exp(-max(0.0, rayDir.y + 0.015) * hSpan);
         float wSpd = 2.6 * max(0.0, uWindSpeed);
         vec3 hPos = uCamPos + rayDir * 60.0 + vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * wSpd);
-        float hWave = uDrift > 0.01 ? mix(0.80, 1.24, vnoise3(hPos * vec3(0.036, 0.07, 0.036))) : 1.0;
+        float hWave = uDrift > 0.01 ? mix(0.68, 1.38, vnoise3(hPos * vec3(0.036, 0.07, 0.036))) : 1.0;
+        if (uDrift > 0.01) {
+            // Counter-scrolling patch layer: horizon fog breaks into moving lobes, never one flat slab
+            float hPatch = vnoise3(hPos * vec3(0.105, 0.16, 0.105) - vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * 0.9 * max(0.0, uWindSpeed)));
+            hWave *= mix(0.82, 1.18, hPatch);
+        }
         float skyBoost = (uFogStyle == 6) ? 1.25 : (uFogStyle == 1 ? 1.15 : (uFogStyle == 0 ? 1.06 : 1.0));
         float skyA = clamp(band * hWave * uStrength * min(0.98, (0.46 + uDensity * 0.56) * skyBoost)
                 * (uKeepSpace > 0.5 ? 0.22 : 1.0), 0.0, 0.97);
@@ -225,7 +239,7 @@ void main() {
         return;
     }
 
-    int steps = (uQuality >= 2) ? 16 : (uQuality == 1 ? 12 : 8);
+    int steps = (uQuality >= 2) ? 14 : (uQuality == 1 ? 11 : 8);
     float span = marchMax - startDist;
     float jitter = ign(gl_FragCoord.xy + fract(uTime * 0.37) * 19.0);
     float baseSpd = (uFogStyle == 3) ? 4.8 : (uFogStyle == 0 ? 2.6 : 2.1);
@@ -273,6 +287,10 @@ void main() {
         if (uQuality >= 1 && sunHeight > 0.04 && dens > 0.08) {
             // Fast 1-octave shadow tap only inside visible mist pockets
             float dSun = fogSampleDensity(p + sunStep, windSlow, windFast, true);
+            if (uQuality >= 2) {
+                // Ultra only: second nearer tap averages the shadow so sunlit crests shade smoothly
+                dSun = 0.5 * (dSun + fogSampleDensity(p + sunStep * 0.45, windSlow, windFast, true));
+            }
             sunLit = clamp(exp(-dSun * 1.05) * 1.22, 0.18, 1.04);
         } else {
             sunLit = clamp(0.45 + (p.y - uFogHeight) * 0.04, 0.22, 0.96);
@@ -298,6 +316,11 @@ void main() {
         vec3 meltCol = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.68 * uRays) + flashCol * 0.60
                        + vec3(1.0, 0.90, 0.74) * pow(max(cosTheta, 0.0), 120.0) * uGlare * uRays * sunHeight * 0.9;
         float meltStrength = chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97);
+        if (uDrift > 0.01) {
+            // Patchy horizon melt: the far edge dissolves in drifting lobes, not a uniform bright line
+            float meltPatch = mix(0.74, 1.18, vnoise3(vec3(rayDir.xz * 7.0 + windSlow.xz * 0.02, 4.2)));
+            meltStrength = clamp(meltStrength * meltPatch, 0.0, 0.97);
+        }
         vec3 curCol = fogAlpha > 0.001 ? inScatter / fogAlpha : meltCol;
         float outA = max(fogAlpha, meltStrength);
         vec3 blended = mix(curCol, meltCol, chunkMelt * 0.78);

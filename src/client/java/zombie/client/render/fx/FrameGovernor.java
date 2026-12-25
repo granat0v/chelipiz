@@ -42,10 +42,13 @@ public final class FrameGovernor {
         evalAccumNs += dtNs;
         if (evalAccumNs >= 1_000_000_000L) {
             evalAccumNs = 0L;
+            // Asymmetric upgrades: returning to lower (sharper) tiers needs extra headroom,
+            // so resolution does not oscillate up/down around the threshold and pop.
+            float goodMs = level >= 2 ? 15f : 13f;
             if (emaMs > 30f) {
                 badStreak++;
                 goodStreak = 0;
-            } else if (emaMs < 15f) {
+            } else if (emaMs < goodMs) {
                 goodStreak++;
                 badStreak = 0;
             } else {
@@ -66,9 +69,13 @@ public final class FrameGovernor {
         return level;
     }
 
-    /** Sky raymarch resolution divisor: full-res at level 0, half-res above. */
+    /** Sky raymarch resolution divisor: full-res at level 0, half above, third at the lowest tier. */
     public static int skyDiv() {
-        return level == 0 ? 1 : 2;
+        return switch (level) {
+            case 0 -> 1;
+            case 1 -> 2;
+            default -> 3;
+        };
     }
 
     /** Volumetric cloud raymarch steps (shader loop cap is 12). */
@@ -76,13 +83,22 @@ public final class FrameGovernor {
         return switch (level) {
             case 0 -> 12;
             case 1 -> 10;
-            default -> 9;
+            default -> 8;
         };
     }
 
-    /** Volumetric fog resolution divisor. */
+    /** Volumetric fog resolution divisor. Fog is a soft subject: third-res upscales cleanly. */
     public static int fogDiv() {
-        return level == 0 ? 1 : 2;
+        return switch (level) {
+            case 0 -> 1;
+            case 1 -> 2;
+            default -> 3;
+        };
+    }
+
+    /** Cap for the user/automatic fog raymarch quality (0 fast, 1 balanced, 2 ultra). */
+    public static int fogQualityCap() {
+        return level >= 2 ? 1 : 2;
     }
 
     /** Fullscreen post divisor: grading stays full-res except at the lowest tier. */

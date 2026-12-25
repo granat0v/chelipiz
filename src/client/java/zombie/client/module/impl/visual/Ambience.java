@@ -751,12 +751,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     // ------------------------------------------------------------------ blended live mood state
     private boolean moodInit;
     private Mood targetMood = MOOD_FOREST;
+    private int lastSkyFadeMode = -1;
+    private long skyFadeStartNs;
     private long lastMoodNs;
     private long lastShotPollNs;
     private String shotOverride;
     private boolean shotFireflies;
     private boolean shotBlood;
     private long shotTimeTicks = -1L;
+    private int shotFogStyle = -1;
     private String shotWeather = "";
     private int activeSeason = SEASON_SUMMER;
 
@@ -1075,6 +1078,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 shotBlood = raw.contains("|blood");
                 shotTimeTicks = -1L;
                 shotWeather = "";
+                shotFogStyle = -1;
                 for (String tok : raw.split("\\|")) {
                     String tkn = tok.trim().toLowerCase(Locale.ROOT);
                     if (tkn.startsWith("t") && tkn.length() > 1 && Character.isDigit(tkn.charAt(1))) {
@@ -1082,6 +1086,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     } else if (tkn.equals("wrain")) shotWeather = "Rain";
                     else if (tkn.equals("wthunder")) shotWeather = "Thunderstorm";
                     else if (tkn.equals("wclear")) shotWeather = "Clear";
+                    else if (tkn.startsWith("fog") && tkn.length() > 3 && Character.isDigit(tkn.charAt(3))) {
+                        try {
+                            int f = Integer.parseInt(tkn.substring(3));
+                            if (f >= 0 && f <= 8) shotFogStyle = f;
+                        } catch (NumberFormatException ignored) { }
+                    }
                 }
             } else {
                 shotOverride = null;
@@ -1089,6 +1099,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 shotBlood = false;
                 shotTimeTicks = -1L;
                 shotWeather = "";
+                shotFogStyle = -1;
             }
         } catch (Throwable ignored) {
             shotOverride = null;
@@ -1096,6 +1107,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             shotBlood = false;
             shotTimeTicks = -1L;
             shotWeather = "";
+            shotFogStyle = -1;
         }
     }
 
@@ -1147,7 +1159,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         }
         syncVanillaClouds();
 
-        float k = moodInit ? Math.min(1f, dt * 3.5f) : 1f;
+        // Slower grading/fog blend (~1.5 s): preset and auto-mood changes melt instead of snapping
+        float k = moodInit ? Math.min(1f, dt * 2.2f) : 1f;
         moodInit = true;
         curSat += (next.sat - curSat) * k;
         curContrast += (next.contrast - curContrast) * k;
@@ -1335,7 +1348,19 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public float skyStrength() {
-        return skyDome.isEnabled() ? Math.min(1f, Math.max(0f, skyOpacity.getFloat() / 100f)) : 0f;
+        float base = skyDome.isEnabled() ? Math.min(1f, Math.max(0f, skyOpacity.getFloat() / 100f)) : 0f;
+        int mode = skyMode();
+        long now = System.nanoTime();
+        if (mode != lastSkyFadeMode) {
+            lastSkyFadeMode = mode;
+            skyFadeStartNs = now;
+        }
+        // Dynamics: a fresh dome (preset switch, first load, override change) eases in over
+        // ~0.55 s from 55% instead of popping in one frame. Starting at 0.55 keeps vanilla
+        // sky from bleeding through mid-transition (Black Hole stays solid black).
+        float t = Math.min(1f, Math.max(0f, (now - skyFadeStartNs) / 550_000_000f));
+        float env = 0.55f + 0.45f * t * t * (3f - 2f * t);
+        return base * env;
     }
 
     public float skyYawRad() {
@@ -1370,6 +1395,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         dawnDusk = Math.min(1f, dawnDusk);
         long driftTicks = mc.world != null ? mc.world.getTime() : effectiveTimeOfDayTicks();
         float drift = 0.5f + 0.5f * (float) Math.sin(driftTicks * 0.0007);
+        // Faster gust breathing on top: coverage visibly thickens/thins over ~30-90 s cloudscape cycles
+        float gust = 0.5f + 0.5f * (float) Math.sin(driftTicks * 0.0017 + Math.sin(driftTicks * 0.00043) * 1.7);
+        drift = Math.max(0f, Math.min(1f, drift * 0.72f + gust * 0.28f));
         if (weatherIsClear()) {
             return Math.max(0f, Math.min(1f, 0.30f + 0.16f * drift + 0.14f * dawnDusk));
         }
@@ -1502,6 +1530,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         };
     }
     public int fogStyleIndex() {
+        if (shotFogStyle >= 0) return shotFogStyle;
         return switch (fogStyle.get()) {
             case "Dense valley" -> 1;
             case "Atmospheric" -> 2;

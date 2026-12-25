@@ -1,6 +1,6 @@
 #version 330 core
 
-// AmbienceSkyPass v2: photorealistic procedural 3D sky dome strictly on sky pixels (depth >= 0.99995).
+// AmbienceSkyPass v3 (Dynamics): photorealistic procedural 3D sky dome strictly on sky pixels (depth >= 0.99995).
 // Uses inverse projection/view for exact per-pixel world rays, ACES Filmic tonemapping,
 // filamentary ridged fBM for nebulae/plasma, cloud-occluded crepuscular rays, and screen dithering.
 //
@@ -182,9 +182,10 @@ float fbm3warp(vec3 p) {
 float cloudProfile(float shape, float h, float coverage) {
     // Contrast-stretch the field, then map coverage onto a reachable threshold range:
     // 0.30 (clear-day scatter) -> sparse cumulus, 0.6 -> broken deck, 0.85+ -> overcast
-    shape = clamp(shape * 1.28 - 0.14, 0.0, 1.0);
-    float thresh = mix(0.80, 0.28, pow(clamp(coverage, 0.0, 1.0), 0.8));
-    float prof = smoothstep(0.0, 0.30, h) * (1.0 - smoothstep(0.60, 1.0, h) * 0.65);
+    shape = clamp(shape * 1.38 - 0.19, 0.0, 1.0);
+    float thresh = mix(0.78, 0.23, pow(clamp(coverage, 0.0, 1.0), 0.75));
+    // Taller puffs: density survives higher into the slab, bases stay defined
+    float prof = smoothstep(0.0, 0.20, h) * (1.0 - smoothstep(0.62, 1.0, h) * 0.45);
     return smoothstep(thresh, thresh + 0.28, shape) * prof;
 }
 
@@ -201,8 +202,9 @@ float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     vec3 wq = q + (warp - 0.5) * 1.9;
     float shape = fbm3light(wq);
     // Fine erosion detail carves lacy edges, stronger toward the tops
-    float erode = vnoise3(q * 5.0 + vec3(0.0, -uTime * 0.025, 0.0));
-    shape = shape * (0.78 - 0.16 * h) + erode * (0.22 + 0.14 * h);
+    float erode = vnoise3(q * 3.3 + vec3(0.0, -uTime * 0.018, 0.0));
+    float erodeFine = vnoise3(q * 6.8 + vec3(3.1, -uTime * 0.030, 1.7));
+    shape = shape * (0.80 - 0.14 * h) + (erode * 0.72 + erodeFine * 0.28) * (0.20 + 0.16 * h) - 0.045;
     return cloudProfile(shape, h, coverage);
 }
 
@@ -257,30 +259,42 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     float hg = pow(clamp(0.5 + 0.5 * mu, 0.0, 1.0), 6.0);
     float phaseK = 0.55 + 1.15 * hg;
 
+    // Dynamics: travelling gust sectors slowly thicken/thin the deck by azimuth,
+    // so the cloudscape visibly evolves in place instead of only translating.
+    float wspd = clamp(length(wind) * 9.0, 0.30, 1.70);
+    float azim = atan(dir.z, dir.x);
+    float gustWave = 0.5 + 0.5 * sin(azim * 2.0 - uTime * 0.055 * wspd + sin(uTime * 0.021 + wspd) * 0.8);
+    coverage = clamp(coverage * (0.88 + 0.24 * gustWave) * (0.94 + 0.09 * sin(uTime * 0.033 * wspd)), 0.0, 1.0);
+
     float trans = 1.0;
     vec3 accum = vec3(0.0);
     for (int i = 0; i < 12; i++) {
         if (float(i) >= stepsF) break;
         vec3 p = dir * (t0 + (float(i) + jitter) * stepLen);
+        // Optimization: the cheap 3-octave light field first -- truly empty gap samples
+        // never pay for the full domain-warped + eroded density (skipped when overcast).
+        if (coverage < 0.92 && cloudDensityLight(p, scale, wind, coverage) < 0.012) {
+            continue;
+        }
         float d = cloudDensity(p, scale, wind, coverage);
         if (d > 0.015) {
             // Light march toward the sun: optical depth -> Beer-Lambert self-shadowing
+            // Optimization + contrast: two weighted light taps instead of three uniform ones
             float od = 0.0;
-            vec3 lp = p;
-            float ldt = (CL_TOP - CL_BASE) * 0.30;
-            for (int j2 = 0; j2 < 3; j2++) {
-                lp += sunN * ldt;
-                od += cloudDensityLight(lp, scale, wind, coverage) * ldt;
-            }
-            float beer = exp(-od * 4.2);
+            vec3 lp = p + sunN * (CL_TOP - CL_BASE) * 0.16;
+            od += cloudDensityLight(lp, scale, wind, coverage) * 0.30;
+            lp += sunN * (CL_TOP - CL_BASE) * 0.34;
+            od += cloudDensityLight(lp, scale, wind, coverage) * 0.42;
+            float beer = exp(-od * 5.4);
             float hgt = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
             float powder = 1.0 - exp(-d * 4.5);
             // Sun-slope relief: density rising toward the sun = sun-facing billow slope (bright),
             // falling away = self-shadowed lee side. This is what sells the 3D puff shading.
             vec3 sp5 = p + vec3(sunN.x, 0.0, sunN.z) * 0.055 + vec3(0.0, 0.025, 0.0);
-            float slope = clamp(0.55 + (cloudDensityLight(sp5, scale, wind, coverage) - d) * 2.6, 0.0, 1.0);
-            float light = clamp(beer * (0.10 + 0.95 * hgt) * (0.42 + 0.58 * powder) * phaseK
-                               + slope * 0.38 * (0.25 + 0.75 * hgt) + 0.04 * hgt, 0.0, 1.4);
+            float slope = clamp(0.55 + (cloudDensityLight(sp5, scale, wind, coverage) - d) * 3.1, 0.0, 1.0);
+            float baseAO = 0.48 + 0.52 * smoothstep(0.0, 0.42, hgt);
+            float light = clamp(beer * (0.08 + 1.02 * hgt) * (0.38 + 0.62 * powder) * phaseK * baseAO
+                               + slope * 0.46 * (0.25 + 0.75 * hgt) + 0.05 * hgt, 0.0, 1.45);
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt);
             vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.2, 0.0, 1.0)) * (0.68 + 0.42 * hgt) + rimCol * silver * 0.8;
             float stepA = 1.0 - exp(-d * stepLen * 6.0);
@@ -482,7 +496,7 @@ vec3 renderBlackHole(vec3 dir) {
     // image it jumps chaotically per pixel and drew a dotted spiral under the shadow.
     if (!captured && impactB > 3.40 && impactB < 4.60) {
         float ring1 = exp(-pow((impactB - 3.95) / 0.085, 2.0));
-        accCol += transmittance * vec3(1.0, 0.86, 0.62) * ring1 * 0.5;
+        accCol += transmittance * vec3(1.0, 0.86, 0.62) * ring1 * 0.5 * (0.90 + 0.18 * sin(uTime * 0.70));
     }
 
     // Deep pitch-black cosmic backdrop warped into silky Einstein arcs
@@ -569,6 +583,8 @@ vec3 renderSandstorm(vec3 dir) {
     col = mix(col, mix(darkDust, brightDust, w1 * 0.58 + w2 * 0.28 + pow(sunDot, 3.0) * 0.32),
               clamp(wall * (0.48 + 0.44 * w1), 0.0, 0.88));
     col = mix(col, vec3(0.88, 0.58, 0.30), smoothstep(0.45, 0.82, streaks) * wall * 0.32);
+    float gustWall = smoothstep(0.55, 0.95, 0.5 + 0.5 * sin(atan(dir.z, dir.x) * 3.0 - uTime * 0.85 + elev * 6.0));
+    col = mix(col, vec3(0.30, 0.13, 0.05), gustWall * wall * 0.38);
 
     return aces(col * 1.04);
 }
@@ -596,7 +612,8 @@ vec3 renderBlizzard(vec3 dir) {
     // Whiteout wind-driven snow bank hugging the horizon
     float bank = smoothstep(0.28, -0.04, elev);
     float gust = fbm2(vec2(dir.x * 4.8 + uTime * 0.85, elev * 6.5));
-    col = mix(col, vec3(0.78, 0.85, 0.94), bank * (0.50 + 0.38 * gust));
+    float bankPulse = 0.78 + 0.34 * sin(uTime * 0.63 + atan(dir.z, dir.x) * 4.0);
+    col = mix(col, vec3(0.78, 0.85, 0.94), clamp(bank * (0.50 + 0.38 * gust) * bankPulse, 0.0, 1.0));
 
     return aces(col * 1.04);
 }
@@ -674,7 +691,8 @@ vec3 renderAurora(vec3 dir) {
             vec3 cTip  = vec3(0.58, 0.16, 0.78);   // delicate upper nitrogen violet
             vec3 tint = mix(cBase, mix(cMid, cTip, smoothstep(0.45, 1.15, alt)), smoothstep(0.08, 0.56, alt));
 
-            aur += tint * ribbonMask * vertEnv * rays * fineRays * (1.35 - fi * 0.20);
+            float surge = 0.82 + 0.35 * pow(0.5 + 0.5 * sin(p.x * 2.6 - uTime * (0.55 + fi * 0.17)), 2.0);
+            aur += tint * ribbonMask * vertEnv * rays * fineRays * (1.35 - fi * 0.20) * surge;
         }
         col += aur * smoothstep(0.02, 0.13, dir.y) * 1.25;
         col += vec3(0.03, 0.22, 0.16) * exp(-max(0.0, dir.y) * 7.0) * 0.52;
@@ -806,6 +824,11 @@ vec3 renderTokyoRain(vec3 dir) {
     vec3 cLit = mix(cDark, cityGlow * 0.72, (1.0 - smoothstep(0.0, 0.62, elev)) * (0.4 + 0.6 * (1.0 - cDetail)));
     col = mix(col, cLit, c1 * smoothstep(-0.01, 0.12, dir.y) * 0.88);
     col += starField(dir, 0.9, (1.0 - c1) * 0.55 * smoothstep(0.32, 0.75, elev));
+    float curtain = fbm2(vec2(atan(dir.z, dir.x) * 6.0 + uTime * 0.35, dir.y * 9.0 - uTime * 0.85));
+    float rainVeil = smoothstep(0.42, 0.05, elev) * smoothstep(0.35, 0.75, curtain);
+    col = mix(col, mix(vec3(0.03, 0.05, 0.13), cityGlow * 0.35, 0.35), rainVeil * 0.45);
+    float buzz = 0.82 + 0.18 * sin(uTime * 23.0) * sin(uTime * 3.7);
+    col += cityGlow * exp(-max(0.0, elev) * 4.0) * 0.10 * buzz;
 
     return aces(col * 1.12);
 }
@@ -860,7 +883,7 @@ vec3 renderThunderstorm(vec3 dir) {
         col = mix(col, stormCol, volStorm.a);
 
         // Distant slanting rain curtains falling smoothly from cloud base into horizon haze
-        float curtain = fbmCloud(vec2(dir.x * 7.5 + dir.z * 3.8 + dir.y * 2.2 + uTime * 0.18, dir.y * 1.4));
+        float curtain = fbmCloud(vec2(dir.x * 7.5 + dir.z * 3.8 + dir.y * 2.2 + uTime * 0.18, dir.y * 1.4 - uTime * 0.38));
         float rainBand = smoothstep(0.24, -0.02, dir.y) * smoothstep(-0.08, 0.04, dir.y);
         col = mix(col, vec3(0.11, 0.15, 0.22), rainBand * (0.35 + 0.55 * curtain) * 0.65);
     }
@@ -1038,7 +1061,7 @@ vec3 renderToxicHaze(vec3 dir) {
     vec3 sunDir = normalize(vec3(0.06, 0.22, -0.97));
     float sd = max(0.0, dot(dir, sunDir));
     // Muted amber-sulfur sun obscured behind layered drifting smoke banks
-    col += vec3(0.66, 0.72, 0.24) * pow(sd, 6.5) * 0.42;
+    col += vec3(0.66, 0.72, 0.24) * pow(sd, 6.5) * 0.42 * (0.78 + 0.30 * sin(uTime * 0.31) * sin(uTime * 0.117 + 1.7));
     col += vec3(0.90, 0.92, 0.56) * smoothstep(0.996, 0.9992, sd) * 1.45;
 
     if (dir.y > -0.05) {
@@ -1078,6 +1101,8 @@ vec3 renderEmeraldMist(vec3 dir) {
                             vec3(0.84, 1.0, 0.92),
                             0.40, 0.65, 0.82);
     col = mix(col, cl.rgb, cl.a);
+    float mistBand = 0.5 + 0.5 * sin(dir.y * 42.0 - uTime * 0.22 + fbm2(vec2(atan(dir.z, dir.x) * 3.0 - uTime * 0.05, dir.y * 4.0)) * 4.0);
+    col = mix(col, vec3(0.30, 0.58, 0.50), mistBand * exp(-max(0.0, dir.y) * 6.5) * 0.34);
     return aces(col * 1.04);
 }
 
@@ -1269,6 +1294,52 @@ vec3 renderRealisticSky(vec3 dir) {
     return clamp(aces(col * 1.05), 0.0, 1.0);
 }
 
+
+// ------------------------------------------------------------------ Mode dynamics (v3)
+// Every sky mode gets its own travelling gust/brightness wave table: dust walls race,
+// whiteout pulses roll, neon sectors buzz, mist bands drift. Cheap trig only (no extra
+// noise fetches), strongest near the horizon where weather actually happens. Black Hole
+// is exempt (amp 0): its accretion disk already shears at Keplerian speed and any
+// luminance wave would band the lensed arches.
+vec3 applyModeDynamics(vec3 col, vec3 dir) {
+    float amp = 0.0;
+    float speed = 0.0;
+    float freq = 2.0;
+    vec3 tint = vec3(1.0);
+    if (uMode == 2)       { amp = 0.14;  speed = 0.90; freq = 3.0; tint = vec3(1.07, 0.95, 0.80); }
+    else if (uMode == 3)  { amp = 0.12;  speed = 0.70; freq = 2.5; tint = vec3(0.92, 0.99, 1.10); }
+    else if (uMode == 4)  { amp = 0.06;  speed = 0.25; freq = 2.0; tint = vec3(1.06, 0.99, 0.88); }
+    else if (uMode == 5)  { amp = 0.16;  speed = 0.60; freq = 3.0; tint = vec3(0.90, 1.08, 0.98); }
+    else if (uMode == 6)  { amp = 0.07;  speed = 0.30; freq = 2.0; tint = vec3(1.08, 0.92, 0.90); }
+    else if (uMode == 7)  { amp = 0.05;  speed = 0.22; freq = 2.0; tint = vec3(1.05, 0.98, 0.99); }
+    else if (uMode == 8)  { amp = 0.10;  speed = 0.50; freq = 3.0; tint = vec3(0.96, 1.00, 1.06); }
+    else if (uMode == 9)  { amp = 0.06;  speed = 0.25; freq = 2.0; tint = vec3(1.06, 0.97, 0.86); }
+    else if (uMode == 11) { amp = 0.11;  speed = 0.65; freq = 2.5; tint = vec3(0.92, 0.99, 1.08); }
+    else if (uMode == 13) { amp = 0.06;  speed = 0.25; freq = 2.0; tint = vec3(1.06, 0.99, 0.88); }
+    else if (uMode == 14) { amp = 0.05;  speed = 0.40; freq = 4.0; tint = vec3(0.94, 1.00, 1.08); }
+    else if (uMode == 15) { amp = 0.07;  speed = 0.35; freq = 2.0; tint = vec3(1.05, 0.95, 1.03); }
+    else if (uMode == 16) { amp = 0.12;  speed = 0.45; freq = 2.5; tint = vec3(0.94, 1.06, 0.88); }
+    else if (uMode == 17) { amp = 0.09;  speed = 0.30; freq = 2.5; tint = vec3(0.94, 1.05, 0.98); }
+    else if (uMode == 19) { amp = 0.035; speed = 0.15; freq = 2.0; }
+    else if (uMode == 21) { amp = 0.07;  speed = 0.30; freq = 2.0; tint = vec3(1.08, 0.94, 0.90); }
+    else if (uMode == 20) { amp = 0.04;  speed = 0.12; freq = 2.0; }
+    if (amp <= 0.001) {
+        return col;
+    }
+    float az = atan(dir.z, dir.x);
+    float horizonK = 0.35 + 0.65 * exp(-abs(dir.y) * 2.4);
+    float wave = sin(az * freq - uTime * speed + sin(dir.y * 9.0 + uTime * 0.11) * 0.6);
+    float wave2 = sin(az * (freq * 2.3 + 1.0) + uTime * speed * 1.7 + dir.y * 5.0);
+    float lum = 1.0 + amp * (0.65 * wave + 0.35 * wave2) * horizonK;
+    if (uMode == 8) {
+        // Tokyo neon: one sign sector buzzes/flickers against the rain gloom
+        lum *= 0.95 + 0.09 * sin(uTime * 17.0) * sin(uTime * 2.63 + az * 3.0);
+    }
+    vec3 c2 = col * lum;
+    c2 = mix(c2, c2 * tint, 0.35 * abs(wave) * horizonK);
+    return c2;
+}
+
 uniform vec2 uTexel;
 
 void main() {
@@ -1311,6 +1382,7 @@ void main() {
     else if (uMode == 21) col = renderBloodySun(dir);
     else                  col = renderRealisticSky(dir);
 
+    col = applyModeDynamics(col, dir);
     if (any(isnan(col)) || any(isinf(col))) {
         col = uFogColor;
     }

@@ -45,6 +45,11 @@ on:
         required: false
         default: false
         type: boolean
+      only_fogstyles:
+        description: Fast-capture all 9 volumetric fog styles (Morning mist .. Night shroud) via fogN shot tokens
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -92,6 +97,7 @@ jobs:
           AQUA_ONLY_NEW: ${{ inputs.only_new && '1' || '' }}
           AQUA_ONLY_SKIES: ${{ inputs.only_skies && '1' || '' }}
           AQUA_ONLY_ATMO: ${{ inputs.only_atmo && '1' || '' }}
+          AQUA_ONLY_FOGSTYLES: ${{ inputs.only_fogstyles && '1' || '' }}
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +render -noreset" \
             bash .github/workflows/live-capture.sh

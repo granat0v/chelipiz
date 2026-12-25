@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -193,7 +193,7 @@ EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
-elif [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
+elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
   "Hud": {"enabled": false},
@@ -383,6 +383,35 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     atmo_shot "Tokyo Rain|cam|t9000|wrain"     "atmo_rain_puddles"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     ls -l "$CAP"/atmo_*.png 2>&1 || true
+    exit 0
+fi
+
+if [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
+    echo "=== Fog styles showcase: all 9 volumetric styles in Morning Dawn light (|fogN token) ==="
+    focus_window
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    for _ in 1 2; do
+        xdotool mousemove_relative -- 0 30 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.0
+    fog_shot() {
+        printf 'Morning Dawn|cam|t6000|wclear|%s\n' "$1" > "$RUN/config/zombie/ambience_shot.txt"
+        sleep 7.0
+        fast_shot "$2"
+    }
+    fog_shot "fog0" "fogstyle_morning_mist"
+    fog_shot "fog1" "fogstyle_dense_valley"
+    fog_shot "fog2" "fogstyle_atmospheric"
+    fog_shot "fog3" "fogstyle_storm_bank"
+    fog_shot "fog4" "fogstyle_autumn_haze"
+    fog_shot "fog5" "fogstyle_swamp"
+    fog_shot "fog6" "fogstyle_silent_hill"
+    fog_shot "fog7" "fogstyle_golden_hour"
+    fog_shot "fog8" "fogstyle_night_shroud"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
+    ls -l "$CAP"/fogstyle_*.png 2>&1 || true
     exit 0
 fi
 
@@ -622,6 +651,12 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     capture_ambience "Toxic Haze"       "toxic_haze"
     capture_ambience "Emerald Mist"     "emerald_mist"
     capture_ambience "Winter Frost"     "winter_frost"
+    capture_ambience "Aurora Borealis"  "aurora"
+    capture_ambience "Sandstorm"        "sandstorm"
+    capture_ambience "Blizzard"         "blizzard"
+    capture_ambience "Blood Eclipse"    "blood_eclipse"
+    capture_ambience "Bloody Sun"       "bloody_sun"
+    capture_ambience "Radiant White"    "radiant_white"
 
     # Firefly showcase (night sky + glowing thick fireflies with tapering 3D trails)
     printf 'Clear Night|cam|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
