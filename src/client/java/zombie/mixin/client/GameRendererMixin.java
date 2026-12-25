@@ -62,7 +62,9 @@ public abstract class GameRendererMixin {
         FxProfiler.end(FxProfiler.WET);
         FxProfiler.begin(FxProfiler.WORLD_FX);
         zombie.client.render.fx.CrashBreadcrumb.mark("skyfx");
-        zombie.client.render.fx.AmbienceSkyPass.render();
+        if (!zombie.client.dev.DebugSwitches.skyOff()) {
+            zombie.client.render.fx.AmbienceSkyPass.render();
+        }
         zombie.client.render.fx.CrashBreadcrumb.mark("night");
         zombie.client.render.fx.NightSkyPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("snowsurf");
@@ -78,7 +80,10 @@ public abstract class GameRendererMixin {
         FxProfiler.end(FxProfiler.WORLD_FX);
         FxProfiler.begin(FxProfiler.MOTION_BLUR);
         zombie.client.render.fx.CrashBreadcrumb.mark("mb");
-        MotionBlurPass.render();
+        if (!zombie.client.dev.DebugSwitches.mbOff()) {
+            MotionBlurPass.render();
+        }
+        zombie.client.render.fx.CrashBreadcrumb.mark("mbRet");
         FxProfiler.end(FxProfiler.MOTION_BLUR);
     }
 
@@ -117,6 +122,7 @@ public abstract class GameRendererMixin {
         zombie.client.render.fx.CrashBreadcrumb.mark("hand");
         if (zombie.client.render.world.WorldProjection.settled()) {
             HandChamsRenderer.beginHand();
+            zombie.client.render.fx.CrashBreadcrumb.mark("bh");
         }
     }
 

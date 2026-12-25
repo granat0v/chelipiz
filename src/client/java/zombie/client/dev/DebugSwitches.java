@@ -59,4 +59,16 @@ public final class DebugSwitches {
     public static boolean passesOff() {
         return off("passes");
     }
+
+    public static boolean queriesOff() {
+        return off("queries");
+    }
+
+    public static boolean skyOff() {
+        return off("sky");
+    }
+
+    public static boolean mbOff() {
+        return off("mb");
+    }
 }

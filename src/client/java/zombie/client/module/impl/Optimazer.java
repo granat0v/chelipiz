@@ -267,6 +267,7 @@ public final class Optimazer extends Module {
         if (self != null) {
             self.worldFrames = mc.world != null ? self.worldFrames + 1 : 0;
             pollGpuTiming();
+            CrashBreadcrumb.mark("poll");
         }
         if (self == null) {
             return;
@@ -288,7 +289,9 @@ public final class Optimazer extends Module {
             self.applyUnifiedOptions();
             self.optionsAppliedOnce = true;
         }
+        zombie.client.render.fx.CrashBreadcrumb.mark("preAdapt");
         self.updateAdaptiveState(now);
+        zombie.client.render.fx.CrashBreadcrumb.mark("adapt");
     }
 
     /**
@@ -313,6 +316,9 @@ public final class Optimazer extends Module {
                 gpuActiveQuery = -1;
                 gpuEndedQuery = -1;
             }
+            return;
+        }
+        if (zombie.client.dev.DebugSwitches.queriesOff()) {
             return;
         }
         if (!zombie.client.render.world.WorldProjection.settled()) {
