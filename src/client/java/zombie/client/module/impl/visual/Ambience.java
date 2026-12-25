@@ -67,6 +67,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int SKY_EMERALD_MIST = 17;
     public static final int SKY_COSMIC_WEB = 18;
     public static final int SKY_RADIANT_WHITE = 19;
+    /** Unified realistic sky: one dome whose sun, colours, clouds, stars & moon all follow the time of day. */
+    public static final int SKY_REALISTIC = 20;
 
     // Preset names (shared with AmbiencePage quick-picker tiles)
     public static final String[] PRESETS = {
@@ -110,7 +112,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static final List<String> PRESET_SCOPES = List.of(
             "Sky", "Fog", "Season", "Weather", "Grading", "Particles");
     private static final String[] SKY_OVERRIDES = {
-            "Preset", "Black Hole", "Sandstorm", "Blizzard", "Morning Dawn", "Aurora Borealis",
+            "Preset", "Realistic Sky", "Black Hole", "Sandstorm", "Blizzard", "Morning Dawn", "Aurora Borealis",
             "Blood Eclipse", "Sakura Dawn", "Tokyo Rain", "Amber Sunset", "Supernova",
             "Thunderstorm", "Deep Space", "Golden Autumn", "Winter Frost", "Synthwave Sunset",
             "Toxic Haze", "Emerald Mist", "Cosmic Web", "Radiant White"
@@ -118,7 +120,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ card button (shown in VISUALS)
     private final ActionSetting openTab = add(new ActionSetting("Открыть вкладку Атмосферы",
-            zombie.client.render.font.Icons.SPARKLES,
+            zombie.client.render.font.Icons.MOON,
             () -> openPageAction.run())
             .describe("Настройка пресетов, неба, тумана, сезонов, снега, дождя, молний и цветокора"));
 
@@ -141,6 +143,22 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(skyDome::isEnabled));
     private final NumberSetting skyYaw = add(new NumberSetting("Sky yaw", 180, 0, 360, 5).suffix(" град")
             .visibleWhen(skyDome::isEnabled));
+    // Sun glare (lens halo + anamorphic streak in post, forward-scatter halo in fog & sky)
+    private final BoolSetting sunGlare = add(new BoolSetting("Sun glare", true)
+            .visibleWhen(skyDome::isEnabled)
+            .describe("Bright halo, anamorphic streak and ghost flare when you look toward the sun"));
+    private final NumberSetting sunGlareStrength = add(new NumberSetting("Glare strength", 100, 0, 200, 5).suffix("%")
+            .visibleWhen(() -> skyDome.isEnabled() && sunGlare.isEnabled()));
+    // Former standalone Weather module, now living here: forced precipitation + own time of day.
+    // In "Realistic Sky" the slider below drives the whole dome (sun path, dawn/day/dusk/night, moon & stars).
+    private final ModeSetting weatherOverride = add(new ModeSetting("Weather", "Server",
+            "Server", "Clear", "Rain", "Thunderstorm")
+            .describe("Force clear skies, rain or a thunderstorm for this client only (server weather untouched)"));
+    private final BoolSetting ownTime = add(new BoolSetting("Own time of day", false)
+            .describe("Freeze the client clock at the slider below; the realistic sky, sun glare, fog and stars follow it"));
+    private final NumberSetting ownTimeTicks = add(new NumberSetting("Time of day", 6000, 0, 24000, 100).suffix(" тик")
+            .visibleWhen(ownTime::isEnabled)
+            .describe("0 = dawn, 6000 = noon, 12000 = sunset, 18000 = midnight"));
     private final BoolSetting nightSky = add(new BoolSetting("Night sky", true)
             .describe("Twinkling 3D stars, nebula band and meteors when no opaque sky dome replaces the sky"));
     private final NumberSetting nsStars = add(new NumberSetting("Stars", 100, 0, 250, 5).suffix("%")
@@ -176,13 +194,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .describe("Anchors volumetric mist height to the terrain beneath you so it works at any altitude (flat world, valleys, mountains)"));
     private final NumberSetting fogHeight = add(new NumberSetting("Fog height", 70, -40, 220, 2).suffix(" Y")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogFalloff = add(new NumberSetting("Fog thickness", 28, 6, 90, 2).suffix(" бл")
+    private final NumberSetting fogFalloff = add(new NumberSetting("Fog thickness", 22, 6, 90, 2).suffix(" бл")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogDensity = add(new NumberSetting("Fog density", 68, 0, 100, 5).suffix("%")
+    private final NumberSetting fogDensity = add(new NumberSetting("Fog density", 80, 0, 100, 5).suffix("%")
             .visibleWhen(fogEnabled::isEnabled));
-    private final NumberSetting fogDistance = add(new NumberSetting("Fog distance", 72, 15, 100, 1).suffix("%")
+    private final NumberSetting fogDistance = add(new NumberSetting("Fog distance", 60, 15, 100, 1).suffix("%")
             .visibleWhen(fogEnabled::isEnabled));
-    private final NumberSetting fogSoftness = add(new NumberSetting("Fog softness", 60, 5, 100, 1).suffix("%")
+    private final NumberSetting fogSoftness = add(new NumberSetting("Fog softness", 48, 5, 100, 1).suffix("%")
             .visibleWhen(fogEnabled::isEnabled));
     private final NumberSetting fogContrast = add(new NumberSetting("Fog contrast", 65, 5, 150, 5).suffix("%")
             .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
@@ -267,6 +285,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(rain3d::isEnabled));
     private final BoolSetting splashes = add(new BoolSetting("Splashes", true)
             .visibleWhen(rain3d::isEnabled));
+    private final BoolSetting rainMist = add(new BoolSetting("Rain mist spray", true)
+            .visibleWhen(rain3d::isEnabled)
+            .describe("Fine ground spray that blooms where drops strike wet earth and puddles"));
     private final BoolSetting lightningEnabled = add(new BoolSetting("Lightning enabled", true)
             .describe("Enables sky-to-ground branching volumetric bolts and lightning sky flashes"));
     private final ModeSetting lightningMode = add(new ModeSetting("Lightning", "Storm",
@@ -357,6 +378,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(wetEnabled::isEnabled));
     private final BoolSetting wetParticles = add(new BoolSetting("Splash particles", true)
             .visibleWhen(wetEnabled::isEnabled));
+    private final BoolSetting walkSplash = add(new BoolSetting("Walk splashes", true)
+            .visibleWhen(wetEnabled::isEnabled)
+            .describe("Custom smooth droplets and expanding rings kicked up when walking through puddles (and fainter spray on wet ground)"));
+    private final NumberSetting walkSplashStrength = add(new NumberSetting("Splash strength", 110, 20, 220, 5).suffix("%")
+            .visibleWhen(() -> wetEnabled.isEnabled() && walkSplash.isEnabled()));
     private final BoolSetting wetSounds = add(new BoolSetting("Splash sounds", true)
             .visibleWhen(() -> wetEnabled.isEnabled() && wetPhysics.isEnabled()));
     private final BoolSetting wetOthers = add(new BoolSetting("Mobs and players", true)
@@ -409,11 +435,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
     public Setting<?>[] presetSettings() {
-        return new Setting<?>[]{presetApplies, hideVanillaClouds};
+        return new Setting<?>[]{presetApplies};
     }
 
     public Setting<?>[] skySettings() {
-        return new Setting<?>[]{skyDome, skyOverride, skyOpacity, skyYaw, hideVanillaClouds};
+        return new Setting<?>[]{skyDome, skyOverride, skyOpacity, skyYaw, hideVanillaClouds,
+                sunGlare, sunGlareStrength, weatherOverride, ownTime, ownTimeTicks};
     }
 
     public Setting<?>[] starsSettings() {
@@ -423,12 +450,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public Setting<?>[] fogSettings() {
         return new Setting<?>[]{fogEnabled, fogShader, fogStyle, fogQualityMode, fogFollowGround, fogHeight, fogFalloff,
                 fogDensity, fogDistance, fogSoftness, fogContrast, fogDrift, fogWindSpeed, fogRays, fogSunWarmth,
-                wind, windDirection, fogColorMode, fogCustomColor, fogMix};
+                fogColorMode, fogCustomColor, fogMix};
     }
 
     public Setting<?>[] snowSettings() {
         return new Setting<?>[]{snowCover, snowMode, snowAmount, snowSparkle, frostEdges, breathSteam,
-                wind, windDirection, dynamicWind, snowFootprints, footprintDepth, footprintFade};
+                snowFootprints, footprintDepth, footprintFade};
     }
 
     public Setting<?>[] leavesSettings() {
@@ -436,12 +463,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] rainSettings() {
-        return new Setting<?>[]{rain3d, rainTrigger, rainAmount, dropLength, splashes, wind, windDirection, dynamicWind};
+        return new Setting<?>[]{rain3d, rainTrigger, rainAmount, dropLength, splashes, rainMist,
+                wind, windDirection, dynamicWind};
     }
 
     public Setting<?>[] wetSettings() {
         return new Setting<?>[]{wetEnabled, wetMode, wetLevel, wetSpread, wetSize, wetWalls, wetLeafDrips,
-                wetPhysics, wetParticles, wetSounds, wetOthers, wetQuality, wetReflections, wetRadius};
+                wetPhysics, wetParticles, walkSplash, walkSplashStrength, wetSounds, wetOthers, wetQuality, wetReflections, wetRadius};
     }
 
     public Setting<?>[] lightningSettings() {
@@ -449,7 +477,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] particlesSettings() {
-        return new Setting<?>[]{worldParticles, particleMode, particleAmount, particleRadius, wind, windDirection, dynamicWind};
+        return new Setting<?>[]{worldParticles, particleMode, particleAmount, particleRadius};
     }
 
     public Setting<?>[] gradingSettings() {
@@ -463,7 +491,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] bloodSettings() {
-        return new Setting<?>[]{bloodFlowers, season, bloodMode, bloodDensity, bloodHeight,
+        return new Setting<?>[]{bloodFlowers, bloodMode, bloodDensity, bloodHeight,
                 bloodFade, bloodRadius, bloodWind, bloodGround, bloodPetals};
     }
 
@@ -599,7 +627,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public boolean isSkyOn() { return skyDome.isEnabled() || nightSky.isEnabled(); }
     public boolean isFogOn() { return fogEnabled.isEnabled(); }
     public boolean isSeasonOn() { return !season.is("Off") || snowCover.isEnabled() || autumnLeaves.isEnabled() || bloodFlowersActive(); }
-    public boolean isWeatherOn() { return worldParticles.isEnabled() || rainActive() || lightningEnabled.isEnabled(); }
+    public boolean isWeatherOn() { return worldParticles.isEnabled() || rainActive() || lightningEnabled.isEnabled() || weatherForced(); }
     public boolean isCinemaOn() { return postEnabled.isEnabled(); }
     public boolean isEventsOn() { return eventParticles.isEnabled() || fromTotem.isEnabled(); }
 
@@ -735,6 +763,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private String shotOverride;
     private boolean shotFireflies;
     private boolean shotBlood;
+    private long shotTimeTicks = -1L;
+    private String shotWeather = "";
     private int activeSeason = SEASON_SUMMER;
 
     private float curSat = 1f, curContrast = 1f, curFade;
@@ -1050,15 +1080,29 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 shotOverride = s.isEmpty() ? null : s;
                 shotFireflies = raw.contains("|ff");
                 shotBlood = raw.contains("|blood");
+                shotTimeTicks = -1L;
+                shotWeather = "";
+                for (String tok : raw.split("\\|")) {
+                    String tkn = tok.trim().toLowerCase(Locale.ROOT);
+                    if (tkn.startsWith("t") && tkn.length() > 1 && Character.isDigit(tkn.charAt(1))) {
+                        try { shotTimeTicks = Long.parseLong(tkn.substring(1)); } catch (NumberFormatException ignored) { }
+                    } else if (tkn.equals("wrain")) shotWeather = "Rain";
+                    else if (tkn.equals("wthunder")) shotWeather = "Thunderstorm";
+                    else if (tkn.equals("wclear")) shotWeather = "Clear";
+                }
             } else {
                 shotOverride = null;
                 shotFireflies = false;
                 shotBlood = false;
+                shotTimeTicks = -1L;
+                shotWeather = "";
             }
         } catch (Throwable ignored) {
             shotOverride = null;
             shotFireflies = false;
             shotBlood = false;
+            shotTimeTicks = -1L;
+            shotWeather = "";
         }
     }
 
@@ -1296,6 +1340,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Emerald Mist" -> SKY_EMERALD_MIST;
             case "Cosmic Web" -> SKY_COSMIC_WEB;
             case "Radiant White" -> SKY_RADIANT_WHITE;
+            case "Realistic Sky" -> SKY_REALISTIC;
             default -> SKY_NONE;
         };
     }
@@ -1306,6 +1351,62 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public float skyYawRad() {
         return (float) Math.toRadians(skyYaw.getFloat());
+    }
+
+    // ------------------------------------------------------------------ Unified sky time & weather (ex-Weather)
+    /** Effective client time of day in ticks: capture token > own-time slider > world clock. */
+    public long effectiveTimeOfDayTicks() {
+        if (shotTimeTicks >= 0L) return Math.floorMod(shotTimeTicks, 24000L);
+        if (isEnabled() && ownTime.isEnabled()) return Math.floorMod(ownTimeTicks.get().longValue(), 24000L);
+        return mc.world != null ? Math.floorMod(mc.world.getTimeOfDay(), 24000L) : 6000L;
+    }
+
+    /** 0..1 day phase (0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight) driving the Realistic Sky dome. */
+    public float skyDayPhase() { return effectiveTimeOfDayTicks() / 24000f; }
+
+    private boolean weatherIsClear() { return "Clear".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Clear")); }
+    private boolean weatherIsRain() { return "Rain".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Rain")); }
+    private boolean weatherIsThunder() { return "Thunderstorm".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Thunderstorm")); }
+    public boolean weatherForced() { return isEnabled() && (!shotWeather.isEmpty() || !weatherOverride.is("Server")); }
+
+    /** Cloud cover 0..1 for the Realistic Sky dome and fog mood. */
+    public float skyCloudCover() {
+        if (weatherIsThunder()) return 1f;
+        if (weatherIsRain()) return 0.88f;
+        if (weatherIsClear()) return 0.14f;
+        float c = 0.30f;
+        if (mc.world != null) c += mc.world.getRainGradient(zombie.client.render.world.WorldProjection.tickDelta()) * 0.55f;
+        if (targetMood == MOOD_THUNDERSTORM || targetMood == MOOD_TOKYO_RAIN) c = Math.max(c, 0.82f);
+        else if (targetMood == MOOD_BLIZZARD || targetMood == MOOD_SANDSTORM) c = Math.max(c, 0.72f);
+        return Math.max(0f, Math.min(1f, c));
+    }
+
+    /** Sun glare strength 0..2 (0 when disabled), shared by sky dome, fog forward-scatter and screen post. */
+    public float sunGlareStrength() {
+        return isEnabled() && sunGlare.isEnabled() ? sunGlareStrength.getFloat() / 100f : 0f;
+    }
+
+    // Static bridges read from WorldMixin (former standalone Weather module API).
+    public static float weatherRainOverride() {
+        Ambience a = instance;
+        if (a == null || !a.isEnabled()) return Float.NaN;
+        if (a.weatherIsClear()) return 0f;
+        if (a.weatherIsRain() || a.weatherIsThunder()) return 1f;
+        return Float.NaN;
+    }
+
+    public static float weatherThunderOverride() {
+        Ambience a = instance;
+        if (a == null || !a.isEnabled()) return Float.NaN;
+        if (a.weatherIsThunder()) return 1f;
+        if (a.weatherIsClear() || a.weatherIsRain()) return 0f;
+        return Float.NaN;
+    }
+
+    public static long ambienceTimeOverride() {
+        Ambience a = instance;
+        return a != null && a.isEnabled() && a.ownTime.isEnabled()
+                ? Math.floorMod(a.ownTimeTicks.get().longValue(), 24000L) : -1L;
     }
 
     public boolean nightSkyActive() {
@@ -1352,7 +1453,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float volumetricFogStrength() {
         float d = fogDensity.getFloat() / 100f;
         if (d <= 0.005f) return 0f;
-        return Math.min(1f, 0.42f + d * 0.65f);
+        return Math.min(1f, 0.52f + d * 0.60f);
     }
 
     public float fogStartDist() {
@@ -1530,6 +1631,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     /** True on dark/space/night skies where volumetric fog must never wash a bright veil across the sky dome. */
     public boolean keepsDarkSky() {
         int m = skyMode();
+        if (m == SKY_REALISTIC) {
+            return effectiveSunDirection(mc.world, 0f)[1] < 0.06f;
+        }
         return m == SKY_BLACK_HOLE || m == SKY_DEEP_SPACE || m == SKY_SUPERNOVA
                 || m == SKY_BLOOD_ECLIPSE || m == SKY_AURORA || m == SKY_THUNDERSTORM
                 || m == SKY_TOKYO_RAIN || m == SKY_SYNTHWAVE || m == SKY_COSMIC_WEB
@@ -1543,6 +1647,21 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return WorldFx.sunDir(world.getTimeOfDay());
         }
         float sx = 0f, sy = 0.25f, sz = -0.97f;
+        if (m == SKY_REALISTIC) {
+            // True sun path from the unified clock: dawn east horizon -> noon zenith -> sunset -> below horizon (moon rises opposite)
+            double a = skyDayPhase() * Math.PI * 2.0;
+            sx = (float) Math.cos(a);
+            sy = (float) Math.sin(a);
+            sz = 0.22f;
+            float len0 = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+            if (len0 > 1e-4f) { sx /= len0; sy /= len0; sz /= len0; }
+            float ay = -skyYawRad();
+            float cy2 = (float) Math.cos(ay), sy2 = (float) Math.sin(ay);
+            sunBuf[0] = sx * cy2 + sz * sy2;
+            sunBuf[1] = sy;
+            sunBuf[2] = -sx * sy2 + sz * cy2;
+            return sunBuf;
+        }
         switch (m) {
             case SKY_BLACK_HOLE, SKY_SUPERNOVA -> { sx = 0f; sy = 0.34f; sz = -0.94f; }
             case SKY_SANDSTORM -> { sx = 0.24f; sy = 0.24f; sz = -0.94f; }
@@ -1619,7 +1738,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public float daylightFactor(ClientWorld world, float tickDelta) {
-        long tod = Math.floorMod(world.getTimeOfDay(), 24000L);
+        long tod = effectiveTimeOfDayTicks();
         float night = smooth(12300f, 13800f, tod) * (1f - smooth(22200f, 23700f, tod));
         return Math.max(0.28f, 1.0f - night * 0.62f);
     }
@@ -1700,6 +1819,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (!rain3d.isEnabled()) {
             return false;
         }
+        if (weatherIsClear()) {
+            return false;
+        }
+        if (weatherIsRain() || weatherIsThunder()) {
+            return true;
+        }
         if (rainTrigger.is("Always")) {
             return true;
         }
@@ -1771,8 +1896,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     void puddleSplash(double x, double y, double z, float puddleDepth) {
         boolean inPuddle = puddleDepth > 0.22f;
         float k = inPuddle ? (1.0f + puddleDepth * 0.95f) : 0.72f;
-        // Expanding water surface ripple ring ONLY inside real WetWorld puddles (delicate & translucent, never cartoon white hoops)
-        if (inPuddle) {
+        // Expanding water surface ripple ring inside puddles, and a much fainter one on merely wet ground
+        if (puddleDepth > 0.12f) {
             int r = eslot();
             eset(r, x, y + 0.022, z, 0, 0, 0, y);
             erot[r * 2] = 0f;
@@ -1781,7 +1906,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             eage[r * 3 + 1] = 0.38f + random.nextFloat() * 0.20f;
             eage[r * 3 + 2] = (0.72f + puddleDepth * 0.45f);
             ekind[r] = WorldFx.RING;
-            ecolor[r] = 0x52D8ECFF;
+            ecolor[r] = inPuddle ? 0x52D8ECFF : 0x2ED8ECFF;
             eheavy[r] = false;
         }
 
@@ -1821,6 +1946,68 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     void splashDroplet(double x, double y, double z) {
         puddleSplash(x, y, z, 0.35f);
+    }
+
+    boolean rainMistOn() { return rainMist.isEnabled(); }
+    boolean walkSplashOn() { return isEnabled() && walkSplash.isEnabled(); }
+
+    /** Fine rebound spray where a raindrop strikes wet earth: tiny mist wisps plus 1-2 micro droplets. */
+    void rainMistPuff(double x, double y, double z) {
+        if (!WorldFx.worldVisible()) return;
+        int p = eslot();
+        eset(p, x, y + 0.04, z, windDirX * windStrengthNow * 0.012, 0.02 + random.nextDouble() * 0.02,
+                windDirZ * windStrengthNow * 0.012, y);
+        erot[p * 2] = random.nextFloat() * 6.283f;
+        erot[p * 2 + 1] = 0f;
+        eage[p * 3] = 0f;
+        eage[p * 3 + 1] = 0.30f + random.nextFloat() * 0.22f;
+        eage[p * 3 + 2] = 0.16f + random.nextFloat() * 0.14f;
+        ekind[p] = WorldFx.WIND_MIST;
+        ecolor[p] = 0x55DCEAF8;
+        eheavy[p] = false;
+    }
+
+    /**
+     * Splash kicked up by walking/landing in a puddle (called from WetGround physics):
+     * an expanding surface ring plus a forward-leaning crown of silver droplets. On merely wet
+     * ground it degrades to a sparse faint spray, so dry-looking ground never sprouts cartoon splashes.
+     */
+    public void puddleStepSplash(double x, double y, double z, double dirX, double dirZ, double speed, float puddle, boolean sprint) {
+        if (!walkSplashOn() || !wetParticles.isEnabled() || !WorldFx.worldVisible()) return;
+        float k = walkSplashStrength.getFloat() / 100f;
+        boolean inPuddle = puddle > 0.30f;
+        if (inPuddle) {
+            int r = eslot();
+            eset(r, x, y + 0.025, z, 0, 0, 0, y);
+            erot[r * 2] = 0f;
+            erot[r * 2 + 1] = 0f;
+            eage[r * 3] = 0f;
+            eage[r * 3 + 1] = (0.45f + random.nextFloat() * 0.20f) * k;
+            eage[r * 3 + 2] = (0.55f + puddle * 0.55f + speed * 0.5f) * k;
+            ekind[r] = WorldFx.RING;
+            ecolor[r] = 0x63D8ECFF;
+            eheavy[r] = false;
+        }
+        int drops = inPuddle
+                ? (int) Math.round((sprint ? 7 + random.nextInt(4) : 4 + random.nextInt(3)) * k)
+                : (random.nextFloat() < 0.5f ? 1 : 0);
+        for (int i = 0; i < drops; i++) {
+            int p = eslot();
+            double a = random.nextDouble() * Math.PI * 2;
+            double v = (0.02 + random.nextDouble() * 0.035 + speed * 0.10) * k;
+            eset(p, x + Math.cos(a) * 0.14, y + 0.03, z + Math.sin(a) * 0.14,
+                    Math.cos(a) * v + dirX * speed * 0.22 * k,
+                    (0.06 + random.nextDouble() * 0.075 + speed * 0.08) * k,
+                    Math.sin(a) * v + dirZ * speed * 0.22 * k, y);
+            erot[p * 2] = 0f;
+            erot[p * 2 + 1] = 0f;
+            eage[p * 3] = 0f;
+            eage[p * 3 + 1] = 0.24f + random.nextFloat() * 0.16f;
+            eage[p * 3 + 2] = (0.085f + random.nextFloat() * 0.07f) * k;
+            ekind[p] = WorldFx.DROP;
+            ecolor[p] = inPuddle ? 0xA8E4F1FF : 0x70D8E6F5;
+            eheavy[p] = true;
+        }
     }
 
     // ------------------------------------------------------------------ ScreenPost API
@@ -2448,7 +2635,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             return;
         }
         String mode = lightningMode.get();
-        boolean activeWeather = mode.equals("Constant") || mode.equals("Often")
+        boolean activeWeather = weatherIsThunder() || mode.equals("Constant") || mode.equals("Often")
                 || (presetApplies.isEnabled("Weather") && targetMood == MOOD_THUNDERSTORM)
                 || (mc.world != null && mc.world.isThundering());
         if (activeWeather && mc.world != null) {

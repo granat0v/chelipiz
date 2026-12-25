@@ -41,6 +41,7 @@ public final class WeatherFx implements WorldFx.Source {
     private final byte[] flakeLayer = new byte[MAX]; // 0 fine MC pixel powder, 1 mid crystal, 2 fluffy puff
     private final boolean[] snow = new boolean[MAX];
     private int count;
+    private float rainTime;
     private float spawnDebt;
     private long lastNanos;
     private final Random random = new Random();
@@ -101,8 +102,11 @@ public final class WeatherFx implements WorldFx.Source {
         float lengthK = amb != null ? amb.dropLength() : 1.0f;
         float windStrength = amb != null ? amb.rainWind() : 0.35f;
         float windAngle = amb != null ? amb.windAngle() : 0.6f;
-        double wx = Math.cos(windAngle) * windStrength;
-        double wz = Math.sin(windAngle) * windStrength;
+        rainTime += dt;
+        // Organic gusts sweep the whole rain field instead of a frozen slab of parallel streaks
+        float gust = 0.82f + 0.30f * (float) Math.sin(rainTime * 0.9) + 0.14f * (float) Math.sin(rainTime * 2.3 + 1.7);
+        double wx = Math.cos(windAngle) * windStrength * gust;
+        double wz = Math.sin(windAngle) * windStrength * gust;
 
         int target = 0;
         boolean spawnSnow = false;
@@ -180,6 +184,9 @@ public final class WeatherFx implements WorldFx.Source {
                 y[i] -= speed[i] * dt;
                 x[i] += wx * rainWindGain * dt;
                 z[i] += wz * rainWindGain * dt;
+                // Per-drop turbulence: each streak wavers & bends slightly in the gusty air around it
+                x[i] += Math.sin(phase[i] * 3.1 + rainTime * 9.0 + y[i] * 1.7) * 0.30 * dt;
+                z[i] += Math.cos(phase[i] * 2.3 + rainTime * 7.4 - y[i] * 1.3) * 0.30 * dt;
             }
 
             double dx = x[i] - cx;
@@ -198,6 +205,9 @@ public final class WeatherFx implements WorldFx.Source {
                             }
                             if (splash && (inPuddle ? (d2 < 17.0 * 17.0 && random.nextInt(2) == 0) : random.nextInt(5) == 0)) {
                                 amb.puddleSplash(x[i], ground[i], z[i], puddle);
+                            }
+                            if (amb.rainMistOn() && d2 < 18.0 * 18.0 && random.nextInt(14) == 0) {
+                                amb.rainMistPuff(x[i], ground[i], z[i]);
                             }
                         }
                     } else if (d2 < 7.5 * 7.5 && random.nextInt(6) == 0) {
@@ -323,12 +333,12 @@ public final class WeatherFx implements WorldFx.Source {
             }
             len[i] = 0f;
         } else {
-            // Realistic slender translucent rain streaks (clearly legible, angled by wind, never chunky blue pipes)
+            // Realistic slender translucent rain streaks: wide terminal-velocity spread, fine needle width
             float big = random.nextFloat();
             big = big * big;
-            speed[i] = 13.5f + big * 6.5f;
-            width[i] = 0.011f + big * 0.008f;
-            len[i] = (0.44f + big * 0.34f + random.nextFloat() * 0.12f) * lengthK;
+            speed[i] = 11.0f + big * 9.0f;
+            width[i] = 0.008f + big * 0.007f;
+            len[i] = (0.34f + big * 0.58f + random.nextFloat() * 0.14f) * lengthK;
             flakeLayer[i] = 0;
             flakeSeed[i] = 0f;
         }

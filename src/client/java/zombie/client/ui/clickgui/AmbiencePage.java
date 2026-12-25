@@ -29,19 +29,22 @@ final class AmbiencePage extends Page {
     private record LayerRow(String label, int icon, int layerId, String cardTitle) {
     }
 
+    // Every row gets its own fitting icon — no repeats: sun=sky/time, star=stars, layers=fog banks,
+    // diamond=snow crystal, sparkles=falling leaves/petals, heart=blood lilies, rain=rain+wind,
+    // drop=puddles, bolt=lightning, globe=world particles, palette=grading, target=hit/step events.
     private static final LayerRow[] ROWS = {
-            new LayerRow("Небо", Icons.MOON, Ambience.LAYER_SKY, "Небо"),
+            new LayerRow("Небо и время", Icons.SUN, Ambience.LAYER_SKY, "Небо, погода и время"),
             new LayerRow("Звёзды", Icons.STAR, Ambience.LAYER_STARS, "Звёзды и метеоры"),
             new LayerRow("Туман", Icons.LAYERS, Ambience.LAYER_FOG, "Объёмный туман"),
-            new LayerRow("Снег и следы", Icons.DROP, Ambience.LAYER_SNOW, "3D-снег и квадратные следы"),
-            new LayerRow("Листва", Icons.SPARKLES, Ambience.LAYER_LEAVES, "Листва и сезоны"),
-            new LayerRow("Сезоны", Icons.SPARKLES, Ambience.LAYER_BLOOD, "Сезоны"),
-            new LayerRow("3D-дождь", Icons.RAIN, Ambience.LAYER_RAIN, "3D-дождь"),
+            new LayerRow("Снег и следы", Icons.DIAMOND, Ambience.LAYER_SNOW, "3D-снег и следы"),
+            new LayerRow("Листва и сезоны", Icons.SPARKLES, Ambience.LAYER_LEAVES, "Листва и сезоны"),
+            new LayerRow("Кровавые цветы", Icons.HEART, Ambience.LAYER_BLOOD, "Кровавые цветы (ликорис)"),
+            new LayerRow("Дождь и ветер", Icons.RAIN, Ambience.LAYER_RAIN, "3D-дождь и ветер"),
             new LayerRow("Мокрый мир", Icons.DROP, Ambience.LAYER_WET, "Мокрый мир и лужи"),
             new LayerRow("Молнии", Icons.BOLT, Ambience.LAYER_LIGHTNING, "Молнии"),
-            new LayerRow("Частицы", Icons.FIRE, Ambience.LAYER_PARTICLES, "Частицы мира"),
-            new LayerRow("Цветокор", Icons.CONTRAST, Ambience.LAYER_GRADING, "Цветокор и лучи"),
-            new LayerRow("События", Icons.EYE, Ambience.LAYER_EVENTS, "Частицы событий")
+            new LayerRow("Частицы мира", Icons.GLOBE, Ambience.LAYER_PARTICLES, "Частицы мира"),
+            new LayerRow("Цветокор", Icons.PALETTE, Ambience.LAYER_GRADING, "Цветокор и лучи"),
+            new LayerRow("События", Icons.TARGET, Ambience.LAYER_EVENTS, "Частицы событий")
     };
 
     private record HitRect(int index, float x, float y, float w, float h) {
@@ -88,7 +91,7 @@ final class AmbiencePage extends Page {
 
     @Override
     int icon() {
-        return Icons.MOON;
+        return Icons.SUN;
     }
 
     @Override

@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -193,6 +193,32 @@ EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
+elif [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": false},
+  "Ambience": {
+    "enabled": true,
+    "settings": {
+      "Sky shader": "Realistic Sky",
+      "Fog style": "Dense valley",
+      "Fog density": 88,
+      "Fog distance": 58,
+      "Rain trigger": "Always",
+      "Rain amount": 85,
+      "Wet weather": "Always",
+      "Puddle spread": 62,
+      "Snow mode": "Always",
+      "Snow amount": 85
+    }
+  },
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
 elif [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
@@ -318,6 +344,48 @@ sleep 20
 
 focus_window
 shot hud_ingame
+
+
+if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
+    echo "=== Running atmosphere showcase: Realistic Sky by time, dense fog, snow edges, rain puddles, Ambience page ==="
+    focus_window
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 3.5
+    xdotool mousemove --sync 649 596 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.2
+    fast_shot "atmo_clickgui_page"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 1.0
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    for _ in 1 2 3 4; do
+        xdotool mousemove_relative -- 0 -36 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.0
+    atmo_shot() {
+        printf '%s\n' "$1" > "$RUN/config/zombie/ambience_shot.txt"
+        sleep 8.0
+        fast_shot "$2"
+    }
+    atmo_shot "Morning Dawn|cam|t300|wclear"   "atmo_real_dawn"
+    atmo_shot "Auto|cam|t6000|wclear"          "atmo_real_noon"
+    atmo_shot "Amber Sunset|cam|t11700|wclear" "atmo_real_sunset"
+    atmo_shot "Clear Night|cam|t18000|wclear"  "atmo_real_night"
+    atmo_shot "Thunderstorm|cam|t10500|wthunder" "atmo_fog_storm"
+    for _ in 1 2 3 4 5 6; do
+        xdotool mousemove_relative -- 0 36 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.0
+    atmo_shot "Winter Frost|cam|t6000|wclear"  "atmo_snow_edges"
+    atmo_shot "Tokyo Rain|cam|t9000|wrain"     "atmo_rain_puddles"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
+    ls -l "$CAP"/atmo_*.png 2>&1 || true
+    exit 0
+fi
 
 if [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
     echo "=== Running fresh showcase for surreal/cosmic skies, TargetHUD hp, Swing/Hand & AltManager ==="

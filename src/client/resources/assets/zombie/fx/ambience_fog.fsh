@@ -33,6 +33,7 @@ uniform float uWindSpeed;   // 0..2.5 speed multiplier
 uniform float uRays;        // 0..1 sun/moon Mie scatter
 uniform float uSunWarmth;   // 0..1.5 warmth boost on sunlit crests
 uniform float uFlash;       // 0..1 lightning flash illumination
+uniform float uGlare;       // 0..2 sun-glare forward-scatter boost
 uniform float uKeepSpace;   // 1 on Black Hole / Deep Space
 uniform float uViewDist;
 uniform float uDaylight;
@@ -72,7 +73,8 @@ float mistNoise(vec3 p, vec3 windVecFast) {
         return n1;
     }
     float n2 = vnoise3(p * 2.18 + windVecFast + vec3(3.7, 1.9, 5.1));
-    return n1 * 0.66 + n2 * 0.34;
+    float n3 = vnoise3(p * 4.35 - windVecFast * 0.6 + vec3(8.4, 2.6, 1.3));
+    return n1 * 0.56 + n2 * 0.28 + n3 * 0.16;
 }
 
 float hgPhase(float cosT, float g) {
@@ -94,9 +96,13 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
                     : (uFogStyle == 8) ? 0.40 : 0.30;
 
     float groundH = max(2.8, hScale * groundMul);
-    float groundBand = exp(-max(0.0, relY + 1.2) / groundH);
+    // Billowing fog top surface: the layer's ceiling undulates with the same drifting noise field,
+    // so the mist rolls in waves instead of ending at one dead-flat virtual plane.
+    float topWave = fastShadow ? 0.0 : (vnoise3(vec3(pos.xz * 0.030 + windSlow.xz * 0.35, 7.31)) - 0.5) * hScale * 0.55;
+    float relYT = relY - topWave;
+    float groundBand = exp(-max(0.0, relYT + 1.2) / groundH);
     float atmosH = (uFogStyle == 6) ? hScale * 3.0 : (uFogStyle == 1 ? hScale * 2.2 : hScale * 1.35);
-    float atmosBand = exp(-max(0.0, relY + 2.0) / atmosH);
+    float atmosBand = exp(-max(0.0, relYT + 2.0) / atmosH);
 
     float baseWeight = (uFogStyle == 6) ? (groundBand * 1.65 + atmosBand * 1.15)
                      : (uFogStyle == 1) ? (groundBand * 1.45 + atmosBand * 0.72)
@@ -114,7 +120,13 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
         return baseWeight;
     }
     float freqXZ = (uFogStyle == 3) ? 0.052 : (uFogStyle == 5 ? 0.082 : (uFogStyle == 0 ? 0.068 : 0.048));
-    vec3 q = (pos + windSlow) * vec3(freqXZ, 0.14, freqXZ);
+    // Domain warp: bends the noise field so banks curl and break like real mist, never uniform gradient soup
+    vec3 wp3 = pos + windSlow;
+    if (!fastShadow) {
+        wp3.xz += vec2(vnoise3(vec3(pos.xz * 0.018 + windSlow.xz * 0.20, 3.7)) - 0.5,
+                       vnoise3(vec3(pos.xz * 0.018 + windSlow.xz * 0.20, 9.2)) - 0.5) * (7.0 * uDrift);
+    }
+    vec3 q = wp3 * vec3(freqXZ, 0.14, freqXZ);
     float n = fastShadow ? vnoise3(q) : mistNoise(q, windFast);
     float halfW = mix(0.40, 0.14, clamp(uContrast, 0.0, 1.5) / 1.5);
     float sculpted = smoothstep(0.5 - halfW, 0.5 + halfW, n);
@@ -198,18 +210,22 @@ void main() {
         }
         vec3 col = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.78 * uRays);
         col += uScatterColor * mieCore * 0.62 * uRays * sunHeight + flashCol * 0.72;
+        // Sun glare shining through the fog bank: tight disc sparkle + wide warm halo toward the sun
+        col += (vec3(1.0, 0.92, 0.78) * pow(max(cosTheta, 0.0), 180.0) * 1.15
+              + uScatterColor * pow(max(cosTheta, 0.0), 10.0) * 0.20) * uGlare * uRays * sunHeight;
         fragColor = vec4(clamp(col, 0.0, 1.0), skyA);
         return;
     }
 
-    float startDist = max(0.8, min(uFogStart * 0.45, 24.0));
+    // Fog starts almost at the camera (no clear vanilla bubble around the player)
+    float startDist = max(0.8, min(uFogStart * 0.14, 7.0));
     float marchMax = min(dist, max(uViewDist * 1.05, 100.0));
     if (marchMax <= startDist + 0.25) {
         fragColor = vec4(0.0);
         return;
     }
 
-    int steps = (uQuality >= 2) ? 10 : (uQuality == 1 ? 7 : 5);
+    int steps = (uQuality >= 2) ? 16 : (uQuality == 1 ? 12 : 8);
     float span = marchMax - startDist;
     float jitter = ign(gl_FragCoord.xy + fract(uTime * 0.37) * 19.0);
     float baseSpd = (uFogStyle == 3) ? 4.8 : (uFogStyle == 0 ? 2.6 : 2.1);
@@ -220,19 +236,22 @@ void main() {
 
     float styleK = (uFogStyle == 6) ? 2.35
                  : (uFogStyle == 1) ? 1.85
-                 : (uFogStyle == 0) ? 1.48
+                 : (uFogStyle == 0) ? 1.78
                  : (uFogStyle == 3) ? 1.38
                  : (uFogStyle == 5) ? 1.65
                  : (uFogStyle == 4 || uFogStyle == 7) ? 1.15
-                 : (uFogStyle == 8) ? 1.25 : 0.68;
+                 : (uFogStyle == 8) ? 1.25 : 0.98;
 
     float transmittance = 1.0;
     vec3 inScatter = vec3(0.0);
     float sigmaScale = (0.022 + 0.036 * uDensity) * styleK * clamp(uStrength, 0.0, 1.35);
+    // Standing inside the layer thickens the air around the camera (dense world fog, not a distant backdrop)
+    float camRelY = uCamPos.y - uFogHeight;
+    sigmaScale *= 1.0 + 0.45 * exp(-max(camRelY, 0.0) / max(4.0, uFogFalloff));
     float invSteps = 1.0 / float(steps);
-    float nearFadeSpan = max(2.2, uFogStart * 0.75 + 2.5);
+    float nearFadeSpan = max(1.4, uFogStart * 0.38 + 1.5);
 
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 16; i++) {
         if (i >= steps) break;
         float t0 = (float(i) + jitter) * invSteps;
         float t1 = (float(i) + 1.0 + jitter) * invSteps;
@@ -261,7 +280,8 @@ void main() {
 
         vec3 ambientFog = mix(baseCool * 0.74, baseCool * 1.12, clamp(sunLit * 0.7 + 0.2, 0.0, 1.0));
         vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) + uScatterColor * (mieCore * sunLit * 0.68);
-        vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.90 * dens);
+        vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.90 * dens)
+                         + vec3(1.0, 0.92, 0.78) * pow(max(cosTheta, 0.0), 160.0) * uGlare * uRays * 0.55 * sunHeight;
 
         inScatter += transmittance * stepLight * (1.0 - stepT);
         transmittance *= stepT;
@@ -275,7 +295,8 @@ void main() {
     float edgeEnd = max(edgeStart + 10.0, min(uViewDist * 0.95, uFogEnd * 1.12));
     float chunkMelt = smoothstep(edgeStart, edgeEnd, dist);
     if (chunkMelt > 0.005) {
-        vec3 meltCol = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.68 * uRays) + flashCol * 0.60;
+        vec3 meltCol = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.68 * uRays) + flashCol * 0.60
+                       + vec3(1.0, 0.90, 0.74) * pow(max(cosTheta, 0.0), 120.0) * uGlare * uRays * sunHeight * 0.9;
         float meltStrength = chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97);
         vec3 curCol = fogAlpha > 0.001 ? inScatter / fogAlpha : meltCol;
         float outA = max(fogAlpha, meltStrength);

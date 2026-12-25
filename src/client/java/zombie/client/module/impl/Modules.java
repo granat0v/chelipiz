@@ -69,7 +69,7 @@ public final class Modules {
                 new BetterMinecraft(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(), new NameProtect(),
                 new AutoTool(), new FastPlace(), new NoFall(), new AutoArmor(), new AutoEat(), new ChestStealer(), new Refill(),
-                new Timer(), new Weather(), new Friends(), new Replay(), new Optimazer(), new Sounds(), new Commands(),
+                new Timer(), new Friends(), new Replay(), new Optimazer(), new Sounds(), new Commands(),
                 new AntiAFK(), new PvpStats(),
                 new ClickGuiModule(), new HudModule(), new InterfaceModule());
     }

@@ -148,12 +148,15 @@ public final class ScreenPost {
                 program.setFloat("uHaze", amb.haze());
                 program.setVec3("uHazeColor", amb.hazeR(), amb.hazeG(), amb.hazeB());
                 program.setFloat("uFlash", amb.flashStrength());
+                program.setFloat("uGlareStrength", amb.sunGlareStrength());
+                program.setVec3("uGlareColor", amb.shaftR(), amb.shaftG(), amb.shaftB());
             } else {
                 program.setFloat("uAmbStrength", 0f);
                 program.setFloat("uChromatic", 0f);
                 program.setFloat("uHaze", 0f);
                 program.setFloat("uFlash", 0f);
                 program.setFloat("uSunFacing", 0f);
+                program.setFloat("uGlareStrength", 0f);
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
         } catch (Throwable t) {

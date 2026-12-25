@@ -32,6 +32,8 @@ uniform float uChromatic;      // 0..1 edge-only RGB shift (center stays razor s
 uniform float uHaze;           // 0..1 animated blowing storm haze (sandstorm / blizzard)
 uniform vec3 uHazeColor;       // storm haze color
 uniform float uFlash;          // 0..1 transient lightning illumination flash
+uniform float uGlareStrength;  // 0..2 sun glare (halo + streak + ghost)
+uniform vec3 uGlareColor;      // warm sun tint for the glare
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
@@ -130,6 +132,19 @@ void main() {
                 float corona = exp(-rSun * 6.0) * smoothstep(0.9996, 0.99998, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
                 // Soft warm shafts pouring out from sky breaks — zero ugly pinwheel stripes
                 graded += uShaftColor * (ray * radialFalloff * 0.34 + corona * 0.14) * uShafts * uSunFacing;
+            }
+        }
+
+        // Sun glare / lens bloom: halo + horizontal anamorphic streak + faint ghost, occluded by terrain
+        if (uGlareStrength > 0.001 && uSunFacing > 0.005) {
+            vec2 toSun = vUv - uSunUv;
+            float rSun = length(toSun);
+            float sunOpen = smoothstep(0.9993, 0.99997, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
+            if (sunOpen > 0.01) {
+                float halo = exp(-rSun * 3.0) * 0.42 + exp(-rSun * 12.0) * 0.85;
+                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.30;
+                float ghost = exp(-length(vUv - (1.0 - uSunUv)) * 9.0) * 0.10;
+                graded += uGlareColor * (halo + streak + ghost) * uGlareStrength * uSunFacing * sunOpen * 0.85;
             }
         }
 

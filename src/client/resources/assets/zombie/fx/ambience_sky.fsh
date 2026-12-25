@@ -31,6 +31,10 @@ uniform float uStrength;
 uniform float uYaw;
 uniform vec3 uFogColor;
 uniform float uFlash;
+uniform vec3 uSunDir;        // unified-clock sun direction (Realistic Sky)
+uniform float uDayPhase;     // 0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight
+uniform float uCloudCover;   // 0 clear .. 1 overcast/thunderstorm
+uniform float uGlareStrength;// sun halo/glare strength (0 disables the extra halo)
 
 // ------------------------------------------------------------------ utilities
 
@@ -1296,6 +1300,74 @@ vec3 renderRadiantWhite(vec3 dir) {
     return clamp(mapped, 0.0, 1.0);
 }
 
+
+// ------------------------------------------------------------------ Unified Realistic Sky (mode 20)
+// ONE dome driven purely by the clock (uDayPhase) + weather (uCloudCover): the sun arcs dawn->noon->
+// sunset, colours keyframe night/dawn/day/dusk, stars & moon own the night, sculpted clouds are lit
+// by the same sun, and uSunDir (from Ambience) keeps fog scatter, snow glints & screen glare aligned.
+vec3 renderRealisticSky(vec3 dir) {
+    vec3 sdir = normalize(uSunDir);
+    float e = sdir.y;
+    float dayK = smoothstep(-0.10, 0.28, e);
+    float duskK = exp(-pow(e / 0.20, 2.0));
+    float nightK = 1.0 - smoothstep(-0.22, 0.02, e);
+    vec2 dirAz = normalize(dir.xz + vec2(1e-5, 0.0));
+    vec2 sunAz = normalize(sdir.xz + vec2(1e-5, 0.0));
+    float azSun = pow(max(dot(dirAz, sunAz), 0.0), 2.0);
+    float cloud = clamp(uCloudCover, 0.0, 1.0);
+
+    vec3 zen = mix(vec3(0.008, 0.016, 0.045), vec3(0.13, 0.32, 0.72), dayK);
+    vec3 hor = mix(vec3(0.035, 0.060, 0.110), vec3(0.62, 0.76, 0.92), dayK);
+    vec3 duskHor = mix(vec3(0.42, 0.24, 0.38), vec3(1.05, 0.42, 0.16), azSun);
+    hor = mix(hor, duskHor, duskK * 0.85);
+    zen = mix(zen, vec3(0.26, 0.20, 0.42), duskK * 0.30);
+    vec3 col = mix(hor, zen, pow(clamp(dir.y, 0.0, 1.0), 0.55));
+    col = mix(col, hor * vec3(0.82, 0.88, 1.0), smoothstep(0.02, -0.08, dir.y));
+
+    // Night: stars + faint Milky Way band, erased by cloud cover
+    float nightStarK = nightK * (1.0 - cloud * 0.92) * smoothstep(0.0, 0.25, dir.y);
+    col += starField(dir, 1.0, 1.15) * nightStarK;
+    float mw = exp(-pow(dot(dir, normalize(vec3(0.45, 0.75, 0.35))), 2.0) * 10.0);
+    col += vec3(0.55, 0.65, 0.85) * mw * nightStarK * (0.25 + 0.35 * fbm3(dir * 3.0)) * 0.35;
+
+    // Sun disc + halo + glare (dims & reddens through cloud / near the horizon)
+    float sd = max(dot(dir, sdir), 0.0);
+    vec3 sunCol = mix(vec3(1.0, 0.55, 0.30), vec3(1.0, 0.92, 0.78), clamp(e * 2.2 + 0.35, 0.0, 1.0));
+    float sunGate = smoothstep(-0.05, 0.02, e);
+    float disc = smoothstep(0.9993, 0.99975, sd);
+    float halo = pow(sd, 350.0) * 1.2 + pow(sd, 24.0) * 0.30 + pow(sd, 4.0) * 0.10;
+    col += sunCol * (disc * 1.6 * (1.0 - cloud * 0.80)
+            + halo * (0.35 + 0.65 * clamp(uGlareStrength, 0.0, 2.0)) * (1.0 - cloud * 0.55)) * sunGate;
+
+    // Moon opposite the sun: bright disc with soft halo, faded by cloud
+    vec3 moonDir = normalize(-sdir);
+    float md = max(dot(dir, moonDir), 0.0);
+    float moonDisc = smoothstep(0.9990, 0.9996, md);
+    float moonPhase = 0.55 + 0.45 * clamp(dot(dirAz, sunAz) * 0.5 + 0.5, 0.0, 1.0);
+    col += vec3(0.82, 0.88, 1.0) * moonDisc * nightK * (1.0 - cloud * 0.90) * (0.5 + 0.5 * moonPhase) * 1.1;
+    col += vec3(0.82, 0.88, 1.0) * pow(md, 180.0) * 0.18 * nightK * (1.0 - cloud * 0.70);
+
+    // Sculpted volumetric clouds lit by the same sun (dusk decks burn toward the sun azimuth)
+    vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.62, 0.70, 0.82), dayK);
+    cloudShadow = mix(cloudShadow, vec3(0.36, 0.24, 0.30), duskK * 0.55);
+    vec3 cloudLit = mix(vec3(0.30, 0.36, 0.50), vec3(1.02, 1.00, 0.98), dayK);
+    cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));
+    vec3 cloudRim = mix(vec3(0.45, 0.55, 0.80), vec3(1.0, 0.85, 0.62), dayK);
+    cloudRim = mix(cloudRim, vec3(1.1, 0.5, 0.25), duskK * 0.8);
+    float coverage = clamp(0.34 + cloud * 0.62, 0.0, 0.95);
+    vec4 cl = evalVolClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.15, coverage,
+                            cloudShadow, cloudLit, cloudRim, 0.35, 0.9, 0.96);
+    cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));
+    col = mix(col, cl.rgb, clamp(cl.a, 0.0, 1.0));
+
+    // Horizon haze melts into the active fog colour; last warm forward-scatter kiss at dusk
+    float haze = exp(-max(dir.y, 0.0) * 5.5);
+    col = mix(col, uFogColor, haze * 0.38 * (1.0 - cloud * 0.3));
+    col += sunCol * pow(sd, 8.0) * 0.10 * duskK * (0.4 + 0.6 * clamp(uGlareStrength, 0.0, 2.0));
+    col += vec3(0.55, 0.70, 1.0) * uFlash * 0.30;
+    return clamp(aces(col * 1.05), 0.0, 1.0);
+}
+
 uniform vec2 uTexel;
 
 void main() {
@@ -1337,7 +1409,8 @@ void main() {
     else if (uMode == 16) col = renderToxicHaze(dir);
     else if (uMode == 17) col = renderEmeraldMist(dir);
     else if (uMode == 18) col = renderCosmicWeb(dir);
-    else                  col = renderRadiantWhite(dir);
+    else if (uMode == 19) col = renderRadiantWhite(dir);
+    else                  col = renderRealisticSky(dir);
 
     if (any(isnan(col)) || any(isinf(col))) {
         col = uFogColor;
@@ -1366,6 +1439,12 @@ void main() {
                     : uMode == 18 ? vec3(0.010, 0.016, 0.034)
                     :               vec3(0.91, 0.92, 0.94);
 
+    if (uMode == 20) {
+        // Realistic dome melts into the live fog colour at the horizon (no mismatched vanilla seam)
+        float _day20 = smoothstep(-0.08, 0.30, uSunDir.y);
+        vec3 _hor20 = mix(vec3(0.03, 0.05, 0.09), vec3(0.62, 0.74, 0.88), _day20);
+        naturalHor = mix(_hor20, uFogColor, 0.45);
+    }
     if (uMode == 1) {
         // Keep Black Hole deep cosmic sky solid black all the way to the horizon — zero pale vanilla sky bleed!
         col = mix(naturalHor, col, smoothstep(-0.08, 0.05, rawDir.y));

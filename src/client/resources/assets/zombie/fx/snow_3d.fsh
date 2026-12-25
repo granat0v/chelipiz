@@ -51,6 +51,9 @@ void main() {
     float lit = clamp(wrapLight * 0.92 + rim * 0.28 + vSeedW * 0.14 - 0.16, 0.0, 1.0);
     vec3 col = mix(coolCol, warmCol, lit) * brightness;
     col += vec3(0.95, 0.98, 1.00) * glint * (0.50 + 0.60 * uDaylight);
+    // Forward-scatter sparkle: flakes flare warm-white when the camera looks toward the sun
+    float fwd = pow(max(dot(viewDir, -uSunDir), 0.0), 3.0);
+    col += vec3(1.0, 0.94, 0.82) * fwd * (0.10 + 0.20 * uDaylight) * (vTier > 0.5 ? 1.0 : 0.6);
 
     // Crisp delicate translucency (facets sparkle brightly while keeping true tiny winter feel)
     float dist = length(vCamRel);

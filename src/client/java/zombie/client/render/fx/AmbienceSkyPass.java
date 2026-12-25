@@ -163,6 +163,11 @@ public final class AmbienceSkyPass {
             program.setFloat("uStrength", strength);
             program.setFloat("uYaw", amb.skyYawRad());
             program.setFloat("uFlash", amb.flashStrength());
+            float[] skySun = mc.world != null ? amb.effectiveSunDirection(mc.world, WorldProjection.tickDelta()) : new float[]{0f, 1f, 0f};
+            program.setVec3("uSunDir", skySun[0], skySun[1], skySun[2]);
+            program.setFloat("uDayPhase", amb.skyDayPhase());
+            program.setFloat("uCloudCover", amb.skyCloudCover());
+            program.setFloat("uGlareStrength", amb.sunGlareStrength());
             program.setVec3("uFogColor", fogR, fogG, fogB);
             program.setVec2("uTexel", 1f / rw, 1f / rh);
             glDrawArrays(GL_TRIANGLES, 0, 3);

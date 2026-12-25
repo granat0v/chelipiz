@@ -421,13 +421,19 @@ public final class WetGround extends Module {
         }
         boolean inPuddle = puddle > 0.3f;
         WetRipples.add(x, z, inPuddle ? 0.45f + 0.35f * puddle : 0.25f);
-        int count = particles.isEnabled()
-                ? (inPuddle ? 2 + random.nextInt(3) + (speed > 0.25 ? 2 : 0) : (random.nextFloat() < 0.35f ? 1 : 0)) : 0;
-        for (int i = 0; i < count; i++) {
-            double a = random.nextDouble() * Math.PI * 2;
-            double sp = 0.03 + random.nextDouble() * 0.06;
-            world.addParticleClient(ParticleTypes.SPLASH, x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2,
-                    Math.cos(a) * sp + dirX * speed * 0.25, 0, Math.sin(a) * sp + dirZ * speed * 0.25);
+        zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+        if (amb != null && amb.walkSplashOn()) {
+            // Smooth custom droplets + expanding ring (far prettier than vanilla square SPLASH particles)
+            amb.puddleStepSplash(x, y, z, dirX, dirZ, speed, puddle, entity.isSprinting());
+        } else {
+            int count = particles.isEnabled()
+                    ? (inPuddle ? 2 + random.nextInt(3) + (speed > 0.25 ? 2 : 0) : (random.nextFloat() < 0.35f ? 1 : 0)) : 0;
+            for (int i = 0; i < count; i++) {
+                double a = random.nextDouble() * Math.PI * 2;
+                double sp = 0.03 + random.nextDouble() * 0.06;
+                world.addParticleClient(ParticleTypes.SPLASH, x + Math.cos(a) * 0.2, y + 0.05, z + Math.sin(a) * 0.2,
+                        Math.cos(a) * sp + dirX * speed * 0.25, 0, Math.sin(a) * sp + dirZ * speed * 0.25);
+            }
         }
         if (inPuddle && sounds.isEnabled()) {
             boolean self = entity == mc.player;
@@ -446,12 +452,17 @@ public final class WetGround extends Module {
             return;
         }
         WetRipples.add(x, z, strength * (0.55f + 0.45f * puddle));
-        int count = particles.isEnabled() ? (int) (5 + 16 * strength * (0.25f + puddle)) : 0;
-        for (int i = 0; i < count; i++) {
-            double a = (i + random.nextDouble() * 0.6) / count * Math.PI * 2;
-            double sp = (0.06 + random.nextDouble() * 0.12) * strength;
-            world.addParticleClient(ParticleTypes.SPLASH, x + Math.cos(a) * 0.3, y + 0.05, z + Math.sin(a) * 0.3,
-                    Math.cos(a) * sp, 0, Math.sin(a) * sp);
+        zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+        if (amb != null && amb.walkSplashOn()) {
+            amb.puddleStepSplash(x, y, z, 0, 0, strength * 0.7, puddle, true);
+        } else {
+            int count = particles.isEnabled() ? (int) (5 + 16 * strength * (0.25f + puddle)) : 0;
+            for (int i = 0; i < count; i++) {
+                double a = (i + random.nextDouble() * 0.6) / count * Math.PI * 2;
+                double sp = (0.06 + random.nextDouble() * 0.12) * strength;
+                world.addParticleClient(ParticleTypes.SPLASH, x + Math.cos(a) * 0.3, y + 0.05, z + Math.sin(a) * 0.3,
+                        Math.cos(a) * sp, 0, Math.sin(a) * sp);
+            }
         }
         if (puddle > 0.3f && sounds.isEnabled()) {
             boolean self = entity == mc.player;
