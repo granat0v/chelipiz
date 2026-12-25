@@ -117,11 +117,9 @@ public final class Optimazer extends Module {
     private static final int[] GPU_QUERIES = new int[2];
     private static final java.nio.IntBuffer GPU_SCRATCH = java.nio.IntBuffer.allocate(1);
     private static int gpuQueryIdx;
-    private static int gpuIssuedMask;
-    private static long lastGpuTimestamp = -1L;
     private static long gpuFrameNo;
-    private static long gpuLastHarvestFrame = -1L;
-    private static long gpuUnusedPad;
+    private static int gpuActiveQuery = -1;
+    private static int gpuEndedQuery = -1;
     private static float gpuMs = 16.67f;
     private static long gpuSamples;
     private static long lastGpuSampleNs;
@@ -290,11 +288,13 @@ public final class Optimazer extends Module {
     }
 
     /**
-     * Timestamp counters (glQueryCounter) sampled once per frame — deliberately NOT
-     * begin/end GL_TIME_ELAPSED queries: several subsystems measure overlapping GPU
-     * regions, and counters have no "one active query per target" restriction
-     * (overlapping begin/end pairs caused GL_INVALID_OPERATION + a driver crash).
-     * Results are harvested only when already available, so readback never stalls.
+     * Whole-frame GPU time via GL_TIME_ELAPSED begin/end queries (GL 3.3 core —
+     * Minecraft contexts are 3.3, so glQueryCounter/GL_TIMESTAMP do not exist there
+     * and calling them crashes natively). Only ONE query may be active at a time,
+     * so ownership alternates by frame parity: this profiler begins on even frames
+     * and ends at the next frame start; on odd frames the slot stays free all frame
+     * and the sky pass may run its own short begin/end pair (see gpuSlotFree()).
+     * Results are harvested only when already available — readback never stalls.
      */
     private static void pollGpuTiming() {
         gpuFrameNo++;
@@ -302,35 +302,56 @@ public final class Optimazer extends Module {
             if (GPU_QUERIES[0] == 0) {
                 GPU_QUERIES[0] = GL33.glGenQueries();
                 GPU_QUERIES[1] = GL33.glGenQueries();
-                gpuIssuedMask = 0;
-                lastGpuTimestamp = -1L;
-                gpuLastHarvestFrame = -1L;
+                gpuActiveQuery = -1;
+                gpuEndedQuery = -1;
+                gpuQueryIdx = 0;
             }
-            int cur = gpuQueryIdx;
-            int prev = 1 - cur;
-            if ((gpuIssuedMask & (1 << prev)) != 0) {
-                GL33.glGetQueryObjectuiv(GPU_QUERIES[prev], GL33.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
+            // 1) Harvest the query ended last frame (non-blocking)
+            if (gpuEndedQuery >= 0) {
+                GL33.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
                 if (GPU_SCRATCH.get(0) != 0) {
-                    GL33.glGetQueryObjectuiv(GPU_QUERIES[prev], GL33.GL_QUERY_RESULT, GPU_SCRATCH);
-                    long ts = Integer.toUnsignedLong(GPU_SCRATCH.get(0));
-                    if (lastGpuTimestamp >= 0 && gpuFrameNo - gpuLastHarvestFrame == 1) {
-                        float ms = ((ts - lastGpuTimestamp) & 0xFFFFFFFFL) / 1_000_000f;
-                        if (ms > 0.1f && ms < 500f) {
-                            gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
-                            gpuSamples++;
-                            lastGpuSampleNs = System.nanoTime();
-                        }
+                    GL33.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33.GL_QUERY_RESULT, GPU_SCRATCH);
+                    float ms = Integer.toUnsignedLong(GPU_SCRATCH.get(0)) / 1_000_000f;
+                    if (ms > 0.1f && ms < 500f) {
+                        gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
+                        gpuSamples++;
+                        lastGpuSampleNs = System.nanoTime();
                     }
-                    lastGpuTimestamp = ts;
-                    gpuLastHarvestFrame = gpuFrameNo;
+                    gpuEndedQuery = -1;
                 }
             }
-            GL33.glQueryCounter(GPU_QUERIES[cur], GL33.GL_TIMESTAMP);
-            gpuIssuedMask |= (1 << cur);
-            gpuQueryIdx = prev;
+            // 2) End the query begun last frame, before anything else begins this frame
+            if (gpuActiveQuery >= 0) {
+                GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+                gpuEndedQuery = gpuActiveQuery;
+                gpuActiveQuery = -1;
+            }
+            // 3) Begin on even frames only; odd frames leave the slot free for pass-local queries
+            if ((gpuFrameNo & 1L) == 0L && gpuEndedQuery < 0) {
+                int idx = 1 - gpuQueryIdx;
+                GL33.glBeginQuery(GL33.GL_TIME_ELAPSED, GPU_QUERIES[idx]);
+                gpuActiveQuery = idx;
+                gpuQueryIdx = idx;
+            }
         } catch (Throwable ignored) {
-            // Timestamp telemetry is best-effort; never disturb the frame
+            // Telemetry is best-effort: force a sane slate (no stuck active query)
+            try {
+                GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+            } catch (Throwable ignored2) {
+            }
+            gpuActiveQuery = -1;
+            gpuEndedQuery = -1;
+            GPU_QUERIES[0] = 0;
+            GPU_QUERIES[1] = 0;
         }
+    }
+
+    /**
+     * True while no whole-frame GL_TIME_ELAPSED query is active, so a pass may run
+     * its own short begin/end pair this frame without violating the one-active-query rule.
+     */
+    public static boolean gpuSlotFree() {
+        return gpuActiveQuery < 0;
     }
 
     private void recomputeP95() {
@@ -827,6 +848,15 @@ public final class Optimazer extends Module {
     }
 
     private void restoreOriginalOptions() {
+        // Release any in-flight GPU query so nothing inherits a stuck active query
+        if (gpuActiveQuery >= 0) {
+            try {
+                GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+            } catch (Throwable ignored) {
+            }
+            gpuActiveQuery = -1;
+            gpuEndedQuery = -1;
+        }
         Window win = mc.getWindow();
         if (win != null && mc.getFramebuffer() != null && appliedRenderScale != 1f) {
             mc.getFramebuffer().resize(Math.max(160, win.getFramebufferWidth()),

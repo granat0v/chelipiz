@@ -60,10 +60,9 @@ public final class AmbienceSkyPass {
     }
 
     // Self-tuning sky GPU budget (GL_TIME_ELAPSED around pass 1) + static-camera skip state
-    private static int skyQueryBefore;
-    private static int skyQueryAfter;
-    private static boolean skyStampArmed;
-    private static boolean skyStampPairPending;
+    private static int skyQuery;
+    private static boolean skyQueryArmed;
+    private static boolean skyQueryPending;
     private static float skyGpuMs;
     private static int autoDivBias;
     private static long lastAutoAdjustNs;
@@ -88,52 +87,50 @@ public final class AmbienceSkyPass {
     }
 
     /**
-     * Timestamp counters around pass 1 (glQueryCounter pair). Counters have no
-     * active-query restriction, so this safely overlaps Optimazer's own frame
-     * counters (begin/end GL_TIME_ELAPSED pairs must never overlap — driver crash).
+     * Short GL_TIME_ELAPSED pair around pass 1 (GL 3.3 core; glQueryCounter does
+     * not exist on Minecraft's 3.3 contexts and crashes when called). Begins only
+     * when Optimazer's whole-frame slot is free frames (odd frames), so the two
+     * systems' queries can never be active simultaneously — overlapping begin/end
+     * pairs caused GL_INVALID_OPERATION + an NVIDIA driver crash.
      */
     private static void skyQueryBegin() {
         if (Optimazer.active() == null) {
             return;
         }
         try {
-            if (skyStampPairPending) {
-                glGetQueryObjectuiv(skyQueryAfter, GL_QUERY_RESULT_AVAILABLE, QUERY_SCRATCH);
+            if (skyQueryPending) {
+                glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT_AVAILABLE, QUERY_SCRATCH);
                 if (QUERY_SCRATCH.get(0) != 0) {
-                    glGetQueryObjectuiv(skyQueryAfter, GL_QUERY_RESULT, QUERY_SCRATCH);
-                    long after = Integer.toUnsignedLong(QUERY_SCRATCH.get(0));
-                    glGetQueryObjectuiv(skyQueryBefore, GL_QUERY_RESULT, QUERY_SCRATCH);
-                    long before = Integer.toUnsignedLong(QUERY_SCRATCH.get(0));
-                    float ms = ((after - before) & 0xFFFFFFFFL) / 1_000_000f;
+                    glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT, QUERY_SCRATCH);
+                    float ms = Integer.toUnsignedLong(QUERY_SCRATCH.get(0)) / 1_000_000f;
                     if (ms > 0.05f && ms < 500f) {
                         skyGpuMs = skyGpuMs <= 0f ? ms : skyGpuMs + (ms - skyGpuMs) * 0.15f;
                     }
-                    skyStampPairPending = false;
+                    skyQueryPending = false;
                 }
             }
-            if (!skyStampArmed && !skyStampPairPending) {
-                if (skyQueryBefore == 0) {
-                    skyQueryBefore = glGenQueries();
-                    skyQueryAfter = glGenQueries();
+            if (!skyQueryArmed && !skyQueryPending && Optimazer.gpuSlotFree()) {
+                if (skyQuery == 0) {
+                    skyQuery = glGenQueries();
                 }
-                glQueryCounter(skyQueryBefore, GL_TIMESTAMP);
-                skyStampArmed = true;
+                glBeginQuery(GL_TIME_ELAPSED, skyQuery);
+                skyQueryArmed = true;
             }
         } catch (Throwable ignored) {
-            skyStampArmed = false;
-            skyStampPairPending = false;
+            skyQueryArmed = false;
+            skyQueryPending = false;
         }
     }
 
     private static void skyQueryEnd() {
-        if (skyStampArmed) {
+        if (skyQueryArmed) {
             try {
-                glQueryCounter(skyQueryAfter, GL_TIMESTAMP);
-                skyStampArmed = false;
-                skyStampPairPending = true;
+                glEndQuery(GL_TIME_ELAPSED);
+                skyQueryArmed = false;
+                skyQueryPending = true;
             } catch (Throwable ignored) {
-                skyStampArmed = false;
-                skyStampPairPending = false;
+                skyQueryArmed = false;
+                skyQueryPending = false;
             }
         }
     }
