@@ -109,17 +109,24 @@ float printHeight(vec2 q, float seed, float age, float depth, out float cavityMa
     return (-inside * (0.72 + grain) * depth * refill + ridge * depth) * uDepthScale;
 }
 
-// Distance (0 at a block border .. 0.5 at block centre) in XZ: snow must THIN and scallop at block
-// edges instead of ending as a perfect white square slab — exactly how real snow piles up.
-float blockEdgeDist(vec2 w) {
-    vec2 f = fract(w);
-    vec2 d = min(f, 1.0 - f);
-    return min(d.x, d.y);
+// Snow is ONE continuous blanket flowing over slopes and whole groups of blocks — never tiled
+// per-block. This world-scale patch field decides where the blanket lives: deep inside a patch it
+// is full and level, and only at the patch BORDER (spanning several blocks, scalloped by finer
+// noise) does it thin out and spill downhill, exactly like real wind-packed snow on a slope.
+float snowPatchField(vec2 w) {
+    float macro = fbm2(w * 0.07);
+    float mid = fbm2(w * 0.22 + vec2(13.1, 7.7));
+    return macro * 0.72 + mid * 0.28;
 }
 
-// Macro drift field: whole GROUPS of blocks share deep or thin snow (windward scour vs lee deposit).
-float snowDriftField(vec2 w) {
-    return fbm2(w * 0.16);
+// Snow amount slider moves the border: less snow -> the blanket retreats to deep drift cores only.
+float snowCoverEdge() {
+    return 1.02 - clamp(uCover, 0.0, 1.0) * 0.92;
+}
+
+float snowPatchMask(float patch) {
+    float e = snowCoverEdge();
+    return smoothstep(e - 0.10, e + 0.16, patch);
 }
 
 float snowHeight(vec2 wUv) {
@@ -222,10 +229,13 @@ vec4 evalFrostEdge(vec3 worldPos, vec3 relPos, vec3 n, float dist, float maxDist
     float dripWave = abs(sin(edgeX * 18.5 + blockHash * 6.283));
     float dripTooth = smoothstep(0.35, 0.92, dripWave)
                     * (0.55 + 0.45 * vnoise2(vec2(edgeX * 9.5, floor(worldPos.y) * 3.1)));
-    float driftF = snowDriftField(worldPos.xz);
-    float cornerD = min(fract(edgeX), 1.0 - fract(edgeX));
-    float cornerTaper = smoothstep(0.0, 0.20, cornerD + (driftF - 0.5) * 0.10);
-    float lipLen = (0.07 + 0.21 * dripTooth * (0.45 + 0.55 * blockHash)) * mix(0.55, 1.15, driftF);
+    float patchF = snowPatchField(worldPos.xz);
+    float edgeF = snowCoverEdge();
+    // Snow spills deepest where the blanket border crosses a slope break (continuous band, many blocks wide)
+    float spillBand = exp(-pow((patchF - edgeF) / 0.18, 2.0));
+    float spillMask = smoothstep(edgeF - 0.12, edgeF + 0.20, patchF);
+    float driftF = patchF;
+    float lipLen = (0.08 + 0.26 * dripTooth * (0.35 + 0.65 * patchF)) * (0.70 + 0.80 * spillBand);
     float icicleMask = smoothstep(1.0 - lipLen, 1.0 - lipLen * 0.35, yInBlock)
                      * smoothstep(0.999, 0.96, yInBlock * 0.995);
 
@@ -235,7 +245,7 @@ vec4 evalFrostEdge(vec3 worldPos, vec3 relPos, vec3 n, float dist, float maxDist
     float crystal2 = vnoise2(vec2(edgeX, worldPos.y) * 48.0 - 4.3);
     float rime = smoothstep(0.48, 0.84, crystal1 * 0.62 + crystal2 * 0.38) * shadeSide;
     float edgeBand = max(smoothstep(0.82, 0.99, yInBlock), smoothstep(0.16, 0.01, yInBlock) * 0.65);
-    float frostAmt = max(icicleMask * 0.92 * cornerTaper, rime * (0.28 + 0.58 * edgeBand) * mix(0.7, 1.0, cornerTaper));
+    float frostAmt = max(icicleMask * 0.92 * spillMask * (0.55 + 0.55 * spillBand), rime * (0.28 + 0.58 * edgeBand));
     if (frostAmt <= 0.01) {
         return vec4(0.0);
     }
@@ -446,7 +456,8 @@ void main() {
         float hFar = vnoise2(worldPos.xz * 0.08);
         float wrapFar = max(0.0, (dot(n, uSunDir) + 0.38) / 1.38);
         vec3 farSnow = mix(deepShadow, litSnow, 0.34 + 0.66 * wrapFar) * (0.93 + 0.13 * hFar);
-        float farAlpha = clamp(uCover * 1.40, 0.0, 0.995) * blanketMask * topMask * distFade;
+        float farAlpha = clamp(uCover * 1.40, 0.0, 0.995) * blanketMask * topMask * distFade
+                * snowPatchMask(snowPatchField(worldPos.xz));
         if (farAlpha <= 0.01) discard;
         fragColor = vec4(clamp(farSnow, 0.0, 1.0), farAlpha);
         return;
@@ -459,20 +470,19 @@ void main() {
         vec3 midSnow = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapMid) * (0.90 + 0.16 * hM);
         float midThick = 0.90 + 0.10 * smoothstep(0.15, 0.85, hM);
         float midAlpha = clamp(uCover * 1.34, 0.0, 0.995) * blanketMask * midThick * topMask * distFade;
-        float driftM = snowDriftField(worldPos.xz);
-        float taperM = smoothstep(0.0, 0.14, blockEdgeDist(worldPos.xz) + (driftM - 0.5) * 0.07);
-        midAlpha *= mix(0.42, 1.0, taperM) * (0.86 + 0.26 * driftM);
+        float patchM = snowPatchField(worldPos.xz);
+        midAlpha *= snowPatchMask(patchM) * (0.80 + 0.35 * patchM);
         if (midAlpha <= 0.01) discard;
         fragColor = vec4(clamp(midSnow, 0.0, 1.0), midAlpha);
         return;
     }
 
     vec3 viewDir = normalize(-relPos);
-    float driftN = snowDriftField(worldPos.xz);
-    float taperN = smoothstep(0.015, 0.20, blockEdgeDist(worldPos.xz) + (driftN - 0.5) * 0.09);
+    float patchN = snowPatchField(worldPos.xz);
+    float patchMaskN = snowPatchMask(patchN);
     float hBase = snowHeight(worldPos.xz);
     vec2 parallaxDir = viewDir.xz / max(0.38, viewDir.y);
-    float parallaxScale = 0.036 * uCover * clamp(1.0 - dist / snowNear, 0.0, 1.0) * (0.35 + 0.65 * taperN);
+    float parallaxScale = 0.036 * uCover * clamp(1.0 - dist / snowNear, 0.0, 1.0) * (0.35 + 0.65 * patchMaskN);
     vec2 wUv = worldPos.xz - parallaxDir * (hBase - 0.45) * parallaxScale;
 
     float hC = snowHeight(wUv);
@@ -536,8 +546,8 @@ void main() {
     vec3 snowCol = mix(deepShadow, litSnow, 0.32 + 0.68 * wrapNdl);
 
     snowCol *= 0.88 + 0.18 * hC;
-    // Thinned edge snow reads slightly blue-shadowed where the blanket feather-ends at the block border
-    snowCol = mix(deepShadow * 0.94, snowCol, 0.55 + 0.45 * taperN);
+    // At the patch border the blanket descends: snow thins and reads slightly blue-shadowed as it spills away
+    snowCol = mix(deepShadow * 0.94, snowCol, 0.55 + 0.45 * patchMaskN);
     snowCol += vec3(0.78, 0.89, 1.0) * sss * lightLevel;
     snowCol += vec3(0.95, 0.98, 1.0) * spec;
 
@@ -582,9 +592,9 @@ void main() {
         }
     }
 
-    float driftThickness = clamp((0.78 + 0.30 * driftN) * (0.55 + 0.55 * taperN)
-            + 0.14 * smoothstep(0.10, 0.85, hC) * taperN, 0.35, 1.18);
-    float coverAlpha = clamp(uCover * 1.28, 0.0, 0.98) * blanketMask * driftThickness * topMask * distFade;
+    float driftThickness = clamp((0.70 + 0.40 * patchN) * (0.45 + 0.55 * patchMaskN)
+            + 0.14 * smoothstep(0.10, 0.85, hC) * patchMaskN, 0.30, 1.18);
+    float coverAlpha = clamp(uCover * 1.28, 0.0, 0.98) * blanketMask * patchMaskN * driftThickness * topMask * distFade;
     float printAlpha = clamp(totalCavity * 0.88 + totalRim * 0.22, 0.0, 0.94) * topMask * distFade;
     float finalAlpha = clamp(max(coverAlpha, printAlpha), 0.0, 0.98);
 
