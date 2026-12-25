@@ -1090,7 +1090,7 @@ vec3 renderRadiantWhite(vec3 dir) {
     float ang = acos(clamp(sd, -1.0, 1.0));
 
     // Luminous airy pearl-white sky curve (bright everywhere, sculpted depth — NEVER flat #FFFFFF)
-    vec3 horizonCol = vec3(1.16, 1.13, 1.08);
+    vec3 horizonCol = vec3(1.02, 1.00, 0.96);
     vec3 midCol     = vec3(0.94, 0.96, 1.01);
     vec3 zenithCol  = vec3(0.70, 0.80, 0.95);
     vec3 col = mix(horizonCol, midCol, smoothstep(0.0, 0.34, up));
@@ -1107,11 +1107,11 @@ vec3 renderRadiantWhite(vec3 dir) {
     // Subtle pearlescent iridescence shifting between warm champagne pearl, diamond-white & ice-lilac
     float iri = 0.5 + 0.5 * sin(warp * 5.2 + dir.x * 2.6 + uTime * 0.26);
     vec3 pearlTint = mix(vec3(1.16, 1.10, 1.02), vec3(0.96, 1.04, 1.18), iri);
-    col = mix(col, pearlTint * 1.08, ribbon * 0.42);
+    col = mix(col, pearlTint * 1.08, ribbon * 0.30);
 
     // Dynamic sweeping crepuscular light shafts through moving bright haze
     float rayMask = 0.55 + 0.45 * sin(atan(dir.x - sunDir.x, dir.y + 0.18) * 11.0 + uTime * 0.28 + warp * 2.2);
-    col += vec3(1.24, 1.22, 1.16) * pow(sd, 5.5) * rayMask * smoothstep(-0.02, 0.18, up) * 0.34;
+    col += vec3(1.24, 1.22, 1.16) * pow(sd, 5.5) * rayMask * smoothstep(-0.02, 0.18, up) * 0.20;
 
     // Bright soft solar glow + ultra-delicate opalescent 22-degree ice-pearl halo
     col += vec3(1.32, 1.29, 1.22) * exp(-pow(ang * 3.0, 2.0)) * 0.46;
@@ -1120,12 +1120,13 @@ vec3 renderRadiantWhite(vec3 dir) {
     vec3 haloCol = mix(vec3(1.14, 0.98, 0.94), vec3(0.92, 1.06, 1.20), smoothstep(0.355, 0.415, ang));
     col += haloCol * halo * 0.22;
 
-    // Volumetric sculpted bright white Clouds 2.0 (crisp sunlit alabaster crests, cool silver undersides)
+    // Volumetric sculpted bright white Clouds 3.0 (alabaster crests over cool silver-blue bases,
+    // dark enough to read as 3D structure against the luminous dome instead of blowing out)
     vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.026, -uTime * 0.012), 1.06, 0.56,
-                            vec3(0.66, 0.73, 0.85),
-                            vec3(1.18, 1.17, 1.15),
-                            vec3(1.34, 1.32, 1.26),
-                            0.62, 0.82, 0.84);
+                            vec3(0.50, 0.58, 0.73),
+                            vec3(1.14, 1.13, 1.11),
+                            vec3(1.26, 1.24, 1.19),
+                            0.62, 0.60, 0.84);
     col = mix(col, cl.rgb, cl.a);
 
     // Subtle shimmering sunlit diamond-dust glints drifting slowly overhead
