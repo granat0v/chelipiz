@@ -25,7 +25,10 @@ public abstract class GameRendererMixin {
     /** Camera animations (zoom, free-look return) advance once per frame, before the camera update. */
     @Inject(method = "render", at = @At("HEAD"))
     private void zombie$cameraFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
-        zombie.client.module.impl.Optimazer.onFrame();
+        zombie.client.render.fx.CrashBreadcrumb.mark("head0");
+        if (!zombie.client.dev.DebugSwitches.headOff()) {
+            zombie.client.module.impl.Optimazer.onFrame();
+        }
         if (MinecraftClient.getInstance().world == null) {
             zombie.client.render.world.WorldProjection.reset();
             MotionBlurPass.reset();
@@ -34,6 +37,7 @@ public abstract class GameRendererMixin {
         zombie.client.dev.FxBench.frame();
         CameraController.frame();
         zombie.client.module.impl.combat.AimAssist.frame(); // the aim hand turns per rendered frame
+        zombie.client.render.fx.CrashBreadcrumb.mark("head1");
     }
 
     /**
@@ -47,6 +51,9 @@ public abstract class GameRendererMixin {
         // native driver crash. The settled gate keeps every custom pass out of the first
         // world frames, when chunk streaming and UBO growth coincide with the crashes.
         zombie.client.render.fx.CrashBreadcrumb.mark("wet");
+        if (zombie.client.dev.DebugSwitches.passesOff()) {
+            return;
+        }
         if (!zombie.client.render.world.WorldProjection.settled()) {
             return;
         }

@@ -46,6 +46,10 @@ public abstract class FxWorldRendererMixin {
                                           @com.llamalad7.mixinextras.sugar.Local(argsOnly = true, ordinal = 1)
                                           Matrix4f projectionMatrix,
                                           @com.llamalad7.mixinextras.sugar.Local(argsOnly = true) Vector4f fogColor) {
+        zombie.client.render.fx.CrashBreadcrumb.mark("cap");
+        if (zombie.client.dev.DebugSwitches.worldOff()) {
+            return;
+        }
         WorldProjection.capture(camera, positionMatrix, projectionMatrix);
         WorldProjection.captureFog(fogColor);
     }
@@ -55,6 +59,10 @@ public abstract class FxWorldRendererMixin {
     private void zombie$beforeEntities(MatrixStack matrices, WorldRenderState state,
                                            net.minecraft.client.render.command.OrderedRenderCommandQueue queue,
                                            CallbackInfo ci) {
+        zombie.client.render.fx.CrashBreadcrumb.mark("beforeEnt");
+        if (zombie.client.dev.DebugSwitches.worldOff()) {
+            return;
+        }
         zombie.client.dev.FxProfiler.begin(zombie.client.dev.FxProfiler.CHAMS_BEFORE);
         PlayerChamsRenderer.beforeEntities(state);
         zombie.client.dev.FxProfiler.end(zombie.client.dev.FxProfiler.CHAMS_BEFORE);
@@ -67,7 +75,15 @@ public abstract class FxWorldRendererMixin {
     @Inject(method = "renderBlockDamage", at = @At("HEAD"))
     private void zombie$playerChams(MatrixStack matrices, VertexConsumerProvider.Immediate effects,
                                         WorldRenderState state, CallbackInfo ci) {
+        zombie.client.render.fx.CrashBreadcrumb.mark("afterEnt");
+        if (zombie.client.dev.DebugSwitches.worldOff()) {
+            return;
+        }
         zombie.client.dev.FxProfiler.begin(zombie.client.dev.FxProfiler.CHAMS_AFTER);
+        if (zombie.client.dev.DebugSwitches.afterOff()) {
+            zombie.client.dev.FxProfiler.end(zombie.client.dev.FxProfiler.CHAMS_AFTER);
+            return;
+        }
         if (zombie.client.replay.ReplayRenderer.active()) {
             // a replay: only the recorded entities, none of the live effects on the hidden real ones
             zombie.client.replay.ReplayRenderer.afterEntities(state, entityRenderManager,
@@ -75,14 +91,19 @@ public abstract class FxWorldRendererMixin {
             zombie.client.dev.FxProfiler.end(zombie.client.dev.FxProfiler.CHAMS_AFTER);
             return;
         }
+        zombie.client.render.fx.CrashBreadcrumb.mark("ae-posed");
         zombie.client.render.chams.PosedBodyRenderer.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
+        zombie.client.render.fx.CrashBreadcrumb.mark("ae-chams");
         PlayerChamsRenderer.afterEntities(state, entityRenderManager, entityRenderCommandQueue,
                 entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
+        zombie.client.render.fx.CrashBreadcrumb.mark("ae-esp");
         zombie.client.render.chams.EspModelRenderer.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
+        zombie.client.render.fx.CrashBreadcrumb.mark("ae-scan");
         zombie.client.render.chams.TargetScanRenderer.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
+        zombie.client.render.fx.CrashBreadcrumb.mark("ae-crumbs");
         zombie.client.module.impl.visual.Breadcrumbs.afterEntities(state, entityRenderManager,
                 entityRenderCommandQueue, entityRenderDispatcher, bufferBuilders.getEntityVertexConsumers());
         zombie.client.dev.FxProfiler.end(zombie.client.dev.FxProfiler.CHAMS_AFTER);
@@ -95,5 +116,10 @@ public abstract class FxWorldRendererMixin {
         if (zombie.client.module.impl.visual.BlockOutline.active() != null) {
             ci.cancel();
         }
+    }
+
+    @Inject(method = "render", at = @At("RETURN"))
+    private void zombie$worldRendered(CallbackInfo ci) {
+        zombie.client.render.fx.CrashBreadcrumb.mark("wrRet");
     }
 }

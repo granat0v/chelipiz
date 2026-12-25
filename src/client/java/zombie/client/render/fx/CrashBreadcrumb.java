@@ -34,7 +34,7 @@ public final class CrashBreadcrumb {
         ENTRIES[head & (RING - 1)] = phase + "@" + (now / 1_000_000L % 100_000L);
         head++;
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (!phase.equals(lastLoggedPhase) && now - lastLogNs > 1_000_000_000L
+        if (!phase.equals(lastLoggedPhase) && now - lastLogNs > 100_000_000L
                 && mc != null && mc.world != null) {
             lastLoggedPhase = phase;
             lastLogNs = now;
