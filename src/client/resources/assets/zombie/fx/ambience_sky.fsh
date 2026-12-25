@@ -189,6 +189,21 @@ float cloudProfile(float shape, float h, float coverage) {
     return smoothstep(thresh, thresh + 0.28, shape) * prof;
 }
 
+// Large weather cells (R25): patches where coverage collapses open real
+// clearings (просветы) in the deck, dense cells close over. The mask reads the
+// SAME unwarped field coordinates in cloudDensity and cloudDensityLight, so
+// holes, silver linings and crepuscular rays all line up with the rendered deck.
+float cloudClearing(vec3 q, float coverage) {
+    float carve = clamp(1.15 - coverage * 0.85, 0.0, 0.72);
+    if (carve <= 0.01) {
+        return coverage;
+    }
+    vec2 cp = q.xz * 0.42;
+    float cell = vnoise2(cp) * 0.72 + vnoise2(cp * 0.37 + vec2(13.1, 7.7)) * 0.28;
+    float shaped = smoothstep(0.16, 0.84, cell);
+    return clamp(coverage + (shaped - 0.5) * 0.85 * carve, 0.03, 1.0);
+}
+
 float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     if (p.y < CL_BASE - 0.04 || p.y > CL_TOP + 0.04) return 0.0;
     float h = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
@@ -205,7 +220,7 @@ float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     float erode = vnoise3(q * 3.3 + vec3(0.0, -uTime * 0.018, 0.0));
     float erodeFine = vnoise3(q * 6.8 + vec3(3.1, -uTime * 0.030, 1.7));
     shape = shape * (0.84 - 0.12 * h) + (erode * 0.80 + erodeFine * 0.20) * (0.16 + 0.13 * h) - 0.04;
-    return cloudProfile(shape, h, coverage);
+    return cloudProfile(shape, h, cloudClearing(q, coverage));
 }
 
 // Lighter density estimate for the sun light-march (no warp/erosion needed for shadows)
@@ -214,7 +229,7 @@ float cloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
     float h = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
     vec3 q = vec3(p.x * scale * 1.55 + wind.x, p.y * 1.45, p.z * scale * 1.55 + wind.y);
     q += vec3(uTime * 0.010, uTime * 0.017, -uTime * 0.008);
-    return cloudProfile(fbm3light(q), h, coverage);
+    return cloudProfile(fbm3light(q), h, cloudClearing(q, coverage));
 }
 
 // Crepuscular-ray gap sampling now reads the SAME 3D field the clouds render with,
@@ -251,7 +266,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     float stepsF = clamp(uCloudSteps, 4.0, 12.0);
     float stepLen = (t1 - t0) / stepsF;
     // Per-pixel march jitter hides stepping banding without temporal shimmer
-    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0));
+    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.65 + 0.17;
 
     float sunLen = length(sunDir);
     vec3 sunN = sunLen > 1e-4 ? sunDir / sunLen : vec3(0.0, 0.4, -1.0);
@@ -295,8 +310,9 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
             float baseAO = 0.48 + 0.52 * smoothstep(0.0, 0.42, hgt);
             float light = clamp(beer * (0.08 + 1.02 * hgt) * (0.38 + 0.62 * powder) * phaseK * baseAO
                                + slope * 0.46 * (0.25 + 0.75 * hgt) + 0.05 * hgt, 0.0, 1.45);
-            float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt);
-            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.2, 0.0, 1.0)) * (0.68 + 0.42 * hgt) + rimCol * silver * 0.8;
+            float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt) * (0.62 + 0.62 * slope);
+            float thru = hg * exp(-d * 2.6) * silverGain * 0.22;
+            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.2, 0.0, 1.0)) * (0.68 + 0.42 * hgt) + rimCol * (silver * 0.95 + thru);
             float stepA = 1.0 - exp(-d * stepLen * 6.0);
             accum += trans * stepCol * stepA;
             trans *= (1.0 - stepA);
@@ -325,6 +341,17 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     }
     vec3 premul = (accum * horFade + cirrusCol * (cirrus * trans)) * maxAlpha;
     return vec4(clamp(premul / alpha, 0.0, 4.0), alpha);
+}
+
+// Pleasant realistic sun (R25): limb-darkened disc with a soft edge plus a warm
+// aerosol aureole. Peak luminance stays near ~2.0 before ACES, so the disc reads
+// warm-white with a shaded rim instead of a clipped white hole.
+vec3 softSun(vec3 dir, vec3 sunDir, vec3 discCol, vec3 glowCol, float discGain, float glowGain) {
+    float sd = max(dot(dir, sunDir), 0.0);
+    float edge = smoothstep(0.99855, 0.99955, sd);
+    float limb = mix(0.78, 1.10, smoothstep(0.99855, 0.99992, sd));
+    float aureole = pow(sd, 110.0) * 0.34 + pow(sd, 22.0) * 0.20 + pow(sd, 5.0) * 0.05;
+    return discCol * edge * limb * discGain + glowCol * aureole * glowGain;
 }
 
 // ------------------------------------------------------------------ hero sky scenes
@@ -646,9 +673,7 @@ vec3 renderMorningDawn(vec3 dir) {
     col += vec3(1.0, 0.76, 0.44) * gap * pow(sunDot, 5.5) * smoothstep(-0.02, 0.16, elev) * 0.48;
 
     // Warm golden solar glow + crisp sun disc
-    col += vec3(1.0, 0.58, 0.24) * pow(sunDot, 14.0) * 0.58;
-    col += vec3(1.0, 0.82, 0.50) * pow(sunDot, 95.0) * 0.90;
-    col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9988, 0.9995, sunDot) * 2.8;
+    col += softSun(dir, sunDir, vec3(1.0, 0.94, 0.80), vec3(1.0, 0.72, 0.42), 1.45, 1.05);
 
     // Volumetric morning clouds (Clouds 2.0) with deep indigo bases, coral-gold rims & silver lining
     vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.010, -uTime * 0.004), 1.12, 0.58,
@@ -796,9 +821,7 @@ vec3 renderSakuraDawn(vec3 dir) {
     vec3 col = mix(horizonCol, midCol, smoothstep(0.04, 0.34, elev));
     col = mix(col, zenithCol, smoothstep(0.30, 0.90, elev));
 
-    col += vec3(1.0, 0.78, 0.68) * pow(sunDot, 9.0) * 0.55;
-    col += vec3(1.0, 0.92, 0.82) * pow(sunDot, 90.0) * 0.80;
-    col += vec3(1.0, 0.96, 0.90) * smoothstep(0.9986, 0.9994, sunDot) * 2.2;
+    col += softSun(dir, sunDir, vec3(1.0, 0.96, 0.90), vec3(1.0, 0.82, 0.74), 1.35, 0.90);
 
     // Volumetric pastel rose-apricot spring cumulus + airy pink cirrus (Clouds 2.0)
     vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.010, uTime * 0.004), 1.08, 0.62,
@@ -847,9 +870,7 @@ vec3 renderAmberSunset(vec3 dir) {
     vec3 col = mix(horizonCol, midCol, smoothstep(0.04, 0.30, elev));
     col = mix(col, zenithCol, smoothstep(0.26, 0.84, elev));
 
-    col += vec3(1.0, 0.46, 0.12) * pow(sunDot, 7.5) * 0.85;
-    col += vec3(1.0, 0.78, 0.34) * pow(sunDot, 75.0) * 1.10;
-    col += vec3(1.0, 0.92, 0.70) * smoothstep(0.9982, 0.9992, sunDot) * 3.0;
+    col += softSun(dir, sunDir, vec3(1.0, 0.92, 0.70), vec3(1.0, 0.62, 0.26), 1.50, 1.10);
 
     // Volumetric sunset storm decks with blazing gold-crimson silver lining (Clouds 2.0)
     vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.014, uTime * 0.005), 1.24, 0.62,
@@ -919,9 +940,7 @@ vec3 renderGoldenAutumn(vec3 dir) {
     col += vec3(1.0, 0.72, 0.36) * gap * pow(sunDot, 5.2) * smoothstep(-0.02, 0.16, up) * 0.46;
 
     // Warm crisp low sun
-    col += vec3(1.0, 0.62, 0.22) * pow(sunDot, 12.0) * 0.56;
-    col += vec3(1.0, 0.86, 0.56) * pow(sunDot, 90.0) * 0.90;
-    col += vec3(1.0, 0.95, 0.82) * smoothstep(0.9984, 0.9994, sunDot) * 2.7;
+    col += softSun(dir, sunDir, vec3(1.0, 0.95, 0.82), vec3(1.0, 0.74, 0.38), 1.45, 1.00);
 
     // Volumetric copper-rimmed autumn clouds + wispy cirrus veil (Clouds 2.0)
     vec4 cl = evalVolClouds(dir, sunDir, vec2(uTime * 0.012, -uTime * 0.005), 1.12, 0.58,
@@ -959,7 +978,7 @@ vec3 renderWinterFrost(vec3 dir) {
     }
 
     // Crisp sun core & diamond corona
-    col += vec3(1.0, 0.97, 0.94) * smoothstep(0.9982, 0.9994, sd) * 2.8;
+    col += softSun(dir, sunDir, vec3(1.0, 0.97, 0.94), vec3(0.95, 0.97, 1.0), 1.50, 0.55);
     col += vec3(0.84, 0.93, 1.0) * exp(-pow(ang * 3.8, 2.0)) * 0.36;
 
     // 22-degree spectral ice-crystal halo (red inner edge -> crisp cyan outer edge)
@@ -1263,14 +1282,19 @@ vec3 renderRealisticSky(vec3 dir) {
     float mw = exp(-pow(dot(dir, normalize(vec3(0.45, 0.75, 0.35))), 2.0) * 10.0);
     col += vec3(0.55, 0.65, 0.85) * mw * nightStarK * (0.25 + 0.35 * fbm3(dir * 3.0)) * 0.35;
 
-    // Sun disc + halo + glare (dims & reddens through cloud / near the horizon)
+    // Sun: limb-darkened disc + soft aerosol aureole, gains capped so the disc
+    // stays warm-white (never a blown hole), fed by gSoft below.
     float sd = max(dot(dir, sdir), 0.0);
     vec3 sunCol = mix(vec3(1.0, 0.55, 0.30), vec3(1.0, 0.92, 0.78), clamp(e * 2.2 + 0.35, 0.0, 1.0));
     float sunGate = smoothstep(-0.05, 0.02, e);
-    float disc = smoothstep(0.9993, 0.99975, sd);
-    float halo = pow(sd, 350.0) * 1.2 + pow(sd, 24.0) * 0.30 + pow(sd, 4.0) * 0.10;
-    col += sunCol * (disc * 1.6 * (1.0 - cloud * 0.80)
-            + halo * (0.35 + 0.65 * clamp(uGlareStrength, 0.0, 2.0)) * (1.0 - cloud * 0.55)) * sunGate;
+    float gRaw = clamp(uGlareStrength, 0.0, 2.0);
+    float gSoft = gRaw / (1.0 + 0.35 * gRaw); // 1.0 -> 0.74, 2.0 -> 1.18 (gentle, no eye-sear)
+    float discEdge = smoothstep(0.99950, 0.99988, sd);
+    float limb = mix(0.76, 1.08, smoothstep(0.99950, 0.99996, sd));
+    float disc = discEdge * limb;
+    float aureole = pow(sd, 120.0) * 0.24 + pow(sd, 26.0) * 0.11 + pow(sd, 5.0) * 0.045;
+    col += sunCol * sunGate * (disc * 1.42 * (1.0 - cloud * 0.78)
+            + aureole * (0.45 + 0.55 * gSoft) * (1.0 - cloud * 0.50));
 
     // Moon opposite the sun: bright disc with soft halo, faded by cloud
     vec3 moonDir = normalize(-sdir);
@@ -1296,10 +1320,22 @@ vec3 renderRealisticSky(vec3 dir) {
     cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));
     col = mix(col, cl.rgb, clamp(cl.a, 0.0, 1.0));
 
+    // Просветы: soft shafts pour out of real breaks in the deck. The gap sample
+    // uses the same field, wind and coverage as the rendered clouds above, so
+    // the rays line up with the holes they escape from.
+    if (dayK > 0.02 && cloud > 0.06) {
+        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.15, vec2(uTime * 0.014, uTime * 0.005), coverage);
+        float gapK = 1.0 - smoothstep(0.20, 0.78, cSun);
+        float upBand = smoothstep(-0.03, 0.16, dir.y);
+        col += sunCol * gapK * pow(sd, 4.5) * 0.17 * dayK * upBand * (0.45 + 0.55 * gSoft) * sunGate;
+        col += vec3(1.0, 0.62, 0.30) * gapK * pow(sd, 7.0) * 0.20 * duskK * upBand;
+        col += sunCol * (1.0 - clamp(cl.a, 0.0, 1.0)) * pow(sd, 18.0) * 0.07 * dayK * (0.5 + 0.5 * gSoft);
+    }
+
     // Horizon haze melts into the active fog colour; last warm forward-scatter kiss at dusk
     float haze = exp(-max(dir.y, 0.0) * 5.5);
     col = mix(col, uFogColor, haze * 0.26 * (1.0 - cloud * 0.3));
-    col += sunCol * pow(sd, 8.0) * 0.10 * duskK * (0.4 + 0.6 * clamp(uGlareStrength, 0.0, 2.0));
+    col += sunCol * pow(sd, 8.0) * 0.10 * duskK * (0.4 + 0.6 * gSoft);
     col += vec3(0.55, 0.70, 1.0) * uFlash * 0.30;
     return clamp(aces(col * 1.05), 0.0, 1.0);
 }

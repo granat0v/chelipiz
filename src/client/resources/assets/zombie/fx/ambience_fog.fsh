@@ -3,6 +3,9 @@
 // Ultra-fast, flexible volumetric height fog (rendered at HALF resolution with linear upsampling -> 4x faster!):
 // - Adaptive 8 / 11 / 14 step raymarch with Interleaved Gradient Noise jitter (smooth & zero banding)
 // - Dynamics v3: travelling gust waves roll banks + ceiling, patchy horizon melt, counter-scrolling sky patches
+// - Realism v4 (R25): eroded wisp ceiling + laminar strata, wind shear by height, close-range lace detail,
+//   sky-lit fog top over occluded interior (vertical ambient gradient), multiple-scattering fill in sun
+//   shadows, powder forward-scatter on thin edges, aerial-perspective depth haze, capped gentle sun aureole
 // - Rich fog styles (uFogStyle):
 //     0 = Morning mist   (milky-amber ground waves hugging grass & valleys)
 //     1 = Dense valley   (heavy tall cinematic valley fog wall)
@@ -99,7 +102,8 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     float groundH = max(2.8, hScale * groundMul);
     // Billowing fog top surface: the layer's ceiling undulates with the same drifting noise field,
     // so the mist rolls in waves instead of ending at one dead-flat virtual plane.
-    float topWave = fastShadow ? 0.0 : (vnoise3(vec3(pos.xz * 0.030 + windSlow.xz * 0.35, 7.31)) - 0.5) * hScale * 0.55;
+    float topN = fastShadow ? 0.5 : vnoise3(vec3(pos.xz * 0.030 + windSlow.xz * 0.35, 7.31));
+    float topWave = fastShadow ? 0.0 : (topN - 0.5) * hScale * 0.55;
     if (!fastShadow) {
         // Second travelling wave so the fog ceiling rolls downwind instead of sitting on one noise octave
         float perp = dot(pos.xz, vec2(-uWindDir.y, uWindDir.x));
@@ -123,12 +127,22 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     if (baseWeight < 0.03) {
         return 0.0;
     }
+    // Soft eroded ceiling: the layer top breaks into wisps instead of ending on one
+    // plane. topN is the same field that waves the ceiling, so bumps and erosion line up.
+    float nearTop = smoothstep(hScale * 0.05, hScale * 1.15, relYT);
+    float ceilK = mix(0.52, 1.12, topN);
+    baseWeight *= mix(1.0, ceilK, nearTop * 0.62);
+    if (!fastShadow) {
+        // Laminar strata in the upper layer (thin stratus sheets): subtle horizontal banding aloft
+        baseWeight *= 1.0 + 0.09 * sin(relY * 0.45 - uTime * 0.05 + (topN - 0.5) * 4.0) * nearTop;
+    }
     if (uDrift <= 0.01) {
         return baseWeight;
     }
     float freqXZ = (uFogStyle == 3) ? 0.052 : (uFogStyle == 5 ? 0.082 : (uFogStyle == 0 ? 0.068 : 0.048));
     // Domain warp: bends the noise field so banks curl and break like real mist, never uniform gradient soup
-    vec3 wp3 = pos + windSlow;
+    float shearK = 1.0 + clamp(relY, 0.0, 45.0) * 0.010 * (0.4 + 0.6 * max(0.0, uWindSpeed));
+    vec3 wp3 = pos + windSlow * shearK;
     if (!fastShadow) {
         wp3.xz += vec2(vnoise3(vec3(pos.xz * 0.018 + windSlow.xz * 0.20, 3.7)) - 0.5,
                        vnoise3(vec3(pos.xz * 0.018 + windSlow.xz * 0.20, 9.2)) - 0.5) * (7.0 * uDrift);
@@ -143,7 +157,11 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     float wisp = mix(1.0, mix(minP, maxP, sculpted), uDrift * (0.68 + 0.32 * groundBand));
     float swell = 0.86 + 0.20 * sin(uTime * 0.28 * max(0.2, uWindSpeed) + dot(pos.xz, uWindDir) * 0.045)
                        + 0.11 * sin(dot(pos.xz, vec2(-uWindDir.y, uWindDir.x)) * 0.081 - uTime * 0.19 * max(0.2, uWindSpeed));
-    return baseWeight * wisp * swell;
+    // Close-range lace: the fine octave already inside n carves lacy holes in near
+    // banks; faded with distance so far fog stays smooth aerial haze.
+    float nearK = fastShadow ? 0.0 : exp(-length(pos - uCamPos) * 0.035);
+    float lace = mix(1.0, 0.74 + 0.52 * smoothstep(0.25, 0.75, n), nearK * 0.55);
+    return baseWeight * wisp * swell * lace;
 }
 
 void main() {
@@ -225,8 +243,9 @@ void main() {
         vec3 col = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.78 * uRays);
         col += uScatterColor * mieCore * 0.62 * uRays * sunHeight + flashCol * 0.72;
         // Sun glare shining through the fog bank: tight disc sparkle + wide warm halo toward the sun
-        col += (vec3(1.0, 0.92, 0.78) * pow(max(cosTheta, 0.0), 180.0) * 1.15
-              + uScatterColor * pow(max(cosTheta, 0.0), 10.0) * 0.20) * uGlare * uRays * sunHeight;
+        col += (vec3(1.0, 0.92, 0.78) * pow(max(cosTheta, 0.0), 180.0) * 0.42
+              + vec3(1.0, 0.88, 0.70) * pow(max(cosTheta, 0.0), 24.0) * 0.10
+              + uScatterColor * pow(max(cosTheta, 0.0), 10.0) * 0.14) * uGlare * uRays * sunHeight;
         fragColor = vec4(clamp(col, 0.0, 1.0), skyA);
         return;
     }
@@ -291,15 +310,25 @@ void main() {
                 // Ultra only: second nearer tap averages the shadow so sunlit crests shade smoothly
                 dSun = 0.5 * (dSun + fogSampleDensity(p + sunStep * 0.45, windSlow, windFast, true));
             }
-            sunLit = clamp(exp(-dSun * 1.05) * 1.22, 0.18, 1.04);
+            float sunRaw = clamp(exp(-dSun * 1.05) * 1.22, 0.10, 1.04);
+            sunLit = mix(0.34, sunRaw, 0.78); // multiple scattering fills shadowed cores, pockets stay readable
         } else {
             sunLit = clamp(0.45 + (p.y - uFogHeight) * 0.04, 0.22, 0.96);
         }
 
-        vec3 ambientFog = mix(baseCool * 0.74, baseCool * 1.12, clamp(sunLit * 0.7 + 0.2, 0.0, 1.0));
-        vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) + uScatterColor * (mieCore * sunLit * 0.68);
+        float hK = clamp((p.y - uFogHeight) / max(6.0, uFogFalloff * 1.6), 0.0, 1.0);
+        // Sky-lit top over a dimmer interior: the vertical gradient is what makes
+        // the layer read as real air instead of uniform soup.
+        float ambMix = clamp(hK * 0.62 + sunLit * 0.38, 0.0, 1.0);
+        vec3 ambientFog = baseCool * mix(0.52, 1.20, ambMix);
+        // Powder effect: thin sunward edges catch forward scatter, dense cores stay soft
+        float powder = 0.78 + 0.42 * exp(-dens * 1.6);
+        vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) * powder + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
         vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.90 * dens)
-                         + vec3(1.0, 0.92, 0.78) * pow(max(cosTheta, 0.0), 160.0) * uGlare * uRays * 0.55 * sunHeight;
+                         + vec3(1.0, 0.92, 0.78) * (pow(max(cosTheta, 0.0), 180.0) * 0.30 + pow(max(cosTheta, 0.0), 24.0) * 0.08) * uGlare * uRays * sunHeight;
+        // Aerial perspective: deeper steps melt toward cool sky ambient (distance haze layering)
+        float depthHaze = 1.0 - exp(-dm * 0.006);
+        stepLight = mix(stepLight, baseCool * 1.06 + uScatterColor * mieWide * 0.35 * sunHeight, depthHaze * 0.28);
 
         inScatter += transmittance * stepLight * (1.0 - stepT);
         transmittance *= stepT;
@@ -318,7 +347,7 @@ void main() {
         // of one uniform slab colour (visible on flat worlds at low view distance).
         float meltNoise = uDrift > 0.01 ? vnoise3(vec3(rayDir.xz * 7.0 + windSlow.xz * 0.02, 4.2)) : 0.5;
         vec3 meltCol = (mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.68 * uRays) + flashCol * 0.60
-                       + vec3(1.0, 0.90, 0.74) * pow(max(cosTheta, 0.0), 120.0) * uGlare * uRays * sunHeight * 0.9)
+                       + vec3(1.0, 0.90, 0.74) * (pow(max(cosTheta, 0.0), 120.0) * 0.38 + pow(max(cosTheta, 0.0), 20.0) * 0.06) * uGlare * uRays * sunHeight)
                        * mix(0.80, 1.14, meltNoise);
         float meltStrength = clamp(chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97)
                                    * mix(0.74, 1.18, meltNoise), 0.0, 0.97);
@@ -334,7 +363,7 @@ void main() {
         return;
     }
     vec3 finalCol = inScatter / max(0.004, fogAlpha);
-    finalCol = finalCol / (1.0 + max(vec3(0.0), finalCol - 0.88) * 0.62);
+    finalCol = finalCol / (1.0 + max(vec3(0.0), finalCol - vec3(0.82)) * 0.55);
     if (any(isnan(finalCol)) || any(isinf(finalCol))) {
         fragColor = vec4(0.0);
         return;

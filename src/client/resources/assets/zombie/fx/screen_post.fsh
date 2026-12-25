@@ -1,6 +1,6 @@
 #version 330 core
 
-// Shared fullscreen post-processing pass for BetterMinecraft (Saturation) and Ambience:
+// Shared fullscreen post-processing pass for BetterMinecraft (Saturation) and Ambience (R25: softer capped sun glare):
 // Depth-occluded crepuscular sun shafts (god rays pouring around trees, cliffs & rooftops),
 // subtle ACES-inspired filmic contrast roll-off, split toning, lightning sky exposure,
 // edge-only chromatic aberration, vignette and organic anti-banding grain.
@@ -135,16 +135,18 @@ void main() {
             }
         }
 
-        // Sun glare / lens bloom: halo + horizontal anamorphic streak + faint ghost, occluded by terrain
+        // Sun glare / lens bloom: halo + horizontal anamorphic streak + faint ghost, occluded by terrain.
+        // R25: gains are capped (soft knee on the strength) so looking at the sun stays pleasant.
         if (uGlareStrength > 0.001 && uSunFacing > 0.005) {
             vec2 toSun = vUv - uSunUv;
             float rSun = length(toSun);
             float sunOpen = smoothstep(0.9993, 0.99997, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
             if (sunOpen > 0.01) {
-                float halo = exp(-rSun * 3.0) * 0.42 + exp(-rSun * 12.0) * 0.85;
-                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.30;
-                float ghost = exp(-length(vUv - (1.0 - uSunUv)) * 9.0) * 0.10;
-                graded += uGlareColor * (halo + streak + ghost) * uGlareStrength * uSunFacing * sunOpen * 0.85;
+                float gSoft = uGlareStrength / (1.0 + 0.30 * uGlareStrength); // 1.0 -> 0.77, 2.0 -> 1.25
+                float halo = exp(-rSun * 3.0) * 0.30 + exp(-rSun * 12.0) * 0.58;
+                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.17;
+                float ghost = exp(-length(vUv - (1.0 - uSunUv)) * 9.0) * 0.05;
+                graded += uGlareColor * (halo + streak + ghost) * gSoft * uSunFacing * sunOpen * 0.62;
             }
         }
 
