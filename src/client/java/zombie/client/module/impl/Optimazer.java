@@ -31,6 +31,7 @@ import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.render.font.Icons;
 import zombie.client.render.fx.AmbienceSkyPass;
+import zombie.client.render.fx.CrashBreadcrumb;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
@@ -241,6 +242,7 @@ public final class Optimazer extends Module {
     // ------------------------------------------------------------------ per-frame hook
 
     public static void onFrame() {
+        CrashBreadcrumb.mark("frame");
         long now = System.nanoTime();
         if (lastFrameNs != 0L) {
             float dtMs = (now - lastFrameNs) / 1_000_000f;
@@ -608,6 +610,7 @@ public final class Optimazer extends Module {
             return;
         }
         mc.getFramebuffer().resize(tw, th);
+        CrashBreadcrumb.mark("resize");
         appliedRenderScale = scale;
         appliedFbW = tw;
         appliedFbH = th;

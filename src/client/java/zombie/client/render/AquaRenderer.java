@@ -4,6 +4,7 @@ import zombie.client.ui.Theme;
 import zombie.client.ui.theme.ThemeManager;
 
 import zombie.client.hud.HudManager;
+import zombie.client.render.fx.CrashBreadcrumb;
 import zombie.client.render.fx.FxOverlay;
 import zombie.client.render.font.Fonts;
 import com.mojang.blaze3d.buffers.GpuBuffer;
@@ -61,6 +62,7 @@ public final class AquaRenderer {
 
     public static void renderUnderGui() {
         frameId++;
+        CrashBreadcrumb.mark("underGui");
         MinecraftClient client = MinecraftClient.getInstance();
         // Run ScreenPost over the finished world BEFORE HUD/GUI layers so HUD text and glass never flicker
         // or sit between a Blaze3D pass and raw-GL framebuffer manipulation.

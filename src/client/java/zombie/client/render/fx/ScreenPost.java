@@ -72,6 +72,7 @@ public final class ScreenPost {
             return;
         }
 
+        CrashBreadcrumb.mark("post");
         STATE.save(2, SAVE_FLAGS);
         try {
             GlStateBackup.neutral(false);
@@ -110,9 +111,14 @@ public final class ScreenPost {
             }
 
             SCENE.bindAsOutput();
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("post-incomplete");
+                return;
+            }
             glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glReadBuffer(GL_COLOR_ATTACHMENT0);
+            CrashBreadcrumb.mark("post-blit");
             glBlitFramebuffer(0, 0, width, height, 0, 0, rw, rh, GL_COLOR_BUFFER_BIT, scaled ? GL_LINEAR : GL_NEAREST);
 
             // Grade into the scaled target at low tiers, straight into the main attachment otherwise
@@ -177,6 +183,7 @@ public final class ScreenPost {
                 program.setFloat("uSunFacing", 0f);
                 program.setFloat("uGlareStrength", 0f);
             }
+            CrashBreadcrumb.mark("post-grade");
             glDrawArrays(GL_TRIANGLES, 0, 3);
             if (scaled) {
                 // Upscale the graded result back over Minecraft's colour attachment

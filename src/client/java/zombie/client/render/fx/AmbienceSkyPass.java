@@ -197,6 +197,7 @@ public final class AmbienceSkyPass {
             return;
         }
 
+        CrashBreadcrumb.mark("sky");
         STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
@@ -254,6 +255,11 @@ public final class AmbienceSkyPass {
             boolean skipPass1 = skyStaticSkip(amb, mode, strength);
             if (!skipPass1) {
             glBindFramebuffer(GL_FRAMEBUFFER, skyFbo);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("sky1-incomplete");
+                skyW = 0;
+                skyH = 0;
+            } else {
             glViewport(0, 0, rw, rh);
             glDepthMask(false);
             glDisable(GL_BLEND);
@@ -287,9 +293,11 @@ public final class AmbienceSkyPass {
             program.setFloat("uCloudSteps", cloudSteps);
             program.setVec3("uFogColor", fogR, fogG, fogB);
             program.setVec2("uTexel", 1f / rw, 1f / rh);
+            CrashBreadcrumb.mark("sky1");
             skyQueryBegin();
             glDrawArrays(GL_TRIANGLES, 0, 3);
             skyQueryEnd();
+            }
             }
 
             // Pass 2: composite onto main framebuffer with exact full-res depth mask
@@ -304,6 +312,12 @@ public final class AmbienceSkyPass {
                 validatedWidth = width;
                 validatedHeight = height;
             }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("sky2-incomplete");
+                validatedColorId = 0;
+                return;
+            }
+            CrashBreadcrumb.mark("sky2");
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);

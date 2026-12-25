@@ -107,6 +107,7 @@ public final class AmbienceFogPass {
             return;
         }
 
+        CrashBreadcrumb.mark("fog");
         STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
@@ -163,6 +164,11 @@ public final class AmbienceFogPass {
             boolean skipPass1 = fogStaticSkip(amb);
             if (!skipPass1) {
             glBindFramebuffer(GL_FRAMEBUFFER, fogFbo);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("fog1-incomplete");
+                fogW = 0;
+                fogH = 0;
+            } else {
             glViewport(0, 0, rw, rh);
             glDepthMask(false);
             glDisable(GL_BLEND);
@@ -217,7 +223,9 @@ public final class AmbienceFogPass {
                 program.setVec4("uPlayerMin", 0f, 0f, 0f, 0f);
                 program.setVec4("uPlayerMax", 0f, 0f, 0f, 0f);
             }
+            CrashBreadcrumb.mark("fog1");
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
             }
 
             // Pass 2: composite half-res fog onto full-res framebuffer with smooth bilinear filter
@@ -232,6 +240,12 @@ public final class AmbienceFogPass {
                 validatedWidth = width;
                 validatedHeight = height;
             }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("fog2-incomplete");
+                validatedColorId = 0;
+                return;
+            }
+            CrashBreadcrumb.mark("fog2");
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
