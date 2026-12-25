@@ -1109,7 +1109,8 @@ vec3 renderBloodySun(vec3 dir) {
     // The sun disc burns through the deck: composited over the clouds, veiled where they are thick
     float limbK = mix(0.30, 0.95, pow(clamp(1.0 - pow(length(dp) / 0.195, 2.0), 0.0, 1.0), 0.6));
     vec3 discCol = mix(vec3(0.26, 0.010, 0.005), vec3(0.82, 0.135, 0.033), gran) * limbK;
-    col += discCol * discT * smoothstep(-0.08, 0.01, dir.y) * (1.0 - cl.a * 0.55);
+    // REPLACE (not add): the disc is darker than the sky behind it, so it must silhouette
+    col = mix(col, discCol, discT * smoothstep(-0.08, 0.01, dir.y) * (1.0 - cl.a * 0.55));
     // Forward scatter burning through thin cloud near the corona
     col += vec3(1.0, 0.30, 0.10) * pow(sunDot, 18.0) * 0.12 * (1.0 - cl.a * 0.5) * (1.0 - discT);
 
