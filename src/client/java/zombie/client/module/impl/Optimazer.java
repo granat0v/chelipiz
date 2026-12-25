@@ -295,7 +295,8 @@ public final class Optimazer extends Module {
     }
 
     /**
-     * Whole-frame GPU time via GL_TIME_ELAPSED begin/end queries (GL 3.3 core —
+     * REMOVED: whole-frame GPU time made the NVIDIA driver fault natively (see body).
+     * Historical design: GL_TIME_ELAPSED begin/end queries (GL 3.3 core —
      * Minecraft contexts are 3.3, so glQueryCounter/GL_TIMESTAMP do not exist there
      * and calling them crashes natively). Only ONE query may be active at a time,
      * so ownership alternates by frame parity: this profiler begins on even frames
@@ -327,53 +328,13 @@ public final class Optimazer extends Module {
             // like the FX passes. Telemetry resumes once the world has settled.
             return;
         }
-        gpuFrameNo++;
-        try {
-            if (GPU_QUERIES[0] == 0) {
-                GPU_QUERIES[0] = GL33C.glGenQueries();
-                GPU_QUERIES[1] = GL33C.glGenQueries();
-                gpuActiveQuery = -1;
-                gpuEndedQuery = -1;
-                gpuQueryIdx = 0;
-            }
-            // 1) Harvest the query ended last frame (non-blocking)
-            if (gpuEndedQuery >= 0) {
-                GL33C.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33C.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
-                if (GPU_SCRATCH.get(0) != 0) {
-                    GL33C.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33C.GL_QUERY_RESULT, GPU_SCRATCH);
-                    float ms = Integer.toUnsignedLong(GPU_SCRATCH.get(0)) / 1_000_000f;
-                    if (ms > 0.1f && ms < 500f) {
-                        gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
-                        gpuSamples++;
-                        lastGpuSampleNs = System.nanoTime();
-                    }
-                    gpuEndedQuery = -1;
-                }
-            }
-            // 2) End the query begun last frame, before anything else begins this frame
-            if (gpuActiveQuery >= 0) {
-                GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
-                gpuEndedQuery = gpuActiveQuery;
-                gpuActiveQuery = -1;
-            }
-            // 3) Begin on even frames only; odd frames leave the slot free for pass-local queries
-            if ((gpuFrameNo & 1L) == 0L && gpuEndedQuery < 0) {
-                int idx = 1 - gpuQueryIdx;
-                GL33C.glBeginQuery(GL33C.GL_TIME_ELAPSED, GPU_QUERIES[idx]);
-                gpuActiveQuery = idx;
-                gpuQueryIdx = idx;
-            }
-        } catch (Throwable ignored) {
-            // Telemetry is best-effort: force a sane slate (no stuck active query)
-            try {
-                GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
-            } catch (Throwable ignored2) {
-            }
-            gpuActiveQuery = -1;
-            gpuEndedQuery = -1;
-            GPU_QUERIES[0] = 0;
-            GPU_QUERIES[1] = 0;
-        }
+        // Whole-frame GPU-time queries removed for good: every native-crash build
+        // since they were introduced faults the NVIDIA driver (nvoglv64 AV at a
+        // fixed offset) on the first settled frame they span Sodium rendering,
+        // while the sky pass's own short begin/end pair runs cleanly. Auto-tuning
+        // keeps the CPU frame-time signals (EMA / p95 / spikes) that already drive
+        // pressure, gpuMs simply never samples (gpuTerm stays 0), and
+        // gpuSlotFree() now always reports the slot free.
     }
 
     /**
