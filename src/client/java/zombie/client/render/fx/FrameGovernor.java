@@ -69,13 +69,12 @@ public final class FrameGovernor {
         return level;
     }
 
-    /** Sky raymarch resolution divisor: full-res at level 0, half above, third at the lowest tier. */
+    /** Sky raymarch resolution divisor: full-res at level 0, half-res above.
+     *  The sky keeps a half-res floor even at the lowest tier -- cloud edges are
+     *  detailed subjects and third-res upscaling visibly pixelates them (fog, a
+     *  soft subject, is the one allowed to reach third-res). */
     public static int skyDiv() {
-        return switch (level) {
-            case 0 -> 1;
-            case 1 -> 2;
-            default -> 3;
-        };
+        return level == 0 ? 1 : 2;
     }
 
     /** Volumetric cloud raymarch steps (shader loop cap is 12). */

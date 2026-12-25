@@ -313,14 +313,15 @@ void main() {
     float edgeEnd = max(edgeStart + 10.0, min(uViewDist * 0.95, uFogEnd * 1.12));
     float chunkMelt = smoothstep(edgeStart, edgeEnd, dist);
     if (chunkMelt > 0.005) {
-        vec3 meltCol = mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.68 * uRays) + flashCol * 0.60
-                       + vec3(1.0, 0.90, 0.74) * pow(max(cosTheta, 0.0), 120.0) * uGlare * uRays * sunHeight * 0.9;
-        float meltStrength = chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97);
-        if (uDrift > 0.01) {
-            // Patchy horizon melt: the far edge dissolves in drifting lobes, not a uniform bright line
-            float meltPatch = mix(0.74, 1.18, vnoise3(vec3(rayDir.xz * 7.0 + windSlow.xz * 0.02, 4.2)));
-            meltStrength = clamp(meltStrength * meltPatch, 0.0, 0.97);
-        }
+        // Patchy horizon melt: one noise value drives BOTH the melt colour shading and
+        // its alpha, so the far edge dissolves into drifting light/dark lobes instead
+        // of one uniform slab colour (visible on flat worlds at low view distance).
+        float meltNoise = uDrift > 0.01 ? vnoise3(vec3(rayDir.xz * 7.0 + windSlow.xz * 0.02, 4.2)) : 0.5;
+        vec3 meltCol = (mix(baseCool, baseWarm, pow(max(0.0, cosTheta), 2.3) * 0.68 * uRays) + flashCol * 0.60
+                       + vec3(1.0, 0.90, 0.74) * pow(max(cosTheta, 0.0), 120.0) * uGlare * uRays * sunHeight * 0.9)
+                       * mix(0.80, 1.14, meltNoise);
+        float meltStrength = clamp(chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97)
+                                   * mix(0.74, 1.18, meltNoise), 0.0, 0.97);
         vec3 curCol = fogAlpha > 0.001 ? inScatter / fogAlpha : meltCol;
         float outA = max(fogAlpha, meltStrength);
         vec3 blended = mix(curCol, meltCol, chunkMelt * 0.78);

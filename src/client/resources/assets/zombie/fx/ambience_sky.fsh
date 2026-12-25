@@ -204,7 +204,7 @@ float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     // Fine erosion detail carves lacy edges, stronger toward the tops
     float erode = vnoise3(q * 3.3 + vec3(0.0, -uTime * 0.018, 0.0));
     float erodeFine = vnoise3(q * 6.8 + vec3(3.1, -uTime * 0.030, 1.7));
-    shape = shape * (0.80 - 0.14 * h) + (erode * 0.72 + erodeFine * 0.28) * (0.20 + 0.16 * h) - 0.045;
+    shape = shape * (0.84 - 0.12 * h) + (erode * 0.80 + erodeFine * 0.20) * (0.16 + 0.13 * h) - 0.04;
     return cloudProfile(shape, h, coverage);
 }
 
