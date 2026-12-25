@@ -203,7 +203,7 @@ public final class PosedBodyRenderer {
             init();
             glDisable(GL_BLEND);
             glDepthMask(false);
-            INV_PROJ.set(WorldProjection.projectionInverse());
+            WorldProjection.projection().invert(INV_PROJ);
             boolean hologram = body.type == KillPoses.HOLOGRAM;
             double baseY = body.y + (hologram ? bodyLift(body) : 0.0);
             // only around the body (posed bodies may lie or kneel: a box as wide as the body is tall)
@@ -275,7 +275,7 @@ public final class PosedBodyRenderer {
                     (float) (body.z - camera.z));
             composite.setVec2("uForward", -(float) Math.sin(body.yaw), (float) Math.cos(body.yaw));
             glUniformMatrix4fv(composite.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
-            INV_VIEW.set(WorldProjection.viewInverse());
+            WorldProjection.view().invert(INV_VIEW);
             glUniformMatrix4fv(composite.uniform("uInvView"), false, INV_VIEW.get(MATRIX));
             if (RECT.apply(width, height, glowTex != 0 ? pad : 10)) {
                 glDrawArrays(GL_TRIANGLES, 0, 3);

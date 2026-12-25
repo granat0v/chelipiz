@@ -22,7 +22,6 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL33C;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
@@ -31,7 +30,6 @@ import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.render.font.Icons;
 import zombie.client.render.fx.AmbienceSkyPass;
-import zombie.client.render.fx.CrashBreadcrumb;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
@@ -60,12 +58,6 @@ public final class Optimazer extends Module {
     @SuppressWarnings("unused")
     private final ActionSetting optimizeButton = add(new ActionSetting("Optimize now", Icons.BOLT, this::runOneClick)
             .describe("One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)"));
-    private final BoolSetting renderScale = add(new BoolSetting("Render scale", false)
-            .describe("Scales the whole framebuffer resolution by FPS tier (full -> 0.9 / 0.8 / 0.65, software GL 0.5) and upscales on present — the single biggest FPS lever at high resolutions; restored exactly on disable"));
-    private final BoolSetting adaptivePasses = add(new BoolSetting("Adaptive pass resolution", true)
-            .describe("Scales the sky/fog/post passes and the cloud raymarch step budget with the adaptive tier (the biggest GPU win under FPS pressure)"));
-    private final BoolSetting mipmapScale = add(new BoolSetting("Mipmap scaling", true)
-            .describe("Lowers terrain mipmap levels when FPS pressure is high (cuts texture bandwidth); restored on disable"));
     private final BoolSetting syncMods = add(new BoolSetting("Sync opt mods", true)
             .describe("Automatically coordinates Optimazer with Sodium, Sodium Extra, ZakoOpt, EntityCulling, MoreCulling, Dynamic FPS, Lithium, FerriteCore, and others"));
 
@@ -98,8 +90,6 @@ public final class Optimazer extends Module {
     private boolean origCutoutLeaves;
     private boolean origVignette;
     private int origMaxFps;
-    private int origMipmap = 4;
-    private long lastMipmapNs;
     private boolean origVsync;
 
     // Frame telemetry ring (120 frames, zero allocations)
@@ -113,26 +103,6 @@ public final class Optimazer extends Module {
     private static float smoothFps = 60f;
     private static int spikeCount;
     private long lastStatsNs;
-
-    // GPU frame-time telemetry (GL_TIME_ELAPSED ping-pong queries -> feeds adaptive pressure)
-    private static final int[] GPU_QUERIES = new int[2];
-    private static final java.nio.IntBuffer GPU_SCRATCH = java.nio.IntBuffer.allocate(1);
-    private static int gpuQueryIdx;
-    private static long gpuFrameNo;
-    private static int gpuActiveQuery = -1;
-    private static int gpuEndedQuery = -1;
-    private static float gpuMs = 16.67f;
-    private static long gpuSamples;
-    private static long lastGpuSampleNs;
-    private String suffixCache = "";
-    private long suffixCacheNs;
-    // Whole-frame render scale state
-    private float appliedRenderScale = 1f;
-    private int appliedFbW = -1;
-    private int appliedFbH = -1;
-    private long lastScaleNs;
-    private long lastScaleCheckNs;
-    private int worldFrames;
 
     // Continuous adaptive state
     private float pressure;
@@ -183,26 +153,17 @@ public final class Optimazer extends Module {
         if (!isEnabled()) {
             return "";
         }
-        long nowNs = System.nanoTime();
-        if (nowNs - suffixCacheNs < 250_000_000L && !suffixCache.isEmpty()) {
-            return suffixCache;
-        }
         int fps = Math.round(smoothFps);
         String modsTag = syncMods.enabled() && OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + "m" : "";
-        String out;
         if (onBattery) {
-            out = fps + " FPS · Eco" + modsTag;
-        } else {
-            out = switch (tier) {
-                case 4, 3 -> fps + " FPS · Max" + modsTag;
-                case 2, 1 -> fps + " FPS · Auto" + modsTag;
-                default -> fps + " FPS" + modsTag;
-            };
+            return fps + " FPS · Eco" + modsTag;
         }
-        suffixCache = out;
-        suffixCacheNs = nowNs;
-        return out;
+        return switch (tier) {
+            case 4, 3 -> fps + " FPS · Max" + modsTag;
+            case 2, 1 -> fps + " FPS · Auto" + modsTag;
+            default -> fps + " FPS" + modsTag;
+        };
     }
 
     @Override
@@ -242,7 +203,6 @@ public final class Optimazer extends Module {
     // ------------------------------------------------------------------ per-frame hook
 
     public static void onFrame() {
-        CrashBreadcrumb.mark("frame");
         long now = System.nanoTime();
         if (lastFrameNs != 0L) {
             float dtMs = (now - lastFrameNs) / 1_000_000f;
@@ -264,11 +224,6 @@ public final class Optimazer extends Module {
         lastFrameNs = now;
 
         Optimazer self = active();
-        if (self != null) {
-            self.worldFrames = mc.world != null ? self.worldFrames + 1 : 0;
-            pollGpuTiming();
-            CrashBreadcrumb.mark("poll");
-        }
         if (self == null) {
             return;
         }
@@ -289,60 +244,7 @@ public final class Optimazer extends Module {
             self.applyUnifiedOptions();
             self.optionsAppliedOnce = true;
         }
-        zombie.client.render.fx.CrashBreadcrumb.mark("preAdapt");
         self.updateAdaptiveState(now);
-        zombie.client.render.fx.CrashBreadcrumb.mark("adapt");
-    }
-
-    /**
-     * REMOVED: whole-frame GPU time made the NVIDIA driver fault natively (see body).
-     * Historical design: GL_TIME_ELAPSED begin/end queries (GL 3.3 core —
-     * Minecraft contexts are 3.3, so glQueryCounter/GL_TIMESTAMP do not exist there
-     * and calling them crashes natively). Only ONE query may be active at a time,
-     * so ownership alternates by frame parity: this profiler begins on even frames
-     * and ends at the next frame start; on odd frames the slot stays free all frame
-     * and the sky pass may run its own short begin/end pair (see gpuSlotFree()).
-     * Results are harvested only when already available — readback never stalls.
-     */
-    private static void pollGpuTiming() {
-        if (mc.world == null) {
-            // No GPU telemetry outside a loaded world: during startup / resource
-            // reload the render state is still being (re)built, and early GL calls
-            // from this profiler are needlessly risky (driver crashes observed).
-            if (gpuActiveQuery >= 0) {
-                try {
-                    GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
-                } catch (Throwable ignored) {
-                }
-                gpuActiveQuery = -1;
-                gpuEndedQuery = -1;
-            }
-            return;
-        }
-        if (zombie.client.dev.DebugSwitches.queriesOff()) {
-            return;
-        }
-        if (!zombie.client.render.world.WorldProjection.settled()) {
-            // The first ~60 world frames are the fragile window (chunk streaming,
-            // UBO growth, first uploads): keep every GL query out of it, exactly
-            // like the FX passes. Telemetry resumes once the world has settled.
-            return;
-        }
-        // Whole-frame GPU-time queries removed for good: every native-crash build
-        // since they were introduced faults the NVIDIA driver (nvoglv64 AV at a
-        // fixed offset) on the first settled frame they span Sodium rendering,
-        // while the sky pass's own short begin/end pair runs cleanly. Auto-tuning
-        // keeps the CPU frame-time signals (EMA / p95 / spikes) that already drive
-        // pressure, gpuMs simply never samples (gpuTerm stays 0), and
-        // gpuSlotFree() now always reports the slot free.
-    }
-
-    /**
-     * True while no whole-frame GL_TIME_ELAPSED query is active, so a pass may run
-     * its own short begin/end pair this frame without violating the one-active-query rule.
-     */
-    public static boolean gpuSlotFree() {
-        return gpuActiveQuery < 0;
     }
 
     private void recomputeP95() {
@@ -376,7 +278,6 @@ public final class Optimazer extends Module {
             return;
         }
         long now = System.nanoTime();
-
         if (mc.world != lastWorld) {
             lastWorld = mc.world;
             lastJoinNs = now;
@@ -393,7 +294,21 @@ public final class Optimazer extends Module {
         long adjustCooldown = (compat && OptModCompat.hasChunkSpeedMods() && tier == 0)
                 ? 4_000_000_000L : 8_000_000_000L;
 
-        // Optimazer no longer adjusts view distances or caps fps: visuals are the user's.
+        // Safe view/simulation distance tuning strictly outside combat & after world warmup
+        if (!inCombat && mc.currentScreen == null && !mc.getWindow().isMinimized()
+                && now - lastJoinNs > 6_000_000_000L
+                && now - lastChunkAdjustNs > adjustCooldown) {
+            adjustDistancesCalmly(now);
+        }
+
+        // Unfocused FPS throttle (delegated to Dynamic FPS when installed so they never fight over maxFps)
+        GameOptions o = mc.options;
+        if (o != null && !(compat && OptModCompat.hasDynamicFps())) {
+            int wantCap = (mc.getWindow() != null && mc.getWindow().isMinimized()) ? 15
+                    : onBattery ? Math.min(90, Math.max(60, refreshHz))
+                    : Math.min(260, Math.max(120, refreshHz * 2));
+            setIfDiff(o.getMaxFps(), wantCap);
+        }
 
         // Preventive GC strictly outside combat when heap climbs high; FerriteCore/ModernFix keep churn low
         // so raise the threshold and cooldown to avoid unnecessary stop-the-world pauses.
@@ -447,15 +362,11 @@ public final class Optimazer extends Module {
         float contextTerm = (inCombat ? 0.14f : 0f) + (onBattery ? 0.16f : 0f)
                 + (movingFast ? 0.08f : 0f) + (softwareGl ? 0.30f : 0f);
         float resScale = resolutionPressure();
-        float gpuTerm = 0f;
-        if (gpuSamples > 8 && now - lastGpuSampleNs < 2_000_000_000L) {
-            gpuTerm = Math.max(0f, (gpuMs / goalMs - 0.85f) * 0.55f);
-        }
 
         float rawPressure = Math.max(0f, Math.min(1f,
                 Math.max(0f, (avgRatio - 0.82f) * 0.90f)
                         + Math.max(0f, (p95Ratio - 0.88f) * 0.48f)
-                        + spikeTerm + ramTerm + contextTerm + resScale + gpuTerm));
+                        + spikeTerm + ramTerm + contextTerm + resScale));
 
         // Fast drop protection, gentle recovery to avoid frame oscillation
         float alpha = rawPressure > pressure ? 0.25f : 0.035f;
@@ -482,6 +393,7 @@ public final class Optimazer extends Module {
         if (wanted != tier && now - lastTierChangeNs > cooldown) {
             tier = wanted;
             lastTierChangeNs = now;
+            applyInstantToggles();
         }
     }
 
@@ -497,70 +409,6 @@ public final class Optimazer extends Module {
         if (pixels > 3_800_000L) return 0.22f;
         if (pixels > 2_200_000L) return 0.10f;
         return 0f;
-    }
-
-    private float desiredRenderScale() {
-        if (!renderScale.enabled()) {
-            return 1f;
-        }
-        if (softwareGl) {
-            return 0.5f;
-        }
-        if (onBattery) {
-            return 0.7f;
-        }
-        if (tier >= 3) {
-            return 0.65f;
-        }
-        if (tier == 2) {
-            return 0.8f;
-        }
-        if (tier == 1) {
-            return 0.9f;
-        }
-        return hwPower >= 0.72f ? 1f : hwPower >= 0.42f ? 0.95f : 0.85f;
-    }
-
-    private void applyRenderScale(float scale, boolean force) {
-        // NEVER resize the main framebuffer outside a settled loaded world. During
-        // startup / resource reload the framebuffer is being recreated while Sodium
-        // and ImmediatelyFast hold size-dependent state; resizing then leaves bound
-        // framebuffers incomplete (GL_INVALID_FRAMEBUFFER_OPERATION) and has crashed
-        // the NVIDIA driver natively. In-world callers (tier hook, 1s correction)
-        // retry automatically, so deferring here is lossless.
-        if (mc.world == null || mc.player == null || worldFrames <= 20) {
-            return;
-        }
-        // Resizing Minecraft's main framebuffer desyncs Sodium's framebuffer-size
-        // tracking (there is no window-resize event for it to react to) and has
-        // crashed the NVIDIA driver seconds after entering a world — repeatedly,
-        // across several builds. Never resize while Sodium is present; the feature
-        // stays available as an explicit opt-in for non-Sodium setups.
-        if (OptModCompat.hasSodium()) {
-            CrashBreadcrumb.mark("resize-skip-sodium");
-            return;
-        }
-        Window win = mc.getWindow();
-        if (win == null || mc.getFramebuffer() == null) {
-            return;
-        }
-        int tw = Math.max(160, Math.round(win.getFramebufferWidth() * scale));
-        int th = Math.max(90, Math.round(win.getFramebufferHeight() * scale));
-        if (mc.getFramebuffer().textureWidth == tw && mc.getFramebuffer().textureHeight == th) {
-            appliedRenderScale = scale;
-            appliedFbW = tw;
-            appliedFbH = th;
-            return;
-        }
-        if (!force && Math.abs(scale - appliedRenderScale) < 0.001f) {
-            return;
-        }
-        mc.getFramebuffer().resize(tw, th);
-        CrashBreadcrumb.mark("resize");
-        appliedRenderScale = scale;
-        appliedFbW = tw;
-        appliedFbH = th;
-        lastScaleNs = System.nanoTime();
     }
 
     private void applyInstantToggles() {
@@ -601,27 +449,12 @@ public final class Optimazer extends Module {
         }
         double snapped = Math.round(scale * 20.0) / 20.0;
         setIfDiff(o.getEntityDistanceScaling(), snapped);
-        if (mipmapScale.enabled() && !vulkan) {
-            long nowNs = System.nanoTime();
-            int wantMip = (softwareGl || tier >= 3) ? 1 : tier == 2 ? 2 : (hwPower >= 0.72f ? 4 : 3);
-            if (wantMip != o.getMipmapLevels().getValue() && nowNs - lastMipmapNs > 20_000_000_000L) {
-                lastMipmapNs = nowNs;
-                setIfDiff(o.getMipmapLevels(), wantMip);
-            }
-        }
         ParticlesMode wantParticles = (tier >= 2 || inCombat)
                 ? ParticlesMode.MINIMAL
                 : (sodiumExtra && tier == 0 && origParticles == ParticlesMode.ALL
                         ? ParticlesMode.ALL : ParticlesMode.DECREASED);
         if (!(compat && OptModCompat.hasZakoOpt() && tier == 0 && !inCombat)) {
             setIfDiff(o.getParticles(), wantParticles);
-        }
-        if (renderScale.enabled()) {
-            float wantScale = desiredRenderScale();
-            if (Math.abs(wantScale - appliedRenderScale) > 0.001f
-                    && System.nanoTime() - lastScaleNs > 15_000_000_000L) {
-                applyRenderScale(wantScale, false);
-            }
         }
     }
 
@@ -769,31 +602,76 @@ public final class Optimazer extends Module {
         origVignette = o.getVignette().getValue();
         origMaxFps = o.getMaxFps().getValue();
         origVsync = o.getEnableVsync().getValue();
-        origMipmap = o.getMipmapLevels().getValue();
         optionsSaved = true;
     }
 
     private void applyUnifiedOptions() {
-        // Optimazer no longer writes ANY graphics option. Its unified writes
-        // (distances, mipmaps, particles, clouds, shadows, AO, vignette, vsync,
-        // fps cap, render scale) tanked quality under pressure right at world
-        // entry (soapy sky, cut steps) and are implicated in the native crash
-        // there. The module measures and reports now; the user's settings rule.
+        GameOptions o = mc.options;
+        if (o == null) {
+            return;
+        }
+        saveOriginalOptions(o);
+
+        boolean compat = syncMods.enabled();
+        boolean sodium = compat && OptModCompat.hasSodium();
+        boolean sodiumExtra = compat && OptModCompat.hasSodiumExtra();
+        boolean dynamicFps = compat && OptModCompat.hasDynamicFps();
+        boolean vulkan = compat && OptModCompat.hasVulkanMod();
+
+        boolean high = hwPower >= 0.72f && !onBattery;
+        boolean mid = hwPower >= 0.42f && !softwareGl;
+
+        setIfDiff(o.getViewDistance(), baseViewDistance);
+        setIfDiff(o.getSimulationDistance(), baseSimDistance);
+        double entityScale = high ? 0.85 : mid ? 0.72 : 0.55;
+        if (compat && OptModCompat.hasZakoOpt()) {
+            entityScale = Math.max(entityScale, 0.85);
+        }
+        setIfDiff(o.getEntityDistanceScaling(), entityScale);
+        if (!(compat && OptModCompat.hasZakoOpt() && high)) {
+            setIfDiff(o.getParticles(), high ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL);
+        }
+        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && high)) {
+            setIfDiff(o.getCloudRenderMode(), high ? CloudRenderMode.FAST : CloudRenderMode.OFF);
+        }
+        if (!sodiumExtra) {
+            setIfDiff(o.getCloudRenderDistance(), high ? 16 : 6);
+            setIfDiff(o.getBiomeBlendRadius(), high ? 1 : 0);
+        }
+        setIfDiff(o.getEntityShadows(), false);
+        if (!vulkan) {
+            // Sodium keeps AO much cheaper than vanilla
+            setIfDiff(o.getAo(), sodium ? (hwPower >= 0.30f && !softwareGl) : mid);
+            setIfDiff(o.getCutoutLeaves(), sodium && high);
+            setIfDiff(o.getVignette(), false);
+            setIfDiff(o.getEnableVsync(), false);
+        }
+        if (!dynamicFps || (!onBattery && (mc.getWindow() == null || !mc.getWindow().isMinimized()))) {
+            int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
+                    : Math.min(260, Math.max(120, refreshHz * 2));
+            setIfDiff(o.getMaxFps(), cap);
+        }
     }
 
     private void restoreOriginalOptions() {
-        // Release any in-flight GPU query so nothing inherits a stuck active query
-        if (gpuActiveQuery >= 0) {
-            try {
-                GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
-            } catch (Throwable ignored) {
-            }
-            gpuActiveQuery = -1;
-            gpuEndedQuery = -1;
+        if (!optionsSaved || mc.options == null) {
+            return;
         }
-        // Optimazer writes no options anymore (see applyUnifiedOptions), so there
-        // is nothing to restore: reverting here would undo settings the user
-        // changed by hand while the module was on.
+        GameOptions o = mc.options;
+        setIfDiff(o.getViewDistance(), origViewDistance);
+        setIfDiff(o.getSimulationDistance(), origSimDistance);
+        setIfDiff(o.getEntityDistanceScaling(), origEntityScale);
+        setIfDiff(o.getParticles(), origParticles);
+        setIfDiff(o.getCloudRenderMode(), origClouds);
+        setIfDiff(o.getCloudRenderDistance(), origCloudDistance);
+        setIfDiff(o.getEntityShadows(), origEntityShadows);
+        setIfDiff(o.getAo(), origAo);
+        setIfDiff(o.getBiomeBlendRadius(), origBiomeBlend);
+        setIfDiff(o.getCutoutLeaves(), origCutoutLeaves);
+        setIfDiff(o.getVignette(), origVignette);
+        setIfDiff(o.getMaxFps(), origMaxFps);
+        setIfDiff(o.getEnableVsync(), origVsync);
+        optionsSaved = false;
     }
 
     private static <T> void setIfDiff(net.minecraft.client.option.SimpleOption<T> opt, T value) {
@@ -802,92 +680,149 @@ public final class Optimazer extends Module {
         }
     }
 
-    // ------------------------------------------------------------------ pass bridges
-    // Optimazer no longer scales ANY visual: every bridge below returns its
-    // module-inactive neutral value unconditionally, so pressure can never
-    // soften, skip or cull anything (sky/fog/post divisors, cloud steps, snow
-    // and particle budgets, wet traces, blur shift, static-skip, footprints,
-    // low-power flags, entity culling, particle dropping, fx scale).
+    // ------------------------------------------------------------------ deep culling & scaling hooks
 
-    /** No entity culling: everything renders. */
+    /** Smart entity culling (never hides players, bosses, crystals or projectiles). */
     public static boolean cullEntity(Entity entity) {
+        Optimazer self = active();
+        if (self == null || entity == null || mc.player == null) {
+            return false;
+        }
+        if (entity == mc.player || entity instanceof PlayerEntity || entity instanceof ProjectileEntity
+                || entity instanceof EndCrystalEntity || entity instanceof EnderDragonEntity
+                || entity instanceof WitherEntity || entity instanceof WardenEntity) {
+            return false;
+        }
+        double d2 = entity.squaredDistanceTo(mc.player);
+        if (d2 < 100.0) {
+            return false;
+        }
+        float q = self.qualityFactor;
+        boolean pvp = self.inCombat;
+        boolean compat = self.syncMods.enabled();
+        boolean hasEntityCulling = compat && OptModCompat.hasEntityCulling();
+        boolean hasZako = compat && OptModCompat.hasZakoOpt();
+        boolean hasClumps = compat && OptModCompat.hasClumps();
+
+        if (entity instanceof ArmorStandEntity || entity instanceof ItemFrameEntity || entity instanceof AmbientEntity) {
+            double max = pvp ? 14.0 : 12.0 + 24.0 * q;
+            return d2 > max * max;
+        }
+        if (entity instanceof ExperienceOrbEntity) {
+            // Clumps merges XP orbs into fewer entities — keep a wider range so merged orbs stay visible
+            double max = hasClumps ? (24.0 + 14.0 * q) : (pvp ? 10.0 : 9.0 + 18.0 * q);
+            return d2 > max * max;
+        }
+        if (entity instanceof ItemEntity) {
+            double base = hasZako && self.tier <= 1 ? 24.0 : 12.0;
+            double max = pvp ? (hasZako ? 24.0 : 18.0) : base + 26.0 * q;
+            return d2 > max * max;
+        }
+        if (entity instanceof PassiveEntity) {
+            double max = (hasZako && self.tier <= 1 ? 26.0 : 14.0) + 40.0 * q;
+            if (d2 > max * max) {
+                return true;
+            }
+            if (!hasEntityCulling && d2 > 18.0 * 18.0 && self.tier >= 1 && !inFront(entity)) {
+                return true;
+            }
+        }
+        if (entity instanceof Monster && self.tier >= (hasZako ? 2 : 1)) {
+            double max = 20.0 + 26.0 * q;
+            if (d2 > max * max && !inFront(entity)) {
+                return true;
+            }
+        }
+        // Behind-camera clutter cull; delegate wall/occlusion raytracing to EntityCulling when present at low tier
+        if ((!hasEntityCulling || self.tier >= 2)
+                && d2 > 16.0 * 16.0 && !inFront(entity) && !(entity instanceof Monster)) {
+            return true;
+        }
         return false;
     }
 
-    /** No particle dropping. */
+    private static boolean inFront(Entity entity) {
+        Vec3d look = mc.player.getRotationVec(1f);
+        Vec3d delta = entity.getBoundingBox().getCenter().subtract(mc.player.getEyePos());
+        double len = delta.length();
+        return len < 0.001 || look.dotProduct(delta) / len > 0.05;
+    }
+
+    /** Adaptive vanilla particle throttling. */
     public static boolean dropParticle() {
-        return false;
+        Optimazer self = active();
+        if (self == null) {
+            return false;
+        }
+        boolean compat = self.syncMods.enabled();
+        boolean externalParticles = compat && (OptModCompat.hasZakoOpt() || OptModCompat.hasParticleCore());
+        float base = (externalParticles && self.tier == 0 && !self.inCombat) ? 0.0f : 0.15f;
+        float dropChance = Math.max(0f, Math.min(0.94f,
+                base + self.pressure * 0.80f + (self.inCombat ? 0.16f : 0f) - (self.hwPower >= 0.85f ? 0.15f : 0f)));
+        return dropChance > 0.02f && ThreadLocalRandom.current().nextFloat() < dropChance;
     }
 
-    /** Global FX scale: full. */
     public static float fxScale() {
-        return 1f;
+        Optimazer self = active();
+        return self == null ? 1f : self.qualityFactor;
     }
 
-    /** Fog quality: full. */
     public static int fogQuality() {
-        return 2;
-    }
-
-    /** Sky-pass resolution divisor: 2 = half res (the pass's own default). */
-    public static int skyDiv() {
-        return 2;
-    }
-
-    /** Cloud raymarch step budget for the 3D sky shader: full. */
-    public static int cloudSteps() {
-        return 12;
-    }
-
-    /** Fog-pass resolution divisor: pass default. */
-    public static int fogDiv() {
-        return 2;
-    }
-
-    /** Screen-post grade resolution divisor: 1 = full res. */
-    public static int postDiv() {
-        return 1;
-    }
-
-    /** 3D snowflake budget multiplier for Snow3DPass: full. */
-    public static float snowScale() {
-        return 1f;
-    }
-
-    /** Far horizon flower ring: always drawn. */
-    public static boolean flowersHorizon() {
-        return true;
-    }
-
-    /** Blood-flowers instance density multiplier: full. */
-    public static float flowerDensity() {
-        return 1f;
-    }
-
-    /** Ambience ambient-particle budget: full pool. */
-    public static float particleBudget() {
-        return 1f;
-    }
-
-    /** Expensive passes never skip their raymarch on a static camera. */
-    public static boolean staticPassSkip() {
-        return false;
+        Optimazer self = active();
+        if (self == null) {
+            return 2;
+        }
+        if (self.softwareGl || self.tier >= 3 || self.qualityFactor < 0.42f) {
+            return 0;
+        }
+        return self.tier >= 1 || self.qualityFactor < 0.75f ? 1 : 2;
     }
 
     public static int maxSnowFootprints() {
-        return 48;
+        Optimazer self = active();
+        if (self == null) {
+            return 48;
+        }
+        if (self.softwareGl || self.tier >= 3) {
+            return 16;
+        }
+        if (self.tier >= 1 || self.onBattery || self.qualityFactor < 0.72f) {
+            return 32;
+        }
+        return 64;
     }
 
     public static int wetTraceSteps(int userSteps) {
+        Optimazer self = active();
+        if (self == null) {
+            return userSteps;
+        }
+        if (self.softwareGl || self.tier >= 3) {
+            return Math.min(userSteps, 10);
+        }
+        if (self.tier >= 1 || self.onBattery) {
+            return Math.min(userSteps, 18);
+        }
         return userSteps;
     }
 
     public static int blurQualityShift() {
+        Optimazer self = active();
+        if (self == null) {
+            return 0;
+        }
+        if (self.tier >= 3 || self.softwareGl) {
+            return 2;
+        }
+        if (self.tier >= 1 || self.onBattery || self.integratedGpu || self.inCombat) {
+            return 1;
+        }
         return 0;
     }
 
     public static boolean isLowPower() {
-        return false;
+        Optimazer self = active();
+        return self != null && (self.onBattery || self.softwareGl || self.hwPower < 0.35f);
     }
 
     public String summary() {
@@ -901,8 +836,7 @@ public final class Optimazer extends Module {
         String modsPart = syncMods.enabled() && OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + " модов" : "";
         return kind + " · " + cpuThreads + " пот. · " + maxRamMb + " МБ · " + refreshHz + " Hz"
-                + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс / GPU "
-                + String.format(Locale.ROOT, "%.1f", gpuMs) + "мс"
+                + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс"
                 + " · Q " + Math.round(qualityFactor * 100f) + "%" + modsPart;
     }
 }

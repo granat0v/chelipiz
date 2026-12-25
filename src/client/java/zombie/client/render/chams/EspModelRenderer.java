@@ -304,7 +304,7 @@ public final class EspModelRenderer {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             RECT.blit(width, height, pad);
 
-            INV_PROJ.set(WorldProjection.projectionInverse());
+            WorldProjection.projection().invert(INV_PROJ);
             // coverage at half resolution (r all, g visible) — the hidden part is blurred into the halo
             int lw = Math.max(1, width / 2);
             int lh = Math.max(1, height / 2);
@@ -331,9 +331,6 @@ public final class EspModelRenderer {
 
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colour, 0);
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                return;
-            }
             glViewport(0, 0, width, height);
             glBindVertexArray(vertexArray);
             bind(0, SCENE.texture(), linear);

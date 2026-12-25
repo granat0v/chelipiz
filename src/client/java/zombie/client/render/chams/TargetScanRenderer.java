@@ -202,8 +202,8 @@ public final class TargetScanRenderer {
             init();
             glDisable(GL_BLEND);
             glDepthMask(false);
-            INV_PROJ.set(WorldProjection.projectionInverse());
-            INV_VIEW.set(WorldProjection.viewInverse());
+            WorldProjection.projection().invert(INV_PROJ);
+            WorldProjection.view().invert(INV_VIEW);
             float bodyHeight = Math.max(0.4f, body.height);
             RECT.reset();
             double hw = body.width * 0.5 + 0.6;

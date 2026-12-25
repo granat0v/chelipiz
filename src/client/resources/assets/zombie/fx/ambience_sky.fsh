@@ -34,7 +34,6 @@ uniform vec3 uSunDir;        // unified-clock sun direction (Realistic Sky)
 uniform float uDayPhase;     // 0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight
 uniform float uCloudCover;   // 0 clear .. 1 overcast/thunderstorm
 uniform float uGlareStrength;// sun halo/glare strength (0 disables the extra halo)
-uniform float uCloudSteps;   // cloud raymarch step budget from Optimazer (4..12, default 12)
 
 // ------------------------------------------------------------------ utilities
 
@@ -246,8 +245,8 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     float elev = max(dir.y, 0.02);
     float t0 = CL_BASE / elev;
     float t1 = min(CL_TOP / elev, t0 + 6.5);
-    float stepsF = clamp(uCloudSteps, 4.0, 12.0);
-    float stepLen = (t1 - t0) / stepsF;
+    const int STEPS = 12;
+    float stepLen = (t1 - t0) / float(STEPS);
     // Per-pixel march jitter hides stepping banding without temporal shimmer
     float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0));
 
@@ -259,8 +258,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
 
     float trans = 1.0;
     vec3 accum = vec3(0.0);
-    for (int i = 0; i < 12; i++) {
-        if (float(i) >= stepsF) break;
+    for (int i = 0; i < STEPS; i++) {
         vec3 p = dir * (t0 + (float(i) + jitter) * stepLen);
         float d = cloudDensity(p, scale, wind, coverage);
         if (d > 0.015) {

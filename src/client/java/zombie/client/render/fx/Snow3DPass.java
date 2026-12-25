@@ -159,9 +159,8 @@ public final class Snow3DPass {
 
         boolean lowPower = Optimazer.isLowPower();
         float dens = amb.snowDensity();
-        float snowScale = Optimazer.snowScale();
-        int grainCount = Math.min(GRAIN_MAX, Math.round(2650f * dens * snowScale));
-        int crystalCount = Math.min(CRYSTAL_MAX, Math.round(480f * dens * snowScale));
+        int grainCount = Math.min(GRAIN_MAX, Math.round((lowPower ? 1150f : 2650f) * dens));
+        int crystalCount = Math.min(CRYSTAL_MAX, Math.round((lowPower ? 195f : 480f) * dens));
         if (grainCount <= 0 && crystalCount <= 0) {
             return;
         }

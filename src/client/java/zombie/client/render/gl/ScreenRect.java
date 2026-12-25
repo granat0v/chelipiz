@@ -118,10 +118,6 @@ public final class ScreenRect {
 
     /** Blits only the padded screen region from the currently bound read FBO to the draw FBO. */
     public boolean blit(int width, int height, int padPx) {
-        if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
-                || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            return false;
-        }
         if (full) {
             glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
             return true;
