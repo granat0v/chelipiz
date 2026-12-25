@@ -1,6 +1,8 @@
 package zombie.client.render.fx;
 
 import net.fabricmc.loader.api.FabricLoader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,6 +21,9 @@ public final class CrashBreadcrumb {
     private static int head;
     private static long lastFlushNs;
     private static Path file;
+    private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/Phase");
+    private static String lastLoggedPhase;
+    private static long lastLogNs;
 
     private CrashBreadcrumb() {
     }
@@ -27,6 +32,11 @@ public final class CrashBreadcrumb {
         long now = System.nanoTime();
         ENTRIES[head & (RING - 1)] = phase + "@" + (now / 1_000_000L % 100_000L);
         head++;
+        if (!phase.equals(lastLoggedPhase) && now - lastLogNs > 100_000_000L) {
+            lastLoggedPhase = phase;
+            lastLogNs = now;
+            LOGGER.info("[phase] {}", phase);
+        }
         boolean urgent = phase.contains("incomplete") || phase.contains("resize");
         if (urgent || now - lastFlushNs > 100_000_000L) {
             flush(now);

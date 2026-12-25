@@ -61,7 +61,8 @@ public final class ScreenPost {
             amb.tickPost();
         }
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.world == null || mc.player == null) {
+        if (mc.world == null || mc.player == null
+                || !zombie.client.render.world.WorldProjection.settled()) {
             return;
         }
         Framebuffer target = mc.getFramebuffer();

@@ -21,6 +21,7 @@ public final class WorldProjection {
     private static double camZ;
     private static float tickDelta = 1f;
     private static boolean ready;
+    private static int frames;
 
     private WorldProjection() {
     }
@@ -34,6 +35,7 @@ public final class WorldProjection {
         camZ = pos.z;
         tickDelta = camera.getLastTickProgress();
         ready = true;
+        frames++;
         invDirty = true;
     }
 
@@ -84,7 +86,13 @@ public final class WorldProjection {
 
     public static void reset() {
         ready = false;
+        frames = 0;
         invDirty = true;
+    }
+
+    /** True once 60 world frames have rendered since joining: chunk streaming and UBO growth settled. */
+    public static boolean settled() {
+        return frames > 60;
     }
 
     /** Partial tick the world was rendered with (for interpolating entity positions). */

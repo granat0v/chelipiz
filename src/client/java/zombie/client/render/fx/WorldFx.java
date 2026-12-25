@@ -438,6 +438,7 @@ public final class WorldFx {
     }
 
     private static void draw(MinecraftClient mc) {
+        CrashBreadcrumb.mark("wfx-draw");
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)) {
             return;
@@ -687,6 +688,7 @@ public final class WorldFx {
      * which is blurred twice — a tight and a wide halo — and added over the frame.
      */
     private static void bloom(int width, int height, GlTexture depthRef, int depthId) {
+        CrashBreadcrumb.mark("wfx-bloom");
         if (bloomFramebuffer == 0) {
             bloomFramebuffer = glGenFramebuffers();
             bloomTight = new zombie.client.render.gl.KawaseBlur(true);
