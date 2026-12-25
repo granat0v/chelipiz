@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zombie Client — тестовый скрин (Xvfb, свежий)</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b0e13;color:#e8edf4}
+  header,footer{max-width:1240px;margin:0 auto;padding:24px}
+  h1{margin:0 0 8px;font-size:26px;font-weight:650}
+  p.sub{margin:0;color:#9fb0c3;font-size:15px;line-height:1.55;max-width:900px}
+  main{max-width:1240px;margin:0 auto;padding:8px 24px 32px}
+  figure{margin:0;background:#11161f;border:1px solid #263246;border-radius:16px;overflow:hidden}
+  figure img{display:block;width:100%;height:auto;background:#000}
+  figcaption{padding:14px 18px 16px;font-size:14px;line-height:1.55;color:#c6d2e0}
+  figcaption b{color:#fff;display:block;font-size:15px;margin-bottom:4px}
+  code{background:#1a2333;padding:1px 6px;border-radius:6px;font-size:13px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;border:1px solid #2b3b55;color:#bcd0ea;background:#131b29;margin:2px 4px 2px 0}
+  .ok{color:#5eead4;border-color:#134e4a;background:#04201d}
+  footer{color:#71839a;font-size:13px;line-height:1.65}
+  a{color:#7cc4ff}
+</style>
+</head>
+<body>
+<header>
+  <h1>Zombie Client — 1 тестовый скрин</h1>
+  <p class="sub">Minecraft 1.21.11 · Fabric · Xvfb 1280×720 · Mesa llvmpipe · живой захват с GitHub-раннера
+  (<code>live-capture.yml</code> → <code>live-capture.sh</code>: генерация мира, <code>gradle runClient</code>,
+  скриншоты через <code>import -window</code>). Отдельная компиляция — workflow <code>Build</code>.</p>
+  <p style="margin-top:12px">
+    <span class="badge ok">✓ Build 51833682585 — success (1m51s)</span>
+    <span class="badge ok">✓ Capture 51834246188 — success (4m31s)</span>
+    <span class="badge">ветка: arena/a38830fc-chelipiz</span>
+    <span class="badge">кадр: captures/clickgui_main.png → commit 4b0b157</span>
+  </p>
+</header>
+<main>
+  <figure>
+    <img src="test.png" alt="Свежий скрин Zombie Client: ClickGui в игре">
+    <figcaption>
+      <b>Свежий Xvfb-захват, 25.12.2026 19:14 UTC — ClickGui в плоском мире</b>
+      Видно сам клиент, а не ваниллу: поиск, карточки модулей с русскими описаниями
+      (AttackAura, AntiBot, Velocity, Criticals, AutoTotem — включён, FakePlayer, TriggerBot,
+      AutoClicker, AimAssist, Reach, AutoCrystal, AutoAnchor, Surround, ClickPearl — включён),
+      док с иконками категорий внизу, остров «Zombie» сверху, список активных модулей справа
+      (AutoTotem, FullBright Gamma, Crosshair, BetterMinecraft, Sounds, NoFall, Sprint),
+      хотбар и рука игрока на фоне плоского мира. Кадр лично проверен открытием файла, а не по имени.
+      <br><br>
+      Честная оговорка про режим: запуск был с <code>only_bh=true</code>, но в скрипте ветка Black Hole
+      срабатывает только вместе с <code>ambience_showcase=true</code> — поэтому вместо неба исполнитель
+      ушёл в дефолтный сценарий и снял в том числе этот ClickGui. Для Black Hole в следующий раз нужны оба флага.
+    </figcaption>
+  </figure>
+</main>
+<footer>
+  Почему компиляция не локальная: в этой песочнице исходящая сеть ограничена allowlist'ом
+  (github.com, pypi.org, registry.npmjs.org и т.д.). Maven-хосты Fabric/Mojang/Modrinth отсюда недоступны,
+  Java в образе нет — локальный <code>gradle build</code> физически нечем собрать. Поэтому тот же
+  репозиторий собирается на GitHub-раннере ubuntu-latest (Java 25, Gradle 9.8.0, Temurin) — это и есть
+  штатный путь проекта из <code>.github/workflows/</code>. Артефакт раннера тоже не скачивается из песочницы
+  (хост blob.core.windows.net вне allowlist), поэтому свежий захват забран коммитом
+  <code>chore: temporary live captures [skip ci]</code> (4b0b157), как предусмотрено параметром <code>commit_captures=true</code>.
+  <br>Файл кадра: <code>preview/test.png</code> = <code>captures/clickgui_main.png</code> (md5 51061ee5…).
+  Сервер превью: <code>python3 -m http.server 8000 --directory preview</code> (отдельный процесс).
+</footer>
+</body>
+</html>
