@@ -208,7 +208,6 @@ elif [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
       "Rain amount": 85,
       "Wet weather": "Always",
       "Puddle spread": 62,
-      "Snow mode": "Always",
       "Snow amount": 85
     }
   },

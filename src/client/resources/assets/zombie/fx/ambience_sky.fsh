@@ -1354,15 +1354,15 @@ vec3 renderRealisticSky(vec3 dir) {
     cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));
     vec3 cloudRim = mix(vec3(0.45, 0.55, 0.80), vec3(1.0, 0.85, 0.62), dayK);
     cloudRim = mix(cloudRim, vec3(1.1, 0.5, 0.25), duskK * 0.8);
-    float coverage = clamp(0.34 + cloud * 0.62, 0.0, 0.95);
+    float coverage = clamp(0.30 + cloud * 0.62, 0.0, 0.95);
     vec4 cl = evalVolClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.15, coverage,
-                            cloudShadow, cloudLit, cloudRim, 0.35, 0.9, 0.96);
+                            cloudShadow, cloudLit, cloudRim, 0.12, 0.7, 0.88);
     cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));
     col = mix(col, cl.rgb, clamp(cl.a, 0.0, 1.0));
 
     // Horizon haze melts into the active fog colour; last warm forward-scatter kiss at dusk
     float haze = exp(-max(dir.y, 0.0) * 5.5);
-    col = mix(col, uFogColor, haze * 0.38 * (1.0 - cloud * 0.3));
+    col = mix(col, uFogColor, haze * 0.26 * (1.0 - cloud * 0.3));
     col += sunCol * pow(sd, 8.0) * 0.10 * duskK * (0.4 + 0.6 * clamp(uGlareStrength, 0.0, 2.0));
     col += vec3(0.55, 0.70, 1.0) * uFlash * 0.30;
     return clamp(aces(col * 1.05), 0.0, 1.0);
