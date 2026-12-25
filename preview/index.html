@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zombie Client — тестовый скрин (Xvfb, свежий)</title>
+<title>Zombie Client — Атмосфера R24: небо и туман, превью всех режимов</title>
 <style>
   :root{color-scheme:dark}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b0e13;color:#e8edf4}
   header,footer{max-width:1240px;margin:0 auto;padding:24px}
   h1{margin:0 0 8px;font-size:26px;font-weight:650}
-  p.sub{margin:0;color:#9fb0c3;font-size:15px;line-height:1.55;max-width:900px}
-  main{max-width:1240px;margin:0 auto;padding:8px 24px 32px}
-  figure{margin:0;background:#11161f;border:1px solid #263246;border-radius:16px;overflow:hidden}
+  h2{margin:34px 0 6px;font-size:20px;font-weight:630}
+  p.sub{margin:0;color:#9fb0c3;font-size:15px;line-height:1.55;max-width:920px}
+  p.sect{margin:0 0 14px;color:#9fb0c3;font-size:14px;line-height:1.5;max-width:920px}
+  main{max-width:1240px;margin:0 auto;padding:4px 24px 24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+  figure{margin:0;background:#11161f;border:1px solid #263246;border-radius:14px;overflow:hidden}
+  figure.hero{margin-bottom:8px}
   figure img{display:block;width:100%;height:auto;background:#000}
-  figcaption{padding:14px 18px 16px;font-size:14px;line-height:1.55;color:#c6d2e0}
-  figcaption b{color:#fff;display:block;font-size:15px;margin-bottom:4px}
+  figcaption{padding:10px 14px 12px;font-size:13.5px;line-height:1.45;color:#c6d2e0}
+  figcaption b{color:#fff;display:block;font-size:14px;margin-bottom:2px}
   code{background:#1a2333;padding:1px 6px;border-radius:6px;font-size:13px}
   .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;border:1px solid #2b3b55;color:#bcd0ea;background:#131b29;margin:2px 4px 2px 0}
   .ok{color:#5eead4;border-color:#134e4a;background:#04201d}
@@ -25,45 +29,90 @@
 </head>
 <body>
 <header>
-  <h1>Zombie Client — 1 тестовый скрин</h1>
-  <p class="sub">Minecraft 1.21.11 · Fabric · Xvfb 1280×720 · Mesa llvmpipe · живой захват с GitHub-раннера
-  (<code>live-capture.yml</code> → <code>live-capture.sh</code>: генерация мира, <code>gradle runClient</code>,
-  скриншоты через <code>import -window</code>). Отдельная компиляция — workflow <code>Build</code>.</p>
+  <h1>Атмосфера R24 — небо и туман: превью всех режимов</h1>
+  <p class="sub">Переработаны спецэффекты неба и объёмного тумана: облака 4.0 (высокие башни-пуфы,
+  глубокие тени, мягкие края без зерна), динамика у каждого режима, туман холмами-банками вместо
+  ровной плиты, умный governor качества. Все кадры ниже — живые Xvfb-захваты с GitHub-раннера
+  (Mesa llvmpipe, 1280×720), проверены открытием файлов.</p>
   <p style="margin-top:12px">
-    <span class="badge ok">✓ Build 51833682585 — success (1m51s)</span>
-    <span class="badge ok">✓ Capture 51834246188 — success (4m31s)</span>
-    <span class="badge">ветка: arena/a38830fc-chelipiz</span>
-    <span class="badge">кадр: captures/clickgui_main.png → commit 4b0b157</span>
+    <span class="badge ok">✓ Build 51839256055</span>
+    <span class="badge ok">✓ Небо по времени суток 51837124085</span>
+    <span class="badge ok">✓ Стили тумана 51837757806</span>
+    <span class="badge ok">✓ Пресеты неба 51839501900</span>
+    <span class="badge">код: 0d3b1a0 + итерации до b0af0ee</span>
   </p>
 </header>
 <main>
-  <figure>
-    <img src="test.png" alt="Свежий скрин Zombie Client: ClickGui в игре">
-    <figcaption>
-      <b>Свежий Xvfb-захват, 25.12.2026 19:14 UTC — ClickGui в плоском мире</b>
-      Видно сам клиент, а не ваниллу: поиск, карточки модулей с русскими описаниями
-      (AttackAura, AntiBot, Velocity, Criticals, AutoTotem — включён, FakePlayer, TriggerBot,
-      AutoClicker, AimAssist, Reach, AutoCrystal, AutoAnchor, Surround, ClickPearl — включён),
-      док с иконками категорий внизу, остров «Zombie» сверху, список активных модулей справа
-      (AutoTotem, FullBright Gamma, Crosshair, BetterMinecraft, Sounds, NoFall, Sprint),
-      хотбар и рука игрока на фоне плоского мира. Кадр лично проверен открытием файла, а не по имени.
-      <br><br>
-      Честная оговорка про режим: запуск был с <code>only_bh=true</code>, но в скрипте ветка Black Hole
-      срабатывает только вместе с <code>ambience_showcase=true</code> — поэтому вместо неба исполнитель
-      ушёл в дефолтный сценарий и снял в том числе этот ClickGui. Для Black Hole в следующий раз нужны оба флага.
-    </figcaption>
+  <figure class="hero">
+    <img src="test.png" alt="Blood Eclipse — кровавое затмение">
+    <figcaption><b>Главный кадр: Blood Eclipse</b>
+      Тёмные пепельные объёмные облака, подсвеченные изнутри алым, корона с протуберанцами и
+      бриллиантовым всполохом на лимбе. Динамика режима: мерцание короны и дрейф пепла.</figcaption>
   </figure>
+
+  <h2>Реалистичное небо по времени суток</h2>
+  <p class="sect">Один купол следует за часами: рассвет с лучами сквозь облака, полдень с башнями-пуфами,
+  янтарный закат и ночь со звёздами и луной. Покрытие облаков дышит порывами — в движении палуба
+  густеет и редеет секторами.</p>
+  <div class="grid">
+    <figure><img loading="lazy" src="atmosphere/atmo_real_dawn.jpg" alt="Рассвет"><figcaption><b>Рассвет — Morning Dawn</b>Лучи сквозь прорывы в облаках, тёплый горизонт.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/atmo_real_noon.jpg" alt="Полдень"><figcaption><b>Полдень — Realistic Sky</b>Высокие пуфы с затенёнными основаниями и освещёнными вершинами.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/atmo_real_sunset.jpg" alt="Закат"><figcaption><b>Закат — Amber Sunset</b>Золотые кромки облаков по азимуту солнца, летящие листья.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/atmo_real_night.jpg" alt="Ночь"><figcaption><b>Ночь — Clear Night</b>Звёзды и луна под тем же живым куполом.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/atmo_clickgui_page.jpg" alt="Страница настроек атмосферы"><figcaption><b>Вкладка «Атмосфера» в ClickGui</b>Настройки неба, тумана и цветокора.</figcaption></figure>
+  </div>
+
+  <h2>Пресеты неба — каждый режим</h2>
+  <p class="sect">У каждого пресета своя динамика: у песчаной бури гонят пылевые стены, у метели пульсирует
+  позёмка, у авроры по лентам бегут всполохи яркости, у фотонного кольца чёрной дыры — слабое «дыхание»,
+  у токсичного смога солнце мерцает сквозь объёмные дымовые банки.</p>
+  <div class="grid">
+    <figure><img loading="lazy" src="atmosphere/ambience_black_hole.jpg" alt="Black Hole"><figcaption><b>Black Hole</b>Аккреционный диск с кеплеровским сдвигом, фотонное кольцо, линзированные дуги.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_thunderstorm.jpg" alt="Thunderstorm"><figcaption><b>Thunderstorm</b>Грозовые палубы с просвечивающими молниями, падающие дождевые завесы.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_sandstorm.jpg" alt="Sandstorm"><figcaption><b>Sandstorm</b>Стена пыли и гонящиеся пылевые фронты. Самый приглушённый режим на стилле — объём даёт движение и частицы песка.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_blizzard.jpg" alt="Blizzard"><figcaption><b>Blizzard</b>Метель: пульсирующий снежный банк у горизонта, быстрый ветровой накат.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_aurora.jpg" alt="Aurora Borealis"><figcaption><b>Aurora Borealis</b>Вертикальные лучи лент с бегущими всполохами яркости над арктическими звёздами.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_blood_eclipse.jpg" alt="Blood Eclipse"><figcaption><b>Blood Eclipse</b>Затмение: пепельные облака, корона, протуберанцы, бриллиантовое кольцо.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_sakura.jpg" alt="Sakura Dawn"><figcaption><b>Sakura Dawn</b>Пастельные розово-абрикосовые облака весны.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_golden_autumn.jpg" alt="Golden Autumn"><figcaption><b>Golden Autumn</b>Медные кромки облаков, лучи сквозь прорывы.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_winter_frost.jpg" alt="Winter Frost"><figcaption><b>Winter Frost</b>Ледяное гало 22°, солнце-столб и алмазная пыль.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_synthwave.jpg" alt="Synthwave Sunset"><figcaption><b>Synthwave Sunset</b>Полосатое солнце, неоновая дымка горизонта, звёзды в зените.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_toxic_haze.jpg" alt="Toxic Haze"><figcaption><b>Toxic Haze</b>Объёмные серно-зелёные дымовые банки, солнце просвечивает сквозь смог.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_emerald_mist.jpg" alt="Emerald Mist"><figcaption><b>Emerald Mist</b>Мятные объёмные облака и ползущие слоистые полосы тумана у горизонта.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_bloody_sun.jpg" alt="Bloody Sun"><figcaption><b>Bloody Sun</b>Огромное кровавое солнце с грануляцией поверхности над алым горизонтом.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/ambience_radiant_white.jpg" alt="Radiant White"><figcaption><b>Radiant White</b>Светящийся жемчужный купол с объёмными белыми облаками.</figcaption></figure>
+  </div>
+
+  <h2>Погода и туман в деле</h2>
+  <div class="grid">
+    <figure><img loading="lazy" src="atmosphere/atmo_fog_storm.jpg" alt="Гроза и плотный туман"><figcaption><b>Гроза + плотный туман</b>Тёмные банки, дождь и всплески на мокрой земле.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/atmo_rain_puddles.jpg" alt="Токийский дождь и лужи"><figcaption><b>Tokyo Rain</b>Неон сквозь дождь, лужи с отражениями и рябью.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/atmo_snow_edges.jpg" alt="Зимний снег на гранях"><figcaption><b>Winter Frost + снег</b>Снежное покрытие на гранях блоков и зимнее небо.</figcaption></figure>
+  </div>
+
+  <h2>Стили объёмного тумана — все 9</h2>
+  <p class="sect">Туман теперь катится холмами: потолок слоя идёт двумя бегущими волнами по ветру,
+  между густыми банками видны прозрачные просеки, дальний край растворяется пятнами-долями.
+  Снято в плоском мире в утреннем свете, камерой чуть вниз, чтобы были видны банки.</p>
+  <div class="grid">
+    <figure><img loading="lazy" src="atmosphere/fogstyle_morning_mist.jpg" alt="Morning mist"><figcaption><b>Morning mist</b>Молочные волны у земли.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_dense_valley.jpg" alt="Dense valley"><figcaption><b>Dense valley</b>Тяжёлая высокая стена долинного тумана.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_atmospheric.jpg" alt="Atmospheric"><figcaption><b>Atmospheric</b>Лёгкая дневная воздушная дымка.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_storm_bank.jpg" alt="Storm bank"><figcaption><b>Storm bank</b>Тёмные ветровые фронты грозы.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_autumn_haze.jpg" alt="Autumn haze"><figcaption><b>Autumn haze</b>Тёплая золотистая пыль.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_swamp.jpg" alt="Swamp fog"><figcaption><b>Swamp fog</b>Низкий оливковый пар у земли — банки видны долями.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_silent_hill.jpg" alt="Silent Hill"><figcaption><b>Silent Hill</b>Высокая серая стена на всё поле зрения.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_golden_hour.jpg" alt="Golden hour"><figcaption><b>Golden hour</b>Солнечная янтарно-персиковая дымка.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/fogstyle_night_shroud.jpg" alt="Night shroud"><figcaption><b>Night shroud</b>Холодная полуночная вуаль.</figcaption></figure>
+  </div>
 </main>
 <footer>
-  Почему компиляция не локальная: в этой песочнице исходящая сеть ограничена allowlist'ом
-  (github.com, pypi.org, registry.npmjs.org и т.д.). Maven-хосты Fabric/Mojang/Modrinth отсюда недоступны,
-  Java в образе нет — локальный <code>gradle build</code> физически нечем собрать. Поэтому тот же
-  репозиторий собирается на GitHub-раннере ubuntu-latest (Java 25, Gradle 9.8.0, Temurin) — это и есть
-  штатный путь проекта из <code>.github/workflows/</code>. Артефакт раннера тоже не скачивается из песочницы
-  (хост blob.core.windows.net вне allowlist), поэтому свежий захват забран коммитом
-  <code>chore: temporary live captures [skip ci]</code> (4b0b157), как предусмотрено параметром <code>commit_captures=true</code>.
-  <br>Файл кадра: <code>preview/test.png</code> = <code>captures/clickgui_main.png</code> (md5 51061ee5…).
-  Сервер превью: <code>python3 -m http.server 8000 --directory preview</code> (отдельный процесс).
+  Честные оговорки: кадры сняты программным рендером Mesa llvmpipe с лимитом 30 FPS — governor качества
+  при таком железе уходил на низшие ступени (небо в 1/2 разрешения, туман до 1/3, меньше шагов лучей),
+  поэтому края облаков на скриншотах мягче и зернистее, чем на настоящей видеокарте на полной ступени.
+  Динамика (порывы, мерцания, бегущие волны тумана) на неподвижных кадрах видна слабо — она оценивается
+  в движении. Оригиналы PNG лежат в <code>captures/</code> репозитория, здесь — уменьшенные JPG-копии.
+  <br>Запуск: <code>live-capture.yml</code> с <code>only_atmo</code>, <code>only_fogstyles</code> и <code>ambience_showcase</code> по одному (очередь workflow теряет capture-коммит из-за общей SHA).
 </footer>
 </body>
 </html>
