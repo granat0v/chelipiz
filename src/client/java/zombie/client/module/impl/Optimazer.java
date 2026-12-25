@@ -113,6 +113,7 @@ public final class Optimazer extends Module {
 
     // GPU frame-time telemetry (GL_TIME_ELAPSED ping-pong queries -> feeds adaptive pressure)
     private static final int[] GPU_QUERIES = new int[2];
+    private static final java.nio.IntBuffer GPU_SCRATCH = java.nio.IntBuffer.allocate(1);
     private static int gpuQueryIdx;
     private static boolean gpuQueryPending;
     private static float gpuMs = 16.67f;
@@ -294,9 +295,10 @@ public final class Optimazer extends Module {
             }
             GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
             int done = 1 - gpuQueryIdx;
-            if (GL33.glGetQueryObjectui(GPU_QUERIES[done], GL33.GL_QUERY_RESULT_AVAILABLE) != 0) {
-                long ns = Integer.toUnsignedLong(
-                        GL33.glGetQueryObjectui(GPU_QUERIES[done], GL33.GL_QUERY_RESULT));
+            GL33.glGetQueryObjectuiv(GPU_QUERIES[done], GL33.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
+            if (GPU_SCRATCH.get(0) != 0) {
+                GL33.glGetQueryObjectuiv(GPU_QUERIES[done], GL33.GL_QUERY_RESULT, GPU_SCRATCH);
+                long ns = Integer.toUnsignedLong(GPU_SCRATCH.get(0));
                 float ms = ns / 1_000_000f;
                 if (ms > 0.1f && ms < 500f) {
                     gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
@@ -305,7 +307,7 @@ public final class Optimazer extends Module {
                 }
             }
             gpuQueryIdx = done;
-            GL15.glBeginQuery(GL15.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
+            GL33.glBeginQuery(GL33.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
         } catch (Throwable ignored) {
             gpuQueryPending = false;
         }
