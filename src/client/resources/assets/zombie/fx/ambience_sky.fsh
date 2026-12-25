@@ -396,16 +396,14 @@ vec3 renderBlackHole(vec3 dir) {
         exitDir = normalize(dir + toBh * bend * smoothstep(-0.34, 0.32, fwd));
     }
 
-    // Photon ring from the impact parameter b (critical curve b_c = 2.598 rs). Unlike the traced
-    // min-radius it is analytic and smooth across pixels, so the ring is ONE continuous golden arc —
-    // the old minR/fwidth version broke into a dotted curved line hugging the shadow and is gone.
-    if (!captured && impactB > 2.44 && impactB < 2.85) {
-        float ring1 = exp(-pow((impactB - 2.598) / 0.052, 2.0));
-        accCol += transmittance * vec3(1.0, 0.86, 0.62) * ring1 * 0.62;
-    } else if (captured && impactB > 2.30) {
-        // Rays that skimmed the photon sphere before capture: faint warm rim softens the shadow edge
-        float rim = exp(-pow((impactB - 2.52) / 0.16, 2.0));
-        accCol += vec3(0.55, 0.30, 0.13) * rim * 0.30;
+    // Photon ring on the traced closest approach (minR), FIXED width 0.09: minR itself is smooth
+    // across pixels, so the ring is one continuous golden arc hugging the shadow. The dotted curved
+    // line of the old captures came from the razor-thin n=2 ring (width 0.016, far below the
+    // integrator step) plus fwidth(minR) noise — an analytic b_c ring misses this integrator's
+    // true shadow edge, so minR with fixed width is the right source.
+    if (!captured && minR < 2.3) {
+        float ring1 = exp(-pow((minR - 1.505) / 0.09, 2.0));
+        accCol += transmittance * vec3(1.0, 0.86, 0.62) * ring1 * 0.55;
     }
 
     // Deep pitch-black cosmic backdrop warped into silky Einstein arcs
@@ -1094,16 +1092,15 @@ vec3 renderBloodySun(vec3 dir) {
     vec3 su = cross(sr, sunDir);
     vec2 dp = vec2(dot(dir, sr), dot(dir, su)) / max(cosT, 0.2);
     float ang = acos(clamp(cosT, -1.0, 1.0));
-    float discT = 1.0 - smoothstep(0.095, 0.130, ang);
+    float discT = 1.0 - smoothstep(0.165, 0.195, ang);
     float gran = fbm2(dp * 38.0 + vec2(uTime * 0.03, 0.0)) * 0.6 + fbm2(dp * 120.0 - uTime * 0.02) * 0.4;
-    float limbK = mix(0.34, 1.02, pow(clamp(1.0 - pow(length(dp) / 0.130, 2.0), 0.0, 1.0), 0.6));
-    vec3 discCol = mix(vec3(0.46, 0.026, 0.010), vec3(0.94, 0.17, 0.045), gran) * limbK;
+    float limbK = mix(0.30, 0.95, pow(clamp(1.0 - pow(length(dp) / 0.195, 2.0), 0.0, 1.0), 0.6));
+    vec3 discCol = mix(vec3(0.30, 0.012, 0.006), vec3(0.74, 0.105, 0.026), gran) * limbK;
     col += discCol * discT * smoothstep(-0.08, 0.01, dir.y);
-    col += vec3(1.02, 0.34, 0.11) * smoothstep(0.99955, 0.9999, sunDot) * 0.45 * smoothstep(-0.05, 0.02, dir.y);
 
     // Corona rays + wide blood halo (strength follows the Sun glare setting)
     float rayWave = 0.85 + 0.28 * sin(atan(dp.y, dp.x + 1e-5) * 9.0 + gran * 4.0 - uTime * 0.15);
-    float corona = pow(sunDot, 90.0) * 0.36 + pow(sunDot, 10.0) * 0.20 + pow(sunDot, 3.0) * 0.07;
+    float corona = pow(sunDot, 60.0) * 0.20 + pow(sunDot, 10.0) * 0.16 + pow(sunDot, 3.0) * 0.06;
     col += vec3(1.0, 0.24, 0.08) * corona * rayWave * (0.35 + 0.65 * clamp(uGlareStrength, 0.0, 2.0)) * smoothstep(-0.06, 0.02, dir.y);
 
     // Dark maroon storm decks, blood-lit toward the sun, crimson silver-lining
@@ -1112,7 +1109,7 @@ vec3 renderBloodySun(vec3 dir) {
                             0.30, 0.9, 0.92);
     col = mix(col, cl.rgb, cl.a * 0.92);
     // Forward scatter burning through thin cloud near the corona
-    col += vec3(1.0, 0.30, 0.10) * pow(sunDot, 18.0) * 0.30 * (1.0 - cl.a * 0.5);
+    col += vec3(1.0, 0.30, 0.10) * pow(sunDot, 18.0) * 0.12 * (1.0 - cl.a * 0.5) * (1.0 - discT);
 
     // Ash-dust horizon band
     float ash = exp(-max(dir.y, 0.0) * 7.0);
