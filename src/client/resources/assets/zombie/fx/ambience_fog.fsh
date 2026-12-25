@@ -3,6 +3,8 @@
 // Ultra-fast, flexible volumetric height fog (rendered at HALF resolution with linear upsampling -> 4x faster!):
 // - Adaptive 8 / 11 / 14 step raymarch with Interleaved Gradient Noise jitter (smooth & zero banding)
 // - Dynamics v3: travelling gust waves roll banks + ceiling, patchy horizon melt, counter-scrolling sky patches
+// - Realism v5 (R27): deeper extinction + far boost (no see-through overlay), mid-scale billow ceiling,
+//   extended lace range, slow in-place morph, crest/hollow sun contrast, cool/warm colour mottling
 // - Realism v4 (R25): eroded wisp ceiling + laminar strata, wind shear by height, close-range lace detail,
 //   sky-lit fog top over occluded interior (vertical ambient gradient), multiple-scattering fill in sun
 //   shadows, powder forward-scatter on thin edges, aerial-perspective depth haze, capped gentle sun aureole
@@ -130,11 +132,15 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     // Soft eroded ceiling: the layer top breaks into wisps instead of ending on one
     // plane. topN is the same field that waves the ceiling, so bumps and erosion line up.
     float nearTop = smoothstep(hScale * 0.05, hScale * 1.15, relYT);
-    float ceilK = mix(0.52, 1.12, topN);
+    float ceilK = mix(0.40, 1.20, topN);
     baseWeight *= mix(1.0, ceilK, nearTop * 0.62);
     if (!fastShadow) {
         // Laminar strata in the upper layer (thin stratus sheets): subtle horizontal banding aloft
         baseWeight *= 1.0 + 0.09 * sin(relY * 0.45 - uTime * 0.05 + (topN - 0.5) * 4.0) * nearTop;
+        // Mid-scale billow detail on the ceiling (R27): ~8 m lumps so the layer top reads
+        // as a textured fog sea from above instead of one flat sheet.
+        float topDetail = vnoise3(vec3(pos.xz * 0.13 + windSlow.xz * 0.45, pos.y * 0.06 + uTime * 0.010));
+        baseWeight *= mix(1.0, 0.60 + 0.80 * topDetail, nearTop * 0.55);
     }
     if (uDrift <= 0.01) {
         return baseWeight;
@@ -148,6 +154,7 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
                        vnoise3(vec3(pos.xz * 0.018 + windSlow.xz * 0.20, 9.2)) - 0.5) * (7.0 * uDrift);
     }
     vec3 q = wp3 * vec3(freqXZ, 0.14, freqXZ);
+    q += vec3(uTime * 0.006, uTime * 0.0025, -uTime * 0.005) * (0.4 + 0.6 * max(0.0, uWindSpeed));
     float n = fastShadow ? vnoise3(q) : mistNoise(q, windFast);
     float halfW = mix(0.40, 0.14, clamp(uContrast, 0.0, 1.5) / 1.5);
     float sculpted = smoothstep(0.5 - halfW, 0.5 + halfW, n);
@@ -159,8 +166,8 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
                        + 0.11 * sin(dot(pos.xz, vec2(-uWindDir.y, uWindDir.x)) * 0.081 - uTime * 0.19 * max(0.2, uWindSpeed));
     // Close-range lace: the fine octave already inside n carves lacy holes in near
     // banks; faded with distance so far fog stays smooth aerial haze.
-    float nearK = fastShadow ? 0.0 : exp(-length(pos - uCamPos) * 0.035);
-    float lace = mix(1.0, 0.74 + 0.52 * smoothstep(0.25, 0.75, n), nearK * 0.55);
+    float nearK = fastShadow ? 0.0 : exp(-length(pos - uCamPos) * 0.020);
+    float lace = mix(1.0, 0.66 + 0.62 * smoothstep(0.25, 0.75, n), nearK * 0.65);
     return baseWeight * wisp * swell * lace;
 }
 
@@ -234,7 +241,7 @@ void main() {
             hWave *= mix(0.82, 1.18, hPatch);
         }
         float skyBoost = (uFogStyle == 6) ? 1.25 : (uFogStyle == 1 ? 1.15 : (uFogStyle == 0 ? 1.06 : 1.0));
-        float skyA = clamp(band * hWave * uStrength * min(0.98, (0.46 + uDensity * 0.56) * skyBoost)
+        float skyA = clamp(band * hWave * uStrength * min(0.98, (0.52 + uDensity * 0.60) * skyBoost)
                 * (uKeepSpace > 0.5 ? 0.22 : 1.0), 0.0, 0.97);
         if (skyA <= 0.004) {
             fragColor = vec4(0.0);
@@ -277,7 +284,7 @@ void main() {
 
     float transmittance = 1.0;
     vec3 inScatter = vec3(0.0);
-    float sigmaScale = (0.022 + 0.036 * uDensity) * styleK * clamp(uStrength, 0.0, 1.35);
+    float sigmaScale = (0.030 + 0.046 * uDensity) * styleK * clamp(uStrength, 0.0, 1.35);
     // Standing inside the layer thickens the air around the camera (dense world fog, not a distant backdrop)
     float camRelY = uCamPos.y - uFogHeight;
     sigmaScale *= 1.0 + 0.45 * exp(-max(camRelY, 0.0) / max(4.0, uFogFalloff));
@@ -299,7 +306,8 @@ void main() {
             continue;
         }
         float nearFade = smoothstep(startDist, startDist + nearFadeSpan, dm);
-        float sigma = dens * sigmaScale * nearFade;
+        float farBoost = 1.0 + 0.50 * smoothstep(15.0, 90.0, dm);
+        float sigma = dens * sigmaScale * nearFade * farBoost;
         float stepT = exp(-sigma * ds);
 
         float sunLit = 0.55;
@@ -323,12 +331,16 @@ void main() {
         vec3 ambientFog = baseCool * mix(0.70, 1.22, ambMix);
         // Powder effect: thin sunward edges catch forward scatter, dense cores stay soft
         float powder = 0.78 + 0.42 * exp(-dens * 1.6);
-        vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) * powder + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
+        vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) * powder * (0.70 + 0.45 * sunLit) + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
         vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.90 * dens)
                          + vec3(1.0, 0.92, 0.78) * (pow(max(cosTheta, 0.0), 180.0) * 0.30 + pow(max(cosTheta, 0.0), 24.0) * 0.08) * uGlare * uRays * sunHeight;
         // Aerial perspective: deeper steps melt toward cool sky ambient (distance haze layering)
         float depthHaze = 1.0 - exp(-dm * 0.006);
         stepLight = mix(stepLight, baseCool * 1.12 + uScatterColor * mieWide * 0.35 * sunHeight, depthHaze * 0.18);
+        if (uQuality >= 1 && dens > 0.08) {
+            float mottle = vnoise3(p * vec3(0.045, 0.09, 0.045) + windSlow * 0.25 + vec3(0.0, uTime * 0.004, 0.0));
+            stepLight *= mix(vec3(0.90, 0.95, 1.08), vec3(1.06, 1.00, 0.94), mottle);
+        }
 
         inScatter += transmittance * stepLight * (1.0 - stepT);
         transmittance *= stepT;
@@ -350,7 +362,7 @@ void main() {
                        + vec3(1.0, 0.90, 0.74) * (pow(max(cosTheta, 0.0), 120.0) * 0.38 + pow(max(cosTheta, 0.0), 20.0) * 0.06) * uGlare * uRays * sunHeight)
                        * mix(0.80, 1.14, meltNoise);
         float meltStrength = clamp(chunkMelt * clamp(uStrength * (uKeepSpace > 0.5 ? 0.30 : 0.99), 0.0, 0.97)
-                                   * mix(0.74, 1.18, meltNoise), 0.0, 0.97);
+                                   * mix(0.82, 1.22, meltNoise), 0.0, 0.97);
         vec3 curCol = fogAlpha > 0.001 ? inScatter / fogAlpha : meltCol;
         float outA = max(fogAlpha, meltStrength);
         vec3 blended = mix(curCol, meltCol, chunkMelt * 0.78);
