@@ -140,7 +140,7 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
         // Mid-scale billow detail on the ceiling (R27): ~8 m lumps so the layer top reads
         // as a textured fog sea from above instead of one flat sheet.
         float topDetail = vnoise3(vec3(pos.xz * 0.13 + windSlow.xz * 0.45, pos.y * 0.06 + uTime * 0.010));
-        baseWeight *= mix(1.0, 0.60 + 0.80 * topDetail, nearTop * 0.55);
+        baseWeight *= mix(1.0, 0.68 + 0.64 * topDetail, nearTop * 0.38);
     }
     if (uDrift <= 0.01) {
         return baseWeight;
@@ -159,16 +159,21 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     float halfW = mix(0.40, 0.14, clamp(uContrast, 0.0, 1.5) / 1.5);
     float sculpted = smoothstep(0.5 - halfW, 0.5 + halfW, n);
     // Wider bank/gap contrast: clear lanes between rolling banks become visible 3D structure
-    float minP = (uFogStyle == 6) ? 0.45 : (uFogStyle == 1 ? 0.24 : (uFogStyle == 0 || uFogStyle == 5) ? 0.07 : 0.12);
+    float minP = (uFogStyle == 6) ? 0.48 : (uFogStyle == 1 ? 0.32 : (uFogStyle == 0 || uFogStyle == 5) ? 0.18 : 0.22);
     float maxP = (uFogStyle == 0 || uFogStyle == 5) ? 2.55 : (uFogStyle == 1 || uFogStyle == 6 ? 2.55 : 2.15);
     float wisp = mix(1.0, mix(minP, maxP, sculpted), uDrift * (0.68 + 0.32 * groundBand));
     float swell = 0.86 + 0.20 * sin(uTime * 0.28 * max(0.2, uWindSpeed) + dot(pos.xz, uWindDir) * 0.045)
                        + 0.11 * sin(dot(pos.xz, vec2(-uWindDir.y, uWindDir.x)) * 0.081 - uTime * 0.19 * max(0.2, uWindSpeed));
     // Close-range lace: the fine octave already inside n carves lacy holes in near
     // banks; faded with distance so far fog stays smooth aerial haze.
-    float nearK = fastShadow ? 0.0 : exp(-length(pos - uCamPos) * 0.020);
+    float camD = length(pos - uCamPos);
+    float nearK = fastShadow ? 0.0 : exp(-camD * 0.025);
     float lace = mix(1.0, 0.66 + 0.62 * smoothstep(0.25, 0.75, n), nearK * 0.65);
-    return baseWeight * wisp * swell * lace;
+    // Guaranteed mist floor near the camera (R27 iter2): lanes between banks thin
+    // the fog but never open a transparent tunnel -- real ground fog is always
+    // present around you, it only thickens and thins as it drifts.
+    float nearFloor = fastShadow ? 0.0 : exp(-camD * 0.014);
+    return baseWeight * (wisp * swell * lace + 0.32 * nearFloor);
 }
 
 void main() {
