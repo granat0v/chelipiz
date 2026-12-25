@@ -1,6 +1,7 @@
 package zombie.client.render.fx;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +33,9 @@ public final class CrashBreadcrumb {
         long now = System.nanoTime();
         ENTRIES[head & (RING - 1)] = phase + "@" + (now / 1_000_000L % 100_000L);
         head++;
-        if (!phase.equals(lastLoggedPhase) && now - lastLogNs > 100_000_000L) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (!phase.equals(lastLoggedPhase) && now - lastLogNs > 1_000_000_000L
+                && mc != null && mc.world != null) {
             lastLoggedPhase = phase;
             lastLogNs = now;
             LOGGER.info("[phase] {}", phase);

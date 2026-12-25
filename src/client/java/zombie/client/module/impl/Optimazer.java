@@ -22,7 +22,7 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL33;
+import org.lwjgl.opengl.GL33C;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
@@ -307,7 +307,7 @@ public final class Optimazer extends Module {
             // from this profiler are needlessly risky (driver crashes observed).
             if (gpuActiveQuery >= 0) {
                 try {
-                    GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+                    GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
                 } catch (Throwable ignored) {
                 }
                 gpuActiveQuery = -1;
@@ -315,20 +315,26 @@ public final class Optimazer extends Module {
             }
             return;
         }
+        if (!zombie.client.render.world.WorldProjection.settled()) {
+            // The first ~60 world frames are the fragile window (chunk streaming,
+            // UBO growth, first uploads): keep every GL query out of it, exactly
+            // like the FX passes. Telemetry resumes once the world has settled.
+            return;
+        }
         gpuFrameNo++;
         try {
             if (GPU_QUERIES[0] == 0) {
-                GPU_QUERIES[0] = GL33.glGenQueries();
-                GPU_QUERIES[1] = GL33.glGenQueries();
+                GPU_QUERIES[0] = GL33C.glGenQueries();
+                GPU_QUERIES[1] = GL33C.glGenQueries();
                 gpuActiveQuery = -1;
                 gpuEndedQuery = -1;
                 gpuQueryIdx = 0;
             }
             // 1) Harvest the query ended last frame (non-blocking)
             if (gpuEndedQuery >= 0) {
-                GL33.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
+                GL33C.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33C.GL_QUERY_RESULT_AVAILABLE, GPU_SCRATCH);
                 if (GPU_SCRATCH.get(0) != 0) {
-                    GL33.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33.GL_QUERY_RESULT, GPU_SCRATCH);
+                    GL33C.glGetQueryObjectuiv(GPU_QUERIES[gpuEndedQuery], GL33C.GL_QUERY_RESULT, GPU_SCRATCH);
                     float ms = Integer.toUnsignedLong(GPU_SCRATCH.get(0)) / 1_000_000f;
                     if (ms > 0.1f && ms < 500f) {
                         gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
@@ -340,21 +346,21 @@ public final class Optimazer extends Module {
             }
             // 2) End the query begun last frame, before anything else begins this frame
             if (gpuActiveQuery >= 0) {
-                GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+                GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
                 gpuEndedQuery = gpuActiveQuery;
                 gpuActiveQuery = -1;
             }
             // 3) Begin on even frames only; odd frames leave the slot free for pass-local queries
             if ((gpuFrameNo & 1L) == 0L && gpuEndedQuery < 0) {
                 int idx = 1 - gpuQueryIdx;
-                GL33.glBeginQuery(GL33.GL_TIME_ELAPSED, GPU_QUERIES[idx]);
+                GL33C.glBeginQuery(GL33C.GL_TIME_ELAPSED, GPU_QUERIES[idx]);
                 gpuActiveQuery = idx;
                 gpuQueryIdx = idx;
             }
         } catch (Throwable ignored) {
             // Telemetry is best-effort: force a sane slate (no stuck active query)
             try {
-                GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+                GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
             } catch (Throwable ignored2) {
             }
             gpuActiveQuery = -1;
@@ -894,7 +900,7 @@ public final class Optimazer extends Module {
         // Release any in-flight GPU query so nothing inherits a stuck active query
         if (gpuActiveQuery >= 0) {
             try {
-                GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+                GL33C.glEndQuery(GL33C.GL_TIME_ELAPSED);
             } catch (Throwable ignored) {
             }
             gpuActiveQuery = -1;
