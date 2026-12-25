@@ -22,7 +22,7 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL33;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
@@ -284,18 +284,19 @@ public final class Optimazer extends Module {
     private static void pollGpuTiming() {
         try {
             if (GPU_QUERIES[0] == 0) {
-                GPU_QUERIES[0] = GL15.glGenQueries();
-                GPU_QUERIES[1] = GL15.glGenQueries();
+                GPU_QUERIES[0] = GL33.glGenQueries();
+                GPU_QUERIES[1] = GL33.glGenQueries();
             }
             if (!gpuQueryPending) {
-                GL15.glBeginQuery(GL15.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
+                GL33.glBeginQuery(GL33.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
                 gpuQueryPending = true;
                 return;
             }
-            GL15.glEndQuery(GL15.GL_TIME_ELAPSED);
+            GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
             int done = 1 - gpuQueryIdx;
-            if (GL15.glGetQueryObjectui(GPU_QUERIES[done], GL15.GL_QUERY_RESULT_AVAILABLE) != 0) {
-                long ns = GL15.glGetQueryObjectui64(GPU_QUERIES[done], GL15.GL_QUERY_RESULT);
+            if (GL33.glGetQueryObjectui(GPU_QUERIES[done], GL33.GL_QUERY_RESULT_AVAILABLE) != 0) {
+                long ns = Integer.toUnsignedLong(
+                        GL33.glGetQueryObjectui(GPU_QUERIES[done], GL33.GL_QUERY_RESULT));
                 float ms = ns / 1_000_000f;
                 if (ms > 0.1f && ms < 500f) {
                     gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
