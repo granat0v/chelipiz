@@ -94,45 +94,14 @@ public final class AmbienceSkyPass {
      * pairs caused GL_INVALID_OPERATION + an NVIDIA driver crash.
      */
     private static void skyQueryBegin() {
-        if (Optimazer.active() == null) {
-            return;
-        }
-        try {
-            if (skyQueryPending) {
-                glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT_AVAILABLE, QUERY_SCRATCH);
-                if (QUERY_SCRATCH.get(0) != 0) {
-                    glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT, QUERY_SCRATCH);
-                    float ms = Integer.toUnsignedLong(QUERY_SCRATCH.get(0)) / 1_000_000f;
-                    if (ms > 0.05f && ms < 500f) {
-                        skyGpuMs = skyGpuMs <= 0f ? ms : skyGpuMs + (ms - skyGpuMs) * 0.15f;
-                    }
-                    skyQueryPending = false;
-                }
-            }
-            if (!skyQueryArmed && !skyQueryPending && Optimazer.gpuSlotFree()) {
-                if (skyQuery == 0) {
-                    skyQuery = glGenQueries();
-                }
-                glBeginQuery(GL_TIME_ELAPSED, skyQuery);
-                skyQueryArmed = true;
-            }
-        } catch (Throwable ignored) {
-            skyQueryArmed = false;
-            skyQueryPending = false;
-        }
+        // REMOVED: the pass-local GL_TIME_ELAPSED pair faulted the NVIDIA driver
+        // natively on the second settled frame (first result harvest/re-begin);
+        // skyGpuMs now never samples and the steps trim stays inert. Auto-tuning
+        // rides the CPU frame-time signals like the rest of Optimazer.
     }
 
     private static void skyQueryEnd() {
-        if (skyQueryArmed) {
-            try {
-                glEndQuery(GL_TIME_ELAPSED);
-                skyQueryArmed = false;
-                skyQueryPending = true;
-            } catch (Throwable ignored) {
-                skyQueryArmed = false;
-                skyQueryPending = false;
-            }
-        }
+        // REMOVED with skyQueryBegin (see above): no query is ever begun now.
     }
 
     /** In menus the camera is static: reuse last frame's sky texture instead of re-raymarching it. */
@@ -295,11 +264,14 @@ public final class AmbienceSkyPass {
             program.setVec2("uTexel", 1f / rw, 1f / rh);
             CrashBreadcrumb.mark("sky1");
             skyQueryBegin();
+            CrashBreadcrumb.mark("skyqB");
             glDrawArrays(GL_TRIANGLES, 0, 3);
             skyQueryEnd();
+            CrashBreadcrumb.mark("skyqE");
             }
             }
 
+            CrashBreadcrumb.mark("skyP2");
             // Pass 2: composite onto main framebuffer with exact full-res depth mask
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
