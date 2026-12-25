@@ -273,7 +273,12 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
             float beer = exp(-od * 4.2);
             float hgt = clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0);
             float powder = 1.0 - exp(-d * 4.5);
-            float light = clamp(beer * (0.10 + 0.95 * hgt) * (0.42 + 0.58 * powder) * phaseK + 0.04 * hgt, 0.0, 1.4);
+            // Sun-slope relief: density rising toward the sun = sun-facing billow slope (bright),
+            // falling away = self-shadowed lee side. This is what sells the 3D puff shading.
+            vec3 sp5 = p + vec3(sunN.x, 0.0, sunN.z) * 0.055 + vec3(0.0, 0.025, 0.0);
+            float slope = clamp(0.55 + (cloudDensityLight(sp5, scale, wind, coverage) - d) * 2.6, 0.0, 1.0);
+            float light = clamp(beer * (0.10 + 0.95 * hgt) * (0.42 + 0.58 * powder) * phaseK
+                               + slope * 0.38 * (0.25 + 0.75 * hgt) + 0.04 * hgt, 0.0, 1.4);
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt);
             vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.2, 0.0, 1.0)) * (0.68 + 0.42 * hgt) + rimCol * silver * 0.8;
             float stepA = 1.0 - exp(-d * stepLen * 6.0);
