@@ -34,6 +34,7 @@ uniform vec3 uSunDir;        // unified-clock sun direction (Realistic Sky)
 uniform float uDayPhase;     // 0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight
 uniform float uCloudCover;   // 0 clear .. 1 overcast/thunderstorm
 uniform float uGlareStrength;// sun halo/glare strength (0 disables the extra halo)
+uniform float uCloudSteps;   // cloud raymarch step budget from Optimazer (4..12, default 12)
 
 // ------------------------------------------------------------------ utilities
 
@@ -245,8 +246,8 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     float elev = max(dir.y, 0.02);
     float t0 = CL_BASE / elev;
     float t1 = min(CL_TOP / elev, t0 + 6.5);
-    const int STEPS = 12;
-    float stepLen = (t1 - t0) / float(STEPS);
+    float stepsF = clamp(uCloudSteps, 4.0, 12.0);
+    float stepLen = (t1 - t0) / stepsF;
     // Per-pixel march jitter hides stepping banding without temporal shimmer
     float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0));
 
@@ -258,7 +259,8 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
 
     float trans = 1.0;
     vec3 accum = vec3(0.0);
-    for (int i = 0; i < STEPS; i++) {
+    for (int i = 0; i < 12; i++) {
+        if (float(i) >= stepsF) break;
         vec3 p = dir * (t0 + (float(i) + jitter) * stepLen);
         float d = cloudDensity(p, scale, wind, coverage);
         if (d > 0.015) {
@@ -1250,7 +1252,10 @@ vec3 renderRealisticSky(vec3 dir) {
     cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));
     vec3 cloudRim = mix(vec3(0.45, 0.55, 0.80), vec3(1.0, 0.85, 0.62), dayK);
     cloudRim = mix(cloudRim, vec3(1.1, 0.5, 0.25), duskK * 0.8);
-    float coverage = clamp(0.30 + cloud * 0.62, 0.0, 0.95);
+    // Living deck: coverage breathes slowly with time (wind drift + domain morph
+    // inside cloudDensity do the rest), so the cloudscape never freezes.
+    float breathe = 0.95 + 0.05 * sin(uTime * 0.045);
+    float coverage = clamp((0.30 + cloud * 0.62) * breathe, 0.0, 0.95);
     vec4 cl = evalVolClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.15, coverage,
                             cloudShadow, cloudLit, cloudRim, 0.12, 0.7, 0.88);
     cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));

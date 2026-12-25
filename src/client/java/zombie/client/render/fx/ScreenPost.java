@@ -30,6 +30,10 @@ public final class ScreenPost {
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
+    private static int downFramebuffer;
+    private static int downTexture;
+    private static int downW;
+    private static int downH;
     private static int vertexArray;
     private static int sampler;
     private static int depthSampler;
@@ -56,6 +60,10 @@ public final class ScreenPost {
             amb.tickPost();
         }
         MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world == null || mc.player == null
+                || !zombie.client.render.world.WorldProjection.settled()) {
+            return;
+        }
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)) {
             return;
@@ -67,6 +75,7 @@ public final class ScreenPost {
             return;
         }
 
+        CrashBreadcrumb.mark("post");
         STATE.save(2, SAVE_FLAGS);
         try {
             GlStateBackup.neutral(false);
@@ -77,7 +86,15 @@ public final class ScreenPost {
             glDisable(GL_BLEND);
 
             init();
-            SCENE.ensureSize(width, height);
+            int pdiv = FrameGovernor.postDiv();
+            int rw = Math.max(1, width / pdiv);
+            int rh = Math.max(1, height / pdiv);
+            boolean scaled = pdiv > 1 && ensureDown(rw, rh);
+            if (!scaled) {
+                rw = width;
+                rh = height;
+            }
+            SCENE.ensureSize(rw, rh);
 
             // Attach Minecraft's colour texture to our helper FBO and copy it into SCENE
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
@@ -97,15 +114,32 @@ public final class ScreenPost {
             }
 
             SCENE.bindAsOutput();
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("post-incomplete");
+                return;
+            }
             glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             glReadBuffer(GL_COLOR_ATTACHMENT0);
-            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+                    || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("post-incomplete");
+                validatedColorId = 0;
+                return;
+            }
+            CrashBreadcrumb.mark("post-blit");
+            glBlitFramebuffer(0, 0, width, height, 0, 0, rw, rh, GL_COLOR_BUFFER_BIT, scaled ? GL_LINEAR : GL_NEAREST);
 
-            // Draw the processed image back over Minecraft's colour attachment
-            glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
-            glDrawBuffer(GL_COLOR_ATTACHMENT0);
-            glViewport(0, 0, width, height);
+            // Grade into the scaled target at low tiers, straight into the main attachment otherwise
+            if (scaled) {
+                glBindFramebuffer(GL_FRAMEBUFFER, downFramebuffer);
+                glDrawBuffer(GL_COLOR_ATTACHMENT0);
+                glViewport(0, 0, rw, rh);
+            } else {
+                glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+                glDrawBuffer(GL_COLOR_ATTACHMENT0);
+                glViewport(0, 0, width, height);
+            }
             glDepthMask(false);
             glColorMask(true, true, true, false);
             glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -158,7 +192,30 @@ public final class ScreenPost {
                 program.setFloat("uSunFacing", 0f);
                 program.setFloat("uGlareStrength", 0f);
             }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("post-incomplete");
+                validatedColorId = 0;
+                return;
+            }
+            CrashBreadcrumb.mark("post-grade");
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (scaled) {
+                // Upscale the graded result back over Minecraft's colour attachment
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, downFramebuffer);
+                glReadBuffer(GL_COLOR_ATTACHMENT0);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
+                glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
+                glDrawBuffer(GL_COLOR_ATTACHMENT0);
+                glColorMask(true, true, true, true);
+                if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+                        || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    CrashBreadcrumb.mark("post-incomplete");
+                    validatedColorId = 0;
+                    return;
+                }
+                glBlitFramebuffer(0, 0, rw, rh, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+                glColorMask(true, true, true, false);
+            }
         } catch (Throwable t) {
             broken = true;
             failures++;
@@ -172,11 +229,48 @@ public final class ScreenPost {
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, 0);
             glBindSampler(0, 0);
+            if (downFramebuffer != 0) {
+                glBindFramebuffer(GL_FRAMEBUFFER, downFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
+            }
             if (framebuffer != 0) {
                 glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
             }
             STATE.restore();
+        }
+    }
+
+    private static boolean ensureDown(int w, int h) {
+        try {
+            if (downFramebuffer == 0) {
+                downFramebuffer = glGenFramebuffers();
+                downTexture = glGenTextures();
+            }
+            if (w != downW || h != downH) {
+                int prevRead = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
+                int prevDraw = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+                glBindTexture(GL_TEXTURE_2D, downTexture);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, 0L);
+                glBindTexture(GL_TEXTURE_2D, 0);
+                glBindFramebuffer(GL_FRAMEBUFFER, downFramebuffer);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, downTexture, 0);
+                int status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, prevRead);
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDraw);
+                if (status != GL_FRAMEBUFFER_COMPLETE) {
+                    return false;
+                }
+                downW = w;
+                downH = h;
+            }
+            return true;
+        } catch (Throwable t) {
+            return false;
         }
     }
 

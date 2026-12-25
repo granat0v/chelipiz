@@ -121,7 +121,10 @@ public final class WetGroundRenderer {
                 validatedHeight = height;
             }
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFramebuffer);
-            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE
+                    && glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+                glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+            }
 
             // 2) screen-space reflections at half resolution: the ray march is the heavy part of the effect, and a
             // reflection in rippled water is soft anyway; the composite upsamples it bilinearly

@@ -7,7 +7,6 @@ import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import zombie.client.module.impl.Optimazer;
 import zombie.client.module.impl.visual.Ambience;
 import zombie.client.render.gl.GlStateBackup;
 import zombie.client.render.gl.ShaderProgram;
@@ -59,6 +58,46 @@ public final class AmbienceSkyPass {
         fogB = b;
     }
 
+    // Static-camera skip state (menus reuse last frame's sky texture)
+    private static double lastSkipX, lastSkipY, lastSkipZ;
+    private static float lastSkipYaw, lastSkipStrength;
+    private static int lastSkipMode;
+    private static boolean hasSkipState;
+
+    private static int effectiveSkyDiv() {
+        return FrameGovernor.skyDiv();
+    }
+
+    /** In menus the camera is static: reuse last frame's sky texture instead of re-raymarching it. */
+    private static boolean skyStaticSkip(Ambience amb, int mode, float strength) {
+        if (!FrameGovernor.staticPassSkip() || skyW <= 0) {
+            return false;
+        }
+        MinecraftClient mcI = MinecraftClient.getInstance();
+        boolean inMenu = mcI.currentScreen != null
+                || (mcI.getWindow() != null && mcI.getWindow().isMinimized());
+        if (!inMenu) {
+            hasSkipState = false;
+            return false;
+        }
+        double cx = WorldProjection.cameraX(), cy = WorldProjection.cameraY(), cz = WorldProjection.cameraZ();
+        float yaw = amb.skyYawRad();
+        boolean same = hasSkipState && mode == lastSkipMode
+                && Math.abs(strength - lastSkipStrength) < 0.01f
+                && Math.abs(cx - lastSkipX) < 0.05 && Math.abs(cy - lastSkipY) < 0.05
+                && Math.abs(cz - lastSkipZ) < 0.05 && Math.abs(yaw - lastSkipYaw) < 0.003f;
+        if (!same) {
+            lastSkipX = cx;
+            lastSkipY = cy;
+            lastSkipZ = cz;
+            lastSkipYaw = yaw;
+            lastSkipMode = mode;
+            lastSkipStrength = strength;
+            hasSkipState = true;
+        }
+        return same;
+    }
+
     /** True while Ambience owns the entire sky dome so NightSky should stay out of the way. */
     public static boolean replacesSky() {
         Ambience amb = Ambience.active();
@@ -91,6 +130,7 @@ public final class AmbienceSkyPass {
             return;
         }
 
+        CrashBreadcrumb.mark("sky");
         STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
@@ -120,8 +160,8 @@ public final class AmbienceSkyPass {
                 glSamplerParameteri(linear, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             }
 
-            // Half-res (4x fewer GPU pixels), 1/3 on low-power devices (9x fewer GPU pixels)
-            int div = Optimazer.isLowPower() ? 3 : 2;
+            // Full-res at governor level 0; the frame-time governor halves it under sustained load
+            int div = effectiveSkyDiv();
             int rw = Math.max(1, width / div);
             int rh = Math.max(1, height / div);
             if (rw != skyW || rh != skyH) {
@@ -142,8 +182,16 @@ public final class AmbienceSkyPass {
                 skyH = rh;
             }
 
-            // Pass 1: procedural sky raymarch into half-res target (depth-culled inside caves/houses)
+            // Pass 1: procedural sky raymarch into half-res target (depth-culled inside caves/houses).
+            // In menus (static camera) last frame's texture is reused; pass 2 below still composites it.
+            boolean skipPass1 = skyStaticSkip(amb, mode, strength);
+            if (!skipPass1) {
             glBindFramebuffer(GL_FRAMEBUFFER, skyFbo);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("sky1-incomplete");
+                skyW = 0;
+                skyH = 0;
+            } else {
             glViewport(0, 0, rw, rh);
             glDepthMask(false);
             glDisable(GL_BLEND);
@@ -154,8 +202,8 @@ public final class AmbienceSkyPass {
             glBindSampler(0, nearest);
 
             program.bind();
-            WorldProjection.projection().invert(INV_PROJ);
-            WorldProjection.view().invert(INV_VIEW);
+            INV_PROJ.set(WorldProjection.projectionInverse());
+            INV_VIEW.set(WorldProjection.viewInverse());
             glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(MAT_BUF));
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
             program.setFloat("uTime", WorldFx.time());
@@ -168,10 +216,15 @@ public final class AmbienceSkyPass {
             program.setFloat("uDayPhase", amb.skyDayPhase());
             program.setFloat("uCloudCover", amb.skyCloudCover());
             program.setFloat("uGlareStrength", amb.sunGlareStrength());
+            program.setFloat("uCloudSteps", FrameGovernor.cloudSteps());
             program.setVec3("uFogColor", fogR, fogG, fogB);
             program.setVec2("uTexel", 1f / rw, 1f / rh);
+            CrashBreadcrumb.mark("sky1");
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            }
 
+            CrashBreadcrumb.mark("skyP2");
             // Pass 2: composite onto main framebuffer with exact full-res depth mask
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
@@ -184,6 +237,12 @@ public final class AmbienceSkyPass {
                 validatedWidth = width;
                 validatedHeight = height;
             }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("sky2-incomplete");
+                validatedColorId = 0;
+                return;
+            }
+            CrashBreadcrumb.mark("sky2");
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);

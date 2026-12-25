@@ -725,7 +725,7 @@ public final class BloodFlowersPass {
             float camX = (float) WorldProjection.cameraX();
             float camY = (float) WorldProjection.cameraY();
             float camZ = (float) WorldProjection.cameraZ();
-            float densityKeep = Math.min(1f, Math.max(0.28f, amb.bloodDensity()));
+            float densityKeep = Math.min(1f, Math.max(0.28f, amb.bloodDensity())) * FrameGovernor.flowerDensity();
 
             // Horizontal camera forward from OpenGL view matrix (-row 2) for pitch-safe cone culling
             float rawFwdX = -view.m02();
@@ -763,7 +763,9 @@ public final class BloodFlowersPass {
             drawMesh(heroMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
             drawMesh(midMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
             drawMesh(farMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
-            drawMesh(horizonMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
+            if (FrameGovernor.level() < 2) {
+                drawMesh(horizonMesh, camX, camZ, fwdX, fwdZ, cullCos, densityKeep);
+            }
 
             if (!loggedFirstDraw) {
                 loggedFirstDraw = true;

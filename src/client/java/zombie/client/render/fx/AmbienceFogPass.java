@@ -49,6 +49,40 @@ public final class AmbienceFogPass {
     private AmbienceFogPass() {
     }
 
+    // Static-camera skip state (menus reuse last frame's fog texture)
+    private static double lastFogX, lastFogY, lastFogZ;
+    private static float lastFogStrength, lastFogDensity;
+    private static boolean hasFogSkipState;
+
+    private static boolean fogStaticSkip(Ambience amb) {
+        if (!FrameGovernor.staticPassSkip() || fogW <= 0) {
+            return false;
+        }
+        MinecraftClient mcI = MinecraftClient.getInstance();
+        boolean inMenu = mcI.currentScreen != null
+                || (mcI.getWindow() != null && mcI.getWindow().isMinimized());
+        if (!inMenu) {
+            hasFogSkipState = false;
+            return false;
+        }
+        double cx = WorldProjection.cameraX(), cy = WorldProjection.cameraY(), cz = WorldProjection.cameraZ();
+        float str = amb.volumetricFogStrength();
+        float den = amb.fogDensity();
+        boolean same = hasFogSkipState
+                && Math.abs(cx - lastFogX) < 0.05 && Math.abs(cy - lastFogY) < 0.05
+                && Math.abs(cz - lastFogZ) < 0.05
+                && Math.abs(str - lastFogStrength) < 0.01f && Math.abs(den - lastFogDensity) < 0.01f;
+        if (!same) {
+            lastFogX = cx;
+            lastFogY = cy;
+            lastFogZ = cz;
+            lastFogStrength = str;
+            lastFogDensity = den;
+            hasFogSkipState = true;
+        }
+        return same;
+    }
+
     public static void render() {
         Ambience amb = Ambience.active();
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
@@ -73,6 +107,7 @@ public final class AmbienceFogPass {
             return;
         }
 
+        CrashBreadcrumb.mark("fog");
         STATE.save(1, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
         try {
             GlStateBackup.neutral(false);
@@ -103,7 +138,7 @@ public final class AmbienceFogPass {
 
             // Ensure half-resolution fog texture matches framebuffer aspect (4x fewer raymarched pixels!)
             int q = amb.effectiveFogQuality(Optimazer.fogQuality());
-            int div = (q == 0 && Optimazer.isLowPower()) ? 3 : 2;
+            int div = FrameGovernor.fogDiv();
             int rw = Math.max(1, width / div);
             int rh = Math.max(1, height / div);
             if (rw != fogW || rh != fogH) {
@@ -124,8 +159,16 @@ public final class AmbienceFogPass {
                 fogH = rh;
             }
 
-            // Pass 1: raymarch fog into half-resolution texture (no blending, pure overwrite)
+            // Pass 1: raymarch fog into the governor-resolution texture (no blending, pure overwrite).
+            // In menus (static camera) last frame's texture is reused; pass 2 still composites it.
+            boolean skipPass1 = fogStaticSkip(amb);
+            if (!skipPass1) {
             glBindFramebuffer(GL_FRAMEBUFFER, fogFbo);
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("fog1-incomplete");
+                fogW = 0;
+                fogH = 0;
+            } else {
             glViewport(0, 0, rw, rh);
             glDepthMask(false);
             glDisable(GL_BLEND);
@@ -136,8 +179,8 @@ public final class AmbienceFogPass {
             glBindSampler(0, nearest);
 
             program.bind();
-            WorldProjection.projection().invert(INV_PROJ);
-            WorldProjection.view().invert(INV_VIEW);
+            INV_PROJ.set(WorldProjection.projectionInverse());
+            INV_VIEW.set(WorldProjection.viewInverse());
             glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(MAT_BUF));
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
             program.setVec3("uCamPos", (float) WorldProjection.cameraX(),
@@ -180,7 +223,10 @@ public final class AmbienceFogPass {
                 program.setVec4("uPlayerMin", 0f, 0f, 0f, 0f);
                 program.setVec4("uPlayerMax", 0f, 0f, 0f, 0f);
             }
+            CrashBreadcrumb.mark("fog1");
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
+            }
 
             // Pass 2: composite half-res fog onto full-res framebuffer with smooth bilinear filter
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
@@ -194,6 +240,12 @@ public final class AmbienceFogPass {
                 validatedWidth = width;
                 validatedHeight = height;
             }
+            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                CrashBreadcrumb.mark("fog2-incomplete");
+                validatedColorId = 0;
+                return;
+            }
+            CrashBreadcrumb.mark("fog2");
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);

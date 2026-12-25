@@ -25,7 +25,11 @@ public abstract class GameRendererMixin {
     /** Camera animations (zoom, free-look return) advance once per frame, before the camera update. */
     @Inject(method = "render", at = @At("HEAD"))
     private void zombie$cameraFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
-        zombie.client.module.impl.Optimazer.onFrame();
+        zombie.client.render.fx.CrashBreadcrumb.mark("head0");
+        if (!zombie.client.dev.DebugSwitches.headOff()) {
+            zombie.client.module.impl.Optimazer.onFrame();
+        }
+        zombie.client.render.fx.FrameGovernor.update();
         if (MinecraftClient.getInstance().world == null) {
             zombie.client.render.world.WorldProjection.reset();
             MotionBlurPass.reset();
@@ -34,6 +38,7 @@ public abstract class GameRendererMixin {
         zombie.client.dev.FxBench.frame();
         CameraController.frame();
         zombie.client.module.impl.combat.AimAssist.frame(); // the aim hand turns per rendered frame
+        zombie.client.render.fx.CrashBreadcrumb.mark("head1");
     }
 
     /**
@@ -43,20 +48,43 @@ public abstract class GameRendererMixin {
     @Inject(method = "renderWorld", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))
     private void zombie$worldFx(RenderTickCounter tickCounter, CallbackInfo ci) {
+        // Phase breadcrumbs (also echoed to the console) pinpoint the last pass before a
+        // native driver crash. The settled gate keeps every custom pass out of the first
+        // world frames, when chunk streaming and UBO growth coincide with the crashes.
+        zombie.client.render.fx.CrashBreadcrumb.mark("wet");
+        if (zombie.client.dev.DebugSwitches.passesOff()) {
+            return;
+        }
+        if (!zombie.client.render.world.WorldProjection.settled()) {
+            return;
+        }
         FxProfiler.begin(FxProfiler.WET);
         WetGroundRenderer.render();
         FxProfiler.end(FxProfiler.WET);
         FxProfiler.begin(FxProfiler.WORLD_FX);
-        zombie.client.render.fx.AmbienceSkyPass.render();
+        zombie.client.render.fx.CrashBreadcrumb.mark("skyfx");
+        if (!zombie.client.dev.DebugSwitches.skyOff()) {
+            zombie.client.render.fx.AmbienceSkyPass.render();
+        }
+        zombie.client.render.fx.CrashBreadcrumb.mark("night");
         zombie.client.render.fx.NightSkyPass.render();
+        zombie.client.render.fx.CrashBreadcrumb.mark("snowsurf");
         zombie.client.render.fx.SnowSurfacePass.render();
+        zombie.client.render.fx.CrashBreadcrumb.mark("blood");
         zombie.client.render.fx.BloodFlowersPass.render();
+        zombie.client.render.fx.CrashBreadcrumb.mark("fog");
         zombie.client.render.fx.AmbienceFogPass.render();
+        zombie.client.render.fx.CrashBreadcrumb.mark("snow3d");
         zombie.client.render.fx.Snow3DPass.render();
+        zombie.client.render.fx.CrashBreadcrumb.mark("worldfx");
         WorldFx.render();
         FxProfiler.end(FxProfiler.WORLD_FX);
         FxProfiler.begin(FxProfiler.MOTION_BLUR);
-        MotionBlurPass.render();
+        zombie.client.render.fx.CrashBreadcrumb.mark("mb");
+        if (!zombie.client.dev.DebugSwitches.mbOff()) {
+            MotionBlurPass.render();
+        }
+        zombie.client.render.fx.CrashBreadcrumb.mark("mbRet");
         FxProfiler.end(FxProfiler.MOTION_BLUR);
     }
 
@@ -92,12 +120,17 @@ public abstract class GameRendererMixin {
             shift = At.Shift.AFTER, ordinal = 0))
     private void zombie$beforeHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
         FxProfiler.begin(FxProfiler.HAND);
-        HandChamsRenderer.beginHand();
+        zombie.client.render.fx.CrashBreadcrumb.mark("hand");
+        if (zombie.client.render.world.WorldProjection.settled()) {
+            HandChamsRenderer.beginHand();
+            zombie.client.render.fx.CrashBreadcrumb.mark("bh");
+        }
     }
 
     /** HandChams: the hand has been drawn (and flushed); redraw it with the effect, then the untouched parts. */
     @Inject(method = "renderHand", at = @At("RETURN"))
     private void zombie$handChams(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
+        zombie.client.render.fx.CrashBreadcrumb.mark("hand2");
         if (HandChamsRenderer.endHand()) {
             HandChamsRenderer.beginRest();
             try {

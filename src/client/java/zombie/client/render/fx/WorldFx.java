@@ -438,6 +438,7 @@ public final class WorldFx {
     }
 
     private static void draw(MinecraftClient mc) {
+        CrashBreadcrumb.mark("wfx-draw");
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)) {
             return;
@@ -687,6 +688,7 @@ public final class WorldFx {
      * which is blurred twice — a tight and a wide halo — and added over the frame.
      */
     private static void bloom(int width, int height, GlTexture depthRef, int depthId) {
+        CrashBreadcrumb.mark("wfx-bloom");
         if (bloomFramebuffer == 0) {
             bloomFramebuffer = glGenFramebuffers();
             bloomTight = new zombie.client.render.gl.KawaseBlur(true);
@@ -823,6 +825,7 @@ public final class WorldFx {
             glBindRenderbuffer(GL_RENDERBUFFER, halfDepthBuffer);
             glRenderbufferStorage(GL_RENDERBUFFER, format, bw, bh);
             glBindRenderbuffer(GL_RENDERBUFFER, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, bloomFramebuffer);
             glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, halfDepthBuffer);
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
                 glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
@@ -842,6 +845,13 @@ public final class WorldFx {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFramebuffer);
         glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthId, 0);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, bloomFramebuffer);
+        if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+                || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFramebuffer);
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
+            halfDepthBroken = true;
+            return false;
+        }
         glBlitFramebuffer(0, 0, width, height, 0, 0, bw, bh, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
         glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFramebuffer);
         glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, 0, 0);
@@ -900,6 +910,10 @@ public final class WorldFx {
         }
         glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, sceneFramebuffer);
+        if (glCheckFramebufferStatus(GL_READ_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+                || glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            return false;
+        }
         glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
         return true;
     }
