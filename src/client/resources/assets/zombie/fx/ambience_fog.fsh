@@ -319,8 +319,8 @@ void main() {
         float hK = clamp((p.y - uFogHeight) / max(6.0, uFogFalloff * 1.6), 0.0, 1.0);
         // Sky-lit top over a dimmer interior: the vertical gradient is what makes
         // the layer read as real air instead of uniform soup.
-        float ambMix = clamp(hK * 0.62 + sunLit * 0.38, 0.0, 1.0);
-        vec3 ambientFog = baseCool * mix(0.52, 1.20, ambMix);
+        float ambMix = clamp(hK * 0.55 + sunLit * 0.45, 0.0, 1.0);
+        vec3 ambientFog = baseCool * mix(0.70, 1.22, ambMix);
         // Powder effect: thin sunward edges catch forward scatter, dense cores stay soft
         float powder = 0.78 + 0.42 * exp(-dens * 1.6);
         vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) * powder + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
@@ -328,7 +328,7 @@ void main() {
                          + vec3(1.0, 0.92, 0.78) * (pow(max(cosTheta, 0.0), 180.0) * 0.30 + pow(max(cosTheta, 0.0), 24.0) * 0.08) * uGlare * uRays * sunHeight;
         // Aerial perspective: deeper steps melt toward cool sky ambient (distance haze layering)
         float depthHaze = 1.0 - exp(-dm * 0.006);
-        stepLight = mix(stepLight, baseCool * 1.06 + uScatterColor * mieWide * 0.35 * sunHeight, depthHaze * 0.28);
+        stepLight = mix(stepLight, baseCool * 1.12 + uScatterColor * mieWide * 0.35 * sunHeight, depthHaze * 0.18);
 
         inScatter += transmittance * stepLight * (1.0 - stepT);
         transmittance *= stepT;

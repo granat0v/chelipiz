@@ -186,7 +186,7 @@ float cloudProfile(float shape, float h, float coverage) {
     float thresh = mix(0.78, 0.23, pow(clamp(coverage, 0.0, 1.0), 0.75));
     // Taller puffs: density survives higher into the slab, bases stay defined
     float prof = smoothstep(0.0, 0.20, h) * (1.0 - smoothstep(0.62, 1.0, h) * 0.45);
-    return smoothstep(thresh, thresh + 0.28, shape) * prof;
+    return smoothstep(thresh, thresh + 0.33, shape) * prof;
 }
 
 // Large weather cells (R25): patches where coverage collapses open real
@@ -194,14 +194,14 @@ float cloudProfile(float shape, float h, float coverage) {
 // SAME unwarped field coordinates in cloudDensity and cloudDensityLight, so
 // holes, silver linings and crepuscular rays all line up with the rendered deck.
 float cloudClearing(vec3 q, float coverage) {
-    float carve = clamp(1.15 - coverage * 0.85, 0.0, 0.72);
+    float carve = clamp(1.15 - coverage * 0.85, 0.0, 0.62);
     if (carve <= 0.01) {
         return coverage;
     }
     vec2 cp = q.xz * 0.42;
     float cell = vnoise2(cp) * 0.72 + vnoise2(cp * 0.37 + vec2(13.1, 7.7)) * 0.28;
-    float shaped = smoothstep(0.16, 0.84, cell);
-    return clamp(coverage + (shaped - 0.5) * 0.85 * carve, 0.03, 1.0);
+    float shaped = smoothstep(0.22, 0.78, cell);
+    return clamp(coverage + (shaped - 0.5) * 0.62 * carve, 0.08, 1.0);
 }
 
 float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
