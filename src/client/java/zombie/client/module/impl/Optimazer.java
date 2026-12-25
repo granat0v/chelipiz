@@ -22,6 +22,7 @@ import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL15;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
@@ -110,6 +111,16 @@ public final class Optimazer extends Module {
     private static int spikeCount;
     private long lastStatsNs;
 
+    // GPU frame-time telemetry (GL_TIME_ELAPSED ping-pong queries -> feeds adaptive pressure)
+    private static final int[] GPU_QUERIES = new int[2];
+    private static int gpuQueryIdx;
+    private static boolean gpuQueryPending;
+    private static float gpuMs = 16.67f;
+    private static long gpuSamples;
+    private static long lastGpuSampleNs;
+    private String suffixCache = "";
+    private long suffixCacheNs;
+
     // Continuous adaptive state
     private float pressure;
     private float qualityFactor = 1f;
@@ -159,17 +170,26 @@ public final class Optimazer extends Module {
         if (!isEnabled()) {
             return "";
         }
+        long nowNs = System.nanoTime();
+        if (nowNs - suffixCacheNs < 250_000_000L && !suffixCache.isEmpty()) {
+            return suffixCache;
+        }
         int fps = Math.round(smoothFps);
         String modsTag = syncMods.enabled() && OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + "m" : "";
+        String out;
         if (onBattery) {
-            return fps + " FPS · Eco" + modsTag;
+            out = fps + " FPS · Eco" + modsTag;
+        } else {
+            out = switch (tier) {
+                case 4, 3 -> fps + " FPS · Max" + modsTag;
+                case 2, 1 -> fps + " FPS · Auto" + modsTag;
+                default -> fps + " FPS" + modsTag;
+            };
         }
-        return switch (tier) {
-            case 4, 3 -> fps + " FPS · Max" + modsTag;
-            case 2, 1 -> fps + " FPS · Auto" + modsTag;
-            default -> fps + " FPS" + modsTag;
-        };
+        suffixCache = out;
+        suffixCacheNs = nowNs;
+        return out;
     }
 
     @Override
@@ -230,6 +250,9 @@ public final class Optimazer extends Module {
         lastFrameNs = now;
 
         Optimazer self = active();
+        if (self != null) {
+            pollGpuTiming();
+        }
         if (self == null) {
             return;
         }
@@ -251,6 +274,40 @@ public final class Optimazer extends Module {
             self.optionsAppliedOnce = true;
         }
         self.updateAdaptiveState(now);
+    }
+
+    /**
+     * Ping-pong GL_TIME_ELAPSED queries bracketing the whole frame. The query from two frames
+     * ago is harvested only when its result is already available, so the readback never stalls
+     * the render thread. GPU time then joins CPU frame time in the adaptive pressure model.
+     */
+    private static void pollGpuTiming() {
+        try {
+            if (GPU_QUERIES[0] == 0) {
+                GPU_QUERIES[0] = GL15.glGenQueries();
+                GPU_QUERIES[1] = GL15.glGenQueries();
+            }
+            if (!gpuQueryPending) {
+                GL15.glBeginQuery(GL15.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
+                gpuQueryPending = true;
+                return;
+            }
+            GL15.glEndQuery(GL15.GL_TIME_ELAPSED);
+            int done = 1 - gpuQueryIdx;
+            if (GL15.glGetQueryObjectui(GPU_QUERIES[done], GL15.GL_QUERY_RESULT_AVAILABLE) != 0) {
+                long ns = GL15.glGetQueryObjectui64(GPU_QUERIES[done], GL15.GL_QUERY_RESULT);
+                float ms = ns / 1_000_000f;
+                if (ms > 0.1f && ms < 500f) {
+                    gpuMs = gpuSamples == 0 ? ms : gpuMs + (ms - gpuMs) * 0.08f;
+                    gpuSamples++;
+                    lastGpuSampleNs = System.nanoTime();
+                }
+            }
+            gpuQueryIdx = done;
+            GL15.glBeginQuery(GL15.GL_TIME_ELAPSED, GPU_QUERIES[gpuQueryIdx]);
+        } catch (Throwable ignored) {
+            gpuQueryPending = false;
+        }
     }
 
     private void recomputeP95() {
@@ -369,11 +426,15 @@ public final class Optimazer extends Module {
         float contextTerm = (inCombat ? 0.14f : 0f) + (onBattery ? 0.16f : 0f)
                 + (movingFast ? 0.08f : 0f) + (softwareGl ? 0.30f : 0f);
         float resScale = resolutionPressure();
+        float gpuTerm = 0f;
+        if (gpuSamples > 8 && now - lastGpuSampleNs < 2_000_000_000L) {
+            gpuTerm = Math.max(0f, (gpuMs / goalMs - 0.85f) * 0.55f);
+        }
 
         float rawPressure = Math.max(0f, Math.min(1f,
                 Math.max(0f, (avgRatio - 0.82f) * 0.90f)
                         + Math.max(0f, (p95Ratio - 0.88f) * 0.48f)
-                        + spikeTerm + ramTerm + contextTerm + resScale));
+                        + spikeTerm + ramTerm + contextTerm + resScale + gpuTerm));
 
         // Fast drop protection, gentle recovery to avoid frame oscillation
         float alpha = rawPressure > pressure ? 0.25f : 0.035f;
@@ -860,6 +921,53 @@ public final class Optimazer extends Module {
         return (self.softwareGl || self.tier >= 2) ? 2 : 1;
     }
 
+    /** 3D snowflake budget multiplier for Snow3DPass (1 = full). */
+    public static float snowScale() {
+        Optimazer self = active();
+        if (self == null) {
+            return 1f;
+        }
+        if (self.softwareGl) {
+            return 0.25f;
+        }
+        if (self.tier >= 3) {
+            return 0.35f;
+        }
+        if (self.tier == 2) {
+            return 0.55f;
+        }
+        if (self.tier == 1) {
+            return 0.75f;
+        }
+        return self.onBattery ? 0.6f : 1f;
+    }
+
+    /** Far horizon flower ring: the first thing to drop under pressure (CPU cull + instances). */
+    public static boolean flowersHorizon() {
+        Optimazer self = active();
+        if (self == null) {
+            return true;
+        }
+        return !self.softwareGl && self.tier < 2 && !self.onBattery;
+    }
+
+    /** Blood-flowers instance density multiplier by tier. */
+    public static float flowerDensity() {
+        Optimazer self = active();
+        if (self == null) {
+            return 1f;
+        }
+        if (self.softwareGl) {
+            return 0.35f;
+        }
+        return switch (self.tier) {
+            case 3, 4 -> 0.45f;
+            case 2 -> 0.6f;
+            case 1 -> 0.8f;
+            default -> 1f;
+        };
+    }
+
     public static int maxSnowFootprints() {
         Optimazer self = active();
         if (self == null) {
@@ -918,7 +1026,8 @@ public final class Optimazer extends Module {
         String modsPart = syncMods.enabled() && OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + " модов" : "";
         return kind + " · " + cpuThreads + " пот. · " + maxRamMb + " МБ · " + refreshHz + " Hz"
-                + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс"
+                + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс / GPU "
+                + String.format(Locale.ROOT, "%.1f", gpuMs) + "мс"
                 + " · Q " + Math.round(qualityFactor * 100f) + "%" + modsPart;
     }
 }
