@@ -58,6 +58,10 @@ public final class Optimazer extends Module {
     @SuppressWarnings("unused")
     private final ActionSetting optimizeButton = add(new ActionSetting("Optimize now", Icons.BOLT, this::runOneClick)
             .describe("One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)"));
+    private final BoolSetting adaptivePasses = add(new BoolSetting("Adaptive pass resolution", true)
+            .describe("Scales the sky/fog/post passes and the cloud raymarch step budget with the adaptive tier (the biggest GPU win under FPS pressure)"));
+    private final BoolSetting mipmapScale = add(new BoolSetting("Mipmap scaling", true)
+            .describe("Lowers terrain mipmap levels when FPS pressure is high (cuts texture bandwidth); restored on disable"));
     private final BoolSetting syncMods = add(new BoolSetting("Sync opt mods", true)
             .describe("Automatically coordinates Optimazer with Sodium, Sodium Extra, ZakoOpt, EntityCulling, MoreCulling, Dynamic FPS, Lithium, FerriteCore, and others"));
 
@@ -90,6 +94,8 @@ public final class Optimazer extends Module {
     private boolean origCutoutLeaves;
     private boolean origVignette;
     private int origMaxFps;
+    private int origMipmap = 4;
+    private long lastMipmapNs;
     private boolean origVsync;
 
     // Frame telemetry ring (120 frames, zero allocations)
@@ -306,6 +312,7 @@ public final class Optimazer extends Module {
         if (o != null && !(compat && OptModCompat.hasDynamicFps())) {
             int wantCap = (mc.getWindow() != null && mc.getWindow().isMinimized()) ? 15
                     : onBattery ? Math.min(90, Math.max(60, refreshHz))
+                    : (dedicatedGpu && tier == 0 && !softwareGl) ? Math.min(540, Math.max(240, refreshHz * 3))
                     : Math.min(260, Math.max(120, refreshHz * 2));
             setIfDiff(o.getMaxFps(), wantCap);
         }
@@ -449,6 +456,14 @@ public final class Optimazer extends Module {
         }
         double snapped = Math.round(scale * 20.0) / 20.0;
         setIfDiff(o.getEntityDistanceScaling(), snapped);
+        if (mipmapScale.enabled() && !vulkan) {
+            long nowNs = System.nanoTime();
+            int wantMip = (softwareGl || tier >= 3) ? 1 : tier == 2 ? 2 : (hwPower >= 0.72f ? 4 : 3);
+            if (wantMip != o.getMipmapLevels().getValue() && nowNs - lastMipmapNs > 20_000_000_000L) {
+                lastMipmapNs = nowNs;
+                setIfDiff(o.getMipmapLevels(), wantMip);
+            }
+        }
         ParticlesMode wantParticles = (tier >= 2 || inCombat)
                 ? ParticlesMode.MINIMAL
                 : (sodiumExtra && tier == 0 && origParticles == ParticlesMode.ALL
@@ -602,6 +617,7 @@ public final class Optimazer extends Module {
         origVignette = o.getVignette().getValue();
         origMaxFps = o.getMaxFps().getValue();
         origVsync = o.getEnableVsync().getValue();
+        origMipmap = o.getMipmapLevels().getValue();
         optionsSaved = true;
     }
 
@@ -638,6 +654,10 @@ public final class Optimazer extends Module {
             setIfDiff(o.getCloudRenderDistance(), high ? 16 : 6);
             setIfDiff(o.getBiomeBlendRadius(), high ? 1 : 0);
         }
+        if (mipmapScale.enabled() && !vulkan) {
+            int mip = softwareGl ? 1 : hwPower >= 0.72f ? 4 : hwPower >= 0.42f ? 3 : 2;
+            setIfDiff(o.getMipmapLevels(), mip);
+        }
         setIfDiff(o.getEntityShadows(), false);
         if (!vulkan) {
             // Sodium keeps AO much cheaper than vanilla
@@ -648,6 +668,7 @@ public final class Optimazer extends Module {
         }
         if (!dynamicFps || (!onBattery && (mc.getWindow() == null || !mc.getWindow().isMinimized()))) {
             int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
+                    : (dedicatedGpu && !softwareGl) ? Math.min(540, Math.max(240, refreshHz * 3))
                     : Math.min(260, Math.max(120, refreshHz * 2));
             setIfDiff(o.getMaxFps(), cap);
         }
@@ -671,6 +692,7 @@ public final class Optimazer extends Module {
         setIfDiff(o.getVignette(), origVignette);
         setIfDiff(o.getMaxFps(), origMaxFps);
         setIfDiff(o.getEnableVsync(), origVsync);
+        setIfDiff(o.getMipmapLevels(), origMipmap);
         optionsSaved = false;
     }
 
@@ -776,6 +798,66 @@ public final class Optimazer extends Module {
             return 0;
         }
         return self.tier >= 1 || self.qualityFactor < 0.75f ? 1 : 2;
+    }
+
+    /** Sky-pass resolution divisor: 2 = half res, 3 = third, 4 = quarter (16x fewer pixels). */
+    public static int skyDiv() {
+        Optimazer self = active();
+        if (self == null || !self.adaptivePasses.enabled()) {
+            return 2;
+        }
+        if (self.softwareGl || self.tier >= 3) {
+            return 4;
+        }
+        if (self.tier >= 2 || self.onBattery || self.qualityFactor < 0.60f) {
+            return 3;
+        }
+        return 2;
+    }
+
+    /** Cloud raymarch step budget for the 3D sky shader (12 full .. 5 minimal). */
+    public static int cloudSteps() {
+        Optimazer self = active();
+        if (self == null || !self.adaptivePasses.enabled()) {
+            return 12;
+        }
+        if (self.softwareGl) {
+            return 5;
+        }
+        if (self.tier >= 3) {
+            return 6;
+        }
+        if (self.tier == 2) {
+            return 8;
+        }
+        if (self.tier == 1 || self.onBattery) {
+            return 10;
+        }
+        return 12;
+    }
+
+    /** Fog-pass resolution divisor (2 = half res .. 4 = quarter). */
+    public static int fogDiv() {
+        Optimazer self = active();
+        if (self == null || !self.adaptivePasses.enabled()) {
+            return 2;
+        }
+        if (self.softwareGl || self.tier >= 3) {
+            return 4;
+        }
+        if (self.tier >= 1 || self.onBattery) {
+            return 3;
+        }
+        return 2;
+    }
+
+    /** Screen-post grade resolution divisor: 2 renders the whole grade at quarter pixels when pressed. */
+    public static int postDiv() {
+        Optimazer self = active();
+        if (self == null || !self.adaptivePasses.enabled()) {
+            return 1;
+        }
+        return (self.softwareGl || self.tier >= 2) ? 2 : 1;
     }
 
     public static int maxSnowFootprints() {

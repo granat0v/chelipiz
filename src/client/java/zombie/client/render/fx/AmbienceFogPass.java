@@ -103,7 +103,7 @@ public final class AmbienceFogPass {
 
             // Ensure half-resolution fog texture matches framebuffer aspect (4x fewer raymarched pixels!)
             int q = amb.effectiveFogQuality(Optimazer.fogQuality());
-            int div = (q == 0 && Optimazer.isLowPower()) ? 3 : 2;
+            int div = Optimazer.fogDiv();
             int rw = Math.max(1, width / div);
             int rh = Math.max(1, height / div);
             if (rw != fogW || rh != fogH) {

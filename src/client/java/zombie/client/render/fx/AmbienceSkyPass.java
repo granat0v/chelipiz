@@ -120,8 +120,8 @@ public final class AmbienceSkyPass {
                 glSamplerParameteri(linear, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             }
 
-            // Half-res (4x fewer GPU pixels), 1/3 on low-power devices (9x fewer GPU pixels)
-            int div = Optimazer.isLowPower() ? 3 : 2;
+            // Half-res (4x fewer GPU pixels); Optimazer scales further under FPS pressure (up to 16x fewer)
+            int div = Optimazer.skyDiv();
             int rw = Math.max(1, width / div);
             int rh = Math.max(1, height / div);
             if (rw != skyW || rh != skyH) {
@@ -168,6 +168,7 @@ public final class AmbienceSkyPass {
             program.setFloat("uDayPhase", amb.skyDayPhase());
             program.setFloat("uCloudCover", amb.skyCloudCover());
             program.setFloat("uGlareStrength", amb.sunGlareStrength());
+            program.setFloat("uCloudSteps", Optimazer.cloudSteps());
             program.setVec3("uFogColor", fogR, fogG, fogB);
             program.setVec2("uTexel", 1f / rw, 1f / rh);
             glDrawArrays(GL_TRIANGLES, 0, 3);
