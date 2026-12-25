@@ -60,7 +60,7 @@ public final class Optimazer extends Module {
     @SuppressWarnings("unused")
     private final ActionSetting optimizeButton = add(new ActionSetting("Optimize now", Icons.BOLT, this::runOneClick)
             .describe("One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)"));
-    private final BoolSetting renderScale = add(new BoolSetting("Render scale", true)
+    private final BoolSetting renderScale = add(new BoolSetting("Render scale", false)
             .describe("Scales the whole framebuffer resolution by FPS tier (full -> 0.9 / 0.8 / 0.65, software GL 0.5) and upscales on present — the single biggest FPS lever at high resolutions; restored exactly on disable"));
     private final BoolSetting adaptivePasses = add(new BoolSetting("Adaptive pass resolution", true)
             .describe("Scales the sky/fog/post passes and the cloud raymarch step budget with the adaptive tier (the biggest GPU win under FPS pressure)"));
@@ -592,6 +592,15 @@ public final class Optimazer extends Module {
         // the NVIDIA driver natively. In-world callers (tier hook, 1s correction)
         // retry automatically, so deferring here is lossless.
         if (mc.world == null || mc.player == null || worldFrames <= 20) {
+            return;
+        }
+        // Resizing Minecraft's main framebuffer desyncs Sodium's framebuffer-size
+        // tracking (there is no window-resize event for it to react to) and has
+        // crashed the NVIDIA driver seconds after entering a world — repeatedly,
+        // across several builds. Never resize while Sodium is present; the feature
+        // stays available as an explicit opt-in for non-Sodium setups.
+        if (OptModCompat.hasSodium()) {
+            CrashBreadcrumb.mark("resize-skip-sodium");
             return;
         }
         Window win = mc.getWindow();
