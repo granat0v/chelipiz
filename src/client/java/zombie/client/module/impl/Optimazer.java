@@ -131,6 +131,7 @@ public final class Optimazer extends Module {
     private int appliedFbH = -1;
     private long lastScaleNs;
     private long lastScaleCheckNs;
+    private int worldFrames;
 
     // Continuous adaptive state
     private float pressure;
@@ -262,6 +263,7 @@ public final class Optimazer extends Module {
 
         Optimazer self = active();
         if (self != null) {
+            self.worldFrames = mc.world != null ? self.worldFrames + 1 : 0;
             pollGpuTiming();
         }
         if (self == null) {
@@ -297,6 +299,20 @@ public final class Optimazer extends Module {
      * Results are harvested only when already available — readback never stalls.
      */
     private static void pollGpuTiming() {
+        if (mc.world == null) {
+            // No GPU telemetry outside a loaded world: during startup / resource
+            // reload the render state is still being (re)built, and early GL calls
+            // from this profiler are needlessly risky (driver crashes observed).
+            if (gpuActiveQuery >= 0) {
+                try {
+                    GL33.glEndQuery(GL33.GL_TIME_ELAPSED);
+                } catch (Throwable ignored) {
+                }
+                gpuActiveQuery = -1;
+                gpuEndedQuery = -1;
+            }
+            return;
+        }
         gpuFrameNo++;
         try {
             if (GPU_QUERIES[0] == 0) {
@@ -389,9 +405,15 @@ public final class Optimazer extends Module {
             lastScaleCheckNs = now;
             Window win = mc.getWindow();
             if (win != null && !win.isMinimized() && mc.getFramebuffer() != null) {
-                int wantW = Math.max(160, Math.round(win.getFramebufferWidth() * appliedRenderScale));
-                if (mc.getFramebuffer().textureWidth != wantW) {
-                    applyRenderScale(appliedRenderScale, true);
+                float want = desiredRenderScale();
+                if (Math.abs(want - appliedRenderScale) > 0.001f) {
+                    // Also performs the deferred first application (world-gated above)
+                    applyRenderScale(want, false);
+                } else {
+                    int wantW = Math.max(160, Math.round(win.getFramebufferWidth() * appliedRenderScale));
+                    if (mc.getFramebuffer().textureWidth != wantW) {
+                        applyRenderScale(appliedRenderScale, true);
+                    }
                 }
             }
         }
@@ -561,6 +583,15 @@ public final class Optimazer extends Module {
     }
 
     private void applyRenderScale(float scale, boolean force) {
+        // NEVER resize the main framebuffer outside a settled loaded world. During
+        // startup / resource reload the framebuffer is being recreated while Sodium
+        // and ImmediatelyFast hold size-dependent state; resizing then leaves bound
+        // framebuffers incomplete (GL_INVALID_FRAMEBUFFER_OPERATION) and has crashed
+        // the NVIDIA driver natively. In-world callers (tier hook, 1s correction)
+        // retry automatically, so deferring here is lossless.
+        if (mc.world == null || mc.player == null || worldFrames <= 20) {
+            return;
+        }
         Window win = mc.getWindow();
         if (win == null || mc.getFramebuffer() == null) {
             return;
@@ -859,8 +890,13 @@ public final class Optimazer extends Module {
         }
         Window win = mc.getWindow();
         if (win != null && mc.getFramebuffer() != null && appliedRenderScale != 1f) {
-            mc.getFramebuffer().resize(Math.max(160, win.getFramebufferWidth()),
-                    Math.max(90, win.getFramebufferHeight()));
+            if (mc.world != null && mc.player != null) {
+                mc.getFramebuffer().resize(Math.max(160, win.getFramebufferWidth()),
+                        Math.max(90, win.getFramebufferHeight()));
+            }
+            // In a menu the restore resize is deferred; back in-world the 1s
+            // correction sees the size mismatch (appliedRenderScale == 1f) and
+            // restores full size then. Never resize during reload/unload flux.
             appliedRenderScale = 1f;
             appliedFbW = -1;
             appliedFbH = -1;
