@@ -179,9 +179,12 @@ float fbm3warp(vec3 p) {
 }
 
 float cloudProfile(float shape, float h, float coverage) {
-    float thresh = 1.02 - coverage * 0.88;
-    float prof = smoothstep(0.0, 0.30, h) * (1.0 - smoothstep(0.60, 1.0, h) * 0.80);
-    return smoothstep(thresh, thresh + 0.34, shape) * prof;
+    // Contrast-stretch the field, then map coverage onto a reachable threshold range:
+    // 0.30 (clear-day scatter) -> sparse cumulus, 0.6 -> broken deck, 0.85+ -> overcast
+    shape = clamp(shape * 1.28 - 0.14, 0.0, 1.0);
+    float thresh = mix(0.80, 0.28, pow(clamp(coverage, 0.0, 1.0), 0.8));
+    float prof = smoothstep(0.0, 0.30, h) * (1.0 - smoothstep(0.60, 1.0, h) * 0.65);
+    return smoothstep(thresh, thresh + 0.28, shape) * prof;
 }
 
 float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
@@ -273,7 +276,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
             float light = clamp(beer * (0.30 + 0.70 * hgt) * (0.45 + 0.55 * powder) * phaseK + 0.12 * hgt, 0.0, 1.35);
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt);
             vec3 stepCol = mix(shadowCol, litCol, clamp(light, 0.0, 1.0)) + rimCol * silver * 0.8;
-            float stepA = 1.0 - exp(-d * stepLen * 3.1);
+            float stepA = 1.0 - exp(-d * stepLen * 4.0);
             accum += trans * stepCol * stepA;
             trans *= (1.0 - stepA);
             if (trans < 0.03) {
