@@ -105,8 +105,8 @@ public final class NightSkyPass {
             glBindTexture(GL_TEXTURE_2D, depth.getGlId());
             glBindSampler(0, nearest);
             program.bind();
-            WorldProjection.projection().invert(INV_PROJ);
-            WorldProjection.view().invert(INV_VIEW);
+            INV_PROJ.set(WorldProjection.projectionInverse());
+            INV_VIEW.set(WorldProjection.viewInverse());
             glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(MAT_BUF));
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
             program.setFloat("uTime", (float) ((System.nanoTime() - start) / 1.0e9 % 100000.0));

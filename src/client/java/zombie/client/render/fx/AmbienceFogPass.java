@@ -49,6 +49,40 @@ public final class AmbienceFogPass {
     private AmbienceFogPass() {
     }
 
+    // Static-camera skip state (menus reuse last frame's fog texture)
+    private static double lastFogX, lastFogY, lastFogZ;
+    private static float lastFogStrength, lastFogDensity;
+    private static boolean hasFogSkipState;
+
+    private static boolean fogStaticSkip(Ambience amb) {
+        if (!Optimazer.staticPassSkip() || fogW <= 0) {
+            return false;
+        }
+        MinecraftClient mcI = MinecraftClient.getInstance();
+        boolean inMenu = mcI.currentScreen != null
+                || (mcI.getWindow() != null && mcI.getWindow().isMinimized());
+        if (!inMenu) {
+            hasFogSkipState = false;
+            return false;
+        }
+        double cx = WorldProjection.cameraX(), cy = WorldProjection.cameraY(), cz = WorldProjection.cameraZ();
+        float str = amb.volumetricFogStrength();
+        float den = amb.fogDensity();
+        boolean same = hasFogSkipState
+                && Math.abs(cx - lastFogX) < 0.05 && Math.abs(cy - lastFogY) < 0.05
+                && Math.abs(cz - lastFogZ) < 0.05
+                && Math.abs(str - lastFogStrength) < 0.01f && Math.abs(den - lastFogDensity) < 0.01f;
+        if (!same) {
+            lastFogX = cx;
+            lastFogY = cy;
+            lastFogZ = cz;
+            lastFogStrength = str;
+            lastFogDensity = den;
+            hasFogSkipState = true;
+        }
+        return same;
+    }
+
     public static void render() {
         Ambience amb = Ambience.active();
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
@@ -124,7 +158,10 @@ public final class AmbienceFogPass {
                 fogH = rh;
             }
 
-            // Pass 1: raymarch fog into half-resolution texture (no blending, pure overwrite)
+            // Pass 1: raymarch fog into half-resolution texture (no blending, pure overwrite).
+            // In menus (static camera) last frame's texture is reused; pass 2 still composites it.
+            boolean skipPass1 = fogStaticSkip(amb);
+            if (!skipPass1) {
             glBindFramebuffer(GL_FRAMEBUFFER, fogFbo);
             glViewport(0, 0, rw, rh);
             glDepthMask(false);
@@ -136,8 +173,8 @@ public final class AmbienceFogPass {
             glBindSampler(0, nearest);
 
             program.bind();
-            WorldProjection.projection().invert(INV_PROJ);
-            WorldProjection.view().invert(INV_VIEW);
+            INV_PROJ.set(WorldProjection.projectionInverse());
+            INV_VIEW.set(WorldProjection.viewInverse());
             glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(MAT_BUF));
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
             program.setVec3("uCamPos", (float) WorldProjection.cameraX(),
@@ -181,6 +218,7 @@ public final class AmbienceFogPass {
                 program.setVec4("uPlayerMax", 0f, 0f, 0f, 0f);
             }
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            }
 
             // Pass 2: composite half-res fog onto full-res framebuffer with smooth bilinear filter
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);

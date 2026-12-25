@@ -2049,6 +2049,8 @@
   "One-button deep FPS optimization automatically tuned to your PC or laptop": "Глубокая оптимизация FPS одной кнопкой с автоподстройкой под ваш ПК или ноутбук",
   "Optimize now": "Оптимизировать",
   "One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)": "Один клик: анализирует ПК/ноутбук и применяет полную настройку для стабильного FPS (повторный клик вернёт всё обратно)",
+  "Render scale": "Масштаб рендера",
+  "Scales the whole framebuffer resolution by FPS tier (full -> 0.9 / 0.8 / 0.65, software GL 0.5) and upscales on present — the single biggest FPS lever at high resolutions; restored exactly on disable": "Масштабирует разрешение всего кадра по тиру FPS (полное -> 0.9 / 0.8 / 0.65, софтверный GL 0.5) с апскейлом на вывод — главный рычаг FPS на высоких разрешениях; точно восстанавливается при выключении",
   "Adaptive pass resolution": "Адаптивное разрешение проходов",
   "Scales the sky/fog/post passes and the cloud raymarch step budget with the adaptive tier (the biggest GPU win under FPS pressure)": "Масштабирует проходы неба, тумана и пост-обработки и бюджет шагов реймарча облаков по адаптивному тиру (главный выигрыш GPU при просадках FPS)",
   "Mipmap scaling": "Масштаб мипмапов",

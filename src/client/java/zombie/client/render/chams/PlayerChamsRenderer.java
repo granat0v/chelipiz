@@ -364,7 +364,7 @@ public final class PlayerChamsRenderer {
             bind(1, maskDepth, nearest);
             prepProgram.bind();
             prepProgram.setFloat("uWalls", module.throughWalls() ? 1f : 0f);
-            WorldProjection.projection().invert(INV_PROJ);
+            INV_PROJ.set(WorldProjection.projectionInverse());
             glUniformMatrix4fv(prepProgram.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
             // only around the players: the rest is plain "no coverage"
             glClearColor(0f, 0f, 0f, 1f);
@@ -438,7 +438,7 @@ public final class PlayerChamsRenderer {
             composite.setVec3("uColA", ((a >> 16) & 0xFF) / 255f, ((a >> 8) & 0xFF) / 255f, (a & 0xFF) / 255f);
             composite.setVec3("uColB", ((b >> 16) & 0xFF) / 255f, ((b >> 8) & 0xFF) / 255f, (b & 0xFF) / 255f);
             glUniformMatrix4fv(composite.uniform("uInvProj"), false, INV_PROJ.get(MATRIX));
-            WorldProjection.view().invert(INV_VIEW);
+            INV_VIEW.set(WorldProjection.viewInverse());
             glUniformMatrix4fv(composite.uniform("uInvView"), false, INV_VIEW.get(MATRIX));
             composite.setVec3("uCamera", (float) (WorldProjection.cameraX() % 512.0),
                     (float) (WorldProjection.cameraY() % 512.0), (float) (WorldProjection.cameraZ() % 512.0));

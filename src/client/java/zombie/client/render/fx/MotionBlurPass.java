@@ -195,8 +195,8 @@ public final class MotionBlurPass {
             prevZ = cz;
             return;
         }
-        proj.invert(INV_PROJ);
-        view.invert(INV_VIEW);
+        INV_PROJ.set(WorldProjection.projectionInverse());
+        INV_VIEW.set(WorldProjection.viewInverse());
         // previous view-projection, relative to the current camera position
         TMP.set(PREV_PROJ).mul(PREV_VIEW);
         if (!isFinite(INV_PROJ) || !isFinite(INV_VIEW) || !isFinite(TMP)) {

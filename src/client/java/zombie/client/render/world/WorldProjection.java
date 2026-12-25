@@ -12,6 +12,9 @@ import org.joml.Vector4f;
 public final class WorldProjection {
     private static final Matrix4f VIEW = new Matrix4f();
     private static final Matrix4f PROJECTION = new Matrix4f();
+    private static final Matrix4f INV_VIEW_CACHED = new Matrix4f();
+    private static final Matrix4f INV_PROJ_CACHED = new Matrix4f();
+    private static boolean invDirty = true;
     private static final Vector4f POINT = new Vector4f();
     private static double camX;
     private static double camY;
@@ -31,6 +34,7 @@ public final class WorldProjection {
         camZ = pos.z;
         tickDelta = camera.getLastTickProgress();
         ready = true;
+        invDirty = true;
     }
 
     private static final float[] FOG = {0.6f, 0.7f, 0.9f};
@@ -58,12 +62,29 @@ public final class WorldProjection {
         return PROJECTION;
     }
 
+    /** Cached inverse view matrix for this frame (computed once per capture, shared by every pass). Do not modify. */
+    public static Matrix4f viewInverse() {
+        if (invDirty) {
+            INV_VIEW_CACHED.set(VIEW).invert();
+            INV_PROJ_CACHED.set(PROJECTION).invert();
+            invDirty = false;
+        }
+        return INV_VIEW_CACHED;
+    }
+
+    /** Cached inverse projection matrix for this frame. Do not modify. */
+    public static Matrix4f projectionInverse() {
+        viewInverse();
+        return INV_PROJ_CACHED;
+    }
+
     public static boolean isReady() {
         return ready;
     }
 
     public static void reset() {
         ready = false;
+        invDirty = true;
     }
 
     /** Partial tick the world was rendered with (for interpolating entity positions). */

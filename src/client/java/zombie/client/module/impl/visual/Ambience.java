@@ -2500,6 +2500,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     private void respawnParticle(int i, int mode, double cx, double cy, double cz, float r, float h, boolean spread) {
+        // Optimazer budget: a deterministic per-slot gate keeps a stable subset of the pool alive
+        float budget = Optimazer.particleBudget();
+        if (budget < 0.999f) {
+            float gate = ((i * 1103515245 + 12345) & 0xFFFF) / 65535f;
+            if (gate >= budget) {
+                pAge[i] = pLife[i] + 1f;
+                return;
+            }
+        }
         double ang = random.nextDouble() * Math.PI * 2;
         double rad = Math.sqrt(random.nextDouble()) * r;
         px[i] = cx + Math.cos(ang) * rad;

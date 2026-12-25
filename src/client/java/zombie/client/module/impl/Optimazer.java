@@ -59,6 +59,8 @@ public final class Optimazer extends Module {
     @SuppressWarnings("unused")
     private final ActionSetting optimizeButton = add(new ActionSetting("Optimize now", Icons.BOLT, this::runOneClick)
             .describe("One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)"));
+    private final BoolSetting renderScale = add(new BoolSetting("Render scale", true)
+            .describe("Scales the whole framebuffer resolution by FPS tier (full -> 0.9 / 0.8 / 0.65, software GL 0.5) and upscales on present — the single biggest FPS lever at high resolutions; restored exactly on disable"));
     private final BoolSetting adaptivePasses = add(new BoolSetting("Adaptive pass resolution", true)
             .describe("Scales the sky/fog/post passes and the cloud raymarch step budget with the adaptive tier (the biggest GPU win under FPS pressure)"));
     private final BoolSetting mipmapScale = add(new BoolSetting("Mipmap scaling", true)
@@ -121,6 +123,12 @@ public final class Optimazer extends Module {
     private static long lastGpuSampleNs;
     private String suffixCache = "";
     private long suffixCacheNs;
+    // Whole-frame render scale state
+    private float appliedRenderScale = 1f;
+    private int appliedFbW = -1;
+    private int appliedFbH = -1;
+    private long lastScaleNs;
+    private long lastScaleCheckNs;
 
     // Continuous adaptive state
     private float pressure;
@@ -344,6 +352,16 @@ public final class Optimazer extends Module {
             return;
         }
         long now = System.nanoTime();
+        if (renderScale.enabled() && now - lastScaleCheckNs > 1_000_000_000L) {
+            lastScaleCheckNs = now;
+            Window win = mc.getWindow();
+            if (win != null && !win.isMinimized() && mc.getFramebuffer() != null) {
+                int wantW = Math.max(160, Math.round(win.getFramebufferWidth() * appliedRenderScale));
+                if (mc.getFramebuffer().textureWidth != wantW) {
+                    applyRenderScale(appliedRenderScale, true);
+                }
+            }
+        }
         if (mc.world != lastWorld) {
             lastWorld = mc.world;
             lastJoinNs = now;
@@ -420,6 +438,11 @@ public final class Optimazer extends Module {
             return;
         }
 
+        GameOptions opt = mc.options;
+        if (opt != null && AmbienceSkyPass.replacesSky()
+                && !(syncMods.enabled() && OptModCompat.hasVulkanMod())) {
+            setIfDiff(opt.getCloudRenderMode(), CloudRenderMode.OFF);
+        }
         float goalFps = effectiveTargetFps();
         float goalMs = 1000f / Math.max(30f, goalFps);
         float avgRatio = emaMs / goalMs;
@@ -482,6 +505,51 @@ public final class Optimazer extends Module {
         return 0f;
     }
 
+    private float desiredRenderScale() {
+        if (!renderScale.enabled()) {
+            return 1f;
+        }
+        if (softwareGl) {
+            return 0.5f;
+        }
+        if (onBattery) {
+            return 0.7f;
+        }
+        if (tier >= 3) {
+            return 0.65f;
+        }
+        if (tier == 2) {
+            return 0.8f;
+        }
+        if (tier == 1) {
+            return 0.9f;
+        }
+        return hwPower >= 0.72f ? 1f : hwPower >= 0.42f ? 0.95f : 0.85f;
+    }
+
+    private void applyRenderScale(float scale, boolean force) {
+        Window win = mc.getWindow();
+        if (win == null || mc.getFramebuffer() == null) {
+            return;
+        }
+        int tw = Math.max(160, Math.round(win.getFramebufferWidth() * scale));
+        int th = Math.max(90, Math.round(win.getFramebufferHeight() * scale));
+        if (mc.getFramebuffer().textureWidth == tw && mc.getFramebuffer().textureHeight == th) {
+            appliedRenderScale = scale;
+            appliedFbW = tw;
+            appliedFbH = th;
+            return;
+        }
+        if (!force && Math.abs(scale - appliedRenderScale) < 0.001f) {
+            return;
+        }
+        mc.getFramebuffer().resize(tw, th);
+        appliedRenderScale = scale;
+        appliedFbW = tw;
+        appliedFbH = th;
+        lastScaleNs = System.nanoTime();
+    }
+
     private void applyInstantToggles() {
         GameOptions o = mc.options;
         if (o == null) {
@@ -534,6 +602,13 @@ public final class Optimazer extends Module {
                         ? ParticlesMode.ALL : ParticlesMode.DECREASED);
         if (!(compat && OptModCompat.hasZakoOpt() && tier == 0 && !inCombat)) {
             setIfDiff(o.getParticles(), wantParticles);
+        }
+        if (renderScale.enabled()) {
+            float wantScale = desiredRenderScale();
+            if (Math.abs(wantScale - appliedRenderScale) > 0.001f
+                    && System.nanoTime() - lastScaleNs > 15_000_000_000L) {
+                applyRenderScale(wantScale, false);
+            }
         }
     }
 
@@ -736,9 +811,18 @@ public final class Optimazer extends Module {
                     : Math.min(260, Math.max(120, refreshHz * 2));
             setIfDiff(o.getMaxFps(), cap);
         }
+        applyRenderScale(desiredRenderScale(), true);
     }
 
     private void restoreOriginalOptions() {
+        Window win = mc.getWindow();
+        if (win != null && mc.getFramebuffer() != null && appliedRenderScale != 1f) {
+            mc.getFramebuffer().resize(Math.max(160, win.getFramebufferWidth()),
+                    Math.max(90, win.getFramebufferHeight()));
+            appliedRenderScale = 1f;
+            appliedFbW = -1;
+            appliedFbH = -1;
+        }
         if (!optionsSaved || mc.options == null) {
             return;
         }
@@ -969,6 +1053,33 @@ public final class Optimazer extends Module {
             case 1 -> 0.8f;
             default -> 1f;
         };
+    }
+
+    /** Ambience ambient-particle budget (respawn gate). 1 = full pool. */
+    public static float particleBudget() {
+        Optimazer self = active();
+        if (self == null) {
+            return 1f;
+        }
+        if (self.softwareGl) {
+            return 0.35f;
+        }
+        if (self.tier >= 3) {
+            return 0.45f;
+        }
+        if (self.tier == 2) {
+            return 0.6f;
+        }
+        if (self.tier == 1) {
+            return 0.8f;
+        }
+        return self.onBattery ? 0.7f : 1f;
+    }
+
+    /** True when expensive passes may skip their raymarch in menus (static camera, stale texture reused). */
+    public static boolean staticPassSkip() {
+        Optimazer self = active();
+        return self != null && self.adaptivePasses.enabled();
     }
 
     public static int maxSnowFootprints() {

@@ -59,6 +59,100 @@ public final class AmbienceSkyPass {
         fogB = b;
     }
 
+    // Self-tuning sky GPU budget (GL_TIME_ELAPSED around pass 1) + static-camera skip state
+    private static int skyQuery;
+    private static boolean skyQueryPending;
+    private static float skyGpuMs;
+    private static int autoDivBias;
+    private static long lastAutoAdjustNs;
+    private static final java.nio.IntBuffer QUERY_SCRATCH = java.nio.IntBuffer.allocate(1);
+    private static double lastSkipX, lastSkipY, lastSkipZ;
+    private static float lastSkipYaw, lastSkipStrength;
+    private static int lastSkipMode;
+    private static boolean hasSkipState;
+
+    private static int effectiveSkyDiv() {
+        int base = Optimazer.skyDiv();
+        long now = System.nanoTime();
+        if (now - lastAutoAdjustNs > 500_000_000L) {
+            lastAutoAdjustNs = now;
+            if (skyGpuMs > 4.2f && autoDivBias < 2) {
+                autoDivBias++;
+            } else if (skyGpuMs > 0.05f && skyGpuMs < 1.1f && autoDivBias > 0) {
+                autoDivBias--;
+            }
+        }
+        return Math.min(4, base + autoDivBias);
+    }
+
+    private static void skyQueryBegin() {
+        if (Optimazer.active() == null) {
+            return;
+        }
+        try {
+            if (skyQueryPending) {
+                glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT_AVAILABLE, QUERY_SCRATCH);
+                if (QUERY_SCRATCH.get(0) != 0) {
+                    glGetQueryObjectuiv(skyQuery, GL_QUERY_RESULT, QUERY_SCRATCH);
+                    float ms = Integer.toUnsignedLong(QUERY_SCRATCH.get(0)) / 1_000_000f;
+                    if (ms > 0.05f && ms < 500f) {
+                        skyGpuMs = skyGpuMs <= 0f ? ms : skyGpuMs + (ms - skyGpuMs) * 0.15f;
+                    }
+                    skyQueryPending = false;
+                }
+            }
+            if (!skyQueryPending) {
+                if (skyQuery == 0) {
+                    skyQuery = glGenQueries();
+                }
+                glBeginQuery(GL_TIME_ELAPSED, skyQuery);
+                skyQueryPending = true;
+            }
+        } catch (Throwable ignored) {
+            skyQueryPending = false;
+        }
+    }
+
+    private static void skyQueryEnd() {
+        if (skyQueryPending) {
+            try {
+                glEndQuery(GL_TIME_ELAPSED);
+            } catch (Throwable ignored) {
+                skyQueryPending = false;
+            }
+        }
+    }
+
+    /** In menus the camera is static: reuse last frame's sky texture instead of re-raymarching it. */
+    private static boolean skyStaticSkip(Ambience amb, int mode, float strength) {
+        if (!Optimazer.staticPassSkip() || skyW <= 0) {
+            return false;
+        }
+        MinecraftClient mcI = MinecraftClient.getInstance();
+        boolean inMenu = mcI.currentScreen != null
+                || (mcI.getWindow() != null && mcI.getWindow().isMinimized());
+        if (!inMenu) {
+            hasSkipState = false;
+            return false;
+        }
+        double cx = WorldProjection.cameraX(), cy = WorldProjection.cameraY(), cz = WorldProjection.cameraZ();
+        float yaw = amb.skyYawRad();
+        boolean same = hasSkipState && mode == lastSkipMode
+                && Math.abs(strength - lastSkipStrength) < 0.01f
+                && Math.abs(cx - lastSkipX) < 0.05 && Math.abs(cy - lastSkipY) < 0.05
+                && Math.abs(cz - lastSkipZ) < 0.05 && Math.abs(yaw - lastSkipYaw) < 0.003f;
+        if (!same) {
+            lastSkipX = cx;
+            lastSkipY = cy;
+            lastSkipZ = cz;
+            lastSkipYaw = yaw;
+            lastSkipMode = mode;
+            lastSkipStrength = strength;
+            hasSkipState = true;
+        }
+        return same;
+    }
+
     /** True while Ambience owns the entire sky dome so NightSky should stay out of the way. */
     public static boolean replacesSky() {
         Ambience amb = Ambience.active();
@@ -120,8 +214,9 @@ public final class AmbienceSkyPass {
                 glSamplerParameteri(linear, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             }
 
-            // Half-res (4x fewer GPU pixels); Optimazer scales further under FPS pressure (up to 16x fewer)
-            int div = Optimazer.skyDiv();
+            // Half-res (4x fewer GPU pixels); Optimazer scales further under FPS pressure (up to 16x fewer),
+            // and the measured pass GPU time steps the divisor up/down on its own
+            int div = effectiveSkyDiv();
             int rw = Math.max(1, width / div);
             int rh = Math.max(1, height / div);
             if (rw != skyW || rh != skyH) {
@@ -142,7 +237,10 @@ public final class AmbienceSkyPass {
                 skyH = rh;
             }
 
-            // Pass 1: procedural sky raymarch into half-res target (depth-culled inside caves/houses)
+            // Pass 1: procedural sky raymarch into half-res target (depth-culled inside caves/houses).
+            // In menus (static camera) last frame's texture is reused; pass 2 below still composites it.
+            boolean skipPass1 = skyStaticSkip(amb, mode, strength);
+            if (!skipPass1) {
             glBindFramebuffer(GL_FRAMEBUFFER, skyFbo);
             glViewport(0, 0, rw, rh);
             glDepthMask(false);
@@ -154,8 +252,8 @@ public final class AmbienceSkyPass {
             glBindSampler(0, nearest);
 
             program.bind();
-            WorldProjection.projection().invert(INV_PROJ);
-            WorldProjection.view().invert(INV_VIEW);
+            INV_PROJ.set(WorldProjection.projectionInverse());
+            INV_VIEW.set(WorldProjection.viewInverse());
             glUniformMatrix4fv(program.uniform("uInvProj"), false, INV_PROJ.get(MAT_BUF));
             glUniformMatrix4fv(program.uniform("uInvView"), false, INV_VIEW.get(MAT_BUF));
             program.setFloat("uTime", WorldFx.time());
@@ -168,10 +266,19 @@ public final class AmbienceSkyPass {
             program.setFloat("uDayPhase", amb.skyDayPhase());
             program.setFloat("uCloudCover", amb.skyCloudCover());
             program.setFloat("uGlareStrength", amb.sunGlareStrength());
-            program.setFloat("uCloudSteps", Optimazer.cloudSteps());
+            int cloudSteps = Optimazer.cloudSteps();
+            if (skyGpuMs > 5.5f) {
+                cloudSteps = Math.max(5, cloudSteps - 3);
+            } else if (skyGpuMs > 3.5f) {
+                cloudSteps = Math.max(6, cloudSteps - 2);
+            }
+            program.setFloat("uCloudSteps", cloudSteps);
             program.setVec3("uFogColor", fogR, fogG, fogB);
             program.setVec2("uTexel", 1f / rw, 1f / rh);
+            skyQueryBegin();
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            skyQueryEnd();
+            }
 
             // Pass 2: composite onto main framebuffer with exact full-res depth mask
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);

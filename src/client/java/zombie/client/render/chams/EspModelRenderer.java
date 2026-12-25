@@ -304,7 +304,7 @@ public final class EspModelRenderer {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
             RECT.blit(width, height, pad);
 
-            WorldProjection.projection().invert(INV_PROJ);
+            INV_PROJ.set(WorldProjection.projectionInverse());
             // coverage at half resolution (r all, g visible) — the hidden part is blurred into the halo
             int lw = Math.max(1, width / 2);
             int lh = Math.max(1, height / 2);
