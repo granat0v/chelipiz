@@ -85,9 +85,9 @@ public final class FrameGovernor {
      *  (and halves sky resolution) on weaker machines. */
     public static int cloudSteps() {
         return switch (level) {
-            case 0 -> 32;
-            case 1 -> 28;
-            default -> 24;
+            case 0 -> 40;
+            case 1 -> 36;
+            default -> 32;
         };
     }
 

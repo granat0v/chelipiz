@@ -424,20 +424,20 @@ void main() {
         vec3 cp = fogCentroid / fogWsum;
         float covK = smoothstep(0.25, 0.70, uCloudCover);
         vec3 sunW = rotY3(normalize(uSunDir), uSkyYaw);
-        vec2 sOff = -sunW.xz / max(sunW.y, 0.30) * 110.0;
+        vec2 sOff = -sunW.xz / max(sunW.y, 0.25) * 428.0;
         float sLen = length(sOff);
-        if (sLen > 170.0) sOff *= 170.0 / sLen;
+        if (sLen > 700.0) sOff *= 700.0 / sLen;
         vec2 sp = cp.xz + sOff;
         vec2 drift = vec2(uTime * 3.0, uTime * 1.1);
-        float midY = uCamPos.y + 105.0 + 135.0 * 0.45;
-        vec3 q = vec3(sp.x * 0.021 - drift.x * 0.021,
-                      midY * 0.34 * 0.021,
-                      sp.y * 0.021 - drift.y * 0.021);
+        float midY = uCamPos.y + 320.0 + 240.0 * 0.45;
+        vec3 q = vec3(sp.x * 0.013 - drift.x * 0.013,
+                      midY * 0.34 * 0.013,
+                      sp.y * 0.013 - drift.y * 0.013);
         q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
         vec3 warp = vec3(fbm3warpW(q * 0.85 + vec3(4.7, 1.3, 8.2)),
                          fbm3warpW(q * 0.85 + vec3(9.2, 5.5, 2.8)),
                          fbm3warpW(q * 0.85 + vec3(1.9, 7.4, 4.1)));
-        vec3 wq = q + (warp - 0.5) * 2.4;
+        vec3 wq = q + (warp - 0.5) * 3.4;
         float billow = fbm3lightW(vec3(wq.x * 0.85, wq.y * 0.66, wq.z * 0.85));
         float shape = clamp((billow * 0.777 - 0.04) * 1.62 - 0.30, 0.0, 1.0);
         float shThresh = mix(0.80, 0.20, pow(clamp(uCloudCover, 0.0, 1.0), 0.8));
