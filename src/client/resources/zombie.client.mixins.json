@@ -53,6 +53,7 @@
     "fx.FxTextureTransformMixin",
     "fx.FxRenderLayerMixin",
     "DrawContextAccessor",
+    "SilentAimRenderMixin",
     "TagsLabelMixin",
     "MinecraftClientTitleMixin",
     "MultiplayerScreenMixin",
