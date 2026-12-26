@@ -34,7 +34,7 @@ uniform vec3 uSunDir;        // unified-clock sun direction (Realistic Sky)
 uniform float uDayPhase;     // 0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight
 uniform float uCloudCover;   // 0 clear .. 1 overcast/thunderstorm
 uniform float uGlareStrength;// sun halo/glare strength (0 disables the extra halo)
-uniform float uCloudSteps;   // cloud raymarch step budget from Optimazer (4..12, default 12)
+uniform float uCloudSteps;   // cloud raymarch step budget from Optimazer (4..20, default 18)
 
 // ------------------------------------------------------------------ utilities
 
@@ -155,7 +155,7 @@ vec3 starField(vec3 dir, float density, float brightness) {
 // Henyey-Greenstein-style forward lobe for silver linings. A two-layer cirrus veil
 // drifts above the cumulus deck.
 const float CL_BASE = 0.52;
-const float CL_TOP = 1.02;
+const float CL_TOP = 1.32; // R28: slab thickened 1.02 -> 1.32 for towering, volumetric puffs
 
 float fbm3light(vec3 p) {
     float v = 0.0;
@@ -186,7 +186,7 @@ float cloudProfile(float shape, float h, float coverage) {
     float thresh = mix(0.78, 0.23, pow(clamp(coverage, 0.0, 1.0), 0.75));
     // Taller puffs: density survives higher into the slab, bases stay defined.
     // R26: narrower threshold band (0.20 was 0.33) -> crisp silhouettes, not cotton smear.
-    float prof = smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.62, 1.0, h) * 0.45);
+    float prof = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.58, 1.0, h) * 0.62);
     return smoothstep(thresh, thresh + 0.20, shape) * prof;
 }
 
@@ -215,7 +215,7 @@ float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     vec3 warp = vec3(fbm3warp(q * 0.85 + vec3(4.7, 1.3, 8.2)),
                      fbm3warp(q * 0.85 + vec3(9.2, 5.5, 2.8)),
                      fbm3warp(q * 0.85 + vec3(1.9, 7.4, 4.1)));
-    vec3 wq = q + (warp - 0.5) * 2.2;
+    vec3 wq = q + (warp - 0.5) * 2.55;
     float shape = fbm3light(wq);
     // Fine erosion detail carves lacy edges, stronger toward the tops
     float erode = vnoise3(q * 3.3 + vec3(0.0, -uTime * 0.018, 0.0));
@@ -264,7 +264,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     float elev = max(dir.y, 0.02);
     float t0 = CL_BASE / elev;
     float t1 = min(CL_TOP / elev, t0 + 6.5);
-    float stepsF = clamp(uCloudSteps, 4.0, 12.0);
+    float stepsF = clamp(uCloudSteps, 4.0, 20.0);
     float stepLen = (t1 - t0) / stepsF;
     // Per-pixel march jitter hides stepping banding without temporal shimmer
     float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.85 + 0.07;
@@ -284,7 +284,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
 
     float trans = 1.0;
     vec3 accum = vec3(0.0);
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 20; i++) {
         if (float(i) >= stepsF) break;
         vec3 p = dir * (t0 + (float(i) + jitter) * stepLen);
         // Optimization: the cheap 3-octave light field first -- truly empty gap samples
@@ -1316,7 +1316,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // inside cloudDensity do the rest), so the cloudscape never freezes.
     float breathe = 0.95 + 0.05 * sin(uTime * 0.045);
     float coverage = clamp((0.30 + cloud * 0.62) * breathe, 0.0, 0.95);
-    vec4 cl = evalVolClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.15, coverage,
+    vec4 cl = evalVolClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.28, coverage,
                             cloudShadow, cloudLit, cloudRim, 0.12, 0.7, 0.88);
     cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));
     col = mix(col, cl.rgb, clamp(cl.a, 0.0, 1.0));
@@ -1325,7 +1325,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // uses the same field, wind and coverage as the rendered clouds above, so
     // the rays line up with the holes they escape from.
     if (dayK > 0.02 && cloud > 0.06) {
-        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.15, vec2(uTime * 0.014, uTime * 0.005), coverage);
+        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.28, vec2(uTime * 0.014, uTime * 0.005), coverage);
         float gapK = 1.0 - smoothstep(0.20, 0.78, cSun);
         float upBand = smoothstep(-0.03, 0.16, dir.y);
         col += sunCol * gapK * pow(sd, 4.5) * 0.17 * dayK * upBand * (0.45 + 0.55 * gSoft) * sunGate;
