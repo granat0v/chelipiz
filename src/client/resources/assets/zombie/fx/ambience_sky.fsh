@@ -187,7 +187,7 @@ float cloudProfile(float shape, float h, float coverage) {
     // Taller puffs: density survives higher into the slab, bases stay defined.
     // R26: narrower threshold band (0.20 was 0.33) -> crisp silhouettes, not cotton smear.
     float prof = smoothstep(0.0, 0.10, h) * (1.0 - smoothstep(0.58, 1.0, h) * 0.62);
-    return smoothstep(thresh, thresh + 0.20, shape) * prof;
+    return smoothstep(thresh, thresh + 0.23, shape) * prof;
 }
 
 // Large weather cells (R25): patches where coverage collapses open real
@@ -219,8 +219,8 @@ float cloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
     float shape = fbm3light(wq);
     // Fine erosion detail carves lacy edges, stronger toward the tops
     float erode = vnoise3(q * 3.3 + vec3(0.0, -uTime * 0.018, 0.0));
-    float erodeFine = vnoise3(q * 5.6 + vec3(3.1, -uTime * 0.030, 1.7));
-    shape = shape * (0.80 - 0.10 * h) + (erode * 0.72 + erodeFine * 0.28) * (0.20 + 0.16 * h) - 0.05;
+    float erodeFine = vnoise3(q * 4.9 + vec3(3.1, -uTime * 0.030, 1.7));
+    shape = shape * (0.80 - 0.10 * h) + (erode * 0.78 + erodeFine * 0.22) * (0.20 + 0.16 * h) - 0.05;
     return cloudProfile(shape, h, cloudClearing(q, coverage));
 }
 
@@ -267,7 +267,7 @@ vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage
     float stepsF = clamp(uCloudSteps, 4.0, 20.0);
     float stepLen = (t1 - t0) / stepsF;
     // Per-pixel march jitter hides stepping banding without temporal shimmer
-    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.85 + 0.07;
+    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.55 + 0.22;
 
     float sunLen = length(sunDir);
     vec3 sunN = sunLen > 1e-4 ? sunDir / sunLen : vec3(0.0, 0.4, -1.0);
