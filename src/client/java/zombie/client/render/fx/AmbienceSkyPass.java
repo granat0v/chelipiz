@@ -46,6 +46,8 @@ public final class AmbienceSkyPass {
     private static boolean broken;
     private static boolean probeDone; // DIAG (temporary)
     private static boolean probe2Done; // DIAG (temporary)
+    private static boolean probe3Done; // DIAG (temporary)
+    private static int probeFrames; // DIAG (temporary)
     private static long retryAt;
     private static int failures;
 
@@ -107,6 +109,22 @@ public final class AmbienceSkyPass {
     }
 
     public static void render() {
+        if (!probe3Done && ++probeFrames > 30) { // DIAG PROBE3 (temporary): framebuffer state at frame start
+            probe3Done = true;
+            try {
+                MinecraftClient mc0 = MinecraftClient.getInstance();
+                if (mc0 != null && mc0.getFramebuffer() != null) {
+                    int w0 = mc0.getFramebuffer().textureWidth, h0 = mc0.getFramebuffer().textureHeight;
+                    java.nio.ByteBuffer px3 = MemoryUtil.memAlloc(4);
+                    glReadPixels(Math.min(10, w0 - 1), Math.max(0, h0 - 6), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px3);
+                    LOGGER.warn("SKYPROBE3 frameStart pixel=({},{},{},{}) w={} h={}",
+                            px3.get(0) & 0xFF, px3.get(1) & 0xFF, px3.get(2) & 0xFF, px3.get(3) & 0xFF, w0, h0);
+                    MemoryUtil.memFree(px3);
+                }
+            } catch (Throwable t) {
+                LOGGER.warn("SKYPROBE3 failed", t);
+            }
+        }
         Ambience amb = Ambience.active();
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
