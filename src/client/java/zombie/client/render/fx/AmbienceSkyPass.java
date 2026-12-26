@@ -44,6 +44,7 @@ public final class AmbienceSkyPass {
     private static int nearest;
     private static int linear;
     private static boolean broken;
+    private static boolean probeDone; // DIAG (temporary)
     private static long retryAt;
     private static int failures;
 
@@ -224,6 +225,15 @@ public final class AmbienceSkyPass {
             program.setVec2("uTexel", 1f / rw, 1f / rh);
             CrashBreadcrumb.mark("sky1");
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (!probeDone) { // DIAG PROBE (temporary): read back pass1 output once
+                probeDone = true;
+                int err = glGetError();
+                java.nio.ByteBuffer px = MemoryUtil.memAlloc(4);
+                glReadPixels(Math.min(10, rw - 1), Math.min(10, rh - 1), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+                LOGGER.warn("SKYPROBE pass1 err={} pixel=({},{},{},{}) rw={} rh={} skyW={} skyH={}",
+                        err, px.get(0) & 0xFF, px.get(1) & 0xFF, px.get(2) & 0xFF, px.get(3) & 0xFF, rw, rh, skyW, skyH);
+                MemoryUtil.memFree(px);
+            }
             }
             }
 
