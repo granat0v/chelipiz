@@ -189,7 +189,7 @@ vec3 applySun(vec3 dir, vec3 col) {
 vec3 applyMoon(vec3 dir, vec3 col) {
     if (uMoonI <= 0.003) return col;
     float md = dot(dir, uMoonDir);
-    float disc = smoothstep(0.99952, 0.99986, md);
+    float disc = smoothstep(0.99935, 0.99980, md);
     if (disc <= 0.001 && md < 0.99) return col;
     vec3 tang = dir - uMoonDir * md;
     float tl = max(length(tang), 1e-5);
@@ -199,7 +199,7 @@ vec3 applyMoon(vec3 dir, vec3 col) {
     float term = dot(tang / tl, tsun) * 0.5 + 0.5;
     float shade = smoothstep(0.16, 0.84, term + (0.99986 - md) * 42.0);
     float crater = 0.88 + 0.12 * vnoise(dir.xy * 900.0 + dir.z * 700.0);
-    col += vec3(0.90, 0.96, 1.08) * disc * (0.25 + 0.75 * shade) * crater * uMoonI * 1.5;
+    col += vec3(0.90, 0.96, 1.08) * disc * (0.25 + 0.75 * shade) * crater * uMoonI * 1.65;
     col += vec3(0.50, 0.62, 0.92) * pow(clamp(md, 0.0, 1.0), 640.0) * 0.12 * uMoonI;
     return col;
 }

@@ -121,7 +121,7 @@ public final class AmbienceSkyPass {
     static {
         MODES[1] = pal(0x3263BC, 0xB9D6E8, 0xFFFFFF, 2.4f, 0.95f, 0xA9BFD4, 0xFFFFFF, 0.50f, 0.50f, 0f, 0f, 0.55f, 1.00f); // Ясно
         MODES[2] = pal(0x4E79BC, 0xF4D9AC, 0xFFDF9E, 2.6f, 1.00f, 0xB9A8B8, 0xFFE9D2, 0.46f, 0.55f, 0f, 0f, 0.50f, 1.00f); // Утро
-        MODES[3] = pal(0x6E92C2, 0xE9E6DC, 0xFFF3DC, 1.25f, 0.42f, 0xAFBED2, 0xFFFFFF, 0.30f, 0.80f, 0f, 0f, 0.32f, 1.02f); // Морозное утро
+        MODES[3] = pal(0x5E86BE, 0xDFE7EC, 0xFFF3DC, 1.0f, 0.35f, 0xA8B8CC, 0xFFFFFF, 0.32f, 0.80f, 0f, 0f, 0.30f, 1.02f); // Морозное утро
         MODES[4] = pal(0x3A67B2, 0xFFBE63, 0xFFB84D, 2.7f, 1.05f, 0x7E6B8E, 0xFFDCAC, 0.55f, 0.45f, 0f, 0f, 0.42f, 1.00f); // Золотое утро
         MODES[5] = pal(0x2E4370, 0xFF8B47, 0xFF7E36, 3.0f, 1.15f, 0x4C3A63, 0xFFA37C, 0.60f, 0.40f, 0f, 0f, 0.42f, 0.98f); // Закат
         MODES[6] = pal(0x241E52, 0xFF4A26, 0xFF3D1F, 3.4f, 1.30f, 0x342040, 0xFF7147, 0.55f, 0.35f, 0f, 0f, 0.40f, 0.96f); // Красный закат
