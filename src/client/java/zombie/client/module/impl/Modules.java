@@ -60,7 +60,7 @@ public final class Modules {
                 new TriggerBot(), new AutoClicker(), new AimAssist(), new Reach(),
                 new AutoCrystal(), new AutoAnchor(), new Surround(),
                 new ClickPearl(), new Phase(), new ElytraTarget(), new ElytraSwap(),
-                new Sprint(), new Speed(), new NoSlow(), new WTap(), new NoRotate(),
+                new Sprint(), new Speed(), new NoSlow(), new WTap(), new MoveFix(), new NoRotate(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new SwingAnimation(), new CustomHand(), new Crosshair(), new DamageNumbers(), new Tags(),
                 new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),

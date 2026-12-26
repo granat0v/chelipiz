@@ -23,6 +23,7 @@ public final class SprintReset {
 
     private static long lastTapAt;
     private static long restoreAt;
+    private static long restoreWindowUntil;
     private static boolean pendingRestore;
 
     private SprintReset() {
@@ -75,20 +76,28 @@ public final class SprintReset {
         // forward is pressed again — sprint comes back, legally and smoothly
         if (!player.isSprinting() && CombatAssist.sprintAllowed(player)
                 && player.getVelocity().horizontalLengthSquared() > 1.0e-3) {
+            restoreWindowUntil = System.currentTimeMillis() + 150L;
             player.setSprinting(true);
             player.networkHandler.sendPacket(new ClientCommandC2SPacket(player,
                     ClientCommandC2SPacket.Mode.START_SPRINTING));
         }
     }
 
+    /** True while another module may be owning the W-tap release/restore window. */
+    public static boolean isResetting() {
+        return pendingRestore || System.currentTimeMillis() < restoreWindowUntil;
+    }
+
     /** Cancels any pending tap (module switched off) — sprint state is left as vanilla has it. */
     public static void cancel() {
         pendingRestore = false;
+        restoreWindowUntil = 0L;
     }
 
     /** Restores sprint if it was interrupted and the player is moving — used when a module turns off. */
     public static void restore(MinecraftClient client) {
         pendingRestore = false;
+        restoreWindowUntil = 0L;
         ClientPlayerEntity player = client.player;
         if (player != null && !player.isSprinting() && CombatAssist.sprintAllowed(player)
                 && player.getVelocity().horizontalLengthSquared() > 1.0e-3) {
