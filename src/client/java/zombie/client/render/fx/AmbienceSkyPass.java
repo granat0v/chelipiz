@@ -55,27 +55,6 @@ public final class AmbienceSkyPass {
     private static long retryAt;
     private static int failures;
     private static boolean skyReadyThisFrame;
-    private static int diagRender = 3; // DIAG (temporary)
-    private static int diagComp = 3; // DIAG (temporary)
-
-    private static void diag(String msg) { // DIAG (temporary)
-        System.out.println("SKYDIAG " + msg);
-    }
-
-    private static void diagR(String msg) { // DIAG (temporary)
-        if (diagRender > 0) { diagRender--; diag(msg); }
-    }
-
-    private static void diagC(String msg) { // DIAG (temporary)
-        if (diagComp > 0) { diagComp--; diag(msg); }
-    }
-
-    // Vanilla fog colour captured by FxFogRendererMixin for horizon blending.
-    private static volatile float capFogR = 0.55f;
-    private static volatile float capFogG = 0.65f;
-    private static volatile float capFogB = 0.75f;
-    private static volatile boolean capFogReady;
-
     private AmbienceSkyPass() {
     }
 
@@ -94,12 +73,12 @@ public final class AmbienceSkyPass {
     // ------------------------------------------------------------------ palettes
 
     private static final class Pal {
-        final int zen, hor, sun, base, top;
+        final int zen, hor, mid, sun, base, top;
         final float sunI, glowI, cover, cirrus, starI, moonI, hazeI, exposure;
 
-        Pal(int zen, int hor, int sun, float sunI, float glowI, int base, int top,
+        Pal(int zen, int hor, int mid, int sun, float sunI, float glowI, int base, int top,
             float cover, float cirrus, float starI, float moonI, float hazeI, float exposure) {
-            this.zen = zen; this.hor = hor; this.sun = sun; this.sunI = sunI; this.glowI = glowI;
+            this.zen = zen; this.hor = hor; this.mid = mid; this.sun = sun; this.sunI = sunI; this.glowI = glowI;
             this.base = base; this.top = top; this.cover = cover; this.cirrus = cirrus;
             this.starI = starI; this.moonI = moonI; this.hazeI = hazeI; this.exposure = exposure;
         }
@@ -117,7 +96,7 @@ public final class AmbienceSkyPass {
     }
 
     private static Pal lerp(Pal a, Pal b, float t) {
-        return new Pal(lerpColor(a.zen, b.zen, t), lerpColor(a.hor, b.hor, t),
+        return new Pal(lerpColor(a.zen, b.zen, t), lerpColor(a.hor, b.hor, t), lerpColor(a.mid, b.mid, t),
                 lerpColor(a.sun, b.sun, t), lerpf(a.sunI, b.sunI, t), lerpf(a.glowI, b.glowI, t),
                 lerpColor(a.base, b.base, t), lerpColor(a.top, b.top, t),
                 lerpf(a.cover, b.cover, t), lerpf(a.cirrus, b.cirrus, t),
@@ -128,21 +107,21 @@ public final class AmbienceSkyPass {
     private static Pal pal(int zen, int hor, int sun, float sunI, float glowI,
                            int base, int top, float cover, float cirrus,
                            float starI, float moonI, float hazeI, float exposure) {
-        return new Pal(zen, hor, sun, sunI, glowI, base, top, cover, cirrus, starI, moonI, hazeI, exposure);
+        return new Pal(zen, hor, lerpColor(hor, zen, 0.5f), sun, sunI, glowI, base, top, cover, cirrus, starI, moonI, hazeI, exposure);
     }
 
     // Fixed modes 1..9 (index 0 unused: auto blends DAY/DUSK/NIGHT).
     private static final Pal[] MODES = new Pal[10];
     static {
-        MODES[1] = pal(0x3368C4, 0xB9D6E8, 0xFFFFFF, 2.4f, 1.00f, 0xA9BFD4, 0xFFFFFF, 0.42f, 0.50f, 0f, 0f, 0.55f, 1.00f); // Ясно
-        MODES[2] = pal(0x527FC0, 0xF4D9AC, 0xFFDF9E, 2.6f, 1.20f, 0xB9A8B8, 0xFFE9D2, 0.38f, 0.60f, 0f, 0f, 0.60f, 1.00f); // Утро
-        MODES[3] = pal(0x7498C6, 0xE9E6DC, 0xFFF3DC, 1.8f, 0.70f, 0xAFBED2, 0xFFFFFF, 0.22f, 0.85f, 0f, 0f, 0.35f, 1.02f); // Морозное утро
-        MODES[4] = pal(0x3F6FB9, 0xFFBE63, 0xFFB84D, 3.0f, 1.50f, 0x7E6B8E, 0xFFDCAC, 0.48f, 0.50f, 0f, 0f, 0.55f, 1.00f); // Золотое утро
-        MODES[5] = pal(0x36497C, 0xFF8B47, 0xFF7E36, 3.2f, 1.60f, 0x4C3A63, 0xFFA37C, 0.55f, 0.40f, 0f, 0f, 0.50f, 0.98f); // Закат
-        MODES[6] = pal(0x2C265A, 0xFF4A26, 0xFF3D1F, 3.6f, 1.80f, 0x342040, 0xFF7147, 0.50f, 0.35f, 0f, 0f, 0.45f, 0.96f); // Красный закат
-        MODES[7] = pal(0x4E72AB, 0xFFB26B, 0xFFC987, 2.8f, 1.30f, 0x71617E, 0xFFE0B3, 0.44f, 0.45f, 0f, 0f, 0.50f, 0.99f); // Тёплый закат
-        MODES[8] = pal(0x5E7FC8, 0xFFC9C9, 0xFFBFA3, 2.6f, 1.25f, 0x8D7FA8, 0xFFD3DE, 0.40f, 0.55f, 0f, 0f, 0.50f, 1.00f); // Летний вечер
-        MODES[9] = pal(0x040812, 0x0C1524, 0x000000, 0f, 0f, 0x0E1626, 0x2C3E5E, 0.30f, 0.25f, 1.15f, 1.25f, 0.30f, 1.00f); // Ночь
+        MODES[1] = pal(0x3263BC, 0xB9D6E8, 0xFFFFFF, 2.4f, 0.95f, 0xA9BFD4, 0xFFFFFF, 0.50f, 0.50f, 0f, 0f, 0.55f, 1.00f); // Ясно
+        MODES[2] = pal(0x4E79BC, 0xF4D9AC, 0xFFDF9E, 2.6f, 1.00f, 0xB9A8B8, 0xFFE9D2, 0.46f, 0.55f, 0f, 0f, 0.60f, 1.00f); // Утро
+        MODES[3] = pal(0x6E92C2, 0xE9E6DC, 0xFFF3DC, 1.8f, 0.65f, 0xAFBED2, 0xFFFFFF, 0.30f, 0.80f, 0f, 0f, 0.35f, 1.02f); // Морозное утро
+        MODES[4] = pal(0x3A67B2, 0xFFBE63, 0xFFB84D, 2.7f, 1.05f, 0x7E6B8E, 0xFFDCAC, 0.55f, 0.45f, 0f, 0f, 0.55f, 1.00f); // Золотое утро
+        MODES[5] = pal(0x2E4370, 0xFF8B47, 0xFF7E36, 3.0f, 1.15f, 0x4C3A63, 0xFFA37C, 0.60f, 0.40f, 0f, 0f, 0.50f, 0.98f); // Закат
+        MODES[6] = pal(0x241E52, 0xFF4A26, 0xFF3D1F, 3.4f, 1.30f, 0x342040, 0xFF7147, 0.55f, 0.35f, 0f, 0f, 0.45f, 0.96f); // Красный закат
+        MODES[7] = pal(0x476CA6, 0xFFB26B, 0xFFC987, 2.7f, 1.05f, 0x71617E, 0xFFE0B3, 0.50f, 0.45f, 0f, 0f, 0.50f, 0.99f); // Тёплый закат
+        MODES[8] = pal(0x597BC2, 0xFFC9C9, 0xFFBFA3, 2.5f, 1.05f, 0x8D7FA8, 0xFFD3DE, 0.46f, 0.50f, 0f, 0f, 0.50f, 1.00f); // Летний вечер
+        MODES[9] = pal(0x040812, 0x0C1524, 0x000000, 0f, 0f, 0x0E1626, 0x2C3E5E, 0.34f, 0.25f, 1.15f, 1.25f, 0.22f, 1.00f); // Ночь
     }
     private static final Pal OVERCAST = pal(0x66727F, 0xA7B2BA, 0xC9D2D8, 0.7f, 0.35f,
             0x59636E, 0x98A4AE, 0.96f, 0.20f, 0f, 0f, 0.80f, 0.97f);
@@ -213,21 +192,10 @@ public final class AmbienceSkyPass {
 
     public static void render() {
         Ambience amb = Ambience.active();
-        if (diagRender > 0) { // DIAG (temporary)
-            diagRender--;
-            MinecraftClient _mc = MinecraftClient.getInstance();
-            diag("render entry amb=" + (amb != null) + " sky=" + (amb != null && amb.skyEnabled())
-                    + " ready=" + WorldProjection.isReady()
-                    + " world=" + (_mc.world != null) + " player=" + (_mc.player != null)
-                    + " src=" + AmbienceSkyPass.class.getProtectionDomain().getCodeSource());
-        }
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
         }
         if (broken || amb == null || !amb.skyEnabled() || !WorldProjection.isReady()) {
-            diagR("render guard: broken=" + broken + " amb=" + (amb != null)
-                    + " skyEnabled=" + (amb != null && amb.skyEnabled())
-                    + " ready=" + WorldProjection.isReady()); // DIAG
             return;
         }
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -237,8 +205,6 @@ public final class AmbienceSkyPass {
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)
                 || !(target.getDepthAttachment() instanceof GlTexture depth)) {
-            diagR("attachments: color=" + target.getColorAttachment()
-                    + " depth=" + target.getDepthAttachment()); // DIAG
             return;
         }
         int width = target.textureWidth;
@@ -263,7 +229,6 @@ public final class AmbienceSkyPass {
                 glBindFramebuffer(GL_FRAMEBUFFER, skyFbo);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, skyTex, 0);
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                    diag("skyFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
                     CrashBreadcrumb.mark("skyDome-incomplete");
                     return;
                 }
@@ -305,6 +270,7 @@ public final class AmbienceSkyPass {
             float wSpeed = 1.6f + amb.windStrength() * 2.6f;
             dome.setVec2("uWind", amb.windDirX() * wSpeed, amb.windDirZ() * wSpeed);
             color3(dome, "uZenith", pal.zen);
+            color3(dome, "uMid", pal.mid);
             color3(dome, "uHorizon", pal.hor);
             color3(dome, "uSunColor", pal.sun);
             dome.setFloat("uSunI", pal.sunI);
@@ -323,7 +289,6 @@ public final class AmbienceSkyPass {
             dome.setFloat("uHazeI", pal.hazeI);
             dome.setFloat("uExposure", pal.exposure);
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            diagR("dome drawn mode=" + amb.skyModeIndex() + " sunY=" + sy + " err=" + Integer.toHexString(glGetError())); // DIAG
 
             // --- snapshot world depth before Minecraft clears it ---
             // (shader copy into a colour texture: format-agnostic, unlike glBlitFramebuffer)
@@ -338,7 +303,6 @@ public final class AmbienceSkyPass {
                 glBindFramebuffer(GL_FRAMEBUFFER, depthSnapFbo);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, depthSnapTex, 0);
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                    diagR("snapFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
                     return;
                 }
                 snapW = width;
@@ -356,7 +320,6 @@ public final class AmbienceSkyPass {
             glDrawArrays(GL_TRIANGLES, 0, 3);
             glBindSampler(0, 0);
             glBindTexture(GL_TEXTURE_2D, 0);
-            diagR("snapshot copy err=" + Integer.toHexString(glGetError()) + " snap=" + snapW + "x" + snapH); // DIAG
 
             skyReadyThisFrame = true;
         } catch (Throwable t) {
@@ -374,8 +337,6 @@ public final class AmbienceSkyPass {
     /** Runs right before the hand pass (see GameRendererMixin): vanilla sky+clouds are already drawn. */
     public static void compositeSky() {
         if (broken || composite == null || skyTex == 0 || skyW <= 0 || !skyReadyThisFrame) {
-            diagC("composite guard: broken=" + broken + " comp=" + (composite != null)
-                    + " skyTex=" + skyTex + " skyW=" + skyW + " ready=" + skyReadyThisFrame); // DIAG
             return;
         }
         skyReadyThisFrame = false;
@@ -406,11 +367,9 @@ public final class AmbienceSkyPass {
                 validatedHeight = height;
             }
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                diagC("compFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
                 validatedColorId = 0;
                 return;
             }
-            diagC("composite drawing " + width + "x" + height); // DIAG
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);

@@ -19,6 +19,7 @@ uniform float uTime;
 uniform vec2 uWind;
 
 uniform vec3 uZenith;
+uniform vec3 uMid;
 uniform vec3 uHorizon;
 uniform vec3 uSunColor;
 uniform float uSunI;
@@ -92,8 +93,9 @@ float cumulusDensity(vec2 xz, float cover) {
     float f = fbm(xz * 0.0038);
     // gentle domain warp so banks look billowy rather than blobby
     f = mix(f, fbm(xz * 0.0038 + vec2(f * 1.7, -f * 1.3)), 0.35);
-    float th = 1.04 - cover * 0.9;
-    return smoothstep(th, th + 0.36, f);
+    f = clamp((f - 0.16) * 1.4, 0.0, 1.0);
+    float th = 1.03 - cover * 0.95;
+    return smoothstep(th, th + 0.30, f);
 }
 
 vec3 applyCumulus(vec3 dir, vec3 sky) {
@@ -114,10 +116,10 @@ vec3 applyCumulus(vec3 dir, vec3 sky) {
     float ll = length(la);
     vec2 toward = ll > 1e-4 ? la / ll : vec2(1.0, 0.0);
     float dSun = cumulusDensity(base + toward * (10.0 + 26.0 * d), cover);
-    float shade = clamp(0.30 + (d - dSun) * 2.8, 0.0, 1.0);
+    float shade = clamp(0.40 + (d - dSun) * 2.8, 0.0, 1.0);
     vec3 ccol = mix(uCloudBase, uCloudTop, pow(shade, 0.72));
     // self-shadow: thick cores darken toward their base colour
-    ccol = mix(ccol, uCloudBase * 0.82, smoothstep(0.35, 0.95, d) * 0.45);
+    ccol = mix(ccol, uCloudBase * 0.82, smoothstep(0.35, 0.95, d) * 0.30);
     // forward scattering: clouds near the sun glow through
     float fw = pow(max(dot(dir, uSunDir), 0.0), 5.0);
     ccol += uSunColor * fw * clamp(1.0 - dSun, 0.0, 1.0) * 0.38 * uGlowI;
@@ -134,14 +136,14 @@ vec3 applyCirrus(vec3 dir, vec3 sky) {
     float wl = length(w);
     vec2 along = wl > 1e-4 ? w / wl : vec2(1.0, 0.0);
     vec2 perp = vec2(-along.y, along.x);
-    vec2 p = vec2(dot(base, perp) * 0.0042, dot(base, along) * 0.0011);
+    vec2 p = vec2(dot(base, perp) * 0.0031, dot(base, along) * 0.0017);
     float f = fbm3(p + vec2(0.0, uTime * 0.004));
-    float d = smoothstep(0.52, 0.78, f);
+    float d = smoothstep(0.56, 0.82, f);
     float a = d * uCirrus * smoothstep(0.01, 0.09, dir.y) * exp(-dist * 0.00016);
     vec3 ccol = mix(uCloudBase, uCloudTop, 0.55) * 1.06;
     float fw = pow(max(dot(dir, uSunDir), 0.0), 3.0);
     ccol += uSunColor * fw * 0.22 * uGlowI;
-    return mix(sky, ccol, clamp(a, 0.0, 1.0) * 0.85);
+    return mix(sky, ccol, clamp(a, 0.0, 1.0) * 0.62);
 }
 
 // ---- stars & milky way ------------------------------------------------------
@@ -176,9 +178,9 @@ vec3 applyStars(vec3 dir, vec3 sky) {
 vec3 applySun(vec3 dir, vec3 col) {
     float sd = dot(dir, uSunDir);
     float dia = smoothstep(0.99980, 0.99993, sd);
-    float halo = pow(clamp(sd, 0.0, 1.0), 420.0) * 0.85
-               + pow(clamp(sd, 0.0, 1.0), 48.0) * 0.34
-               + pow(clamp(sd, 0.0, 1.0), 6.0) * 0.13;
+    float halo = pow(clamp(sd, 0.0, 1.0), 420.0) * 0.55
+               + pow(clamp(sd, 0.0, 1.0), 48.0) * 0.16
+               + pow(clamp(sd, 0.0, 1.0), 6.0) * 0.05;
     col += uSunColor * (dia * uSunI * 3.2 + halo * uGlowI);
     return col;
 }
@@ -210,7 +212,9 @@ void main() {
     vec3 dir = normalize((uInvView * vec4(viewDir, 0.0)).xyz);
 
     float h = dir.y;
-    vec3 col = mix(uHorizon, uZenith, pow(clamp(h, 0.0, 1.0), 0.50));
+    float hgt = clamp(h, 0.0, 1.0);
+    vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.26, hgt));
+    col = mix(col, uZenith, smoothstep(0.20, 0.72, hgt));
 
     // warm bias of the horizon toward the sun azimuth
     vec2 d2 = dir.xz;
@@ -219,7 +223,7 @@ void main() {
     float sl2 = length(s2);
     if (dl > 1e-4 && sl2 > 1e-4) {
         float az = max(dot(d2 / dl, s2 / sl2), 0.0);
-        col += uSunColor * pow(az, 3.0) * pow(1.0 - abs(h), 4.0) * 0.20 * uGlowI;
+        col += uSunColor * pow(az, 3.0) * pow(1.0 - abs(h), 4.0) * 0.10 * uGlowI;
     }
 
     // below-horizon falloff (seen only through voids / over the void edge)
