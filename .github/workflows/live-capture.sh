@@ -370,6 +370,15 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     atmo_shot "t11700|wclear|cam" "atmo_real_sunset"
     atmo_shot "t18000|wclear|cam"  "atmo_real_night"
     atmo_shot "t10500|wthunder|cam" "atmo_fog_storm"
+    atmo_shot "t6000|wclear|sky1|yaw180|pit-16|cam"  "atmo_sky_clear"
+    atmo_shot "t600|wclear|sky2|yaw283|pit-3|cam"    "atmo_sky_morning"
+    atmo_shot "t1100|wclear|sky3|yaw283|pit-3|cam"   "atmo_sky_frost"
+    atmo_shot "t2200|wclear|sky4|yaw285|pit-8|cam"   "atmo_sky_golden"
+    atmo_shot "t11900|wclear|sky5|yaw78|pit-2|cam"   "atmo_sky_sunset"
+    atmo_shot "t12150|wclear|sky6|yaw78|pit-2|cam"   "atmo_sky_redsunset"
+    atmo_shot "t11650|wclear|sky7|yaw78|pit-2|cam"   "atmo_sky_warmsunset"
+    atmo_shot "t11200|wclear|sky8|yaw78|pit-5|cam"   "atmo_sky_summereve"
+    atmo_shot "t18000|wclear|sky9|yaw180|pit-28|cam" "atmo_sky_night"
     for _ in 1 2 3 4 5 6; do
         xdotool mousemove_relative -- 0 36 2>/dev/null || true
         sleep 0.25

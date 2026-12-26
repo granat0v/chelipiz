@@ -34,6 +34,7 @@ public final class AmbienceSkyPass {
 
     private static ShaderProgram dome;
     private static ShaderProgram composite;
+    private static ShaderProgram depthCopy;
     private static int framebuffer;
     private static int skyFbo;
     private static int skyTex;
@@ -185,10 +186,14 @@ public final class AmbienceSkyPass {
                 "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/sky_dome.fsh");
         composite = ShaderProgram.fromResources("zombie:sky_dome_comp",
                 "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/sky_dome_comp.fsh");
+        depthCopy = ShaderProgram.fromResources("zombie:sky_depthcopy",
+                "assets/zombie/fx/fullscreen.vsh", "assets/zombie/fx/sky_depthcopy.fsh");
         dome.bind();
         composite.bind();
         composite.setInt("uSky", 0);
         composite.setInt("uDepth", 1);
+        depthCopy.bind();
+        depthCopy.setInt("uDepth", 0);
         framebuffer = glGenFramebuffers();
         skyFbo = glGenFramebuffers();
         skyTex = glGenTextures();
@@ -321,34 +326,37 @@ public final class AmbienceSkyPass {
             diagR("dome drawn mode=" + amb.skyModeIndex() + " sunY=" + sy + " err=" + Integer.toHexString(glGetError())); // DIAG
 
             // --- snapshot world depth before Minecraft clears it ---
+            // (shader copy into a colour texture: format-agnostic, unlike glBlitFramebuffer)
             if (width != snapW || height != snapH) {
                 glBindTexture(GL_TEXTURE_2D, depthSnapTex);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0,
-                        GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 0L);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0,
+                        GL_RGBA, GL_UNSIGNED_BYTE, 0L);
                 glBindFramebuffer(GL_FRAMEBUFFER, depthSnapFbo);
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depthSnapTex, 0);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, depthSnapTex, 0);
+                if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    diagR("snapFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
+                    return;
+                }
                 snapW = width;
                 snapH = height;
             }
-            int[] bindBuf = new int[1];
-            glGetIntegerv(GL_FRAMEBUFFER_BINDING, bindBuf);
-            int prevFb = bindBuf[0];
-            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, bindBuf);
-            int prevRb = bindBuf[0];
-            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, bindBuf);
-            int prevDb = bindBuf[0];
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFbo);
-            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depth.getGlId(), 0);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthSnapFbo);
-            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, prevRb);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDb);
-            glBindFramebuffer(GL_FRAMEBUFFER, prevFb);
-            diagR("snapshot done err=" + Integer.toHexString(glGetError()) + " snap=" + snapW + "x" + snapH); // DIAG
+            glBindFramebuffer(GL_FRAMEBUFFER, depthSnapFbo);
+            glViewport(0, 0, width, height);
+            glDisable(GL_BLEND);
+            glColorMask(true, true, true, true);
+            glBindVertexArray(vertexArray);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, depth.getGlId());
+            glBindSampler(0, nearest);
+            depthCopy.bind();
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindSampler(0, 0);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            diagR("snapshot copy err=" + Integer.toHexString(glGetError()) + " snap=" + snapW + "x" + snapH); // DIAG
 
             skyReadyThisFrame = true;
         } catch (Throwable t) {
