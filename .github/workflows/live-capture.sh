@@ -358,6 +358,10 @@ for p in /proc/[0-9]*/cmdline; do if tr '\0' ' ' < $p 2>/dev/null | grep -q Knot
 echo "=== DIAG3 run/mods + build jars ==="
 ls -la "$RUN/mods" 2>/dev/null || echo "no run/mods"
 find build -name "*.jar" 2>/dev/null | head -20
+echo "=== DIAG3 launch.cfg ==="
+cat .gradle/loom-cache/launch.cfg 2>/dev/null || echo "no launch.cfg"
+echo "=== DIAG3 argFile ==="
+cat build/loom-cache/argFiles/runClient 2>/dev/null || echo "no argFile"
 echo "=== DIAG3 end ==="
 if [ -n "$WID" ]; then
     WID_DEC=$((16#${WID#0x}))
