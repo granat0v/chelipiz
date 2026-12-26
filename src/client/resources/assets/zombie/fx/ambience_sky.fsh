@@ -270,11 +270,11 @@ float fbmCloud(vec2 p) {
 float cloudHgt(vec3 p) { return clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0); }
 
 float realCloudProfile(float shape, float billow, float h, float localCov) {
-    shape = clamp(shape * 1.70 - 0.32, 0.0, 1.0);
+    shape = clamp(shape * 1.62 - 0.30, 0.0, 1.0);
     float thresh = mix(0.80, 0.20, pow(clamp(localCov, 0.0, 1.0), 0.8));
     float topLim = mix(0.45, 1.02, smoothstep(0.28, 0.82, billow));
-    float topFade = 1.0 - smoothstep(topLim - 0.30, topLim + 0.02, h);
-    float prof = smoothstep(0.0, 0.07, h) * topFade * (1.0 - smoothstep(0.82, 1.0, h) * 0.45);
+    float topFade = 1.0 - smoothstep(topLim - 0.42, topLim + 0.02, h);
+    float prof = smoothstep(0.0, 0.10, h) * topFade * (1.0 - smoothstep(0.82, 1.0, h) * 0.45);
     return smoothstep(thresh, thresh + 0.16, shape) * prof;
 }
 
@@ -313,9 +313,9 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
     float elev = max(dir.y, 0.02);
     float t0 = CL_BASE / elev;
     float t1 = min(CL_TOP / elev, t0 + 7.0);
-    float stepsF = clamp(uCloudSteps, 4.0, 20.0);
+    float stepsF = clamp(uCloudSteps, 4.0, 24.0);
     float stepLen = (t1 - t0) / stepsF;
-    float jitter = hash12(floor(gl_FragCoord.xy * 0.5) + vec2(17.0, 29.0)) * 0.4 + 0.3;
+    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.45 + 0.27;
     float sunLen = length(sunDir);
     vec3 sunN = sunLen > 1e-4 ? sunDir / sunLen : vec3(0.0, 0.4, -1.0);
     float hg = pow(clamp(0.5 + 0.5 * mu, 0.0, 1.0), 6.0);
@@ -327,7 +327,7 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
     float thick = CL_TOP - CL_BASE;
     float trans = 1.0;
     vec3 accum = vec3(0.0);
-    for (int i = 0; i < 20; i++) {
+    for (int i = 0; i < 24; i++) {
         if (float(i) >= stepsF) break;
         vec3 p = dir * (t0 + (float(i) + jitter) * stepLen);
         if (coverage < 0.95 && realCloudDensityLight(p, scale, wind, coverage) < 0.012) {
