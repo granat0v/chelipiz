@@ -90,17 +90,18 @@ float fbm3(vec2 p) {
 
 // Density of the cumulus plane at world XZ (also used for light-warp sampling).
 float cumulusDensity(vec2 xz, float cover) {
-    float f = fbm(xz * 0.0038);
-    // gentle domain warp so banks look billowy rather than blobby
-    f = mix(f, fbm(xz * 0.0038 + vec2(f * 1.7, -f * 1.3)), 0.35);
-    f = clamp((f - 0.16) * 1.4, 0.0, 1.0);
+    vec2 p = xz * 0.0072;
+    float f = fbm(p);
+    // billow detail: a finer octave layer warped by the base shape
+    f = f * 0.72 + fbm3(p * 3.1 + vec2(f * 1.6, -f * 1.2)) * 0.38;
+    f = clamp((f - 0.14) * 1.45, 0.0, 1.0);
     float th = 1.03 - cover * 0.95;
-    return smoothstep(th, th + 0.30, f);
+    return smoothstep(th, th + 0.22, f);
 }
 
 vec3 applyCumulus(vec3 dir, vec3 sky) {
     if (dir.y <= 0.004) return sky;
-    float H = uCamPos.y + 230.0;
+    float H = uCamPos.y + 205.0;
     float dist = (H - uCamPos.y) / dir.y;
     vec2 base = uCamPos.xz + dir.xz * dist + uWind * uTime;
     float cover = clamp(uCover * (0.92 + 0.08 * sin(uTime * 0.021 + 1.7)), 0.0, 1.0);
@@ -116,10 +117,10 @@ vec3 applyCumulus(vec3 dir, vec3 sky) {
     float ll = length(la);
     vec2 toward = ll > 1e-4 ? la / ll : vec2(1.0, 0.0);
     float dSun = cumulusDensity(base + toward * (10.0 + 26.0 * d), cover);
-    float shade = clamp(0.40 + (d - dSun) * 2.8, 0.0, 1.0);
+    float shade = clamp(0.46 + (d - dSun) * 2.8, 0.0, 1.0);
     vec3 ccol = mix(uCloudBase, uCloudTop, pow(shade, 0.72));
     // self-shadow: thick cores darken toward their base colour
-    ccol = mix(ccol, uCloudBase * 0.82, smoothstep(0.35, 0.95, d) * 0.30);
+    ccol = mix(ccol, uCloudBase * 0.82, smoothstep(0.35, 0.95, d) * 0.22);
     // forward scattering: clouds near the sun glow through
     float fw = pow(max(dot(dir, uSunDir), 0.0), 5.0);
     ccol += uSunColor * fw * clamp(1.0 - dSun, 0.0, 1.0) * 0.38 * uGlowI;
@@ -143,7 +144,7 @@ vec3 applyCirrus(vec3 dir, vec3 sky) {
     vec3 ccol = mix(uCloudBase, uCloudTop, 0.55) * 1.06;
     float fw = pow(max(dot(dir, uSunDir), 0.0), 3.0);
     ccol += uSunColor * fw * 0.22 * uGlowI;
-    return mix(sky, ccol, clamp(a, 0.0, 1.0) * 0.62);
+    return mix(sky, ccol, clamp(a, 0.0, 1.0) * 0.50);
 }
 
 // ---- stars & milky way ------------------------------------------------------
@@ -178,10 +179,10 @@ vec3 applyStars(vec3 dir, vec3 sky) {
 vec3 applySun(vec3 dir, vec3 col) {
     float sd = dot(dir, uSunDir);
     float dia = smoothstep(0.99980, 0.99993, sd);
-    float halo = pow(clamp(sd, 0.0, 1.0), 420.0) * 0.55
+    float halo = pow(clamp(sd, 0.0, 1.0), 420.0) * 0.40
                + pow(clamp(sd, 0.0, 1.0), 48.0) * 0.16
                + pow(clamp(sd, 0.0, 1.0), 6.0) * 0.05;
-    col += uSunColor * (dia * uSunI * 3.2 + halo * uGlowI);
+    col += uSunColor * (dia * uSunI * 2.2 + halo * uGlowI);
     return col;
 }
 

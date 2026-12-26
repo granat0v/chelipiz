@@ -378,7 +378,7 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     atmo_shot "t12150|wclear|sky6|yaw78|pit-2|cam"   "atmo_sky_redsunset"
     atmo_shot "t11650|wclear|sky7|yaw78|pit-2|cam"   "atmo_sky_warmsunset"
     atmo_shot "t11200|wclear|sky8|yaw78|pit-5|cam"   "atmo_sky_summereve"
-    atmo_shot "t18000|wclear|sky9|yaw180|pit-45|cam" "atmo_sky_night"
+    atmo_shot "t18000|wclear|sky9|yaw180|pit-58|cam" "atmo_sky_night"
     for _ in 1 2 3 4 5 6; do
         xdotool mousemove_relative -- 0 36 2>/dev/null || true
         sleep 0.25
@@ -666,7 +666,7 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     capture_ambience "t12150|wclear|sky6|yaw78|pit-2"   "sky_redsunset"
     capture_ambience "t11650|wclear|sky7|yaw78|pit-2"   "sky_warmsunset"
     capture_ambience "t11200|wclear|sky8|yaw78|pit-5"   "sky_summereve"
-    capture_ambience "t18000|wclear|sky9|yaw180|pit-45" "sky_night"
+    capture_ambience "t18000|wclear|sky9|yaw180|pit-58" "sky_night"
 
     # Firefly showcase (night sky + glowing thick fireflies with tapering 3D trails)
     printf 't18000|wclear|cam|ff\n' > "$RUN/config/zombie/ambience_shot.txt"

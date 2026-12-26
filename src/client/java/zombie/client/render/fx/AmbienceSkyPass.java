@@ -120,13 +120,13 @@ public final class AmbienceSkyPass {
     private static final Pal[] MODES = new Pal[10];
     static {
         MODES[1] = pal(0x3263BC, 0xB9D6E8, 0xFFFFFF, 2.4f, 0.95f, 0xA9BFD4, 0xFFFFFF, 0.50f, 0.50f, 0f, 0f, 0.55f, 1.00f); // Ясно
-        MODES[2] = pal(0x4E79BC, 0xF4D9AC, 0xFFDF9E, 2.6f, 1.00f, 0xB9A8B8, 0xFFE9D2, 0.46f, 0.55f, 0f, 0f, 0.60f, 1.00f); // Утро
-        MODES[3] = pal(0x6E92C2, 0xE9E6DC, 0xFFF3DC, 1.8f, 0.65f, 0xAFBED2, 0xFFFFFF, 0.30f, 0.80f, 0f, 0f, 0.35f, 1.02f); // Морозное утро
-        MODES[4] = pal(0x3A67B2, 0xFFBE63, 0xFFB84D, 2.7f, 1.05f, 0x7E6B8E, 0xFFDCAC, 0.55f, 0.45f, 0f, 0f, 0.55f, 1.00f); // Золотое утро
-        MODES[5] = pal(0x2E4370, 0xFF8B47, 0xFF7E36, 3.0f, 1.15f, 0x4C3A63, 0xFFA37C, 0.60f, 0.40f, 0f, 0f, 0.50f, 0.98f); // Закат
-        MODES[6] = pal(0x241E52, 0xFF4A26, 0xFF3D1F, 3.4f, 1.30f, 0x342040, 0xFF7147, 0.55f, 0.35f, 0f, 0f, 0.45f, 0.96f); // Красный закат
-        MODES[7] = pal(0x476CA6, 0xFFB26B, 0xFFC987, 2.7f, 1.05f, 0x71617E, 0xFFE0B3, 0.50f, 0.45f, 0f, 0f, 0.50f, 0.99f); // Тёплый закат
-        MODES[8] = pal(0x597BC2, 0xFFC9C9, 0xFFBFA3, 2.5f, 1.05f, 0x8D7FA8, 0xFFD3DE, 0.46f, 0.50f, 0f, 0f, 0.50f, 1.00f); // Летний вечер
+        MODES[2] = pal(0x4E79BC, 0xF4D9AC, 0xFFDF9E, 2.6f, 1.00f, 0xB9A8B8, 0xFFE9D2, 0.46f, 0.55f, 0f, 0f, 0.50f, 1.00f); // Утро
+        MODES[3] = pal(0x6E92C2, 0xE9E6DC, 0xFFF3DC, 1.25f, 0.42f, 0xAFBED2, 0xFFFFFF, 0.30f, 0.80f, 0f, 0f, 0.32f, 1.02f); // Морозное утро
+        MODES[4] = pal(0x3A67B2, 0xFFBE63, 0xFFB84D, 2.7f, 1.05f, 0x7E6B8E, 0xFFDCAC, 0.55f, 0.45f, 0f, 0f, 0.42f, 1.00f); // Золотое утро
+        MODES[5] = pal(0x2E4370, 0xFF8B47, 0xFF7E36, 3.0f, 1.15f, 0x4C3A63, 0xFFA37C, 0.60f, 0.40f, 0f, 0f, 0.42f, 0.98f); // Закат
+        MODES[6] = pal(0x241E52, 0xFF4A26, 0xFF3D1F, 3.4f, 1.30f, 0x342040, 0xFF7147, 0.55f, 0.35f, 0f, 0f, 0.40f, 0.96f); // Красный закат
+        MODES[7] = pal(0x476CA6, 0xFFB26B, 0xFFC987, 2.7f, 1.05f, 0x71617E, 0xFFE0B3, 0.50f, 0.45f, 0f, 0f, 0.42f, 0.99f); // Тёплый закат
+        MODES[8] = pal(0x597BC2, 0xFFC9C9, 0xFFBFA3, 2.5f, 1.05f, 0x8D7FA8, 0xFFD3DE, 0.46f, 0.50f, 0f, 0f, 0.42f, 1.00f); // Летний вечер
         MODES[9] = pal(0x040812, 0x0C1524, 0x000000, 0f, 0f, 0x0E1626, 0x2C3E5E, 0.34f, 0.25f, 1.15f, 1.25f, 0.22f, 1.00f); // Ночь
     }
     private static final Pal OVERCAST = pal(0x66727F, 0xA7B2BA, 0xC9D2D8, 0.7f, 0.35f,
