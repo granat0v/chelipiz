@@ -20,6 +20,7 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.particle.ParticlesMode;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
+import zombie.client.render.fx.AmbienceSkyPass;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL11;
 import org.slf4j.Logger;
@@ -435,7 +436,7 @@ public final class Optimazer extends Module {
                 setIfDiff(o.getCutoutLeaves(), origCutoutLeaves);
             }
         }
-        if (!(sodiumExtra && tier == 0)) {
+        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && tier == 0)) {
             CloudRenderMode wantCloud = (tier >= 1 || onBattery || hwPower < 0.70f)
                     ? CloudRenderMode.OFF : CloudRenderMode.FAST;
             setIfDiff(o.getCloudRenderMode(), wantCloud);
@@ -630,7 +631,7 @@ public final class Optimazer extends Module {
         if (!(compat && OptModCompat.hasZakoOpt() && high)) {
             setIfDiff(o.getParticles(), high ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL);
         }
-        if (!(sodiumExtra && high)) {
+        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && high)) {
             setIfDiff(o.getCloudRenderMode(), high ? CloudRenderMode.FAST : CloudRenderMode.OFF);
         }
         if (!sodiumExtra) {

@@ -648,6 +648,17 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     capture_ambience "t6000|wclear|fog6" "real_silent_hill"
     capture_ambience "t18000|wclear|ff"  "real_night_ff"
 
+    # New sky dome mode showcase: fixed palettes with the sun/moon side in frame
+    capture_ambience "t6000|wclear|sky1|yaw180|pit-16"  "sky_clear"
+    capture_ambience "t600|wclear|sky2|yaw283|pit-3"    "sky_morning"
+    capture_ambience "t1100|wclear|sky3|yaw283|pit-3"   "sky_frost"
+    capture_ambience "t2200|wclear|sky4|yaw285|pit-8"   "sky_golden"
+    capture_ambience "t11900|wclear|sky5|yaw78|pit-2"   "sky_sunset"
+    capture_ambience "t12150|wclear|sky6|yaw78|pit-2"   "sky_redsunset"
+    capture_ambience "t11650|wclear|sky7|yaw78|pit-2"   "sky_warmsunset"
+    capture_ambience "t11200|wclear|sky8|yaw78|pit-5"   "sky_summereve"
+    capture_ambience "t18000|wclear|sky9|yaw180|pit-28" "sky_night"
+
     # Firefly showcase (night sky + glowing thick fireflies with tapering 3D trails)
     printf 't18000|wclear|cam|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
     sleep 2.0

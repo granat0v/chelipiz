@@ -78,6 +78,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             () -> openPageAction.run())
             .describe("Настройка погоды и времени, сезонов, снега, дождя, молний и цветокора"));
 
+    // ------------------------------------------------------------------ Group 0: Sky dome
+    private final BoolSetting skyDome = add(new BoolSetting("Sky dome", true)
+            .describe("Полностью заменяет небо: солнце, луна, облака и звёзды по режиму ниже"));
+    private final ModeSetting skyMode = add(new ModeSetting("Sky mode", "Авто",
+            "Авто", "Ясно", "Утро", "Морозное утро", "Золотое утро", "Закат",
+            "Красный закат", "Тёплый закат", "Летний вечер", "Ночь")
+            .visibleWhen(skyDome::isEnabled)
+            .describe("Режим неба; «Авто» следует за временем суток"));
+
     // ------------------------------------------------------------------ Group 1: Weather, time & sun glare
     // Former standalone Weather module, now living here: forced precipitation + own time of day.
     private final ModeSetting weatherOverride = add(new ModeSetting("Weather", "Server",
@@ -295,7 +304,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Layer index constants (matches AmbiencePage left rail)
     public static final int LAYER_PRESET = 0;
-    public static final int LAYER_WEATHER = 1;
+    public static final int LAYER_SKY = 1;
     public static final int LAYER_SNOW = 2;
     public static final int LAYER_LEAVES = 3;
     public static final int LAYER_RAIN = 4;
@@ -307,8 +316,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static final int LAYER_BLOOD = 10;
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
-    public Setting<?>[] weatherSettings() {
-        return new Setting<?>[]{weatherOverride, ownTime, ownTimeTicks, sunGlare, sunGlareStrength};
+    public Setting<?>[] skySettings() {
+        return new Setting<?>[]{skyDome, skyMode, weatherOverride, ownTime, ownTimeTicks, sunGlare, sunGlareStrength};
     }
 
     public Setting<?>[] snowSettings() {
@@ -355,7 +364,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public Setting<?>[] layerSettings(int layer) {
         return switch (layer) {
-            case LAYER_WEATHER -> weatherSettings();
+            case LAYER_SKY -> skySettings();
             case LAYER_SNOW -> snowSettings();
             case LAYER_LEAVES -> leavesSettings();
             case LAYER_BLOOD -> bloodSettings();
@@ -371,7 +380,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public boolean isLayerOn(int layer) {
         return switch (layer) {
-            case LAYER_WEATHER -> ownTime.isEnabled() || weatherForced();
+            case LAYER_SKY -> skyDome.isEnabled();
             case LAYER_SNOW -> snowCover.isEnabled();
             case LAYER_LEAVES -> autumnLeaves.isEnabled();
             case LAYER_BLOOD -> bloodFlowers.isEnabled();
@@ -387,14 +396,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public void toggleLayer(int layer) {
         switch (layer) {
-            case LAYER_WEATHER -> {
-                if (ownTime.isEnabled() || weatherForced()) {
-                    weatherOverride.set("Server");
-                    ownTime.set(false);
-                } else {
-                    ownTime.set(true);
-                }
-            }
+            case LAYER_SKY -> skyDome.set(!skyDome.isEnabled());
             case LAYER_SNOW -> {
                 snowCover.set(!snowCover.isEnabled());
                 if (!snowCover.isEnabled()) SnowSurfacePass.clear();
@@ -508,6 +510,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private boolean shotFireflies;
     private boolean shotBlood;
     private long shotTimeTicks = -1L;
+    private int shotSkyMode = -1;
+    private float shotYaw = Float.NaN;
+    private float shotPitch = Float.NaN;
     private String shotWeather = "";
     private int activeSeason = SEASON_SUMMER;
 
@@ -787,6 +792,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 shotBlood = raw.contains("|blood");
                 shotTimeTicks = -1L;
                 shotWeather = "";
+                shotSkyMode = -1;
+                shotYaw = Float.NaN;
+                shotPitch = Float.NaN;
                 for (String tok : raw.split("\\|")) {
                     String tkn = tok.trim().toLowerCase(Locale.ROOT);
                     if (tkn.startsWith("t") && tkn.length() > 1 && Character.isDigit(tkn.charAt(1))) {
@@ -794,18 +802,38 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     } else if (tkn.equals("wrain")) shotWeather = "Rain";
                     else if (tkn.equals("wthunder")) shotWeather = "Thunderstorm";
                     else if (tkn.equals("wclear")) shotWeather = "Clear";
+                    else if (tkn.startsWith("sky") && tkn.length() > 3 && Character.isDigit(tkn.charAt(3))) {
+                        try {
+                            int m = Integer.parseInt(tkn.substring(3));
+                            if (m >= 0 && m <= 9) shotSkyMode = m;
+                        } catch (NumberFormatException ignored) { }
+                    } else if (tkn.startsWith("yaw") && tkn.length() > 3) {
+                        try { shotYaw = Float.parseFloat(tkn.substring(3)); } catch (NumberFormatException ignored) { }
+                    } else if (tkn.startsWith("pit") && tkn.length() > 3) {
+                        try { shotPitch = Float.parseFloat(tkn.substring(3)); } catch (NumberFormatException ignored) { }
+                    }
                 }
             } else {
                 shotFireflies = false;
                 shotBlood = false;
                 shotTimeTicks = -1L;
                 shotWeather = "";
+                shotSkyMode = -1;
+                shotYaw = Float.NaN;
+                shotPitch = Float.NaN;
             }
         } catch (Throwable ignored) {
             shotFireflies = false;
             shotBlood = false;
             shotTimeTicks = -1L;
             shotWeather = "";
+            shotSkyMode = -1;
+            shotYaw = Float.NaN;
+            shotPitch = Float.NaN;
+        }
+        if (mc.player != null && (!Float.isNaN(shotYaw) || !Float.isNaN(shotPitch))) {
+            if (!Float.isNaN(shotYaw)) mc.player.setYaw(shotYaw);
+            if (!Float.isNaN(shotPitch)) mc.player.setPitch(shotPitch);
         }
     }
 
@@ -940,6 +968,26 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     /** 0..1 day phase (0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight) driving the Realistic Sky dome. */
     public float skyDayPhase() { return effectiveTimeOfDayTicks() / 24000f; }
 
+    /** True while the procedural dome owns the sky. */
+    public boolean skyEnabled() { return isEnabled() && skyDome.isEnabled(); }
+
+    /** 0 = auto (by sun height), 1..9 = fixed modes; a sky<N> shot token wins over the setting. */
+    public int skyModeIndex() {
+        if (shotSkyMode >= 0) return shotSkyMode;
+        return switch (skyMode.get()) {
+            case "Ясно" -> 1;
+            case "Утро" -> 2;
+            case "Морозное утро" -> 3;
+            case "Золотое утро" -> 4;
+            case "Закат" -> 5;
+            case "Красный закат" -> 6;
+            case "Тёплый закат" -> 7;
+            case "Летний вечер" -> 8;
+            case "Ночь" -> 9;
+            default -> 0;
+        };
+    }
+
     private boolean weatherIsClear() { return "Clear".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Clear")); }
     private boolean weatherIsRain() { return "Rain".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Rain")); }
     private boolean weatherIsThunder() { return "Thunderstorm".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Thunderstorm")); }
@@ -1036,12 +1084,21 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float snowSparkle() { return snowSparkle.getFloat() / 100f; }
     public float frostEdges() { return frostEdges.getFloat() / 100f; }
 
+    private final float[] sunBuf = new float[3];
     private final float[] sunProjBuf = new float[3];
     private final org.joml.Vector4f tmpVec = new org.joml.Vector4f();
 
-    /** Real direction toward the sun (own-time aware via the world clock override). */
+    /** Direction toward the sun on the unified clock (shot token / own time / world clock). */
     public float[] effectiveSunDirection(ClientWorld world, float tickDelta) {
-        return WorldFx.sunDir(world.getTimeOfDay());
+        double a = skyDayPhase() * Math.PI * 2.0;
+        float sx = (float) Math.cos(a);
+        float sy = (float) Math.sin(a);
+        float sz = 0.22f;
+        float len = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+        sunBuf[0] = sx / len;
+        sunBuf[1] = sy / len;
+        sunBuf[2] = sz / len;
+        return sunBuf;
     }
 
     /** Screen UV (x,y) and facing/visibility gate (z) for real outdoor god-rays (0 in caves or facing away). */
