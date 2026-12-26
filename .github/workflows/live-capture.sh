@@ -307,7 +307,7 @@ EOF
 fi
 
 # ------------------------------------------------------------------ launch client
-env -u CI gradle runClient --no-daemon --console=plain \
+env -u CI gradle clean runClient --no-daemon --console=plain \
     --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
     > "$CAP/gradle.log" 2>&1 &
 GAME_PID=$!

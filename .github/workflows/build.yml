@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set +e -o pipefail
-          gradle build --no-daemon 2>&1 | tee build.log
+          gradle clean build --no-daemon 2>&1 | tee build.log
           status=$?
           if [ $status -ne 0 ]; then
             echo "Build failed with exit code $status"
