@@ -429,10 +429,10 @@ void main() {
         if (sLen > 170.0) sOff *= 170.0 / sLen;
         vec2 sp = cp.xz + sOff;
         vec2 drift = vec2(uTime * 3.0, uTime * 1.1);
-        float midY = uCamPos.y + 64.0 + 88.0 * 0.45;
-        vec3 q = vec3(sp.x * 0.0165 - drift.x * 0.0165,
-                      midY * 0.34 * 0.0165,
-                      sp.y * 0.0165 - drift.y * 0.0165);
+        float midY = uCamPos.y + 105.0 + 135.0 * 0.45;
+        vec3 q = vec3(sp.x * 0.021 - drift.x * 0.021,
+                      midY * 0.34 * 0.021,
+                      sp.y * 0.021 - drift.y * 0.021);
         q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
         vec3 warp = vec3(fbm3warpW(q * 0.85 + vec3(4.7, 1.3, 8.2)),
                          fbm3warpW(q * 0.85 + vec3(9.2, 5.5, 2.8)),
