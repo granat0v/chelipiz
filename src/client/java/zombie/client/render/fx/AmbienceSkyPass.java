@@ -254,9 +254,13 @@ public final class AmbienceSkyPass {
                 snapW = width;
                 snapH = height;
             }
-            int prevFb = glGetIntegerv(GL_FRAMEBUFFER_BINDING);
-            int prevRb = glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING);
-            int prevDb = glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING);
+            int[] bindBuf = new int[1];
+            glGetIntegerv(GL_FRAMEBUFFER_BINDING, bindBuf);
+            int prevFb = bindBuf[0];
+            glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, bindBuf);
+            int prevRb = bindBuf[0];
+            glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, bindBuf);
+            int prevDb = bindBuf[0];
             glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFbo);
             glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depth.getGlId(), 0);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthSnapFbo);
