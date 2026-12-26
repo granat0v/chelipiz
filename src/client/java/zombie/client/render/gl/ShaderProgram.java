@@ -31,8 +31,21 @@ public final class ShaderProgram {
         uniforms.defaultReturnValue(Integer.MIN_VALUE);
     }
 
+    private static final org.slf4j.Logger PROBE_LOG = org.slf4j.LoggerFactory.getLogger("Zombie/ShaderProbe");
+
     public static ShaderProgram fromResources(String name, String vertexPath, String fragmentPath) {
-        return new ShaderProgram(name, Resources.readString(vertexPath), Resources.readString(fragmentPath));
+        String frag = Resources.readString(fragmentPath);
+        // DIAG PROBE (temporary): prove which copy of the shader the game actually loads.
+        try {
+            java.net.URL u = ShaderProgram.class.getClassLoader().getResource(fragmentPath);
+            int clw = frag.indexOf("CLW_BASE");
+            PROBE_LOG.warn("SHADERPROBE {} url={} len={} hash={} clwSnippet={}", name, u, frag.length(),
+                    Integer.toHexString(frag.hashCode()),
+                    clw >= 0 ? frag.substring(clw, Math.min(frag.length(), clw + 40)).replace('\n', ' ') : "ABSENT");
+        } catch (Throwable t) {
+            PROBE_LOG.warn("SHADERPROBE {} probe failed", name, t);
+        }
+        return new ShaderProgram(name, Resources.readString(vertexPath), frag);
     }
 
     /**
