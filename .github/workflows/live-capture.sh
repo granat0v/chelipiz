@@ -340,15 +340,7 @@ env -u CI gradle clean runClient --no-daemon --console=plain \
     --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
     > "$CAP/gradle.log" 2>&1 &
 GAME_PID=$!
-sleep 20
-echo "=== DIAG game cmdline ==="
-for GP in $(ps -eo pid,ppid,args | awk -v pp=$GAME_PID '$2==pp || $2=="'$GAME_PID'" {print $1}'); do echo "child $GP:"; tr '\0' '\n' < /proc/$GP/cmdline 2>/dev/null | head -50; done
-ps aux | grep -i "minecraft\|knot" | grep -v grep | head -5 || true
-echo "=== DIAG game cwd ==="
-ls -l /proc/$GAME_PID/cwd 2>/dev/null || true
-echo "=== DIAG jars in workspace post-build ==="
-find /home/runner/work -name "*.jar" 2>/dev/null | head -30 || true
-echo "=== DIAG end2 ===" 
+echo "=== DIAG end2 (early) ===" 
 
 for i in $(seq 1 90); do
     if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
@@ -361,6 +353,12 @@ for i in $(seq 1 90); do
     sleep 5
 done
 
+echo "=== DIAG3 knot jvm ==="
+for p in /proc/[0-9]*/cmdline; do if tr '\0' ' ' < $p 2>/dev/null | grep -q Knot; then echo "KNOT: $p"; ls -l $(dirname $p)/cwd; tr '\0' '\n' < $p | head -100; fi; done
+echo "=== DIAG3 run/mods + build jars ==="
+ls -la "$RUN/mods" 2>/dev/null || echo "no run/mods"
+find build -name "*.jar" 2>/dev/null | head -20
+echo "=== DIAG3 end ==="
 if [ -n "$WID" ]; then
     WID_DEC=$((16#${WID#0x}))
     wmctrl -i -r "$WID" -b add,fullscreen 2>/dev/null || true
