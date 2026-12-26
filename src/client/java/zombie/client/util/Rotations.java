@@ -386,6 +386,31 @@ public final class Rotations {
     }
 
     /**
+     * The look the packets are carrying right now — the silent rotation itself — or null when
+     * nothing is steering the packet look. The third-person model of the local player is drawn
+     * with exactly this look, so in F5 you see yourself aiming at the target while the
+     * first-person camera stays entirely yours.
+     */
+    public static float[] silentLook() {
+        if (!haveSent) {
+            return null;
+        }
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) {
+            return null;
+        }
+        if (!isAiming()) {
+            // the module let go: the packet look is easing back to the camera — keep drawing it
+            // until it arrives, so the third-person body never snaps
+            if (Math.abs(MathHelper.wrapDegrees(sentYaw - client.player.getYaw())) < 0.5f
+                    && Math.abs(sentPitch - client.player.getPitch()) < 0.5f) {
+                return null;
+            }
+        }
+        return new float[]{sentYaw, sentPitch};
+    }
+
+    /**
      * Stops steering the packet look — it eases back toward the camera over the next ticks.
      * Called when the module that owned the silent look turns off, so no stale look ever lingers.
      */

@@ -110,6 +110,8 @@ public final class AttackAura extends Module {
 
     private LivingEntity locked;
     private Vec3d aimAt;
+    /** Where inside the victim's hitbox the aim point sits (0..1 per axis) — it rides the box. */
+    private Vec3d aimOffset;
     private Vec3d prevAimPoint;
     private long nextAttackAt;
     private long nextMaceAt;
@@ -146,6 +148,7 @@ public final class AttackAura extends Module {
     protected void onDisable() {
         locked = null;
         aimAt = null;
+        aimOffset = null;
         prevAimPoint = null;
         releaseAt = 0;
         SprintReset.cancel();
@@ -187,13 +190,21 @@ public final class AttackAura extends Module {
         } else {
             hit.add(target);
         }
-        if (hit.get(0) != locked || aimAt == null) {
+        // A NEW victim: the human reaction delay starts now (the first strike never lands in the
+        // very tick the target was acquired).
+        if (hit.get(0) != locked) {
             locked = hit.get(0);
-            aimAt = pickAimPoint(client, player, locked);
+            aimOffset = null; // a new body: pick a fresh point on it
             acquireAt = now;
             rampInMs = ThreadLocalRandom.current().nextLong(90, 200);
             attackReadyAt = now + (smoothIn.enabled() ? CombatAssist.reactionDelayMs(bypass.get()) : 0L);
         }
+        // The aim point TRACKS the victim EVERY tick. A silent rotation aimed at where the target
+        // STOOD is not a rotation at all — it never follows a moving player, so the aura just
+        // stares at an empty spot and the ray gate refuses every hit. The point keeps a stable
+        // offset inside the hitbox and rides it as the victim moves, which makes the turn a
+        // smooth human follow — no jitter, no snap.
+        aimAt = trackAimPoint(client, player, locked);
 
         // Shield breaker: an axe against a raised shield. Never while the mace is in hand — a swap
         // mid-fall would throw the whole smash away.
@@ -420,16 +431,19 @@ public final class AttackAura extends Module {
 
     // ---------------------------------------------------------------- bypass profiles
 
-    /** Base per-tick turn cap for the silent layer, per bypass profile — fast enough to stab
-     * a target in the back: a 180° turn lands in two ticks. */
+    /**
+     * Base per-tick turn cap for the silent layer, per bypass profile. These are the numbers a
+     * fast human hand actually produces (FunTime's research puts a legit yaw delta at ~60° + rand
+     * per tick) — fast enough to swing a target standing behind you round in three or four ticks,
+     * but never a teleporting snap: a snap IS the AimModulo360/AimInvalid detection.
+     */
     private float profileTurnCap() {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         return switch (bypass.get()) {
-            // FunTime research: yaw delta cap ~60 + rand, pitch noticeably slower
-            case "PolarAC" -> 90f + random.nextFloat() * 10f;
-            case "ShardAC" -> 80f + random.nextFloat() * 10f;
-            case "GrimNew" -> 100f;
-            default -> 180f; // «Выкл» — no limits at all
+            case "PolarAC" -> 55f + random.nextFloat() * 8f; // FunTime: yaw cap ~60 + rand
+            case "ShardAC" -> 50f + random.nextFloat() * 10f;
+            case "GrimNew" -> 60f + random.nextFloat() * 10f;
+            default -> 150f; // «Выкл» — no anticheat, but still a human-speed flick
         };
     }
 
@@ -572,6 +586,29 @@ public final class AttackAura extends Module {
     private static double smoothNoise(double t, double seed) {
         return (Math.sin(t * 1.7 + seed) + Math.sin(t * 2.9 + seed * 1.7) * 0.6
                 + Math.sin(t * 5.3 + seed * 2.3) * 0.3) / 1.9;
+    }
+
+    /**
+     * The tracked aim point: a stable point ON the victim's body that rides the hitbox as he
+     * moves. This is what makes the silent rotation FOLLOW a moving player tick by tick instead
+     * of aiming at the place he used to be — the rotation is a smooth human follow, never a
+     * jitter and never a snap. The point is re-picked only when the victim changes (or the
+     * visible-point rule forces a new one).
+     */
+    private Vec3d trackAimPoint(MinecraftClient client, ClientPlayerEntity player, LivingEntity target) {
+        var box = target.getBoundingBox();
+        if (aimOffset != null) {
+            return new Vec3d(
+                    box.minX + aimOffset.x * (box.maxX - box.minX),
+                    box.minY + aimOffset.y * (box.maxY - box.minY),
+                    box.minZ + aimOffset.z * (box.maxZ - box.minZ));
+        }
+        Vec3d picked = pickAimPoint(client, player, target);
+        aimOffset = new Vec3d(
+                (picked.x - box.minX) / Math.max(1.0e-4, box.maxX - box.minX),
+                (picked.y - box.minY) / Math.max(1.0e-4, box.maxY - box.minY),
+                (picked.z - box.minZ) / Math.max(1.0e-4, box.maxZ - box.minZ));
+        return picked;
     }
 
     /**
