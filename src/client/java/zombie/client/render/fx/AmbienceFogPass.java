@@ -84,6 +84,7 @@ public final class AmbienceFogPass {
     }
 
     private static boolean fogProbeDone; // DIAG (temporary)
+    private static boolean fogEndProbeDone; // DIAG (temporary)
 
     public static void render() {
         if (!fogProbeDone) { // DIAG PROBE (temporary): main FB state right after sky pass
@@ -292,6 +293,23 @@ public final class AmbienceFogPass {
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
             }
             STATE.restore();
+            if (!fogEndProbeDone) { // DIAG PROBE (temporary)
+                fogEndProbeDone = true;
+                try {
+                    MinecraftClient mc1 = MinecraftClient.getInstance();
+                    if (mc1 != null && mc1.getFramebuffer() != null) {
+                        int w1 = mc1.getFramebuffer().textureWidth, h1 = mc1.getFramebuffer().textureHeight;
+                        java.nio.ByteBuffer px1 = org.lwjgl.system.MemoryUtil.memAlloc(4);
+                        org.lwjgl.opengl.GL11.glReadPixels(Math.min(10, w1 - 1), Math.max(0, h1 - 6), 1, 1,
+                                org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, px1);
+                        LOGGER.warn("FOGPROBE atFogEnd pixel=({},{},{},{})",
+                                px1.get(0) & 0xFF, px1.get(1) & 0xFF, px1.get(2) & 0xFF, px1.get(3) & 0xFF);
+                        org.lwjgl.system.MemoryUtil.memFree(px1);
+                    }
+                } catch (Throwable t) {
+                    LOGGER.warn("FOGPROBE end failed", t);
+                }
+            }
         }
     }
 }

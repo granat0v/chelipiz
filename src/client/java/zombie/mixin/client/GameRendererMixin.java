@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GameRenderer.class)
 public abstract class GameRendererMixin {
+    private static boolean zombieBlockProbeDone; // DIAG (temporary)
     /** Camera animations (zoom, free-look return) advance once per frame, before the camera update. */
     @Inject(method = "render", at = @At("HEAD"))
     private void zombie$cameraFrame(RenderTickCounter tickCounter, boolean tick, CallbackInfo ci) {
@@ -86,6 +87,24 @@ public abstract class GameRendererMixin {
         }
         zombie.client.render.fx.CrashBreadcrumb.mark("mbRet");
         FxProfiler.end(FxProfiler.MOTION_BLUR);
+        if (!zombieBlockProbeDone) { // DIAG PROBE (temporary)
+            zombieBlockProbeDone = true;
+            try {
+                MinecraftClient mc2 = MinecraftClient.getInstance();
+                if (mc2 != null && mc2.getFramebuffer() != null) {
+                    int w2 = mc2.getFramebuffer().textureWidth, h2 = mc2.getFramebuffer().textureHeight;
+                    java.nio.ByteBuffer px2 = org.lwjgl.system.MemoryUtil.memAlloc(4);
+                    org.lwjgl.opengl.GL11.glReadPixels(Math.min(10, w2 - 1), Math.max(0, h2 - 6), 1, 1,
+                            org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, px2);
+                    org.slf4j.LoggerFactory.getLogger("Zombie/BlockProbe").warn(
+                            "BLOCKPROBE afterBlock pixel=({},{},{},{})",
+                            px2.get(0) & 0xFF, px2.get(1) & 0xFF, px2.get(2) & 0xFF, px2.get(3) & 0xFF);
+                    org.lwjgl.system.MemoryUtil.memFree(px2);
+                }
+            } catch (Throwable t) {
+                org.slf4j.LoggerFactory.getLogger("Zombie/BlockProbe").warn("BLOCKPROBE failed", t);
+            }
+        }
     }
 
     /** AspectRatio: the world's projection drawn for another screen ratio, stretched over the real one. */
