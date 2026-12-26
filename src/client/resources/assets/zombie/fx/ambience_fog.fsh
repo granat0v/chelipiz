@@ -159,10 +159,10 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     vec3 q = wp3 * vec3(freqXZ, 0.14, freqXZ);
     q += vec3(uTime * 0.006, uTime * 0.0025, -uTime * 0.005) * (0.4 + 0.6 * max(0.0, uWindSpeed));
     float n = fastShadow ? vnoise3(q) : mistNoise(q, windFast);
-    float halfW = mix(0.40, 0.14, clamp(uContrast, 0.0, 1.5) / 1.5);
+    float halfW = mix(0.32, 0.10, clamp(uContrast, 0.0, 1.5) / 1.5);
     float sculpted = smoothstep(0.5 - halfW, 0.5 + halfW, n);
     // Wider bank/gap contrast: clear lanes between rolling banks become visible 3D structure
-    float minP = (uFogStyle == 6) ? 0.48 : (uFogStyle == 1 ? 0.32 : (uFogStyle == 0 || uFogStyle == 5) ? 0.18 : 0.22);
+    float minP = (uFogStyle == 6) ? 0.36 : (uFogStyle == 1 ? 0.24 : (uFogStyle == 0 || uFogStyle == 5) ? 0.12 : 0.15);
     float maxP = (uFogStyle == 0 || uFogStyle == 5) ? 2.55 : (uFogStyle == 1 || uFogStyle == 6 ? 2.55 : 2.15);
     float wisp = mix(1.0, mix(minP, maxP, sculpted), uDrift * (0.68 + 0.32 * groundBand));
     float swell = 0.86 + 0.20 * sin(uTime * 0.28 * max(0.2, uWindSpeed) + dot(pos.xz, uWindDir) * 0.045)
@@ -175,8 +175,8 @@ float fogSampleDensity(vec3 pos, vec3 windSlow, vec3 windFast, bool fastShadow) 
     // Guaranteed mist floor near the camera (R27 iter2): lanes between banks thin
     // the fog but never open a transparent tunnel -- real ground fog is always
     // present around you, it only thickens and thins as it drifts.
-    float nearFloor = fastShadow ? 0.0 : exp(-camD * 0.014);
-    return baseWeight * (wisp * swell * lace + 0.32 * nearFloor);
+    float nearFloor = fastShadow ? 0.0 : exp(-camD * 0.030);
+    return baseWeight * (wisp * swell * lace + 0.22 * nearFloor);
 }
 
 void main() {
@@ -341,7 +341,7 @@ void main() {
         vec3 ambientFog = baseCool * mix(0.55, 1.35, ambMix);
         // Powder effect: thin sunward edges catch forward scatter, dense cores stay soft
         float powder = 0.78 + 0.42 * exp(-dens * 1.6);
-        vec3 sunGlow = baseWarm * (sunLit * (0.30 + 1.40 * scatter)) * powder * (0.70 + 0.45 * sunLit) + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
+        vec3 sunGlow = baseWarm * (sunLit * (0.32 + 1.65 * scatter)) * powder * (0.70 + 0.45 * sunLit) + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
         vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.90 * dens)
                          + vec3(1.0, 0.92, 0.78) * (pow(max(cosTheta, 0.0), 180.0) * 0.30 + pow(max(cosTheta, 0.0), 24.0) * 0.08) * uGlare * uRays * sunHeight;
         // Aerial perspective: deeper steps melt toward cool sky ambient (distance haze layering)
@@ -351,7 +351,7 @@ void main() {
             float mottle = vnoise3(p * vec3(0.045, 0.09, 0.045) + windSlow * 0.25 + vec3(0.0, uTime * 0.004, 0.0));
             stepLight *= mix(vec3(0.80, 0.88, 1.10), vec3(1.14, 1.05, 0.92), mottle);
             float crest = vnoise3(vec3(p.xz * 0.13 + windSlow.xz * 0.45, p.y * 0.06 + uTime * 0.010));
-            stepLight *= mix(0.84, 1.18, crest * (0.30 + 0.70 * hK));
+            stepLight *= mix(0.78, 1.26, crest * (0.30 + 0.70 * hK));
         }
 
         float wStep = transmittance * (1.0 - stepT);
@@ -398,9 +398,9 @@ void main() {
         sOff *= (sLen > 1.0) ? 1.0 / sLen : 1.0;
         vec2 sp = cp.xz + sOff * 55.0 + windSlow.xz * 0.8;
         float cn = vnoise3(vec3(sp * 0.028, 3.7)) * 0.62 + vnoise3(vec3(sp * 0.070 + vec2(9.1, 4.3), 8.2)) * 0.38;
-        float shThresh = mix(0.72, 0.38, covK);
+        float shThresh = mix(0.68, 0.34, covK);
         float cloudSh = smoothstep(shThresh, shThresh + 0.26, cn) * covK * sunHeight;
-        inScatter *= mix(1.0, 0.50, cloudSh);
+        inScatter *= mix(1.0, 0.44, cloudSh);
     }
 
     if (fogAlpha <= 0.004) {
