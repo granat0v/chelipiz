@@ -26,7 +26,10 @@ public abstract class ClientPlayerInteractionManagerMixin {
             ci.cancel();
             return;
         }
-        Criticals.beforeAttack(target);
+        // Criticals may HOLD a manual hit (crit setup) — then the attack packet never leaves.
+        if (!Criticals.beforeAttack(target)) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "attackBlock", at = @At("HEAD"))

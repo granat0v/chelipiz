@@ -24,7 +24,7 @@ public final class Surround extends Module {
     private final BoolSetting rotate = add(new BoolSetting("Rotate", true));
     private final BoolSetting corners = add(new BoolSetting("Corners", false));
     private final zombie.client.module.setting.ModeSetting bypass = add(
-            new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард"));
+            new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард", "Вулкан", "Матрикс"));
 
     private long nextPlaceAt;
 
@@ -71,7 +71,7 @@ public final class Surround extends Module {
                     continue;
                 }
             }
-            player.getInventory().setSelectedSlot(obsidianSlot);
+            zombie.client.util.ItemSwap.selectSlot(player, obsidianSlot); // real slot packet: silent client-only switches desync the used item
             BlockHitResult hit = new BlockHitResult(clickPoint, Direction.UP, pos.down(), false);
             client.interactionManager.interactBlock(player, Hand.MAIN_HAND, hit);
             player.swingHand(Hand.MAIN_HAND);

@@ -42,6 +42,79 @@ public final class CombatRay {
         return hitsSlab(eye.x, eye.y, eye.z, dirX, dirY, dirZ, minX, minY, minZ, maxX, maxY, maxZ);
     }
 
+    /**
+     * Like {@link #hitsBox} but additionally the intersection must lie within {@code maxDist}
+     * blocks of the eye — the reach gate: a ray through the box at 4 blocks is still an
+     * impossible hit under a 3.0-capped profile, and the server's rewind measures the same
+     * closest-point distance.
+     */
+    public static boolean hitsBoxWithin(Vec3d eye, float yaw, float pitch, Box box, double expand, double maxDist) {
+        double t = rayEntryDistance(eye, yaw, pitch, box, expand);
+        return t >= 0.0 && t <= maxDist;
+    }
+
+    /** Distance from the eye to the closest point of the box (0 when the eye is inside), blocks. */
+    public static double distanceToBox(Vec3d eye, Box box) {
+        double dx = Math.max(0.0, Math.max(box.minX - eye.x, eye.x - box.maxX));
+        double dy = Math.max(0.0, Math.max(box.minY - eye.y, eye.y - box.maxY));
+        double dz = Math.max(0.0, Math.max(box.minZ - eye.z, eye.z - box.maxZ));
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Entry distance of the (yaw, pitch) ray into the expanded box, or -1 when it misses. */
+    public static double rayEntryDistance(Vec3d eye, float yaw, float pitch, Box box, double expand) {
+        double dx = lookDirX(yaw, pitch);
+        double dy = lookDirY(pitch);
+        double dz = lookDirZ(yaw, pitch);
+        double[] slab = slabEntry(eye.x, eye.y, eye.z, dx, dy, dz,
+                box.minX - expand, box.minY - expand, box.minZ - expand,
+                box.maxX + expand, box.maxY + expand, box.maxZ + expand);
+        return slab == null ? -1.0 : slab[0];
+    }
+
+    /**
+     * Slab test returning {entryDistance, exitDistance} or null on a miss. Note the entry can be
+     * 0 when the eye starts inside the expanded box (tMin starts at 0) — that matches vanilla's
+     * own crosshair behaviour for point-blank targets.
+     */
+    private static double[] slabEntry(double ox, double oy, double oz, double dx, double dy, double dz,
+                                      double minX, double minY, double minZ,
+                                      double maxX, double maxY, double maxZ) {
+        double tMin = 0.0;
+        double tMax = Double.MAX_VALUE;
+        if (Math.abs(dx) < 1.0e-9) {
+            if (ox < minX || ox > maxX) return null;
+        } else {
+            double t1 = (minX - ox) / dx;
+            double t2 = (maxX - ox) / dx;
+            if (t1 > t2) { double t = t1; t1 = t2; t2 = t; }
+            tMin = Math.max(tMin, t1);
+            tMax = Math.min(tMax, t2);
+            if (tMin > tMax) return null;
+        }
+        if (Math.abs(dy) < 1.0e-9) {
+            if (oy < minY || oy > maxY) return null;
+        } else {
+            double t1 = (minY - oy) / dy;
+            double t2 = (maxY - oy) / dy;
+            if (t1 > t2) { double t = t1; t1 = t2; t2 = t; }
+            tMin = Math.max(tMin, t1);
+            tMax = Math.min(tMax, t2);
+            if (tMin > tMax) return null;
+        }
+        if (Math.abs(dz) < 1.0e-9) {
+            if (oz < minZ || oz > maxZ) return null;
+        } else {
+            double t1 = (minZ - oz) / dz;
+            double t2 = (maxZ - oz) / dz;
+            if (t1 > t2) { double t = t1; t1 = t2; t2 = t; }
+            tMin = Math.max(tMin, t1);
+            tMax = Math.min(tMax, t2);
+            if (tMin > tMax) return null;
+        }
+        return tMax >= 0.0 ? new double[]{tMin, tMax} : null;
+    }
+
     private static double lookDirX(float yaw, float pitch) {
         return -Math.sin(Math.toRadians(yaw)) * Math.cos(Math.toRadians(pitch));
     }

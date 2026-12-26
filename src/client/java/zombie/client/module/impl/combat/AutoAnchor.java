@@ -30,7 +30,7 @@ public final class AutoAnchor extends Module {
     private final NumberSetting breakDelay = add(new NumberSetting("Break delay", 80, 20, 600, 10, " ms"));
     private final BoolSetting rotate = add(new BoolSetting("Rotate", true));
     private final zombie.client.module.setting.ModeSetting bypass = add(
-            new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард"));
+            new zombie.client.module.setting.ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард", "Вулкан", "Матрикс"));
 
     private BlockPos placedPos;
     private long nextActionAt;
@@ -75,7 +75,7 @@ public final class AutoAnchor extends Module {
                             return; // the click's ray misses the face — an impossible placement under Grim
                         }
                     }
-                    player.getInventory().setSelectedSlot(glowstone);
+                    zombie.client.util.ItemSwap.selectSlot(player, glowstone); // real slot packet: the server must agree which item is used
                     client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(placedPos));
                     player.swingHand(Hand.MAIN_HAND);
                     nextActionAt = now + jitter(placeDelay.getInt());
@@ -148,7 +148,7 @@ public final class AutoAnchor extends Module {
                 return; // the placement ray misses the clicked face — an impossible placement
             }
         }
-        player.getInventory().setSelectedSlot(anchorSlot);
+        zombie.client.util.ItemSwap.selectSlot(player, anchorSlot); // real slot packet, see above
         client.interactionManager.interactBlock(player, Hand.MAIN_HAND, topHit(best.down()));
         player.swingHand(Hand.MAIN_HAND);
         placedPos = best;
