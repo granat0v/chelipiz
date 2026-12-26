@@ -45,6 +45,7 @@ public final class AmbienceSkyPass {
     private static int linear;
     private static boolean broken;
     private static boolean probeDone; // DIAG (temporary)
+    private static boolean probe2Done; // DIAG (temporary)
     private static long retryAt;
     private static int failures;
 
@@ -229,7 +230,7 @@ public final class AmbienceSkyPass {
                 probeDone = true;
                 int err = glGetError();
                 java.nio.ByteBuffer px = MemoryUtil.memAlloc(4);
-                glReadPixels(Math.min(10, rw - 1), Math.min(10, rh - 1), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+                glReadPixels(Math.min(10, rw - 1), Math.max(0, rh - 6), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
                 LOGGER.warn("SKYPROBE pass1 err={} pixel=({},{},{},{}) rw={} rh={} skyW={} skyH={}",
                         err, px.get(0) & 0xFF, px.get(1) & 0xFF, px.get(2) & 0xFF, px.get(3) & 0xFF, rw, rh, skyW, skyH);
                 MemoryUtil.memFree(px);
@@ -270,6 +271,15 @@ public final class AmbienceSkyPass {
             composite.bind();
             composite.setFloat("uStrength", strength);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            if (!probe2Done) { // DIAG PROBE2 (temporary): read main FB sky pixel after composite
+                probe2Done = true;
+                int err2 = glGetError();
+                java.nio.ByteBuffer px2 = MemoryUtil.memAlloc(4);
+                glReadPixels(Math.min(10, width - 1), Math.max(0, height - 6), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px2);
+                LOGGER.warn("SKYPROBE2 mainFB err={} pixel=({},{},{},{}) w={} h={} strength={}",
+                        err2, px2.get(0) & 0xFF, px2.get(1) & 0xFF, px2.get(2) & 0xFF, px2.get(3) & 0xFF, width, height, strength);
+                MemoryUtil.memFree(px2);
+            }
 
             glActiveTexture(GL_TEXTURE1);
             glBindSampler(1, 0);
