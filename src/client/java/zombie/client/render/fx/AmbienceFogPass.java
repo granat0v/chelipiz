@@ -83,7 +83,26 @@ public final class AmbienceFogPass {
         return same;
     }
 
+    private static boolean fogProbeDone; // DIAG (temporary)
+
     public static void render() {
+        if (!fogProbeDone) { // DIAG PROBE (temporary): main FB state right after sky pass
+            fogProbeDone = true;
+            try {
+                MinecraftClient mc0 = MinecraftClient.getInstance();
+                if (mc0 != null && mc0.getFramebuffer() != null) {
+                    int w0 = mc0.getFramebuffer().textureWidth, h0 = mc0.getFramebuffer().textureHeight;
+                    java.nio.ByteBuffer px0 = org.lwjgl.system.MemoryUtil.memAlloc(4);
+                    org.lwjgl.opengl.GL11.glReadPixels(Math.min(10, w0 - 1), Math.max(0, h0 - 6), 1, 1,
+                            org.lwjgl.opengl.GL11.GL_RGBA, org.lwjgl.opengl.GL11.GL_UNSIGNED_BYTE, px0);
+                    LOGGER.warn("FOGPROBE atFogEntry pixel=({},{},{},{})",
+                            px0.get(0) & 0xFF, px0.get(1) & 0xFF, px0.get(2) & 0xFF, px0.get(3) & 0xFF);
+                    org.lwjgl.system.MemoryUtil.memFree(px0);
+                }
+            } catch (Throwable t) {
+                LOGGER.warn("FOGPROBE failed", t);
+            }
+        }
         Ambience amb = Ambience.active();
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
