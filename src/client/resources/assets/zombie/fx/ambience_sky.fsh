@@ -273,7 +273,7 @@ float realCloudProfile(float shape, float billow, float h, float localCov) {
     shape = clamp(shape * 1.62 - 0.30, 0.0, 1.0);
     float thresh = mix(0.80, 0.20, pow(clamp(localCov, 0.0, 1.0), 0.8));
     float topLim = mix(0.45, 1.02, smoothstep(0.28, 0.82, billow));
-    float topFade = 1.0 - smoothstep(topLim - 0.42, topLim + 0.02, h);
+    float topFade = 1.0 - smoothstep(topLim - 0.52, topLim + 0.02, h);
     float prof = smoothstep(0.0, 0.10, h) * topFade * (1.0 - smoothstep(0.82, 1.0, h) * 0.45);
     return smoothstep(thresh, thresh + 0.16, shape) * prof;
 }
@@ -287,7 +287,8 @@ float realCloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
                      fbm3warp(q * 0.85 + vec3(9.2, 5.5, 2.8)),
                      fbm3warp(q * 0.85 + vec3(1.9, 7.4, 4.1)));
     vec3 wq = q + (warp - 0.5) * 2.4;
-    float billow = fbm3light(vec3(wq.x * 0.85, wq.y * 0.60, wq.z * 0.85));
+    float billow = fbm3light(vec3(wq.x * 0.85, wq.y * 0.66, wq.z * 0.85));
+    billow += (vnoise3(wq * 2.3 + vec3(7.7)) - 0.5) * 0.20;
     float erode = vnoise3(wq * 3.1 + vec3(0.0, -uTime * 0.020, 0.0));
     float erodeFine = vnoise3(wq * 5.2 + vec3(3.1, -uTime * 0.028, 1.7));
     float shape = billow * (0.84 - 0.14 * h) + (erode * 0.75 + erodeFine * 0.25) * (0.16 + 0.20 * h) - 0.04;
@@ -299,7 +300,8 @@ float realCloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
     float h = cloudHgt(p);
     vec3 q = vec3(p.x * scale * 1.5 + wind.x, p.y * 0.85, p.z * scale * 1.5 + wind.y);
     q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
-    float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.60, q.z * 0.85));
+    float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.66, q.z * 0.85));
+    billow += (vnoise3(q * 2.3 + vec3(7.7)) - 0.5) * 0.20;
     return realCloudProfile(billow * (0.84 - 0.14 * h) - 0.04, billow, h, cloudClearing(q, coverage));
 }
 
@@ -355,7 +357,7 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt) * (0.62 + 0.62 * slope);
             float thru = hg * exp(-d * 2.6) * silverGain * 0.22;
             vec3 amb = mix(vec3(0.66, 0.62, 0.56), vec3(0.85, 0.93, 1.08), hgt);
-            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.25, 0.0, 1.0)) * amb * (0.82 + 0.28 * hgt)
+            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.25, 0.0, 1.0)) * amb * (0.88 + 0.24 * hgt)
                          + rimCol * (silver * 0.95 + thru);
             float stepA = 1.0 - exp(-d * stepLen * 8.0);
             accum += trans * stepCol * stepA;
@@ -1445,7 +1447,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // Sculpted volumetric clouds lit by the same sun (dusk decks burn toward the sun azimuth)
     vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.44, 0.54, 0.70), dayK);
     cloudShadow = mix(cloudShadow, vec3(0.36, 0.24, 0.30), duskK * 0.55);
-    vec3 cloudLit = mix(vec3(0.30, 0.36, 0.50), vec3(1.24, 1.19, 1.08), dayK);
+    vec3 cloudLit = mix(vec3(0.30, 0.36, 0.50), vec3(1.34, 1.29, 1.16), dayK);
     cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));
     vec3 cloudRim = mix(vec3(0.45, 0.55, 0.80), vec3(1.0, 0.85, 0.62), dayK);
     cloudRim = mix(cloudRim, vec3(1.1, 0.5, 0.25), duskK * 0.8);
