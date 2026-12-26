@@ -47,6 +47,9 @@ public final class AimAssist extends Module {
             .describe("Доводить прицел и по вертикали"));
     private final BoolSetting visiblePoints = add(new BoolSetting("Видимые точки", true)
             .describe("Целиться в видимую точку хитбокса (корректно через блоки)"));
+    private final zombie.client.module.setting.ModeSetting bypass = add(new zombie.client.module.setting.ModeSetting(
+            "Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC", "Vulcan", "Matrix")
+            .describe("Профиль: строже античит — медленнее доводка, больше лаг восприятия, шире мёртвая зона"));
 
     // smooth entry / exit state
     private PlayerEntity locked;
@@ -306,6 +309,15 @@ public final class AimAssist extends Module {
         double ny = smoothNoise(seconds * 0.47, noiseSeed + 31.7);
         double nz = smoothNoise(seconds * 0.51, noiseSeed + 67.3);
         Vec3d aimPoint = trackedPoint.add(nx * amplitude, ny * amplitude * 0.5, nz * amplitude);
+        // imperfect lead: a fraction of the target's velocity, capped — enough to settle the
+        // crosshair on a strafing opponent instead of trailing him forever, never a robot lead
+        Vec3d targetVel = aimTarget.getVelocity();
+        double leadScale = 0.55 + 0.45 * strength;
+        Vec3d lead = new Vec3d(targetVel.x * leadScale, targetVel.y * leadScale * 0.4, targetVel.z * leadScale);
+        if (lead.length() > 0.4) {
+            lead = lead.multiply(0.4 / lead.length());
+        }
+        aimPoint = aimPoint.add(lead);
 
         // desired turn toward the perceived point — this becomes the pending turn the frames pay out
         float[] ang = zombie.client.util.Rotations.anglesTo(aimPoint.x, aimPoint.y, aimPoint.z);
@@ -329,6 +341,11 @@ public final class AimAssist extends Module {
         // dead zone: when the crosshair is on target, a real hand does NOT twitch every tick —
         // it holds still and corrects in small, rare increments.
         double deadZone = 0.35 + rand * 0.35;
+        if ("Vulcan".equals(zombie.client.util.CombatAssist.normalizeBypass(bypass.get()))) {
+            deadZone *= 1.6;
+        } else if ("ShardAC".equals(zombie.client.util.CombatAssist.normalizeBypass(bypass.get()))) {
+            deadZone *= 1.3;
+        }
         double angularError = Math.max(Math.abs(yawDiff), Math.abs(pitchDiff));
         if (angularError < deadZone * 2.0 && strength > 0.6f) {
             wantYawPerTick = 0f;
@@ -350,7 +367,17 @@ public final class AimAssist extends Module {
         // EXPONENTIALLY into the target — speed falls off smoothly as the error shrinks,
         // so the crosshair settles instead of arriving at full speed and stopping dead.
         float speedJitter = 1f + (float) ((dice.nextDouble() - 0.5) * 0.5 * rand);
-        float baseSpeed = 14f * speed.getFloat() * Math.max(0.12f, strength) * speedJitter;
+        // profile ceiling: Vulcan/Shard-class aim models score fast camera deltas even from a
+        // "legit" assist — the stricter the profile, the slower the hand is allowed to be
+        float profileSpeed = switch (zombie.client.util.CombatAssist.normalizeBypass(bypass.get())) {
+            case "Vulcan" -> 0.55f;
+            case "ShardAC" -> 0.7f;
+            case "PolarAC" -> 0.85f;
+            case "Matrix" -> 0.8f;
+            case "Выкл" -> 1.3f;
+            default -> 1.0f; // GrimNew: GCD-only aim check, full human speed
+        };
+        float baseSpeed = 14f * speed.getFloat() * profileSpeed * Math.max(0.12f, strength) * speedJitter;
         // distance-proportional speed: big turns are faster (a real arm swings), small turns gentle
         float yawCap = baseSpeed * MathHelper.clamp(Math.abs(yawDiff) / 22f, 0.12f, 1f);
         float pitchCap = baseSpeed * verticalScale * MathHelper.clamp(Math.abs(pitchDiff) / 14f, 0.12f, 1f);

@@ -70,10 +70,12 @@ public final class ItemSwap {
      * InventoryMove check flags clicks made on the move, so a real hand stops first.
      */
     public static boolean canClickNow(ClientPlayerEntity player, String bypass) {
-        if (!"GrimNew".equals(bypass)) {
-            return true;
-        }
-        return player.getVelocity().horizontalLengthSquared() <= 0.04;
+        return switch (CombatAssist.normalizeBypass(bypass)) {
+            // Grim/Vulcan/Matrix all flag inventory clicks made while moving the same way.
+            case "GrimNew", "DonutSMP", "Vulcan", "Matrix" ->
+                    player.getVelocity().horizontalLengthSquared() <= 0.04;
+            default -> true;
+        };
     }
 
     /**
@@ -92,11 +94,12 @@ public final class ItemSwap {
     /** Humanized pause between actions, per profile — machines are metronomes, hands are not. */
     public static long delayMs(String bypass, int baseMs) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        return switch (bypass) {
+        return switch (CombatAssist.normalizeBypass(bypass)) {
             case "Выкл" -> 0L;
-            case "GrimNew" -> (long) (baseMs * (0.85 + random.nextDouble() * 0.4));
+            case "GrimNew", "DonutSMP" -> (long) (baseMs * (0.85 + random.nextDouble() * 0.4));
             case "PolarAC" -> (long) (baseMs * (0.6 + random.nextDouble() * 0.7));
             case "ShardAC" -> (long) (baseMs * (0.5 + random.nextDouble() * 1.2));
+            case "Vulcan", "Matrix" -> (long) (baseMs * (0.7 + random.nextDouble() * 0.8));
             default -> baseMs;
         };
     }

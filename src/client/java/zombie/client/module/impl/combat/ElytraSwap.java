@@ -31,7 +31,7 @@ public final class ElytraSwap extends Module {
             .describe("Нажми: надеть элитру. Ещё раз: вернуть лучший нагрудник"));
     private final BindSetting fireworkKey = add(new BindSetting("Фейерверки", GLFW.GLFW_KEY_J)
             .describe("Нажми: фейерверки в руку. Ещё раз: вернуть прежний слот"));
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC"));
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC", "Vulcan", "Matrix"));
     private final ModeSetting swap = add(new ModeSetting("Свап", "Умный", "Умный", "Хотбар", "Инвентарь"));
     private final ModeSetting fireworksMode = add(new ModeSetting("Фейерверки: режим", "В руку", "В руку", "Использовать")
             .describe("В руку — просто держать. Использовать — сразу юзать (ускорение в полёте)"));

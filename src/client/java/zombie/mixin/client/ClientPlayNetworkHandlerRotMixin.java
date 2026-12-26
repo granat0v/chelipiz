@@ -33,9 +33,19 @@ public class ClientPlayNetworkHandlerRotMixin {
     @Inject(method = "onPlayerPositionLook", at = @At("RETURN"))
     private void zombie$restoreLook(PlayerPositionLookS2CPacket packet, CallbackInfo ci) {
         MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player != null && NoRotate.isActive()) {
+        if (client.player == null) {
+            return;
+        }
+        if (NoRotate.isActive()) {
             client.player.setYaw(zombie$prevYaw);
             client.player.setPitch(zombie$prevPitch);
+            // keep the silent look: it steps back toward the camera under the per-tick cap,
+            // so the packet stream never jumps by the teleport delta in one tick
+        } else {
+            // vanilla accepted the server's yaw — re-base the continuous sent yaw onto it.
+            // This is the one legal rebase (the server just redefined the facing), and it
+            // stops the next movement packet from stepping from a stale pre-teleport look.
+            zombie.client.util.Rotations.resyncAfterTeleport(client.player);
         }
     }
 }

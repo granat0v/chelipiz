@@ -40,8 +40,8 @@ import zombie.client.util.Rotations;
  * strict server-order behaviour Grim validates) and DonutSMP (the same core, faster timing).
  */
 public final class AutoCrystal extends Module {
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "GrimNew", "DonutSMP")
-            .describe("Профиль обхода: GrimNew — строгий порядок пакетов, DonutSMP — то же ядро, быстрее тайминг"));
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "GrimNew", "DonutSMP", "PolarAC", "ShardAC", "Vulcan")
+            .describe("Профиль обхода: GrimNew — строгий порядок пакетов, DonutSMP — то же ядро, быстрее тайминг; Polar/Shard/Vulcan — шире джиттер таймингов"));
     private final NumberSetting range = add(new NumberSetting("Радиус", 4.5, 2.5, 6.0, 0.1, " бл."));
     private final NumberSetting minDamage = add(new NumberSetting("Мин. урон", 6.0, 1.0, 20.0, 0.5));
     private final NumberSetting maxSelf = add(new NumberSetting("Макс. по себе", 8.0, 0.0, 20.0, 0.5));
@@ -165,6 +165,11 @@ public final class AutoCrystal extends Module {
             player.swingHand(Hand.MAIN_HAND);
             combatUntil = now + combatWindow.getInt() * 1000L;
             nextBreakAt = now + delay(breakDelay.getInt());
+            // ONE action per tick: the break is judged against this tick's movement packet.
+            // Placing in the same tick would flick the look again and the packet would carry
+            // the PLACE look — the crystal ray was validated against the break look and could
+            // miss under the sent one. The place waits for the next tick.
+            return;
         }
 
         // PLACE — instant: the best obsidian/bedrock base around the target. Skipped only while
@@ -385,6 +390,14 @@ public final class AutoCrystal extends Module {
         }
         if (bypass.is("DonutSMP")) {
             return baseMs; // DonutSMP: exact, fast — their Grim config tolerates it
+        }
+        String profile = CombatAssist.normalizeBypass(bypass.get());
+        if ("ShardAC".equals(profile) || "Vulcan".equals(profile)) {
+            // window models read inter-action intervals directly: no metronome, ever
+            return (long) (baseMs * (0.55 + ThreadLocalRandom.current().nextDouble() * 1.15));
+        }
+        if ("PolarAC".equals(profile)) {
+            return (long) (baseMs * (0.65 + ThreadLocalRandom.current().nextDouble() * 0.8));
         }
         // GrimNew: a touch of human jitter, Grim does not love metronomes
         return (long) (baseMs * (0.8 + ThreadLocalRandom.current().nextDouble() * 0.45));

@@ -58,12 +58,13 @@ public final class AttackAura extends Module {
     private final ModeSetting mode = add(new ModeSetting("Режим", "Одна цель", "Одна цель", "Переключение", "Несколько"));
     private final NumberSetting range = add(new NumberSetting("Радиус", 3.4, 2.5, 6.0, 0.1, " бл."));
     private final NumberSetting wallRange = add(new NumberSetting("Сквозь стены", 0.0, 0.0, 6.0, 0.1, " бл."));
-    private final NumberSetting perHit = add(new NumberSetting("Цели за удар", 2, 2, 6, 1)
+    private final NumberSetting perHit = add(new NumberSetting("Цели в очереди", 2, 2, 6, 1)
+            .describe("Сколько целей держать в очереди ударов: по одному пакету удара в тик, остальные — следующими тиками")
             .visibleWhen(() -> mode.is("Несколько")));
     private final MultiSetting targets = add(new MultiSetting("Цели", List.of("Игроки", "Мобы", "Животные", "Невидимые"), "Игроки", "Мобы"));
     private final ModeSetting sort = add(new ModeSetting("Сначала", "Ближние", "Ближние", "Слабые", "По прицелу", "Броня", "Откат"));
     private final NumberSetting fov = add(new NumberSetting("Обзор", 180, 1, 180, 5, "°"));
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC")
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC", "Vulcan", "Matrix")
             .describe("Профиль поведения ротаций под конкретный античит: реальные тиковые сайлент-ротации и обходы под каждый"));
     private final ModeSetting rotation = add(new ModeSetting("Повороты", "Пакетные", "Пакетные", "Выкл"));
     private final NumberSetting smoothness = add(new NumberSetting("Плавность", 1.0, 0.3, 1.5, 0.05, "x")
@@ -237,8 +238,9 @@ public final class AttackAura extends Module {
             // walking player's movement is explainable by strafing under any look; the sprint
             // guard (not a clamp) is what keeps it legal under Grim's movement simulation.
             float maxStep = profileTurnCap() * smoothness.getFloat() * Math.max(0.35f, strength);
-            Vec3d goal = profileShapeGoal(player, noisy, now);
-            Rotations.aimAt(goal.x, goal.y, goal.z, maxStep, true, profileSprintGuard());
+            float[] goalAng = Rotations.anglesTo(noisy.x, noisy.y, noisy.z);
+            float[] shaped = profileShapeAngles(player, goalAng[0], goalAng[1], now);
+            Rotations.aimAtAngles(shaped[0], shaped[1], maxStep, true, profileSprintGuard());
             settled = attackRayHits(player, locked, false);
         } else {
             // «Выкл» — the movement packet carries the camera look; the same ray decides.
@@ -277,11 +279,18 @@ public final class AttackAura extends Module {
         if (timing.is("Кулдаун") && player.getAttackCooldownProgress(0.5f) < cooldown.get() / 100.0 && !critWindow) {
             return;
         }
-        // Shard Nano 2 reads the rotation window around every attack — under «Шард» the turn must be
-        // FINISHED before the attack tick, so the attack tick itself stays quiet: no rotation
-        // spike anywhere in the 32-tick window the model scores.
-        if (!silentFlight && bypass.is("ShardAC") && rotation.is("Пакетные") && !Rotations.isSettled(1.5f)) {
-            return;
+        // Shard Nano 2 reads the rotation window around every attack (delta + acceleration);
+        // Vulcan's Aim heuristics read the same features coarser. Under those profiles the turn
+        // must be FINISHED before the attack tick: settled on the target AND no acceleration
+        // spike in this tick's predicted packet step vs last tick's sent step. Judged on the
+        // PACKET look (Rotations), never the camera — a silent turn is invisible on camera and
+        // very visible to the server. A smooth constant follow (small step, small accel) still
+        // fires — hands tracking a moving opponent do exactly that.
+        if (!silentFlight && rotation.is("Пакетные")
+                && (bypass.is("ShardAC") || bypass.is("Vulcan"))) {
+            if (!Rotations.isSettled(1.5f) || rotationAccelSpike(1.6f)) {
+                return;
+            }
         }
         if (!settled) {
             return; // finish the turn first — the hit would fail or flag otherwise
@@ -301,22 +310,30 @@ public final class AttackAura extends Module {
             }
         }
 
-        // The hit itself — vanilla already drops sprint server-side on every attack, so nothing
-        // needs to be sent before it. After the hit comes the human part: a real W-tap, rare and
-        // gentle, which restores sprint for the NEXT hit's bonus without any twitching.
-        executeAttack(client, player, hit, noisy, flightLook);
+        // Crit intent: a sprinting hit is a sprint-knockback hit, never a crit — release sprint
+        // (one STOP, before the attack packet) so a falling charged strike actually crits.
+        if ((smartCrit.enabled() || onlyCrit.enabled()) && CombatAssist.critReleaseReady(player)) {
+            CombatAssist.releaseSprintForCrit(player);
+        }
+        // The hit itself. After it comes the human part: a real W-tap, rare and gentle, which
+        // restores sprint for the NEXT hit's bonus without any twitching.
+        LivingEntity struck = executeAttack(client, player, hit, noisy, flightLook);
+        if (struck == null) {
+            return; // no victim's ray passed this tick — no swing, no cadence consumed
+        }
         if (sprintReset.enabled()) {
             SprintReset.afterHit(player);
         }
 
-        lastTarget = hit.get(0);
+        lastTarget = struck;
         lastTargetAt = now;
         lastHitAt = now;
         scheduleNext(now, critWindow);
     }
 
-    /** The look packet on the attack tick — this is where the bypass profiles really differ. */
-    private void executeAttack(MinecraftClient client, ClientPlayerEntity player, List<LivingEntity> hit, Vec3d noisy, boolean flightLook) {
+    /** The look packet on the attack tick — this is where the bypass profiles really differ.
+     *  Returns the victim actually struck this tick, or null when no ray gate passed. */
+    private LivingEntity executeAttack(MinecraftClient client, ClientPlayerEntity player, List<LivingEntity> hit, Vec3d noisy, boolean flightLook) {
         if (rotation.is("Пакетные") && !flightLook && bypass.is("Выкл")) {
             // «Выкл» may snap — but as a GCD-quantized human flick riding this tick's own
             // movement packet, never as an extra packet (a second move packet per tick is a
@@ -327,10 +344,33 @@ public final class AttackAura extends Module {
             float[] ang = Rotations.anglesTo(noisy.x, noisy.y, noisy.z);
             Rotations.setFlickLook(ang[0], ang[1], CombatAssist.flickCapDeg(bypass.get()));
         }
+        // Every victim passes its OWN ray gate under the look this tick's packet carries, and
+        // at most ONE attack packet leaves per tick: a human clicks once, and several interact
+        // packets in one tick against different boxes (most of whose rays miss) is exactly the
+        // impossible-hit pattern combat checks flag. Queued victims are picked up next ticks.
         for (LivingEntity victim : hit) {
+            if (!attackRayHits(player, victim, flightLook)) {
+                continue;
+            }
             client.interactionManager.attackEntity(player, victim);
+            player.swingHand(Hand.MAIN_HAND);
+            lastTarget = victim;
+            return victim;
         }
-        player.swingHand(Hand.MAIN_HAND);
+        return null;
+    }
+
+    /** This tick's predicted packet-step acceleration vs last tick's sent step, per axis. */
+    private boolean rotationAccelSpike(float thresholdDeg) {
+        if (!Rotations.hasSent()) {
+            return false;
+        }
+        float[] predicted = Rotations.lookThisTick();
+        float stepYaw = MathHelper.wrapDegrees(predicted[0] - Rotations.sentYaw());
+        float stepPitch = predicted[1] - Rotations.sentPitch();
+        float accelYaw = Math.abs(Math.abs(stepYaw) - Math.abs(Rotations.lastStepYaw()));
+        float accelPitch = Math.abs(Math.abs(stepPitch) - Math.abs(Rotations.lastStepPitch()));
+        return accelYaw > thresholdDeg || accelPitch > thresholdDeg;
     }
 
     private static float clampAbs(float value, float max) {
@@ -438,13 +478,9 @@ public final class AttackAura extends Module {
      * but never a teleporting snap: a snap IS the AimModulo360/AimInvalid detection.
      */
     private float profileTurnCap() {
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        return switch (bypass.get()) {
-            case "PolarAC" -> 55f + random.nextFloat() * 8f; // FunTime: yaw cap ~60 + rand
-            case "ShardAC" -> 50f + random.nextFloat() * 10f;
-            case "GrimNew" -> 60f + random.nextFloat() * 10f;
-            default -> 150f; // «Выкл» — no anticheat, but still a human-speed flick
-        };
+        // caps live in CombatAssist (single source of truth): Vulcan tightest (AimA/B snap +
+        // constant-rotation heuristics), then Shard's window, Polar, Grim's GCD-only aim check.
+        return CombatAssist.turnCapDeg(bypass.get()) + ThreadLocalRandom.current().nextFloat() * 6f;
     }
 
     /** Sprint-guard angle per profile: past this divergence between the packet look and the
@@ -456,60 +492,67 @@ public final class AttackAura extends Module {
     /**
      * Shapes the aim goal per profile — this is where the "real bypasses" live, not in names:
      * correlated non-linear axis deltas (humans never move one axis in perfect isolation and never
-     * at constant speed), and the idle behaviour after a hit.
+     * at constant speed), per-profile yaw/pitch caps, and the idle behaviour after a hit.
+     * Works directly on angles now (the old version rebuilt a world point at the original
+     * distance, which distorted pitch whenever the point sat at an odd distance).
      */
-    private Vec3d profileShapeGoal(ClientPlayerEntity player, Vec3d goal, long now) {
-        if (!bypass.is("PolarAC") && !bypass.is("ShardAC")) {
-            return goal;
+    private float[] profileShapeAngles(ClientPlayerEntity player, float goalYaw, float goalPitch, long now) {
+        String profile = CombatAssist.normalizeBypass(bypass.get());
+        if ("Выкл".equals(profile) || "GrimNew".equals(profile) || "DonutSMP".equals(profile)) {
+            return new float[]{goalYaw, goalPitch};
         }
-        float[] ang = Rotations.anglesTo(goal.x, goal.y, goal.z);
         float baseYaw = Rotations.hasSent() ? Rotations.sentYaw() : player.getYaw();
         float basePitch = Rotations.hasSent() ? Rotations.sentPitch() : player.getPitch();
-        float dy = MathHelper.wrapDegrees(ang[0] - baseYaw);
-        float dp = ang[1] - basePitch;
+        float dy = MathHelper.wrapDegrees(goalYaw - baseYaw);
+        float dp = goalPitch - basePitch;
         ThreadLocalRandom random = ThreadLocalRandom.current();
 
         // correlated deltas: if one axis barely moves while the other does, humans still drift the
-        // quiet axis a little — exactly what FunTime-style guides demand against neural checks
+        // quiet axis a little — exactly what FunTime-style neural checks demand
         if (Math.abs(dy) > 1.0f && Math.abs(dp) < 0.12f) {
             dp += (random.nextBoolean() ? 1 : -1) * (0.1f + random.nextFloat() * 0.4f);
         } else if (Math.abs(dp) > 0.6f && Math.abs(dy) < 0.12f) {
             dy += (random.nextBoolean() ? 1 : -1) * (0.1f + random.nextFloat() * 0.4f);
         }
-        // per-tick speed jitter — never two identical deltas in a row (non-linear rotation)
-        float jitter = 0.9f + random.nextFloat() * 0.25f;
-        float yawCap = bypass.is("PolarAC") ? 60f + random.nextFloat() * 8f : 55f + random.nextFloat() * 10f;
-        float pitchCap = bypass.is("PolarAC") ? 23.1f + random.nextFloat() * 3.4f : 20f + random.nextFloat() * 4f;
+        // per-tick speed jitter — never two identical deltas in a row (non-linear rotation);
+        // Vulcan's constant-rotation heuristic is the strictest about this, jitter widest there
+        float jitterSpread = "Vulcan".equals(profile) ? 0.35f : 0.25f;
+        float jitter = 1.0f - jitterSpread / 2f + random.nextFloat() * jitterSpread;
+        float yawCap = CombatAssist.turnCapDeg(bypass.get()) + random.nextFloat() * 8f;
+        float pitchCap = CombatAssist.pitchCapDeg(bypass.get()) + random.nextFloat() * 3f;
         dy = clampAbs(dy * jitter, yawCap);
         dp = clampAbs(dp * jitter, pitchCap);
 
         float newYaw = baseYaw + dy;
         float newPitch = MathHelper.clamp(basePitch + dp, -89f, 90f);
 
-        // idle behaviour after a hit (PolarAC, from the FunTimeRotation guide): right after a hit
-        // a real hand holds the aim steady for a moment, then shakes softly. ShardAC instead
-        // keeps a permanent micro-drift — a frozen look would show as zero deltas in its window.
+        // idle behaviour after a hit: a real hand holds the aim steady for a BEAT after the
+        // click (the old 535 ms Polar freeze was nearly a whole sword cooldown — the aura
+        // stopped tracking for half a second after every hit), then micro-drifts. Shard/Vulcan
+        // keep a permanent small drift — a frozen look reads as zero deltas in their windows.
         long sinceHit = now - lastHitAt;
-        if (bypass.is("PolarAC") && sinceHit < 535L) {
-            newYaw = baseYaw + clampAbs(dy, 0.6f);
-            newPitch = basePitch + clampAbs(dp, 0.4f);
-        } else if (bypass.is("PolarAC")) {
-            double t = (now % 100000L) / 1000.0;
-            newYaw += (float) Math.sin(t * 2.1 + shakeSeed) * 1.4f;
-            newPitch += (float) Math.sin(t * 1.7 + shakeSeed * 1.3) * 0.9f;
-        } else if (bypass.is("ShardAC")) {
-            newYaw += (float) Math.sin((now % 100000L) / 1000.0 * 2.3 + shakeSeed) * 0.6f;
-            newPitch += (float) Math.sin((now % 100000L) / 1000.0 * 1.9 + shakeSeed * 0.7) * 0.4f;
+        double t = (now % 100000L) / 1000.0;
+        if ("PolarAC".equals(profile)) {
+            if (sinceHit < 150L) {
+                newYaw = baseYaw + clampAbs(dy, 0.6f);
+                newPitch = basePitch + clampAbs(dp, 0.4f);
+            } else {
+                newYaw += (float) Math.sin(t * 2.1 + shakeSeed) * 1.2f;
+                newPitch += (float) Math.sin(t * 1.7 + shakeSeed * 1.3) * 0.8f;
+            }
+        } else if ("ShardAC".equals(profile)) {
+            newYaw += (float) Math.sin(t * 2.3 + shakeSeed) * 0.6f;
+            newPitch += (float) Math.sin(t * 1.9 + shakeSeed * 0.7) * 0.4f;
+        } else if ("Vulcan".equals(profile)) {
+            // Vulcan punishes BOTH constant deltas and dead-still aim: an irregular low-freq drift
+            newYaw += (float) (Math.sin(t * 1.7 + shakeSeed) * 0.9f + Math.sin(t * 3.9 + shakeSeed * 2.1) * 0.35f);
+            newPitch += (float) (Math.sin(t * 1.3 + shakeSeed * 1.4) * 0.6f + Math.sin(t * 3.1 + shakeSeed) * 0.25f);
+        } else if ("Matrix".equals(profile)) {
+            newYaw += (float) Math.sin(t * 2.0 + shakeSeed) * 0.8f;
+            newPitch += (float) Math.sin(t * 1.6 + shakeSeed * 1.2) * 0.5f;
         }
 
-        // rebuild the world point from the shaped angles, at the original distance
-        double distance = Math.max(1.0, goal.distanceTo(player.getEyePos()));
-        Vec3d eyes = player.getEyePos();
-        double yawRad = Math.toRadians(newYaw);
-        double pitchRad = Math.toRadians(newPitch);
-        double cosP = Math.cos(pitchRad);
-        return eyes.add(-Math.sin(yawRad) * cosP * distance, -Math.sin(pitchRad) * distance,
-                Math.cos(yawRad) * cosP * distance);
+        return new float[]{newYaw, MathHelper.clamp(newPitch, -89f, 90f)};
     }
 
     private void scheduleNext(long now, boolean critWindow) {
@@ -523,7 +566,7 @@ public final class AttackAura extends Module {
         double roll = ThreadLocalRandom.current().nextDouble();
         // irregular attack cadence — no periodicity in "ticks since attack" (ShardAC's window
         // feature): occasional hesitation, and the crit window never hesitates
-        if (!critWindow && roll < (bypass.is("ShardAC") ? 0.10 : 0.05)) {
+        if (!critWindow && roll < ((bypass.is("ShardAC") || bypass.is("Vulcan")) ? 0.10 : 0.05)) {
             extra += ThreadLocalRandom.current().nextLong(120, 280);
         }
         nextAttackAt = now + extra;
@@ -532,7 +575,7 @@ public final class AttackAura extends Module {
     private double clickChaos() {
         return switch (bypass.get()) {
             case "GrimNew" -> 0.35;
-            case "PolarAC", "ShardAC" -> 0.5;
+            case "PolarAC", "ShardAC", "Vulcan", "Matrix" -> 0.5;
             default -> 0.25;
         };
     }
@@ -597,18 +640,46 @@ public final class AttackAura extends Module {
      */
     private Vec3d trackAimPoint(MinecraftClient client, ClientPlayerEntity player, LivingEntity target) {
         var box = target.getBoundingBox();
+        Vec3d base;
         if (aimOffset != null) {
-            return new Vec3d(
+            base = new Vec3d(
                     box.minX + aimOffset.x * (box.maxX - box.minX),
                     box.minY + aimOffset.y * (box.maxY - box.minY),
                     box.minZ + aimOffset.z * (box.maxZ - box.minZ));
+        } else {
+            Vec3d picked = pickAimPoint(client, player, target);
+            aimOffset = new Vec3d(
+                    (picked.x - box.minX) / Math.max(1.0e-4, box.maxX - box.minX),
+                    (picked.y - box.minY) / Math.max(1.0e-4, box.maxY - box.minY),
+                    (picked.z - box.minZ) / Math.max(1.0e-4, box.maxZ - box.minZ));
+            base = picked;
         }
-        Vec3d picked = pickAimPoint(client, player, target);
-        aimOffset = new Vec3d(
-                (picked.x - box.minX) / Math.max(1.0e-4, box.maxX - box.minX),
-                (picked.y - box.minY) / Math.max(1.0e-4, box.maxY - box.minY),
-                (picked.z - box.minZ) / Math.max(1.0e-4, box.maxZ - box.minZ));
-        return picked;
+        return predictiveLead(player, target, base);
+    }
+
+    /**
+     * Leads a moving victim: the turn takes a few ticks, and a point ridden at the victim's
+     * CURRENT box position makes the rotation chase from behind (the ray gate then refuses
+     * hits on a strafing target, or the aim lags visibly). The lead scales with how many ticks
+     * the turn still needs (remaining angular error / per-tick cap), is damped (0.65 — a human
+     * leads imperfectly), and is clamped to 0.6 blocks so the goal never leaves the body.
+     */
+    private Vec3d predictiveLead(ClientPlayerEntity player, LivingEntity target, Vec3d point) {
+        Vec3d vel = target.getVelocity();
+        if (vel.lengthSquared() < 1.0e-6) {
+            return point;
+        }
+        double err = Rotations.angularError();
+        double cap = Math.max(8.0, profileTurnCap() * smoothness.getFloat());
+        double ticks = MathHelper.clamp(err / cap, 0.0, 2.5);
+        if (ticks <= 0.05) {
+            return point;
+        }
+        Vec3d lead = new Vec3d(vel.x * ticks * 0.65, vel.y * ticks * 0.3, vel.z * ticks * 0.65);
+        if (lead.length() > 0.6) {
+            lead = lead.multiply(0.6 / lead.length());
+        }
+        return point.add(lead);
     }
 
     /**
@@ -773,7 +844,7 @@ public final class AttackAura extends Module {
             ItemStack stack = player.getInventory().getStack(slot);
             if (!stack.isEmpty() && String.valueOf(net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath()).contains("axe")) {
                 if (player.getInventory().getSelectedSlot() != slot) {
-                    player.getInventory().setSelectedSlot(slot);
+                    zombie.client.util.ItemSwap.selectSlot(player, slot);
                     // a real hand scrolls, then hits — never in the same instant as the switch
                     nextAttackAt = Math.max(nextAttackAt,
                             System.currentTimeMillis() + CombatAssist.slotSwapGapMs(bypass.get()));

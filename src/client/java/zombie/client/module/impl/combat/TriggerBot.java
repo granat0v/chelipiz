@@ -36,7 +36,7 @@ import zombie.client.util.SprintReset;
  * perfect pair with AimAssist.
  *
  * <p>Bypasses: «Грим» — hard reach cap 3.0, human reaction; «Полар» — FunTime-style timing;
- * «Шард» — a real bypass of Shard Nano 2 (SpaceTime): a transformer reading a 32-tick window
+ * «Шард»/«Вулкан» — a real bypass of Shard Nano 2 (SpaceTime) / Vulcan's aim windows: a transformer reading a 32-tick window
  * around every attack (delta yaw/pitch, attack_this_tick, ticks_since_attack, yaw/pitch
  * acceleration), threshold 0.9. So under «Шард» the hit only ever lands in a rotation-quiet tick
  * — the turn is finished and its acceleration has died BEFORE the attack tick, so the window the
@@ -57,7 +57,7 @@ public final class TriggerBot extends Module {
     private final NumberSetting cooldown = add(new NumberSetting("Cooldown", 95, 50, 100, 1, "%"));
     private final BoolSetting players = add(new BoolSetting("Players", true));
     private final BoolSetting mobs = add(new BoolSetting("Mobs", false));
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард"));
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "Грим", "Выкл", "Грим", "Полар", "Шард", "Вулкан", "Матрикс"));
     private final BoolSetting smartCrit = add(new BoolSetting("Умные криты", true)
             .describe("Держать удар ради крита и бить сразу, когда окно крита открыто"));
     private final BoolSetting autoJump = add(new BoolSetting("Прыжок для критов", false)
@@ -215,14 +215,27 @@ public final class TriggerBot extends Module {
             return;
         }
 
-        // ---- Shard Nano 2 (SpaceTime) bypass: the model reads a 32-tick window around the
-        // attack — delta yaw/pitch, attack_this_tick, ticks_since_attack, yaw/pitch acceleration.
-        // So the hit only ever lands in a ROTATION-QUIET tick: the turn is finished and its
-        // acceleration has died BEFORE the attack tick — the window contains no spike at all.
-        if (bypass.is("Шард")) {
-            boolean rotationQuiet = Math.abs(deltaYaw) < 0.08f && Math.abs(deltaPitch) < 0.08f
-                    && Math.abs(accelYaw) <= 0.03f && Math.abs(accelPitch) <= 0.03f;
-            if (!rotationQuiet || AimAssist.appliedYawDelta() > 0.15f) {
+        // ---- Shard Nano 2 (SpaceTime) / Vulcan window bypass: both read a rotation window
+        // around the attack — delta yaw/pitch, attack_this_tick, ticks_since_attack,
+        // yaw/pitch acceleration. The hit only ever lands in a ROTATION-QUIET tick: the turn is
+        // finished and its acceleration has died BEFORE the attack tick. Judged on the PACKET
+        // look (what the server recorded), not the camera — TriggerBot itself never rotates,
+        // but a silent aura/AimAssist path can be turning the packet while the camera is still,
+        // and the old camera-delta gate called that "quiet". Vulcan's version is coarser: a
+        // smooth constant micro-follow is fine there, only acceleration spikes are held.
+        String profile = CombatAssist.normalizeBypass(bypass.get());
+        if ("ShardAC".equals(profile) || "Vulcan".equals(profile)) {
+            float[] predicted = Rotations.lookThisTick();
+            float stepYaw = Rotations.hasSent() ? MathHelper.wrapDegrees(predicted[0] - Rotations.sentYaw()) : deltaYaw;
+            float stepPitch = Rotations.hasSent() ? predicted[1] - Rotations.sentPitch() : deltaPitch;
+            float pAccelYaw = Math.abs(Math.abs(stepYaw) - Math.abs(Rotations.lastStepYaw()));
+            float pAccelPitch = Math.abs(Math.abs(stepPitch) - Math.abs(Rotations.lastStepPitch()));
+            boolean quiet = "ShardAC".equals(profile)
+                    ? Math.abs(stepYaw) < 0.12f && Math.abs(stepPitch) < 0.12f
+                            && pAccelYaw <= 0.10f && pAccelPitch <= 0.10f
+                    : Math.abs(stepYaw) <= 1.5f && Math.abs(stepPitch) <= 1.5f
+                            && pAccelYaw <= 1.2f && pAccelPitch <= 1.2f;
+            if (!quiet || AimAssist.appliedYawDelta() > 0.15f) {
                 return;
             }
         }
@@ -241,6 +254,10 @@ public final class TriggerBot extends Module {
                 aimed.getBoundingBox(), 0.1)) {
             return;
         }
+        // a sprinting hit cannot crit: release sprint (one STOP) so this falling strike crits
+        if (critsOn && CombatAssist.critReleaseReady(player)) {
+            CombatAssist.releaseSprintForCrit(player);
+        }
         client.interactionManager.attackEntity(player, aimed);
         player.swingHand(Hand.MAIN_HAND);
         // vanilla drops sprint server-side on the hit itself; the reset is the human W-tap after it
@@ -252,7 +269,7 @@ public final class TriggerBot extends Module {
         // "ticks since attack" inside the 32-tick window never becomes a metronome the model
         // can lock onto. Grim/Polar just get a plain human delay.
         long interval = triggerDelay();
-        if (bypass.is("Шард") && !recentIntervals.isEmpty()) {
+        if (("ShardAC".equals(profile) || "Vulcan".equals(profile)) && !recentIntervals.isEmpty()) {
             int guard = 0;
             while (guard++ < 4 && tooCloseToRecent(interval)) {
                 interval += ThreadLocalRandom.current().nextLong(45, 110);

@@ -45,7 +45,7 @@ import zombie.client.util.Rotations;
  * the attack window the Shard Nano 2 model reads stays quiet.
  */
 public final class ElytraTarget extends Module {
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC")
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC", "Vulcan", "Matrix")
             .describe("Профиль поведения полёта под конкретный античит"));
     private final ModeSetting control = add(new ModeSetting("Управление полётом", "Сайлент", "Сайлент", "Камера")
             .describe("Сайлент: летим по курсу, камера свободна. Камера: рулим камерой, как раньше"));
@@ -217,7 +217,9 @@ public final class ElytraTarget extends Module {
                 && player.getAttackCooldownProgress(0.5f) >= 0.9f) {
             // ShardAC: the course must be settled before the strike tick — the window the
             // Shard Nano 2 model reads stays quiet around the attack
-            boolean shardQuiet = !bypass.is("ShardAC") || steerStep < 2.5f;
+            String prof = CombatAssist.normalizeBypass(byp);
+            boolean shardQuiet = !"ShardAC".equals(prof) && !"Vulcan".equals(prof)
+                    || steerStep < ("Vulcan".equals(prof) ? 4.0f : 2.5f);
             if (shardQuiet) {
                 strikeInFlight(client, player, silent, byp, now);
             }
@@ -282,7 +284,8 @@ public final class ElytraTarget extends Module {
         float noisePitch = (float) Math.sin(t * 2.3 + noiseSeed * 1.7) * noiseAmp * 0.5f;
         // PolarAC: correlated non-linear deltas — if one axis barely moves while the other does,
         // the quiet axis drifts a little too (the FunTime guides' rule against neural checks)
-        if (bypass.is("PolarAC")) {
+        String profile = CombatAssist.normalizeBypass(byp);
+        if ("PolarAC".equals(profile) || "Vulcan".equals(profile) || "Matrix".equals(profile)) {
             ThreadLocalRandom dice = ThreadLocalRandom.current();
             if (Math.abs(dy) > 1.0f && Math.abs(dp) < 0.12f) {
                 dp += (dice.nextBoolean() ? 1 : -1) * (0.1f + dice.nextFloat() * 0.4f);
@@ -312,7 +315,9 @@ public final class ElytraTarget extends Module {
         lastPitchStep = pitchStep;
 
         if (silent) {
-            courseYaw = MathHelper.wrapDegrees(courseYaw + yawStep);
+            // CONTINUOUS course yaw — wrapping it into ±180 is the AimModulo360 signature
+            // (see Rotations): a pilot who has circled once reports 360+ and so must the course
+            courseYaw = courseYaw + yawStep;
             coursePitch = MathHelper.clamp(coursePitch + pitchStep, -85f, 85f);
             ElytraSilentLook.setCourse(courseYaw, coursePitch);
         } else {

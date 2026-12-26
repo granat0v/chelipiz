@@ -33,7 +33,7 @@ import zombie.client.util.Rotations;
 public final class ClickPearl extends Module {
     private final BindSetting throwKey = add(new BindSetting("Бинд", GLFW.GLFW_KEY_G)
             .describe("Нажми — жемчуг мгновенно летит туда, куда смотришь"));
-    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC")
+    private final ModeSetting bypass = add(new ModeSetting("Обход", "GrimNew", "Выкл", "GrimNew", "PolarAC", "ShardAC", "Vulcan", "Matrix")
             .describe("Свой античит только для этой функции"));
     private final ModeSetting swap = add(new ModeSetting("Свап", "Умный", "Умный", "Хотбар", "Инвентарь")
             .describe("Умный: хотбар, а если жемчуг в инвентаре — свап оттуда"));
@@ -174,11 +174,12 @@ public final class ClickPearl extends Module {
         pendingPrevSlot = prevSlot;
         stage = 1;
         // the use lands a human beat after the swap, shaped by the profile
-        useAt = now + switch (byp) {
+        useAt = now + switch (CombatAssist.normalizeBypass(byp)) {
             case "Выкл" -> 0L;
-            case "GrimNew" -> ItemSwap.randomMs(20, 50);
+            case "GrimNew", "DonutSMP" -> ItemSwap.randomMs(20, 50);
             case "PolarAC" -> ItemSwap.randomMs(25, 60); // human reaction pause
             case "ShardAC" -> ItemSwap.randomMs(45, 80); // the slot packet is a full tick older
+            case "Vulcan", "Matrix" -> ItemSwap.randomMs(35, 75);
             default -> 0L;
         };
     }
@@ -207,11 +208,12 @@ public final class ClickPearl extends Module {
 
         if (restoreSlot.enabled() && hand == Hand.MAIN_HAND && pendingPrevSlot >= 0) {
             restoreToSlot = pendingPrevSlot;
-            restoreAt = now + switch (byp) {
+            restoreAt = now + switch (CombatAssist.normalizeBypass(byp)) {
                 case "Выкл" -> 250L;
-                case "GrimNew" -> ItemSwap.randomMs(220, 380);
+                case "GrimNew", "DonutSMP" -> ItemSwap.randomMs(220, 380);
                 case "PolarAC" -> ItemSwap.randomMs(280, 520);
                 case "ShardAC" -> ItemSwap.randomMs(250, 450);
+                case "Vulcan", "Matrix" -> ItemSwap.randomMs(260, 480);
                 default -> 250L;
             };
         }
