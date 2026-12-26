@@ -198,7 +198,7 @@ elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; th
 {
   "Hud": {"enabled": false},
   "Ambience": {
-    "enabled": true,
+    "enabled": false,
     "settings": {
       "Fog style": "Dense valley",
       "Fog density": 88,
