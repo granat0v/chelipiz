@@ -307,6 +307,9 @@ EOF
 fi
 
 # ------------------------------------------------------------------ launch client
+# DIAG/FIX: wipe project build state entirely -- a stale .gradle/loom-cache
+# remapped mod jar was shadowing fresh resources (captures frozen at R30).
+rm -rf build .gradle
 env -u CI gradle clean runClient --no-daemon --console=plain \
     --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
     > "$CAP/gradle.log" 2>&1 &
