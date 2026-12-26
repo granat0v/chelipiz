@@ -55,6 +55,12 @@ public final class AmbienceSkyPass {
     private static long retryAt;
     private static int failures;
     private static boolean skyReadyThisFrame;
+    // Vanilla fog colour captured by FxFogRendererMixin for horizon blending.
+    private static volatile float capFogR = 0.55f;
+    private static volatile float capFogG = 0.65f;
+    private static volatile float capFogB = 0.75f;
+    private static volatile boolean capFogReady;
+
     private AmbienceSkyPass() {
     }
 
