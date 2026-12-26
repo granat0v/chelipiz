@@ -42,6 +42,7 @@ uniform float uRays;        // 0..1 sun/moon Mie scatter
 uniform float uSunWarmth;   // 0..1.5 warmth boost on sunlit crests
 uniform float uFlash;       // 0..1 lightning flash illumination
 uniform float uCloudCover;  // 0 clear .. 1 storm: drives projected cloud shadows on the fog sea
+uniform float uSkyYaw;      // R31: sky yaw rotation (un-rotates the sun for world cloud shadows)
 uniform float uGlare;       // 0..2 sun-glare forward-scatter boost
 uniform float uKeepSpace;   // 1 on Black Hole (space skies keep their own clear air)
 uniform float uViewDist;
@@ -84,6 +85,35 @@ float mistNoise(vec3 p, vec3 windVecFast) {
     float n2 = vnoise3(p * 2.18 + windVecFast + vec3(3.7, 1.9, 5.1));
     float n3 = vnoise3(p * 4.35 - windVecFast * 0.6 + vec3(8.4, 2.6, 1.3));
     return n1 * 0.56 + n2 * 0.28 + n3 * 0.16;
+}
+
+// R31: identical field helpers to ambience_sky.fsh so fog cloud shadows
+// sample the very same world-space billow field the dome clouds render with.
+float fbm3lightW(vec3 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 3; i++) {
+        v += a * vnoise3(p);
+        p = p * 2.07 + vec3(3.7, 9.1, 1.3);
+        a *= 0.5;
+    }
+    return v * 1.1428;
+}
+
+float fbm3warpW(vec3 p) {
+    float v = 0.0;
+    float a = 0.55;
+    for (int i = 0; i < 2; i++) {
+        v += a * vnoise3(p);
+        p = p * 2.13 + vec3(6.1, 2.9, 4.3);
+        a *= 0.5;
+    }
+    return v * 1.2121;
+}
+
+vec3 rotY3(vec3 v, float a) {
+    float c = cos(a), s = sin(a);
+    return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
 }
 
 float hgPhase(float cosT, float g) {
@@ -393,13 +423,25 @@ void main() {
     if (fogWsum > 0.002 && uCloudCover > 0.30 && sunHeight > 0.03) {
         vec3 cp = fogCentroid / fogWsum;
         float covK = smoothstep(0.25, 0.70, uCloudCover);
-        vec2 sOff = -uSunDir.xz / max(uSunDir.y, 0.30);
+        vec3 sunW = rotY3(normalize(uSunDir), uSkyYaw);
+        vec2 sOff = -sunW.xz / max(sunW.y, 0.30) * 110.0;
         float sLen = length(sOff);
-        sOff *= (sLen > 1.0) ? 1.0 / sLen : 1.0;
-        vec2 sp = cp.xz + sOff * 55.0 + windSlow.xz * 0.8;
-        float cn = vnoise3(vec3(sp * 0.028, 3.7)) * 0.62 + vnoise3(vec3(sp * 0.070 + vec2(9.1, 4.3), 8.2)) * 0.38;
-        float shThresh = mix(0.68, 0.34, covK);
-        float cloudSh = smoothstep(shThresh, shThresh + 0.26, cn) * covK * sunHeight;
+        if (sLen > 170.0) sOff *= 170.0 / sLen;
+        vec2 sp = cp.xz + sOff;
+        vec2 drift = vec2(uTime * 3.0, uTime * 1.1);
+        float midY = uCamPos.y + 64.0 + 88.0 * 0.45;
+        vec3 q = vec3(sp.x * 0.0165 - drift.x * 0.0165,
+                      midY * 0.34 * 0.0165,
+                      sp.y * 0.0165 - drift.y * 0.0165);
+        q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
+        vec3 warp = vec3(fbm3warpW(q * 0.85 + vec3(4.7, 1.3, 8.2)),
+                         fbm3warpW(q * 0.85 + vec3(9.2, 5.5, 2.8)),
+                         fbm3warpW(q * 0.85 + vec3(1.9, 7.4, 4.1)));
+        vec3 wq = q + (warp - 0.5) * 2.4;
+        float billow = fbm3lightW(vec3(wq.x * 0.85, wq.y * 0.66, wq.z * 0.85));
+        float shape = clamp((billow * 0.777 - 0.04) * 1.62 - 0.30, 0.0, 1.0);
+        float shThresh = mix(0.80, 0.20, pow(clamp(uCloudCover, 0.0, 1.0), 0.8));
+        float cloudSh = smoothstep(shThresh, shThresh + 0.16, shape) * covK * sunHeight;
         inScatter *= mix(1.0, 0.44, cloudSh);
     }
 

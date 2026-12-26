@@ -29,6 +29,7 @@ uniform int uMode;
 uniform float uStrength;
 uniform float uYaw;
 uniform vec3 uFogColor;
+uniform vec3 uCamPos;        // R31: world-space cloud deck anchor
 uniform float uFlash;
 uniform vec3 uSunDir;        // unified-clock sun direction (Realistic Sky)
 uniform float uDayPhase;     // 0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight
@@ -302,6 +303,166 @@ float realCloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
     q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
     float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.66, q.z * 0.85));
     return realCloudProfile(billow * (0.84 - 0.14 * h) - 0.04, billow, h, cloudClearing(q, coverage));
+}
+
+// ------------------------------------------------------------------ World-space realistic clouds (R31)
+// The R29 deck lived in view-direction space (camera at infinity): clouds
+// never parallaxe, never truly move past you and cannot cast registered
+// shadows -- the "2D photo" complaint. This deck lives in TRUE world metres
+// in a box that follows the camera (base +64 m, top +152 m): flying forward
+// genuinely passes under the towers, the fog shadow field samples the SAME
+// billow field (cloudQW constants shared with ambience_fog.fsh), and the
+// distance haze is measured in metres.
+const float CLW_BASE = 64.0;
+const float CLW_TOP = 152.0;
+const float CLW_SCALE = 0.0165;
+
+vec2 cloudDriftW() { return vec2(uTime * 3.0, uTime * 1.1); }
+
+float cloudClearingW(vec3 q, float coverage) {
+    float carve = clamp(1.02 - coverage * 0.97, 0.0, 0.62);
+    if (carve <= 0.01) {
+        return coverage;
+    }
+    vec2 cp = q.xz * 0.30;
+    float cell = vnoise2(cp) * 0.72 + vnoise2(cp * 0.37 + vec2(13.1, 7.7)) * 0.28;
+    float shaped = smoothstep(0.22, 0.78, cell);
+    return clamp(coverage + (shaped - 0.5) * 0.62 * carve, 0.08, 1.0);
+}
+
+float cloudHW(vec3 wp) {
+    return clamp((wp.y - (uCamPos.y + CLW_BASE)) / (CLW_TOP - CLW_BASE), 0.0, 1.0);
+}
+
+vec3 cloudQW(vec3 wp) {
+    vec2 drift = cloudDriftW();
+    vec3 q = vec3(wp.x * CLW_SCALE - drift.x * CLW_SCALE,
+                  wp.y * 0.34 * CLW_SCALE,
+                  wp.z * CLW_SCALE - drift.y * CLW_SCALE);
+    q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
+    return q;
+}
+
+float realCloudDensityW(vec3 wp, float coverage) {
+    float base = uCamPos.y + CLW_BASE;
+    if (wp.y < base - 6.0 || wp.y > uCamPos.y + CLW_TOP + 6.0) return 0.0;
+    float h = cloudHW(wp);
+    vec3 q = cloudQW(wp);
+    vec3 warp = vec3(fbm3warp(q * 0.85 + vec3(4.7, 1.3, 8.2)),
+                     fbm3warp(q * 0.85 + vec3(9.2, 5.5, 2.8)),
+                     fbm3warp(q * 0.85 + vec3(1.9, 7.4, 4.1)));
+    vec3 wq = q + (warp - 0.5) * 2.4;
+    float billow = fbm3light(vec3(wq.x * 0.85, wq.y * 0.66, wq.z * 0.85));
+    billow += (vnoise3(wq * 2.3 + vec3(7.7)) - 0.5) * 0.20;
+    float erode = vnoise3(wq * 3.1 + vec3(0.0, -uTime * 0.020, 0.0));
+    float erodeFine = vnoise3(wq * 5.2 + vec3(3.1, -uTime * 0.028, 1.7));
+    float shape = billow * (0.84 - 0.14 * h) + (erode * 0.75 + erodeFine * 0.25) * (0.16 + 0.20 * h) - 0.04;
+    return realCloudProfile(shape, billow, h, cloudClearingW(wq, coverage));
+}
+
+float realCloudDensityLightW(vec3 wp, float coverage) {
+    float base = uCamPos.y + CLW_BASE;
+    if (wp.y < base - 6.0 || wp.y > uCamPos.y + CLW_TOP + 6.0) return 0.0;
+    float h = cloudHW(wp);
+    vec3 q = cloudQW(wp);
+    float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.66, q.z * 0.85));
+    return realCloudProfile(billow * (0.84 - 0.14 * h) - 0.04, billow, h, cloudClearingW(q, coverage));
+}
+
+float cloudPlaneW(vec3 wdir, float coverage) {
+    float elev = max(wdir.y, 0.05);
+    float t = (CLW_BASE + (CLW_TOP - CLW_BASE) * 0.45) / elev;
+    return realCloudDensityW(uCamPos + wdir * t, coverage);
+}
+
+vec4 evalRealCloudsW(vec3 wdir, vec3 sunDir, float coverage,
+                     vec3 shadowCol, vec3 litCol, vec3 rimCol,
+                     float cirrusAmt, float silverGain, float maxAlpha) {
+    if (wdir.y <= 0.004) {
+        return vec4(0.0);
+    }
+    float mu = clamp(dot(wdir, sunDir), -1.0, 1.0);
+    float t0 = CLW_BASE / wdir.y;
+    if (t0 > 1600.0) {
+        return vec4(0.0);
+    }
+    float t1 = min(CLW_TOP / wdir.y, t0 + 1400.0);
+    float stepsF = clamp(uCloudSteps, 4.0, 24.0);
+    float stepLen = (t1 - t0) / stepsF;
+    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.45 + 0.27;
+    float sunLen = length(sunDir);
+    vec3 sunN = sunLen > 1e-4 ? sunDir / sunLen : vec3(0.0, 0.4, -1.0);
+    float hg = pow(clamp(0.5 + 0.5 * mu, 0.0, 1.0), 6.0);
+    float phaseK = 0.55 + 1.15 * hg;
+    float azim = atan(wdir.z, wdir.x);
+    float gustWave = 0.5 + 0.5 * sin(azim * 2.0 - uTime * 0.077 + sin(uTime * 0.021 + 1.4) * 0.8);
+    coverage = clamp(coverage * (0.88 + 0.24 * gustWave) * (0.94 + 0.09 * sin(uTime * 0.046)), 0.0, 1.0);
+    float thick = CLW_TOP - CLW_BASE;
+    float trans = 1.0;
+    float depthAcc = 0.0;
+    vec3 accum = vec3(0.0);
+    for (int i = 0; i < 24; i++) {
+        if (float(i) >= stepsF) break;
+        float ts = t0 + (float(i) + jitter) * stepLen;
+        vec3 wp = uCamPos + wdir * ts;
+        if (coverage < 0.95 && realCloudDensityLightW(wp, coverage) < 0.012) {
+            continue;
+        }
+        float d = realCloudDensityW(wp, coverage);
+        if (d > 0.015) {
+            float od = 0.0;
+            float lstep = thick * 0.13;
+            vec3 lp = wp;
+            for (int j = 0; j < 5; j++) {
+                lp += sunN * lstep;
+                od += realCloudDensityLightW(lp, coverage) * lstep;
+            }
+            float beer = exp(-od * 0.045);
+            float hgt = cloudHW(wp);
+            float powder = 1.0 - exp(-d * 3.2);
+            vec3 sp5 = wp + vec3(sunN.x, 0.0, sunN.z) * 7.0 + vec3(0.0, 4.0, 0.0);
+            float slope = clamp(0.5 + (realCloudDensityLightW(sp5, coverage) - d) * 3.5, 0.0, 1.0);
+            float baseAO = 0.42 + 0.58 * smoothstep(0.0, 0.50, hgt);
+            float light = clamp(beer * (0.14 + 0.98 * hgt) * (0.42 + 0.58 * powder) * phaseK * baseAO
+                               + slope * 0.55 * (0.18 + 0.82 * hgt), 0.0, 1.5);
+            float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt) * (0.62 + 0.62 * slope);
+            float thru = hg * exp(-d * 2.6) * silverGain * 0.22;
+            vec3 amb = mix(vec3(0.66, 0.62, 0.56), vec3(0.85, 0.93, 1.08), hgt);
+            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.25, 0.0, 1.0)) * amb * (0.88 + 0.24 * hgt)
+                         + rimCol * (silver * 0.95 + thru);
+            float stepA = 1.0 - exp(-d * stepLen * 0.11);
+            accum += trans * stepCol * stepA;
+            depthAcc += trans * stepA * ts;
+            trans *= (1.0 - stepA);
+            if (trans < 0.03) {
+                break;
+            }
+        }
+    }
+
+    float horFade = smoothstep(0.004, 0.10, wdir.y);
+    float cirrus = 0.0;
+    vec3 cirrusCol = litCol;
+    if (cirrusAmt > 0.01) {
+        vec2 cUv = wdir.xz / (wdir.y + 0.23) * 1.42 + vec2(uTime * 0.014, uTime * 0.005) * 0.32;
+        float streak = ridged2(vec2(cUv.x * 1.55, cUv.y * 0.62) + vec2(uTime * 0.004, 0.0));
+        float streak2 = ridged2(vec2(cUv.x * 0.85 + 3.7, cUv.y * 2.4) + vec2(uTime * 0.007, uTime * 0.002));
+        float wisp = fbmCloud(cUv * 2.1 - vec2(uTime * 0.014, uTime * 0.005) * 0.16);
+        cirrus = smoothstep(0.55, 0.85, streak * 0.52 + streak2 * 0.24 + wisp * 0.24) * cirrusAmt * horFade * 0.38;
+        cirrusCol = mix(litCol, rimCol, 0.28 + 0.45 * hg);
+    }
+
+    float cumA = (1.0 - trans) * horFade;
+    float alpha = clamp((cumA + cirrus * trans) * maxAlpha, 0.0, maxAlpha);
+    if (alpha <= 0.004) {
+        return vec4(0.0);
+    }
+    vec3 premul = (accum * horFade + cirrusCol * (cirrus * trans)) * maxAlpha;
+    vec3 rgb = premul / alpha;
+    float avgT = depthAcc / max(1.0 - trans, 1e-4);
+    float hazeK = (1.0 - exp(-avgT * 0.0016)) * 0.78;
+    rgb = mix(rgb, uFogColor * 1.03, hazeK);
+    return vec4(clamp(rgb, 0.0, 4.0), alpha);
 }
 
 vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage,
@@ -1400,8 +1561,9 @@ vec3 renderBloodySun(vec3 dir) {
 // ONE dome driven purely by the clock (uDayPhase) + weather (uCloudCover): the sun arcs dawn->noon->
 // sunset, colours keyframe night/dawn/day/dusk, stars & moon own the night, sculpted clouds are lit
 // by the same sun, and uSunDir (from Ambience) keeps fog scatter, snow glints & screen glare aligned.
-vec3 renderRealisticSky(vec3 dir) {
+vec3 renderRealisticSky(vec3 dir, vec3 wdir) {
     vec3 sdir = normalize(uSunDir);
+    vec3 sunW = normalize(rotY(sdir, uYaw)); // R31: true world sun for the world-space deck
     float e = sdir.y;
     float dayK = smoothstep(-0.10, 0.28, e);
     float duskK = exp(-pow(e / 0.20, 2.0));
@@ -1466,7 +1628,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // inside cloudDensity do the rest), so the cloudscape never freezes.
     float breathe = 0.95 + 0.05 * sin(uTime * 0.045);
     float coverage = clamp((0.30 + cloud * 0.62) * breathe, 0.0, 0.95);
-    vec4 cl = evalRealClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.55, coverage,
+    vec4 cl = evalRealCloudsW(wdir, sunW, coverage,
                             cloudShadow, cloudLit, cloudRim, 0.12, 0.7, 0.88);
     cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));
     col = mix(col, cl.rgb, clamp(cl.a, 0.0, 1.0));
@@ -1475,7 +1637,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // uses the same field, wind and coverage as the rendered clouds above, so
     // the rays line up with the holes they escape from.
     if (dayK > 0.02 && cloud > 0.06) {
-        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.55, vec2(uTime * 0.014, uTime * 0.005), coverage);
+        float cSun = cloudPlaneW(normalize(mix(wdir, sunW, 0.45)), coverage);
         float gapK = 1.0 - smoothstep(0.20, 0.78, cSun);
         float upBand = smoothstep(-0.03, 0.16, dir.y);
         col += sunCol * gapK * pow(sd, 4.5) * 0.17 * dayK * upBand * (0.45 + 0.55 * gSoft) * sunGate;
@@ -1577,7 +1739,7 @@ void main() {
     else if (uMode == 17) col = renderEmeraldMist(dir);
     else if (uMode == 19) col = renderRadiantWhite(dir);
     else if (uMode == 21) col = renderBloodySun(dir);
-    else                  col = renderRealisticSky(dir);
+    else                  col = renderRealisticSky(dir, rawDir);
 
     col = applyModeDynamics(col, dir);
     if (any(isnan(col)) || any(isinf(col))) {

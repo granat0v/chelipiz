@@ -218,6 +218,8 @@ public final class AmbienceSkyPass {
             program.setFloat("uGlareStrength", amb.sunGlareStrength());
             program.setFloat("uCloudSteps", FrameGovernor.cloudSteps());
             program.setVec3("uFogColor", fogR, fogG, fogB);
+            program.setVec3("uCamPos", (float) WorldProjection.cameraX(),
+                    (float) WorldProjection.cameraY(), (float) WorldProjection.cameraZ());
             program.setVec2("uTexel", 1f / rw, 1f / rh);
             CrashBreadcrumb.mark("sky1");
             glDrawArrays(GL_TRIANGLES, 0, 3);

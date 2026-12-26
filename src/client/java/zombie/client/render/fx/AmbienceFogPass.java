@@ -200,6 +200,7 @@ public final class AmbienceFogPass {
             program.setFloat("uSunWarmth", amb.fogSunWarmth());
             program.setFloat("uFlash", amb.flashStrength());
             program.setFloat("uCloudCover", amb.skyCloudCover());
+            program.setFloat("uSkyYaw", amb.skyYawRad());
             program.setFloat("uGlare", amb.sunGlareStrength());
             program.setFloat("uKeepSpace", amb.keepsDarkSky() ? 1f : 0f);
             float viewDist = mc.options == null ? 128f : mc.options.getClampedViewDistance() * 16f;
