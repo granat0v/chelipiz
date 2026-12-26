@@ -301,7 +301,6 @@ float realCloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
     vec3 q = vec3(p.x * scale * 1.5 + wind.x, p.y * 0.85, p.z * scale * 1.5 + wind.y);
     q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
     float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.66, q.z * 0.85));
-    billow += (vnoise3(q * 2.3 + vec3(7.7)) - 0.5) * 0.20;
     return realCloudProfile(billow * (0.84 - 0.14 * h) - 0.04, billow, h, cloudClearing(q, coverage));
 }
 
@@ -327,6 +326,7 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
     float gustWave = 0.5 + 0.5 * sin(azim * 2.0 - uTime * 0.055 * wspd + sin(uTime * 0.021 + wspd) * 0.8);
     coverage = clamp(coverage * (0.88 + 0.24 * gustWave) * (0.94 + 0.09 * sin(uTime * 0.033 * wspd)), 0.0, 1.0);
     float thick = CL_TOP - CL_BASE;
+    float depthAcc = 0.0;
     float trans = 1.0;
     vec3 accum = vec3(0.0);
     for (int i = 0; i < 24; i++) {
@@ -361,6 +361,7 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
                          + rimCol * (silver * 0.95 + thru);
             float stepA = 1.0 - exp(-d * stepLen * 8.0);
             accum += trans * stepCol * stepA;
+            depthAcc += trans * stepA * (t0 + (float(i) + jitter) * stepLen);
             trans *= (1.0 - stepA);
             if (trans < 0.03) {
                 break;
@@ -386,7 +387,13 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
         return vec4(0.0);
     }
     vec3 premul = (accum * horFade + cirrusCol * (cirrus * trans)) * maxAlpha;
-    return vec4(clamp(premul / alpha, 0.0, 4.0), alpha);
+    vec3 rgb = premul / alpha;
+    // Aerial perspective along the ray: towers 40 slab-units away sit in real
+    // air haze instead of printing at full contrast like a backdrop photo.
+    float avgT = depthAcc / max(1.0 - trans, 1e-4);
+    float hazeK = (1.0 - exp(-avgT * 0.055)) * 0.72;
+    rgb = mix(rgb, uFogColor * 1.03, hazeK);
+    return vec4(clamp(rgb, 0.0, 4.0), alpha);
 }
 
 vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage,
@@ -1415,6 +1422,7 @@ vec3 renderRealisticSky(vec3 dir) {
     hor = mix(hor, vec3(0.28, 0.34, 0.44), gloomK * 0.80);
     vec3 col = mix(hor, zen, pow(clamp(dir.y, 0.0, 1.0), 0.55));
     col = mix(col, hor * vec3(0.82, 0.88, 1.0), smoothstep(0.02, -0.08, dir.y));
+    col *= 1.0 + (fbm3(dir * 1.35 + vec3(0.0, uTime * 0.002, 0.0)) - 0.5) * 0.055 * (0.30 + 0.70 * dayK);
 
     // Night: stars + faint Milky Way band, erased by cloud cover
     float nightStarK = nightK * (1.0 - cloud * 0.92) * smoothstep(0.0, 0.25, dir.y);
@@ -1458,7 +1466,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // inside cloudDensity do the rest), so the cloudscape never freezes.
     float breathe = 0.95 + 0.05 * sin(uTime * 0.045);
     float coverage = clamp((0.30 + cloud * 0.62) * breathe, 0.0, 0.95);
-    vec4 cl = evalRealClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.45, coverage,
+    vec4 cl = evalRealClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.55, coverage,
                             cloudShadow, cloudLit, cloudRim, 0.12, 0.7, 0.88);
     cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));
     col = mix(col, cl.rgb, clamp(cl.a, 0.0, 1.0));
@@ -1467,7 +1475,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // uses the same field, wind and coverage as the rendered clouds above, so
     // the rays line up with the holes they escape from.
     if (dayK > 0.02 && cloud > 0.06) {
-        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.45, vec2(uTime * 0.014, uTime * 0.005), coverage);
+        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.55, vec2(uTime * 0.014, uTime * 0.005), coverage);
         float gapK = 1.0 - smoothstep(0.20, 0.78, cSun);
         float upBand = smoothstep(-0.03, 0.16, dir.y);
         col += sunCol * gapK * pow(sd, 4.5) * 0.17 * dayK * upBand * (0.45 + 0.55 * gSoft) * sunGate;

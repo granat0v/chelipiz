@@ -3,6 +3,8 @@
 // Ultra-fast, flexible volumetric height fog (rendered at HALF resolution with linear upsampling -> 4x faster!):
 // - Adaptive 8 / 11 / 14 step raymarch with Interleaved Gradient Noise jitter (smooth & zero banding)
 // - Dynamics v3: travelling gust waves roll banks + ceiling, patchy horizon melt, counter-scrolling sky patches
+// - Realism v6 (R30): cloud shadows projected onto the fog sea, stronger bank relief +
+//   sun anisotropy, deeper vertical ambient gradient, patchier horizon lobes
 // - Realism v5 (R27): deeper extinction + far boost (no see-through overlay), mid-scale billow ceiling,
 //   extended lace range, slow in-place morph, crest/hollow sun contrast, cool/warm colour mottling
 // - Realism v4 (R25): eroded wisp ceiling + laminar strata, wind shear by height, close-range lace detail,
@@ -39,6 +41,7 @@ uniform float uWindSpeed;   // 0..2.5 speed multiplier
 uniform float uRays;        // 0..1 sun/moon Mie scatter
 uniform float uSunWarmth;   // 0..1.5 warmth boost on sunlit crests
 uniform float uFlash;       // 0..1 lightning flash illumination
+uniform float uCloudCover;  // 0 clear .. 1 storm: drives projected cloud shadows on the fog sea
 uniform float uGlare;       // 0..2 sun-glare forward-scatter boost
 uniform float uKeepSpace;   // 1 on Black Hole (space skies keep their own clear air)
 uniform float uViewDist;
@@ -213,7 +216,7 @@ void main() {
     float mieCore = hgPhase(cosTheta, 0.78) * 0.28;
     float mieWide = hgPhase(cosTheta, 0.34) * 0.34;
     float sunHeight = smoothstep(-0.14, 0.24, uSunDir.y);
-    float scatter = clamp((mieCore + mieWide) * uRays * (0.35 + 0.65 * sunHeight), 0.0, 1.25);
+    float scatter = clamp((mieCore + mieWide) * uRays * (0.35 + 0.65 * sunHeight), 0.0, 1.45);
 
     float dayK = clamp(0.26 + 0.74 * uDaylight, 0.22, 1.0);
     vec3 styleTint = (uFogStyle == 0) ? mix(uFogColor, vec3(0.88, 0.92, 0.98), 0.30 * uDaylight * uDaylight)
@@ -239,11 +242,11 @@ void main() {
         float band = exp(-max(0.0, rayDir.y + 0.015) * hSpan);
         float wSpd = 2.6 * max(0.0, uWindSpeed);
         vec3 hPos = uCamPos + rayDir * 60.0 + vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * wSpd);
-        float hWave = uDrift > 0.01 ? mix(0.68, 1.38, vnoise3(hPos * vec3(0.036, 0.07, 0.036))) : 1.0;
+        float hWave = uDrift > 0.01 ? mix(0.55, 1.52, vnoise3(hPos * vec3(0.036, 0.07, 0.036))) : 1.0;
         if (uDrift > 0.01) {
             // Counter-scrolling patch layer: horizon fog breaks into moving lobes, never one flat slab
             float hPatch = vnoise3(hPos * vec3(0.105, 0.16, 0.105) - vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * 0.9 * max(0.0, uWindSpeed)));
-            hWave *= mix(0.82, 1.18, hPatch);
+            hWave *= mix(0.74, 1.26, hPatch);
         }
         float skyBoost = (uFogStyle == 6) ? 1.25 : (uFogStyle == 1 ? 1.15 : (uFogStyle == 0 ? 1.06 : 1.0));
         float skyA = clamp(band * hWave * uStrength * min(0.98, (0.52 + uDensity * 0.60) * skyBoost)
@@ -289,6 +292,8 @@ void main() {
 
     float transmittance = 1.0;
     vec3 inScatter = vec3(0.0);
+    vec3 fogCentroid = vec3(0.0);
+    float fogWsum = 0.0;
     float sigmaScale = (0.030 + 0.046 * uDensity) * styleK * clamp(uStrength, 0.0, 1.35);
     // Standing inside the layer thickens the air around the camera (dense world fog, not a distant backdrop)
     float camRelY = uCamPos.y - uFogHeight;
@@ -333,21 +338,24 @@ void main() {
         // Sky-lit top over a dimmer interior: the vertical gradient is what makes
         // the layer read as real air instead of uniform soup.
         float ambMix = clamp(hK * 0.55 + sunLit * 0.45, 0.0, 1.0);
-        vec3 ambientFog = baseCool * mix(0.70, 1.22, ambMix);
+        vec3 ambientFog = baseCool * mix(0.55, 1.35, ambMix);
         // Powder effect: thin sunward edges catch forward scatter, dense cores stay soft
         float powder = 0.78 + 0.42 * exp(-dens * 1.6);
-        vec3 sunGlow = baseWarm * (sunLit * (0.28 + 1.05 * scatter)) * powder * (0.70 + 0.45 * sunLit) + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
+        vec3 sunGlow = baseWarm * (sunLit * (0.30 + 1.40 * scatter)) * powder * (0.70 + 0.45 * sunLit) + uScatterColor * (mieCore * sunLit * 0.68) * (0.70 + 0.30 * powder);
         vec3 stepLight = ambientFog + sunGlow * sunHeight + flashCol * (0.38 + 0.90 * dens)
                          + vec3(1.0, 0.92, 0.78) * (pow(max(cosTheta, 0.0), 180.0) * 0.30 + pow(max(cosTheta, 0.0), 24.0) * 0.08) * uGlare * uRays * sunHeight;
         // Aerial perspective: deeper steps melt toward cool sky ambient (distance haze layering)
         float depthHaze = 1.0 - exp(-dm * 0.006);
-        stepLight = mix(stepLight, baseCool * 1.12 + uScatterColor * mieWide * 0.35 * sunHeight, depthHaze * 0.18);
+        stepLight = mix(stepLight, baseCool * 1.12 + uScatterColor * mieWide * 0.35 * sunHeight, depthHaze * 0.30);
         if (uQuality >= 1 && dens > 0.08) {
             float mottle = vnoise3(p * vec3(0.045, 0.09, 0.045) + windSlow * 0.25 + vec3(0.0, uTime * 0.004, 0.0));
-            stepLight *= mix(vec3(0.90, 0.95, 1.08), vec3(1.06, 1.00, 0.94), mottle);
+            stepLight *= mix(vec3(0.80, 0.88, 1.10), vec3(1.14, 1.05, 0.92), mottle);
         }
 
+        float wStep = transmittance * (1.0 - stepT);
         inScatter += transmittance * stepLight * (1.0 - stepT);
+        fogCentroid += p * wStep;
+        fogWsum += wStep;
         transmittance *= stepT;
         if (transmittance < 0.03) {
             break;
@@ -373,6 +381,24 @@ void main() {
         vec3 blended = mix(curCol, meltCol, chunkMelt * 0.78);
         inScatter = blended * outA;
         fogAlpha = outA;
+    }
+
+    // R30: cloud shadows. A cheap 2-octave field in world XZ, drifted with the
+    // fog wind and offset opposite the sun azimuth (shadows fall away from the
+    // sun), darkens whole lobes of the fog sea in sync with the dome clouds.
+    // Sampled ONCE per fragment at the fog-mass centroid -- one extra noise
+    // pair per pixel total, not per march step.
+    if (fogWsum > 0.002 && uCloudCover > 0.30 && sunHeight > 0.03) {
+        vec3 cp = fogCentroid / fogWsum;
+        float covK = smoothstep(0.30, 0.85, uCloudCover);
+        vec2 sOff = -uSunDir.xz / max(uSunDir.y, 0.30);
+        float sLen = length(sOff);
+        sOff *= (sLen > 1.0) ? 1.0 / sLen : 1.0;
+        vec2 sp = cp.xz + sOff * 55.0 + windSlow.xz * 0.8;
+        float cn = vnoise3(vec3(sp * 0.016, 3.7)) * 0.62 + vnoise3(vec3(sp * 0.045 + vec2(9.1, 4.3), 8.2)) * 0.38;
+        float shThresh = mix(0.80, 0.42, covK);
+        float cloudSh = smoothstep(shThresh, shThresh + 0.28, cn) * covK * sunHeight;
+        inScatter *= mix(1.0, 0.58, cloudSh * 0.85);
     }
 
     if (fogAlpha <= 0.004) {
