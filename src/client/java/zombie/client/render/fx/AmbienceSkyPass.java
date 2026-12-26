@@ -37,6 +37,15 @@ public final class AmbienceSkyPass {
     private static int skyTex;
     private static int skyW;
     private static int skyH;
+    // Depth snapshot taken pre-clear (see render()); the late composite needs the
+    // exact terrain mask after Minecraft has cleared the main depth for the hand.
+    private static int depthSnapTex;
+    private static int depthSnapFbo;
+    private static int depthReadFbo;
+    private static int snapW;
+    private static int snapH;
+    private static float lastStrength;
+    private static boolean skyReadyThisFrame;
     private static int validatedColorId;
     private static int validatedWidth;
     private static int validatedHeight;
@@ -44,10 +53,6 @@ public final class AmbienceSkyPass {
     private static int nearest;
     private static int linear;
     private static boolean broken;
-    private static boolean probeDone; // DIAG (temporary)
-    private static boolean probe2Done; // DIAG (temporary)
-    private static boolean probe3Done; // DIAG (temporary)
-    private static int probeFrames; // DIAG (temporary)
     private static long retryAt;
     private static int failures;
 
@@ -109,22 +114,6 @@ public final class AmbienceSkyPass {
     }
 
     public static void render() {
-        if (!probe3Done && ++probeFrames > 30) { // DIAG PROBE3 (temporary): framebuffer state at frame start
-            probe3Done = true;
-            try {
-                MinecraftClient mc0 = MinecraftClient.getInstance();
-                if (mc0 != null && mc0.getFramebuffer() != null) {
-                    int w0 = mc0.getFramebuffer().textureWidth, h0 = mc0.getFramebuffer().textureHeight;
-                    java.nio.ByteBuffer px3 = MemoryUtil.memAlloc(4);
-                    glReadPixels(Math.min(10, w0 - 1), Math.max(0, h0 - 6), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px3);
-                    LOGGER.warn("SKYPROBE3 frameStart pixel=({},{},{},{}) w={} h={}",
-                            px3.get(0) & 0xFF, px3.get(1) & 0xFF, px3.get(2) & 0xFF, px3.get(3) & 0xFF, w0, h0);
-                    MemoryUtil.memFree(px3);
-                }
-            } catch (Throwable t) {
-                LOGGER.warn("SKYPROBE3 failed", t);
-            }
-        }
         Ambience amb = Ambience.active();
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
@@ -167,6 +156,9 @@ public final class AmbienceSkyPass {
                 framebuffer = glGenFramebuffers();
                 skyFbo = glGenFramebuffers();
                 skyTex = glGenTextures();
+                depthSnapTex = glGenTextures();
+                depthSnapFbo = glGenFramebuffers();
+                depthReadFbo = glGenFramebuffers();
                 vertexArray = glGenVertexArrays();
                 nearest = glGenSamplers();
                 glSamplerParameteri(nearest, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -238,26 +230,79 @@ public final class AmbienceSkyPass {
             program.setFloat("uGlareStrength", amb.sunGlareStrength());
             program.setFloat("uCloudSteps", FrameGovernor.cloudSteps());
             program.setVec3("uFogColor", fogR, fogG, fogB);
-            program.setVec3("uFogColor", 1.0f, 0.0f, 1.0f); // DIAG JAVA MARKER (temporary)
             program.setVec3("uCamPos", (float) WorldProjection.cameraX(),
                     (float) WorldProjection.cameraY(), (float) WorldProjection.cameraZ());
             program.setVec2("uTexel", 1f / rw, 1f / rh);
             CrashBreadcrumb.mark("sky1");
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            if (!probeDone) { // DIAG PROBE (temporary): read back pass1 output once
-                probeDone = true;
-                int err = glGetError();
-                java.nio.ByteBuffer px = MemoryUtil.memAlloc(4);
-                glReadPixels(Math.min(10, rw - 1), Math.max(0, rh - 6), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
-                LOGGER.warn("SKYPROBE pass1 err={} pixel=({},{},{},{}) rw={} rh={} skyW={} skyH={}",
-                        err, px.get(0) & 0xFF, px.get(1) & 0xFF, px.get(2) & 0xFF, px.get(3) & 0xFF, rw, rh, skyW, skyH);
-                MemoryUtil.memFree(px);
-            }
             }
             }
 
-            CrashBreadcrumb.mark("skyP2");
-            // Pass 2: composite onto main framebuffer with exact full-res depth mask
+            // Snapshot world depth BEFORE Minecraft clears it for the hand: the
+            // composite runs later (after vanilla sky+clouds, just before
+            // renderHand) and still needs the exact terrain mask.
+            if (width != snapW || height != snapH) {
+                glBindTexture(GL_TEXTURE_2D, depthSnapTex);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, width, height, 0,
+                        GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 0L);
+                glBindFramebuffer(GL_FRAMEBUFFER, depthSnapFbo);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depthSnapTex, 0);
+                snapW = width;
+                snapH = height;
+            }
+            int prevFb = glGetIntegerv(GL_FRAMEBUFFER_BINDING);
+            int prevRb = glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING);
+            int prevDb = glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, depthReadFbo);
+            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, depth.getGlId(), 0);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, depthSnapFbo);
+            glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, prevRb);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDb);
+            glBindFramebuffer(GL_FRAMEBUFFER, prevFb);
+            lastStrength = strength;
+            skyReadyThisFrame = true;
+        } catch (Throwable t) {
+            broken = true;
+            failures++;
+            retryAt = System.nanoTime() + 3_000_000_000L * failures;
+            validatedColorId = 0;
+            LOGGER.error("Ambience sky pass failed (attempt {})", failures, t);
+        } finally {
+            STATE.restore();
+        }
+    }
+
+    /**
+     * Pass 2 (composite), invoked just before the hand pass via GameRendererMixin.
+     * In 1.21.11 Minecraft draws its own sky+clouds AFTER the depth-clear point
+     * where pass 1 runs, so an early composite is silently repainted over; the
+     * late composite (depth from the pre-clear snapshot) is the one that sticks.
+     */
+    public static void compositeSky() {
+        if (broken || composite == null || skyTex == 0 || skyW <= 0 || !skyReadyThisFrame) {
+            return;
+        }
+        skyReadyThisFrame = false;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        Framebuffer target = mc.getFramebuffer();
+        if (!(target.getColorAttachment() instanceof GlTexture color)) {
+            return;
+        }
+        int width = target.textureWidth;
+        int height = target.textureHeight;
+        int colorId = color.getGlId();
+        if (width <= 0 || height <= 0 || colorId == 0 || width != snapW || height != snapH) {
+            return;
+        }
+        CrashBreadcrumb.mark("skyComp");
+        STATE.save(2, GlStateBackup.FLAG_ARRAY_BUFFER | GlStateBackup.FLAG_BLEND);
+        try {
+            GlStateBackup.neutral(false);
             glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
             glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, colorId, 0);
             if (colorId != validatedColorId || width != validatedWidth || height != validatedHeight) {
@@ -270,34 +315,25 @@ public final class AmbienceSkyPass {
                 validatedHeight = height;
             }
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                CrashBreadcrumb.mark("sky2-incomplete");
+                CrashBreadcrumb.mark("skyComp-incomplete");
                 validatedColorId = 0;
                 return;
             }
-            CrashBreadcrumb.mark("sky2");
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
             glColorMask(true, true, true, false);
+            glBindVertexArray(vertexArray);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, skyTex);
             glBindSampler(0, linear);
             glActiveTexture(GL_TEXTURE1);
-            glBindTexture(GL_TEXTURE_2D, depth.getGlId());
+            glBindTexture(GL_TEXTURE_2D, depthSnapTex);
             glBindSampler(1, nearest);
 
             composite.bind();
-            composite.setFloat("uStrength", strength);
+            composite.setFloat("uStrength", lastStrength);
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            if (!probe2Done) { // DIAG PROBE2 (temporary): read main FB sky pixel after composite
-                probe2Done = true;
-                int err2 = glGetError();
-                java.nio.ByteBuffer px2 = MemoryUtil.memAlloc(4);
-                glReadPixels(Math.min(10, width - 1), Math.max(0, height - 6), 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px2);
-                LOGGER.warn("SKYPROBE2 mainFB err={} pixel=({},{},{},{}) w={} h={} strength={}",
-                        err2, px2.get(0) & 0xFF, px2.get(1) & 0xFF, px2.get(2) & 0xFF, px2.get(3) & 0xFF, width, height, strength);
-                MemoryUtil.memFree(px2);
-            }
 
             glActiveTexture(GL_TEXTURE1);
             glBindSampler(1, 0);
@@ -310,7 +346,7 @@ public final class AmbienceSkyPass {
             failures++;
             retryAt = System.nanoTime() + 3_000_000_000L * failures;
             validatedColorId = 0;
-            LOGGER.error("Ambience sky pass failed (attempt {})", failures, t);
+            LOGGER.error("Ambience sky composite failed (attempt {})", failures, t);
         } finally {
             if (framebuffer != 0) {
                 glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);

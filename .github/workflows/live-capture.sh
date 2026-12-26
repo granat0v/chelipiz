@@ -306,41 +306,11 @@ else
 EOF
 fi
 
-# ------------------------------------------------------------------ DIAG: shader provenance
-echo "=== DIAG src fsh ==="
-sha256sum src/client/resources/assets/zombie/fx/ambience_sky.fsh || true
-grep -n "CLW_BASE =\|DIAG MARKER" src/client/resources/assets/zombie/fx/ambience_sky.fsh || true
-echo "=== DIAG all copies in workspace ==="
-find /home/runner/work -name "ambience_sky.fsh" 2>/dev/null || true
-echo "=== DIAG jars containing the shader (fabric-loom + modules-2 caches) ==="
-python3 - <<'PYEOF2'
-import os, zipfile
-roots = [os.path.expanduser("~/.gradle/caches/fabric-loom"), os.path.expanduser("~/.gradle/caches/modules-2")]
-hits = []
-for root in roots:
-    for dirpath, _, files in os.walk(root):
-        for f in files:
-            if f.endswith(".jar"):
-                p = os.path.join(dirpath, f)
-                try:
-                    with zipfile.ZipFile(p) as z:
-                        if "assets/zombie/fx/ambience_sky.fsh" in z.namelist():
-                            hits.append(p)
-                except Exception:
-                    pass
-print("SHADER-JARS:", hits if hits else "none")
-PYEOF2
-echo "=== DIAG end ==="
-
 # ------------------------------------------------------------------ launch client
-# DIAG/FIX: wipe project build state entirely -- a stale .gradle/loom-cache
-# remapped mod jar was shadowing fresh resources (captures frozen at R30).
-rm -rf build .gradle
 env -u CI gradle clean runClient --no-daemon --console=plain \
     --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
     > "$CAP/gradle.log" 2>&1 &
 GAME_PID=$!
-echo "=== DIAG end2 (early) ===" 
 
 for i in $(seq 1 90); do
     if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
@@ -353,16 +323,6 @@ for i in $(seq 1 90); do
     sleep 5
 done
 
-echo "=== DIAG3 knot jvm ==="
-for p in /proc/[0-9]*/cmdline; do if tr '\0' ' ' < $p 2>/dev/null | grep -q Knot; then echo "KNOT: $p"; ls -l $(dirname $p)/cwd; tr '\0' '\n' < $p | head -100; fi; done
-echo "=== DIAG3 run/mods + build jars ==="
-ls -la "$RUN/mods" 2>/dev/null || echo "no run/mods"
-find build -name "*.jar" 2>/dev/null | head -20
-echo "=== DIAG3 launch.cfg ==="
-cat .gradle/loom-cache/launch.cfg 2>/dev/null || echo "no launch.cfg"
-echo "=== DIAG3 argFile ==="
-cat build/loom-cache/argFiles/runClient 2>/dev/null || echo "no argFile"
-echo "=== DIAG3 end ==="
 if [ -n "$WID" ]; then
     WID_DEC=$((16#${WID#0x}))
     wmctrl -i -r "$WID" -b add,fullscreen 2>/dev/null || true
