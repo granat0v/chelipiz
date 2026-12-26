@@ -367,7 +367,7 @@ public final class SnowSurfacePass {
             program.setFloat("uFlash", amb.flashStrength());
             program.setInt("uSeasonMode", seasonMode);
             program.setFloat("uSeasonStrength", seasonStrength);
-            program.setFloat("uGroundY", amb.fogBaseHeight());
+            program.setFloat("uGroundY", amb.groundAnchorY());
             program.setVec4("uBloodTrailInfo",
                     BloodFlowersPass.trailOriginX(),
                     BloodFlowersPass.trailOriginZ(),

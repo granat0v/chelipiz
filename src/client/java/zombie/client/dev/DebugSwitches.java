@@ -64,10 +64,6 @@ public final class DebugSwitches {
         return off("queries");
     }
 
-    public static boolean skyOff() {
-        return off("sky");
-    }
-
     public static boolean mbOff() {
         return off("mb");
     }

@@ -62,18 +62,10 @@ public abstract class GameRendererMixin {
         WetGroundRenderer.render();
         FxProfiler.end(FxProfiler.WET);
         FxProfiler.begin(FxProfiler.WORLD_FX);
-        zombie.client.render.fx.CrashBreadcrumb.mark("skyfx");
-        if (!zombie.client.dev.DebugSwitches.skyOff()) {
-            zombie.client.render.fx.AmbienceSkyPass.render();
-        }
-        zombie.client.render.fx.CrashBreadcrumb.mark("night");
-        zombie.client.render.fx.NightSkyPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("snowsurf");
         zombie.client.render.fx.SnowSurfacePass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("blood");
         zombie.client.render.fx.BloodFlowersPass.render();
-        zombie.client.render.fx.CrashBreadcrumb.mark("fog");
-        zombie.client.render.fx.AmbienceFogPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("snow3d");
         zombie.client.render.fx.Snow3DPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("worldfx");
@@ -111,20 +103,6 @@ public abstract class GameRendererMixin {
     private void zombie$hideHand(float tickProgress, boolean sleeping, Matrix4f positionMatrix, CallbackInfo ci) {
         if (CameraController.hideHand() || zombie.client.replay.ReplayRenderer.povHandActive()) {
             ci.cancel();
-        }
-    }
-
-    /**
-     * Sky composite, right before the hand pass: in 1.21.11 Minecraft draws its own
-     * sky+clouds after the depth-clear point (where AmbienceSkyPass pass 1 runs), so
-     * the dome blend must happen here or vanilla repaints straight over it. The depth
-     * mask comes from the snapshot taken in pass 1 (main depth is cleared by now).
-     */
-    @Inject(method = "renderWorld", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/render/GameRenderer;renderHand(FZLorg/joml/Matrix4f;)V"))
-    private void zombie$skyComposite(RenderTickCounter tickCounter, CallbackInfo ci) {
-        if (!zombie.client.dev.DebugSwitches.skyOff()) {
-            zombie.client.render.fx.AmbienceSkyPass.compositeSky();
         }
     }
 

@@ -200,9 +200,6 @@ elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; th
   "Ambience": {
     "enabled": true,
     "settings": {
-      "Fog style": "Dense valley",
-      "Fog density": 88,
-      "Fog distance": 58,
       "Rain trigger": "Always",
       "Rain amount": 85,
       "Wet weather": "Always",
@@ -345,7 +342,7 @@ shot hud_ingame
 
 
 if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
-    echo "=== Running atmosphere showcase: Realistic Sky by time, dense fog, snow edges, rain puddles, Ambience page ==="
+    echo "=== Running atmosphere showcase: weather by time, snow edges, rain puddles, Ambience page ==="
     focus_window
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3.5
@@ -552,7 +549,7 @@ if [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
 fi
 
 if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
-    echo "=== Running Ambience v2 photorealistic sky & weather showcase ==="
+    echo "=== Running Ambience weather showcase ==="
     focus_window
     # Hide vanilla hand, crosshair and hotbar (F1) for pure cinematic frames
     xdotool key --clearmodifiers F1 2>/dev/null || true
@@ -691,8 +688,8 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_ambience_sky"
-    # Row 9 (Цветокор): 248 + 8 * 27.8 = 470..498
-    xdotool mousemove --sync 360 484 2>/dev/null || true
+    # Grading row (moved up 2 rows after stars/fog removal): ~414..442
+    xdotool mousemove --sync 360 428 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0

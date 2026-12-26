@@ -29,7 +29,6 @@ import zombie.client.module.Module;
 import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.render.font.Icons;
-import zombie.client.render.fx.AmbienceSkyPass;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;
@@ -436,7 +435,7 @@ public final class Optimazer extends Module {
                 setIfDiff(o.getCutoutLeaves(), origCutoutLeaves);
             }
         }
-        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && tier == 0)) {
+        if (!(sodiumExtra && tier == 0)) {
             CloudRenderMode wantCloud = (tier >= 1 || onBattery || hwPower < 0.70f)
                     ? CloudRenderMode.OFF : CloudRenderMode.FAST;
             setIfDiff(o.getCloudRenderMode(), wantCloud);
@@ -631,7 +630,7 @@ public final class Optimazer extends Module {
         if (!(compat && OptModCompat.hasZakoOpt() && high)) {
             setIfDiff(o.getParticles(), high ? ParticlesMode.DECREASED : ParticlesMode.MINIMAL);
         }
-        if (!AmbienceSkyPass.replacesSky() && !(sodiumExtra && high)) {
+        if (!(sodiumExtra && high)) {
             setIfDiff(o.getCloudRenderMode(), high ? CloudRenderMode.FAST : CloudRenderMode.OFF);
         }
         if (!sodiumExtra) {

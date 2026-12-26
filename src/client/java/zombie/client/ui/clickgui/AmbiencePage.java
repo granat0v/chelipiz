@@ -29,13 +29,11 @@ final class AmbiencePage extends Page {
     private record LayerRow(String label, int icon, int layerId, String cardTitle) {
     }
 
-    // Every row gets its own fitting icon — no repeats: sun=sky/time, star=stars, layers=fog banks,
+    // Every row gets its own fitting icon — no repeats: sun=weather/time,
     // diamond=snow crystal, sparkles=falling leaves/petals, heart=blood lilies, rain=rain+wind,
     // drop=puddles, bolt=lightning, globe=world particles, palette=grading, target=hit/step events.
     private static final LayerRow[] ROWS = {
-            new LayerRow("Небо и время", Icons.SUN, Ambience.LAYER_SKY, "Небо, погода и время"),
-            new LayerRow("Звёзды", Icons.STAR, Ambience.LAYER_STARS, "Звёзды и метеоры"),
-            new LayerRow("Туман", Icons.LAYERS, Ambience.LAYER_FOG, "Объёмный туман"),
+            new LayerRow("Погода и время", Icons.SUN, Ambience.LAYER_WEATHER, "Погода, время и солнце"),
             new LayerRow("Снег и следы", Icons.DIAMOND, Ambience.LAYER_SNOW, "3D-снег и следы"),
             new LayerRow("Листва и сезоны", Icons.SPARKLES, Ambience.LAYER_LEAVES, "Листва и сезоны"),
             new LayerRow("Кровавые цветы", Icons.HEART, Ambience.LAYER_BLOOD, "Кровавые цветы (ликорис)"),

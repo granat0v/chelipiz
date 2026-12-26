@@ -6,10 +6,10 @@ import net.minecraft.client.MinecraftClient;
  * Dynamic quality governor for the Ambience passes — the passes' own feedback loop,
  * independent of any optimiser module. Once per rendered frame it samples the CPU
  * frame time (EMA), and every second adjusts a 0..2 quality level with hysteresis:
- * level 0 is full fidelity (full-res sky/fog, 12 cloud steps), level 2 is the
- * cheap tier. Downgrades require ~2 s of sustained >30 ms frames, so short hitches
- * (chunk loads, captures) never visibly soften the image; upgrades are quick once
- * the frame time is healthy again. No GPU queries are used anywhere.
+ * level 0 is full fidelity, level 2 is the cheap tier. Downgrades require ~2 s of
+ * sustained >30 ms frames, so short hitches (chunk loads, captures) never visibly
+ * soften the image; upgrades are quick once the frame time is healthy again.
+ * No GPU queries are used anywhere.
  */
 public final class FrameGovernor {
     private static long lastNs;
@@ -67,42 +67,6 @@ public final class FrameGovernor {
 
     public static int level() {
         return level;
-    }
-
-    /** Sky raymarch resolution divisor: full-res at level 0, half-res above.
-     *  The sky keeps a half-res floor even at the lowest tier -- cloud edges are
-     *  detailed subjects and third-res upscaling visibly pixelates them (fog, a
-     *  soft subject, is the one allowed to reach third-res). */
-    public static int skyDiv() {
-        return level == 0 ? 1 : 2;
-    }
-
-    /** Volumetric cloud raymarch steps (shader loop cap is 20).
-     *  R28: 18/16/14 (was 12/11/10) -- at 12 steps the long oblique march segments
-     *  averaged neighbouring billows into soapy smears that read flat and 2D.
-     *  R29: 24/22/20 -- the slab grew taller again; full-cap sampling keeps the
-     *  towering columns free of layer banding. The governor still sheds steps
-     *  (and halves sky resolution) on weaker machines. */
-    public static int cloudSteps() {
-        return switch (level) {
-            case 0 -> 40;
-            case 1 -> 36;
-            default -> 32;
-        };
-    }
-
-    /** Volumetric fog resolution divisor. Fog is a soft subject: third-res upscales cleanly. */
-    public static int fogDiv() {
-        return switch (level) {
-            case 0 -> 1;
-            case 1 -> 2;
-            default -> 3;
-        };
-    }
-
-    /** Cap for the user/automatic fog raymarch quality (0 fast, 1 balanced, 2 ultra). */
-    public static int fogQualityCap() {
-        return level >= 2 ? 1 : 2;
     }
 
     /** Fullscreen post divisor: always full-res now (R26). The old half-res low tier

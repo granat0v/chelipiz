@@ -3,7 +3,6 @@ package zombie.client.module.impl.visual;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.CameraSubmersionType;
 import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -15,7 +14,6 @@ import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.biome.Biome;
-import org.joml.Vector4f;
 import zombie.client.combat.TotemPops;
 import zombie.client.module.impl.Optimazer;
 import zombie.client.module.setting.*;
@@ -31,10 +29,9 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * Unified atmosphere engine combining sky domes, night sky (stars/nebula/meteors),
- * depth-aware volumetric height fog, dynamic seasons (autumn falling/fallen leaves &amp; winter
+ * Unified atmosphere engine: dynamic seasons (autumn falling/fallen leaves &amp; winter
  * procedural snow with true 3D footprints), 3D rain, dynamic wind, sky-to-ground branching
- * lightning, cinema color grading and event burst particles (formerly Particles, CustomFog &amp; NightSky).
+ * lightning, cinema color grading and event burst particles (formerly Particles).
  *
  * <p>Settings are organized into 6 clean groups rendered solely on the dedicated {@code AmbiencePage}
  * ClickGUI tab — zero duplicated sliders on the {@code VISUALS} module card.
@@ -45,12 +42,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     /** Callback registered by {@code ClickGuiScreen} to jump directly to the Ambience dock tab. */
     public static Runnable openPageAction = () -> {
     };
-
-    // Sky shader modes (must match ambience_sky.fsh). R28: every preset sky is
-    // gone -- only the unified realistic dome remains, driven by the clock.
-    public static final int SKY_NONE = 0;
-    /** Unified realistic sky: one dome whose sun, colours, clouds, stars & moon all follow the time of day. */
-    public static final int SKY_REALISTIC = 20;
 
     // Atmospheric particle modes
     private static final int MODE_FIREFLIES = 0;
@@ -85,94 +76,23 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final ActionSetting openTab = add(new ActionSetting("Открыть вкладку Атмосферы",
             zombie.client.render.font.Icons.MOON,
             () -> openPageAction.run())
-            .describe("Настройка неба, времени и погоды, тумана, сезонов, снега, дождя, молний и цветокора"));
+            .describe("Настройка погоды и времени, сезонов, снега, дождя, молний и цветокора"));
 
-    // ------------------------------------------------------------------ Group 0: Sky behaviour
-    private final BoolSetting hideVanillaClouds = add(new BoolSetting("Hide vanilla clouds", true)
-            .describe("Hides vanilla Minecraft clouds while a procedural sky shader is active"));
-
-    // ------------------------------------------------------------------ Group 1: Sky & Night Sky
-    private final BoolSetting skyDome = add(new BoolSetting("Sky dome", true)
-            .describe("Draws the realistic procedural sky behind terrain; sun, clouds and colours follow the time of day and weather automatically"));
-    private final NumberSetting skyOpacity = add(new NumberSetting("Sky opacity", 100, 0, 100, 5).suffix("%")
-            .visibleWhen(skyDome::isEnabled));
-    private final NumberSetting skyYaw = add(new NumberSetting("Sky yaw", 180, 0, 360, 5).suffix(" град")
-            .visibleWhen(skyDome::isEnabled));
-    // Sun glare (lens halo + anamorphic streak in post, forward-scatter halo in fog & sky)
-    private final BoolSetting sunGlare = add(new BoolSetting("Sun glare", true)
-            .visibleWhen(skyDome::isEnabled)
-            .describe("Bright halo, anamorphic streak and ghost flare when you look toward the sun"));
-    private final NumberSetting sunGlareStrength = add(new NumberSetting("Glare strength", 100, 0, 200, 5).suffix("%")
-            .visibleWhen(() -> skyDome.isEnabled() && sunGlare.isEnabled()));
+    // ------------------------------------------------------------------ Group 1: Weather, time & sun glare
     // Former standalone Weather module, now living here: forced precipitation + own time of day.
-    // In "Realistic Sky" the slider below drives the whole dome (sun path, dawn/day/dusk/night, moon & stars).
     private final ModeSetting weatherOverride = add(new ModeSetting("Weather", "Server",
             "Server", "Clear", "Rain", "Thunderstorm")
             .describe("Force clear skies, rain or a thunderstorm for this client only (server weather untouched)"));
     private final BoolSetting ownTime = add(new BoolSetting("Own time of day", false)
-            .describe("Freeze the client clock at the slider below; the realistic sky, sun glare, fog and stars follow it"));
+            .describe("Freeze the client clock at the slider below; sun glare and grading follow it"));
     private final NumberSetting ownTimeTicks = add(new NumberSetting("Time of day", 6000, 0, 24000, 100).suffix(" тик")
             .visibleWhen(ownTime::isEnabled)
             .describe("0 = dawn, 6000 = noon, 12000 = sunset, 18000 = midnight"));
-    private final BoolSetting nightSky = add(new BoolSetting("Night sky", true)
-            .describe("Twinkling 3D stars, nebula band and meteors when no opaque sky dome replaces the sky"));
-    private final NumberSetting nsStars = add(new NumberSetting("Stars", 100, 0, 250, 5).suffix("%")
-            .visibleWhen(nightSky::isEnabled));
-    private final NumberSetting nsDensity = add(new NumberSetting("Star density", 65, 10, 100, 5).suffix("%")
-            .visibleWhen(nightSky::isEnabled));
-    private final BoolSetting nsTwinkle = add(new BoolSetting("Twinkle", true)
-            .visibleWhen(nightSky::isEnabled));
-    private final NumberSetting nsNebula = add(new NumberSetting("Nebula", 65, 0, 150, 5).suffix("%")
-            .visibleWhen(nightSky::isEnabled));
-    private final NumberSetting nsMeteors = add(new NumberSetting("Meteors", 5, 0, 20, 1).suffix("/min")
-            .visibleWhen(nightSky::isEnabled));
-    private final ModeSetting nsWhen = add(new ModeSetting("Stars when", "Night", "Night", "Always")
-            .visibleWhen(nightSky::isEnabled));
-
-    // ------------------------------------------------------------------ Group 2: Volumetric Fog
-    private final BoolSetting fogEnabled = add(new BoolSetting("Atmosphere fog", true)
-            .describe("Replaces old flat CustomFog with mood-synced vanilla fog & optional volumetric shader fog"));
-    private final BoolSetting fogShader = add(new BoolSetting("Volumetric shader fog", true)
-            .visibleWhen(fogEnabled::isEnabled)
-            .describe("Height-based Beer-Lambert mist with drifting 3D fBM banks, Mie sun scatter and lightning glow"));
-    private final ModeSetting fogStyle = add(new ModeSetting("Fog style", "Morning mist",
-            "Morning mist", "Dense valley", "Autumn haze", "Swamp fog", "Silent Hill",
-            "Atmospheric", "Golden hour", "Storm bank", "Night shroud", "Custom")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
-            .describe("Built-in atmospheric fog styles; fine-tune every aspect with the sliders below"));
-    private final ModeSetting fogQualityMode = add(new ModeSetting("Fog quality", "Auto",
-            "Auto", "Performance", "Balanced", "Ultra")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
-            .describe("Controls volumetric raymarch steps (half-res upsampled for maximum FPS)"));
-    private final BoolSetting fogFollowGround = add(new BoolSetting("Follow ground", true)
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled())
-            .describe("Anchors volumetric mist height to the terrain beneath you so it works at any altitude (flat world, valleys, mountains)"));
-    private final NumberSetting fogHeight = add(new NumberSetting("Fog height", 70, -40, 220, 2).suffix(" Y")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogFalloff = add(new NumberSetting("Fog thickness", 22, 6, 90, 2).suffix(" бл")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogDensity = add(new NumberSetting("Fog density", 80, 0, 100, 5).suffix("%")
-            .visibleWhen(fogEnabled::isEnabled));
-    private final NumberSetting fogDistance = add(new NumberSetting("Fog distance", 60, 15, 100, 1).suffix("%")
-            .visibleWhen(fogEnabled::isEnabled));
-    private final NumberSetting fogSoftness = add(new NumberSetting("Fog softness", 48, 5, 100, 1).suffix("%")
-            .visibleWhen(fogEnabled::isEnabled));
-    private final NumberSetting fogContrast = add(new NumberSetting("Fog contrast", 65, 5, 150, 5).suffix("%")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogDrift = add(new NumberSetting("Fog drift", 80, 0, 100, 5).suffix("%")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogWindSpeed = add(new NumberSetting("Fog wind speed", 100, 0, 250, 10).suffix("%")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogRays = add(new NumberSetting("Fog scatter rays", 55, 0, 100, 5).suffix("%")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final NumberSetting fogSunWarmth = add(new NumberSetting("Fog sun warmth", 85, 0, 150, 5).suffix("%")
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogShader.isEnabled()));
-    private final ModeSetting fogColorMode = add(new ModeSetting("Fog color mode", "Preset", "Preset", "Theme", "Custom")
-            .visibleWhen(fogEnabled::isEnabled));
-    private final ColorSetting fogCustomColor = add(new ColorSetting("Fog custom color", 0xFF93C5FD)
-            .visibleWhen(() -> fogEnabled.isEnabled() && fogColorMode.is("Custom")));
-    private final NumberSetting fogMix = add(new NumberSetting("Fog color mix", 65, 0, 100, 5).suffix("%")
-            .visibleWhen(fogEnabled::isEnabled));
+    // Sun glare (lens halo + anamorphic streak in post)
+    private final BoolSetting sunGlare = add(new BoolSetting("Sun glare", true)
+            .describe("Bright halo, anamorphic streak and ghost flare when you look toward the sun"));
+    private final NumberSetting sunGlareStrength = add(new NumberSetting("Glare strength", 100, 0, 200, 5).suffix("%")
+            .visibleWhen(sunGlare::isEnabled));
 
     // ------------------------------------------------------------------ Group 3: Seasons, Snow & Autumn
     private final ModeSetting season = add(new ModeSetting("Season", "Auto",
@@ -217,7 +137,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     // ------------------------------------------------------------------ Group 4: Rain, Wind & Lightning
     private final NumberSetting wind = add(new NumberSetting("Wind", 40, 0, 100, 5).suffix("%"));
     private final NumberSetting windDirection = add(new NumberSetting("Wind direction", 35, 0, 360, 5).suffix(" град")
-            .describe("Compass direction for wind-driven rain, snow, fog, leaves and particles"));
+            .describe("Compass direction for wind-driven rain, snow, leaves and particles"));
     private final BoolSetting dynamicWind = add(new BoolSetting("Dynamic wind gusts", true)
             .describe("Gently oscillates wind gusts and direction around the chosen wind angle"));
     private final BoolSetting worldParticles = add(new BoolSetting("World particles", false));
@@ -253,7 +173,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(lightningEnabled::isEnabled));
     private final BoolSetting lightningFlash = add(new BoolSetting("Lightning flash", true)
             .visibleWhen(lightningEnabled::isEnabled)
-            .describe("Illuminates clouds, volumetric fog, snow and world exposure during a strike"));
+            .describe("Illuminates clouds, snow and world exposure during a strike"));
     private final NumberSetting boltThickness = add(new NumberSetting("Bolt thickness", 1.0, 0.4, 2.2, 0.05).suffix("x")
             .visibleWhen(lightningEnabled::isEnabled));
 
@@ -375,33 +295,20 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Layer index constants (matches AmbiencePage left rail)
     public static final int LAYER_PRESET = 0;
-    public static final int LAYER_SKY = 1;
-    public static final int LAYER_STARS = 2;
-    public static final int LAYER_FOG = 3;
-    public static final int LAYER_SNOW = 4;
-    public static final int LAYER_LEAVES = 5;
-    public static final int LAYER_RAIN = 6;
-    public static final int LAYER_WET = 7;
-    public static final int LAYER_LIGHTNING = 8;
-    public static final int LAYER_PARTICLES = 9;
-    public static final int LAYER_GRADING = 10;
-    public static final int LAYER_EVENTS = 11;
-    public static final int LAYER_BLOOD = 12;
+    public static final int LAYER_WEATHER = 1;
+    public static final int LAYER_SNOW = 2;
+    public static final int LAYER_LEAVES = 3;
+    public static final int LAYER_RAIN = 4;
+    public static final int LAYER_WET = 5;
+    public static final int LAYER_LIGHTNING = 6;
+    public static final int LAYER_PARTICLES = 7;
+    public static final int LAYER_GRADING = 8;
+    public static final int LAYER_EVENTS = 9;
+    public static final int LAYER_BLOOD = 10;
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
-    public Setting<?>[] skySettings() {
-        return new Setting<?>[]{skyDome, skyOpacity, skyYaw, hideVanillaClouds,
-                sunGlare, sunGlareStrength, weatherOverride, ownTime, ownTimeTicks};
-    }
-
-    public Setting<?>[] starsSettings() {
-        return new Setting<?>[]{nightSky, nsStars, nsDensity, nsTwinkle, nsNebula, nsMeteors, nsWhen};
-    }
-
-    public Setting<?>[] fogSettings() {
-        return new Setting<?>[]{fogEnabled, fogShader, fogStyle, fogQualityMode, fogFollowGround, fogHeight, fogFalloff,
-                fogDensity, fogDistance, fogSoftness, fogContrast, fogDrift, fogWindSpeed, fogRays, fogSunWarmth,
-                fogColorMode, fogCustomColor, fogMix};
+    public Setting<?>[] weatherSettings() {
+        return new Setting<?>[]{weatherOverride, ownTime, ownTimeTicks, sunGlare, sunGlareStrength};
     }
 
     public Setting<?>[] snowSettings() {
@@ -448,9 +355,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public Setting<?>[] layerSettings(int layer) {
         return switch (layer) {
-            case LAYER_SKY -> skySettings();
-            case LAYER_STARS -> starsSettings();
-            case LAYER_FOG -> fogSettings();
+            case LAYER_WEATHER -> weatherSettings();
             case LAYER_SNOW -> snowSettings();
             case LAYER_LEAVES -> leavesSettings();
             case LAYER_BLOOD -> bloodSettings();
@@ -466,9 +371,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public boolean isLayerOn(int layer) {
         return switch (layer) {
-            case LAYER_SKY -> skyDome.isEnabled();
-            case LAYER_STARS -> nightSky.isEnabled();
-            case LAYER_FOG -> fogEnabled.isEnabled();
+            case LAYER_WEATHER -> ownTime.isEnabled() || weatherForced();
             case LAYER_SNOW -> snowCover.isEnabled();
             case LAYER_LEAVES -> autumnLeaves.isEnabled();
             case LAYER_BLOOD -> bloodFlowers.isEnabled();
@@ -484,9 +387,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public void toggleLayer(int layer) {
         switch (layer) {
-            case LAYER_SKY -> { skyDome.set(!skyDome.isEnabled()); syncVanillaClouds(); }
-            case LAYER_STARS -> nightSky.set(!nightSky.isEnabled());
-            case LAYER_FOG -> fogEnabled.set(!fogEnabled.isEnabled());
+            case LAYER_WEATHER -> {
+                if (ownTime.isEnabled() || weatherForced()) {
+                    weatherOverride.set("Server");
+                    ownTime.set(false);
+                } else {
+                    ownTime.set(true);
+                }
+            }
             case LAYER_SNOW -> {
                 snowCover.set(!snowCover.isEnabled());
                 if (!snowCover.isEnabled()) SnowSurfacePass.clear();
@@ -522,7 +430,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         for (Setting<?> s : layerSettings(layer)) {
             s.reset();
         }
-        if (layer == LAYER_PRESET || layer == LAYER_SKY) syncVanillaClouds();
         if (layer == LAYER_SNOW) SnowSurfacePass.clear();
         if (layer == LAYER_LEAVES) { fallenCount = 0; fallenHead = 0; }
         if (layer == LAYER_BLOOD) BloodFlowersPass.clear();
@@ -547,11 +454,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         flashStrength = 0f;
         SnowSurfacePass.clear();
         BloodFlowersPass.clear();
-        syncVanillaClouds();
     }
 
-    public boolean isSkyOn() { return skyDome.isEnabled() || nightSky.isEnabled(); }
-    public boolean isFogOn() { return fogEnabled.isEnabled(); }
     public boolean isSeasonOn() { return !season.is("Off") || snowCover.isEnabled() || autumnLeaves.isEnabled() || bloodFlowersActive(); }
     public boolean isWeatherOn() { return worldParticles.isEnabled() || rainActive() || lightningEnabled.isEnabled() || weatherForced(); }
     public boolean isCinemaOn() { return postEnabled.isEnabled(); }
@@ -563,55 +467,47 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Mood table
     private static final class Mood {
-        final int skyMode;
         final float sat, contrast, fade;
         final float shR, shG, shB;
         final float hiR, hiG, hiB;
         final float tintR, tintG, tintB, tintAmt;
         final float shaftR, shaftG, shaftB, shaftMul;
         final float vigR, vigG, vigB;
-        final float fogR, fogG, fogB, fogPush;
         final float hazeAmt, hazeR, hazeG, hazeB;
         final int pColA, pColB;
         final int pMode;
         final float grainHint, chromaHint;
 
-        Mood(int skyMode, float sat, float contrast, float fade,
+        Mood(float sat, float contrast, float fade,
              float shR, float shG, float shB, float hiR, float hiG, float hiB,
              float tintR, float tintG, float tintB, float tintAmt,
              float shaftR, float shaftG, float shaftB, float shaftMul,
              float vigR, float vigG, float vigB,
-             float fogR, float fogG, float fogB, float fogPush,
              float hazeAmt, float hazeR, float hazeG, float hazeB,
              int pColA, int pColB, int pMode, float grainHint, float chromaHint) {
-            this.skyMode = skyMode;
             this.sat = sat; this.contrast = contrast; this.fade = fade;
             this.shR = shR; this.shG = shG; this.shB = shB;
             this.hiR = hiR; this.hiG = hiG; this.hiB = hiB;
             this.tintR = tintR; this.tintG = tintG; this.tintB = tintB; this.tintAmt = tintAmt;
             this.shaftR = shaftR; this.shaftG = shaftG; this.shaftB = shaftB; this.shaftMul = shaftMul;
             this.vigR = vigR; this.vigG = vigG; this.vigB = vigB;
-            this.fogR = fogR; this.fogG = fogG; this.fogB = fogB; this.fogPush = fogPush;
             this.hazeAmt = hazeAmt; this.hazeR = hazeR; this.hazeG = hazeG; this.hazeB = hazeB;
             this.pColA = pColA; this.pColB = pColB; this.pMode = pMode;
             this.grainHint = grainHint; this.chromaHint = chromaHint;
         }
     }
 
-    private static final Mood MOOD_FOREST = new Mood(SKY_REALISTIC, 1.06f, 1.05f, 0.015f, -0.015f, 0.01f, 0.02f, 0.03f, 0.025f, -0.015f, 0.46f, 0.62f, 0.50f, 0.07f, 0.98f, 0.88f, 0.62f, 0.72f, 0.03f, 0.05f, 0.04f, 0.55f, 0.65f, 0.62f, 0.35f, 0f, 0f, 0f, 0f, 0xFFD9F99D, 0xFF5EEAD4, MODE_FIREFLIES, 0f, 0f);
-    private static final Mood MOOD_CLEAR_NIGHT = new Mood(SKY_REALISTIC, 1.02f, 1.08f, 0.015f, -0.02f, 0.005f, 0.04f, 0.02f, 0.025f, 0.04f, 0.18f, 0.26f, 0.44f, 0.10f, 0.68f, 0.80f, 1.0f, 0.35f, 0.01f, 0.02f, 0.05f, 0.06f, 0.09f, 0.18f, 0.36f, 0f, 0f, 0f, 0f, 0xFFBFDBFE, 0xFFE0E7FF, MODE_FIREFLIES, 0.02f, 0f);
+    private static final Mood MOOD_FOREST = new Mood(1.06f, 1.05f, 0.015f, -0.015f, 0.01f, 0.02f, 0.03f, 0.025f, -0.015f, 0.46f, 0.62f, 0.50f, 0.07f, 0.98f, 0.88f, 0.62f, 0.72f, 0.03f, 0.05f, 0.04f, 0f, 0f, 0f, 0f, 0xFFD9F99D, 0xFF5EEAD4, MODE_FIREFLIES, 0f, 0f);
+    private static final Mood MOOD_CLEAR_NIGHT = new Mood(1.02f, 1.08f, 0.015f, -0.02f, 0.005f, 0.04f, 0.02f, 0.025f, 0.04f, 0.18f, 0.26f, 0.44f, 0.10f, 0.68f, 0.80f, 1.0f, 0.35f, 0.01f, 0.02f, 0.05f, 0f, 0f, 0f, 0f, 0xFFBFDBFE, 0xFFE0E7FF, MODE_FIREFLIES, 0.02f, 0f);
 
     // ------------------------------------------------------------------ blended live mood state
     private boolean moodInit;
     private Mood targetMood = MOOD_FOREST;
-    private int lastSkyFadeMode = -1;
-    private long skyFadeStartNs;
     private long lastMoodNs;
     private long lastShotPollNs;
     private boolean shotFireflies;
     private boolean shotBlood;
     private long shotTimeTicks = -1L;
-    private int shotFogStyle = -1;
     private String shotWeather = "";
     private int activeSeason = SEASON_SUMMER;
 
@@ -620,16 +516,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private float curTintR, curTintG, curTintB, curTintAmt;
     private float curShaftR = 1f, curShaftG = 0.9f, curShaftB = 0.7f, curShaftMul = 0.5f;
     private float curVigR, curVigG, curVigB;
-    private float curFogR = 0.5f, curFogG = 0.6f, curFogB = 0.7f, curFogPush = 0.35f;
     private float curHaze, curHazeR, curHazeG, curHazeB;
     private float curGrainHint, curChromaHint;
     private int curPColA = 0xFFD9F99D, curPColB = 0xFF5EEAD4;
     private int curPMode = MODE_FIREFLIES;
     private float pulse;
-
-    // Vanilla cloud sync
-    private boolean savedClouds;
-    private CloudRenderMode prevCloudMode = CloudRenderMode.FANCY;
 
     // Wind & Lightning state
     private float windAngle = 0.6f;
@@ -721,7 +612,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private final Random random = new Random();
 
     public Ambience() {
-        super("Ambience", "Unified sky, night sky, volumetric fog, seasons, 3D snow prints, rain, lightning & FX");
+        super("Ambience", "Seasons, 3D snow prints, weather & time, rain, lightning, grading & FX");
         instance = this;
         FxEvents.register(this);
         TotemPops.listen(this::onTotem);
@@ -736,11 +627,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public static boolean hidesVanillaTotem() {
         Ambience self = instance;
         return self != null && self.isEnabled() && self.fromTotem.isEnabled();
-    }
-
-    @Override
-    public String getSuffix() {
-        return "Realistic";
     }
 
     @Override
@@ -759,7 +645,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         bolts.clear();
         SnowSurfacePass.clear();
         BloodFlowersPass.clear();
-        syncVanillaClouds();
     }
 
     @Override
@@ -772,32 +657,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         flashStrength = 0f;
         SnowSurfacePass.clear();
         BloodFlowersPass.clear();
-        restoreVanillaClouds();
-    }
-
-    private void syncVanillaClouds() {
-        if (mc.options == null) {
-            return;
-        }
-        boolean replacing = isEnabled() && hideVanillaClouds.isEnabled() && skyMode() != SKY_NONE;
-        if (replacing) {
-            if (!savedClouds) {
-                prevCloudMode = mc.options.getCloudRenderMode().getValue();
-                savedClouds = true;
-            }
-            if (mc.options.getCloudRenderMode().getValue() != CloudRenderMode.OFF) {
-                mc.options.getCloudRenderMode().setValue(CloudRenderMode.OFF);
-            }
-        } else {
-            restoreVanillaClouds();
-        }
-    }
-
-    private void restoreVanillaClouds() {
-        if (savedClouds && mc.options != null) {
-            mc.options.getCloudRenderMode().setValue(prevCloudMode);
-            savedClouds = false;
-        }
     }
 
     // ------------------------------------------------------------------ Combat & totem events
@@ -923,12 +782,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             Path p = Path.of("config/zombie/ambience_shot.txt");
             if (Files.isRegularFile(p)) {
                 String raw = Files.readString(p, StandardCharsets.UTF_8).trim();
-                // R28: only t<time>/w<weather>/fogN/ff/blood tokens matter now; a legacy preset-name token is ignored.
+                // Only t<time>/w<weather>/ff/blood tokens matter; a legacy preset-name token is ignored.
                 shotFireflies = raw.contains("|ff");
                 shotBlood = raw.contains("|blood");
                 shotTimeTicks = -1L;
                 shotWeather = "";
-                shotFogStyle = -1;
                 for (String tok : raw.split("\\|")) {
                     String tkn = tok.trim().toLowerCase(Locale.ROOT);
                     if (tkn.startsWith("t") && tkn.length() > 1 && Character.isDigit(tkn.charAt(1))) {
@@ -936,26 +794,18 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                     } else if (tkn.equals("wrain")) shotWeather = "Rain";
                     else if (tkn.equals("wthunder")) shotWeather = "Thunderstorm";
                     else if (tkn.equals("wclear")) shotWeather = "Clear";
-                    else if (tkn.startsWith("fog") && tkn.length() > 3 && Character.isDigit(tkn.charAt(3))) {
-                        try {
-                            int f = Integer.parseInt(tkn.substring(3));
-                            if (f >= 0 && f <= 8) shotFogStyle = f;
-                        } catch (NumberFormatException ignored) { }
-                    }
                 }
             } else {
                 shotFireflies = false;
                 shotBlood = false;
                 shotTimeTicks = -1L;
                 shotWeather = "";
-                shotFogStyle = -1;
             }
         } catch (Throwable ignored) {
             shotFireflies = false;
             shotBlood = false;
             shotTimeTicks = -1L;
             shotWeather = "";
-            shotFogStyle = -1;
         }
     }
 
@@ -983,11 +833,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
         // R28: no user presets -- the mood always follows the clock and weather.
         Mood next = autoMood();
-        int beforeMood = targetMood != null ? targetMood.skyMode : -1;
+        Mood beforeMood = targetMood;
         int beforeSeason = activeSeason;
         targetMood = next;
         activeSeason = resolveSeason();
-        if (next.skyMode != beforeMood || activeSeason != beforeSeason) {
+        if (next != beforeMood || activeSeason != beforeSeason) {
             poolInit = false;
             if (activeSeason != beforeSeason
                     || (!leafMode.is("Always") && !leafMode.is("Sakura")
@@ -1004,9 +854,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 flashStrength = 0f;
             }
         }
-        syncVanillaClouds();
-
-        // Slower grading/fog blend (~1.5 s): day/night mood changes melt instead of snapping
+        // Slower grading blend (~1.5 s): day/night mood changes melt instead of snapping
         float k = moodInit ? Math.min(1f, dt * 2.2f) : 1f;
         moodInit = true;
         curSat += (next.sat - curSat) * k;
@@ -1029,10 +877,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         curVigR += (next.vigR - curVigR) * k;
         curVigG += (next.vigG - curVigG) * k;
         curVigB += (next.vigB - curVigB) * k;
-        curFogR += (next.fogR - curFogR) * k;
-        curFogG += (next.fogG - curFogG) * k;
-        curFogB += (next.fogB - curFogB) * k;
-        curFogPush += (next.fogPush - curFogPush) * k;
         curHaze += (next.hazeAmt - curHaze) * k;
         curHazeR += (next.hazeR - curHazeR) * k;
         curHazeG += (next.hazeG - curHazeG) * k;
@@ -1048,10 +892,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     /**
-     * R28: only two internal moods remain, both on the Realistic Sky dome --
-     * day grading (FOREST) and night grading (CLEAR_NIGHT), melted by sun
-     * height. Weather adapts inside the dome/fog passes, so dawn, noon, dusk,
-     * midnight, rain and storm all just work with no preset to pick.
+     * Only two internal moods remain -- day grading (FOREST) and night grading
+     * (CLEAR_NIGHT), melted by sun height, so dawn, noon, dusk and midnight
+     * all just work with no preset to pick.
      */
     private Mood autoMood() {
         if (mc.world == null || mc.player == null) {
@@ -1086,33 +929,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         return SEASON_SUMMER;
     }
 
-    // ------------------------------------------------------------------ Sky Dome & Night Sky API
-
-    /** R28: exactly one sky remains -- the realistic dome (SKY_NONE when the dome is off). */
-    public int skyMode() {
-        return skyDome.isEnabled() ? SKY_REALISTIC : SKY_NONE;
-    }
-
-    public float skyStrength() {
-        float base = skyDome.isEnabled() ? Math.min(1f, Math.max(0f, skyOpacity.getFloat() / 100f)) : 0f;
-        int mode = skyMode();
-        long now = System.nanoTime();
-        if (mode != lastSkyFadeMode) {
-            lastSkyFadeMode = mode;
-            skyFadeStartNs = now;
-        }
-        // Dynamics: a fresh dome (first load, dome toggle) eases in over
-        // ~0.55 s from 55% instead of popping in one frame. Starting at 0.55 keeps vanilla
-        // sky from bleeding through mid-transition (Black Hole stays solid black).
-        float t = Math.min(1f, Math.max(0f, (now - skyFadeStartNs) / 550_000_000f));
-        float env = 0.55f + 0.45f * t * t * (3f - 2f * t);
-        return base * env;
-    }
-
-    public float skyYawRad() {
-        return (float) Math.toRadians(skyYaw.getFloat());
-    }
-
     // ------------------------------------------------------------------ Unified sky time & weather (ex-Weather)
     /** Effective client time of day in ticks: capture token > own-time slider > world clock. */
     public long effectiveTimeOfDayTicks() {
@@ -1129,31 +945,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private boolean weatherIsThunder() { return "Thunderstorm".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Thunderstorm")); }
     public boolean weatherForced() { return isEnabled() && (!shotWeather.isEmpty() || !weatherOverride.is("Server")); }
 
-    /** Cloud cover 0..1 for the Realistic Sky dome and fog mood. */
-    public float skyCloudCover() {
-        if (weatherIsThunder()) return 1f;
-        if (weatherIsRain()) return 0.88f;
-        // Living sky: coverage breathes slowly over absolute world time and peaks near
-        // dawn/dusk, so even clear weather never reads as a flat empty gradient.
-        float phase = skyDayPhase();
-        float dawnDusk = (float) Math.exp(-Math.pow(Math.min(phase, 1f - phase) / 0.07, 2.0))
-                + (float) Math.exp(-Math.pow((phase - 0.5f) / 0.045, 2.0));
-        dawnDusk = Math.min(1f, dawnDusk);
-        long driftTicks = mc.world != null ? mc.world.getTime() : effectiveTimeOfDayTicks();
-        float drift = 0.5f + 0.5f * (float) Math.sin(driftTicks * 0.0007);
-        // Faster gust breathing on top: coverage visibly thickens/thins over ~30-90 s cloudscape cycles
-        float gust = 0.5f + 0.5f * (float) Math.sin(driftTicks * 0.0017 + Math.sin(driftTicks * 0.00043) * 1.7);
-        drift = Math.max(0f, Math.min(1f, drift * 0.72f + gust * 0.28f));
-        if (weatherIsClear()) {
-            return Math.max(0f, Math.min(1f, 0.30f + 0.16f * drift + 0.14f * dawnDusk));
-        }
-        float c = 0.34f + 0.10f * drift + 0.10f * dawnDusk;
-        if (mc.world != null) c += mc.world.getRainGradient(zombie.client.render.world.WorldProjection.tickDelta()) * 0.50f;
-        if (mc.world != null && mc.world.isThundering()) c = Math.max(c, 0.82f);
-        return Math.max(0f, Math.min(1f, c));
-    }
-
-    /** Sun glare strength 0..2 (0 when disabled), shared by sky dome, fog forward-scatter and screen post. */
+    /** Sun glare strength 0..2 (0 when disabled), used by screen post. */
     public float sunGlareStrength() {
         return isEnabled() && sunGlare.isEnabled() ? sunGlareStrength.getFloat() / 100f : 0f;
     }
@@ -1181,114 +973,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 ? Math.floorMod(a.ownTimeTicks.get().longValue(), 24000L) : -1L;
     }
 
-    public boolean nightSkyActive() {
-        return nightSky.isEnabled() && mc.world != null && mc.world.getRegistryKey() == World.OVERWORLD;
-    }
+    // ------------------------------------------------------------------ Season tint & wind API
 
-    public float nightSkyFactor(float tickDelta, float envFogEnd) {
-        if (!nightSkyActive()) {
-            return 0f;
-        }
-        long tod = effectiveTimeOfDayTicks();
-        float k = smooth(12300f, 13600f, tod) * (1f - smooth(22300f, 23600f, tod));
-        if (nsWhen.is("Always")) {
-            k = Math.max(k, 0.35f);
-        }
-        k *= 1f - mc.world.getRainGradient(tickDelta) * 0.85f;
-        k *= smooth(12f, 80f, envFogEnd);
-        return k;
-    }
-
-    public float nsStars() { return nsStars.getFloat() / 100f; }
-    public float nsDensity() { return nsDensity.getFloat() / 100f; }
-    public float nsTwinkle() { return nsTwinkle.isEnabled() ? 1f : 0f; }
-    public float nsNebula() { return nsNebula.getFloat() / 100f; }
-    public float nsMeteors() { return nsMeteors.getFloat(); }
-    public float nsRotation() {
-        return mc.world == null ? 0f : (float) (Math.floorMod(mc.world.getTimeOfDay(), 24000L) / 24000.0 * Math.PI * 2.0);
-    }
-    public int nsColorA() { return curPColA; }
-    public int nsColorB() { return curPColB; }
-
-    // ------------------------------------------------------------------ Volumetric Fog API
-
-    private float smoothGroundY = Float.NaN;
-
-    public boolean volumetricFogActive() {
-        return fogEnabled.isEnabled() && fogShader.isEnabled() && fogDensity.getFloat() > 1f;
-    }
-
-    public boolean volumetricShaderOwnsFog() {
-        return isEnabled() && volumetricFogActive();
-    }
-
-    public float volumetricFogStrength() {
-        float d = fogDensity.getFloat() / 100f;
-        if (d <= 0.005f) return 0f;
-        float s = 0.52f + d * 0.60f;
-        // Living fog: breathes slowly, thickens with rain and pools at dawn.
-        if (mc.world != null) {
-            s += mc.world.getRainGradient(zombie.client.render.world.WorldProjection.tickDelta()) * 0.22f;
-            long tod = Math.floorMod(mc.world.getTimeOfDay(), 24000L);
-            float distDawn = Math.min(tod, 24000L - tod);
-            s += (float) Math.exp(-Math.pow(distDawn / 2600.0, 2.0)) * 0.16f;
-            s *= 0.94f + 0.06f * (float) Math.sin(mc.world.getTime() * 0.0011);
-        }
-        return Math.min(1f, s);
-    }
-
-    public float fogStartDist() {
-        float far = fogEndDist();
-        return far * Math.max(0.05f, 1f - fogSoftness.getFloat() / 100f);
-    }
-
-    public float fogEndDist() {
-        if (mc.options == null) return 120f;
-        return mc.options.getClampedViewDistance() * 16f * (fogDistance.getFloat() / 100f);
-    }
-
-    public float fogBaseHeight() {
-        if (fogFollowGround.isEnabled() && mc.player != null && mc.world != null) {
-            float target = (float) mc.player.getY() - 0.5f + (fogHeight.getFloat() - 70f);
-            if (Float.isNaN(smoothGroundY) || Math.abs(target - smoothGroundY) > 48f) {
-                smoothGroundY = target;
-            } else {
-                smoothGroundY += (target - smoothGroundY) * 0.05f;
-            }
-            return smoothGroundY;
-        }
-        return fogHeight.getFloat();
-    }
-    public float fogThickness() { return fogFalloff.getFloat(); }
-    public float fogDensity() { return Math.max(0.08f, (fogDensity.getFloat() / 100f) * (0.85f + curFogPush * 1.1f)); }
-    public float fogDrift() { return fogDrift.getFloat() / 100f; }
-    public float fogContrast() { return fogContrast.getFloat() / 100f; }
-    public float fogWindSpeed() { return fogWindSpeed.getFloat() / 100f; }
-    public float fogRays() { return fogRays.getFloat() / 100f; }
-    public float fogSunWarmth() { return fogSunWarmth.getFloat() / 100f; }
-    public int effectiveFogQuality(int autoQuality) {
-        return switch (fogQualityMode.get()) {
-            case "Performance" -> 0;
-            case "Balanced" -> 1;
-            case "Ultra" -> 2;
-            default -> autoQuality;
-        };
-    }
-    public int fogStyleIndex() {
-        if (shotFogStyle >= 0) return shotFogStyle;
-        return switch (fogStyle.get()) {
-            case "Dense valley" -> 1;
-            case "Atmospheric" -> 2;
-            case "Storm bank" -> 3;
-            case "Autumn haze" -> 4;
-            case "Swamp fog" -> 5;
-            case "Silent Hill" -> 6;
-            case "Golden hour" -> 7;
-            case "Night shroud" -> 8;
-            case "Custom" -> 2;
-            default -> 0; // Morning mist
-        };
-    }
     public int seasonTintMode() {
         if (!isEnabled()) return 0;
         if (bloodFlowersActive() && bloodGround.isEnabled()) return 3;
@@ -1306,74 +992,22 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float windDirZ() { return windDirZ; }
     public float windStrength() { return windStrengthNow; }
 
-    private int resolveFogHex() {
-        if (fogColorMode.is("Theme")) {
-            return colorA();
-        }
-        if (fogColorMode.is("Custom")) {
-            return fogCustomColor.get();
-        }
-        return (Math.round(curFogR * 255f) << 16) | (Math.round(curFogG * 255f) << 8) | Math.round(curFogB * 255f);
-    }
+    // ------------------------------------------------------------------ Ground anchor (snow surface)
 
-    public float fogR() {
-        return fogColorMode.is("Preset") ? curFogR : ((resolveFogHex() >> 16) & 0xFF) / 255f;
-    }
+    private float smoothGroundY = Float.NaN;
 
-    public float fogG() {
-        return fogColorMode.is("Preset") ? curFogG : ((resolveFogHex() >> 8) & 0xFF) / 255f;
-    }
-
-    public float fogB() {
-        return fogColorMode.is("Preset") ? curFogB : (resolveFogHex() & 0xFF) / 255f;
-    }
-
-    public float scatterR() { return curShaftR; }
-    public float scatterG() { return curShaftG; }
-    public float scatterB() { return curShaftB; }
-
-    public void tintFog(Vector4f color) {
-        if (!fogEnabled.isEnabled() || !moodInit) {
-            return;
+    /** Smooth terrain height under the player, used to anchor the snow surface shader. */
+    public float groundAnchorY() {
+        if (mc.player != null && mc.world != null) {
+            float target = (float) mc.player.getY() - 0.5f;
+            if (Float.isNaN(smoothGroundY) || Math.abs(target - smoothGroundY) > 48f) {
+                smoothGroundY = target;
+            } else {
+                smoothGroundY += (target - smoothGroundY) * 0.05f;
+            }
+            return smoothGroundY;
         }
-        float k = (fogMix.getFloat() / 100f) * Math.min(1f, postStrength() + 0.1f)
-                * (fogColorMode.is("Preset") ? Math.min(0.95f, 0.58f + curFogPush * 0.38f) : 0.85f);
-        if (k <= 0.005f) {
-            return;
-        }
-        float r = fogR(), g = fogG(), b = fogB();
-        if (!fogColorMode.is("Preset")) {
-            float lum = 0.2126f * color.x + 0.7152f * color.y + 0.0722f * color.z;
-            float cl = Math.max(0.05f, 0.2126f * r + 0.7152f * g + 0.0722f * b);
-            float sc = Math.min(2.5f, (0.25f + lum) / cl * 0.8f);
-            r = Math.min(1f, r * sc);
-            g = Math.min(1f, g * sc);
-            b = Math.min(1f, b * sc);
-        }
-        color.x += (r - color.x) * k;
-        color.y += (g - color.y) * k;
-        color.z += (b - color.z) * k;
-    }
-
-    public float fogStart(float value) {
-        if (!fogEnabled.isEnabled() || value > 1.0e30f) {
-            return value;
-        }
-        if (fogShader.isEnabled()) {
-            // Push vanilla flat fog far out so our raymarched volumetric shader fog completely owns the scene
-            return Math.max(value * 2.8f, fogEndDist() * 1.8f);
-        }
-        return fogStartDist();
-    }
-
-    public float fogEnd(float value) {
-        if (!fogEnabled.isEnabled() || value > 1.0e30f) {
-            return value;
-        }
-        if (fogShader.isEnabled()) {
-            return Math.max(value * 4.2f, fogEndDist() * 2.6f);
-        }
-        return fogEndDist();
+        return 0f;
     }
 
     // ------------------------------------------------------------------ Snow cover & 3D footprints API
@@ -1402,35 +1036,12 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float snowSparkle() { return snowSparkle.getFloat() / 100f; }
     public float frostEdges() { return frostEdges.getFloat() / 100f; }
 
-    private final float[] sunBuf = new float[3];
     private final float[] sunProjBuf = new float[3];
     private final org.joml.Vector4f tmpVec = new org.joml.Vector4f();
 
-    /** True at night on the realistic dome, where volumetric fog must never wash a bright veil across the sky. */
-    public boolean keepsDarkSky() {
-        if (skyMode() != SKY_REALISTIC || mc.world == null) {
-            return false;
-        }
-        return effectiveSunDirection(mc.world, 0f)[1] < 0.06f;
-    }
-
-    /** Real direction toward the sun on the unified clock: dawn east horizon -> noon zenith -> sunset -> below horizon. */
+    /** Real direction toward the sun (own-time aware via the world clock override). */
     public float[] effectiveSunDirection(ClientWorld world, float tickDelta) {
-        if (skyMode() == SKY_NONE) {
-            return WorldFx.sunDir(world.getTimeOfDay());
-        }
-        double a = skyDayPhase() * Math.PI * 2.0;
-        float sx = (float) Math.cos(a);
-        float sy = (float) Math.sin(a);
-        float sz = 0.22f;
-        float len0 = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
-        if (len0 > 1e-4f) { sx /= len0; sy /= len0; sz /= len0; }
-        float ay = -skyYawRad();
-        float cy2 = (float) Math.cos(ay), sy2 = (float) Math.sin(ay);
-        sunBuf[0] = sx * cy2 + sz * sy2;
-        sunBuf[1] = sy;
-        sunBuf[2] = -sx * sy2 + sz * cy2;
-        return sunBuf;
+        return WorldFx.sunDir(world.getTimeOfDay());
     }
 
     /** Screen UV (x,y) and facing/visibility gate (z) for real outdoor god-rays (0 in caves or facing away). */
