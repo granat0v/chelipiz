@@ -54,13 +54,19 @@ public final class AmbienceSkyPass {
     private static long retryAt;
     private static int failures;
     private static boolean skyReadyThisFrame;
-    private static int diagLeft = 10; // DIAG (temporary)
+    private static int diagRender = 3; // DIAG (temporary)
+    private static int diagComp = 3; // DIAG (temporary)
 
     private static void diag(String msg) { // DIAG (temporary)
-        if (diagLeft > 0) {
-            diagLeft--;
-            System.out.println("SKYDIAG " + msg);
-        }
+        System.out.println("SKYDIAG " + msg);
+    }
+
+    private static void diagR(String msg) { // DIAG (temporary)
+        if (diagRender > 0) { diagRender--; diag(msg); }
+    }
+
+    private static void diagC(String msg) { // DIAG (temporary)
+        if (diagComp > 0) { diagComp--; diag(msg); }
     }
 
     // Vanilla fog colour captured by FxFogRendererMixin for horizon blending.
@@ -202,11 +208,19 @@ public final class AmbienceSkyPass {
 
     public static void render() {
         Ambience amb = Ambience.active();
+        if (diagRender > 0) { // DIAG (temporary)
+            diagRender--;
+            MinecraftClient _mc = MinecraftClient.getInstance();
+            diag("render entry amb=" + (amb != null) + " sky=" + (amb != null && amb.skyEnabled())
+                    + " ready=" + WorldProjection.isReady()
+                    + " world=" + (_mc.world != null) + " player=" + (_mc.player != null)
+                    + " src=" + AmbienceSkyPass.class.getProtectionDomain().getCodeSource());
+        }
         if (broken && failures < 6 && System.nanoTime() > retryAt) {
             broken = false;
         }
         if (broken || amb == null || !amb.skyEnabled() || !WorldProjection.isReady()) {
-            diag("render guard: broken=" + broken + " amb=" + (amb != null)
+            diagR("render guard: broken=" + broken + " amb=" + (amb != null)
                     + " skyEnabled=" + (amb != null && amb.skyEnabled())
                     + " ready=" + WorldProjection.isReady()); // DIAG
             return;
@@ -218,7 +232,7 @@ public final class AmbienceSkyPass {
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)
                 || !(target.getDepthAttachment() instanceof GlTexture depth)) {
-            diag("attachments: color=" + target.getColorAttachment()
+            diagR("attachments: color=" + target.getColorAttachment()
                     + " depth=" + target.getDepthAttachment()); // DIAG
             return;
         }
@@ -304,7 +318,7 @@ public final class AmbienceSkyPass {
             dome.setFloat("uHazeI", pal.hazeI);
             dome.setFloat("uExposure", pal.exposure);
             glDrawArrays(GL_TRIANGLES, 0, 3);
-            diag("dome drawn mode=" + amb.skyModeIndex() + " sunY=" + sy + " err=" + Integer.toHexString(glGetError())); // DIAG
+            diagR("dome drawn mode=" + amb.skyModeIndex() + " sunY=" + sy + " err=" + Integer.toHexString(glGetError())); // DIAG
 
             // --- snapshot world depth before Minecraft clears it ---
             if (width != snapW || height != snapH) {
@@ -334,7 +348,7 @@ public final class AmbienceSkyPass {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, prevRb);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDb);
             glBindFramebuffer(GL_FRAMEBUFFER, prevFb);
-            diag("snapshot done err=" + Integer.toHexString(glGetError()) + " snap=" + snapW + "x" + snapH); // DIAG
+            diagR("snapshot done err=" + Integer.toHexString(glGetError()) + " snap=" + snapW + "x" + snapH); // DIAG
 
             skyReadyThisFrame = true;
         } catch (Throwable t) {
@@ -352,7 +366,7 @@ public final class AmbienceSkyPass {
     /** Runs right before the hand pass (see GameRendererMixin): vanilla sky+clouds are already drawn. */
     public static void compositeSky() {
         if (broken || composite == null || skyTex == 0 || skyW <= 0 || !skyReadyThisFrame) {
-            diag("composite guard: broken=" + broken + " comp=" + (composite != null)
+            diagC("composite guard: broken=" + broken + " comp=" + (composite != null)
                     + " skyTex=" + skyTex + " skyW=" + skyW + " ready=" + skyReadyThisFrame); // DIAG
             return;
         }
@@ -384,11 +398,11 @@ public final class AmbienceSkyPass {
                 validatedHeight = height;
             }
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-                diag("compFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
+                diagC("compFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
                 validatedColorId = 0;
                 return;
             }
-            diag("composite drawing " + width + "x" + height); // DIAG
+            diagC("composite drawing " + width + "x" + height); // DIAG
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
