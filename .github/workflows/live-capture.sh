@@ -342,7 +342,8 @@ env -u CI gradle clean runClient --no-daemon --console=plain \
 GAME_PID=$!
 sleep 20
 echo "=== DIAG game cmdline ==="
-tr '\0' '\n' < /proc/$GAME_PID/cmdline 2>/dev/null | head -40 || true
+for GP in $(ps -eo pid,ppid,args | awk -v pp=$GAME_PID '$2==pp || $2=="'$GAME_PID'" {print $1}'); do echo "child $GP:"; tr '\0' '\n' < /proc/$GP/cmdline 2>/dev/null | head -50; done
+ps aux | grep -i "minecraft\|knot" | grep -v grep | head -5 || true
 echo "=== DIAG game cwd ==="
 ls -l /proc/$GAME_PID/cwd 2>/dev/null || true
 echo "=== DIAG jars in workspace post-build ==="
