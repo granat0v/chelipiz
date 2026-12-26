@@ -1792,6 +1792,7 @@ void main() {
     }
     col = mix(naturalHor, col, smoothstep(-0.08, 0.07, rawDir.y));
     col += (hash12(gl_FragCoord.xy) - 0.5) * (1.0 / 255.0);
+    col = mix(col, vec3(1.0, 0.0, 1.0), 0.4); // DIAG MARKER (temporary)
 
     // Solid alpha across sky dome eliminates the pale chunk-edge seam at the flat horizon
     float alpha = clamp(uStrength, 0.0, 1.0);
