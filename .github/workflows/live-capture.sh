@@ -306,6 +306,32 @@ else
 EOF
 fi
 
+# ------------------------------------------------------------------ DIAG: shader provenance
+echo "=== DIAG src fsh ==="
+sha256sum src/client/resources/assets/zombie/fx/ambience_sky.fsh || true
+grep -n "CLW_BASE =\|DIAG MARKER" src/client/resources/assets/zombie/fx/ambience_sky.fsh || true
+echo "=== DIAG all copies in workspace ==="
+find /home/runner/work -name "ambience_sky.fsh" 2>/dev/null || true
+echo "=== DIAG jars containing the shader (fabric-loom + modules-2 caches) ==="
+python3 - <<'PYEOF2'
+import os, zipfile
+roots = [os.path.expanduser("~/.gradle/caches/fabric-loom"), os.path.expanduser("~/.gradle/caches/modules-2")]
+hits = []
+for root in roots:
+    for dirpath, _, files in os.walk(root):
+        for f in files:
+            if f.endswith(".jar"):
+                p = os.path.join(dirpath, f)
+                try:
+                    with zipfile.ZipFile(p) as z:
+                        if "assets/zombie/fx/ambience_sky.fsh" in z.namelist():
+                            hits.append(p)
+                except Exception:
+                    pass
+print("SHADER-JARS:", hits if hits else "none")
+PYEOF2
+echo "=== DIAG end ==="
+
 # ------------------------------------------------------------------ launch client
 # DIAG/FIX: wipe project build state entirely -- a stale .gradle/loom-cache
 # remapped mod jar was shadowing fresh resources (captures frozen at R30).
