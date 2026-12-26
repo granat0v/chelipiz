@@ -54,6 +54,14 @@ public final class AmbienceSkyPass {
     private static long retryAt;
     private static int failures;
     private static boolean skyReadyThisFrame;
+    private static int diagLeft = 10; // DIAG (temporary)
+
+    private static void diag(String msg) { // DIAG (temporary)
+        if (diagLeft > 0) {
+            diagLeft--;
+            System.out.println("SKYDIAG " + msg);
+        }
+    }
 
     // Vanilla fog colour captured by FxFogRendererMixin for horizon blending.
     private static volatile float capFogR = 0.55f;
@@ -198,6 +206,9 @@ public final class AmbienceSkyPass {
             broken = false;
         }
         if (broken || amb == null || !amb.skyEnabled() || !WorldProjection.isReady()) {
+            diag("render guard: broken=" + broken + " amb=" + (amb != null)
+                    + " skyEnabled=" + (amb != null && amb.skyEnabled())
+                    + " ready=" + WorldProjection.isReady()); // DIAG
             return;
         }
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -207,6 +218,8 @@ public final class AmbienceSkyPass {
         Framebuffer target = mc.getFramebuffer();
         if (!(target.getColorAttachment() instanceof GlTexture color)
                 || !(target.getDepthAttachment() instanceof GlTexture depth)) {
+            diag("attachments: color=" + target.getColorAttachment()
+                    + " depth=" + target.getDepthAttachment()); // DIAG
             return;
         }
         int width = target.textureWidth;
@@ -231,6 +244,7 @@ public final class AmbienceSkyPass {
                 glBindFramebuffer(GL_FRAMEBUFFER, skyFbo);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, skyTex, 0);
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    diag("skyFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
                     CrashBreadcrumb.mark("skyDome-incomplete");
                     return;
                 }
@@ -290,6 +304,7 @@ public final class AmbienceSkyPass {
             dome.setFloat("uHazeI", pal.hazeI);
             dome.setFloat("uExposure", pal.exposure);
             glDrawArrays(GL_TRIANGLES, 0, 3);
+            diag("dome drawn mode=" + amb.skyModeIndex() + " sunY=" + sy + " err=" + Integer.toHexString(glGetError())); // DIAG
 
             // --- snapshot world depth before Minecraft clears it ---
             if (width != snapW || height != snapH) {
@@ -319,6 +334,7 @@ public final class AmbienceSkyPass {
             glBindFramebuffer(GL_READ_FRAMEBUFFER, prevRb);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, prevDb);
             glBindFramebuffer(GL_FRAMEBUFFER, prevFb);
+            diag("snapshot done err=" + Integer.toHexString(glGetError()) + " snap=" + snapW + "x" + snapH); // DIAG
 
             skyReadyThisFrame = true;
         } catch (Throwable t) {
@@ -336,6 +352,8 @@ public final class AmbienceSkyPass {
     /** Runs right before the hand pass (see GameRendererMixin): vanilla sky+clouds are already drawn. */
     public static void compositeSky() {
         if (broken || composite == null || skyTex == 0 || skyW <= 0 || !skyReadyThisFrame) {
+            diag("composite guard: broken=" + broken + " comp=" + (composite != null)
+                    + " skyTex=" + skyTex + " skyW=" + skyW + " ready=" + skyReadyThisFrame); // DIAG
             return;
         }
         skyReadyThisFrame = false;
@@ -366,9 +384,11 @@ public final class AmbienceSkyPass {
                 validatedHeight = height;
             }
             if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                diag("compFbo incomplete status=" + Integer.toHexString(glCheckFramebufferStatus(GL_FRAMEBUFFER))); // DIAG
                 validatedColorId = 0;
                 return;
             }
+            diag("composite drawing " + width + "x" + height); // DIAG
             glViewport(0, 0, width, height);
             glEnable(GL_BLEND);
             glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
