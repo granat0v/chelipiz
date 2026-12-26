@@ -287,7 +287,7 @@ float realCloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
                      fbm3warp(q * 0.85 + vec3(9.2, 5.5, 2.8)),
                      fbm3warp(q * 0.85 + vec3(1.9, 7.4, 4.1)));
     vec3 wq = q + (warp - 0.5) * 2.4;
-    float billow = fbm3light(vec3(wq.x * 0.85, wq.y * 0.52, wq.z * 0.85));
+    float billow = fbm3light(vec3(wq.x * 0.85, wq.y * 0.60, wq.z * 0.85));
     float erode = vnoise3(wq * 3.1 + vec3(0.0, -uTime * 0.020, 0.0));
     float erodeFine = vnoise3(wq * 5.2 + vec3(3.1, -uTime * 0.028, 1.7));
     float shape = billow * (0.84 - 0.14 * h) + (erode * 0.75 + erodeFine * 0.25) * (0.16 + 0.20 * h) - 0.04;
@@ -299,7 +299,7 @@ float realCloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
     float h = cloudHgt(p);
     vec3 q = vec3(p.x * scale * 1.5 + wind.x, p.y * 0.85, p.z * scale * 1.5 + wind.y);
     q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
-    float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.52, q.z * 0.85));
+    float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.60, q.z * 0.85));
     return realCloudProfile(billow * (0.84 - 0.14 * h) - 0.04, billow, h, cloudClearing(q, coverage));
 }
 
@@ -315,7 +315,7 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
     float t1 = min(CL_TOP / elev, t0 + 7.0);
     float stepsF = clamp(uCloudSteps, 4.0, 20.0);
     float stepLen = (t1 - t0) / stepsF;
-    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.55 + 0.22;
+    float jitter = hash12(floor(gl_FragCoord.xy * 0.5) + vec2(17.0, 29.0)) * 0.4 + 0.3;
     float sunLen = length(sunDir);
     vec3 sunN = sunLen > 1e-4 ? sunDir / sunLen : vec3(0.0, 0.4, -1.0);
     float hg = pow(clamp(0.5 + 0.5 * mu, 0.0, 1.0), 6.0);
@@ -344,18 +344,18 @@ vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverag
                 lp += sunN * lstep;
                 od += realCloudDensityLight(lp, scale, wind, coverage) * lstep;
             }
-            float beer = exp(-od * 3.4);
+            float beer = exp(-od * 2.5);
             float hgt = cloudHgt(p);
             float powder = 1.0 - exp(-d * 3.2);
             vec3 sp5 = p + vec3(sunN.x, 0.0, sunN.z) * 0.05 + vec3(0.0, 0.03, 0.0);
             float slope = clamp(0.5 + (realCloudDensityLight(sp5, scale, wind, coverage) - d) * 3.5, 0.0, 1.0);
-            float baseAO = 0.30 + 0.70 * smoothstep(0.0, 0.45, hgt);
-            float light = clamp(beer * (0.06 + 1.05 * hgt) * (0.32 + 0.68 * powder) * phaseK * baseAO
+            float baseAO = 0.42 + 0.58 * smoothstep(0.0, 0.50, hgt);
+            float light = clamp(beer * (0.14 + 0.98 * hgt) * (0.42 + 0.58 * powder) * phaseK * baseAO
                                + slope * 0.55 * (0.18 + 0.82 * hgt), 0.0, 1.5);
             float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt) * (0.62 + 0.62 * slope);
             float thru = hg * exp(-d * 2.6) * silverGain * 0.22;
-            vec3 amb = mix(vec3(0.52, 0.47, 0.42), vec3(0.78, 0.88, 1.06), hgt);
-            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.25, 0.0, 1.0)) * amb * (0.72 + 0.38 * hgt)
+            vec3 amb = mix(vec3(0.66, 0.62, 0.56), vec3(0.85, 0.93, 1.08), hgt);
+            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.25, 0.0, 1.0)) * amb * (0.82 + 0.28 * hgt)
                          + rimCol * (silver * 0.95 + thru);
             float stepA = 1.0 - exp(-d * stepLen * 8.0);
             accum += trans * stepCol * stepA;
@@ -1443,7 +1443,7 @@ vec3 renderRealisticSky(vec3 dir) {
     col += vec3(0.82, 0.88, 1.0) * pow(md, 180.0) * 0.18 * nightK * (1.0 - cloud * 0.70);
 
     // Sculpted volumetric clouds lit by the same sun (dusk decks burn toward the sun azimuth)
-    vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.35, 0.46, 0.66), dayK);
+    vec3 cloudShadow = mix(vec3(0.10, 0.13, 0.22), vec3(0.44, 0.54, 0.70), dayK);
     cloudShadow = mix(cloudShadow, vec3(0.36, 0.24, 0.30), duskK * 0.55);
     vec3 cloudLit = mix(vec3(0.30, 0.36, 0.50), vec3(1.24, 1.19, 1.08), dayK);
     cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));

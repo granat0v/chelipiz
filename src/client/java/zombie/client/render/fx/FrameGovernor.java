@@ -80,13 +80,14 @@ public final class FrameGovernor {
     /** Volumetric cloud raymarch steps (shader loop cap is 20).
      *  R28: 18/16/14 (was 12/11/10) -- at 12 steps the long oblique march segments
      *  averaged neighbouring billows into soapy smears that read flat and 2D.
-     *  Denser sampling keeps every puff resolved in depth; the governor still
-     *  sheds steps (and halves sky resolution) on weaker machines. */
+     *  R29: 20/18/16 -- the slab grew taller again; full-cap sampling keeps the
+     *  towering columns free of layer banding. The governor still sheds steps
+     *  (and halves sky resolution) on weaker machines. */
     public static int cloudSteps() {
         return switch (level) {
-            case 0 -> 18;
-            case 1 -> 16;
-            default -> 14;
+            case 0 -> 20;
+            case 1 -> 18;
+            default -> 16;
         };
     }
 
