@@ -246,7 +246,7 @@ void main() {
         if (uDrift > 0.01) {
             // Counter-scrolling patch layer: horizon fog breaks into moving lobes, never one flat slab
             float hPatch = vnoise3(hPos * vec3(0.105, 0.16, 0.105) - vec3(uWindDir.x, 0.0, uWindDir.y) * (uTime * 0.9 * max(0.0, uWindSpeed)));
-            hWave *= mix(0.74, 1.26, hPatch);
+            hWave *= mix(0.62, 1.38, hPatch);
         }
         float skyBoost = (uFogStyle == 6) ? 1.25 : (uFogStyle == 1 ? 1.15 : (uFogStyle == 0 ? 1.06 : 1.0));
         float skyA = clamp(band * hWave * uStrength * min(0.98, (0.52 + uDensity * 0.60) * skyBoost)
@@ -350,6 +350,8 @@ void main() {
         if (uQuality >= 1 && dens > 0.08) {
             float mottle = vnoise3(p * vec3(0.045, 0.09, 0.045) + windSlow * 0.25 + vec3(0.0, uTime * 0.004, 0.0));
             stepLight *= mix(vec3(0.80, 0.88, 1.10), vec3(1.14, 1.05, 0.92), mottle);
+            float crest = vnoise3(vec3(p.xz * 0.13 + windSlow.xz * 0.45, p.y * 0.06 + uTime * 0.010));
+            stepLight *= mix(0.84, 1.18, crest * (0.30 + 0.70 * hK));
         }
 
         float wStep = transmittance * (1.0 - stepT);
@@ -390,15 +392,15 @@ void main() {
     // pair per pixel total, not per march step.
     if (fogWsum > 0.002 && uCloudCover > 0.30 && sunHeight > 0.03) {
         vec3 cp = fogCentroid / fogWsum;
-        float covK = smoothstep(0.30, 0.85, uCloudCover);
+        float covK = smoothstep(0.25, 0.70, uCloudCover);
         vec2 sOff = -uSunDir.xz / max(uSunDir.y, 0.30);
         float sLen = length(sOff);
         sOff *= (sLen > 1.0) ? 1.0 / sLen : 1.0;
         vec2 sp = cp.xz + sOff * 55.0 + windSlow.xz * 0.8;
-        float cn = vnoise3(vec3(sp * 0.016, 3.7)) * 0.62 + vnoise3(vec3(sp * 0.045 + vec2(9.1, 4.3), 8.2)) * 0.38;
-        float shThresh = mix(0.80, 0.42, covK);
-        float cloudSh = smoothstep(shThresh, shThresh + 0.28, cn) * covK * sunHeight;
-        inScatter *= mix(1.0, 0.58, cloudSh * 0.85);
+        float cn = vnoise3(vec3(sp * 0.028, 3.7)) * 0.62 + vnoise3(vec3(sp * 0.070 + vec2(9.1, 4.3), 8.2)) * 0.38;
+        float shThresh = mix(0.72, 0.38, covK);
+        float cloudSh = smoothstep(shThresh, shThresh + 0.26, cn) * covK * sunHeight;
+        inScatter *= mix(1.0, 0.50, cloudSh);
     }
 
     if (fogAlpha <= 0.004) {
