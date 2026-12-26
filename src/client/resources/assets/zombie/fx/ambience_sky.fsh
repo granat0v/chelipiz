@@ -195,7 +195,7 @@ float cloudProfile(float shape, float h, float coverage) {
 // SAME unwarped field coordinates in cloudDensity and cloudDensityLight, so
 // holes, silver linings and crepuscular rays all line up with the rendered deck.
 float cloudClearing(vec3 q, float coverage) {
-    float carve = clamp(1.15 - coverage * 0.85, 0.0, 0.62);
+    float carve = clamp(1.02 - coverage * 0.97, 0.0, 0.62); // R28: ~0 at coverage 1.0
     if (carve <= 0.01) {
         return coverage;
     }
@@ -1268,12 +1268,16 @@ vec3 renderRealisticSky(vec3 dir) {
     vec2 sunAz = normalize(sdir.xz + vec2(1e-5, 0.0));
     float azSun = pow(max(dot(dirAz, sunAz), 0.0), 2.0);
     float cloud = clamp(uCloudCover, 0.0, 1.0);
+    float overcast = smoothstep(0.72, 1.0, cloud); // R28: storm/rain gloom factor
 
     vec3 zen = mix(vec3(0.008, 0.016, 0.045), vec3(0.13, 0.32, 0.72), dayK);
     vec3 hor = mix(vec3(0.035, 0.060, 0.110), vec3(0.62, 0.76, 0.92), dayK);
     vec3 duskHor = mix(vec3(0.42, 0.24, 0.38), vec3(1.05, 0.42, 0.16), azSun);
     hor = mix(hor, duskHor, duskK * 0.85);
     zen = mix(zen, vec3(0.26, 0.20, 0.42), duskK * 0.30);
+    float gloomK = overcast * (0.25 + 0.75 * dayK);
+    zen = mix(zen, vec3(0.10, 0.13, 0.20), gloomK * 0.85);
+    hor = mix(hor, vec3(0.28, 0.34, 0.44), gloomK * 0.80);
     vec3 col = mix(hor, zen, pow(clamp(dir.y, 0.0, 1.0), 0.55));
     col = mix(col, hor * vec3(0.82, 0.88, 1.0), smoothstep(0.02, -0.08, dir.y));
 
@@ -1312,6 +1316,9 @@ vec3 renderRealisticSky(vec3 dir) {
     cloudLit = mix(cloudLit, vec3(1.05, 0.55, 0.32), clamp(duskK * azSun * 0.9 + duskK * 0.25, 0.0, 1.0));
     vec3 cloudRim = mix(vec3(0.45, 0.55, 0.80), vec3(1.0, 0.85, 0.62), dayK);
     cloudRim = mix(cloudRim, vec3(1.1, 0.5, 0.25), duskK * 0.8);
+    cloudShadow = mix(cloudShadow, vec3(0.15, 0.19, 0.27), overcast * 0.7);
+    cloudLit = mix(cloudLit, vec3(0.40, 0.47, 0.58), overcast * 0.78);
+    cloudRim = mix(cloudRim, vec3(0.33, 0.41, 0.54), overcast * 0.6);
     // Living deck: coverage breathes slowly with time (wind drift + domain morph
     // inside cloudDensity do the rest), so the cloudscape never freezes.
     float breathe = 0.95 + 0.05 * sin(uTime * 0.045);
