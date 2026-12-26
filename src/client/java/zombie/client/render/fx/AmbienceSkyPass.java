@@ -218,6 +218,7 @@ public final class AmbienceSkyPass {
             program.setFloat("uGlareStrength", amb.sunGlareStrength());
             program.setFloat("uCloudSteps", FrameGovernor.cloudSteps());
             program.setVec3("uFogColor", fogR, fogG, fogB);
+            program.setVec3("uFogColor", 1.0f, 0.0f, 1.0f); // DIAG JAVA MARKER (temporary)
             program.setVec3("uCamPos", (float) WorldProjection.cameraX(),
                     (float) WorldProjection.cameraY(), (float) WorldProjection.cameraZ());
             program.setVec2("uTexel", 1f / rw, 1f / rh);

@@ -340,6 +340,14 @@ env -u CI gradle clean runClient --no-daemon --console=plain \
     --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
     > "$CAP/gradle.log" 2>&1 &
 GAME_PID=$!
+sleep 20
+echo "=== DIAG game cmdline ==="
+tr '\0' '\n' < /proc/$GAME_PID/cmdline 2>/dev/null | head -40 || true
+echo "=== DIAG game cwd ==="
+ls -l /proc/$GAME_PID/cwd 2>/dev/null || true
+echo "=== DIAG jars in workspace post-build ==="
+find /home/runner/work -name "*.jar" 2>/dev/null | head -30 || true
+echo "=== DIAG end2 ===" 
 
 for i in $(seq 1 90); do
     if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
