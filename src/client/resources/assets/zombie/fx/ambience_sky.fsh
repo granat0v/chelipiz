@@ -155,7 +155,7 @@ vec3 starField(vec3 dir, float density, float brightness) {
 // Henyey-Greenstein-style forward lobe for silver linings. A two-layer cirrus veil
 // drifts above the cumulus deck.
 const float CL_BASE = 0.52;
-const float CL_TOP = 1.32; // R28: slab thickened 1.02 -> 1.32 for towering, volumetric puffs
+const float CL_TOP = 1.45; // R29: slab thickened again (1.32 -> 1.45) for real cumulus towers
 
 float fbm3light(vec3 p) {
     float v = 0.0;
@@ -235,10 +235,12 @@ float cloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
 
 // Crepuscular-ray gap sampling now reads the SAME 3D field the clouds render with,
 // so god rays genuinely pour out of the holes in the deck
+float realCloudDensity(vec3 p, float scale, vec2 wind, float coverage); // R29 fwd decl (defined below)
+
 float cloudPlane(vec3 dir, float scale, vec2 drift, float coverage) {
     float elev = max(dir.y, 0.05);
     vec3 p = dir * (0.80 / elev);
-    return cloudDensity(p, scale, drift, coverage);
+    return realCloudDensity(p, scale, drift, coverage);
 }
 
 // Fast 3-octave billowing noise (rain curtains / pockets in Tokyo Rain)
@@ -252,6 +254,137 @@ float fbmCloud(vec2 p) {
         a *= 0.48;
     }
     return v;
+}
+
+// ------------------------------------------------------------------ Realistic clouds (R29, full redo)
+// The pre-R29 deck read as a flat 2D photo: one slab, huge soft blobs and a
+// two-tap light fake. This path rebuilds cumulus properly (Nubis-style):
+//  * the billow field is stretched VERTICALLY, so columns tower instead of
+//    smearing along the view ray into a backdrop;
+//  * every column has its own top (weak columns die mid-slab, strong ones
+//    reach the top) over flat level bases -> varied silhouettes;
+//  * a five-tap light march integrates real optical depth, so neighbouring
+//    puffs visibly shadow each other -- the cue that sells 3D in a still;
+//  * height ambient (warm-dark bounce under the deck, cool sky light above)
+//    plus deep base AO, so bottoms sit heavy instead of glowing uniformly.
+float cloudHgt(vec3 p) { return clamp((p.y - CL_BASE) / (CL_TOP - CL_BASE), 0.0, 1.0); }
+
+float realCloudProfile(float shape, float billow, float h, float localCov) {
+    shape = clamp(shape * 1.70 - 0.32, 0.0, 1.0);
+    float thresh = mix(0.80, 0.20, pow(clamp(localCov, 0.0, 1.0), 0.8));
+    float topLim = mix(0.45, 1.02, smoothstep(0.28, 0.82, billow));
+    float topFade = 1.0 - smoothstep(topLim - 0.30, topLim + 0.02, h);
+    float prof = smoothstep(0.0, 0.07, h) * topFade * (1.0 - smoothstep(0.82, 1.0, h) * 0.45);
+    return smoothstep(thresh, thresh + 0.16, shape) * prof;
+}
+
+float realCloudDensity(vec3 p, float scale, vec2 wind, float coverage) {
+    if (p.y < CL_BASE - 0.04 || p.y > CL_TOP + 0.04) return 0.0;
+    float h = cloudHgt(p);
+    vec3 q = vec3(p.x * scale * 1.5 + wind.x, p.y * 0.85, p.z * scale * 1.5 + wind.y);
+    q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
+    vec3 warp = vec3(fbm3warp(q * 0.85 + vec3(4.7, 1.3, 8.2)),
+                     fbm3warp(q * 0.85 + vec3(9.2, 5.5, 2.8)),
+                     fbm3warp(q * 0.85 + vec3(1.9, 7.4, 4.1)));
+    vec3 wq = q + (warp - 0.5) * 2.4;
+    float billow = fbm3light(vec3(wq.x * 0.85, wq.y * 0.52, wq.z * 0.85));
+    float erode = vnoise3(wq * 3.1 + vec3(0.0, -uTime * 0.020, 0.0));
+    float erodeFine = vnoise3(wq * 5.2 + vec3(3.1, -uTime * 0.028, 1.7));
+    float shape = billow * (0.84 - 0.14 * h) + (erode * 0.75 + erodeFine * 0.25) * (0.16 + 0.20 * h) - 0.04;
+    return realCloudProfile(shape, billow, h, cloudClearing(wq, coverage));
+}
+
+float realCloudDensityLight(vec3 p, float scale, vec2 wind, float coverage) {
+    if (p.y < CL_BASE - 0.04 || p.y > CL_TOP + 0.04) return 0.0;
+    float h = cloudHgt(p);
+    vec3 q = vec3(p.x * scale * 1.5 + wind.x, p.y * 0.85, p.z * scale * 1.5 + wind.y);
+    q += vec3(uTime * 0.010, uTime * 0.013, -uTime * 0.008);
+    float billow = fbm3light(vec3(q.x * 0.85, q.y * 0.52, q.z * 0.85));
+    return realCloudProfile(billow * (0.84 - 0.14 * h) - 0.04, billow, h, cloudClearing(q, coverage));
+}
+
+vec4 evalRealClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage,
+                    vec3 shadowCol, vec3 litCol, vec3 rimCol,
+                    float cirrusAmt, float silverGain, float maxAlpha) {
+    if (dir.y <= 0.004) {
+        return vec4(0.0);
+    }
+    float mu = clamp(dot(dir, sunDir), -1.0, 1.0);
+    float elev = max(dir.y, 0.02);
+    float t0 = CL_BASE / elev;
+    float t1 = min(CL_TOP / elev, t0 + 7.0);
+    float stepsF = clamp(uCloudSteps, 4.0, 20.0);
+    float stepLen = (t1 - t0) / stepsF;
+    float jitter = hash12(floor(gl_FragCoord.xy) + vec2(17.0, 29.0)) * 0.55 + 0.22;
+    float sunLen = length(sunDir);
+    vec3 sunN = sunLen > 1e-4 ? sunDir / sunLen : vec3(0.0, 0.4, -1.0);
+    float hg = pow(clamp(0.5 + 0.5 * mu, 0.0, 1.0), 6.0);
+    float phaseK = 0.55 + 1.15 * hg;
+    float wspd = clamp(length(wind) * 9.0, 0.30, 1.70);
+    float azim = atan(dir.z, dir.x);
+    float gustWave = 0.5 + 0.5 * sin(azim * 2.0 - uTime * 0.055 * wspd + sin(uTime * 0.021 + wspd) * 0.8);
+    coverage = clamp(coverage * (0.88 + 0.24 * gustWave) * (0.94 + 0.09 * sin(uTime * 0.033 * wspd)), 0.0, 1.0);
+    float thick = CL_TOP - CL_BASE;
+    float trans = 1.0;
+    vec3 accum = vec3(0.0);
+    for (int i = 0; i < 20; i++) {
+        if (float(i) >= stepsF) break;
+        vec3 p = dir * (t0 + (float(i) + jitter) * stepLen);
+        if (coverage < 0.95 && realCloudDensityLight(p, scale, wind, coverage) < 0.012) {
+            continue;
+        }
+        float d = realCloudDensity(p, scale, wind, coverage);
+        if (d > 0.015) {
+            // Five-tap light march: real optical depth toward the sun, so tall
+            // neighbours throw visible shadows across lower puffs.
+            float od = 0.0;
+            float lstep = thick * 0.13;
+            vec3 lp = p;
+            for (int j = 0; j < 5; j++) {
+                lp += sunN * lstep;
+                od += realCloudDensityLight(lp, scale, wind, coverage) * lstep;
+            }
+            float beer = exp(-od * 3.4);
+            float hgt = cloudHgt(p);
+            float powder = 1.0 - exp(-d * 3.2);
+            vec3 sp5 = p + vec3(sunN.x, 0.0, sunN.z) * 0.05 + vec3(0.0, 0.03, 0.0);
+            float slope = clamp(0.5 + (realCloudDensityLight(sp5, scale, wind, coverage) - d) * 3.5, 0.0, 1.0);
+            float baseAO = 0.30 + 0.70 * smoothstep(0.0, 0.45, hgt);
+            float light = clamp(beer * (0.06 + 1.05 * hgt) * (0.32 + 0.68 * powder) * phaseK * baseAO
+                               + slope * 0.55 * (0.18 + 0.82 * hgt), 0.0, 1.5);
+            float silver = hg * exp(-d * 1.8) * silverGain * (0.35 + 0.65 * hgt) * (0.62 + 0.62 * slope);
+            float thru = hg * exp(-d * 2.6) * silverGain * 0.22;
+            vec3 amb = mix(vec3(0.52, 0.47, 0.42), vec3(0.78, 0.88, 1.06), hgt);
+            vec3 stepCol = mix(shadowCol, litCol, clamp(light * 1.25, 0.0, 1.0)) * amb * (0.72 + 0.38 * hgt)
+                         + rimCol * (silver * 0.95 + thru);
+            float stepA = 1.0 - exp(-d * stepLen * 8.0);
+            accum += trans * stepCol * stepA;
+            trans *= (1.0 - stepA);
+            if (trans < 0.03) {
+                break;
+            }
+        }
+    }
+
+    float horFade = smoothstep(0.004, 0.10, dir.y);
+    float cirrus = 0.0;
+    vec3 cirrusCol = litCol;
+    if (cirrusAmt > 0.01) {
+        vec2 cUv = dir.xz / (dir.y + 0.23) * (scale * 0.92) + wind * 0.32;
+        float streak = ridged2(vec2(cUv.x * 1.55, cUv.y * 0.62) + vec2(uTime * 0.004, 0.0));
+        float streak2 = ridged2(vec2(cUv.x * 0.85 + 3.7, cUv.y * 2.4) - vec2(uTime * 0.007, uTime * 0.002));
+        float wisp = fbmCloud(cUv * 2.1 - wind * 0.16);
+        cirrus = smoothstep(0.55, 0.85, streak * 0.52 + streak2 * 0.24 + wisp * 0.24) * cirrusAmt * horFade * 0.38;
+        cirrusCol = mix(litCol, rimCol, 0.28 + 0.45 * hg);
+    }
+
+    float cumA = (1.0 - trans) * horFade;
+    float alpha = clamp((cumA + cirrus * trans) * maxAlpha, 0.0, maxAlpha);
+    if (alpha <= 0.004) {
+        return vec4(0.0);
+    }
+    vec3 premul = (accum * horFade + cirrusCol * (cirrus * trans)) * maxAlpha;
+    return vec4(clamp(premul / alpha, 0.0, 4.0), alpha);
 }
 
 vec4 evalVolClouds(vec3 dir, vec3 sunDir, vec2 wind, float scale, float coverage,
@@ -1323,7 +1456,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // inside cloudDensity do the rest), so the cloudscape never freezes.
     float breathe = 0.95 + 0.05 * sin(uTime * 0.045);
     float coverage = clamp((0.30 + cloud * 0.62) * breathe, 0.0, 0.95);
-    vec4 cl = evalVolClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.28, coverage,
+    vec4 cl = evalRealClouds(dir, sdir, vec2(uTime * 0.014, uTime * 0.005), 1.45, coverage,
                             cloudShadow, cloudLit, cloudRim, 0.12, 0.7, 0.88);
     cl.a *= mix(0.45, 1.0, clamp(dayK + duskK * 0.7, 0.0, 1.0));
     col = mix(col, cl.rgb, clamp(cl.a, 0.0, 1.0));
@@ -1332,7 +1465,7 @@ vec3 renderRealisticSky(vec3 dir) {
     // uses the same field, wind and coverage as the rendered clouds above, so
     // the rays line up with the holes they escape from.
     if (dayK > 0.02 && cloud > 0.06) {
-        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.28, vec2(uTime * 0.014, uTime * 0.005), coverage);
+        float cSun = cloudPlane(normalize(mix(dir, sdir, 0.45)), 1.45, vec2(uTime * 0.014, uTime * 0.005), coverage);
         float gapK = 1.0 - smoothstep(0.20, 0.78, cSun);
         float upBand = smoothstep(-0.03, 0.16, dir.y);
         col += sunCol * gapK * pow(sd, 4.5) * 0.17 * dayK * upBand * (0.45 + 0.55 * gSoft) * sunGate;
