@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.nio.ByteBuffer;
+
 /** FuckTrash fog hooks: weather/biome haze trimming and distance fog shaping. */
 @Mixin(FogRenderer.class)
 public abstract class FxFogRendererMixin {
