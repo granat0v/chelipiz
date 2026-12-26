@@ -1,0 +1,90 @@
+name: Build
+
+on:
+  push:
+    paths-ignore:
+      - 'captures/**'
+      - '**.md'
+  pull_request:
+    paths-ignore:
+      - 'captures/**'
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.0'
+
+      - name: Build
+        shell: bash
+        run: |
+          set +e -o pipefail
+          gradle build --no-daemon 2>&1 | tee build.log
+          status=$?
+          if [ $status -ne 0 ]; then
+            echo "Build failed with exit code $status"
+            tail -c 24000 build.log | tr '\n' '~' | fold -w 3000 | head -8 | awk '{print "::error::" $0}'
+            exit $status
+          fi
+
+      - name: Validate GLSL shaders
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq glslang-tools
+          failed=0
+          validate() {
+            local v="$1" f="$2" extra="${3:-}"
+            cp "$v" /tmp/aqua.vert
+            if [ -n "$extra" ]; then
+              { head -n 1 "$f"; printf '%s\n#line 2\n' "$extra"; tail -n +2 "$f"; } > /tmp/aqua.frag
+            else
+              cp "$f" /tmp/aqua.frag
+            fi
+            echo "Checking $v + $f ${extra:+($extra)}"
+            if ! out="$(glslangValidator -l /tmp/aqua.vert /tmp/aqua.frag 2>&1)"; then
+              failed=1
+              echo "$out"
+              msg="$(printf '%s' "$out" | tr '\n' ' ' | sed 's/%/%25/g; s/\r//g' | cut -c1-400)"
+              echo "::error file=$f,title=GLSL validation failed ($v + $f ${extra})::$msg"
+            fi
+          }
+          core=src/client/resources/assets/zombie/shaders/core
+          validate "$core/ui.vsh" "$core/ui.fsh"
+          validate "$core/blur.vsh" "$core/blur_down.fsh"
+          validate "$core/blur.vsh" "$core/blur_up.fsh"
+          fx=src/client/resources/assets/zombie/fx
+          for f in "$fx"/*.fsh; do
+            name="$(basename "$f")"
+            case "$name" in
+              world_fx.fsh) validate "$fx/world_fx.vsh" "$f" ;;
+              blood_flowers.fsh) validate "$fx/blood_flowers.vsh" "$f" ;;
+              snow_3d.fsh) validate "$fx/snow_3d.vsh" "$f" ;;
+              hand_chams.fsh)
+                validate "$fx/hand_bounds.vsh" "$f"
+                for m in 0 1 2 3 4 5 6; do
+                  validate "$fx/hand_bounds.vsh" "$f" "#define MODE $m"
+                done
+                ;;
+              *) validate "$fx/fullscreen.vsh" "$f" ;;
+            esac
+          done
+          exit "$failed"
