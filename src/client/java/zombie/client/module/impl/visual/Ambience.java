@@ -829,10 +829,23 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             shotYaw = Float.NaN;
             shotPitch = Float.NaN;
         }
-        if (shotBoss && !bossSummoned && mc.player != null && mc.player.networkHandler != null) {
-            bossSummoned = true;
+        // Capture aid: |boss token puts a fake boss bar into the client list so the
+        // island overlay can be screenshotted without spawning anything server-side.
+        if (mc.inGameHud != null) {
             try {
-                mc.player.networkHandler.sendChatCommand("summon minecraft:wither ~ ~15 ~");
+                java.util.UUID bossId = java.util.UUID.fromString("6d7a1c2e-3b4f-4a5b-9c8d-1e2f3a4b5c6d");
+                java.util.Map<java.util.UUID, net.minecraft.client.gui.hud.ClientBossBar> bars =
+                        ((zombie.mixin.client.BossBarHudAccessor) mc.inGameHud.getBossBarHud()).zombie$bossBars();
+                if (shotBoss) {
+                    if (!bars.containsKey(bossId)) {
+                        bars.put(bossId, new net.minecraft.client.gui.hud.ClientBossBar(bossId,
+                                net.minecraft.text.Text.literal("Ифрит"), 0.72f,
+                                net.minecraft.entity.boss.BossBar.Color.RED,
+                                net.minecraft.entity.boss.BossBar.Overlay.PROGRESS));
+                    }
+                } else {
+                    bars.remove(bossId);
+                }
             } catch (Throwable ignored) {
             }
         }
