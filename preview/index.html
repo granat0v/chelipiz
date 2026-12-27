@@ -31,14 +31,14 @@
 <header>
   <h1>Новое небо — 9 режимов, полная замена ваниллы</h1>
   <p class="sub">Небо переписано с нуля: процедурный купол рисуется поверх ванилы непрозрачно —
-  солнце с диском и гало, луна с фазой, мерцающие звёзды с Млечным Путём, кучевые облака с
-  серебристой подсветкой кромок и перистые полосы. Никаких слайдеров «плотности»: режим выбирается
+  солнце с диском и гало, луна с фазой, мерцающие звёзды с Млечным Путём. Облаков нет вообще — ни
+  процедурных, ни ванильных. Никаких слайдеров «плотности»: режим выбирается
   целиком — «Авто» следует за солнцем по часам, остальные восемь фиксируют палитру. Под дождём небо
   само сереет в пасмурное. Все кадры — живые Xvfb-захваты с GitHub-раннера (Mesa llvmpipe, 1280×720),
   проверены глазами.</p>
   <p style="margin-top:12px">
-    <span class="badge ok">✓ Сборка 52027468206</span>
-    <span class="badge ok">✓ Захват 52027732852</span>
+    <span class="badge ok">✓ Сборка 52033343114</span>
+    <span class="badge ok">✓ Захват 52033566908</span>
     <span class="badge">режимы: Авто · Ясно · Утро · Морозное утро · Золотое утро · Закат · Красный закат · Тёплый закат · Летний вечер · Ночь</span>
   </p>
 </header>
@@ -46,24 +46,23 @@
   <figure class="hero">
     <img src="test.png" alt="Закат — новое небо">
     <figcaption><b>Главный кадр: закат</b>
-      Диск солнца у горизонта, розово-оранжевые кучевые облака с тёмными основаниями и синеватый
-      зенит. Купол полностью перекрывает ванильное небо и облака — это не фильтр поверх, а само небо.</figcaption>
+      Диск солнца у горизонта, оранжевый горизонт плавно уходит в синеватый зенит.
+      Купол рисуется в самом ванильном sky-пассe, до террейна, — это не фильтр поверх кадра, а само небо.</figcaption>
   </figure>
 
   <h2>Режимы неба</h2>
-  <p class="sect">Каждый режим — своя палитра зенита, горизонта, солнца и облаков. Солнце и луна при этом
-  всегда настоящие: идут по часам мира (или по «Своему времени»), облака дрейфуют по ветру и «дышат»
-  покрытием, ночью проступают звёзды и луна с фазой.</p>
+  <p class="sect">Каждый режим — своя палитра зенита, горизонта и солнца. Солнце и луна при этом
+  всегда настоящие: идут по часам мира (или по «Своему времени»), ночью проступают звёзды и луна с фазой.</p>
   <div class="grid">
-    <figure><img loading="lazy" src="atmosphere/sky_clear.jpg" alt="Ясно"><figcaption><b>Ясно</b>Полдень: глубокий синий зенит, белые пуфы кучевых и перистые полосы.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_morning.jpg" alt="Утро"><figcaption><b>Утро</b>Мягкое тёплое утро, солнце низко на востоке, облака розовеют.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_frost.jpg" alt="Морозное утро"><figcaption><b>Морозное утро</b>Холодная бледная палитра: стальной зенит, тонкие облака, мягкое солнце.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_golden.jpg" alt="Золотое утро"><figcaption><b>Золотое утро</b>Золотые кромки облаков, сиренево-серые тени оснований, яркий горизонт.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_sunset.jpg" alt="Закат"><figcaption><b>Закат</b>Оранжевый горизонт, розовые облака над тёмно-синим зенитом, солнце у кромки земли.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_redsunset.jpg" alt="Красный закат"><figcaption><b>Красный закат</b>Глубокий красный горизонт и багровое солнце, фиолетовые основания облаков.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_warmsunset.jpg" alt="Тёплый закат"><figcaption><b>Тёплый закат</b>Мягкое золото горизонта и тёплые подсвеченные облака.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_clear.jpg" alt="Ясно"><figcaption><b>Ясно</b>Полдень: глубокий синий зенит и чистый горизонт — ни одного облака.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_morning.jpg" alt="Утро"><figcaption><b>Утро</b>Мягкое тёплое утро, солнце низко на востоке.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_frost.jpg" alt="Морозное утро"><figcaption><b>Морозное утро</b>Холодная бледная палитра: стальной зенит и мягкое солнце.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_golden.jpg" alt="Золотое утро"><figcaption><b>Золотое утро</b>Золотой горизонт и яркое солнце сквозь чистую утреннюю дымку.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_sunset.jpg" alt="Закат"><figcaption><b>Закат</b>Оранжевый горизонт, тёмно-синий зенит, солнце у кромки земли.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_redsunset.jpg" alt="Красный закат"><figcaption><b>Красный закат</b>Глубокий красный горизонт и багровое солнце.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_warmsunset.jpg" alt="Тёплый закат"><figcaption><b>Тёплый закат</b>Мягкое золото горизонта в чистом вечернем небе.</figcaption></figure>
     <figure><img loading="lazy" src="atmosphere/sky_summereve.jpg" alt="Летний вечер"><figcaption><b>Летний вечер</b>Розово-сиреневая палитра — как настоящий летний закат после жаркого дня.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_night.jpg" alt="Ночь"><figcaption><b>Ночь</b>Звёзды и Млечный Путь, луна с фазой и тёмные ночные облака.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_night.jpg" alt="Ночь"><figcaption><b>Ночь</b>Звёзды и Млечный Путь, луна с фазой — и ни одного облака.</figcaption></figure>
   </div>
 
   <h2>Настройки</h2>
@@ -73,10 +72,9 @@
 </main>
 <footer>
   Честные оговорки: кадры сняты программным рендером Mesa llvmpipe (1280×720) — на настоящей видеокарте
-  картинка чище, а облака детальнее. Новый купол рисуется в полном разрешении, без ступеней качества.
+  картинка чище, а облака детальнее. Новый купол рисуется в полном разрешении прямо в sky-пассe игры, без ступеней качества.
   Объёмный туман и старое небо из мода удалены: горизонт плавно уходит в ванильный туман игры.
-  Динамика (дрейф и «дыхание» облаков, мерцание звёзд) на неподвижных кадрах не видна — оценивается
-  в движении. Оригиналы PNG лежат в <code>captures/</code> репозитория (префикс <code>atmo_sky_</code>),
+  Мерцание звёзд на неподвижных кадрах не видно — оценивается в движении. Оригиналы PNG лежат в <code>captures/</code> репозитория (префикс <code>atmo_sky_</code>),
   здесь — уменьшенные JPG-копии.
   <br>Запуск: <code>live-capture.yml</code> с <code>only_atmo</code>.
 </footer>
