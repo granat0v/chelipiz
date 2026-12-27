@@ -280,7 +280,6 @@ elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
   "Hud": {"enabled": false},
   "Crosshair": {"enabled": false},
   "FullBright": {"enabled": false},
-  "Weather": {"enabled": false},
   "BetterMinecraft": {"enabled": true},
   "ClickGui": {"enabled": false},
   "Interface": {"enabled": true}
@@ -292,11 +291,8 @@ else
   "Hud": {"enabled": true},
   "Crosshair": {"enabled": true},
   "FullBright": {"enabled": true},
-  "Sprint": {"enabled": true},
-  "Weather": {"enabled": true},
+  "PvpStats": {"enabled": true},
   "BetterMinecraft": {"enabled": true},
-  "AutoTotem": {"enabled": true},
-  "NoFall": {"enabled": true},
   "ClickGui": {"enabled": false},
   "Interface": {"enabled": true}
 }

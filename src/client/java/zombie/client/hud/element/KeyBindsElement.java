@@ -46,9 +46,7 @@ public final class KeyBindsElement extends HudElement {
 
     private static final Sample[] SAMPLES = {
             new Sample("FakePlayer", "V", true),
-            new Sample("Scaffold", "B", false),
-            new Sample("AntiBot", "R", true),
-            new Sample("Flight", "G", false)
+            new Sample("AntiBot", "R", true)
     };
 
     private final ModeSetting shown = add(new ModeSetting("Показывать", "Все с клавишей", "Все с клавишей", "Только включённые"));

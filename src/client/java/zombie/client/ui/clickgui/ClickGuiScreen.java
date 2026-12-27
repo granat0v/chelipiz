@@ -126,7 +126,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     public ClickGuiScreen() {
         super(Text.literal("Zombie"));
         for (Category category : Category.values()) {
-            if (category != Category.CLIENT) {
+            if (category != Category.CLIENT && !ModuleManager.byCategory(category).isEmpty()) {
                 dock.add(ModulesPage.of(category, cards));
             }
         }

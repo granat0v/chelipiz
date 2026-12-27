@@ -1,10 +1,5 @@
 package zombie.mixin.client;
 
-import zombie.client.module.impl.AutoTool;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import zombie.client.hud.HudEvents;
 import net.minecraft.client.network.ClientPlayerInteractionManager;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -12,8 +7,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import zombie.client.hud.HudEvents;
 
-/** Melee hits feed the island, the effects and the FakePlayer dummy; block breaking feeds AutoTool. */
+/** Melee hits feed the island, the effects and the FakePlayer dummy. */
 @Mixin(ClientPlayerInteractionManager.class)
 public abstract class ClientPlayerInteractionManagerMixin {
     @Inject(method = "attackEntity", at = @At("HEAD"), cancellable = true)
@@ -23,17 +19,6 @@ public abstract class ClientPlayerInteractionManagerMixin {
         // hits on the FakePlayer dummy stay on the client: the server has never heard of that entity id
         if (zombie.client.module.impl.combat.FakePlayer.attack(player, target)) {
             ci.cancel();
-            return;
         }
-    }
-
-    @Inject(method = "attackBlock", at = @At("HEAD"))
-    private void zombie$startMining(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
-        AutoTool.onMine(pos);
-    }
-
-    @Inject(method = "updateBlockBreakingProgress", at = @At("HEAD"))
-    private void zombie$keepMining(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
-        AutoTool.onMine(pos);
     }
 }
