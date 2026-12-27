@@ -997,6 +997,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         return sunLightOn() ? 1.15f : 0f;
     }
 
+    /**
+     * True while screen post samples the depth snapshot (god rays or glare active).
+     * When false the snapshot copy pass is skipped entirely — a free full-screen pass.
+     */
+    public static boolean sunDepthNeeded() {
+        Ambience a = instance;
+        return a != null && a.isEnabled() && (a.shafts() > 0.001f || a.sunGlareStrength() > 0.001f);
+    }
+
     // Static bridges read from WorldMixin (former standalone Weather module API).
     public static float weatherRainOverride() {
         Ambience a = instance;

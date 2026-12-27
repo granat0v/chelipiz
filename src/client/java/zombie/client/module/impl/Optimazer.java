@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
+import net.fabricmc.loader.api.FabricLoader;
 import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.render.font.Icons;
@@ -58,6 +59,8 @@ public final class Optimazer extends Module {
     @SuppressWarnings("unused")
     private final ActionSetting optimizeButton = add(new ActionSetting("Optimize now", Icons.BOLT, this::runOneClick)
             .describe("One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)"));
+    private final ActionSetting openModsButton = add(new ActionSetting("Папка mods", Icons.FOLDER, Optimazer::openModsFolder)
+            .describe("Открыть папку mods: Sodium — самый большой прирост FPS без потери качества (на ванильном рендере потолка не обойти)"));
     private final BoolSetting syncMods = add(new BoolSetting("Sync opt mods", true)
             .describe("Automatically coordinates Optimazer with Sodium, Sodium Extra, ZakoOpt, EntityCulling, MoreCulling, Dynamic FPS, Lithium, FerriteCore, and others"));
 
@@ -155,13 +158,14 @@ public final class Optimazer extends Module {
         int fps = Math.round(smoothFps);
         String modsTag = syncMods.enabled() && OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + "m" : "";
+        String sodiumTag = syncMods.enabled() && !OptModCompat.hasSodium() ? " · нет Sodium" : "";
         if (onBattery) {
-            return fps + " FPS · Eco" + modsTag;
+            return fps + " FPS · Eco" + modsTag + sodiumTag;
         }
         return switch (tier) {
-            case 4, 3 -> fps + " FPS · Max" + modsTag;
-            case 2, 1 -> fps + " FPS · Auto" + modsTag;
-            default -> fps + " FPS" + modsTag;
+            case 4, 3 -> fps + " FPS · Max" + modsTag + sodiumTag;
+            case 2, 1 -> fps + " FPS · Auto" + modsTag + sodiumTag;
+            default -> fps + " FPS" + modsTag + sodiumTag;
         };
     }
 
@@ -517,6 +521,18 @@ public final class Optimazer extends Module {
                 gpuName, gpuVendor, cpuThreads, maxRamMb, refreshHz, laptopHint, onBattery,
                 String.format(Locale.ROOT, "%.2f", hwPower),
                 syncMods.enabled() ? OptModCompat.activeCount() : 0);
+        if (syncMods.enabled() && !OptModCompat.hasSodium()) {
+            LOG.warn("Sodium is not installed: it is the single biggest no-loss FPS boost "
+                    + "(often 2x on chunk-heavy scenes). Drop Sodium into the mods folder.");
+        }
+    }
+
+    private static void openModsFolder() {
+        try {
+            net.minecraft.util.Util.getOperatingSystem().open(
+                    FabricLoader.getInstance().getGameDir().resolve("mods"));
+        } catch (Throwable ignored) {
+        }
     }
 
     private static boolean hasBatterySysfs() {

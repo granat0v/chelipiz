@@ -101,6 +101,18 @@ vec3 applyStars(vec3 dir, vec3 sky) {
 vec3 applySun(vec3 dir, vec3 col) {
     float sd = dot(dir, uSunDir);
     float elev = uSunDir.y;
+    float sdC = clamp(sd, 0.0, 1.0);
+    float ext = smoothstep(-0.06, 0.22, elev);
+    // Broad aureole depends on sd alone: integer powers as multiplies (identical result,
+    // no pow) and no tangent frame needed.
+    if (uGlowI > 0.001) {
+        float sd2 = sdC * sdC;
+        float aureole = sd2 * sd2 * sd2 * sd2 * sd2 * 0.16 + sd2 * sdC * 0.07;
+        col += uSunColor * aureole * uGlowI * (0.30 + 0.70 * ext);
+    }
+    // Tangent frame, disc and corona rays only matter near the sun: below sd 0.95 the
+    // corona is under 1e-4 and the disc is zero, so most sky pixels skip atan/cross/fbm.
+    if (sd < 0.95) return col;
     // Tangent-plane coords around the sun (approx. radians from disc centre).
     vec3 upRef = abs(uSunDir.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
     vec3 t1 = normalize(cross(uSunDir, upRef));
@@ -127,7 +139,6 @@ vec3 applySun(vec3 dir, vec3 col) {
     float limb = clamp(1.0 - 0.62 * pow(clamp(rr / diaR, 0.0, 1.0), 1.6), 0.30, 1.0);
 
     // Extinction: low sun dimmer + redder, high sun white-hot.
-    float ext = smoothstep(-0.06, 0.22, elev);
     vec3 discCol = mix(uSunColor * vec3(1.05, 0.62, 0.38),
                        mix(uSunColor, vec3(1.0, 0.99, 0.96), 0.55), ext);
     col += discCol * dia * limb * uSunI * (0.46 + 0.40 * ext);
@@ -137,9 +148,8 @@ vec3 applySun(vec3 dir, vec3 col) {
     if (uGlowI > 0.001) {
         float rays = 0.78 + 0.22 * sin(ang * 7.0 + uTime * 0.12 + sin(ang * 3.0 - uTime * 0.07) * 1.25);
         rays *= 0.90 + 0.10 * sin(ang * 13.0 - uTime * 0.05);
-        float corona = pow(clamp(sd, 0.0, 1.0), 170.0) * rays;
-        float aureole = pow(clamp(sd, 0.0, 1.0), 10.0) * 0.16 + pow(clamp(sd, 0.0, 1.0), 3.0) * 0.07;
-        col += uSunColor * (corona * 0.26 + aureole) * uGlowI * (0.30 + 0.70 * ext);
+        float corona = pow(sdC, 170.0) * rays;
+        col += uSunColor * corona * 0.26 * uGlowI * (0.30 + 0.70 * ext);
     }
     return col;
 }
@@ -180,9 +190,10 @@ void main() {
     vec2 s2 = uSunDir.xz;
     float dl = length(d2);
     float sl2 = length(s2);
-    if (dl > 1e-4 && sl2 > 1e-4) {
+    if (uGlowI > 0.001 && dl > 1e-4 && sl2 > 1e-4) {
         float az = max(dot(d2 / dl, s2 / sl2), 0.0);
-        col += uSunColor * pow(az, 3.0) * pow(1.0 - abs(h), 4.0) * 0.10 * uGlowI;
+        float hb = 1.0 - abs(h);
+        col += uSunColor * (az * az * az) * (hb * hb * hb * hb) * 0.10 * uGlowI;
     }
 
     // below-horizon falloff (seen only through voids / over the void edge)
@@ -193,7 +204,8 @@ void main() {
     col = applyMoon(dir, col);
 
     // aerial perspective: distant sky melts into the fog colour at the horizon
-    float hz = pow(1.0 - clamp(abs(h), 0.0, 1.0), 5.0) * uHazeI;
+    float hzN = 1.0 - clamp(abs(h), 0.0, 1.0);
+    float hz = hzN * hzN * hzN * hzN * hzN * uHazeI;
     col = mix(col, uHazeColor, clamp(hz, 0.0, 1.0) * smoothstep(-0.03, 0.05, h) * 0.88);
 
     fragColor = vec4(col * uExposure, 1.0);
