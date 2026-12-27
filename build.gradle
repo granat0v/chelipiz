@@ -14,7 +14,7 @@ loom {
     splitEnvironmentSourceSets()
 
     mods {
-        "aquamarine2" {
+        "zombie" {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }
@@ -28,12 +28,23 @@ fabricApi {
 }
 
 repositories {
-    // Add repositories to retrieve artifacts from in here.
-    // You should only use this when depending on other mods because
-    // Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-    // See https://docs.gradle.org/current/userguide/declaring_repositories.html
-    // for more information about repositories.
+    // MediaPlayerInfo (Windows media sessions and cover art) and the Kotlin runtime it needs
+    mavenCentral()
+    // Curated Fabric 1.21.11 FPS optimization stack (toggle with -PbundleOptMods=false)
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "Modrinth"
+                url = "https://api.modrinth.com/maven"
+            }
+        }
+        filter {
+            includeGroup "maven.modrinth"
+        }
+    }
 }
+
+def bundleOptMods = (findProperty('bundleOptMods') ?: 'true').toString().toBoolean()
 
 dependencies {
     // To change the versions see the gradle.properties file
@@ -42,6 +53,139 @@ dependencies {
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // MediaPlayerInfo by Redstonecrafter0: native WinRT reader for Windows media sessions, used for cover
+    // art and as a full fallback when PowerShell is unavailable (see MediaPlayerInfoBridge). Its Linux part
+    // (dbus-java) is left out on purpose, MPRIS goes through playerctl. Kotlin runtime bundled alongside.
+    implementation("dev.redstones.mediaplayerinfo:media-player-info:${project.mediaplayerinfo_version}") { transitive = false }
+    include "dev.redstones.mediaplayerinfo:media-player-info:${project.mediaplayerinfo_version}"
+    implementation "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}"
+    include "org.jetbrains.kotlin:kotlin-stdlib:${project.kotlin_stdlib_version}"
+    implementation "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
+    include "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:${project.kotlinx_serialization_version}"
+
+    if (bundleOptMods) {
+        configurations {
+            optModSource {
+                transitive = false
+            }
+        }
+        // Curated Fabric 1.21.11 FPS & optimization stack embedded via jar-in-jar (Fabric deduplicates by mod id).
+        // EntityCulling (tr7zw Protective License) and MoreCulling (GPL-3.0, author forbids merging into clients)
+        // are intentionally NOT embedded here; use scripts/build-opt-modpack.py to include them in a .mrpack.
+        def optMods = [
+                // Rendering & Sodium ecosystem
+                "maven.modrinth:AANobbMI:${project.sodium_version}",                // Sodium 0.8.14
+                "maven.modrinth:PtjYWJkn:${project.sodium_extra_version}",          // Sodium Extra 0.9.5
+                "maven.modrinth:Bh37bMuy:${project.reeses_sodium_options_version}", // Reese's Sodium Options 2.2.3
+                "maven.modrinth:5ZwdcRci:${project.immediatelyfast_version}",       // ImmediatelyFast 1.14.3 (required by ZakoOpt)
+                "maven.modrinth:kis3AnZl:${project.zakoopt_version}",               // ZakoOpt 2.1.12
+                // UI / mod list / config library
+                "maven.modrinth:mOgUt4GM:${project.modmenu_version}",               // Mod Menu 17.0.1
+                "maven.modrinth:eXts2L7r:${project.placeholder_api_version}",       // Text Placeholder API 2.8.2
+                "maven.modrinth:9s6osm5g:${project.cloth_config_version}",          // Cloth Config API 21.11.153
+                // Core CPU / logic / memory / chunk / lighting / network / QoL optimizations
+                "maven.modrinth:gvQqBUqZ:${project.lithium_version}",               // Lithium 0.21.4
+                "maven.modrinth:uXXizFIs:${project.ferritecore_version}",           // FerriteCore 8.2.0
+                "maven.modrinth:LQ3K71Q1:${project.dynamic_fps_version}",           // Dynamic FPS 3.11.6
+                "maven.modrinth:g96Z4WVZ:${project.badoptimizations_version}",      // BadOptimizations 2.4.1
+                "maven.modrinth:TjSm1wrD:${project.modernfix_mvus_version}",        // ModernFix-mVUS 5.26.3-build.1
+                "maven.modrinth:fQEb0iXm:${project.krypton_version}",               // Krypton 0.2.10
+                "maven.modrinth:hasdd01q:${project.noisiumforked_version}",         // NoisiumForked 2.8.3
+                "maven.modrinth:vSEH1ERy:${project.threadtweak_version}",           // ThreadTweak 0.1.8
+                "maven.modrinth:x1hIzbuY:${project.fastquit_version}",              // FastQuit 3.1.3
+                "maven.modrinth:Wnxd13zP:${project.clumps_version}",                // Clumps 29.0.0.1
+                "maven.modrinth:Ps1zyz6x:${project.scalablelux_version}",           // ScalableLux 0.3.0-alpha.0.3
+                "maven.modrinth:VSNURh3q:${project.c2me_version}"                   // C2ME 0.3.6.0.0
+        ]
+        optMods.each { dep ->
+            optModSource dep
+            modLocalRuntime dep
+            include dep
+        }
+
+        // Fabric Loom strips nested META-INF/jars/ when remapping modLocalRuntime dependencies, which
+        // drops JiJ sub-modules (e.g. C2ME's c2me-base) in dev runClient. Extract nested JARs recursively
+        // for dev runtime only; production jar-in-jar via `include` keeps original nested JARs intact.
+        def nestedOutDir = layout.buildDirectory.dir("opt-nested-jars/${project.minecraft_version}").get().asFile
+        nestedOutDir.mkdirs()
+
+        def seenIds = new HashSet<String>([
+                "minecraft", "java", "fabricloader", "fabric-api", "zombie",
+                "org_jetbrains_kotlin_kotlin-stdlib",
+                "org_jetbrains_kotlinx_kotlinx-serialization-core-jvm"
+        ])
+        def seenFiles = new HashSet<String>()
+        def jsonSlurper = new groovy.json.JsonSlurper()
+
+        def topJars = configurations.optModSource.resolve()
+        topJars.each { File jarFile ->
+            new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+                def fmjEntry = zip.getEntry("fabric.mod.json")
+                if (fmjEntry != null) {
+                    def parsed = jsonSlurper.parse(zip.getInputStream(fmjEntry), "UTF-8")
+                    if (parsed instanceof Map && parsed.id) {
+                        seenIds.add(parsed.id.toString())
+                    }
+                }
+            }
+        }
+
+        def extractNested
+        extractNested = { File jarFile, int depth ->
+            if (depth > 4 || !jarFile.isFile()) return
+            new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+                def fmjEntry = zip.getEntry("fabric.mod.json")
+                if (fmjEntry == null) return
+                def fmj = jsonSlurper.parse(zip.getInputStream(fmjEntry), "UTF-8")
+                def jarsList = fmj instanceof Map ? fmj.jars : null
+                if (!(jarsList instanceof List)) return
+                jarsList.each { item ->
+                    if (!(item instanceof Map) || !item.file) return
+                    def entry = zip.getEntry(item.file.toString())
+                    if (entry == null) return
+                    def rawName = new File(item.file.toString()).name
+                    if (!rawName.endsWith(".jar") || !seenFiles.add(rawName)) return
+                    def outFile = new File(nestedOutDir, rawName)
+                    if (!outFile.exists() || (entry.size >= 0 && outFile.length() != entry.size)) {
+                        zip.getInputStream(entry).withCloseable { ins ->
+                            outFile.withOutputStream { outs -> ins.transferTo(outs) }
+                        }
+                    }
+                    boolean isMod = false
+                    String nestedId = null
+                    new java.util.zip.ZipFile(outFile).withCloseable { nzip ->
+                        def nfmj = nzip.getEntry("fabric.mod.json")
+                        if (nfmj != null) {
+                            isMod = true
+                            def parsed = jsonSlurper.parse(nzip.getInputStream(nfmj), "UTF-8")
+                            if (parsed instanceof Map && parsed.id) {
+                                nestedId = parsed.id.toString()
+                            }
+                        }
+                    }
+                    if (nestedId != null && (seenIds.contains(nestedId)
+                            || (nestedId.startsWith("fabric-")
+                            && nestedId != "fabric-language-kotlin"
+                            && nestedId != "fabric-permissions-api-v0"))) {
+                        return
+                    }
+                    if (nestedId != null) {
+                        seenIds.add(nestedId)
+                    }
+                    if (isMod) {
+                        logger.lifecycle("[optModCompat] dev nested mod: {} ({})", nestedId ?: rawName, rawName)
+                        modLocalRuntime files(outFile)
+                    } else {
+                        logger.lifecycle("[optModCompat] dev nested lib: {}", rawName)
+                        localRuntime files(outFile)
+                    }
+                    extractNested(outFile, depth + 1)
+                }
+            }
+        }
+        topJars.each { File jarFile -> extractNested(jarFile, 0) }
+    }
 }
 
 processResources {
@@ -83,6 +227,9 @@ java {
 jar {
     from("LICENSE") {
         rename { "${it}_${project.archives_base_name}" }
+    }
+    if (bundleOptMods) {
+        from("THIRD_PARTY_NOTICES.md")
     }
 }
 

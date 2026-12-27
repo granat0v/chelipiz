@@ -1,0 +1,124 @@
+package zombie.client.render.fx;
+
+import net.minecraft.client.MinecraftClient;
+
+/**
+ * Dynamic quality governor for the Ambience passes — the passes' own feedback loop,
+ * independent of any optimiser module. Once per rendered frame it samples the CPU
+ * frame time (EMA), and every second adjusts a 0..2 quality level with hysteresis:
+ * level 0 is full fidelity (full-res sky/fog, 12 cloud steps), level 2 is the
+ * cheap tier. Downgrades require ~2 s of sustained >30 ms frames, so short hitches
+ * (chunk loads, captures) never visibly soften the image; upgrades are quick once
+ * the frame time is healthy again. No GPU queries are used anywhere.
+ */
+public final class FrameGovernor {
+    private static long lastNs;
+    private static float emaMs = 16.7f;
+    private static volatile int level;
+    private static int badStreak;
+    private static int goodStreak;
+    private static long evalAccumNs;
+
+    private FrameGovernor() {
+    }
+
+    /** Called once per rendered frame from the GameRenderer head hook. */
+    public static void update() {
+        long now = System.nanoTime();
+        if (lastNs == 0L) {
+            lastNs = now;
+            return;
+        }
+        long dtNs = now - lastNs;
+        lastNs = now;
+        if (dtNs <= 0L || dtNs > 250_000_000L) {
+            return; // tab-outs / pauses say nothing about steady-state cost
+        }
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc == null || mc.world == null) {
+            return; // menus do not move the governor
+        }
+        emaMs += (dtNs / 1_000_000f - emaMs) * 0.06f;
+        evalAccumNs += dtNs;
+        if (evalAccumNs >= 1_000_000_000L) {
+            evalAccumNs = 0L;
+            if (emaMs > 30f) {
+                badStreak++;
+                goodStreak = 0;
+            } else if (emaMs < 15f) {
+                goodStreak++;
+                badStreak = 0;
+            } else {
+                badStreak = 0;
+                goodStreak = 0;
+            }
+            if (badStreak >= 2 && level < 2) {
+                level++;
+                badStreak = 0;
+            } else if (goodStreak >= 2 && level > 0) {
+                level--;
+                goodStreak = 0;
+            }
+        }
+    }
+
+    public static int level() {
+        return level;
+    }
+
+    /** Sky raymarch resolution divisor: full-res at level 0, half-res above. */
+    public static int skyDiv() {
+        return level == 0 ? 1 : 2;
+    }
+
+    /** Volumetric cloud raymarch steps (shader loop cap is 12). */
+    public static int cloudSteps() {
+        return switch (level) {
+            case 0 -> 12;
+            case 1 -> 10;
+            default -> 9;
+        };
+    }
+
+    /** Volumetric fog resolution divisor. */
+    public static int fogDiv() {
+        return level == 0 ? 1 : 2;
+    }
+
+    /** Fullscreen post divisor: grading stays full-res except at the lowest tier. */
+    public static int postDiv() {
+        return level >= 2 ? 2 : 1;
+    }
+
+    /** Share of the ambient particle pool kept alive (deterministic per-slot gate). */
+    public static float particleBudget() {
+        return switch (level) {
+            case 0 -> 1f;
+            case 1 -> 0.8f;
+            default -> 0.6f;
+        };
+    }
+
+    /** 3D snow grain/crystal budget multiplier. */
+    public static float snowScale() {
+        return switch (level) {
+            case 0 -> 1f;
+            case 1 -> 0.8f;
+            default -> 0.6f;
+        };
+    }
+
+    /** Blood-flower density multiplier (on top of the user's own density). */
+    public static float flowerDensity() {
+        return switch (level) {
+            case 0 -> 1f;
+            case 1 -> 0.85f;
+            default -> 0.7f;
+        };
+    }
+
+    /** Menu static-camera pass reuse is always available. */
+    public static boolean staticPassSkip() {
+        return true;
+    }
+}

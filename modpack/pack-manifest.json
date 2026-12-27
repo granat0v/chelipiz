@@ -1,0 +1,34 @@
+{
+  "name": "Zombie Client FPS Boost Pack",
+  "versionId": "1.0.0+1.21.11",
+  "summary": "Curated Fabric 1.21.11 optimization modpack tuned for Zombie Client + Optimazer (Sodium, Sodium Extra, ZakoOpt, ModMenu, EntityCulling, MoreCulling, Lithium, FerriteCore, C2ME, ScalableLux, etc.)",
+  "dependencies": {
+    "minecraft": "1.21.11",
+    "fabric-loader": "0.20.1"
+  },
+  "mods": [
+    { "name": "Fabric API", "projectId": "P7dR8mSH", "versionNumber": "0.141.7+1.21.11", "bundledInJar": false, "license": "Apache-2.0", "role": "Core Fabric API" },
+    { "name": "Sodium", "projectId": "AANobbMI", "versionId": "rkdTcxoT", "versionNumber": "mc1.21.11-0.8.14-fabric", "bundledInJar": true, "license": "PolyForm-Shield-1.0.0", "role": "GPU chunk rendering engine" },
+    { "name": "Sodium Extra", "projectId": "PtjYWJkn", "versionId": "efIKaD8Q", "versionNumber": "mc1.21.11-0.9.5+fabric", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Extra video/animation/particle controls" },
+    { "name": "Reese's Sodium Options", "projectId": "Bh37bMuy", "versionId": "P0MH4cn0", "versionNumber": "mc1.21.11-2.2.3+fabric", "bundledInJar": true, "license": "MIT", "role": "Scrollable Sodium options UI" },
+    { "name": "ImmediatelyFast", "projectId": "5ZwdcRci", "versionId": "4EwhsTu7", "versionNumber": "1.14.3+1.21.11-fabric", "bundledInJar": true, "license": "LGPL-3.0-or-later", "role": "Immediate-mode batching (required by ZakoOpt)" },
+    { "name": "ZakoOpt", "projectId": "kis3AnZl", "versionNumber": "2.1.12+1.21.11", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Baked chests/signs, entity/item/particle LOD, multithreaded models/particles, HUD cache" },
+    { "name": "Mod Menu", "projectId": "mOgUt4GM", "versionId": "cLkYaVuL", "versionNumber": "17.0.1", "bundledInJar": true, "license": "MIT", "role": "In-game mod list and config screens" },
+    { "name": "Text Placeholder API", "projectId": "eXts2L7r", "versionId": "qxjzQ9xY", "versionNumber": "2.8.2+1.21.10", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Mod Menu dependency" },
+    { "name": "Cloth Config API", "projectId": "9s6osm5g", "versionId": "xuX40TN5", "versionNumber": "21.11.153+fabric", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Config UI library (MoreCulling, Dynamic FPS, FastQuit)" },
+    { "name": "Lithium", "projectId": "gvQqBUqZ", "versionId": "Ow7wA0kG", "versionNumber": "mc1.21.11-0.21.4-fabric", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Game logic, physics, AI, chunk ticking" },
+    { "name": "FerriteCore", "projectId": "uXXizFIs", "versionId": "Ii0gP3D8", "versionNumber": "8.2.0-fabric", "bundledInJar": true, "license": "MIT", "role": "RAM usage reduction" },
+    { "name": "Dynamic FPS", "projectId": "LQ3K71Q1", "versionId": "Fab7e5Th", "versionNumber": "3.11.6", "bundledInJar": true, "license": "MIT", "role": "Background/idle/battery FPS throttling" },
+    { "name": "BadOptimizations", "projectId": "g96Z4WVZ", "versionId": "Q3Dusz2j", "versionNumber": "2.4.1", "bundledInJar": true, "license": "ISC", "role": "Non-rendering client micro-optimizations" },
+    { "name": "ModernFix-mVUS", "projectId": "TjSm1wrD", "versionId": "yPCwXBn8", "versionNumber": "5.26.3-build.1", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Launch speed, memory reduction, fixes" },
+    { "name": "Krypton", "projectId": "fQEb0iXm", "versionId": "O9LmWYR7", "versionNumber": "0.2.10", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Netty networking stack optimization" },
+    { "name": "NoisiumForked", "projectId": "hasdd01q", "versionId": "VyMvRQKq", "versionNumber": "2.8.3+mc1.21.11", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Faster terrain/worldgen blockstate placement" },
+    { "name": "ThreadTweak", "projectId": "vSEH1ERy", "versionId": "9t60vZ1h", "versionNumber": "0.1.8", "bundledInJar": true, "license": "MIT", "role": "CPU thread scheduling/priority tuning" },
+    { "name": "FastQuit", "projectId": "x1hIzbuY", "versionId": "ip2tVKLp", "versionNumber": "3.1.3+mc1.21.11", "bundledInJar": true, "license": "MIT", "role": "Instant return to Title Screen while saving" },
+    { "name": "Clumps", "projectId": "Wnxd13zP", "versionNumber": "29.0.0.1", "bundledInJar": true, "license": "MIT", "role": "Merges XP orbs to eliminate farm lag" },
+    { "name": "ScalableLux", "projectId": "Ps1zyz6x", "versionId": "ju27pK32", "versionNumber": "0.3.0-alpha.0.3+1.21.11", "bundledInJar": true, "license": "LGPL-3.0-only", "role": "Starlight-based fast lighting engine" },
+    { "name": "C2ME", "projectId": "VSNURh3q", "versionId": "olrVZpJd", "versionNumber": "0.3.6.0.0", "bundledInJar": true, "license": "MIT", "role": "Multithreaded chunk generation & I/O" },
+    { "name": "EntityCulling", "projectId": "NNAgCjsB", "versionId": "j9D8p9DR", "versionNumber": "1.10.2-1.21.11", "bundledInJar": false, "license": "tr7zw-Protective-License", "role": "Async path-tracing occlusion culling (add via .mrpack or mods/)" },
+    { "name": "MoreCulling", "projectId": "51shyZVL", "versionId": "wOzykoLV", "versionNumber": "1.6.2", "bundledInJar": false, "license": "GPL-3.0-only", "role": "Block face, leaves, frame & sign culling (add via .mrpack or mods/)" }
+  ]
+}

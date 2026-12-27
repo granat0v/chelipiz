@@ -1,0 +1,107 @@
+package zombie.client.module.impl;
+
+import zombie.client.module.Category;
+import zombie.client.module.Module;
+import zombie.client.module.ModuleManager;
+import zombie.client.module.setting.BoolSetting;
+import zombie.client.module.setting.NumberSetting;
+import zombie.client.module.setting.Setting;
+import zombie.client.sound.UiSounds;
+import zombie.client.sound.UiSounds.Sfx;
+import zombie.client.ui.clickgui.ClickGuiScreen;
+import net.minecraft.client.gui.screen.ChatScreen;
+
+/**
+ * Interface sounds of our own (not Minecraft's): only switching things on and off makes a sound, a wooden "tock" up
+ * or down, and notifications a soft little bell. Sliders, lists and pages stay silent.
+ */
+public final class Sounds extends Module {
+    private final NumberSetting volume = add(new NumberSetting("Volume", 60, 0, 100, 1, "%"));
+
+    private static Sounds instance;
+
+    public Sounds() {
+        super("Sounds", "Soft sounds when modules and switches turn on and off", Category.PLAYER);
+        enabledByDefault();
+        instance = this;
+        Setting.watch(this::onSetting);
+        Module.watchToggles(this::onToggle);
+    }
+
+    private static long lastInput;
+    private static long lastNotify;
+
+    /** Called on real input (clicks, keys, wheel, binds): only changes right after it make a sound. */
+    public static void userInput() {
+        lastInput = System.currentTimeMillis();
+    }
+
+    /** True while the user is acting: a mouse button held, or input within the last moment. */
+    private static boolean userActive() {
+        if (System.currentTimeMillis() - lastInput < 350L) {
+            return true;
+        }
+        long w = mc.getWindow().getHandle();
+        return org.lwjgl.glfw.GLFW.glfwGetMouseButton(w, org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_LEFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+    }
+
+    private static boolean inMenu() {
+        return mc.currentScreen instanceof ClickGuiScreen || mc.currentScreen instanceof ChatScreen;
+    }
+
+    private void onSetting(Setting<?> setting, Object before, Object after) {
+        if (!isEnabled() || !inMenu() || !userActive() || java.util.Objects.equals(before, after)) {
+            return;
+        }
+        if (setting instanceof BoolSetting) {
+            play(Boolean.TRUE.equals(after) ? Sfx.SWITCH_ON : Sfx.SWITCH_OFF, 0.9f);
+        }
+    }
+
+    private void onToggle(Module module, boolean on) {
+        if (mc.player == null && !inMenu() || !userActive()) {
+            return;
+        }
+        if (module == this) {
+            // our own switch: still heard when it goes off
+            UiSounds.play(on ? Sfx.MODULE_ON : Sfx.MODULE_OFF, volume.getFloat() / 100f, 1f);
+            return;
+        }
+        if (isEnabled()) {
+            play(on ? Sfx.MODULE_ON : Sfx.MODULE_OFF, 1f);
+        }
+    }
+
+    private void play(Sfx sfx, float gain) {
+        float pitch = 0.985f + (float) Math.random() * 0.03f;
+        UiSounds.play(sfx, volume.getFloat() / 100f * gain, pitch);
+    }
+
+    // ------------------------------------------------------------------ hooks for the interface
+
+    /** Menus: only what switches something on or off is heard. */
+    public static void menu(Sfx sfx) {
+        Sounds s = instance;
+        if (s != null && s.isEnabled() && UiSounds.audible(sfx)) {
+            s.play(sfx, 0.85f);
+        }
+    }
+
+    /** An island notification or warning. */
+    public static void notification() {
+        Sounds s = instance;
+        long now = System.currentTimeMillis();
+        if (s != null && s.isEnabled() && mc.player != null && now - lastNotify > 1200L) {
+            lastNotify = now;
+            s.play(Sfx.NOTIFY, 0.75f);
+        }
+    }
+
+    /** Undo / redo in the ClickGui: silent. */
+    public static void undo() {
+    }
+
+    static Sounds get() {
+        return instance != null ? instance : ModuleManager.get(Sounds.class);
+    }
+}
