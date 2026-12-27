@@ -346,14 +346,15 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     focus_window
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3.5
-    # Rail slots (panel clamped to the 640x360 logical screen, scale 2): Visuals modules page
-    # is slot 2 at (88, 320), the Ambience page is slot 4 at (88, 484).
-    xdotool mousemove --sync 88 320 2>/dev/null || true
+    # Rail slots (logical screen 1024x576 at uiScale 1.25, panel 800x480 at (112,48)):
+    # rail centre x = 180px; Visuals modules page is slot 2 at (180, 245),
+    # the Ambience page is slot 4 at (180, 348).
+    xdotool mousemove --sync 180 245 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.8
     fast_shot "clickgui_modules"
-    xdotool mousemove --sync 88 484 2>/dev/null || true
+    xdotool mousemove --sync 180 348 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 1.6
@@ -464,7 +465,7 @@ if [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
     # 4) ClickGui -> Ambience (11-slot dock, slot 5 = x=649, y=596) + Accounts (slot 9 = x=819, y=596)
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3.5
-    xdotool mousemove --sync 88 320 2>/dev/null || true
+    xdotool mousemove --sync 180 245 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.2
