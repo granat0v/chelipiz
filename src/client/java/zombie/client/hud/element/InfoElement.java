@@ -57,7 +57,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
     private float dragStartY;
 
     public InfoElement() {
-        super("info", "Info", Icons.GAUGE, 0f, 0f);
+        super("info", "Info", Icons.GAUGE, 1f, 0f);
         separator.visibleWhen(() -> viewStyle.is(STYLE_BAR));
         flipRows.visibleWhen(splitRows::enabled);
     }
