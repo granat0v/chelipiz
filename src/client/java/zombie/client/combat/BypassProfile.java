@@ -128,6 +128,14 @@ public final class BypassProfile {
         return randLong(hitDelayMinMs, hitDelayMaxMs);
     }
 
+    public long randCrystalPlaceDelayMs() {
+        return randLong(crystalPlaceDelayMinMs, crystalPlaceDelayMaxMs);
+    }
+
+    public long randCrystalBreakDelayMs() {
+        return randLong(crystalBreakDelayMinMs, crystalBreakDelayMaxMs);
+    }
+
     private static int randInt(int min, int max) {
         return min >= max ? min : ThreadLocalRandom.current().nextInt(min, max + 1);
     }
