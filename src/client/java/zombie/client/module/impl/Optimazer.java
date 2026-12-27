@@ -57,8 +57,14 @@ public final class Optimazer extends Module {
     private static Optimazer instance;
 
     @SuppressWarnings("unused")
-    private final ActionSetting optimizeButton = add(new ActionSetting("Optimize now", Icons.BOLT, this::runOneClick)
-            .describe("One click: profiles your PC/laptop and applies full stable FPS tuning (click again to restore)"));
+    private final ActionSetting optimizeButton = add(new ActionSetting("Оптимизировать", Icons.BOLT, this::runOneClick)
+            .busyWhen(() -> optimizingUntilNs != 0, "Оптимизирую…")
+            .busyProgress(this::optimizeProgress)
+            .describe("Применить оптимальные настройки под ваше железо и показать замер FPS до и после"));
+    private final ActionSetting maxFpsButton = add(new ActionSetting("Макс. FPS", Icons.BOLT, this::runMaxClick)
+            .busyWhen(() -> optimizingUntilNs != 0, "Оптимизирую…")
+            .busyProgress(this::optimizeProgress)
+            .describe("Агрессивный пресет: частицы минимум, дальность сущностей 0.5, облака и бленд биомов выкл, FPS без капа. Дистанции прорисовки не трогает; откат — выключить модуль"));
     private final ActionSetting openModsButton = add(new ActionSetting("Папка mods", Icons.FOLDER, Optimazer::openModsFolder)
             .describe("Открыть папку mods: Sodium — самый большой прирост FPS без потери качества (на ванильном рендере потолка не обойти)"));
     private final BoolSetting syncMods = add(new BoolSetting("Sync opt mods", true)
@@ -114,8 +120,13 @@ public final class Optimazer extends Module {
     private boolean optionsAppliedOnce;
     private long lastTierChangeNs;
     private long lastCombatNs;
-    private long lastGcNs;
     private long lastJoinNs;
+    private boolean maxPreset;
+    private boolean maxPresetPending;
+    private long optimizingUntilNs;
+    private int boostFromFps;
+    private int boostToFps;
+    private long boostShowUntilNs;
     private net.minecraft.client.world.ClientWorld lastWorld;
     private boolean inCombat;
     private boolean movingFast;
@@ -138,22 +149,48 @@ public final class Optimazer extends Module {
 
     /** Single-button trigger: enables and re-optimizes deeply, or disables & restores original options. */
     private void runOneClick() {
-        if (isEnabled()) {
-            setEnabled(false);
-        } else {
-            profiled = false;
+        applyOptimization(false);
+    }
+
+    private void runMaxClick() {
+        applyOptimization(true);
+    }
+
+    /**
+     * Applies the profile now (never toggles the module off — restore is the module
+     * switch) and measures FPS before/after for the suffix readout.
+     */
+    private void applyOptimization(boolean max) {
+        boostFromFps = Math.round(smoothFps);
+        boostToFps = 0;
+        boostShowUntilNs = 0;
+        optimizingUntilNs = System.nanoTime() + 1_200_000_000L;
+        maxPreset = max;
+        maxPresetPending = max;
+        profiled = false;
+        if (!isEnabled()) {
             setEnabled(true);
-            if (!inCombat && memoryBean != null && heapRatio > 0.55f) {
-                lastGcNs = System.nanoTime();
-                System.gc();
-            }
+        } else {
+            optionsAppliedOnce = false;
         }
+    }
+
+    private double optimizeProgress() {
+        long until = optimizingUntilNs;
+        if (until == 0) {
+            return -1.0;
+        }
+        double left = (until - System.nanoTime()) / 1_200_000_000.0;
+        return Math.max(0.0, Math.min(1.0, 1.0 - left));
     }
 
     @Override
     public String getSuffix() {
         if (!isEnabled()) {
             return "";
+        }
+        if (boostToFps > 0 && System.nanoTime() < boostShowUntilNs) {
+            return boostFromFps + " -> " + boostToFps + " FPS";
         }
         int fps = Math.round(smoothFps);
         String modsTag = syncMods.enabled() && OptModCompat.activeCount() > 0
@@ -198,6 +235,10 @@ public final class Optimazer extends Module {
         tier = 0;
         pressure = 0f;
         qualityFactor = 1f;
+        maxPreset = false;
+        maxPresetPending = false;
+        optimizingUntilNs = 0;
+        boostToFps = 0;
         restoreOriginalOptions();
         optionsAppliedOnce = false;
     }
@@ -244,7 +285,16 @@ public final class Optimazer extends Module {
         if (!self.optionsAppliedOnce) {
             self.computeBaseDistances();
             self.applyUnifiedOptions();
+            if (self.maxPresetPending) {
+                self.applyMaxPresetOptions();
+                self.maxPresetPending = false;
+            }
             self.optionsAppliedOnce = true;
+        }
+        if (self.optimizingUntilNs != 0 && now >= self.optimizingUntilNs) {
+            self.optimizingUntilNs = 0;
+            self.boostToFps = Math.round(smoothFps);
+            self.boostShowUntilNs = now + 8_000_000_000L;
         }
         self.updateAdaptiveState(now);
     }
@@ -299,23 +349,13 @@ public final class Optimazer extends Module {
         // Unfocused FPS throttle (delegated to Dynamic FPS when installed so they never fight over maxFps)
         GameOptions o = mc.options;
         if (o != null && !(compat && OptModCompat.hasDynamicFps())) {
-            int wantCap = (mc.getWindow() != null && mc.getWindow().isMinimized()) ? 15
-                    : onBattery ? Math.min(90, Math.max(60, refreshHz))
-                    : Math.min(260, Math.max(120, refreshHz * 2));
+            // 260 is the vanilla "unlimited" step (higher values validate back to it);
+            // capping at refresh*2 used to halve attainable FPS on 60 Hz displays.
+            int wantCap = (mc.getWindow() != null && mc.getWindow().isMinimized()) ? 15 : 260;
             setIfDiff(o.getMaxFps(), wantCap);
         }
 
-        // Preventive GC strictly outside combat when heap climbs high; FerriteCore/ModernFix keep churn low
-        // so raise the threshold and cooldown to avoid unnecessary stop-the-world pauses.
-        boolean memoryMods = compat && OptModCompat.hasMemoryMods();
-        long gcCooldown = memoryMods ? 60_000_000_000L : 35_000_000_000L;
-        float gcThreshold = memoryMods ? 0.88f : (maxRamMb <= 3072L ? 0.74f : 0.82f);
-        if ((now - lastCombatNs > 8_000_000_000L || mc.currentScreen != null)
-                && now - lastGcNs > gcCooldown
-                && heapRatio > gcThreshold) {
-            lastGcNs = now;
-            System.gc();
-        }
+        // No explicit System.gc(): on modern GCs it only adds stop-the-world hitches.
     }
 
     private boolean detectCombat() {
@@ -451,6 +491,35 @@ public final class Optimazer extends Module {
         if (!(compat && OptModCompat.hasZakoOpt() && tier == 0 && !inCombat)) {
             setIfDiff(o.getParticles(), wantParticles);
         }
+        if (maxPreset) {
+            applyMaxPresetOptions();
+        }
+    }
+
+    /**
+     * Aggressive one-click preset, deliberately free of eye-visible cuts: no render
+     * scaling, distances keep the player's floors. Re-applied after tier tweaks so
+     * it sticks until the module (or the normal optimize) is switched off.
+     */
+    private void applyMaxPresetOptions() {
+        GameOptions o = mc.options;
+        if (o == null) {
+            return;
+        }
+        saveOriginalOptions(o);
+        boolean compat = syncMods.enabled();
+        setIfDiff(o.getEntityDistanceScaling(), 0.5);
+        if (!(compat && OptModCompat.hasZakoOpt() && tier == 0 && !inCombat)) {
+            setIfDiff(o.getParticles(), ParticlesMode.MINIMAL);
+        }
+        if (AmbienceSkyPass.replacesSky() && !(compat && OptModCompat.hasSodiumExtra())) {
+            setIfDiff(o.getCloudRenderMode(), CloudRenderMode.OFF);
+        }
+        if (!(compat && OptModCompat.hasSodiumExtra())) {
+            setIfDiff(o.getBiomeBlendRadius(), 0);
+        }
+        setIfDiff(o.getEntityShadows(), false);
+        setIfDiff(o.getMaxFps(), 260);
     }
 
     private float effectiveTargetFps() {
@@ -634,9 +703,8 @@ public final class Optimazer extends Module {
             setIfDiff(o.getEnableVsync(), false);
         }
         if (!dynamicFps || (!onBattery && (mc.getWindow() == null || !mc.getWindow().isMinimized()))) {
-            int cap = onBattery ? Math.min(90, Math.max(60, refreshHz))
-                    : Math.min(260, Math.max(120, refreshHz * 2));
-            setIfDiff(o.getMaxFps(), cap);
+            // 260 is the vanilla unlimited step; lower caps silently halved FPS.
+            setIfDiff(o.getMaxFps(), 260);
         }
     }
 
