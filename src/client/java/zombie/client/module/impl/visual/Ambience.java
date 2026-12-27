@@ -838,20 +838,28 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                         ((zombie.mixin.client.BossBarHudAccessor) mc.inGameHud.getBossBarHud()).zombie$bossBars();
                 if (shotBoss) {
                     if (!bars.containsKey(bossId)) {
-                        for (var ctor : net.minecraft.client.gui.hud.ClientBossBar.class.getConstructors()) {
+                        var ctors = net.minecraft.client.gui.hud.ClientBossBar.class.getDeclaredConstructors();
+                        java.util.Arrays.sort(ctors, (a, b) -> Integer.compare(b.getParameterCount(), a.getParameterCount()));
+                        for (var ctor : ctors) {
                             Class<?>[] types = ctor.getParameterTypes();
-                            if (types.length != 5) {
+                            if (types.length < 4) {
                                 continue;
                             }
-                            Object[] args = new Object[5];
-                            args[0] = bossId;
-                            args[1] = net.minecraft.text.Text.literal("Ифрит");
-                            args[2] = 0.72f;
-                            for (int i = 3; i < 5; i++) {
-                                args[i] = types[i] == net.minecraft.entity.boss.BossBar.Color.class
-                                        ? net.minecraft.entity.boss.BossBar.Color.RED
-                                        : types[i].getEnumConstants()[0];
+                            Object[] args = new Object[types.length];
+                            for (int i = 0; i < types.length; i++) {
+                                if (types[i] == java.util.UUID.class) {
+                                    args[i] = bossId;
+                                } else if (types[i] == net.minecraft.text.Text.class) {
+                                    args[i] = net.minecraft.text.Text.literal("Ифрит");
+                                } else if (types[i] == float.class || types[i] == Float.class) {
+                                    args[i] = 0.72f;
+                                } else if (types[i] == net.minecraft.entity.boss.BossBar.Color.class) {
+                                    args[i] = net.minecraft.entity.boss.BossBar.Color.RED;
+                                } else if (types[i].isEnum()) {
+                                    args[i] = types[i].getEnumConstants()[0];
+                                }
                             }
+                            ctor.setAccessible(true);
                             bars.put(bossId, (net.minecraft.client.gui.hud.ClientBossBar) ctor.newInstance(args));
                             break;
                         }
