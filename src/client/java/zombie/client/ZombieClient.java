@@ -14,6 +14,11 @@ public class ZombieClient implements ClientModInitializer {
         zombie.client.i18n.Lang.set(zombie.client.i18n.Lang.Language.RU);
         ModuleManager.init();
         HudManager.load();
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            if (client.player != null) {
+                zombie.client.util.TickOrder.start(client);
+            }
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null) {
                 zombie.client.render.fx.FxEvents.tick();
