@@ -73,15 +73,14 @@ public final class HudEvents {
         }
     }
 
-    /** Totem pop of the entity we fight (the last one hit in the past 15 s, or AttackAura's target). */
+    /** Totem pop of the entity we fight (the last one hit in the past 15 s). */
     public static void onPop(Entity entity) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || entity == client.player) {
             return;
         }
         Entity target = zombie.client.render.fx.FxEvents.target(15_000L);
-        Entity aura = zombie.client.module.impl.AttackAura.currentTarget();
-        if (entity != target && entity != aura) {
+        if (entity != target) {
             return;
         }
         int pops = zombie.client.combat.TotemPops.count(entity);

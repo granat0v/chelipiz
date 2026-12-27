@@ -1,6 +1,5 @@
 package zombie.client.module.impl.visual;
 
-import zombie.client.module.impl.AttackAura;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
 import zombie.client.module.setting.NumberSetting;
@@ -32,7 +31,7 @@ import java.util.Map;
  */
 public final class Breadcrumbs extends VisualModule {
     private final ModeSetting who = add(new ModeSetting("Targets", "Target", "Target", "Players")
-            .describe("Target: the one you fight (hit within a few seconds or AttackAura's). Players: up to four "
+            .describe("Target: the one you fight (hit within a few seconds). Players: up to four "
                     + "nearest players"));
     private final NumberSetting delay = add(new NumberSetting("Delay", 0.6, 0.2, 1.5, 0.05).suffix(" s")
             .describe("How long ago the ghost stood there"));
@@ -72,9 +71,6 @@ public final class Breadcrumbs extends VisualModule {
         List<LivingEntity> out = new ArrayList<>(4);
         if (who.is("Target")) {
             Entity t = FxEvents.target(4000L);
-            if (t == null) {
-                t = AttackAura.currentTarget();
-            }
             if (t instanceof LivingEntity l && l.isAlive() && l != mc.player) {
                 out.add(l);
             }

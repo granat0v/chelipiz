@@ -1,19 +1,19 @@
 package zombie.mixin.client;
 
+import zombie.client.util.Rotations;
 import net.minecraft.client.network.ClientPlayerEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import zombie.client.util.Rotations;
 
 /**
- * Swaps the look while {@code sendMovementPackets} builds its packets so silent
- * rotations ride the vanilla movement stream in a vanilla order.
+ * Swaps the silent look in while {@code sendMovementPackets} builds this tick's packets, so
+ * silent rotations ride the vanilla movement stream in vanilla order — never an extra packet.
  */
 @Mixin(ClientPlayerEntity.class)
-public class ClientPlayerRotMixin {
+public class SilentRotationMixin {
 
     @Unique
     private float zombie$realYaw;
@@ -25,7 +25,6 @@ public class ClientPlayerRotMixin {
         ClientPlayerEntity self = (ClientPlayerEntity) (Object) this;
         zombie$realYaw = self.getYaw();
         zombie$realPitch = self.getPitch();
-        zombie.client.module.impl.Velocity.beforeMoveSend(self);
         Rotations.beginSend(self);
     }
 
@@ -33,6 +32,5 @@ public class ClientPlayerRotMixin {
     private void zombie$afterPackets(CallbackInfo ci) {
         ClientPlayerEntity self = (ClientPlayerEntity) (Object) this;
         Rotations.endSend(self, zombie$realYaw, zombie$realPitch);
-        zombie.client.module.impl.Velocity.afterMoveSend(self);
     }
 }
