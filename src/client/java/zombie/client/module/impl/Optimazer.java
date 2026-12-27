@@ -738,7 +738,7 @@ public final class Optimazer extends Module {
         }
         float q = self.qualityFactor;
         boolean pvp = self.inCombat;
-        boolean compat = self.true;
+        boolean compat = true;
         boolean hasEntityCulling = compat && OptModCompat.hasEntityCulling();
         boolean hasZako = compat && OptModCompat.hasZakoOpt();
         boolean hasClumps = compat && OptModCompat.hasClumps();
@@ -793,7 +793,7 @@ public final class Optimazer extends Module {
         if (self == null) {
             return false;
         }
-        boolean compat = self.true;
+        boolean compat = true;
         boolean externalParticles = compat && (OptModCompat.hasZakoOpt() || OptModCompat.hasParticleCore());
         float base = (externalParticles && self.tier == 0 && !self.inCombat) ? 0.0f : 0.15f;
         float dropChance = Math.max(0f, Math.min(0.94f,
