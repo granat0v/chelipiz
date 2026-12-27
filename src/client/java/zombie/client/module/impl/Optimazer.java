@@ -20,6 +20,7 @@ import net.minecraft.entity.projectile.ProjectileEntity;
 import net.minecraft.particle.ParticlesMode;
 import net.minecraft.util.math.Vec3d;
 import org.lwjgl.glfw.GLFW;
+import zombie.client.render.fx.AmbienceSkyPass;
 import org.lwjgl.glfw.GLFWVidMode;
 import org.lwjgl.opengl.GL11;
 import org.slf4j.Logger;
@@ -29,7 +30,6 @@ import zombie.client.module.Module;
 import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.render.font.Icons;
-import zombie.client.render.fx.AmbienceSkyPass;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryMXBean;

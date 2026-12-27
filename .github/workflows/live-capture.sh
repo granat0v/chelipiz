@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -193,17 +193,13 @@ EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
-elif [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
+elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
   "Hud": {"enabled": false},
   "Ambience": {
     "enabled": true,
     "settings": {
-      "Sky shader": "Realistic Sky",
-      "Fog style": "Dense valley",
-      "Fog density": 88,
-      "Fog distance": 58,
       "Rain trigger": "Always",
       "Rain amount": 85,
       "Wet weather": "Always",
@@ -308,7 +304,7 @@ EOF
 fi
 
 # ------------------------------------------------------------------ launch client
-env -u CI gradle runClient --no-daemon --console=plain \
+env -u CI gradle clean runClient --no-daemon --console=plain \
     --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
     > "$CAP/gradle.log" 2>&1 &
 GAME_PID=$!
@@ -346,7 +342,7 @@ shot hud_ingame
 
 
 if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
-    echo "=== Running atmosphere showcase: Realistic Sky by time, dense fog, snow edges, rain puddles, Ambience page ==="
+    echo "=== Running atmosphere showcase: weather by time, snow edges, rain puddles, Ambience page ==="
     focus_window
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3.5
@@ -369,25 +365,63 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
         sleep 8.0
         fast_shot "$2"
     }
-    atmo_shot "Morning Dawn|cam|t300|wclear"   "atmo_real_dawn"
-    atmo_shot "Auto|cam|t6000|wclear"          "atmo_real_noon"
-    atmo_shot "Amber Sunset|cam|t11700|wclear" "atmo_real_sunset"
-    atmo_shot "Clear Night|cam|t18000|wclear"  "atmo_real_night"
-    atmo_shot "Thunderstorm|cam|t10500|wthunder" "atmo_fog_storm"
+    atmo_shot "t300|wclear|cam"   "atmo_real_dawn"
+    atmo_shot "t6000|wclear|cam"          "atmo_real_noon"
+    atmo_shot "t11700|wclear|cam" "atmo_real_sunset"
+    atmo_shot "t18000|wclear|cam"  "atmo_real_night"
+    atmo_shot "t10500|wthunder|cam" "atmo_fog_storm"
+    atmo_shot "t6000|wclear|sky1|yaw180|pit-16|cam"  "atmo_sky_clear"
+    atmo_shot "t600|wclear|sky2|yaw283|pit-3|cam"    "atmo_sky_morning"
+    atmo_shot "t1100|wclear|sky3|yaw283|pit-3|cam"   "atmo_sky_frost"
+    atmo_shot "t2200|wclear|sky4|yaw285|pit-8|cam"   "atmo_sky_golden"
+    atmo_shot "t11900|wclear|sky5|yaw78|pit-2|cam"   "atmo_sky_sunset"
+    atmo_shot "t12150|wclear|sky6|yaw78|pit-2|cam"   "atmo_sky_redsunset"
+    atmo_shot "t11650|wclear|sky7|yaw78|pit-2|cam"   "atmo_sky_warmsunset"
+    atmo_shot "t11200|wclear|sky8|yaw78|pit-5|cam"   "atmo_sky_summereve"
+    atmo_shot "t18000|wclear|sky9|yaw180|pit-58|cam" "atmo_sky_night"
     for _ in 1 2 3 4 5 6; do
         xdotool mousemove_relative -- 0 36 2>/dev/null || true
         sleep 0.25
     done
     sleep 1.0
-    atmo_shot "Winter Frost|cam|t6000|wclear"  "atmo_snow_edges"
-    atmo_shot "Tokyo Rain|cam|t9000|wrain"     "atmo_rain_puddles"
+    atmo_shot "t6000|wclear|cam"  "atmo_snow_edges"
+    atmo_shot "t9000|wrain|cam"     "atmo_rain_puddles"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     ls -l "$CAP"/atmo_*.png 2>&1 || true
     exit 0
 fi
 
+if [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
+    echo "=== Fog styles showcase: all 9 volumetric styles in noon light (|fogN token) ==="
+    focus_window
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
+    for _ in 1 2; do
+        xdotool mousemove_relative -- 0 30 2>/dev/null || true
+        sleep 0.25
+    done
+    sleep 1.0
+    fog_shot() {
+        printf 't6000|wclear|cam|%s\n' "$1" > "$RUN/config/zombie/ambience_shot.txt"
+        sleep 7.0
+        fast_shot "$2"
+    }
+    fog_shot "fog0" "fogstyle_morning_mist"
+    fog_shot "fog1" "fogstyle_dense_valley"
+    fog_shot "fog2" "fogstyle_atmospheric"
+    fog_shot "fog3" "fogstyle_storm_bank"
+    fog_shot "fog4" "fogstyle_autumn_haze"
+    fog_shot "fog5" "fogstyle_swamp"
+    fog_shot "fog6" "fogstyle_silent_hill"
+    fog_shot "fog7" "fogstyle_golden_hour"
+    fog_shot "fog8" "fogstyle_night_shroud"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
+    ls -l "$CAP"/fogstyle_*.png 2>&1 || true
+    exit 0
+fi
+
 if [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
-    echo "=== Running fresh showcase for surreal/cosmic skies, TargetHUD hp, Swing/Hand & AltManager ==="
+    echo "=== Running fresh showcase for realistic skies by time/weather, TargetHUD hp, Swing/Hand & AltManager ==="
     focus_window
     run_slash_cmd() {
         # Press '/' directly so Minecraft opens command input with slash pre-filled even under llvmpipe
@@ -439,18 +473,18 @@ if [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
     done
     sleep 1.0
     capture_sky() {
-        local preset_name="$1"
+        local shot_token="$1"
         local slug="$2"
-        printf '%s|cam\n' "$preset_name" > "$RUN/config/zombie/ambience_shot.txt"
+        printf '%s|cam\n' "$shot_token" > "$RUN/config/zombie/ambience_shot.txt"
         # Wait long enough for mood interpolation to settle + shaders to render a crisp frame
         sleep 7.5
         fast_shot "sky_${slug}"
     }
-    capture_sky "Black Hole"       "black_hole"
-    capture_sky "Blood Eclipse"    "blood_eclipse"
-    capture_sky "Synthwave Sunset" "synthwave"
-    capture_sky "Bloody Sun"       "bloody_sun"
-    capture_sky "Radiant White"    "radiant_white"
+    capture_sky "t6000|wclear"  "real_noon"
+    capture_sky "t300|wclear"   "real_dawn"
+    capture_sky "t11700|wclear" "real_sunset"
+    capture_sky "t18000|wclear" "real_night"
+    capture_sky "t9000|wrain"   "real_rain"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     ls -l "$CAP"/fresh_*.png "$CAP"/sky_*.png 2>&1 || true
     exit 0
@@ -499,8 +533,8 @@ if [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
     fast_shot "new_clickgui_seasons"
     xdotool key --clearmodifiers Escape 2>/dev/null || true
     sleep 1.0
-    # 5) F5 third-person back on Winter Frost snow (verify ZERO snow/frost/icicles on player)
-    printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+    # 5) F5 third-person back at dawn (verify ZERO frost/icicles on player)
+    printf 't300|wclear|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.4
     xdotool key --clearmodifiers F5 2>/dev/null || true
@@ -510,9 +544,9 @@ if [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
         sleep 0.2
     done
     sleep 3.5
-    fast_shot "new_f5_winter_player"
+    fast_shot "new_f5_dawn_player"
     # 6) F5 third-person back on Blood flowers meadow (verify ZERO red carpet on player)
-    printf 'Morning Dawn|cam|blood\n' > "$RUN/config/zombie/ambience_shot.txt"
+    printf 't1200|wclear|cam|blood\n' > "$RUN/config/zombie/ambience_shot.txt"
     xdotool keydown w 2>/dev/null || true
     sleep 3.0
     xdotool keyup w 2>/dev/null || true
@@ -524,7 +558,7 @@ if [ "${AQUA_ONLY_NEW:-}" = "1" ]; then
 fi
 
 if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
-    echo "=== Running Ambience v2 photorealistic sky & weather showcase ==="
+    echo "=== Running Ambience weather showcase ==="
     focus_window
     # Hide vanilla hand, crosshair and hotbar (F1) for pure cinematic frames
     xdotool key --clearmodifiers F1 2>/dev/null || true
@@ -536,27 +570,27 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     done
     sleep 1.2
     capture_ambience() {
-        local preset_name="$1"
+        local shot_token="$1"
         local file_slug="$2"
-        printf '%s|cam\n' "$preset_name" > "$RUN/config/zombie/ambience_shot.txt"
-        # Wait 9s on dense weather presets so the particle pool fills cleanly; 7s on sky presets
-        if [ "$file_slug" = "sandstorm" ] || [ "$file_slug" = "blizzard" ]; then
+        printf '%s|cam\n' "$shot_token" > "$RUN/config/zombie/ambience_shot.txt"
+        # Wait 9s on dense storm weather so the particle pool fills cleanly; 7s otherwise
+        if [ "$file_slug" = "real_storm" ]; then
             sleep 9.0
         else
             sleep 7.0
         fi
         fast_shot "ambience_${file_slug}"
     }
-    # Fast shortcut when only iterating on the Black Hole shader
+    # Fast shortcut when only iterating on the realistic cloud deck
     if [ "${AQUA_ONLY_BH:-}" = "1" ]; then
-        capture_ambience "Black Hole" "black_hole"
+        capture_ambience "t6000|wclear" "real_noon"
         rm -f "$RUN/config/zombie/ambience_shot.txt"
-        ls -l "$CAP"/ambience_black_hole*.png 2>&1 || true
+        ls -l "$CAP"/ambience_real_noon*.png 2>&1 || true
         exit 0
     fi
     # Fast showcase for Blood Flowers (Lycoris radiata) season: wide meadow + walking crimson wake + close-up
     if [ "${AQUA_ONLY_BLOOD:-}" = "1" ]; then
-        printf 'Morning Dawn|cam|blood\n' > "$RUN/config/zombie/ambience_shot.txt"
+        printf 't1200|wclear|cam|blood\n' > "$RUN/config/zombie/ambience_shot.txt"
         # Level camera slightly down so meadow fills lower 70% of frame
         for _ in 1 2 3 4 5; do
             xdotool mousemove_relative -- 0 36 2>/dev/null || true
@@ -591,45 +625,56 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
         done
         sleep 1.4
         fast_shot "ambience_blood_closeup"
-        # Quick Winter Frost horizon shot + Blizzard 3D snow/crystal close-up + Clear Night short-trail fireflies
-        printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+        # Quick dawn horizon shot + rainy mist close-up + night short-trail fireflies
+        printf 't300|wclear|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
         for _ in 1 2; do
             xdotool mousemove_relative -- 0 -18 2>/dev/null || true
             sleep 0.15
         done
         sleep 3.0
-        fast_shot "ambience_winter_horizon"
-        printf 'Blizzard|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+        fast_shot "ambience_dawn_horizon"
+        printf 't9000|wrain|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
         for _ in 1 2; do
             xdotool mousemove_relative -- 0 -12 2>/dev/null || true
             sleep 0.15
         done
         sleep 3.2
-        fast_shot "ambience_snow3d_blizzard"
-        printf 'Clear Night|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
+        fast_shot "ambience_rain_mist"
+        printf 't18000|wclear|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
         sleep 3.2
         fast_shot "ambience_fireflies"
         rm -f "$RUN/config/zombie/ambience_shot.txt"
-        ls -l "$CAP"/ambience_blood*.png "$CAP"/ambience_winter_horizon.png "$CAP"/ambience_snow3d_blizzard.png "$CAP"/ambience_fireflies.png 2>&1 || true
+        ls -l "$CAP"/ambience_blood*.png "$CAP"/ambience_dawn_horizon.png "$CAP"/ambience_rain_mist.png "$CAP"/ambience_fireflies.png 2>&1 || true
         exit 0
     fi
-    capture_ambience "Black Hole"       "black_hole"
-    capture_ambience "Thunderstorm"     "thunderstorm"
-    capture_ambience "Black Hole"       "black_hole"
-    capture_ambience "Golden Autumn"    "golden_autumn"
-    capture_ambience "Sakura Dawn"      "sakura"
-    capture_ambience "Synthwave Sunset" "synthwave"
-    capture_ambience "Toxic Haze"       "toxic_haze"
-    capture_ambience "Emerald Mist"     "emerald_mist"
-    capture_ambience "Winter Frost"     "winter_frost"
+    # R28: one realistic sky only -- the showcase walks the clock and weather instead of presets
+    capture_ambience "t6000|wclear"   "real_noon"
+    capture_ambience "t300|wclear"    "real_dawn"
+    capture_ambience "t11700|wclear"  "real_sunset"
+    capture_ambience "t18000|wclear"  "real_night"
+    capture_ambience "t9000|wrain"    "real_rain"
+    capture_ambience "t10500|wthunder" "real_storm"
+    capture_ambience "t6000|wclear|fog6" "real_silent_hill"
+    capture_ambience "t18000|wclear|ff"  "real_night_ff"
+
+    # New sky dome mode showcase: fixed palettes with the sun/moon side in frame
+    capture_ambience "t6000|wclear|sky1|yaw180|pit-16"  "sky_clear"
+    capture_ambience "t600|wclear|sky2|yaw283|pit-3"    "sky_morning"
+    capture_ambience "t1100|wclear|sky3|yaw283|pit-3"   "sky_frost"
+    capture_ambience "t2200|wclear|sky4|yaw285|pit-8"   "sky_golden"
+    capture_ambience "t11900|wclear|sky5|yaw78|pit-2"   "sky_sunset"
+    capture_ambience "t12150|wclear|sky6|yaw78|pit-2"   "sky_redsunset"
+    capture_ambience "t11650|wclear|sky7|yaw78|pit-2"   "sky_warmsunset"
+    capture_ambience "t11200|wclear|sky8|yaw78|pit-5"   "sky_summereve"
+    capture_ambience "t18000|wclear|sky9|yaw180|pit-58" "sky_night"
 
     # Firefly showcase (night sky + glowing thick fireflies with tapering 3D trails)
-    printf 'Clear Night|cam|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
+    printf 't18000|wclear|cam|ff\n' > "$RUN/config/zombie/ambience_shot.txt"
     sleep 2.0
     fast_shot "ambience_fireflies"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
-    # Third-person back (single F5 press) + walk forward across flat snow so our ACTUAL trail of 3D boot footprints runs right behind us!
-    printf 'Winter Frost|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
+    # Third-person back (single F5 press) + walk forward at dusk so the wet wake trails behind us!
+    printf 't11700|wclear|cam\n' > "$RUN/config/zombie/ambience_shot.txt"
     xdotool key --clearmodifiers F5 2>/dev/null || true
     sleep 0.9
     for _ in 1 2 3; do
@@ -640,7 +685,7 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     sleep 6.0
     xdotool keyup w 2>/dev/null || true
     sleep 1.4
-    fast_shot "ambience_snow_footprints"
+    fast_shot "ambience_dusk_walk"
     # Return cleanly to first-person before opening ClickGUI
     xdotool key --clearmodifiers F5 2>/dev/null || true
     sleep 0.4
@@ -663,8 +708,8 @@ if [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_ambience_sky"
-    # Row 9 (Цветокор): 248 + 8 * 27.8 = 470..498
-    xdotool mousemove --sync 360 484 2>/dev/null || true
+    # Grading row (moved up 2 rows after stars/fog removal): ~414..442
+    xdotool mousemove --sync 360 428 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0

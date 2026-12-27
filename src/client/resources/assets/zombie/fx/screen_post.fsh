@@ -1,6 +1,6 @@
 #version 330 core
 
-// Shared fullscreen post-processing pass for BetterMinecraft (Saturation) and Ambience:
+// Shared fullscreen post-processing pass for BetterMinecraft (Saturation) and Ambience (R25: softer capped sun glare):
 // Depth-occluded crepuscular sun shafts (god rays pouring around trees, cliffs & rooftops),
 // subtle ACES-inspired filmic contrast roll-off, split toning, lightning sky exposure,
 // edge-only chromatic aberration, vignette and organic anti-banding grain.
@@ -54,6 +54,13 @@ float hash12(vec2 p) {
     return fract((p3.x + p3.y) * p3.z);
 }
 
+// 16-bit packed depth snapshot (see depth_snapshot.fsh); falls back to plain
+// .r depth when the live attachment is bound instead.
+float decodeDepth(vec2 uv) {
+    vec2 e = texture(uDepth, uv).rg;
+    return e.r + e.g / 255.0;
+}
+
 // Depth-occluded radial crepuscular shafts ("god rays" through leaves, hills & buildings)
 float traceGodRays(vec2 uv, vec2 sunUv) {
     vec2 delta = (uv - sunUv) * (0.90 / 6.0);
@@ -65,9 +72,9 @@ float traceGodRays(vec2 uv, vec2 sunUv) {
 
     for (int i = 0; i < 6; i++) {
         if (cur.x >= 0.001 && cur.x <= 0.999 && cur.y >= 0.001 && cur.y <= 0.999) {
-            float d = texture(uDepth, cur).r;
+            float d = decodeDepth(cur);
             // Sky pixels emit shafts; solid geometry (trees, walls, mountains) blocks rays crisply
-            float skyOpen = smoothstep(0.99945, 0.99996, d);
+            float skyOpen = smoothstep(0.99975, 0.99999, d);
             if (skyOpen > 0.01) {
                 float lum = dot(texture(uScene, cur).rgb, LUMA);
                 accum += skyOpen * smoothstep(0.28, 0.95, lum) * weight;
@@ -129,22 +136,25 @@ void main() {
             float radialFalloff = exp(-rSun * 1.75) * smoothstep(1.25, 0.05, rSun);
             if (radialFalloff > 0.01) {
                 float ray = traceGodRays(vUv, uSunUv);
-                float corona = exp(-rSun * 6.0) * smoothstep(0.9996, 0.99998, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
+                float fragOpenRays = smoothstep(0.99985, 0.999995, decodeDepth(vUv));
+                float corona = exp(-rSun * 6.0) * fragOpenRays * smoothstep(0.9997, 0.99999, decodeDepth(clamp(uSunUv, 0.001, 0.999)));
                 // Soft warm shafts pouring out from sky breaks — zero ugly pinwheel stripes
                 graded += uShaftColor * (ray * radialFalloff * 0.34 + corona * 0.14) * uShafts * uSunFacing;
             }
         }
 
-        // Sun glare / lens bloom: halo + horizontal anamorphic streak + faint ghost, occluded by terrain
+        // Sun glare / lens bloom: halo + horizontal anamorphic streak + faint ghost, occluded by terrain.
+        // R25: gains are capped (soft knee on the strength) so looking at the sun stays pleasant.
         if (uGlareStrength > 0.001 && uSunFacing > 0.005) {
             vec2 toSun = vUv - uSunUv;
             float rSun = length(toSun);
-            float sunOpen = smoothstep(0.9993, 0.99997, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
+            float sunOpen = smoothstep(0.9997, 0.99999, decodeDepth(clamp(uSunUv, 0.001, 0.999)));
             if (sunOpen > 0.01) {
-                float halo = exp(-rSun * 3.0) * 0.42 + exp(-rSun * 12.0) * 0.85;
-                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.30;
-                float ghost = exp(-length(vUv - (1.0 - uSunUv)) * 9.0) * 0.10;
-                graded += uGlareColor * (halo + streak + ghost) * uGlareStrength * uSunFacing * sunOpen * 0.85;
+                float gSoft = uGlareStrength / (1.0 + 0.30 * uGlareStrength); // 1.0 -> 0.77, 2.0 -> 1.25
+                float halo = exp(-rSun * 3.0) * 0.22 + exp(-rSun * 16.0) * 0.34;
+                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.17;
+                float ghost = exp(-length(vUv - (1.0 - uSunUv)) * 9.0) * 0.05;
+                graded += uGlareColor * (halo + streak + ghost) * gSoft * uSunFacing * sunOpen * 0.62;
             }
         }
 

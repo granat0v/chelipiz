@@ -1,9 +1,13 @@
 package zombie.mixin.client.fx;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import zombie.client.render.chams.PlayerChamsRenderer;
+import zombie.client.render.fx.AmbienceSkyPass;
 import zombie.client.render.world.WorldProjection;
 import net.minecraft.client.render.BufferBuilderStorage;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.FramePass;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.command.OrderedRenderCommandQueueImpl;
 import net.minecraft.client.render.command.RenderDispatcher;
@@ -52,6 +56,36 @@ public abstract class FxWorldRendererMixin {
         }
         WorldProjection.capture(camera, positionMatrix, projectionMatrix);
         WorldProjection.captureFog(fogColor);
+    }
+
+    /**
+     * True sky replacement: the vanilla sky frame-graph pass keeps its place,
+     * dependencies and transfers, but its renderer Runnable is swapped for the
+     * procedural dome, which draws into the main framebuffer before terrain
+     * (see AmbienceSkyPass.drawSky). Falls back to the vanilla renderer for
+     * the frame whenever the dome cannot draw.
+     */
+    @WrapOperation(method = "renderSky(Lnet/minecraft/client/render/FrameGraphBuilder;Lnet/minecraft/client/render/Camera;Lcom/mojang/blaze3d/buffers/GpuBufferSlice;)V",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/render/FramePass;setRenderer(Ljava/lang/Runnable;)V"))
+    private void zombie$replaceSkyRenderer(FramePass pass, Runnable vanilla, Operation<Void> original) {
+        if (!AmbienceSkyPass.replacesSky()) {
+            original.call(pass, vanilla);
+            return;
+        }
+        original.call(pass, (Runnable) () -> {
+            if (!AmbienceSkyPass.drawSky()) {
+                vanilla.run();
+            }
+        });
+    }
+
+    /** No clouds while the dome owns the sky: neither procedural nor vanilla ones. */
+    @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
+    private void zombie$noClouds(CallbackInfo ci) {
+        if (AmbienceSkyPass.replacesSky()) {
+            ci.cancel();
+        }
     }
 
     /** Player chams: a copy of the frame before the entities are drawn (what glass shows behind a player). */

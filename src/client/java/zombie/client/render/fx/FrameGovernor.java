@@ -6,10 +6,10 @@ import net.minecraft.client.MinecraftClient;
  * Dynamic quality governor for the Ambience passes — the passes' own feedback loop,
  * independent of any optimiser module. Once per rendered frame it samples the CPU
  * frame time (EMA), and every second adjusts a 0..2 quality level with hysteresis:
- * level 0 is full fidelity (full-res sky/fog, 12 cloud steps), level 2 is the
- * cheap tier. Downgrades require ~2 s of sustained >30 ms frames, so short hitches
- * (chunk loads, captures) never visibly soften the image; upgrades are quick once
- * the frame time is healthy again. No GPU queries are used anywhere.
+ * level 0 is full fidelity, level 2 is the cheap tier. Downgrades require ~2 s of
+ * sustained >30 ms frames, so short hitches (chunk loads, captures) never visibly
+ * soften the image; upgrades are quick once the frame time is healthy again.
+ * No GPU queries are used anywhere.
  */
 public final class FrameGovernor {
     private static long lastNs;
@@ -42,10 +42,13 @@ public final class FrameGovernor {
         evalAccumNs += dtNs;
         if (evalAccumNs >= 1_000_000_000L) {
             evalAccumNs = 0L;
+            // Asymmetric upgrades: returning to lower (sharper) tiers needs extra headroom,
+            // so resolution does not oscillate up/down around the threshold and pop.
+            float goodMs = level >= 2 ? 15f : 13f;
             if (emaMs > 30f) {
                 badStreak++;
                 goodStreak = 0;
-            } else if (emaMs < 15f) {
+            } else if (emaMs < goodMs) {
                 goodStreak++;
                 badStreak = 0;
             } else {
@@ -66,28 +69,12 @@ public final class FrameGovernor {
         return level;
     }
 
-    /** Sky raymarch resolution divisor: full-res at level 0, half-res above. */
-    public static int skyDiv() {
-        return level == 0 ? 1 : 2;
-    }
-
-    /** Volumetric cloud raymarch steps (shader loop cap is 12). */
-    public static int cloudSteps() {
-        return switch (level) {
-            case 0 -> 12;
-            case 1 -> 10;
-            default -> 9;
-        };
-    }
-
-    /** Volumetric fog resolution divisor. */
-    public static int fogDiv() {
-        return level == 0 ? 1 : 2;
-    }
-
-    /** Fullscreen post divisor: grading stays full-res except at the lowest tier. */
+    /** Fullscreen post divisor: always full-res now (R26). The old half-res low tier
+     *  downscaled the whole graded frame and bilinear-upscaled it, smearing the
+     *  entire image (clouds included) on exactly the machines the tier exists for.
+     *  The post pass is cheap next to the volumetric raymarches, so it stays full-res. */
     public static int postDiv() {
-        return level >= 2 ? 2 : 1;
+        return 1;
     }
 
     /** Share of the ambient particle pool kept alive (deterministic per-slot gate). */

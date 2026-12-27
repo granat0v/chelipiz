@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zombie Client — новое небо: 9 режимов, полная замена ванилы</title>
+<style>
+  :root{color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#0b0e13;color:#e8edf4}
+  header,footer{max-width:1240px;margin:0 auto;padding:24px}
+  h1{margin:0 0 8px;font-size:26px;font-weight:650}
+  h2{margin:34px 0 6px;font-size:20px;font-weight:630}
+  p.sub{margin:0;color:#9fb0c3;font-size:15px;line-height:1.55;max-width:920px}
+  p.sect{margin:0 0 14px;color:#9fb0c3;font-size:14px;line-height:1.5;max-width:920px}
+  main{max-width:1240px;margin:0 auto;padding:4px 24px 24px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+  figure{margin:0;background:#11161f;border:1px solid #263246;border-radius:14px;overflow:hidden}
+  figure.hero{margin-bottom:8px}
+  figure img{display:block;width:100%;height:auto;background:#000}
+  figcaption{padding:10px 14px 12px;font-size:13.5px;line-height:1.45;color:#c6d2e0}
+  figcaption b{color:#fff;display:block;font-size:14px;margin-bottom:2px}
+  code{background:#1a2333;padding:1px 6px;border-radius:6px;font-size:13px}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;border:1px solid #2b3b55;color:#bcd0ea;background:#131b29;margin:2px 4px 2px 0}
+  .ok{color:#5eead4;border-color:#134e4a;background:#04201d}
+  footer{color:#71839a;font-size:13px;line-height:1.65}
+  a{color:#7cc4ff}
+</style>
+</head>
+<body>
+<header>
+  <h1>Новое небо — 9 режимов, полная замена ваниллы</h1>
+  <p class="sub">Небо переписано с нуля: процедурный купол рисуется поверх ванилы непрозрачно —
+  солнце с диском и гало, луна с фазой, мерцающие звёзды с Млечным Путём. Облаков нет вообще — ни
+  процедурных, ни ванильных. Никаких слайдеров «плотности»: режим выбирается
+  целиком — «Авто» следует за солнцем по часам, остальные восемь фиксируют палитру. Под дождём небо
+  само сереет в пасмурное. Все кадры — живые Xvfb-захваты с GitHub-раннера (Mesa llvmpipe, 1280×720),
+  проверены глазами.</p>
+  <p style="margin-top:12px">
+    <span class="badge ok">✓ Сборка 52039932511</span>
+    <span class="badge ok">✓ Захват 52040173077</span>
+    <span class="badge">режимы: Авто · Ясно · Утро · Морозное утро · Золотое утро · Закат · Красный закат · Тёплый закат · Летний вечер · Ночь</span>
+  </p>
+</header>
+<main>
+  <figure class="hero">
+    <img src="test.png" alt="Закат — новое небо">
+    <figcaption><b>Главный кадр: закат</b>
+      Диск солнца у горизонта, оранжевый горизонт плавно уходит в синеватый зенит.
+      Купол рисуется в самом ванильном sky-пассe, до террейна, — это не фильтр поверх кадра, а само небо.</figcaption>
+  </figure>
+
+  <h2>Режимы неба</h2>
+  <p class="sect">Каждый режим — своя палитра зенита, горизонта и солнца. Солнце и луна при этом
+  всегда настоящие: идут по часам мира (или по «Своему времени»), ночью проступают звёзды и луна с фазой.</p>
+  <div class="grid">
+    <figure><img loading="lazy" src="atmosphere/sky_clear.jpg" alt="Ясно"><figcaption><b>Ясно</b>Полдень: глубокий синий зенит и чистый горизонт — ни одного облака.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_morning.jpg" alt="Утро"><figcaption><b>Утро</b>Мягкое тёплое утро, солнце низко на востоке.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_frost.jpg" alt="Морозное утро"><figcaption><b>Морозное утро</b>Холодная бледная палитра: стальной зенит и мягкое солнце.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_golden.jpg" alt="Золотое утро"><figcaption><b>Золотое утро</b>Золотой горизонт и яркое солнце сквозь чистую утреннюю дымку.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_sunset.jpg" alt="Закат"><figcaption><b>Закат</b>Оранжевый горизонт, тёмно-синий зенит, солнце у кромки земли.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_redsunset.jpg" alt="Красный закат"><figcaption><b>Красный закат</b>Глубокий красный горизонт и багровое солнце.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_warmsunset.jpg" alt="Тёплый закат"><figcaption><b>Тёплый закат</b>Мягкое золото горизонта в чистом вечернем небе.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_summereve.jpg" alt="Летний вечер"><figcaption><b>Летний вечер</b>Розово-сиреневая палитра — как настоящий летний закат после жаркого дня.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_night.jpg" alt="Ночь"><figcaption><b>Ночь</b>Звёзды и Млечный Путь, луна с фазой — и ни одного облака.</figcaption></figure>
+  </div>
+
+  <h2>Настройки</h2>
+  <div class="grid">
+    <figure><img loading="lazy" src="atmosphere/atmo_clickgui_page.jpg" alt="Страница настроек атмосферы"><figcaption><b>Вкладка «Небо, погода и время»</b>Режим неба (Авто и восемь фиксированных), погода, своё время суток и солнечный блик. Туман, старый купол и плотность неба удалены совсем.</figcaption></figure>
+  </div>
+</main>
+<footer>
+  Честные оговорки: кадры сняты программным рендером Mesa llvmpipe (1280×720) — на настоящей видеокарте
+  картинка чище, а облака детальнее. Новый купол рисуется в полном разрешении прямо в sky-пассe игры, без ступеней качества.
+  Объёмный туман и старое небо из мода удалены: горизонт плавно уходит в ванильный туман игры.
+  Мерцание звёзд на неподвижных кадрах не видно — оценивается в движении. Оригиналы PNG лежат в <code>captures/</code> репозитория (префикс <code>atmo_sky_</code>),
+  здесь — уменьшенные JPG-копии.
+  <br>Запуск: <code>live-capture.yml</code> с <code>only_atmo</code>.
+</footer>
+</body>
+</html>

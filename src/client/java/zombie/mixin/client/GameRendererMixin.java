@@ -57,22 +57,17 @@ public abstract class GameRendererMixin {
         if (!zombie.client.render.world.WorldProjection.settled()) {
             return;
         }
+        // Snapshot the live terrain depth before the clear below: ScreenPost's
+        // sun glare / god rays run after the clear and must occlude by terrain.
+        zombie.client.render.fx.DepthSnapshot.capture();
         FxProfiler.begin(FxProfiler.WET);
         WetGroundRenderer.render();
         FxProfiler.end(FxProfiler.WET);
         FxProfiler.begin(FxProfiler.WORLD_FX);
-        zombie.client.render.fx.CrashBreadcrumb.mark("skyfx");
-        if (!zombie.client.dev.DebugSwitches.skyOff()) {
-            zombie.client.render.fx.AmbienceSkyPass.render();
-        }
-        zombie.client.render.fx.CrashBreadcrumb.mark("night");
-        zombie.client.render.fx.NightSkyPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("snowsurf");
         zombie.client.render.fx.SnowSurfacePass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("blood");
         zombie.client.render.fx.BloodFlowersPass.render();
-        zombie.client.render.fx.CrashBreadcrumb.mark("fog");
-        zombie.client.render.fx.AmbienceFogPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("snow3d");
         zombie.client.render.fx.Snow3DPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("worldfx");
