@@ -485,7 +485,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         try {
             net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
             name = mc.getSession().getUsername();
-            uuid = mc.getSession().getProfile().id();
+            if (mc.player != null) {
+                uuid = mc.player.getUuid();
+            } else if (mc.getNetworkHandler() != null) {
+                var selfEntry = mc.getNetworkHandler().getPlayerListEntry(name);
+                if (selfEntry != null) {
+                    uuid = selfEntry.getProfile().id();
+                }
+            }
         } catch (Throwable ignored) {
         }
         if (name == null || name.isEmpty()) {
