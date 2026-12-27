@@ -11,7 +11,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
-import zombie.client.module.impl.AttackAura;
 import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
@@ -74,7 +73,7 @@ public final class SwingAnimation extends Module {
     private final ModeSetting blockMode = add(new ModeSetting("Block mode", "While RMB", "While RMB", "Always")
             .visibleWhen(swordBlock::isEnabled));
     private final BoolSetting auraOnly = add(new BoolSetting("Aura only", false)
-            .describe("Only plays custom swing when AttackAura has a target or attack key is held"));
+            .describe("Only plays custom swing while the attack key is held"));
     private final BoolSetting onlyWeapons = add(new BoolSetting("Only weapons", false)
             .describe("Limits custom swings to swords, axes, trident and mace"));
     private final BoolSetting noEquipDip = add(new BoolSetting("No equip dip", false)
@@ -124,8 +123,7 @@ public final class SwingAnimation extends Module {
         }
         if (self.auraOnly.isEnabled()) {
             MinecraftClient mc = MinecraftClient.getInstance();
-            boolean attacking = AttackAura.currentTarget() != null
-                    || (mc.options != null && mc.options.attackKey.isPressed());
+            boolean attacking = mc.options != null && mc.options.attackKey.isPressed();
             if (!attacking) {
                 return false;
             }
