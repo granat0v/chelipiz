@@ -23,7 +23,7 @@ final class ActionView extends SettingView {
     }
 
     @Override
-    void render(Canvas c, float mx, my, float dt) {
+    void render(Canvas c, float mx, float my, float dt) {
         float hv = hover.update(dt, hovered(mx, my, H) ? 1f : 0f);
         String text = action.isBusy() ? action.busyText() : action.label();
         Widgets.button(c, text, x, y + 1f, w, H - 2f, false, hv);
