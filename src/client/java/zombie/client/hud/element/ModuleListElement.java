@@ -50,7 +50,7 @@ public final class ModuleListElement extends HudElement {
     private static final float PAD_R = 7.5f;
     private static final float SUFFIX_GAP = 3.0f;
     private static final float WAVE_SPAN = 128f;
-    private static final String[] SAMPLE = {"AutoTotem", "FullBright", "Crosshair", "Weather", "Sprint"};
+    private static final String[] SAMPLE = {"FakePlayer", "FullBright", "Crosshair", "Weather", "Sprint"};
 
     private final Map<Object, Entry> entries = new IdentityHashMap<>();
     private final List<Entry> order = new ArrayList<>();

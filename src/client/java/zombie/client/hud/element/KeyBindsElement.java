@@ -45,9 +45,9 @@ public final class KeyBindsElement extends HudElement {
     private static final float NAME_SIZE = 7.6f;
 
     private static final Sample[] SAMPLES = {
-            new Sample("AutoTotem", "V", true),
+            new Sample("FakePlayer", "V", true),
             new Sample("Scaffold", "B", false),
-            new Sample("KillAura", "R", true),
+            new Sample("AntiBot", "R", true),
             new Sample("Flight", "G", false)
     };
 

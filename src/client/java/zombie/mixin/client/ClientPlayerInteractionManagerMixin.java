@@ -1,7 +1,6 @@
 package zombie.mixin.client;
 
 import zombie.client.module.impl.AutoTool;
-import zombie.client.module.impl.Criticals;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -14,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Melee hits feed the island, the effects, the FakePlayer dummy and Criticals; block breaking feeds AutoTool. */
+/** Melee hits feed the island, the effects and the FakePlayer dummy; block breaking feeds AutoTool. */
 @Mixin(ClientPlayerInteractionManager.class)
 public abstract class ClientPlayerInteractionManagerMixin {
     @Inject(method = "attackEntity", at = @At("HEAD"), cancellable = true)
@@ -26,7 +25,6 @@ public abstract class ClientPlayerInteractionManagerMixin {
             ci.cancel();
             return;
         }
-        Criticals.beforeAttack(target);
     }
 
     @Inject(method = "attackBlock", at = @At("HEAD"))

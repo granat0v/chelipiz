@@ -49,7 +49,7 @@ public final class NotificationsElement extends HudElement {
         duration.visibleWhen(() -> !inIsland());
         limit.visibleWhen(() -> !inIsland());
         timeLine.visibleWhen(() -> !inIsland());
-        sample.add(new Toast("KillAura", "Модуль включён", Icons.CHECK_CIRCLE, 0xFF56C2A3, 100f));
+        sample.add(new Toast("FakePlayer", "Модуль включён", Icons.CHECK_CIRCLE, 0xFF56C2A3, 100f));
         sample.add(new Toast("Config", "Профиль сохранён", Icons.CHECK, 0, 100f));
     }
 

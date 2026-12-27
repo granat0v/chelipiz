@@ -37,7 +37,6 @@ public abstract class GameRendererMixin {
         }
         zombie.client.dev.FxBench.frame();
         CameraController.frame();
-        zombie.client.module.impl.combat.AimAssist.frame(); // the aim hand turns per rendered frame
         zombie.client.render.fx.CrashBreadcrumb.mark("head1");
     }
 
@@ -48,7 +47,7 @@ public abstract class GameRendererMixin {
     @Inject(method = "renderWorld", at = @At(value = "INVOKE",
             target = "Lcom/mojang/blaze3d/systems/CommandEncoder;clearDepthTexture(Lcom/mojang/blaze3d/textures/GpuTexture;D)V"))
     private void zombie$worldFx(RenderTickCounter tickCounter, CallbackInfo ci) {
-        // Phase breadcrumbs (also echoed to the console) pinpoint the last pass before a
+        // Render breadcrumbs (also echoed to the console) pinpoint the last pass before a
         // native driver crash. The settled gate keeps every custom pass out of the first
         // world frames, when chunk streaming and UBO growth coincide with the crashes.
         zombie.client.render.fx.CrashBreadcrumb.mark("wet");
