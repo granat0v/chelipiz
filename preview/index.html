@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zombie Client — Атмосфера R30: небо с глубиной, туман с тенями облаков</title>
+<title>Zombie Client — новое небо: 9 режимов, полная замена ванилы</title>
 <style>
   :root{color-scheme:dark}
   *{box-sizing:border-box}
@@ -29,95 +29,56 @@
 </head>
 <body>
 <header>
-  <h1>Атмосфера R30 — небо с глубиной, туман как воздух</h1>
-  <p class="sub">Две главные причины «плоской фотографии» и «ванильного тумана» убраны. У облаков
-  появилась глубина: дальние башни растворяются в дымке по лучу зрения (воздушная перспектива),
-  ближние остаются белыми и контрастными — кадра больше не печатается как фон. Туман перестал быть
-  ровной молочной заливкой: банки расступаются просветами, гребни подсвечены солнцем, низ слоя
-  темнее верха, горизонт рвётся пятнами, а по морю тумана бегут настоящие тени облаков с купола —
-  небо и туман впервые связаны пространственно. Небо по-прежнему одно реалистичное: время и погода
-  меняются, всё остальное подстраивается само. Все кадры — живые Xvfb-захваты с GitHub-раннера
-  (Mesa llvmpipe, 1280×720), проверены глазами.</p>
+  <h1>Новое небо — 9 режимов, полная замена ваниллы</h1>
+  <p class="sub">Небо переписано с нуля: процедурный купол рисуется поверх ванилы непрозрачно —
+  солнце с диском и гало, луна с фазой, мерцающие звёзды с Млечным Путём, кучевые облака с
+  серебристой подсветкой кромок и перистые полосы. Никаких слайдеров «плотности»: режим выбирается
+  целиком — «Авто» следует за солнцем по часам, остальные восемь фиксируют палитру. Под дождём небо
+  само сереет в пасмурное. Все кадры — живые Xvfb-захваты с GitHub-раннера (Mesa llvmpipe, 1280×720),
+  проверены глазами.</p>
   <p style="margin-top:12px">
-    <span class="badge ok">✓ Build 51971627965</span>
-    <span class="badge ok">✓ Небо по времени суток 51974373543</span>
-    <span class="badge ok">✓ Стили тумана 51971908716</span>
-    <span class="badge ok">✓ Одно небо — витрина 51972702802</span>
-    <span class="badge ok">✓ Небо крупно 51973609453</span>
-    <span class="badge">код R30: 4dbb3b0 + b2925a8 + cb8f5c6</span>
+    <span class="badge ok">✓ Сборка 52027468206</span>
+    <span class="badge ok">✓ Захват 52027732852</span>
+    <span class="badge">режимы: Авто · Ясно · Утро · Морозное утро · Золотое утро · Закат · Красный закат · Тёплый закат · Летний вечер · Ночь</span>
   </p>
 </header>
 <main>
   <figure class="hero">
-    <img src="test.png" alt="Полдень — башни облаков">
-    <figcaption><b>Главный кадр: полдень, башни кучевых в дымке</b>
-      Ближние башни белые и контрастные, дальние тонут в воздушной перспективе — у кадра
-      появилась глубина. Под облаками море тумана с просветами и тенями от тех же облаков.</figcaption>
+    <img src="test.png" alt="Закат — новое небо">
+    <figcaption><b>Главный кадр: закат</b>
+      Диск солнца у горизонта, розово-оранжевые кучевые облака с тёмными основаниями и синеватый
+      зенит. Купол полностью перекрывает ванильное небо и облака — это не фильтр поверх, а само небо.</figcaption>
   </figure>
 
-  <h2>Реалистичное небо по времени суток</h2>
-  <p class="sect">Один купол следует за часами: рассвет с лучами сквозь облака, полдень с башнями-пуфами,
-  янтарный закат и ночь со звёздами и луной. Покрытие облаков дышит порывами — в движении палуба
-  густеет и редеет секторами.</p>
+  <h2>Режимы неба</h2>
+  <p class="sect">Каждый режим — своя палитра зенита, горизонта, солнца и облаков. Солнце и луна при этом
+  всегда настоящие: идут по часам мира (или по «Своему времени»), облака дрейфуют по ветру и «дышат»
+  покрытием, ночью проступают звёзды и луна с фазой.</p>
   <div class="grid">
-    <figure><img loading="lazy" src="atmosphere/atmo_real_dawn.jpg" alt="Рассвет"><figcaption><b>Рассвет</b>Лучи сквозь прорывы в облаках, тёплый горизонт.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/atmo_real_noon.jpg" alt="Полдень"><figcaption><b>Полдень — Realistic Sky</b>Высокие пуфы с затенёнными основаниями и освещёнными вершинами.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/atmo_real_sunset.jpg" alt="Закат"><figcaption><b>Закат</b>Золотые кромки облаков по азимуту солнца.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/atmo_real_night.jpg" alt="Ночь"><figcaption><b>Ночь</b>Звёзды, луна и подсвеченные облачные башни под тем же куполом.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/atmo_clickgui_page.jpg" alt="Страница настроек атмосферы"><figcaption><b>Вкладка «Небо, погода и время»</b>Купол неба, погода (Сервер/Ясно/Дождь/Гроза) и Own time of day. Пресеты и выбор неба убраны совсем.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_clear.jpg" alt="Ясно"><figcaption><b>Ясно</b>Полдень: глубокий синий зенит, белые пуфы кучевых и перистые полосы.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_morning.jpg" alt="Утро"><figcaption><b>Утро</b>Мягкое тёплое утро, солнце низко на востоке, облака розовеют.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_frost.jpg" alt="Морозное утро"><figcaption><b>Морозное утро</b>Холодная бледная палитра: стальной зенит, тонкие облака, мягкое солнце.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_golden.jpg" alt="Золотое утро"><figcaption><b>Золотое утро</b>Золотые кромки облаков, сиренево-серые тени оснований, яркий горизонт.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_sunset.jpg" alt="Закат"><figcaption><b>Закат</b>Оранжевый горизонт, розовые облака над тёмно-синим зенитом, солнце у кромки земли.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_redsunset.jpg" alt="Красный закат"><figcaption><b>Красный закат</b>Глубокий красный горизонт и багровое солнце, фиолетовые основания облаков.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_warmsunset.jpg" alt="Тёплый закат"><figcaption><b>Тёплый закат</b>Мягкое золото горизонта и тёплые подсвеченные облака.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_summereve.jpg" alt="Летний вечер"><figcaption><b>Летний вечер</b>Розово-сиреневая палитра — как настоящий летний закат после жаркого дня.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/sky_night.jpg" alt="Ночь"><figcaption><b>Ночь</b>Звёзды и Млечный Путь, луна с фазой и тёмные ночные облака.</figcaption></figure>
   </div>
 
-  <h2>Одно небо — разное время и погода</h2>
-  <p class="sect">Небо одно, а кадры разные: полдень, рассвет, закат, ночь, дождь и гроза — всё это
-  делает один купол по часам и погоде. Облака объёмные и с глубиной: дальние растворяются в дымке,
-  ближние держат форму и тени. Под грозой палуба сереет, в дождь густеет.</p>
+  <h2>Настройки</h2>
   <div class="grid">
-    <figure><img loading="lazy" src="atmosphere/ambience_real_noon.jpg" alt="Полдень"><figcaption><b>Полдень</b>Башни кучевых: ближние белые, дальние тонут в дымке горизонта.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_real_dawn.jpg" alt="Рассвет"><figcaption><b>Рассвет</b>Тёплый горизонт и розовеющие облака.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_real_sunset.jpg" alt="Закат"><figcaption><b>Закат</b>Фиолетово-янтарное небо, подсвеченные кромки палубы.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_real_night.jpg" alt="Ночь"><figcaption><b>Ночь</b>Звёзды и объёмные тёмные облака.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_real_rain.jpg" alt="Дождь"><figcaption><b>Дождь</b>Пасмурная серая палуба, мокрая земля с рябью.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_real_storm.jpg" alt="Гроза"><figcaption><b>Гроза</b>Небо само сереет и смыкается: сплошная тёмная палуба.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_real_silent_hill.jpg" alt="Полдень в плотном тумане"><figcaption><b>Полдень + Silent Hill</b>Тот же полдень, но туман закрывает землю стеной.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_real_night_ff.jpg" alt="Ночь со светлячками"><figcaption><b>Ночь + светлячки</b>Ночной купол и светящиеся trails-частицы.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_fireflies.jpg" alt="Светлячки"><figcaption><b>Светлячки</b>Короткие светящиеся шлейфы в ночном воздухе.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/ambience_dusk_walk.jpg" alt="Закатная прогулка"><figcaption><b>Закатная прогулка</b>Вид от третьего лица на закатном свете.</figcaption></figure>
-  </div>
-
-  <h2>Погода и туман в деле</h2>
-  <div class="grid">
-    <figure><img loading="lazy" src="atmosphere/atmo_fog_storm.jpg" alt="Гроза и плотный туман"><figcaption><b>Гроза + плотный туман</b>Тёмные банки, дождь и всплески на мокрой земле.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/atmo_rain_puddles.jpg" alt="Токийский дождь и лужи"><figcaption><b>Дождь и лужи</b>Рябь и всплески на мокрой земле под пасмурным небом.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/sky_real_rain.jpg" alt="Дождливая палуба крупно"><figcaption><b>Дождь крупно</b>Та же гроза/дождь в крупном плане: серая объёмная палуба.</figcaption></figure>
-  </div>
-
-  <h2>Стили объёмного тумана — все 9</h2>
-  <p class="sect">Туман теперь катится холмами и выглядит воздухом, а не молоком: потолок слоя рвётся
-  клочьями по ветру, внутри лежат тонкие слоистые листы, ветер наверху едет быстрее (банки
-  наклоняются и перекатываются), вблизи видны кружевные просеки, а свет мягче внутри и ярче сверху.
-  Снято в плоском мире в полуденном свете, камерой чуть вниз, чтобы были видны банки.</p>
-  <div class="grid">
-    <figure><img loading="lazy" src="atmosphere/fogstyle_morning_mist.jpg" alt="Morning mist"><figcaption><b>Morning mist</b>Молочные волны у земли.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_dense_valley.jpg" alt="Dense valley"><figcaption><b>Dense valley</b>Тяжёлая высокая стена долинного тумана.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_atmospheric.jpg" alt="Atmospheric"><figcaption><b>Atmospheric</b>Лёгкая дневная воздушная дымка.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_storm_bank.jpg" alt="Storm bank"><figcaption><b>Storm bank</b>Тёмные ветровые фронты грозы.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_autumn_haze.jpg" alt="Autumn haze"><figcaption><b>Autumn haze</b>Тёплая золотистая пыль.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_swamp.jpg" alt="Swamp fog"><figcaption><b>Swamp fog</b>Низкий оливковый пар у земли — банки видны долями.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_silent_hill.jpg" alt="Silent Hill"><figcaption><b>Silent Hill</b>Высокая серая стена на всё поле зрения.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_golden_hour.jpg" alt="Golden hour"><figcaption><b>Golden hour</b>Солнечная янтарно-персиковая дымка.</figcaption></figure>
-    <figure><img loading="lazy" src="atmosphere/fogstyle_night_shroud.jpg" alt="Night shroud"><figcaption><b>Night shroud</b>Холодная полуночная вуаль.</figcaption></figure>
+    <figure><img loading="lazy" src="atmosphere/atmo_clickgui_page.jpg" alt="Страница настроек атмосферы"><figcaption><b>Вкладка «Небо, погода и время»</b>Режим неба (Авто и восемь фиксированных), погода, своё время суток и солнечный блик. Туман, старый купол и плотность неба удалены совсем.</figcaption></figure>
   </div>
 </main>
 <footer>
-  Честные оговорки: кадры сняты программным рендером Mesa llvmpipe с лимитом 30 FPS — governor качества
-  при таком железе уходил на низшие ступени (небо в 1/2 разрешения, туман до 1/3, меньше шагов лучей),
-  поэтому края облаков на скриншотах мягче и зернистее, чем на настоящей видеокарте на полной ступени.
-  Динамика (порывы, мерцания, бегущие волны тумана) на неподвижных кадрах видна слабо — она оценивается
-  в движении. Все кадры сняты финальным кодом R30 по одному. Видимая зернистость краёв облаков —
-  следствие половинного разрешения неба на программном рендере; на видеокарте ступени губернатора
-  выше, и картинка чище. Оригиналы PNG лежат в <code>captures/</code>
-  репозитория, здесь — уменьшенные JPG-копии.
-  <br>Запуск: <code>live-capture.yml</code> с <code>only_atmo</code>, <code>only_fogstyles</code>, <code>ambience_showcase</code> и <code>only_skies</code> по одному (очередь workflow теряет capture-коммит из-за общей SHA).
+  Честные оговорки: кадры сняты программным рендером Mesa llvmpipe (1280×720) — на настоящей видеокарте
+  картинка чище, а облака детальнее. Новый купол рисуется в полном разрешении, без ступеней качества.
+  Объёмный туман и старое небо из мода удалены: горизонт плавно уходит в ванильный туман игры.
+  Динамика (дрейф и «дыхание» облаков, мерцание звёзд) на неподвижных кадрах не видна — оценивается
+  в движении. Оригиналы PNG лежат в <code>captures/</code> репозитория (префикс <code>atmo_sky_</code>),
+  здесь — уменьшенные JPG-копии.
+  <br>Запуск: <code>live-capture.yml</code> с <code>only_atmo</code>.
 </footer>
 </body>
 </html>
