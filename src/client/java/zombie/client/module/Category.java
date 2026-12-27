@@ -7,7 +7,6 @@ public enum Category {
     MOVEMENT("Движение", Icons.RUN),
     VISUALS("Визуал", Icons.EYE),
     PLAYER("Игрок", Icons.USER),
-    WORLD("Мир", Icons.GLOBE),
     CLIENT("Клиент", Icons.SETTINGS);
 
     private final String title;

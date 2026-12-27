@@ -45,8 +45,8 @@ public final class Modules {
 
     public static List<Module> create() {
         return List.of(
-                new AntiBot(), new FakePlayer(),
-                new Sprint(), new Speed(), new NoSlow(), new WTap(), new NoRotate(),
+                new FakePlayer(),
+                new Sprint(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new SwingAnimation(), new CustomHand(), new Crosshair(), new DamageNumbers(), new Tags(),
                 new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),
@@ -54,9 +54,9 @@ public final class Modules {
                 new Ambience(), new Glint(), new FullBright(), new MotionBlur(), new AspectRatio(),
                 new BetterMinecraft(),
                 new Zoom(), new FreeLook(), new ItemPhysic(), new FuckTrash(), new NameProtect(),
-                new AutoTool(), new FastPlace(), new NoFall(), new AutoArmor(), new AutoEat(), new ChestStealer(), new Refill(),
-                new Timer(), new Friends(), new Replay(), new Optimazer(), new Sounds(), new Commands(),
-                new AntiAFK(), new PvpStats(),
+                new AutoTool(), new FastPlace(), new AutoArmor(), new AutoEat(), new ChestStealer(), new Refill(),
+                new Friends(), new Replay(), new Optimazer(), new Sounds(), new Commands(),
+                new PvpStats(),
                 new ClickGuiModule(), new HudModule(), new InterfaceModule());
     }
 }

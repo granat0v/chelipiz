@@ -197,6 +197,23 @@ public final class ModuleManager {
         }
     }
 
+    /**
+     * Factory reset: every setting and bind returns to its default, every module to its
+     * factory on/off state, and the result is saved as the live config.
+     */
+    public static void resetAll() {
+        for (Module module : MODULES) {
+            for (Setting<?> setting : module.settings()) {
+                setting.reset();
+            }
+            module.bind().reset();
+            if (!module.isMomentary()) {
+                module.setEnabled(module.isEnabledByDefault());
+            }
+        }
+        save();
+    }
+
     /** The full state of all modules. */
     public static JsonObject toJson() {
         JsonObject root = new JsonObject();

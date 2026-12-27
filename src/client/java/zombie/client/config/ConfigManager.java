@@ -55,6 +55,11 @@ public final class ConfigManager {
         return active;
     }
 
+    /** Drops the active name (after a factory reset the saved snapshot no longer matches). */
+    public static void forgetActive() {
+        active = "";
+    }
+
     /** Files in the folder, newest first. Rescanned at most twice a second, also picks up files dropped in by hand. */
     public static List<Entry> list() {
         long now = System.currentTimeMillis();

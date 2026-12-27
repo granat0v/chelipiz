@@ -1,6 +1,7 @@
 package zombie.client.ui.clickgui;
 
 import zombie.client.config.ConfigManager;
+import zombie.client.module.ModuleManager;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
@@ -34,6 +35,8 @@ final class ConfigsPage extends Page {
     private final StringBuilder renameText = new StringBuilder();
     private String confirmDelete;
     private float confirmTime;
+    private boolean confirmReset;
+    private float confirmResetTime;
     private float caret;
     private String status = "";
     private float statusTime = 10f;
@@ -41,6 +44,7 @@ final class ConfigsPage extends Page {
     private final Anim fieldHover = new Anim(0f, 16f);
     private final Anim saveHover = new Anim(0f, 16f);
     private final Anim folderHover = new Anim(0f, 16f);
+    private final Anim resetHover = new Anim(0f, 16f);
     private final Map<String, Row> rows = new HashMap<>();
     private final List<Hit> hits = new ArrayList<>();
 
@@ -82,6 +86,12 @@ final class ConfigsPage extends Page {
             confirmTime += dt;
             if (confirmTime > CONFIRM_TIME) {
                 confirmDelete = null;
+            }
+        }
+        if (confirmReset) {
+            confirmResetTime += dt;
+            if (confirmResetTime > 3.5f) {
+                confirmReset = false;
             }
         }
 
@@ -148,7 +158,9 @@ final class ConfigsPage extends Page {
             c.textCentered(Fonts.TEXT_BOLD, "Конфигов пока нет", x + w * 0.5f, ey + 26f, Widgets.NAME, Theme.TEXT_DIM);
             c.textCentered(Fonts.TEXT, "Файлы .ac из папки Zombie/configs появятся здесь", x + w * 0.5f, ey + 42f,
                     Widgets.DESC, Theme.TEXT_FAINT);
-            return ey + 52f - y;
+            float resetY = ey + 60f;
+            drawResetRow(c, x, resetY, w, mx, my, dt);
+            return resetY + 6f + ROW_H - y;
         }
         float ry = top;
         for (ConfigManager.Entry entry : entries) {
@@ -159,7 +171,55 @@ final class ConfigsPage extends Page {
             c.popAlpha();
             ry += ROW_H + 6f;
         }
-        return ry - 6f - y;
+        ry += GAP;
+        drawResetRow(c, x, ry + 6f, w, mx, my, dt);
+        return ry + 6f + ROW_H - y;
+    }
+
+    /**
+     * Factory-reset row under the list. The first click arms the {@code Вы уверены?} state
+     * (danger fill, a few seconds to decide); only the second click actually resets.
+     */
+    private void drawResetRow(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+        boolean over = Widgets.inside(mx, my, x, y, w, ROW_H);
+        float hv = resetHover.update(dt, over ? 1f : 0f);
+        Shape card = Shape.rect(x, y, w, ROW_H, Theme.CARD_RADIUS);
+        c.fill(card, Colors.lerp(Theme.SURFACE, Theme.SURFACE_HOVER, hv));
+        float cy = y + ROW_H * 0.5f;
+
+        c.circle(x + 23f, cy, 13f, confirmReset ? Colors.withAlpha(Theme.WARN, 0x2E) : Theme.WELL);
+        c.icon(Icons.REFRESH, x + 23f, cy, 11f, confirmReset ? Theme.WARN : Theme.TEXT_DIM);
+
+        String title = confirmReset ? "Вы уверены?" : "Сбросить конфиг";
+        String sub = confirmReset
+                ? "Нажмите ещё раз, чтобы сбросить все настройки и клавиши"
+                : "Все модули вернутся к заводским настройкам";
+        c.text(Fonts.TEXT_BOLD, title, x + 44f, cy - 6f, Widgets.NAME, confirmReset ? Theme.WARN : Theme.TEXT);
+        c.text(Fonts.TEXT, sub, x + 44f, cy + 8f, Widgets.DESC, confirmReset ? Theme.WARN : Theme.TEXT_FAINT);
+
+        String label = confirmReset ? "Да, сбросить" : "Сбросить конфиг";
+        float bw = Widgets.buttonWidth(label);
+        float bx = x + w - 10f - bw;
+        float by = cy - 12f;
+        float bh = hv;
+        if (confirmReset) {
+            int fill = Colors.lerp(Theme.WARN, Theme.TEXT, bh * 0.12f);
+            c.rect(bx, by, bw, 24f, 8f, fill);
+            c.textCentered(Fonts.TEXT_BOLD, label, bx + bw * 0.5f, cy, Widgets.LABEL, Theme.ON_ACCENT);
+        } else {
+            Widgets.button(c, label, bx, by, bw, 24f, false, bh);
+        }
+        hits.add(new Hit(bx, by, bw, 24f, () -> {
+            if (confirmReset) {
+                ModuleManager.resetAll();
+                ConfigManager.forgetActive();
+                confirmReset = false;
+                say("Конфиг сброшен к заводским настройкам");
+            } else {
+                confirmReset = true;
+                confirmResetTime = 0f;
+            }
+        }));
     }
 
     private void drawRow(Canvas c, ConfigManager.Entry entry, Row row, float x, float y, float w, float mx, float my, float dt) {
@@ -392,5 +452,6 @@ final class ConfigsPage extends Page {
         typingNew = false;
         commitRename();
         confirmDelete = null;
+        confirmReset = false;
     }
 }

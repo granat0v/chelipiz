@@ -16,6 +16,8 @@ public abstract class Module {
     private final List<Setting<?>> settings = new ArrayList<>();
     private final BindSetting bind;
     private boolean enabled;
+    /** Factory on/off state, restored by a config reset. */
+    private boolean enabledByDefaultValue;
     /** Listed in the HUD module list (FreeLook and Zoom are not: their keys are momentary). */
     private boolean drawn = true;
 
@@ -83,6 +85,12 @@ public abstract class Module {
     /** Initial state before the config is loaded; does not fire callbacks. */
     protected void enabledByDefault() {
         enabled = true;
+        enabledByDefaultValue = true;
+    }
+
+    /** The factory on/off state a config reset restores. */
+    public boolean isEnabledByDefault() {
+        return enabledByDefaultValue;
     }
 
     /** Any key pressed in game (no screen open) while the module is enabled; for modules with extra binds. */
