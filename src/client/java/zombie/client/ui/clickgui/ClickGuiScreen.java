@@ -12,8 +12,10 @@ import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
 import zombie.client.ui.Glass;
-import zombie.client.ui.Odometer;
+import zombie.client.ui.FadeText;
 import zombie.client.ui.Theme;
+import zombie.client.discord.DiscordAvatar;
+import zombie.client.discord.DiscordIpc;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
 import zombie.client.ui.anim.Spring;
@@ -34,34 +36,30 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Main menu of the client, always centered: the search capsule above, the glass panel below.
- * The dock lives inside the panel: a recessed tab rising from the bottom edge, joined to it with
- * plain rounded fillets. The active page is marked by a drop in the dock that tears off, travels
- * and settles on the next icon. Resizing runs on springs, so the panel and its pages reflow
- * smoothly. The screen only routes input; drawing goes through the Zombie renderer via
+ * Main menu of the client, always centered. A slim icon rail on the left carries the logo and the
+ * page slots (the active slot marked by a pill travelling on a spring); the content column opens
+ * with a header holding the Discord avatar + nickname on the left and the search capsule on the
+ * right, underlined by a fine animated wave. Resizing runs on springs, so the panel and its pages
+ * reflow smoothly. The screen only routes input; drawing goes through the Zombie renderer via
  * {@link UiLayer}.
  */
 public final class ClickGuiScreen extends Screen implements UiLayer {
-    private static final float INSET = 18f;
-    private static final float TITLE_H = 56f;
-    private static final float SEARCH_H = 34f;
-    private static final float SEARCH_GAP = 10f;
-    private static final float DOCK_H = 46f;
-    /** Corner radius of the dock tab and of the fillets where it meets the bottom edge. */
-    private static final float DOCK_R = 15f;
-    private static final float DOCK_FILLET = 10f;
-    private static final float DOCK_STEP = 34f;
-    private static final float DOCK_PAD = 8f;
-    private static final float DIVIDER = 14f;
-    private static final float DROP_R = 14f;
-    private static final float MIN_W = 460f;
+    private static final float INSET = 14f;
+    private static final float RAIL_W = 64f;
+    private static final float HEADER_H = 48f;
+    private static final float SEARCH_W = 216f;
+    private static final float SEARCH_H = 30f;
+    private static final float SLOT_H = 44f;
+    private static final float SLOT_H_ICON = 36f;
+    private static final float DIVIDER_GAP = 10f;
+    private static final float MIN_W = 540f;
     private static final float MIN_H = 300f;
     private static final float HANDLE = 16f;
     private static final float PAGE_TIME = 0.3f;
 
     private static int lastPage;
-    private static float panelW = 692f;
-    private static float panelH = 428f;
+    private static float panelW = 800f;
+    private static float panelH = 480f;
 
     private final Map<Module, ModuleCard> cards = new IdentityHashMap<>();
     private final List<Page> dock = new ArrayList<>();
@@ -81,7 +79,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Anim searchHover = new Anim(0f, 16f);
     private final Anim clearHover = new Anim(0f, 16f);
     private final Anim searching = new Anim(0f, 10f);
-    private final Odometer counter = new Odometer();
+    private final FadeText counter = new FadeText();
+    private float wavePhase;
 
     private int active;
     private float dropFrom;
@@ -158,14 +157,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return ModuleManager.get(ClickGuiModule.class).titles.enabled();
     }
 
-    private float stackHeight() {
-        return SEARCH_H + SEARCH_GAP + shownH.get();
-    }
-
-    private float searchY() {
-        return (screenH - stackHeight()) * 0.5f;
-    }
-
     private float panelX() {
         return (screenW - shownW.get()) * 0.5f;
     }
@@ -179,44 +170,52 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float panelY() {
-        return searchY() + SEARCH_H + SEARCH_GAP;
+        return (screenH - shownH.get()) * 0.5f;
     }
 
-    private float dockY() {
-        return panelY() + ph() - DOCK_H;
+    private float slotH() {
+        return titles() ? SLOT_H : SLOT_H_ICON;
     }
 
-    private float dockW() {
-        return DOCK_PAD * 2f + dock.size() * DOCK_STEP + DIVIDER;
+    /** Top edge of rail slot {@code i}; a divider gap sits between the game and client groups. */
+    private float slotY(int i) {
+        return panelY() + 58f + i * slotH() + (i >= categoryCount ? DIVIDER_GAP : 0f);
     }
 
-    private float dockX() {
-        return (screenW - dockW()) * 0.5f;
+    /** Center Y of rail slot {@code i}. */
+    private float slotCY(float index) {
+        int i = (int) Math.floor(index);
+        float frac = index - i;
+        float y0 = slotY(Math.max(0, Math.min(i, dock.size() - 1))) + slotH() * 0.5f;
+        float y1 = slotY(Math.max(0, Math.min(i + 1, dock.size() - 1))) + slotH() * 0.5f;
+        if (i >= dock.size() - 1) {
+            return y0;
+        }
+        return y0 + (y1 - y0) * frac;
     }
 
-    /** Center of the dock slot at a fractional index; the divider sits between the two groups. */
-    private float slotX(float index) {
-        return panelX() + pw() * (index + 0.5f) / Math.max(1, dock.size());
+    private float searchX() {
+        return panelX() + pw() - INSET - SEARCH_W;
     }
 
-    private float searchW() {
-        return pw();
+    private float searchY() {
+        return panelY() + (HEADER_H - SEARCH_H) * 0.5f;
     }
 
     private float contentTop() {
-        return panelY() + (titles() ? TITLE_H : INSET);
+        return panelY() + HEADER_H + (titles() ? 30f : 6f);
     }
 
     private float contentX() {
-        return panelX() + INSET;
+        return panelX() + RAIL_W + 16f;
     }
 
     private float contentW() {
-        return pw() - INSET * 2f;
+        return pw() - RAIL_W - 32f;
     }
 
     private float contentH() {
-        return dockY() - 8f - contentTop();
+        return panelY() + ph() - INSET - contentTop();
     }
 
     private float guiScaleTarget() {
@@ -238,7 +237,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void clampSize() {
         float maxW = Math.max(MIN_W, screenW - 24f);
-        float maxH = Math.max(MIN_H, screenH - 24f - (SEARCH_H + SEARCH_GAP));
+        float maxH = Math.max(MIN_H, screenH - 24f);
         panelW = Math.max(MIN_W, Math.min(maxW, panelW));
         panelH = Math.max(MIN_H, Math.min(maxH, panelH));
     }
@@ -249,7 +248,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float clampedTargetH() {
-        float maxH = Math.max(MIN_H, screenH - 24f - (SEARCH_H + SEARCH_GAP));
+        float maxH = Math.max(MIN_H, screenH - 24f);
         return Math.max(MIN_H, Math.min(maxH, panelH));
     }
 
@@ -368,7 +367,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float x = (screenW - w) * 0.5f;
         float y = panelY() + ph() + 12f + (1f - in) * 8f;
         if (y + h > screenH - 6f) {
-            y = panelY() - h - 12f - SEARCH_H - SEARCH_GAP;
+            y = panelY() - h - 12f;
         }
         c.pushAlpha(a);
         Shape pill = Shape.rect(x, y, w, h, h * 0.5f);
@@ -455,10 +454,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
         Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
-        renderDockTab(c, px, py);
-
-        renderSearch(c, pmx, pmy, dt);
-        renderDock(c, pmx, pmy, dt);
+        wavePhase += dt * 24f;
+        renderRail(c, px, py, pmx, pmy, dt);
+        renderHeader(c, px, py, pmx, pmy, dt);
         if (titles()) {
             renderTitle(c, px, py, dt);
         }
@@ -477,77 +475,76 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.popTransform();
     }
 
-    /** Player chip at the right of the search row: skin head avatar plus the session name. */
-    private void drawProfileChip(Canvas c) {
-        String name = "";
-        java.util.UUID uuid = null;
-        try {
-            net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-            name = mc.getSession().getUsername();
-            if (mc.player != null) {
-                uuid = mc.player.getUuid();
-            } else if (mc.getNetworkHandler() != null) {
-                var selfEntry = mc.getNetworkHandler().getPlayerListEntry(name);
-                if (selfEntry != null) {
-                    uuid = selfEntry.getProfile().id();
-                }
+    /** Discord identity of the header: avatar disc, nickname in its own face, presence line. */
+    private void drawDiscordHeader(Canvas c, float px, float py) {
+        DiscordAvatar.ensure();
+        DiscordAvatar.update();
+        String name = DiscordIpc.discordName();
+        boolean online = DiscordIpc.isConnected() && !name.isEmpty();
+        if (name == null || name.isEmpty()) {
+            try {
+                var mc = net.minecraft.client.MinecraftClient.getInstance();
+                name = mc.getSession() != null ? mc.getSession().getUsername() : "";
+            } catch (Throwable ignored) {
             }
-        } catch (Throwable ignored) {
         }
         if (name == null || name.isEmpty()) {
             name = "Игрок";
         }
-        float chipH = 24f;
-        float nameW = Fonts.TEXT_BOLD.width(name, 9.5f);
-        float chipW = 16f + nameW + 24f;
-        float cx = panelX() + pw() - chipW;
-        float cy = searchY() + (SEARCH_H - chipH) * 0.5f;
-        float avR = 8f;
-        float avX = cx + chipW - 10f - avR;
-        float avY = cy + chipH * 0.5f;
-        c.rect(cx - 9f, cy + 3f, 1f, chipH - 6f, 0.5f, Theme.HAIRLINE);
+        float cx = px + RAIL_W + 26f;
+        float cy = py + HEADER_H * 0.5f;
+        float r = 12f;
         boolean drawn = false;
-        if (uuid != null) {
-            try {
-                net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-                var entry = mc.getNetworkHandler() != null ? mc.getNetworkHandler().getPlayerListEntry(uuid) : null;
-                var skin = entry != null ? entry.getSkinTextures()
-                        : net.minecraft.client.util.DefaultSkinHelper.getSkinTextures(uuid);
-                var view = skin != null ? mc.getTextureManager().getTexture(skin.body().texturePath()).getGlTextureView() : null;
-                if (view != null) {
-                    Shape av = Shape.rect(avX - avR, avY - avR, avR * 2f, avR * 2f, 6f);
-                    c.image(av, view, 8f / 64f, 8f / 64f, 16f / 64f, 16f / 64f, 0xFFFFFFFF, true);
-                    c.image(av, view, 40f / 64f, 8f / 64f, 48f / 64f, 16f / 64f, 0xFFFFFFFF, true);
-                    drawn = true;
-                }
-            } catch (Throwable ignored) {
-            }
+        var view = DiscordAvatar.view();
+        if (view != null) {
+            Shape av = Shape.rect(cx - r, cy - r, r * 2f, r * 2f, r);
+            c.image(av, view, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
+            drawn = true;
         }
         if (!drawn) {
-            c.circle(avX, avY, avR, Theme.accent);
-            c.textCentered(Fonts.TEXT_BOLD, name.substring(0, 1).toUpperCase(java.util.Locale.ROOT), avX, avY, 9f, Theme.ON_ACCENT);
+            c.circle(cx, cy, r, Theme.accent);
+            c.textCentered(Fonts.TEXT_BOLD, name.substring(0, 1).toUpperCase(java.util.Locale.ROOT),
+                    cx, cy, 10f, Theme.ON_ACCENT);
         }
-        c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(name, 9.5f, nameW + 30f), cx + 10f, cy + chipH * 0.5f, 9.5f, Theme.TEXT);
+        if (online) {
+            c.circle(cx + r * 0.72f, cy + r * 0.72f, 3f, 0xFF57F287);
+        }
+        float tx = cx + r + 9f;
+        float maxW = Math.max(60f, searchX() - tx - 14f);
+        // nickname: its own face, small and raised above the centre line
+        c.text(Fonts.NICK, Fonts.NICK.trim(name, 10.5f, maxW), tx, cy - 4f, 10.5f, Theme.TEXT);
+        String status = online ? "Discord · в сети" : "Discord не в сети";
+        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), tx, cy + 5f, 7f, Theme.TEXT_FAINT);
     }
 
+    /** Header row: Discord identity left, search capsule right, animated wave underneath. */
+    private void renderHeader(Canvas c, float px, float py, float mx, float my, float dt) {
+        drawDiscordHeader(c, px, py);
+        renderSearch(c, mx, my, dt);
+        float x0 = px + RAIL_W + 14f;
+        float x1 = px + pw() - 14f;
+        float wy = py + HEADER_H - 4f;
+        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase, Colors.alpha(Theme.accent, 0.42f));
+        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase + 26f, Colors.alpha(Theme.TEXT_FAINT, 0.30f));
+    }
+
+    /** Compact search capsule inside the header. */
     private void renderSearch(Canvas c, float mx, float my, float dt) {
-        float sw = searchW();
-        float sx = panelX();
+        float sx = searchX();
         float sy = searchY();
+        float sw = SEARCH_W;
         float cy = sy + SEARCH_H * 0.5f;
         boolean over = Widgets.inside(mx, my, sx, sy, sw, SEARCH_H);
         float hv = searchHover.update(dt, over ? 1f : 0f);
         float f = searchFocus.update(dt, searchFocused ? 1f : 0f);
         Shape capsule = Shape.rect(sx, sy, sw, SEARCH_H, SEARCH_H * 0.5f);
-        Glass.pane(c, capsule, 18f);
-        if (hv > 0.01f || f > 0.01f) {
-            c.fill(capsule, Colors.alpha(Theme.SURFACE, Math.max(hv, f)));
-        }
-        c.icon(Icons.SEARCH, sx + 20f, cy, 11f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, f)));
+        c.fill(capsule, Colors.lerp(Theme.SURFACE, Theme.SURFACE_ACTIVE, Math.max(hv, f) * 0.6f));
+        c.stroke(capsule, 1f, Colors.alpha(Theme.HAIRLINE, 0.7f + f * 0.3f));
+        c.icon(Icons.SEARCH, sx + 14f, cy, 10f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, f)));
 
         boolean hasText = query.length() > 0;
-        float textX = sx + 38f;
-        float textW = sw - 38f - 152f - (hasText ? 28f : 12f);
+        float textX = sx + 29f;
+        float textW = sw - 29f - 14f - (hasText ? 22f : 0f);
         c.pushClip(textX - 1f, sy, textW + 2f, SEARCH_H);
         String text = query.toString();
         if (!hasText) {
@@ -562,72 +559,73 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         c.popClip();
         if (hasText) {
-            float bx = sx + sw - 166f;
-            boolean overClear = Widgets.inside(mx, my, bx - 9f, sy, 18f, SEARCH_H);
+            float bx = sx + sw - 14f;
+            boolean overClear = Widgets.inside(mx, my, bx - 8f, sy, 16f, SEARCH_H);
             float ch = clearHover.update(dt, overClear ? 1f : 0f);
-            c.icon(Icons.CLOSE, bx, cy, 10f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, ch));
+            c.icon(Icons.CLOSE, bx, cy, 9f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, ch));
             if (overClear) {
                 cursor = StandardCursors.POINTING_HAND;
             }
         } else if (over) {
             cursor = StandardCursors.IBEAM;
         }
-        if (over && !hasText) {
-            cursor = StandardCursors.IBEAM;
-        }
-        drawProfileChip(c);
     }
 
     /**
-     * The recessed tab of the dock: a rounded rectangle standing on the bottom edge, joined to the
-     * edge by circular fillets so its outline turns into the panel's bottom line without a kink.
+     * Left rail: logo tile on top, page slots below with a travelling active pill (a spring rides
+     * the slots, stretching a little with speed), a hairline divider between the game categories
+     * and the client pages, and the whole rail separated from the content by a hairline.
      */
-    private void renderDockTab(Canvas c, float px, float py) {
-        float dy = dockY();
-        Shape bar = Shape.rect(px, dy, pw(), DOCK_H).radii(0f, 0f, Theme.RADIUS, Theme.RADIUS);
+    private void renderRail(Canvas c, float px, float py, float mx, float my, float dt) {
+        Shape rail = Shape.rect(px, py, RAIL_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
         c.pushClip(px, py, pw(), ph());
-        c.fill(bar, Theme.WELL);
-        c.rect(px + 16f, dy, pw() - 32f, 1f, 0f, Theme.HAIRLINE);
+        c.fill(rail, Theme.WELL);
         c.popClip();
-    }
+        c.rect(px + RAIL_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-    /**
-     * Dock icons with the drop. The drop is a circle riding a spring through the slots; it shrinks
-     * on the way and stretches a little along its path with speed. The slot it left keeps a
-     * shrinking circle smooth-unioned with it, so the drop visibly tears off and flows over.
-     */
-    private void renderDock(Canvas c, float mx, float my, float dt) {
-        float cy = dockY() + DOCK_H * 0.5f;
+        // logo tile
+        float tile = 30f;
+        float tx = px + (RAIL_W - tile) * 0.5f;
+        float ty = py + 12f;
+        Shape tileShape = Shape.rect(tx, ty, tile, tile, 9f);
+        c.fill(tileShape, Colors.alpha(Theme.accent, 0.16f));
+        c.icon(Icons.LOGO, tx + tile * 0.5f, ty + tile * 0.5f, 17f, Theme.accent);
+
         float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
-        float itemW = pw() / Math.max(1, dock.size());
-        float pillW = Math.min(68f, itemW * 0.78f);
-        float pillH = DOCK_H - 12f;
         float dropAlpha = 1f - search * 0.65f;
-
-        // divider between the game categories and the client pages
-        float divX = panelX() + pw() * categoryCount / (float) Math.max(1, dock.size());
-        c.rect(divX - 0.5f, cy - 13f, 1f, 26f, 0.5f, Theme.HAIRLINE);
-
-        float dropX = slotX(drop.get());
-        Shape activePill = Shape.rect(dropX - pillW * 0.5f, cy - pillH * 0.5f, pillW, pillH, 11f);
+        float pillW = RAIL_W - 16f;
+        float pillH = Math.min(34f, slotH() - 8f);
+        float dropCY = slotCY(drop.get());
+        Shape activePill = Shape.rect(px + 8f, dropCY - pillH * 0.5f, pillW, pillH, 10f);
         c.fill(activePill, Colors.alpha(Theme.accent, 0.16f * dropAlpha));
 
-        for (int i = 0; i < dock.size(); i++) {
-            float x = slotX(i);
-            boolean over = Widgets.inside(mx, my, x - itemW * 0.5f, dockY(), itemW, DOCK_H);
+        // divider between the game categories and the client pages
+        if (categoryCount > 0 && categoryCount < dock.size()) {
+            float dy = slotY(categoryCount) - DIVIDER_GAP * 0.5f;
+            c.rect(px + 14f, dy, RAIL_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
+        }
+
+        boolean showLabels = titles();
+        for (int i2 = 0; i2 < dock.size(); i2++) {
+            float cy = slotY(i2) + slotH() * 0.5f;
+            boolean over = Widgets.inside(mx, my, px, slotY(i2), RAIL_W, slotH());
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }
-            float cover = Easing.clamp01(1f - Math.abs(x - dropX) / (pillW * 0.62f)) * dropAlpha;
-            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
+            float dist = Math.abs(cy - dropCY);
+            float cover = Easing.clamp01(1f - dist / (pillH * 0.9f)) * dropAlpha;
+            float hv = dockHover[i2].update(dt, over && i2 != active ? 1f : 0f);
             if (hv > 0.01f) {
-                Shape pill = Shape.rect(x - pillW * 0.5f, cy - pillH * 0.5f, pillW, pillH, 11f);
+                Shape pill = Shape.rect(px + 8f, cy - pillH * 0.5f, pillW, pillH, 10f);
                 c.fill(pill, Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
             int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
-            c.icon(dock.get(i).icon(), x, cy - 6f, 12f, Colors.lerp(base, Theme.accent, cover));
-            c.textCentered(Fonts.TEXT_BOLD, dock.get(i).title(), x, cy + 10f, 7.5f,
-                    Colors.lerp(Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv), Theme.accent, cover));
+            float iconY = showLabels ? cy - 7f : cy;
+            c.icon(dock.get(i2).icon(), px + RAIL_W * 0.5f, iconY, 13f, Colors.lerp(base, Theme.accent, cover));
+            if (showLabels) {
+                c.textCentered(Fonts.TEXT_BOLD, dock.get(i2).title(), px + RAIL_W * 0.5f, cy + 10f, 7f,
+                        Colors.lerp(Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv), Theme.accent, cover));
+            }
         }
     }
 
@@ -637,8 +635,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      */
     private void renderTitle(Canvas c, float px, float py, float dt) {
         float e = Easing.inOutCubic(pageT);
-        float x = px + INSET + 4f;
-        float cy = py + 29f;
+        float x = contentX() + 2f;
+        float cy = contentTop() - 12f;
         if (previous != null) {
             c.pushAlpha(1f - e);
             drawTitle(c, previous, x, cy - 7f * e, null, dt);
@@ -649,20 +647,21 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.popAlpha();
     }
 
-    private void drawTitle(Canvas c, Page page, float x, float cy, Odometer odometer, float dt) {
-        float w = c.text(Fonts.DISPLAY, page.title(), x, cy, Widgets.TITLE, Theme.TEXT);
+    private void drawTitle(Canvas c, Page page, float x, float cy, FadeText fade, float dt) {
+        float titleSize = 15f;
+        float w = c.text(Fonts.DISPLAY, page.title(), x, cy, titleSize, Theme.TEXT);
         String count = page.counter();
         if (count == null) {
             return;
         }
-        float capTop = cy - Widgets.TITLE * 0.36f;
-        float size = 8.5f;
-        float cx = x + w + 5f;
-        if (odometer != null) {
+        float capTop = cy - titleSize * 0.36f;
+        float size = 8f;
+        float cx = x + w + 6f;
+        if (fade != null) {
             float digits = Fonts.TEXT_BOLD.digitAdvance() * size / Fonts.TEXT_BOLD.base() * count.length();
-            odometer.draw(c, Fonts.TEXT_BOLD, count, cx + digits, capTop + 3f, size, Theme.TEXT_FAINT, dt);
+            fade.drawRight(c, Fonts.TEXT_BOLD, count, cx + digits, capTop + 3.5f, size, Theme.TEXT_FAINT, dt);
         } else {
-            c.text(Fonts.TEXT_BOLD, count, cx, capTop + 3f, size, Theme.TEXT_FAINT);
+            c.text(Fonts.TEXT_BOLD, count, cx, capTop + 3.5f, size, Theme.TEXT_FAINT);
         }
     }
 
@@ -846,11 +845,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return true;
         }
 
-        float sw = searchW();
-        float sx = panelX();
+        float sw = SEARCH_W;
+        float sx = searchX();
         float sy = searchY();
         if (Widgets.inside(mx, my, sx, sy, sw, SEARCH_H)) {
-            boolean onClear = query.length() > 0 && mx >= sx + sw - 178f && mx <= sx + sw - 154f;
+            boolean onClear = query.length() > 0 && mx >= sx + sw - 22f && mx <= sx + sw - 6f;
             if (onClear || button == 1) {
                 query.setLength(0);
                 onQueryChanged();
@@ -862,11 +861,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         searchFocused = false;
 
-        float dy = dockY();
-        float iw = pw() / Math.max(1, dock.size());
+        float rx = panelX();
         for (int i = 0; i < dock.size(); i++) {
-            float x = slotX(i);
-            if (Widgets.inside(mx, my, x - iw * 0.5f, dy, iw, DOCK_H)) {
+            if (Widgets.inside(mx, my, rx, slotY(i), RAIL_W, slotH())) {
                 current.mouseClicked(-1.0e4f, -1.0e4f, button);
                 selectDock(i);
                 return true;

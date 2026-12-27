@@ -217,7 +217,7 @@ public final class ModuleListElement extends HudElement {
             int waveCol = Colors.lerp(cStart, cEnd, tWave);
             int waveCol2 = Colors.lerp(cEnd, cStart, tWave);
 
-            float nameW = Fonts.TEXT_BOLD.width(entry.name, SIZE);
+            float nameW = Fonts.DISPLAY.width(entry.name, SIZE);
             float sufSpan = entry.suffix.isEmpty() ? 0f : SUFFIX_GAP + Fonts.TEXT.width(entry.suffix, SUFFIX_SIZE);
             float barPad = showBar ? bw + 4f : 0f;
             float tx = right ? rx + PAD_L : rx + PAD_L + barPad;
@@ -269,13 +269,13 @@ public final class ModuleListElement extends HudElement {
 
             // Single clean natural shadow — readable even across foliage/sky edges with zero boxes or outlining
             int sh = Colors.alpha(0xFF000000, Theme.DARK ? (showTextOnly ? 0.70f : 0.30f) : 0.18f);
-            c.text(Fonts.TEXT_BOLD, entry.name, tx + 0.6f, cy + 0.7f, SIZE, sh);
+            c.text(Fonts.DISPLAY, entry.name, tx + 0.6f, cy + 0.7f, SIZE, sh);
             if (useGrad) {
                 c.beginGradientLoop(tx - 8f, y, tx + 22f, y + span, cTextEnd, phase);
-                c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
+                c.text(Fonts.DISPLAY, entry.name, tx, cy + 0.05f, SIZE, cTextStart);
                 c.endGradient();
             } else {
-                c.text(Fonts.TEXT_BOLD, entry.name, tx, cy + 0.05f, SIZE, Theme.TEXT);
+                c.text(Fonts.DISPLAY, entry.name, tx, cy + 0.05f, SIZE, Theme.TEXT);
             }
 
             if (!entry.suffix.isEmpty()) {
@@ -302,7 +302,7 @@ public final class ModuleListElement extends HudElement {
         }
 
         float fullWidth(boolean showBar, float barW) {
-            float nameW = Fonts.TEXT_BOLD.width(name, SIZE);
+            float nameW = Fonts.DISPLAY.width(name, SIZE);
             float sufW = suffix.isEmpty() ? 0f : SUFFIX_GAP + Fonts.TEXT.width(suffix, SUFFIX_SIZE);
             float barPad = showBar ? barW + 4f : 0f;
             return PAD_L + barPad + nameW + sufW + PAD_R;

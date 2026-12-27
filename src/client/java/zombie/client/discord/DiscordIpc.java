@@ -49,6 +49,9 @@ public final class DiscordIpc {
     private static volatile String snapDetails = "";
     private static volatile String snapSmallText = "";
     private static volatile String snapAvatarUrl = "";
+    private static volatile String snapDiscordName = "";
+    private static volatile String snapDiscordId = "";
+    private static volatile String snapDiscordAvatarUrl = "";
     private static long startedAt;
     private static long lastPhraseAt;
     private static int phraseIdx;
@@ -137,16 +140,86 @@ public final class DiscordIpc {
     }
 
     private static void readLoop() {
-        ByteBuffer buf = ByteBuffer.allocate(8192);
         try {
-            while (connected && readMore(buf) >= 0) {
-                // Discord frames are discarded; we only keep the pipe alive.
+            ByteBuffer header = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN);
+            while (connected) {
+                header.clear();
+                if (!readExactly(header)) {
+                    break;
+                }
+                header.flip();
+                int op = header.getInt();
+                int len = header.getInt();
+                if (len < 0 || len > 1_048_576) {
+                    break;
+                }
+                ByteBuffer payload = ByteBuffer.allocate(len);
+                if (!readExactly(payload)) {
+                    break;
+                }
+                if (op == 1 && len > 0) {
+                    parseReady(new String(payload.array(), 0, len, StandardCharsets.UTF_8));
+                }
             }
         } catch (Throwable ignored) {
         } finally {
             connected = false;
             closeQuietly();
         }
+    }
+
+    private static boolean readExactly(ByteBuffer buf) throws IOException {
+        while (buf.hasRemaining()) {
+            int n = pipe != null ? pipe.read(buf) : sock != null ? sock.read(buf) : -1;
+            if (n < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The READY dispatch carries the signed-in Discord user: name, id and avatar hash. */
+    private static void parseReady(String json) {
+        try {
+            JsonObject root = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+            JsonObject data = root.has("data") && root.get("data").isJsonObject()
+                    ? root.getAsJsonObject("data") : null;
+            JsonObject user = data != null && data.has("user") && data.get("user").isJsonObject()
+                    ? data.getAsJsonObject("user") : null;
+            if (user == null) {
+                return;
+            }
+            if (user.has("username")) {
+                snapDiscordName = user.get("username").getAsString();
+            }
+            if (user.has("id")) {
+                snapDiscordId = user.get("id").getAsString();
+            }
+            String avatar = user.has("avatar") && !user.get("avatar").isJsonNull()
+                    ? user.get("avatar").getAsString() : "";
+            if (!snapDiscordId.isEmpty() && !avatar.isEmpty()) {
+                String ext = avatar.startsWith("a_") ? "gif" : "png";
+                snapDiscordAvatarUrl = "https://cdn.discordapp.com/avatars/" + snapDiscordId
+                        + "/" + avatar + "." + ext + "?size=128";
+            } else {
+                snapDiscordAvatarUrl = "";
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Discord username from the READY handshake, or "" while Discord is not connected. */
+    public static String discordName() {
+        return snapDiscordName == null ? "" : snapDiscordName;
+    }
+
+    /** Discord avatar CDN url (size 128), or "" when unavailable. */
+    public static String discordAvatarUrl() {
+        return snapDiscordAvatarUrl == null ? "" : snapDiscordAvatarUrl;
+    }
+
+    public static boolean isConnected() {
+        return connected;
     }
 
     private static boolean connect() throws IOException {
@@ -249,17 +322,6 @@ public final class DiscordIpc {
                 }
             }
         }
-    }
-
-    private static int readMore(ByteBuffer buf) throws IOException {
-        buf.clear();
-        if (pipe != null) {
-            return pipe.read(buf);
-        }
-        if (sock != null) {
-            return sock.read(buf);
-        }
-        return -1;
     }
 
     private static void closeQuietly() {

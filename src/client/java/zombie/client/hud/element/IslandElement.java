@@ -19,7 +19,7 @@ import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
-import zombie.client.ui.Odometer;
+import zombie.client.ui.FadeText;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -104,7 +104,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private final Anim bossBar = new Anim(1f, 5f);
     private final Anim bossAppear = new Anim(0f, 7f);
     private final Anim bossTrail = new Anim(1f, 1.6f);
-    private final Odometer health = new Odometer();
+    private final FadeText health = new FadeText();
     private final Readouts readouts = new Readouts();
     private final Anim rowW = new Anim(-1f, 12f);
     private final Anim rowPresence = new Anim(0f, 9f);
@@ -126,8 +126,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private String mediaTrack = "";
     private Lyrics mediaLyrics;
 
-    private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "Часы").keepOrder());
-    private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS).keepOrder());
+    private final MultiSetting top = add(new MultiSetting("Верхняя строка", CARDS, LOGO_CARD, "FPS", "Пинг").keepOrder());
+    private final MultiSetting bottom = add(new MultiSetting("Нижняя строка", CARDS, "Координаты").keepOrder());
+    private final BoolSetting alwaysLogo = add(new BoolSetting("Логотип всегда", true)
+            .describe("Логотип остаётся в верхней строке, даже если его убрали из списка карточек"));
     private final ModeSetting row2Style = add(new ModeSetting("Вторая строка", ROW2_WAVE, ROW2_WAVE, ROW2_CARD)
             .describe("Слияние волной — одна плавная фигура; Отдельная карточка — отдельная панель с зазором"));
     private final BoolSetting wordmark = add(new BoolSetting("Надпись Zombie", true));
@@ -343,6 +345,9 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             if (available(option) && !row1.contains(option)) {
                 row2.add(option);
             }
+        }
+        if (alwaysLogo.enabled() && !row1.contains(LOGO_CARD)) {
+            row1.add(0, LOGO_CARD);
         }
     }
 
@@ -1075,7 +1080,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         String hpUnit = "hp";
         float unitW = Fonts.TEXT_BOLD.width(hpUnit, 10.2f);
         float right = tx + barW + 14f + healthWidth() - 10f;
-        health.draw(c, Fonts.TEXT_BOLD, text, right - unitW, cy, 10.2f, color, frame.dt);
+        health.drawRight(c, Fonts.TEXT_BOLD, text, right - unitW, cy, 10.2f, color, frame.dt);
         c.text(Fonts.TEXT_BOLD, hpUnit, right - unitW, cy, 10.2f, color);
     }
 

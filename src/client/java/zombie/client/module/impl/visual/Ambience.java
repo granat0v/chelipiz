@@ -181,10 +181,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .describe("Master toggle for color grading, shafts, storm haze, vignette, grain, aberration and impact pulse"));
     private final NumberSetting intensity = add(new NumberSetting("Intensity", 100, 0, 150, 5).suffix("%")
             .visibleWhen(postEnabled::isEnabled));
-    private final NumberSetting satShift = add(new NumberSetting("Saturation shift", 0, -100, 100, 5).suffix("%")
-            .visibleWhen(postEnabled::isEnabled));
-    private final NumberSetting contrastShift = add(new NumberSetting("Contrast shift", 0, -50, 50, 5).suffix("%")
-            .visibleWhen(postEnabled::isEnabled));
+    // Colour correction (saturation/contrast) intentionally lives in BetterMinecraft only:
+    // Ambience keeps the mood-driven grading, this page owns effects (shafts, haze, grain...).
     private final NumberSetting fadeAmount = add(new NumberSetting("Fade lift", 0, 0, 60, 2).suffix("%")
             .visibleWhen(postEnabled::isEnabled));
     private final BoolSetting lightShafts = add(new BoolSetting("Light shafts", true)
@@ -316,7 +314,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] leavesSettings() {
-        return new Setting<?>[]{autumnLeaves, season, seasonTint, seasonTintStrength, leafMode, leafAmount, fallenLeaves};
+        // Seasons own the flora: autumn leaves and the blood flowers (lycoris) live on one page.
+        return new Setting<?>[]{autumnLeaves, season, seasonTint, seasonTintStrength, leafMode, leafAmount, fallenLeaves,
+                bloodFlowers, bloodMode, bloodDensity, bloodHeight, bloodFade, bloodRadius, bloodWind, bloodGround, bloodPetals};
     }
 
     public Setting<?>[] rainSettings() {
@@ -338,7 +338,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     public Setting<?>[] gradingSettings() {
-        return new Setting<?>[]{postEnabled, intensity, satShift, contrastShift, fadeAmount,
+        return new Setting<?>[]{postEnabled, intensity, fadeAmount,
                 lightShafts, shaftStrength, hazeStrength, vignette, grain, chromatic, impactPulse};
     }
 
@@ -347,17 +347,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 stepAmount, jumpAmount, eventSize, eventRandom, eventSpeed, eventLife, eventGravity, eventGlow, fromTotem};
     }
 
-    public Setting<?>[] bloodSettings() {
-        return new Setting<?>[]{bloodFlowers, bloodMode, bloodDensity, bloodHeight,
-                bloodFade, bloodRadius, bloodWind, bloodGround, bloodPetals};
-    }
-
     public Setting<?>[] layerSettings(int layer) {
         return switch (layer) {
             case LAYER_SKY -> skySettings();
             case LAYER_SNOW -> snowSettings();
             case LAYER_LEAVES -> leavesSettings();
-            case LAYER_BLOOD -> bloodSettings();
             case LAYER_RAIN -> rainSettings();
             case LAYER_WET -> wetSettings();
             case LAYER_LIGHTNING -> lightningSettings();
@@ -1494,7 +1488,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public boolean postActive() {
         return postEnabled.isEnabled() && (intensity.getFloat() > 0.5f || vignette.getFloat() > 0.5f
                 || grain.getFloat() > 0.5f || chromatic.getFloat() > 0.5f
-                || Math.abs(satShift.getFloat()) > 0.5f || Math.abs(contrastShift.getFloat()) > 0.5f
                 || fadeAmount.getFloat() > 0.5f || lightShafts.isEnabled()
                 || pulse > 0.01f || flashStrength > 0.01f);
     }
@@ -1511,11 +1504,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float postStrength() { return postEnabled.isEnabled() ? Math.max(0f, Math.min(1.5f, intensity.getFloat() / 100f)) : 0f; }
     public float sat() {
         float base = gradingFromPreset() ? curSat : 1f;
-        return Math.max(0f, Math.min(2f, base + satShift.getFloat() / 100f));
+        return Math.max(0f, Math.min(2f, base));
     }
     public float contrast() {
         float base = gradingFromPreset() ? curContrast : 1f;
-        return Math.max(0.4f, Math.min(1.8f, base + contrastShift.getFloat() / 100f));
+        return Math.max(0.4f, Math.min(1.8f, base));
     }
     public float fade() {
         float base = gradingFromPreset() ? curFade : 0f;

@@ -14,9 +14,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** Module cards of one category, or the search results, in a two column masonry. */
+/** Module cards of one category, or the search results, in a three column masonry. */
 final class ModulesPage extends Page {
-    private static final float GAP = 0f;
+    private static final float GAP = 8f;
 
     private final String title;
     private final int icon;
@@ -75,12 +75,17 @@ final class ModulesPage extends Page {
             c.textCentered(Fonts.TEXT, "Ничего не найдено", x + w * 0.5f, y + viewH * 0.4f, Widgets.LABEL, Theme.TEXT_FAINT);
             return 0f;
         }
-        int columns = 1;
+        int columns = w >= 520f ? 3 : w >= 340f ? 2 : 1;
         float colW = (w - GAP * (columns - 1)) / columns;
         float[] heights = new float[columns];
         for (int i = 0; i < modules.size(); i++) {
             ModuleCard card = cards.computeIfAbsent(modules.get(i), ModuleCard::new);
-            int col = i % columns;
+            int col = 0;
+            for (int k = 1; k < columns; k++) {
+                if (heights[k] < heights[col]) {
+                    col = k;
+                }
+            }
             float ch = card.layout(colW, dt);
             if (card == ModuleCard.peeked) {
                 // shown alone over the world right now: keep its place, the screen draws it

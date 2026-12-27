@@ -9,7 +9,7 @@ import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
-import zombie.client.ui.Odometer;
+import zombie.client.ui.FadeText;
 import zombie.client.ui.StyledText;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
@@ -46,7 +46,7 @@ public final class ScoreboardElement extends HudElement {
     private final BoolSetting scores = add(new BoolSetting("Очки", true));
     private final ModeSetting scoreColor = add(new ModeSetting("Цвет очков", "Приглушённый", "Приглушённый", "Как на сервере"));
     private final BoolSetting centered = add(new BoolSetting("Заголовок по центру", true));
-    private final Map<String, Odometer> odometers = new HashMap<>();
+    private final Map<String, FadeText> odometers = new HashMap<>();
     private final List<Line> lines = new ArrayList<>();
     private StyledText title = StyledText.EMPTY;
 
@@ -153,8 +153,8 @@ public final class ScoreboardElement extends HudElement {
                 continue;
             }
             if (isNumber(line.plainScore) && scoreColor.is("Приглушённый")) {
-                odometers.computeIfAbsent(line.owner, k -> new Odometer())
-                        .draw(c, Fonts.TEXT_BOLD, line.plainScore, right, cy, SIZE, Theme.accent, frame.dt);
+                odometers.computeIfAbsent(line.owner, k -> new FadeText())
+                        .drawRight(c, Fonts.TEXT_BOLD, line.plainScore, right, cy, SIZE, Theme.accent, frame.dt);
             } else {
                 line.score.draw(c, right - line.score.width(SIZE), cy, SIZE, Theme.TEXT);
             }

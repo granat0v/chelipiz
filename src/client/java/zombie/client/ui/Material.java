@@ -57,7 +57,7 @@ public final class Material {
 
     /** Width of the curved edge band of a glass pane. */
     public static float bevel() {
-        return 18.5f * (float) (module().bevel.get() / 100.0);
+        return 13.5f * (float) (module().bevel.get() / 100.0);
     }
 
     public static float refraction() {

@@ -11,7 +11,7 @@ import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
-import zombie.client.ui.Odometer;
+import zombie.client.ui.FadeText;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import net.minecraft.client.gui.hud.InGameHud;
@@ -66,7 +66,7 @@ public final class EffectsElement extends HudElement {
 
     private final Anim panelW = new Anim(-1f, 14f);
     private final Anim panelH = new Anim(-1f, 14f);
-    private final Map<String, Odometer> timers = new HashMap<>();
+    private final Map<String, FadeText> timers = new HashMap<>();
     private final Map<String, Integer> longest = new HashMap<>();
     private final List<Row> rows = new ArrayList<>();
     private float phase;
@@ -279,7 +279,7 @@ public final class EffectsElement extends HudElement {
             }
             int nameColor = bad ? CRIMSON : Theme.TEXT;
             int timeColor = ending ? Theme.WARN : bad ? Colors.alpha(CRIMSON, 0.96f) : Theme.TEXT_DIM;
-            Odometer timer = timers.computeIfAbsent(row.key, k -> new Odometer());
+            FadeText timer = timers.computeIfAbsent(row.key, k -> new FadeText());
             if (right) {
                 float nr = ix - 7.5f;
                 float nw = nameChipWidth(row);
@@ -288,14 +288,14 @@ public final class EffectsElement extends HudElement {
                 if (!row.level.isEmpty()) {
                     HudChrome.chip(c, row.level, tx + adv + 4f, cy, Colors.alpha(accentCol, 0.18f), accentCol);
                 }
-                timer.draw(c, Fonts.TEXT_BOLD, row.time, x + PAD_X + timeWidth(row.time), cy, TIME, timeColor, dt);
+                timer.drawRight(c, Fonts.TEXT_BOLD, row.time, x + PAD_X + timeWidth(row.time), cy, TIME, timeColor, dt);
             } else {
                 float tx = ix + ICON + 7.5f;
                 float adv = c.text(Fonts.TEXT_BOLD, row.name, tx, cy, NAME, nameColor);
                 if (!row.level.isEmpty()) {
                     HudChrome.chip(c, row.level, tx + adv + 4f, cy, Colors.alpha(accentCol, 0.18f), accentCol);
                 }
-                timer.draw(c, Fonts.TEXT_BOLD, row.time, x + width - PAD_X, cy, TIME, timeColor, dt);
+                timer.drawRight(c, Fonts.TEXT_BOLD, row.time, x + width - PAD_X, cy, TIME, timeColor, dt);
             }
             if (bar.enabled() && row.ticks >= 0) {
                 float share = Math.min(1f, row.ticks / (float) Math.max(1, longest.getOrDefault(row.key, row.ticks)));

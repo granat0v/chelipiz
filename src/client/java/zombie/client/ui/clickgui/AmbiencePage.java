@@ -36,12 +36,11 @@ final class AmbiencePage extends Page {
             new LayerRow("Небо и время", Icons.SUN, Ambience.LAYER_SKY, "Небо, погода и время"),
             new LayerRow("Снег и следы", Icons.DIAMOND, Ambience.LAYER_SNOW, "3D-снег и следы"),
             new LayerRow("Листва и сезоны", Icons.SPARKLES, Ambience.LAYER_LEAVES, "Листва и сезоны"),
-            new LayerRow("Кровавые цветы", Icons.HEART, Ambience.LAYER_BLOOD, "Кровавые цветы (ликорис)"),
             new LayerRow("Дождь и ветер", Icons.RAIN, Ambience.LAYER_RAIN, "3D-дождь и ветер"),
             new LayerRow("Мокрый мир", Icons.DROP, Ambience.LAYER_WET, "Мокрый мир и лужи"),
             new LayerRow("Молнии", Icons.BOLT, Ambience.LAYER_LIGHTNING, "Молнии"),
             new LayerRow("Частицы мира", Icons.GLOBE, Ambience.LAYER_PARTICLES, "Частицы мира"),
-            new LayerRow("Цветокор", Icons.PALETTE, Ambience.LAYER_GRADING, "Цветокор и лучи")
+            new LayerRow("Постобработка", Icons.CONTRAST, Ambience.LAYER_GRADING, "Эффекты поверх кадра")
     };
 
     private record HitRect(int index, float x, float y, float w, float h) {

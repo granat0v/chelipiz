@@ -5,7 +5,7 @@ import zombie.client.render.Canvas;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
-import zombie.client.ui.Odometer;
+import zombie.client.ui.FadeText;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import net.minecraft.client.MinecraftClient;
@@ -54,14 +54,14 @@ public final class Readouts {
     private static final String[] AXES = {"+Z", "-X", "-Z", "+X"};
 
     /**
-     * One readout. {@code text} marks words, drawn without an odometer. {@code level} is the
+     * One readout. {@code text} marks words, drawn plainly; numbers cross-fade. {@code level} is the
      * connection quality (1..3) for the signal icon.
      */
     public record Item(String key, int icon, String label, String[] values, String unit, boolean text, int level) {
     }
 
     private final Map<String, Cell> cells = new HashMap<>();
-    private final Map<String, Odometer> odometers = new HashMap<>();
+    private final Map<String, FadeText> fades = new HashMap<>();
 
     private final double[] speeds = new double[10];
     private int speedIndex;
@@ -266,7 +266,7 @@ public final class Readouts {
         }
     }
 
-    /** Values from {@code left}, crisp instant tabular digits (zero mid-roll clip artifacts). */
+    /** Values from {@code left}; changing digits cross-fade in place via {@link FadeText}. */
     public void drawValues(Canvas c, Item item, float left, float cy, float dt) {
         float px = left;
         for (int v = 0; v < item.values.length; v++) {
@@ -278,15 +278,9 @@ public final class Readouts {
                 c.text(Fonts.TEXT_BOLD, item.values[v], px, cy + 0.05f, VALUE,
                         v == 0 ? Theme.TEXT : Theme.TEXT_DIM);
             } else {
-                // Keep Odometer only for slow clock digits; telemetry (FPS/ping/speed) renders crisp & instant
-                boolean instant = "fps".equals(item.key) || "ping".equals(item.key) || "speed".equals(item.key)
-                        || "xyz".equals(item.key) || "nether".equals(item.key);
-                if (instant) {
-                    c.textRight(Fonts.TEXT_BOLD, item.values[v], px + cw, cy + 0.05f, VALUE, Theme.TEXT);
-                } else {
-                    Odometer odometer = odometers.computeIfAbsent(item.key + v, k -> new Odometer());
-                    odometer.draw(c, Fonts.TEXT_BOLD, item.values[v], px + cw, cy + 0.05f, VALUE, Theme.TEXT, dt);
-                }
+                // Changed digits cross-fade in place (never a rolling counter, never fully blank).
+                FadeText fade = fades.computeIfAbsent(item.key + v, k -> new FadeText());
+                fade.drawRight(c, Fonts.TEXT_BOLD, item.values[v], px + cw, cy + 0.05f, VALUE, Theme.TEXT, dt);
             }
             px += cw;
         }

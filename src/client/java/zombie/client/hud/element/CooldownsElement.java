@@ -10,7 +10,7 @@ import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
-import zombie.client.ui.Odometer;
+import zombie.client.ui.FadeText;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import net.minecraft.client.gui.DrawContext;
@@ -56,7 +56,7 @@ public final class CooldownsElement extends HudElement {
 
     private final Anim panelW = new Anim(-1f, 14f);
     private final Anim panelH = new Anim(-1f, 14f);
-    private final Map<Identifier, Odometer> timers = new HashMap<>();
+    private final Map<Identifier, FadeText> timers = new HashMap<>();
     private final Map<Identifier, Float> maxProgress = new HashMap<>();
     private final List<Row> rows = new ArrayList<>();
     private float dt;
@@ -237,11 +237,11 @@ public final class CooldownsElement extends HudElement {
                 }
             }
             if (showTime()) {
-                Odometer timer = timers.computeIfAbsent(row.group, k -> new Odometer());
+                FadeText timer = timers.computeIfAbsent(row.group, k -> new FadeText());
                 float pillW = Fonts.TEXT_BOLD.width(row.time, TIME_SIZE) + 7f;
                 float px = right ? x + PAD_X : x + width - PAD_X - pillW;
                 c.rect(px, cy - 5.0f, pillW, 10f, 3.2f, Colors.alpha(col, Theme.DARK ? 0.16f : 0.12f));
-                timer.draw(c, Fonts.TEXT_BOLD, row.time, px + pillW - 3.5f, cy + 0.1f, TIME_SIZE, col, dt);
+                timer.drawRight(c, Fonts.TEXT_BOLD, row.time, px + pillW - 3.5f, cy + 0.1f, TIME_SIZE, col, dt);
             }
             if (showFill()) {
                 HudChrome.bar(c, x + PAD_X, rowY + ROW_H - 3.6f, width - PAD_X * 2f, 1.6f,

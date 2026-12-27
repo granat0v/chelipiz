@@ -20,9 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Quiet Stealth Wave telemetry bar: sits as a single slim macOS-style wave notch hugging only its
- * own content at the top edge (with optional two-tier split, configurable separators, brand mark
- * and independent floating chips).
+ * Quiet telemetry bar: a single slim wave notch hugging only its own content at the top edge
+ * (with optional two-tier split, configurable separators and independent floating chips).
+ * The client wordmark lives in its own {@code Watermark} element.
  */
 public final class InfoElement extends HudElement implements HudManager.Ticking {
     private static final String SEP_LINE = "Линия";
@@ -50,8 +50,6 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
             "FPS", "Пинг", "Скорость", "Координаты"));
     private final ModeSetting viewStyle = add(new ModeSetting("Компоновка", STYLE_BAR, STYLE_BAR, STYLE_CHIPS));
     private final ModeSetting separator = add(new ModeSetting("Разделители", SEP_LINE, SEP_LINE, SEP_DOT, SEP_SPACE));
-    private final BoolSetting brand = add(new BoolSetting("Знак клиента", false));
-    private final BoolSetting wordmark = add(new BoolSetting("Надпись Zombie", false));
     private final BoolSetting splitRows = add(new BoolSetting("Два яруса", false));
     private final BoolSetting flipRows = add(new BoolSetting("Вторая строка сверху", false));
 
@@ -60,7 +58,6 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
 
     public InfoElement() {
         super("info", "Info", Icons.GAUGE, 0f, 0f);
-        wordmark.visibleWhen(brand::enabled);
         separator.visibleWhen(() -> viewStyle.is(STYLE_BAR));
         flipRows.visibleWhen(splitRows::enabled);
     }
@@ -105,35 +102,20 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
 
     @Override
     protected boolean hasContent(HudFrame frame) {
-        return frame.editing || !shownItems.get().isEmpty() || brand.enabled();
+        return frame.editing || !shownItems.get().isEmpty();
     }
 
     private static boolean isBottomKey(String key) {
         return "xyz".equals(key) || "nether".equals(key) || "dir".equals(key) || "server".equals(key);
     }
 
-    private float brandWidth() {
-        if (!brand.enabled()) {
-            return 0f;
-        }
-        float w = 10.5f;
-        if (wordmark.enabled()) {
-            w += 4.5f + Fonts.BRAND.width("Zombie", 8.2f);
-        }
-        return w;
-    }
-
     private float sepSpan() {
         return separator.is(SEP_SPACE) ? 8.5f : SEP_GAP * 2f + 1f;
     }
 
-    private float barWidth(List<Readouts.Item> list, boolean includeBrand) {
+    private float barWidth(List<Readouts.Item> list) {
         float w = PAD_X * 2f;
         boolean any = false;
-        if (includeBrand) {
-            w += brandWidth();
-            any = true;
-        }
         for (Readouts.Item item : list) {
             if (any) {
                 w += sepSpan();
@@ -144,8 +126,8 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         return Math.max(28f, w);
     }
 
-    private float chipsWidth(List<Readouts.Item> list, boolean includeBrand) {
-        float w = includeBrand ? CHIP_PAD * 2f + brandWidth() + (list.isEmpty() ? 0f : GAP_X) : 0f;
+    private float chipsWidth(List<Readouts.Item> list) {
+        float w = 0f;
         for (int i = 0; i < list.size(); i++) {
             w += CHIP_PAD * 2f + readouts.itemWidth(list.get(i)) + (i > 0 ? GAP_X : 0f);
         }
@@ -176,8 +158,8 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         }
 
         boolean chips = viewStyle.is(STYLE_CHIPS);
-        float wTop = chips ? chipsWidth(topItems, brand.enabled()) : barWidth(topItems, brand.enabled());
-        float wBot = bottomItems.isEmpty() ? 0f : barWidth(bottomItems, false);
+        float wTop = chips ? chipsWidth(topItems) : barWidth(topItems);
+        float wBot = bottomItems.isEmpty() ? 0f : barWidth(bottomItems);
         float targetW = Math.max(wTop, wBot);
         float targetH = bottomItems.isEmpty() ? BAR_H : BAR_H + GAP_Y + SUB_H;
         width = boxW.update(dt, Math.max(36f, targetW));
@@ -190,28 +172,6 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         } else if (separator.is(SEP_DOT)) {
             HudChrome.dot(c, cx, cy, 1f);
         }
-    }
-
-    private float drawBrand(Canvas c, float x, float cy, boolean right) {
-        float adv = 10.5f;
-        if (right) {
-            float tx = x;
-            if (wordmark.enabled()) {
-                float ww = Fonts.BRAND.width("Zombie", 8.2f);
-                c.text(Fonts.BRAND, "Zombie", tx, cy + 0.35f, 8.2f, Theme.TEXT);
-                tx += ww + 4.5f;
-                adv += 4.5f + ww;
-            }
-            c.icon(Icons.LOGO, tx + 5.2f, cy, 10.5f, Theme.accent);
-        } else {
-            c.icon(Icons.LOGO, x + 5.2f, cy, 10.5f, Theme.accent);
-            if (wordmark.enabled()) {
-                adv += 4.5f;
-                c.text(Fonts.BRAND, "Zombie", x + adv, cy + 0.35f, 8.2f, Theme.TEXT);
-                adv += Fonts.BRAND.width("Zombie", 8.2f);
-            }
-        }
-        return adv;
     }
 
     /** Draws one telemetry item; mirrors the icon to the outer right side when Info sits on the right edge. */
@@ -240,10 +200,10 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         };
     }
 
-    private void drawBar(Canvas c, HudFrame frame, List<Readouts.Item> list, boolean includeBrand,
+    private void drawBar(Canvas c, HudFrame frame, List<Readouts.Item> list,
                          float bx, float by, float bh, boolean atTopRow, float reach, int align, float dt) {
         boolean right = align == 1;
-        float bw = barWidth(list, includeBrand);
+        float bw = barWidth(list);
         boolean flushLeft = atTopRow && bx <= 1.5f;
         boolean flushRight = atTopRow && bx + bw >= frame.screenW - 1.5f;
         if (flushLeft || flushRight) {
@@ -268,18 +228,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                 qx += readouts.itemWidth(item);
                 any = true;
             }
-            if (includeBrand) {
-                if (any) {
-                    drawSep(c, qx + step * 0.5f, midY);
-                    qx += step;
-                }
-                drawBrand(c, qx, midY, true);
-            }
         } else {
-            if (includeBrand) {
-                qx += drawBrand(c, qx, midY, false);
-                any = true;
-            }
             for (Readouts.Item item : list) {
                 if (any) {
                     drawSep(c, qx + step * 0.5f, midY);
@@ -307,7 +256,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
         boolean right = align == 1;
 
         if (chips) {
-            float totalW = chipsWidth(topItems, brand.enabled());
+            float totalW = chipsWidth(topItems);
             float px = alignX(x, totalW, align);
             if (right) {
                 for (int i = topItems.size() - 1; i >= 0; i--) {
@@ -321,26 +270,7 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                     drawItem(c, item, px + CHIP_PAD, mainY + BAR_H * 0.5f, dt, true);
                     px += cw + GAP_X;
                 }
-                if (brand.enabled()) {
-                    float bw = CHIP_PAD * 2f + brandWidth();
-                    if (mainAtTop) {
-                        HudChrome.wave(c, px, mainY, bw, BAR_H, reach, 0, true);
-                    } else {
-                        HudChrome.frame(c, px, mainY, bw, BAR_H, 0, true);
-                    }
-                    drawBrand(c, px + CHIP_PAD, mainY + BAR_H * 0.5f, true);
-                }
             } else {
-                if (brand.enabled()) {
-                    float bw = CHIP_PAD * 2f + brandWidth();
-                    if (mainAtTop) {
-                        HudChrome.wave(c, px, mainY, bw, BAR_H, reach, 0, false);
-                    } else {
-                        HudChrome.frame(c, px, mainY, bw, BAR_H, 0, false);
-                    }
-                    drawBrand(c, px + CHIP_PAD, mainY + BAR_H * 0.5f, false);
-                    px += bw + GAP_X;
-                }
                 for (Readouts.Item item : topItems) {
                     float cw = CHIP_PAD * 2f + readouts.itemWidth(item);
                     if (mainAtTop) {
@@ -353,13 +283,13 @@ public final class InfoElement extends HudElement implements HudManager.Ticking 
                 }
             }
         } else {
-            float bw = barWidth(topItems, brand.enabled());
-            drawBar(c, frame, topItems, brand.enabled(), alignX(x, bw, align), mainY, BAR_H, mainAtTop, reach, align, dt);
+            float bw = barWidth(topItems);
+            drawBar(c, frame, topItems, alignX(x, bw, align), mainY, BAR_H, mainAtTop, reach, align, dt);
         }
 
         if (twoTier) {
-            float bw = barWidth(bottomItems, false);
-            drawBar(c, frame, bottomItems, false, alignX(x, bw, align), subY, SUB_H, flipped && atTop, reach, align, dt);
+            float bw = barWidth(bottomItems);
+            drawBar(c, frame, bottomItems, alignX(x, bw, align), subY, SUB_H, flipped && atTop, reach, align, dt);
         }
     }
 }

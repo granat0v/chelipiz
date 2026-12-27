@@ -21,14 +21,14 @@ public final class InterfaceModule extends Module {
     public final ModeSetting menu = add(new ModeSetting("Материал меню", GLASS, GLASS, BLUR));
     public final ModeSetting hud = add(new ModeSetting("Материал HUD", GLASS, GLASS, BLUR));
     public final NumberSetting blur = add(new NumberSetting("Сила размытия", 100, 0, 200, 5, "%"));
-    public final NumberSetting refraction = add(new NumberSetting("Преломление", 100, 0, 200, 5, "%")
+    public final NumberSetting refraction = add(new NumberSetting("Преломление", 55, 0, 200, 5, "%")
             .visibleWhen(this::anyGlass));
-    public final NumberSetting bevel = add(new NumberSetting("Ширина кромки", 100, 40, 200, 5, "%")
+    public final NumberSetting bevel = add(new NumberSetting("Ширина кромки", 70, 40, 200, 5, "%")
             .visibleWhen(this::anyGlass));
-    public final NumberSetting borderAlpha = add(new NumberSetting("Светлая кромка", 12, 0, 32, 1, "%"));
-    public final NumberSetting highlight = add(new NumberSetting("Блик кромки", 100, 0, 200, 5, "%")
+    public final NumberSetting borderAlpha = add(new NumberSetting("Светлая кромка", 8, 0, 32, 1, "%"));
+    public final NumberSetting highlight = add(new NumberSetting("Блик кромки", 60, 0, 200, 5, "%")
             .visibleWhen(this::anyGlass));
-    public final NumberSetting smoke = add(new NumberSetting("Плотность дымки", 22, 0, 88, 2, "%")
+    public final NumberSetting smoke = add(new NumberSetting("Плотность дымки", 14, 0, 88, 2, "%")
             .describe("Дополнительная матовая дымка поверх жидкого стекла меню и HUD"));
 
     public final BoolSetting coverAccent = add(

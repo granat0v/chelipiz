@@ -97,9 +97,9 @@ float coverage(float d) {
     return clamp(0.5 - d, 0.0, 1.0);
 }
 
-// iOS-style liquid glass. Combines a crisp subpixel scene capture (SceneSampler) with the dual Kawase
-// blur (BlurSampler): the curved meniscus bends and disperses real world detail cleanly near the rim
-// while the interior keeps subtle magnification and light frosting so labels stay readable.
+// Strict liquid glass. Combines a crisp subpixel scene capture (SceneSampler) with the dual Kawase
+// blur (BlurSampler): the curved meniscus bends the rim only, dispersion is a hairline, and the
+// interior is one calm frosted sheet — no prism caustics, no dome bulge, no cartoon sparkle.
 //   vColor      tint (rgb) and tint amount (a)
 //   vShape.w    bevel width in px
 //   vExtra.z    group alpha, vExtra.w refraction in px
@@ -132,14 +132,15 @@ vec4 liquidGlass(vec2 p) {
     float slope = x * x * (2.2 - 1.2 * x);
     float rimCurve = x * x * x;
 
-    // pull outside geometry inward along the curved edge + slight convex lens magnification inside
-    vec2 lensPull = n * vExtra.w * (slope * 0.46 + rimCurve * 1.26);
-    vec2 mag = -(p / halfSize) * (vExtra.w * 0.14) * (1.0 - x * 0.45);
+    // pull outside geometry inward along the curved edge + a whisper of lens magnification inside;
+    // kept deliberately flat: strict glass bends the rim only, it does not bulge like a bubble
+    vec2 lensPull = n * vExtra.w * (slope * 0.30 + rimCurve * 0.55);
+    vec2 mag = -(p / halfSize) * (vExtra.w * 0.05) * (1.0 - x * 0.45);
     vec2 offset = lensPull + mag;
     vec2 shift = vec2(offset.x, -offset.y) * ScreenSize.zw; // framebuffer textures are y up
 
-    // chromatic dispersion ramps strongly along the curved rim (5-tap spectral split)
-    float disp = (0.14 * slope + 0.42 * rimCurve) * clamp(vExtra.w / 15.0, 0.4, 1.7);
+    // chromatic dispersion along the curved rim (5-tap spectral split), restrained to a hairline
+    float disp = (0.05 * slope + 0.15 * rimCurve) * clamp(vExtra.w / 15.0, 0.4, 1.7);
     vec3 sharp;
     if (disp > 0.008) {
         vec2 uvR = safeUv(uv + shift * (1.0 + disp));
@@ -157,14 +158,14 @@ vec4 liquidGlass(vec2 p) {
         sharp = texture(SceneSampler, safeUv(uv + shift)).rgb;
     }
 
-    // crystal-clear bending near the rim, deeper frosted glass inside so labels stay razor-readable
+    // even, quiet frosting: the pane is mostly one calm blurred sheet, clearer only right at the rim
     vec3 blurred = texture(BlurSampler, safeUv(uv + shift * 0.28)).rgb;
-    float frost = mix(0.62, 0.04, pow(x, 1.35));
+    float frost = mix(0.58, 0.16, pow(x, 1.35));
     vec3 back = mix(sharp, blurred, frost);
 
-    // vibrance boost so the world reads lush and glassy instead of muddy grey
+    // a touch of vibrance so the blurred world does not go muddy grey — kept neutral and strict
     float luma = dot(back, vec3(0.2126, 0.7152, 0.0722));
-    back = clamp(mix(vec3(luma), back, 1.24), 0.0, 1.0);
+    back = clamp(mix(vec3(luma), back, 1.06), 0.0, 1.0);
 
     // adaptive sky contrast: dark glass deepens slightly over bright skies/clouds while staying clear on rims
     float bgLuma = dot(blurred, vec3(0.2126, 0.7152, 0.0722));
@@ -172,22 +173,18 @@ vec4 liquidGlass(vec2 p) {
     float adaptive = tintLuma < 0.5
             ? smoothstep(0.22, 0.78, bgLuma) * 0.34
             : (1.0 - smoothstep(0.22, 0.78, bgLuma)) * 0.22;
-    float tintAmt = clamp(vColor.a + adaptive * (1.0 - x * 0.80), 0.0, 0.84);
+    float tintAmt = clamp(vColor.a + adaptive * (1.0 - x * 0.80), 0.0, 0.72);
 
-    // subtle prismatic caustic edge and gentle dome light
+    // strict glass: no prismatic caustics, no dome — only a faint neutral lift toward the top edge
     vec2 lightDir = normalize(vec2(-0.56, -0.83));
-    float side = dot(n, normalize(vec2(0.72, -0.69)));
-    vec3 prism = mix(vec3(0.42, 0.86, 1.0), vec3(1.0, 0.78, 0.54), smoothstep(-0.6, 0.6, side));
-    back += prism * rimCurve * 0.115;
-
-    float tir = rimCurve * (0.042 + 0.068 * max(dot(n, lightDir), 0.0));
+    float tir = rimCurve * (0.016 + 0.026 * max(dot(n, lightDir), 0.0));
     vec2 uvn = p / halfSize;
     float dome = clamp(1.0 - (uvn.y * 0.5 + 0.5), 0.0, 1.0);
-    vec3 tinted = mix(back, vColor.rgb, tintAmt) + vec3(tir + dome * dome * 0.022);
+    vec3 tinted = mix(back, vColor.rgb, tintAmt) + vec3(tir + dome * dome * 0.008);
 
     // delicate dark micro-edge inside the outermost pixel gives physical depth against bright skies
     float lip = smoothstep(-1.3, -0.1, d) * (1.0 - smoothstep(-0.1, 0.4, d));
-    tinted *= 1.0 - lip * 0.10;
+    tinted *= 1.0 - lip * 0.05;
 
     return vec4(clamp(tinted, 0.0, 1.0), cov * vExtra.z);
 }
@@ -202,12 +199,12 @@ float glassRim(vec2 p) {
     }
     vec2 n = outwardNormal(p);
     vec2 lightDir = normalize(vec2(-0.56, -0.83));
-    float topL = pow(max(dot(n, lightDir), 0.0), 1.65);
-    float botR = pow(max(dot(n, -lightDir), 0.0), 2.15);
+    float topL = pow(max(dot(n, lightDir), 0.0), 2.4);
+    float botR = pow(max(dot(n, -lightDir), 0.0), 3.0);
     float rimLine = smoothstep(1.18, 0.0, -d) * coverage(d);
     float innerBand = pow(clamp(1.0 + d / min(bevel, 10.0), 0.0, 1.0), 3.8) * coverage(d);
-    float rim = rimLine * (0.20 + 0.95 * topL + 0.72 * botR)
-              + innerBand * (0.14 * topL + 0.08 * botR + 0.02);
+    float rim = rimLine * (0.16 + 0.55 * topL + 0.22 * botR)
+              + innerBand * (0.07 * topL + 0.03 * botR + 0.01);
     return clamp(rim, 0.0, 1.0);
 }
 

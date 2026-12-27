@@ -11,7 +11,7 @@ import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
-import zombie.client.ui.Odometer;
+import zombie.client.ui.FadeText;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -82,7 +82,7 @@ public final class TargetHudElement extends HudElement {
     private final Anim absorb = new Anim(0f, 10f);
     private final Anim lower = new Anim(1f, 12f);
     private final Anim panelW = new Anim(-1f, 12f);
-    private final Odometer health = new Odometer();
+    private final FadeText health = new FadeText();
     private final List<ItemStack> gear = new ArrayList<>();
     private boolean active;
 
@@ -238,7 +238,7 @@ public final class TargetHudElement extends HudElement {
             String hpUnit = "hp";
             float unitW = Fonts.TEXT_BOLD.width(hpUnit, 7.6f);
             float hpRight = x + width - 9f - unitW;
-            health.draw(c, Fonts.TEXT_BOLD, hpStr, hpRight, y + height * 0.5f + 0.05f, 7.6f, color, frame.dt);
+            health.drawRight(c, Fonts.TEXT_BOLD, hpStr, hpRight, y + height * 0.5f + 0.05f, 7.6f, color, frame.dt);
             c.text(Fonts.TEXT_BOLD, hpUnit, hpRight, y + height * 0.5f + 0.05f, 7.6f, color);
             float hpW = Fonts.TEXT_BOLD.width(hpStr, 7.6f) + unitW;
             float maxNw = Math.max(20f, x + width - 9f - hpW - 6f - tx);
@@ -267,7 +267,7 @@ public final class TargetHudElement extends HudElement {
             String hpUnit = "hp";
             float unitW = Fonts.TEXT_BOLD.width(hpUnit, 8.8f);
             float hpRight = right - unitW;
-            health.draw(c, Fonts.TEXT_BOLD, hpStr, hpRight, topCy + 0.05f, 8.8f, color, frame.dt);
+            health.drawRight(c, Fonts.TEXT_BOLD, hpStr, hpRight, topCy + 0.05f, 8.8f, color, frame.dt);
             c.text(Fonts.TEXT_BOLD, hpUnit, hpRight, topCy + 0.05f, 8.8f, color);
             float hpW = Fonts.TEXT_BOLD.width(hpStr, 8.8f) + unitW;
             String shownName = Fonts.TEXT_BOLD.trim(name, 8.8f, Math.max(24f, right - hpW - 6f - textLeft));

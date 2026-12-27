@@ -7,6 +7,7 @@ import zombie.client.hud.element.EffectsElement;
 import zombie.client.hud.element.HotbarElement;
 import zombie.client.hud.element.InventoryElement;
 import zombie.client.hud.element.TargetHudElement;
+import zombie.client.hud.element.WatermarkElement;
 import zombie.client.hud.element.InfoElement;
 import zombie.client.hud.element.IslandElement;
 import zombie.client.hud.element.KeyBindsElement;
@@ -44,6 +45,7 @@ public final class HudManager {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public static final IslandElement ISLAND = new IslandElement();
+    public static final WatermarkElement WATERMARK = new WatermarkElement();
     public static final NotificationsElement NOTIFICATIONS = new NotificationsElement();
     public static final InfoElement INFO = new InfoElement();
     public static final ScoreboardElement SCOREBOARD = new ScoreboardElement();
@@ -59,7 +61,7 @@ public final class HudManager {
     public static final LyricsElement LYRICS = new LyricsElement();
     public static final KeyBindsElement KEYBINDS = new KeyBindsElement();
 
-    private static final List<HudElement> ELEMENTS = List.of(CHAT, HOTBAR, ISLAND, MODULES, EFFECTS, SCOREBOARD, INFO,
+    private static final List<HudElement> ELEMENTS = List.of(CHAT, HOTBAR, ISLAND, WATERMARK, MODULES, EFFECTS, SCOREBOARD, INFO,
             TARGET, COOLDOWNS, ARMOR, INVENTORY, MEDIA, LYRICS, KEYBINDS, NOTIFICATIONS);
 
     /** Top edge and width of our hotbar in GUI-scaled units, or -1 while it is not drawn. */

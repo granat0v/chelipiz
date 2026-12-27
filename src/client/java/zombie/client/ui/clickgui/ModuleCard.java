@@ -23,7 +23,7 @@ import java.util.List;
  */
 final class ModuleCard {
     static final float HEADER = 44f;
-    private static final float PAD = 16f;
+    private static final float PAD = 12f;
     private static final float SPACING = 7f;
 
     final Module module;
