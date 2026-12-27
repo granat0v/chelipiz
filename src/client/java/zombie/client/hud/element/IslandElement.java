@@ -1087,7 +1087,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         }
         float cx = px + pillW * 0.5f;
         float bw = Math.max(120f, Math.min(340f, pillW * 0.9f));
-        boolean above = !atTopEdge() || y > 26f;
+        boolean above = y > 30f;
         float by = above ? y - 13f - 5f * (1f - a) : y + topH + 6f + 4f * (1f - a);
         c.pushAlpha(a);
         String name = Fonts.TEXT_BOLD.trim(bossName, 8.8f, bw);
