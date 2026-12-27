@@ -499,6 +499,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private long lastShotPollNs;
     private boolean shotFireflies;
     private boolean shotBlood;
+    private boolean shotBoss;
+    private boolean bossSummoned;
     private long shotTimeTicks = -1L;
     private int shotSkyMode = -1;
     private float shotYaw = Float.NaN;
@@ -780,6 +782,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 // Only t<time>/w<weather>/ff/blood tokens matter; a legacy preset-name token is ignored.
                 shotFireflies = raw.contains("|ff");
                 shotBlood = raw.contains("|blood");
+                shotBoss = raw.contains("|boss");
+                if (!shotBoss) bossSummoned = false;
                 shotTimeTicks = -1L;
                 shotWeather = "";
                 shotSkyMode = -1;
@@ -820,6 +824,13 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             shotSkyMode = -1;
             shotYaw = Float.NaN;
             shotPitch = Float.NaN;
+        }
+        if (shotBoss && !bossSummoned && mc.player != null && mc.player.networkHandler != null) {
+            bossSummoned = true;
+            try {
+                mc.player.networkHandler.sendChatCommand("summon minecraft:wither ~ ~15 ~");
+            } catch (Throwable ignored) {
+            }
         }
         if (mc.player != null && (!Float.isNaN(shotYaw) || !Float.isNaN(shotPitch))) {
             if (!Float.isNaN(shotYaw)) mc.player.setYaw(shotYaw);
