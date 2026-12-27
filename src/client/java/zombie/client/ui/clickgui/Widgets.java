@@ -8,14 +8,14 @@ import zombie.client.ui.Switch;
 
 /** Shared sizes and small controls of the ClickGui. */
 final class Widgets {
-    static final float TITLE = 22f;
-    static final float NAME = 10.5f;
+    static final float TITLE = 24f;
+    static final float NAME = 11.5f;
     static final float DESC = 8f;
-    static final float LABEL = 9f;
+    static final float LABEL = 9.5f;
     static final float SMALL = 8.5f;
 
-    static final float SWITCH_W = 28f;
-    static final float SWITCH_H = 12f;
+    static final float SWITCH_W = 30f;
+    static final float SWITCH_H = 13f;
 
     private Widgets() {
     }

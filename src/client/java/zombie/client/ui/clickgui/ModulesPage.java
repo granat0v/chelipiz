@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 
 /** Module cards of one category, or the search results, in a two column masonry. */
 final class ModulesPage extends Page {
-    private static final float GAP = 8f;
+    private static final float GAP = 0f;
 
     private final String title;
     private final int icon;
@@ -75,7 +75,7 @@ final class ModulesPage extends Page {
             c.textCentered(Fonts.TEXT, "Ничего не найдено", x + w * 0.5f, y + viewH * 0.4f, Widgets.LABEL, Theme.TEXT_FAINT);
             return 0f;
         }
-        int columns = w >= 470f ? 2 : 1;
+        int columns = 1;
         float colW = (w - GAP * (columns - 1)) / columns;
         float[] heights = new float[columns];
         for (int i = 0; i < modules.size(); i++) {

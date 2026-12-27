@@ -42,11 +42,11 @@ import java.util.Map;
  * {@link UiLayer}.
  */
 public final class ClickGuiScreen extends Screen implements UiLayer {
-    private static final float INSET = 14f;
-    private static final float TITLE_H = 52f;
-    private static final float SEARCH_H = 28f;
+    private static final float INSET = 18f;
+    private static final float TITLE_H = 56f;
+    private static final float SEARCH_H = 34f;
     private static final float SEARCH_GAP = 10f;
-    private static final float DOCK_H = 40f;
+    private static final float DOCK_H = 46f;
     /** Corner radius of the dock tab and of the fillets where it meets the bottom edge. */
     private static final float DOCK_R = 15f;
     private static final float DOCK_FILLET = 10f;
@@ -60,8 +60,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float PAGE_TIME = 0.3f;
 
     private static int lastPage;
-    private static float panelW = 640f;
-    private static float panelH = 380f;
+    private static float panelW = 692f;
+    private static float panelH = 428f;
 
     private final Map<Module, ModuleCard> cards = new IdentityHashMap<>();
     private final List<Page> dock = new ArrayList<>();
@@ -196,12 +196,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Center of the dock slot at a fractional index; the divider sits between the two groups. */
     private float slotX(float index) {
-        float gap = DIVIDER * Easing.clamp01(index - (categoryCount - 1));
-        return dockX() + DOCK_PAD + DOCK_STEP * (index + 0.5f) + gap;
+        return panelX() + pw() * (index + 0.5f) / Math.max(1, dock.size());
     }
 
     private float searchW() {
-        return Math.min(240f, pw() * 0.5f);
+        return pw();
     }
 
     private float contentTop() {
@@ -506,6 +505,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float avR = 8f;
         float avX = cx + chipW - 10f - avR;
         float avY = cy + chipH * 0.5f;
+        c.rect(cx - 9f, cy + 3f, 1f, chipH - 6f, 0.5f, Theme.HAIRLINE);
         boolean drawn = false;
         if (uuid != null) {
             try {
@@ -532,7 +532,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void renderSearch(Canvas c, float mx, float my, float dt) {
         float sw = searchW();
-        float sx = (screenW - sw) * 0.5f;
+        float sx = panelX();
         float sy = searchY();
         float cy = sy + SEARCH_H * 0.5f;
         boolean over = Widgets.inside(mx, my, sx, sy, sw, SEARCH_H);
@@ -543,11 +543,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (hv > 0.01f || f > 0.01f) {
             c.fill(capsule, Colors.alpha(Theme.SURFACE, Math.max(hv, f)));
         }
-        c.icon(Icons.SEARCH, sx + 16f, cy, 11f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, f)));
+        c.icon(Icons.SEARCH, sx + 20f, cy, 11f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, f)));
 
         boolean hasText = query.length() > 0;
-        float textX = sx + 31f;
-        float textW = sw - 31f - (hasText ? 26f : 12f);
+        float textX = sx + 38f;
+        float textW = sw - 38f - 152f - (hasText ? 28f : 12f);
         c.pushClip(textX - 1f, sy, textW + 2f, SEARCH_H);
         String text = query.toString();
         if (!hasText) {
@@ -562,7 +562,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         c.popClip();
         if (hasText) {
-            float bx = sx + sw - 15f;
+            float bx = sx + sw - 166f;
             boolean overClear = Widgets.inside(mx, my, bx - 9f, sy, 18f, SEARCH_H);
             float ch = clearHover.update(dt, overClear ? 1f : 0f);
             c.icon(Icons.CLOSE, bx, cy, 10f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, ch));
@@ -583,15 +583,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      * edge by circular fillets so its outline turns into the panel's bottom line without a kink.
      */
     private void renderDockTab(Canvas c, float px, float py) {
-        float bottom = py + ph();
-        float dx = dockX();
-        float dw = dockW();
         float dy = dockY();
-        Shape tab = Shape.rect(dx, dy, dw, DOCK_H + 20f).radii(DOCK_R, DOCK_R, 0f, 0f)
-                .fillet(dx - DOCK_FILLET - 6f, bottom, dw + DOCK_FILLET * 2f + 12f, 30f, 0f, DOCK_FILLET);
-        c.pushClip(px, py, pw(), bottom - 1f - py);
-        c.fill(tab, Theme.WELL);
-        c.stroke(tab, 1f, Theme.HAIRLINE);
+        Shape bar = Shape.rect(px, dy, pw(), DOCK_H).radii(0f, 0f, Theme.RADIUS, Theme.RADIUS);
+        c.pushClip(px, py, pw(), ph());
+        c.fill(bar, Theme.WELL);
+        c.rect(px + 16f, dy, pw() - 32f, 1f, 0f, Theme.HAIRLINE);
         c.popClip();
     }
 
@@ -603,62 +599,35 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private void renderDock(Canvas c, float mx, float my, float dt) {
         float cy = dockY() + DOCK_H * 0.5f;
         float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
+        float itemW = pw() / Math.max(1, dock.size());
+        float pillW = Math.min(68f, itemW * 0.78f);
+        float pillH = DOCK_H - 12f;
+        float dropAlpha = 1f - search * 0.65f;
 
         // divider between the game categories and the client pages
-        float divX = (slotX(categoryCount - 1) + slotX(categoryCount)) * 0.5f;
-        c.rect(divX - 0.5f, cy - 9f, 1f, 18f, 0.5f, Theme.HAIRLINE);
+        float divX = panelX() + pw() * categoryCount / (float) Math.max(1, dock.size());
+        c.rect(divX - 0.5f, cy - 13f, 1f, 26f, 0.5f, Theme.HAIRLINE);
 
-        float pos = drop.get();
-        float span = Math.max(0.001f, Math.abs(active - dropFrom));
-        float travel = Easing.clamp01(1f - Math.abs(active - pos) / span);
-        float shrink = (float) Math.sin(Math.PI * travel) * (span > 0.01f ? 1f : 0f);
-        float r = DROP_R * (1f - 0.5f * shrink);
-        float speed = Math.abs(drop.velocity()) * DOCK_STEP;
-        // a capsule as tall as the circle, so the drop never squares off
-        float stretch = Math.min(r * 0.9f, speed * 0.012f);
-        float dropX = slotX(pos);
-        Shape blob = Shape.rect(dropX - r - stretch * 0.5f, cy - r, r * 2f + stretch, r * 2f, r);
-        float trail = DROP_R * (1f - Easing.clamp01(dropAge / 0.32f));
-        trail = trail * trail / DROP_R;
-        if (trail > 0.6f) {
-            float tx = slotX(dropFrom);
-            blob.merge(tx - trail, cy - trail, trail * 2f, trail * 2f, trail, Math.min(r, trail) * 1.1f);
-        }
-        float dropAlpha = 1f - search * 0.7f;
-        c.fill(blob, Colors.alpha(Colors.withAlpha(Theme.accent, 0x30), dropAlpha));
+        float dropX = slotX(drop.get());
+        Shape activePill = Shape.rect(dropX - pillW * 0.5f, cy - pillH * 0.5f, pillW, pillH, 11f);
+        c.fill(activePill, Colors.alpha(Theme.accent, 0.16f * dropAlpha));
 
-        int hovered = -1;
         for (int i = 0; i < dock.size(); i++) {
             float x = slotX(i);
-            boolean over = Widgets.inside(mx, my, x - DOCK_STEP * 0.5f, dockY(), DOCK_STEP, DOCK_H);
+            boolean over = Widgets.inside(mx, my, x - itemW * 0.5f, dockY(), itemW, DOCK_H);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
-                hovered = i;
             }
-            float cover = Easing.clamp01(1f - Math.abs(x - dropX) / (DROP_R * 1.1f)) * (r / DROP_R) * dropAlpha;
+            float cover = Easing.clamp01(1f - Math.abs(x - dropX) / (pillW * 0.62f)) * dropAlpha;
             float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
             if (hv > 0.01f) {
-                c.circle(x, cy, DROP_R - 1f, Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
+                Shape pill = Shape.rect(x - pillW * 0.5f, cy - pillH * 0.5f, pillW, pillH, 11f);
+                c.fill(pill, Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
             int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
-            c.icon(dock.get(i).icon(), x, cy, 12.5f, Colors.lerp(base, Theme.accent, cover));
-        }
-        // the name of the hovered page floats just above the dock
-        for (int i = 0; i < dock.size(); i++) {
-            float hv = dockHover[i].get();
-            if (hv <= 0.01f || (i != hovered && hv < 0.05f)) {
-                continue;
-            }
-            String name = dock.get(i).title();
-            float tw = Fonts.TEXT.width(name, Widgets.SMALL) + 14f;
-            float tx = slotX(i) - tw * 0.5f;
-            float ty = dockY() - 22f + 3f * (1f - hv);
-            c.pushAlpha(hv);
-            Shape tip = Shape.rect(tx, ty, tw, 17f, 8.5f);
-            c.fill(tip, Theme.solidPanel());
-            c.stroke(tip, 1f, Theme.HAIRLINE);
-            c.textCentered(Fonts.TEXT, name, slotX(i), ty + 8.5f, Widgets.SMALL, Theme.TEXT_DIM);
-            c.popAlpha();
+            c.icon(dock.get(i).icon(), x, cy - 6f, 12f, Colors.lerp(base, Theme.accent, cover));
+            c.textCentered(Fonts.TEXT_BOLD, dock.get(i).title(), x, cy + 10f, 7.5f,
+                    Colors.lerp(Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv), Theme.accent, cover));
         }
     }
 
@@ -878,10 +847,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
 
         float sw = searchW();
-        float sx = (screenW - sw) * 0.5f;
+        float sx = panelX();
         float sy = searchY();
         if (Widgets.inside(mx, my, sx, sy, sw, SEARCH_H)) {
-            boolean onClear = query.length() > 0 && mx >= sx + sw - 24f;
+            boolean onClear = query.length() > 0 && mx >= sx + sw - 178f && mx <= sx + sw - 154f;
             if (onClear || button == 1) {
                 query.setLength(0);
                 onQueryChanged();
@@ -894,9 +863,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         searchFocused = false;
 
         float dy = dockY();
+        float iw = pw() / Math.max(1, dock.size());
         for (int i = 0; i < dock.size(); i++) {
             float x = slotX(i);
-            if (Widgets.inside(mx, my, x - DOCK_STEP * 0.5f, dy, DOCK_STEP, DOCK_H)) {
+            if (Widgets.inside(mx, my, x - iw * 0.5f, dy, iw, DOCK_H)) {
                 current.mouseClicked(-1.0e4f, -1.0e4f, button);
                 selectDock(i);
                 return true;

@@ -13,7 +13,7 @@ public final class Presets {
 
     static {
         // dark
-        dark("Зомби", 0x0E1215, 0xEDF2F1, 0x62E6C4, 0x4FB3E8);
+        dark("Зомби", 0x111316, 0xF1EFE9, 0x5EE6C0, 0x55B8E8);
         dark("Графит", 0x131314, 0xEDEDED, 0xD4D4D8, 0x8E8E96);
         dark("Полночь", 0x0B0D14, 0xEEF0F5, 0x6EA8FF, 0x9B8CFF);
         dark("Глубина", 0x07121A, 0xE6F1F5, 0x3CC8E0, 0x2F7FD6);

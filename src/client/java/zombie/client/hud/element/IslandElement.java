@@ -65,7 +65,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private static final float LOGO_SIZE = 11.5f;
     private static final float WORDMARK_SIZE = 8.4f;
     private static final float LOGO_GAP = 4.5f;
-    private static final float IDLE_H = 22f;
+    private static final float IDLE_H = 24f;
     private static final float ROW_H = 19f;
     private static final float SIDE_PAD = 13f;
     private static final float ROW_PAD = 11f;
@@ -525,10 +525,11 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     }
 
     private float wordmarkWidth() {
+        float tile = LOGO_SIZE + 6.5f;
         if (!wordmark.enabled()) {
-            return LOGO_SIZE;
+            return tile;
         }
-        return LOGO_SIZE + LOGO_GAP + Fonts.BRAND.width(WORDMARK, WORDMARK_SIZE);
+        return tile + LOGO_GAP + 2f + Fonts.BRAND.width(WORDMARK, WORDMARK_SIZE);
     }
 
     // ------------------------------------------------------------------ geometry
@@ -954,9 +955,11 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private void drawCard(Canvas c, HudFrame frame, String option, float left, float cy) {
         if (option.equals(LOGO_CARD)) {
             float ww = wordmarkWidth();
-            c.icon(Icons.LOGO, left + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
+            float tile = LOGO_SIZE + 6.5f;
+            c.rect(left, cy - tile * 0.5f, tile, tile, 6f, Theme.accent);
+            c.icon(Icons.LOGO, left + tile * 0.5f, cy, LOGO_SIZE, Theme.ON_ACCENT);
             if (wordmark.enabled()) {
-                c.text(Fonts.BRAND, WORDMARK, left + LOGO_SIZE + LOGO_GAP, cy + 0.5f, WORDMARK_SIZE, Theme.accent);
+                c.text(Fonts.BRAND, WORDMARK, left + tile + LOGO_GAP + 2f, cy + 0.5f, WORDMARK_SIZE, Theme.TEXT);
             }
             return;
         }
@@ -1011,7 +1014,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         float k = switchKnob.get();
         float cx = left + 6f + 11f;
         Category category = toggleModule.category();
-        c.circle(cx, cy, 11f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
+        c.rect(cx - 10f, cy - 10f, 20f, 20f, 6f, Colors.lerp(Theme.CONTROL, Theme.accent, k));
         c.icon(category.icon(), cx, cy, 10.5f, Colors.lerp(Theme.TEXT_DIM, Theme.ON_ACCENT, k));
 
         float tx = cx + 11f + 8f;
@@ -1091,6 +1094,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.textCentered(Fonts.TEXT_BOLD, name, cx, by - 3.4f, 8.8f, Colors.alpha(0xFF000000, 0.45f));
         c.textCentered(Fonts.TEXT_BOLD, name, cx, by - 4.2f, 8.8f, Theme.TEXT);
         float bx = cx - bw * 0.5f;
+        c.rect(bx - 1f, by - 1f, bw + 2f, 5f, 2.5f, Colors.alpha(0xFF000000, 0.28f));
         c.rect(bx, by, bw, 3f, 1.5f, Colors.alpha(0xFFFFFFFF, 0.16f));
         float p = bossBar.get();
         float trail = bossTrail.get();
@@ -1100,6 +1104,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         if (p > 0.002f) {
             c.rect(bx, by, bw * p, 3f, 1.5f, bossColor);
         }
+        String pct = Math.round(p * 100f) + "%";
+        c.text(Fonts.TEXT_BOLD, pct, bx + bw + 7f, by + 1.5f, 8f, Theme.TEXT);
         c.popAlpha();
     }
 

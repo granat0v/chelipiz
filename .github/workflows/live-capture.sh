@@ -277,7 +277,7 @@ elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
   "Ambience": {"enabled": true},
-  "Hud": {"enabled": false},
+  "Hud": {"enabled": true},
   "Crosshair": {"enabled": false},
   "FullBright": {"enabled": false},
   "Weather": {"enabled": false},
@@ -352,7 +352,13 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     sleep 2.2
     fast_shot "atmo_clickgui_page"
     xdotool key --clearmodifiers Escape 2>/dev/null || true
-    sleep 1.0
+    sleep 1.5
+    xdotool key --clearmodifiers t 2>/dev/null || true
+    sleep 0.6
+    xdotool type --delay 25 "/summon wither ~ ~15 ~" 2>/dev/null || true
+    xdotool key --clearmodifiers Return 2>/dev/null || true
+    sleep 7.0
+    fast_shot "atmo_hud"
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
     for _ in 1 2 3 4; do

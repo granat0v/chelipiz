@@ -31,7 +31,7 @@ public final class HudModule extends Module {
 
     public final BoolSetting hugTop = add(new BoolSetting("Вплотную к верху", true));
 
-    public final NumberSetting cornerRadius = add(new NumberSetting("Скругление", 8.0, 0, 14, 0.5, " px"));
+    public final NumberSetting cornerRadius = add(new NumberSetting("Скругление", 10.0, 0, 14, 0.5, " px"));
 
     public final BoolSetting shadows = add(new BoolSetting("Тени", true));
     public final NumberSetting shadowStrength = add(new NumberSetting("Сила теней", 20, 4, 65, 2, "%"));

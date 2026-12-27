@@ -24,7 +24,6 @@ public final class Glass {
                     : Colors.alpha(0xFFF6F8FB, Math.min(0.92f, smoke + 0.18f));
             c.fill(shape, base);
         }
-        c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.065f) : 0x36FFFFFF, 0x00000000);
         HudStyle.lightSweep(c, shape);
         float ba = Material.borderAlpha();
         if (ba > 0.005f) {

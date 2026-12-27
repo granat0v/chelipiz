@@ -11,8 +11,8 @@ import java.util.List;
 
 /** Titled group of settings that is always open, used on the client pages. */
 public final class SettingsCard {
-    private static final float PAD = 12f;
-    private static final float SPACING = 7f;
+    private static final float PAD = 14f;
+    private static final float SPACING = 9f;
     private static final float TITLE_H = 30f;
 
     private final String title;
@@ -48,6 +48,7 @@ public final class SettingsCard {
         this.w = w;
         c.rect(x, y, w, height, Theme.CARD_RADIUS, Theme.SURFACE);
         c.text(Fonts.TEXT_BOLD, title, x + PAD, y + 16f, Widgets.NAME, Theme.TEXT);
+        c.rect(x + PAD, y + TITLE_H - 3f, w - PAD * 2f, 1f, 0f, Theme.HAIRLINE);
         float vy = y + TITLE_H;
         float inner = w - PAD * 2f;
         for (SettingView view : views) {

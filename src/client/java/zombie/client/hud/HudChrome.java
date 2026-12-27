@@ -304,11 +304,6 @@ public final class HudChrome {
                     : Colors.alpha(0xFFF6F8FB, Math.min(0.92f, smoke + 0.18f));
             c.fill(shape, base);
         }
-        // Whisper-soft top glass specular sheen (identical feel to ClickGui dock/search)
-        c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.065f) : 0x36FFFFFF, 0x00000000);
-        if (hazeEnabled()) {
-            c.gradientH(shape, Colors.alpha(Theme.accent, 0.045f), Colors.alpha(Theme.ACCENT_2, 0.045f));
-        }
         HudStyle.lightSweep(c, shape);
         if (allowGlow) {
             bottomUnderglow(c, shape);

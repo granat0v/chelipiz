@@ -24,7 +24,7 @@ final class AmbiencePage extends Page {
     private static final float GAP = 5f;
     private static final float HEADER_H = 26f;
     private static final float LIST_W = 186f;
-    private static final float ROW_H = 22f;
+    private static final float ROW_H = 27f;
 
     private record LayerRow(String label, int icon, int layerId, String cardTitle) {
     }
@@ -127,9 +127,9 @@ final class AmbiencePage extends Page {
         float on = Easing.inOutCubic(masterAnim.update(dt, amb.isEnabled() ? 1f : 0f));
         String heading = "Атмосфера";
         float cy = y + HEADER_H * 0.5f;
-        c.text(Fonts.TEXT_BOLD, heading, x + 2f, cy, 12.5f, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, on));
+        c.text(Fonts.TEXT_BOLD, heading, x + 2f, cy, 14f, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, on));
         if (!amb.isEnabled()) {
-            float hw = Fonts.TEXT_BOLD.width(heading, 12.5f);
+            float hw = Fonts.TEXT_BOLD.width(heading, 14f);
             c.text(Fonts.TEXT, "выкл", x + hw + 10f, cy, Widgets.SMALL, Theme.TEXT_FAINT);
         }
 
@@ -145,6 +145,7 @@ final class AmbiencePage extends Page {
         listW = w;
         float h = 6f + ROWS.length * ROW_H + 6f + 22f + 6f;
         c.rect(x, y, w, h, Theme.CARD_RADIUS, Theme.SURFACE);
+        c.stroke(zombie.client.render.Shape.rect(x, y, w, h, Theme.CARD_RADIUS), 1f, Theme.HAIRLINE);
 
         float targetY = y + 6f + activeRow * ROW_H;
         if (selectionY.get() < 0f) {

@@ -22,8 +22,8 @@ import java.util.List;
  * the middle button waits for a key: the next key press becomes the bind, Escape removes it.
  */
 final class ModuleCard {
-    static final float HEADER = 40f;
-    private static final float PAD = 12f;
+    static final float HEADER = 44f;
+    private static final float PAD = 16f;
     private static final float SPACING = 7f;
 
     final Module module;
@@ -129,11 +129,20 @@ final class ModuleCard {
             listenTime += dt;
         }
 
-        Shape card = Shape.rect(x, y, w, height, Theme.CARD_RADIUS);
-        c.fill(card, Colors.lerp(Theme.SURFACE, Theme.SURFACE_HOVER, Math.max(hv, ls)));
-        if (ls > 0.01f) {
-            c.stroke(card, 1f, Colors.alpha(Theme.accent, ls * 0.85f));
+        float e0 = expand.get();
+        float bgA = Math.max(Math.max(hv * 0.75f, ls), e0 * 0.5f);
+        if (bgA > 0.01f) {
+            Shape row = Shape.rect(x + 2f, y + 1f, w - 4f, Math.max(HEADER, height - 2f), 10f);
+            c.fill(row, Colors.alpha(Colors.lerp(Theme.SURFACE, Theme.SURFACE_HOVER, Math.max(hv, ls)), bgA));
         }
+        if (ls > 0.01f) {
+            Shape row = Shape.rect(x + 2f, y + 1f, w - 4f, Math.max(HEADER, height - 2f), 10f);
+            c.stroke(row, 1f, Colors.alpha(Theme.accent, ls * 0.85f));
+        }
+        if (on > 0.01f) {
+            c.rect(x + 2f, y + 11f, 2.5f, HEADER - 22f, 1.25f, Colors.alpha(Theme.accent, on));
+        }
+        c.rect(x + PAD, y + height - 1f, w - PAD * 2f, 1f, 0f, Colors.alpha(Theme.HAIRLINE, 0.65f));
 
         float cy = y + HEADER * 0.5f;
         float eye = eyePresence.update(dt, canPeek() && expanded && peeked != this ? 1f : 0f);
@@ -182,7 +191,7 @@ final class ModuleCard {
         float textWidth = textRight - (x + PAD);
 
         c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(module.name(), Widgets.NAME, textWidth), x + PAD, cy - 6f,
-                Widgets.NAME, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, 0.55f + hv * 0.45f)));
+                Widgets.NAME, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, 0.35f + hv * 0.65f)));
         if (ls < 0.99f) {
             c.pushAlpha(1f - ls);
             c.text(Fonts.TEXT, Fonts.TEXT.trim(zombie.client.i18n.Lang.t(module.description()), Widgets.DESC, textWidth), x + PAD, cy + 7f,
@@ -210,6 +219,8 @@ final class ModuleCard {
         c.pushClip(x, y + HEADER, w, height - HEADER);
         c.pushAlpha(Easing.clamp01(e * 1.6f - 0.3f));
         c.rect(x + PAD, y + HEADER, w - PAD * 2f, 1f, 0f, Theme.HAIRLINE);
+        c.rect(x + PAD - 7f, y + HEADER + 8f, 1f, Math.max(0f, height - HEADER - 16f), 0.5f,
+                Colors.alpha(Theme.accent, 0.35f * e));
         float vy = y + HEADER + 10f;
         float inner = w - PAD * 2f;
         for (SettingView view : views) {
