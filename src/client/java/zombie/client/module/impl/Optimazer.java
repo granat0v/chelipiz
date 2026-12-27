@@ -110,12 +110,6 @@ public final class Optimazer extends Module {
     private int tier;
     private boolean optionsAppliedOnce;
     private long lastTierChangeNs;
-    private long lastChunkAdjustNs;
-    // Chunk-distance hysteresis: a step needs the triggering state sustained,
-    // and the opposite step is locked out for a while — no +-1 ping-pong reloads.
-    private long sustainedHighTierSinceNs;
-    private long sustainedCalmSinceNs;
-    private int lastDistanceDir;
     private long lastCombatNs;
     private long lastGcNs;
     private long lastJoinNs;
@@ -180,10 +174,6 @@ public final class Optimazer extends Module {
         optionsAppliedOnce = false;
         long now = System.nanoTime();
         lastTierChangeNs = now;
-        lastChunkAdjustNs = now;
-        sustainedHighTierSinceNs = 0L;
-        sustainedCalmSinceNs = 0L;
-        lastDistanceDir = 0;
         lastJoinNs = now;
         if (syncMods.enabled()) {
             OptModCompat.logReport(LOG);
@@ -299,15 +289,8 @@ public final class Optimazer extends Module {
         movingFast = mc.player.isGliding() || hSpeedSq > 0.095;
 
         boolean compat = syncMods.enabled();
-        long adjustCooldown = (compat && OptModCompat.hasChunkSpeedMods() && tier == 0)
-                ? 4_000_000_000L : 8_000_000_000L;
-
-        // Safe view/simulation distance tuning strictly outside combat & after world warmup
-        if (!inCombat && mc.currentScreen == null && !mc.getWindow().isMinimized()
-                && now - lastJoinNs > 6_000_000_000L
-                && now - lastChunkAdjustNs > adjustCooldown) {
-            adjustDistancesCalmly(now);
-        }
+        // NOTE: view/simulation distance is set ONCE in applyUnifiedOptions and
+        // never touched again at runtime — stepping it live reloads chunks.
 
         // Unfocused FPS throttle (delegated to Dynamic FPS when installed so they never fight over maxFps)
         GameOptions o = mc.options;
@@ -463,29 +446,6 @@ public final class Optimazer extends Module {
                         ? ParticlesMode.ALL : ParticlesMode.DECREASED);
         if (!(compat && OptModCompat.hasZakoOpt() && tier == 0 && !inCombat)) {
             setIfDiff(o.getParticles(), wantParticles);
-        }
-    }
-
-    private void adjustDistancesCalmly(long now) {
-        GameOptions o = mc.options;
-        if (o == null) {
-            return;
-        }
-        boolean compat = syncMods.enabled();
-        int dropTier = (compat && OptModCompat.hasSodium() && hwPower >= 0.45f) ? 3 : 2;
-        int curView = o.getViewDistance().getValue();
-        int curSim = o.getSimulationDistance().getValue();
-        int minView = Math.max(5, Math.min(baseViewDistance, Math.round(baseViewDistance * 0.62f)));
-        int minSim = Math.max(5, Math.min(baseSimDistance, Math.round(baseSimDistance * 0.62f)));
-
-        if (tier >= dropTier && curView > minView) {
-            setIfDiff(o.getViewDistance(), curView - 1);
-            setIfDiff(o.getSimulationDistance(), Math.max(minSim, curSim - (curSim > minSim ? 1 : 0)));
-            lastChunkAdjustNs = now;
-        } else if (tier == 0 && pressure < 0.14f && !onBattery && curView < baseViewDistance) {
-            setIfDiff(o.getViewDistance(), curView + 1);
-            setIfDiff(o.getSimulationDistance(), Math.min(baseSimDistance, curSim + (curSim < baseSimDistance ? 1 : 0)));
-            lastChunkAdjustNs = now;
         }
     }
 

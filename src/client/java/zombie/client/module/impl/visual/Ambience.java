@@ -83,6 +83,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Ясно", "Утро", "Морозное утро", "Золотое утро", "Закат",
             "Красный закат", "Тёплый закат", "Летний вечер", "Ночь")
             .describe("Пресет неба: палитра и время суток всегда соответствуют режиму, ванильное небо при включённой атмосфере убирается автоматически"));
+    private final NumberSetting sunTurn = add(new NumberSetting("Поворот солнца", 0, -120, 120, 1).suffix("°")
+            .describe("Сдвиг солнца вдоль его пути в градусах: минус — ниже к горизонту, плюс — дальше"));
 
     // ------------------------------------------------------------------ Group 1: Weather
     private final ModeSetting weatherOverride = add(new ModeSetting("Weather", "Server",
@@ -199,7 +201,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(postEnabled::isEnabled));
 
     // ------------------------------------------------------------------ Group 6: Event Particles (migrated from Particles)
-    private final BoolSetting eventParticles = add(new BoolSetting("Event particles", false)
+    private final BoolSetting eventParticles = add(new BoolSetting("Event particles", true)
             .describe("Bursts on hits, walking steps, jumps and totem pops (formerly standalone Particles module)"));
     private final MultiSetting eventTypes = add(new MultiSetting("Event types", EVENT_TYPES, "Stars", "Sparks")
             .visibleWhen(eventParticles::isEnabled));
@@ -303,7 +305,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
     public Setting<?>[] skySettings() {
-        return new Setting<?>[]{skyMode, weatherOverride};
+        return new Setting<?>[]{skyMode, sunTurn, weatherOverride};
     }
 
     public Setting<?>[] snowSettings() {
@@ -1081,7 +1083,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     /** Direction toward the sun on the unified clock (shot token / own time / world clock). */
     public float[] effectiveSunDirection(ClientWorld world, float tickDelta) {
-        double a = skyDayPhase() * Math.PI * 2.0;
+        double a = skyDayPhase() * Math.PI * 2.0 + Math.toRadians(sunTurn.getFloat());
         float sx = (float) Math.cos(a);
         float sy = (float) Math.sin(a);
         float sz = 0.22f;

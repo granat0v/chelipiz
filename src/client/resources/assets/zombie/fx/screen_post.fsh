@@ -139,7 +139,7 @@ void main() {
                 float fragOpenRays = smoothstep(0.99985, 0.999995, decodeDepth(vUv));
                 float corona = exp(-rSun * 6.0) * fragOpenRays * smoothstep(0.9997, 0.99999, decodeDepth(clamp(uSunUv, 0.001, 0.999)));
                 // Soft warm shafts pouring out from sky breaks — zero ugly pinwheel stripes
-                graded += uShaftColor * (ray * radialFalloff * 0.34 + corona * 0.14) * uShafts * uSunFacing;
+                graded += uShaftColor * (ray * radialFalloff * 0.42 + corona * 0.18) * uShafts * uSunFacing;
             }
         }
 
@@ -151,8 +151,8 @@ void main() {
             float sunOpen = smoothstep(0.9997, 0.99999, decodeDepth(clamp(uSunUv, 0.001, 0.999)));
             if (sunOpen > 0.01) {
                 float gSoft = uGlareStrength / (1.0 + 0.30 * uGlareStrength); // 1.0 -> 0.77, 2.0 -> 1.25
-                float halo = exp(-rSun * 3.0) * 0.22 + exp(-rSun * 16.0) * 0.34;
-                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.17;
+                float halo = exp(-rSun * 3.0) * 0.30 + exp(-rSun * 16.0) * 0.48;
+                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.22;
                 float ghost = exp(-length(vUv - (1.0 - uSunUv)) * 9.0) * 0.05;
                 graded += uGlareColor * (halo + streak + ghost) * gSoft * uSunFacing * sunOpen * 0.62;
             }

@@ -41,8 +41,7 @@ final class AmbiencePage extends Page {
             new LayerRow("Мокрый мир", Icons.DROP, Ambience.LAYER_WET, "Мокрый мир и лужи"),
             new LayerRow("Молнии", Icons.BOLT, Ambience.LAYER_LIGHTNING, "Молнии"),
             new LayerRow("Частицы мира", Icons.GLOBE, Ambience.LAYER_PARTICLES, "Частицы мира"),
-            new LayerRow("Цветокор", Icons.PALETTE, Ambience.LAYER_GRADING, "Цветокор и лучи"),
-            new LayerRow("События", Icons.TARGET, Ambience.LAYER_EVENTS, "Частицы событий")
+            new LayerRow("Цветокор", Icons.PALETTE, Ambience.LAYER_GRADING, "Цветокор и лучи")
     };
 
     private record HitRect(int index, float x, float y, float w, float h) {
