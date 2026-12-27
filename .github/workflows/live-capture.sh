@@ -196,7 +196,7 @@ if [ -n "${AQUA_MODULES_JSON:-}" ]; then
 elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
-  "Hud": {"enabled": false},
+  "Hud": {"enabled": true},
   "Ambience": {
     "enabled": true,
     "settings": {
@@ -349,13 +349,18 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     xdotool mousemove --sync 649 596 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
-    sleep 2.2
+    sleep 1.6
+    xdotool mousemove --sync 740 678 2>/dev/null || true
+    sleep 0.3
+    xdotool click 1 2>/dev/null || true
+    sleep 1.6
     fast_shot "atmo_clickgui_page"
     xdotool key --clearmodifiers Escape 2>/dev/null || true
     sleep 1.5
     xdotool key --clearmodifiers t 2>/dev/null || true
     sleep 0.6
-    xdotool type --delay 25 "/summon wither ~ ~15 ~" 2>/dev/null || true
+    xdotool type --delay 60 "/summon minecraft:wither ~ ~15 ~" 2>/dev/null || true
+    sleep 0.6
     xdotool key --clearmodifiers Return 2>/dev/null || true
     sleep 7.0
     fast_shot "atmo_hud"
