@@ -83,8 +83,10 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Ясно", "Утро", "Морозное утро", "Золотое утро", "Закат",
             "Красный закат", "Тёплый закат", "Летний вечер", "Ночь")
             .describe("Пресет неба: палитра и время суток всегда соответствуют режиму, ванильное небо при включённой атмосфере убирается автоматически"));
-    private final NumberSetting sunTurn = add(new NumberSetting("Поворот солнца", 0, -120, 120, 1).suffix("°")
+    private final NumberSetting sunTurn = add(new NumberSetting("Поворот солнца", 0, -120, 120, 1).suffix(" градусов")
             .describe("Сдвиг солнца вдоль его пути в градусах: минус — ниже к горизонту, плюс — дальше"));
+    private final BoolSetting sunLight = add(new BoolSetting("Свет солнца", true)
+            .describe("Солнечные лучи, корона и блик вокруг солнца. Выключите, если при взгляде на солнце сильно падает FPS"));
 
     // ------------------------------------------------------------------ Group 1: Weather
     private final ModeSetting weatherOverride = add(new ModeSetting("Weather", "Server",
@@ -305,7 +307,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
     public Setting<?>[] skySettings() {
-        return new Setting<?>[]{skyMode, sunTurn, weatherOverride};
+        return new Setting<?>[]{skyMode, sunTurn, sunLight, weatherOverride};
     }
 
     public Setting<?>[] snowSettings() {
@@ -985,9 +987,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private boolean weatherIsThunder() { return "Thunderstorm".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Thunderstorm")); }
     public boolean weatherForced() { return isEnabled() && (!shotWeather.isEmpty() || !weatherOverride.is("Server")); }
 
-    /** Sun glare is always on with Ambience (no separate toggle): halo + streak + ghost in screen post. */
+    /** Sun light (shafts, corona, glare) master switch; off also skips their shader cost. */
+    public boolean sunLightOn() {
+        return isEnabled() && sunLight.enabled();
+    }
+
+    /** Sun glare in screen post: halo + streak + ghost, unless the sun light is switched off. */
     public float sunGlareStrength() {
-        return isEnabled() ? 1.15f : 0f;
+        return sunLightOn() ? 1.15f : 0f;
     }
 
     // Static bridges read from WorldMixin (former standalone Weather module API).
@@ -1457,7 +1464,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public float tintB() { return curTintB; }
     public float tintAmount() { return gradingFromPreset() ? curTintAmt : 0f; }
     public float shafts() {
-        if (!postEnabled.isEnabled() || !lightShafts.isEnabled()) return 0f;
+        if (!postEnabled.isEnabled() || !lightShafts.isEnabled() || !sunLight.enabled()) return 0f;
         float base = gradingFromPreset() ? curShaftMul : 0.4f;
         return base * (shaftStrength.getFloat() / 100f) * (0.6f + 0.4f * postStrength());
     }

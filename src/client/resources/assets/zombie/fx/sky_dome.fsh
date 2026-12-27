@@ -133,11 +133,14 @@ vec3 applySun(vec3 dir, vec3 col) {
     col += discCol * dia * limb * uSunI * (0.46 + 0.40 * ext);
 
     // Animated corona rays (slow counter-rotation) + forward-scattering aureole.
-    float rays = 0.78 + 0.22 * sin(ang * 7.0 + uTime * 0.12 + sin(ang * 3.0 - uTime * 0.07) * 1.25);
-    rays *= 0.90 + 0.10 * sin(ang * 13.0 - uTime * 0.05);
-    float corona = pow(clamp(sd, 0.0, 1.0), 170.0) * rays;
-    float aureole = pow(clamp(sd, 0.0, 1.0), 10.0) * 0.16 + pow(clamp(sd, 0.0, 1.0), 3.0) * 0.07;
-    col += uSunColor * (corona * 0.26 + aureole) * uGlowI * (0.30 + 0.70 * ext);
+    // Skipped entirely when the sun light is off (the pow/sin cost is what tanks FPS facing the sun).
+    if (uGlowI > 0.001) {
+        float rays = 0.78 + 0.22 * sin(ang * 7.0 + uTime * 0.12 + sin(ang * 3.0 - uTime * 0.07) * 1.25);
+        rays *= 0.90 + 0.10 * sin(ang * 13.0 - uTime * 0.05);
+        float corona = pow(clamp(sd, 0.0, 1.0), 170.0) * rays;
+        float aureole = pow(clamp(sd, 0.0, 1.0), 10.0) * 0.16 + pow(clamp(sd, 0.0, 1.0), 3.0) * 0.07;
+        col += uSunColor * (corona * 0.26 + aureole) * uGlowI * (0.30 + 0.70 * ext);
+    }
     return col;
 }
 

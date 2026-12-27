@@ -241,7 +241,7 @@ public final class AmbienceSkyPass {
             color3(dome, "uHorizon", pal.hor);
             color3(dome, "uSunColor", pal.sun);
             dome.setFloat("uSunI", pal.sunI);
-            dome.setFloat("uGlowI", pal.glowI);
+            dome.setFloat("uGlowI", amb.sunLightOn() ? pal.glowI : 0f);
             dome.setFloat("uStarI", pal.starI * (1f - rainAmt * 0.85f));
             dome.setFloat("uMoonI", pal.moonI * (1f - rainAmt * 0.8f));
             if (capFogReady) {
