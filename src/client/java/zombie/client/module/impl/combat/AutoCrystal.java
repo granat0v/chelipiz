@@ -270,7 +270,7 @@ public final class AutoCrystal extends Module {
     }
 
     /** Hotbar select the way a real keypress does it: client slot + the slot packet, no clicks. */
-    private static void selectSlot(ClientPlayerEntity player, int slot) {
+    private void selectSlot(ClientPlayerEntity player, int slot) {
         if (player.getInventory().getSelectedSlot() != slot) {
             player.getInventory().setSelectedSlot(slot);
             if (player.networkHandler != null) {
