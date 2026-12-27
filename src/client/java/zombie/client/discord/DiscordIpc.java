@@ -1,11 +1,16 @@
 package zombie.client.discord;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.multiplayer.AddServerScreen;
+import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 
 import java.io.IOException;
 import java.net.StandardProtocolFamily;
 import java.net.UnixDomainSocketAddress;
+import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
@@ -18,21 +23,35 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Discord Rich Presence over the local IPC pipe/socket, connected once at game start.
- * Best effort and silent: without Discord running, or without an app id
- * ({@code -Dzombie.discord.appid=...} from discord.dev), nothing happens.
+ * Discord Rich Presence, following the ThunderHack-Recode DiscordRPC logic: the
+ * player avatar rides in the small image as an external minotar helm URL with the
+ * nickname as its hover text, the details line follows the current screen (menu
+ * phrases, server address, singleplayer), and presence is refreshed every 2 s.
+ * Transport is the local IPC pipe/socket instead of the native discord-rpc library;
+ * external images are passed in the {@code mp:external/<app id>/<url>} form the SDK
+ * would produce. Best effort and silent when Discord is not running.
  */
 public final class DiscordIpc {
-    private static final String APP_ID = System.getProperty("zombie.discord.appid", "").trim();
+    // Discord application id (ThunderHack-Recode's, from their RPC module);
+    // override with -Dzombie.discord.appid=<your app id>.
+    private static final String APP_ID = System.getProperty("zombie.discord.appid", "1093053626198523935").trim();
+    private static final String LARGE_IMAGE_URL = "https://i.imgur.com/yY0z2Uq.gif";
+    private static final String REPO_URL = "https://github.com/granat0v/chelipiz";
+    private static final String[] MENU_PHRASES = {
+            "Паркурит", "Репортит читеров", "Трогает траву", "Спрашивает как забиндить", "Репортит баги", "Смотрит стримы"
+    };
     private static final Object WRITE_LOCK = new Object();
 
     private static volatile boolean running;
     private static volatile boolean connected;
     private static volatile FileChannel pipe;
     private static volatile SocketChannel sock;
+    private static volatile String snapDetails = "";
+    private static volatile String snapSmallText = "";
+    private static volatile String snapAvatarUrl = "";
     private static long startedAt;
-    private static String lastState = "";
-    private static String lastDetails = "";
+    private static long lastPhraseAt;
+    private static int phraseIdx;
 
     private DiscordIpc() {
     }
@@ -48,15 +67,47 @@ public final class DiscordIpc {
         t.start();
     }
 
+    /** Refreshes the presence snapshot from the client state; called every client tick. */
     public static void tick(MinecraftClient client) {
-        if (!running || !connected || client == null) {
+        if (!running || client == null) {
             return;
         }
-        String name = client.getSession() != null ? client.getSession().getUsername() : "";
-        String state = client.world != null ? "В игре" : "В главном меню";
-        if (!state.equals(lastState) || !name.equals(lastDetails)) {
-            sendActivity(name, state);
+        String name = "";
+        try {
+            if (client.getSession() != null) {
+                name = client.getSession().getUsername();
+            }
+        } catch (Throwable ignored) {
         }
+        if (name == null) {
+            name = "";
+        }
+        snapDetails = computeDetails(client);
+        snapSmallText = name.isEmpty() ? "" : "logged as - " + name;
+        snapAvatarUrl = name.isEmpty() ? "" : "https://minotar.net/helm/" + name + "/100.png";
+    }
+
+    private static String computeDetails(MinecraftClient client) {
+        try {
+            if (client.currentScreen instanceof TitleScreen
+                    || client.currentScreen instanceof MultiplayerScreen
+                    || client.currentScreen instanceof AddServerScreen) {
+                long now = System.currentTimeMillis();
+                if (now - lastPhraseAt > 60_000L) {
+                    lastPhraseAt = now;
+                    phraseIdx = (int) (Math.random() * MENU_PHRASES.length);
+                }
+                return MENU_PHRASES[phraseIdx];
+            }
+            if (client.getCurrentServerEntry() != null) {
+                return "Играет на " + client.getCurrentServerEntry().address;
+            }
+            if (client.isInSingleplayer()) {
+                return "Играет в одиночке";
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
     }
 
     private static void loop() {
@@ -64,12 +115,12 @@ public final class DiscordIpc {
             try {
                 if (connect()) {
                     connected = true;
-                    lastState = "";
-                    lastDetails = "";
-                    sendActivity("", "В главном меню");
-                    ByteBuffer buf = ByteBuffer.allocate(8192);
-                    while (connected && readMore(buf) >= 0) {
-                        // Discord frames are discarded; we only keep the pipe alive.
+                    Thread reader = new Thread(DiscordIpc::readLoop, "Zombie-DiscordIPC-Reader");
+                    reader.setDaemon(true);
+                    reader.start();
+                    while (connected) {
+                        sendActivity();
+                        Thread.sleep(2000L);
                     }
                 }
             } catch (Throwable ignored) {
@@ -82,6 +133,19 @@ public final class DiscordIpc {
             } catch (InterruptedException e) {
                 return;
             }
+        }
+    }
+
+    private static void readLoop() {
+        ByteBuffer buf = ByteBuffer.allocate(8192);
+        try {
+            while (connected && readMore(buf) >= 0) {
+                // Discord frames are discarded; we only keep the pipe alive.
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            connected = false;
+            closeQuietly();
         }
     }
 
@@ -122,17 +186,37 @@ public final class DiscordIpc {
         return true;
     }
 
-    private static void sendActivity(String details, String state) {
-        lastDetails = details;
-        lastState = state;
+    private static String external(String url) {
+        return "mp:external/" + APP_ID + "/" + URLEncoder.encode(url, StandardCharsets.UTF_8);
+    }
+
+    private static void sendActivity() {
         JsonObject activity = new JsonObject();
-        if (!details.isEmpty()) {
+        String details = snapDetails;
+        if (details != null && !details.isEmpty()) {
             activity.addProperty("details", details);
         }
-        activity.addProperty("state", state);
+        JsonObject assets = new JsonObject();
+        assets.addProperty("large_image", external(LARGE_IMAGE_URL));
+        assets.addProperty("large_text", "ZombieClient");
+        String avatar = snapAvatarUrl;
+        if (avatar != null && !avatar.isEmpty()) {
+            assets.addProperty("small_image", external(avatar));
+            String smallText = snapSmallText;
+            if (smallText != null && !smallText.isEmpty()) {
+                assets.addProperty("small_text", smallText);
+            }
+        }
+        activity.add("assets", assets);
         JsonObject ts = new JsonObject();
         ts.addProperty("start", startedAt);
         activity.add("timestamps", ts);
+        JsonArray buttons = new JsonArray();
+        JsonObject button = new JsonObject();
+        button.addProperty("label", "Download");
+        button.addProperty("url", REPO_URL);
+        buttons.add(button);
+        activity.add("buttons", buttons);
         activity.addProperty("instance", false);
         JsonObject args = new JsonObject();
         args.addProperty("pid", ProcessHandle.current().pid());
