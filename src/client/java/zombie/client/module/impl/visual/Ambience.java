@@ -838,10 +838,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                         ((zombie.mixin.client.BossBarHudAccessor) mc.inGameHud.getBossBarHud()).zombie$bossBars();
                 if (shotBoss) {
                     if (!bars.containsKey(bossId)) {
-                        bars.put(bossId, new net.minecraft.client.gui.hud.ClientBossBar(bossId,
+                        var ctor = net.minecraft.client.gui.hud.ClientBossBar.class.getConstructors()[0];
+                        Object overlay = ctor.getParameterTypes()[4].getEnumConstants()[0];
+                        bars.put(bossId, (net.minecraft.client.gui.hud.ClientBossBar) ctor.newInstance(bossId,
                                 net.minecraft.text.Text.literal("Ифрит"), 0.72f,
-                                net.minecraft.entity.boss.BossBar.Color.RED,
-                                net.minecraft.entity.boss.BossBar.Overlay.PROGRESS));
+                                net.minecraft.entity.boss.BossBar.Color.RED, overlay));
                     }
                 } else {
                     bars.remove(bossId);
