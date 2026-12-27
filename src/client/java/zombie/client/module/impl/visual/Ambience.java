@@ -80,7 +80,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group 0: Sky dome
     private final BoolSetting skyDome = add(new BoolSetting("Sky dome", true)
-            .describe("Полностью заменяет небо: солнце, луна, облака и звёзды по режиму ниже"));
+            .describe("Полностью заменяет небо на уровне sky-пасса: солнце, луна и звёзды по режиму ниже, без облаков"));
     private final ModeSetting skyMode = add(new ModeSetting("Sky mode", "Авто",
             "Авто", "Ясно", "Утро", "Морозное утро", "Золотое утро", "Закат",
             "Красный закат", "Тёплый закат", "Летний вечер", "Ночь")

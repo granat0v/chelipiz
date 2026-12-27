@@ -3,20 +3,19 @@
 // ---------------------------------------------------------------------------
 // Procedural realistic sky dome (fully replaces the vanilla sky).
 // Analytic gradient sky + sun disc/halo + moon with phase shading + twinkling
-// stars & Milky Way + two-layer plane clouds (cumulus with sun silver-lining,
-// stretched cirrus). All colours come from per-mode palettes computed in Java;
-// the shader only shades. No raymarching: clouds are ray-plane intersections,
-// so there are no marching terraces.
+// stars & Milky Way. No clouds of any kind: the dome is clear sky only.
+// Drawn directly into the main framebuffer by the vanilla sky pass renderer
+// (see AmbienceSkyPass.drawSky), before terrain, so world geometry depth-tests
+// over it normally — nothing is composited on top of the finished frame.
+// All colours come from per-mode palettes computed in Java; this shader only
+// shades. Uniforms: sun/moon direction in world space, inverse view/proj.
 // ---------------------------------------------------------------------------
 
 uniform vec3 uSunDir;
 uniform vec3 uMoonDir;
-uniform vec3 uLightDir;
-uniform vec3 uCamPos;
 uniform mat4 uInvProj;
 uniform mat4 uInvView;
 uniform float uTime;
-uniform vec2 uWind;
 
 uniform vec3 uZenith;
 uniform vec3 uMid;
@@ -24,10 +23,6 @@ uniform vec3 uHorizon;
 uniform vec3 uSunColor;
 uniform float uSunI;
 uniform float uGlowI;
-uniform vec3 uCloudBase;
-uniform vec3 uCloudTop;
-uniform float uCover;
-uniform float uCirrus;
 uniform float uStarI;
 uniform float uMoonI;
 uniform vec3 uHazeColor;
@@ -37,7 +32,7 @@ uniform float uExposure;
 in vec2 vUv;
 out vec4 fragColor;
 
-// ---- noise -----------------------------------------------------------------
+// ---- noise (stars / milky way / moon surface) -------------------------------
 
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -62,18 +57,6 @@ float vnoise(vec2 p) {
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-float fbm(vec2 p) {
-    float v = 0.0;
-    float a = 0.55;
-    mat2 r = mat2(1.6, 1.2, -1.2, 1.6);
-    for (int i = 0; i < 5; i++) {
-        v += a * vnoise(p);
-        p = r * p;
-        a *= 0.52;
-    }
-    return v;
-}
-
 float fbm3(vec2 p) {
     float v = 0.0;
     float a = 0.55;
@@ -84,67 +67,6 @@ float fbm3(vec2 p) {
         a *= 0.52;
     }
     return v;
-}
-
-// ---- clouds ----------------------------------------------------------------
-
-// Density of the cumulus plane at world XZ (also used for light-warp sampling).
-float cumulusDensity(vec2 xz, float cover) {
-    vec2 p = xz * 0.0072;
-    float f = fbm(p);
-    // billow detail: a finer octave layer warped by the base shape
-    f = f * 0.72 + fbm3(p * 3.1 + vec2(f * 1.6, -f * 1.2)) * 0.38;
-    f = clamp((f - 0.14) * 1.45, 0.0, 1.0);
-    float th = 1.03 - cover * 0.95;
-    return smoothstep(th, th + 0.22, f);
-}
-
-vec3 applyCumulus(vec3 dir, vec3 sky) {
-    if (dir.y <= 0.004) return sky;
-    float H = uCamPos.y + 205.0;
-    float dist = (H - uCamPos.y) / dir.y;
-    vec2 base = uCamPos.xz + dir.xz * dist + uWind * uTime;
-    float cover = clamp(uCover * (0.92 + 0.08 * sin(uTime * 0.021 + 1.7)), 0.0, 1.0);
-    float d = cumulusDensity(base, cover);
-    float horizFade = smoothstep(0.004, 0.075, dir.y);
-    float fogFade = exp(-dist * 0.00030);
-    float a = clamp(d * 1.25, 0.0, 1.0) * horizFade * fogFade;
-    if (a <= 0.003) return sky;
-
-    // Silver lining: march a little toward the light source; where the cloud
-    // thins toward the light it glows, where it thickens it falls in shadow.
-    vec2 la = uLightDir.xz;
-    float ll = length(la);
-    vec2 toward = ll > 1e-4 ? la / ll : vec2(1.0, 0.0);
-    float dSun = cumulusDensity(base + toward * (10.0 + 26.0 * d), cover);
-    float shade = clamp(0.46 + (d - dSun) * 2.8, 0.0, 1.0);
-    vec3 ccol = mix(uCloudBase, uCloudTop, pow(shade, 0.72));
-    // self-shadow: thick cores darken toward their base colour
-    ccol = mix(ccol, uCloudBase * 0.82, smoothstep(0.35, 0.95, d) * 0.22);
-    // forward scattering: clouds near the sun glow through
-    float fw = pow(max(dot(dir, uSunDir), 0.0), 5.0);
-    ccol += uSunColor * fw * clamp(1.0 - dSun, 0.0, 1.0) * 0.38 * uGlowI;
-    return mix(sky, ccol, a);
-}
-
-vec3 applyCirrus(vec3 dir, vec3 sky) {
-    if (dir.y <= 0.01 || uCirrus <= 0.003) return sky;
-    float H = uCamPos.y + 620.0;
-    float dist = (H - uCamPos.y) / dir.y;
-    vec2 base = uCamPos.xz + dir.xz * dist + uWind * uTime * 0.6;
-    // stretched along the wind: sample in wind-aligned coordinates
-    vec2 w = uWind;
-    float wl = length(w);
-    vec2 along = wl > 1e-4 ? w / wl : vec2(1.0, 0.0);
-    vec2 perp = vec2(-along.y, along.x);
-    vec2 p = vec2(dot(base, perp) * 0.0031, dot(base, along) * 0.0017);
-    float f = fbm3(p + vec2(0.0, uTime * 0.004));
-    float d = smoothstep(0.56, 0.82, f);
-    float a = d * uCirrus * smoothstep(0.01, 0.09, dir.y) * exp(-dist * 0.00016);
-    vec3 ccol = mix(uCloudBase, uCloudTop, 0.55) * 1.06;
-    float fw = pow(max(dot(dir, uSunDir), 0.0), 3.0);
-    ccol += uSunColor * fw * 0.22 * uGlowI;
-    return mix(sky, ccol, clamp(a, 0.0, 1.0) * 0.50);
 }
 
 // ---- stars & milky way ------------------------------------------------------
@@ -233,8 +155,6 @@ void main() {
     col = applySun(dir, col);
     col = applyStars(dir, col);
     col = applyMoon(dir, col);
-    col = applyCirrus(dir, col);
-    col = applyCumulus(dir, col);
 
     // aerial perspective: distant sky melts into the fog colour at the horizon
     float hz = pow(1.0 - clamp(abs(h), 0.0, 1.0), 5.0) * uHazeI;

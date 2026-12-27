@@ -62,8 +62,6 @@ public abstract class GameRendererMixin {
         WetGroundRenderer.render();
         FxProfiler.end(FxProfiler.WET);
         FxProfiler.begin(FxProfiler.WORLD_FX);
-        zombie.client.render.fx.CrashBreadcrumb.mark("skyfx");
-        zombie.client.render.fx.AmbienceSkyPass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("snowsurf");
         zombie.client.render.fx.SnowSurfacePass.render();
         zombie.client.render.fx.CrashBreadcrumb.mark("blood");
@@ -106,18 +104,6 @@ public abstract class GameRendererMixin {
         if (CameraController.hideHand() || zombie.client.replay.ReplayRenderer.povHandActive()) {
             ci.cancel();
         }
-    }
-
-    /**
-     * Sky composite, right before the hand pass: in 1.21.11 Minecraft draws its own
-     * sky+clouds after the depth-clear point (where AmbienceSkyPass pass 1 runs), so
-     * the dome blend must happen here or vanilla repaints straight over it. The depth
-     * mask comes from the snapshot taken in pass 1 (main depth is cleared by now).
-     */
-    @Inject(method = "renderWorld", at = @At(value = "INVOKE",
-            target = "Lnet/minecraft/client/render/GameRenderer;renderHand(FZLorg/joml/Matrix4f;)V"))
-    private void zombie$skyComposite(RenderTickCounter tickCounter, CallbackInfo ci) {
-        zombie.client.render.fx.AmbienceSkyPass.compositeSky();
     }
 
     /** HandChams: the world is copied once leftovers are flushed, right before the hand is drawn. */
