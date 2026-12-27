@@ -302,8 +302,8 @@ public final class AttackAura extends Module {
 
     /** Predicted eye-to-target gap {@code ticks} ahead, both players keeping their velocity. */
     private boolean predictedInRange(ClientPlayerEntity player, LivingEntity entity, int ticks, double limit) {
-        Vec3d pp = player.getPos().add(player.getVelocity().multiply(ticks));
-        Vec3d tp = entity.getPos().add(entity.getVelocity().multiply(ticks));
+        Vec3d pp = player.getEntityPos().add(player.getVelocity().multiply(ticks));
+        Vec3d tp = entity.getEntityPos().add(entity.getVelocity().multiply(ticks));
         return Math.max(0.0, pp.distanceTo(tp) - 0.9) <= limit;
     }
 
@@ -816,7 +816,7 @@ public final class AttackAura extends Module {
     /** Is the physical key (real keyboard state) behind this binding held right now? */
     private static boolean physicalPressed(KeyBinding binding) {
         try {
-            InputUtil.Key key = binding.getBoundKey();
+            InputUtil.Key key = InputUtil.fromTranslationKey(binding.getBoundKeyTranslationKey());
             long handle = mc.getWindow().getHandle();
             if (key.getCategory() == InputUtil.Type.MOUSE) {
                 return GLFW.glfwGetMouseButton(handle, key.getCode()) == GLFW.GLFW_PRESS;
