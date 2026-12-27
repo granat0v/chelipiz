@@ -235,11 +235,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return AquaRenderer.fromGuiScaled(guiScaledY) / currentGuiScale();
     }
 
+    /**
+     * Enforces only the minimums on the stored size. The screen maximum is applied at display
+     * time by {@link #clampedTargetW()}/{@link #clampedTargetH()} — never baked into the stored
+     * size, or a transient first-frame screen size would shrink the panel for good.
+     */
     private void clampSize() {
-        float maxW = Math.max(MIN_W, screenW - 24f);
-        float maxH = Math.max(MIN_H, screenH - 24f);
-        panelW = Math.max(MIN_W, Math.min(maxW, panelW));
-        panelH = Math.max(MIN_H, Math.min(maxH, panelH));
+        panelW = Math.max(MIN_W, panelW);
+        panelH = Math.max(MIN_H, panelH);
     }
 
     private float clampedTargetW() {
