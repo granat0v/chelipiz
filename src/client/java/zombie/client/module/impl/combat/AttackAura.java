@@ -857,6 +857,7 @@ public final class AttackAura extends Module {
         if (stack == null || stack.isEmpty()) {
             return 0;
         }
+        int level = 0;
         for (var entry : stack.getEnchantments().getEnchantmentEntries()) {
             if (entry.getKey().matchesKey(key)) {
                 level += entry.getIntValue();
