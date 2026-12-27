@@ -5,6 +5,27 @@
 
 ---
 
+## R33 — Combat снесён до нуля: остались только визуалы
+
+Прошлый combat-стек (AttackAura, AutoCrystal и вся его «утилита») удалён целиком —
+переписываем с нуля, без наследства старых решений.
+
+- Удалено: `AttackAura`, `AutoCrystal`, вся `combat/`-логика (`BypassProfile`,
+  `CritLogic`, `CrystalDamage`), сайлент-ротации (`util/Rotations`), голова тика
+  (`util/TickOrder`) и миксины стойки — `SilentRotationMixin`, `AuraMovementMixin`,
+  `SilentAimRenderMixin`, `InputAccessor`. Из `Module` убран хук `onTickStart`, из
+  `ZombieClient` — его вызов; в конфиге больше нет переименования `KillAura`.
+- Осталось и работает как раньше: `FakePlayer` с манекеном (`FakePlayerEntity`,
+  вся ванильная математика урона у него), `TotemPops` (его слушают HUD, теги,
+  чамсы и Ambience), `AntiBot`, `PvPStats`.
+- Подчищены висячие упоминания: строки в `lang/ru.json` и описания настроек
+  больше не ссылаются на удалённый модуль.
+
+Следующий шаг — combat с чистого листа: новые ротации, новые тайминги, аура и
+кристаллы как отдельные системы, каждая со своим тестом в сборке.
+
+---
+
 ## R32 — AutoCrystal вернулся, уже на новом combat-стеке
 
 Ставка и подрыв кристаллов переписаны заново поверх той же стойки, что и AttackAura:

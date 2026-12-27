@@ -1,8 +1,6 @@
 package zombie.client.module.impl;
 
 import zombie.client.module.Module;
-import zombie.client.module.impl.combat.AttackAura;
-import zombie.client.module.impl.combat.AutoCrystal;
 import zombie.client.module.impl.combat.FakePlayer;
 import zombie.client.module.impl.render.AspectRatio;
 import zombie.client.module.impl.render.BetterMinecraft;
@@ -47,7 +45,7 @@ public final class Modules {
 
     public static List<Module> create() {
         return List.of(
-                new AttackAura(), new AutoCrystal(), new AntiBot(), new FakePlayer(),
+                new AntiBot(), new FakePlayer(),
                 // visuals: combat marks first, then world effects, then camera and screen tweaks
                 new TargetEsp(), new Breadcrumbs(), new Esp(), new Chams(), new HandChams(), new SwingAnimation(), new CustomHand(), new Crosshair(), new DamageNumbers(), new Tags(),
                 new KillEffect(), new TotemPopChams(), new Trajectories(), new ArrowTrails(), new Drops(),

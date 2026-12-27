@@ -22,14 +22,14 @@ import java.util.Set;
 
 /**
  * Friends: the middle mouse button on a player adds or removes them, {@code .friends} in the chat manages the
- * list. AttackAura leaves friends alone; ESP, Chams and TargetESP draw them in the friend colour; the island tells
+ * list. Combat modules leave friends alone; ESP, Chams and TargetESP draw them in the friend colour; the island tells
  * when a friend joins or leaves the server.
  */
 public final class Friends extends Module {
     private final BoolSetting middleClick = add(new BoolSetting("Middle click", true)
             .describe("The middle mouse button on a player adds or removes a friend"));
     private final BoolSetting protect = add(new BoolSetting("Don't attack", true)
-            .describe("AttackAura skips friends"));
+            .describe("Combat modules skip friends"));
     private final MultiSetting highlight = add(new MultiSetting("Highlight", List.of("ESP", "Chams", "TargetESP", "Tags"),
             "ESP", "Chams", "TargetESP", "Tags").describe("Where friends get the friend colour"));
     private final ColorSetting colour = add(new ColorSetting("Friend colour", 0xFF5BE38C, false));
@@ -52,7 +52,7 @@ public final class Friends extends Module {
         return f != null && f.isEnabled() ? f : null;
     }
 
-    /** AttackAura and friends: true when this entity is a friend that must not be hit. */
+    /** Every combat module and friends: true when this entity is a friend that must not be hit. */
     public static boolean protects(Entity e) {
         Friends f = on();
         return f != null && f.protect.isEnabled() && FriendList.is(e);

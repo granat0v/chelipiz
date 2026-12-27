@@ -157,10 +157,6 @@ public abstract class Module {
     public void onTick() {
     }
 
-    /** Head-of-tick phase (before the movement packet) — combat actions belong here. */
-    public void onTickStart() {
-    }
-
     /** Short state shown next to the name in the module list, usually the mode. */
     public String suffix() {
         String own = getSuffix();
