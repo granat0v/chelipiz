@@ -137,7 +137,7 @@ vec3 applySun(vec3 dir, vec3 col) {
     rays *= 0.92 + 0.08 * sin(ang * 13.0 - uTime * 0.05);
     float corona = pow(clamp(sd, 0.0, 1.0), 170.0) * rays;
     float aureole = pow(clamp(sd, 0.0, 1.0), 10.0) * 0.16 + pow(clamp(sd, 0.0, 1.0), 3.0) * 0.055;
-    col += uSunColor * (corona * 0.26 + aureole) * uGlowI * (0.30 + 0.70 * ext);
+    col += uSunColor * (corona * 0.20 + aureole) * uGlowI * (0.30 + 0.70 * ext);
     return col;
 }
 
