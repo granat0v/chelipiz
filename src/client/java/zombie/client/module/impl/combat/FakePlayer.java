@@ -3,7 +3,6 @@ package zombie.client.module.impl.combat;
 import zombie.client.i18n.Lang;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
-import zombie.client.module.impl.combat.fake.DamageMath;
 import zombie.client.module.impl.combat.fake.FakePlayerEntity;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ModeSetting;
@@ -153,10 +152,10 @@ public final class FakePlayer extends Module {
                     Items.NETHERITE_BOOTS};
         };
         float[] stats = switch (armor.get()) {
-            case "Diamond" -> DamageMath.DIAMOND;
-            case "Iron" -> DamageMath.IRON;
-            case "None" -> DamageMath.NONE;
-            default -> DamageMath.NETHERITE;
+            case "Diamond" -> FakePlayerEntity.DIAMOND;
+            case "Iron" -> FakePlayerEntity.IRON;
+            case "None" -> FakePlayerEntity.NONE;
+            default -> FakePlayerEntity.NETHERITE;
         };
         EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
         int level = set == null ? 0 : (int) Math.round(protection.get());
@@ -274,8 +273,8 @@ public final class FakePlayer extends Module {
         ItemStack weapon = player.getMainHandStack();
         float charge = player.getAttackCooldownProgress(0.5f);
         float base = attackDamage(player, weapon);
-        float enchant = charge * DamageMath.sharpness(level(weapon, Enchantments.SHARPNESS));
-        float damage = base * DamageMath.cooldownModifier(charge);
+        float enchant = charge * FakePlayerEntity.sharpness(level(weapon, Enchantments.SHARPNESS));
+        float damage = base * FakePlayerEntity.cooldownModifier(charge);
         if (damage <= 0f && enchant <= 0f) {
             return;
         }
@@ -285,9 +284,9 @@ public final class FakePlayer extends Module {
             target.sound(SoundEvents.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1f, 1f);
         }
         boolean smash = weapon.getItem() instanceof MaceItem
-                && DamageMath.maceSmash(player.fallDistance, player.isGliding());
+                && FakePlayerEntity.maceSmash(player.fallDistance, player.isGliding());
         if (smash) {
-            damage += DamageMath.maceBonus(player.fallDistance, level(weapon, Enchantments.DENSITY));
+            damage += FakePlayerEntity.maceBonus(player.fallDistance, level(weapon, Enchantments.DENSITY));
         }
         boolean crit = strong && player.fallDistance > 0 && !player.isOnGround() && !player.isClimbing()
                 && !player.isTouchingWater() && !player.hasStatusEffect(StatusEffects.BLINDNESS)
@@ -409,8 +408,8 @@ public final class FakePlayer extends Module {
             return;
         }
         float exposure = ExplosionImpl.calculateReceivedDamage(center, target);
-        float raw = DamageMath.explosion(dist, power, exposure);
-        float scaled = DamageMath.difficulty(raw, mc.world.getDifficulty().getId());
+        float raw = FakePlayerEntity.explosion(dist, power, exposure);
+        float scaled = FakePlayerEntity.difficulty(raw, mc.world.getDifficulty().getId());
         FakePlayerEntity.Result result = target.hurt(mc.world.getDamageSources().generic(), scaled, true, 0, center);
         double strength = (1.0 - dist) * exposure * (1.0 - target.explosionKnockbackResistance);
         Vec3d dir = target.getEyePos().subtract(center).normalize();
