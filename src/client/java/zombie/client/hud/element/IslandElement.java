@@ -105,6 +105,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private final Anim bossAppear = new Anim(0f, 7f);
     private final Anim bossTrail = new Anim(1f, 1.6f);
     private final FadeText health = new FadeText();
+    private final FadeText bossFade = new FadeText();
     private final Readouts readouts = new Readouts();
     private final Anim rowW = new Anim(-1f, 12f);
     private final Anim rowPresence = new Anim(0f, 9f);
@@ -930,7 +931,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
             drawDragged(c, frame, x, y);
         }
 
-        drawBossOverlay(c, px, y, topH);
+        drawBossOverlay(c, px, y, frame.dt);
     }
 
     private void drawCards(Canvas c, HudFrame frame, int row, float y, float cy) {
@@ -1084,33 +1085,32 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.text(Fonts.TEXT_BOLD, hpUnit, right - unitW, cy, 10.2f, color);
     }
 
-    /** Boss bar floating above the pill: no panel, just title and a thin flat bar, easing in and out. */
-    private void drawBossOverlay(Canvas c, float px, float y, float topH) {
+    /**
+     * Boss bar next to the pill: one strict row — name left, percent right — over a thin flat bar,
+     * exactly as wide as the pill and centered on it. No panel, no shadow text, no trail ghost.
+     * It sits above the pill when there is room, otherwise below the whole pill (both rows).
+     */
+    private void drawBossOverlay(Canvas c, float px, float y, float dt) {
         float a = bossAppear.get();
         if (a < 0.01f || bossId == null || bossName == null) {
             return;
         }
         float cx = px + pillW * 0.5f;
-        float bw = Math.max(120f, Math.min(340f, pillW * 0.9f));
-        boolean above = y > 30f;
-        float by = above ? y - 13f - 5f * (1f - a) : y + topH + 6f + 4f * (1f - a);
-        c.pushAlpha(a);
-        String name = Fonts.TEXT_BOLD.trim(bossName, 8.8f, bw);
-        c.textCentered(Fonts.TEXT_BOLD, name, cx, by - 3.4f, 8.8f, Colors.alpha(0xFF000000, 0.45f));
-        c.textCentered(Fonts.TEXT_BOLD, name, cx, by - 4.2f, 8.8f, Theme.TEXT);
+        float bw = Math.max(140f, Math.min(340f, pillW));
         float bx = cx - bw * 0.5f;
-        c.rect(bx - 1f, by - 1f, bw + 2f, 5f, 2.5f, Colors.alpha(0xFF000000, 0.28f));
+        boolean above = y > 34f;
+        float by = above ? y - 15f - 5f * (1f - a) : y + height + 10f + 4f * (1f - a);
+        c.pushAlpha(a);
+        String pct = Math.round(bossBar.get() * 100f) + "%";
+        float pctW = Fonts.TEXT_BOLD.width(pct, 8.8f);
+        String name = Fonts.TEXT_BOLD.trim(bossName, 8.8f, Math.max(30f, bw - pctW - 12f));
+        c.text(Fonts.TEXT_BOLD, name, bx, by - 4.5f, 8.8f, Theme.TEXT);
+        bossFade.drawRight(c, Fonts.TEXT_BOLD, pct, bx + bw, by - 4.5f, 8.8f, Theme.TEXT_DIM, dt);
         c.rect(bx, by, bw, 3f, 1.5f, Colors.alpha(0xFFFFFFFF, 0.16f));
         float p = bossBar.get();
-        float trail = bossTrail.get();
-        if (trail > p + 0.002f) {
-            c.rect(bx + bw * p, by, bw * (trail - p), 3f, 1.5f, Colors.withAlpha(bossColor, 90));
-        }
         if (p > 0.002f) {
             c.rect(bx, by, bw * p, 3f, 1.5f, bossColor);
         }
-        String pct = Math.round(p * 100f) + "%";
-        c.text(Fonts.TEXT_BOLD, pct, bx + bw + 7f, by + 1.5f, 8f, Theme.TEXT);
         c.popAlpha();
     }
 
