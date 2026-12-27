@@ -361,7 +361,6 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
 ' "t6000|wclear|boss" > "$RUN/config/zombie/ambience_shot.txt"
     sleep 7.0
     fast_shot "atmo_hud"
-    cp "$RUN/config/zombie/boss_debug.txt" "$CAP/boss_debug.txt" 2>/dev/null || true
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6

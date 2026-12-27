@@ -847,25 +847,29 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                             }
                             Object[] args = new Object[types.length];
                             for (int i = 0; i < types.length; i++) {
-                                if (types[i] == java.util.UUID.class) {
+                                Class<?> tp = types[i];
+                                if (tp == java.util.UUID.class) {
                                     args[i] = bossId;
-                                } else if (types[i] == net.minecraft.text.Text.class) {
+                                } else if (tp == net.minecraft.text.Text.class) {
                                     args[i] = net.minecraft.text.Text.literal("Ифрит");
-                                } else if (types[i] == float.class || types[i] == Float.class) {
+                                } else if (tp == float.class || tp == Float.class) {
                                     args[i] = 0.72f;
-                                } else if (types[i] == net.minecraft.entity.boss.BossBar.Color.class) {
+                                } else if (tp == double.class || tp == Double.class) {
+                                    args[i] = 0.72d;
+                                } else if (tp == int.class || tp == Integer.class) {
+                                    args[i] = 0;
+                                } else if (tp == long.class || tp == Long.class) {
+                                    args[i] = 0L;
+                                } else if (tp == boolean.class || tp == Boolean.class) {
+                                    args[i] = false;
+                                } else if (tp == net.minecraft.entity.boss.BossBar.Color.class) {
                                     args[i] = net.minecraft.entity.boss.BossBar.Color.RED;
-                                } else if (types[i].isEnum()) {
-                                    args[i] = types[i].getEnumConstants()[0];
+                                } else if (tp.isEnum()) {
+                                    args[i] = tp.getEnumConstants()[0];
                                 }
                             }
                             ctor.setAccessible(true);
                             bars.put(bossId, (net.minecraft.client.gui.hud.ClientBossBar) ctor.newInstance(args));
-                            try {
-                                Files.writeString(Path.of("config/zombie/boss_debug.txt"),
-                                        "put ok bars=" + bars.size() + " ctorParams=" + java.util.Arrays.toString(types));
-                            } catch (Throwable ignored) {
-                            }
                             break;
                         }
                     }
@@ -874,10 +878,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 }
             } catch (Throwable t) {
                 System.err.println("[shot-boss] " + t);
-                try {
-                    Files.writeString(Path.of("config/zombie/boss_debug.txt"), "FAIL " + t);
-                } catch (Throwable ignored) {
-                }
             }
         }
         if (mc.player != null && (!Float.isNaN(shotYaw) || !Float.isNaN(shotPitch))) {
