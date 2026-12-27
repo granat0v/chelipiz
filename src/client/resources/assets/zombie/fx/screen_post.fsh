@@ -143,18 +143,19 @@ void main() {
             }
         }
 
-        // Sun glare / lens bloom: halo + horizontal anamorphic streak + faint ghost, occluded by terrain.
+        // Sun glare: a soft halo hugging the sky around the projected sun. It is gated
+        // per-pixel by the depth snapshot, so it lives in the sky and is hidden behind
+        // terrain (the old screen-wide streak and mirrored ghost read as flat 2D overlays).
         // R25: gains are capped (soft knee on the strength) so looking at the sun stays pleasant.
         if (uGlareStrength > 0.001 && uSunFacing > 0.005) {
             vec2 toSun = vUv - uSunUv;
             float rSun = length(toSun);
             float sunOpen = smoothstep(0.9997, 0.99999, decodeDepth(clamp(uSunUv, 0.001, 0.999)));
             if (sunOpen > 0.01) {
+                float fragOpen = smoothstep(0.99985, 0.999995, decodeDepth(vUv));
                 float gSoft = uGlareStrength / (1.0 + 0.30 * uGlareStrength); // 1.0 -> 0.77, 2.0 -> 1.25
                 float halo = exp(-rSun * 3.0) * 0.30 + exp(-rSun * 16.0) * 0.48;
-                float streak = exp(-abs(toSun.y) * 46.0) * exp(-abs(toSun.x) * 2.0) * 0.22;
-                float ghost = exp(-length(vUv - (1.0 - uSunUv)) * 9.0) * 0.05;
-                graded += uGlareColor * (halo + streak + ghost) * gSoft * uSunFacing * sunOpen * 0.62;
+                graded += uGlareColor * halo * gSoft * uSunFacing * sunOpen * fragOpen * 0.75;
             }
         }
 
