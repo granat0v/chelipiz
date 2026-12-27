@@ -100,11 +100,44 @@ vec3 applyStars(vec3 dir, vec3 sky) {
 
 vec3 applySun(vec3 dir, vec3 col) {
     float sd = dot(dir, uSunDir);
-    float dia = smoothstep(0.99980, 0.99993, sd);
-    float halo = pow(clamp(sd, 0.0, 1.0), 420.0) * 0.40
-               + pow(clamp(sd, 0.0, 1.0), 48.0) * 0.16
-               + pow(clamp(sd, 0.0, 1.0), 6.0) * 0.05;
-    col += uSunColor * (dia * uSunI * 2.2 + halo * uGlowI);
+    float elev = uSunDir.y;
+    // Tangent-plane coords around the sun (approx. radians from disc centre).
+    vec3 upRef = abs(uSunDir.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+    vec3 t1 = normalize(cross(uSunDir, upRef));
+    vec3 t2 = cross(uSunDir, t1);
+    vec3 tang = dir - uSunDir * sd;
+    vec2 sp = vec2(dot(tang, t1), dot(tang, t2)) / max(sd, 1e-4);
+    float ang = atan(sp.y, sp.x);
+    float r = length(sp);
+
+    // Atmospheric refraction: a low sun's disc is squashed vertically.
+    float horizonBand = exp(-max(elev, 0.0) * 7.0);
+    vec2 rsp = vec2(sp.x, sp.y * (1.0 + 0.28 * horizonBand));
+    float rr = length(rsp);
+
+    // Living rim: slow heat shimmer wobbles the disc edge (near-disc only).
+    float diaR = 0.0175;
+    float shim = 0.0;
+    if (rr < diaR * 2.5) {
+        shim = (fbm3(sp * 190.0 + vec2(uTime * 0.31, -uTime * 0.23)) - 0.5) * 0.05;
+    }
+    float dia = 1.0 - smoothstep(diaR * 0.94, diaR * 1.03, rr + shim * diaR);
+
+    // Limb darkening: disc centre brighter than the rim, like a real photosphere.
+    float limb = clamp(1.0 - 0.62 * pow(clamp(rr / diaR, 0.0, 1.0), 1.6), 0.30, 1.0);
+
+    // Extinction: low sun dimmer + redder, high sun white-hot.
+    float ext = smoothstep(-0.06, 0.22, elev);
+    vec3 discCol = mix(uSunColor * vec3(1.05, 0.62, 0.38),
+                       mix(uSunColor, vec3(1.0, 0.99, 0.96), 0.55), ext);
+    col += discCol * dia * limb * uSunI * (0.55 + 0.50 * ext);
+
+    // Animated corona rays (slow counter-rotation) + forward-scattering aureole.
+    float rays = 0.72 + 0.28 * sin(ang * 7.0 + uTime * 0.12 + sin(ang * 3.0 - uTime * 0.07) * 1.25);
+    rays *= 0.86 + 0.14 * sin(ang * 13.0 - uTime * 0.05);
+    float corona = pow(clamp(sd, 0.0, 1.0), 170.0) * rays;
+    float aureole = pow(clamp(sd, 0.0, 1.0), 10.0) * 0.16 + pow(clamp(sd, 0.0, 1.0), 3.0) * 0.055;
+    col += uSunColor * (corona * 0.42 + aureole) * uGlowI * (0.30 + 0.70 * ext);
     return col;
 }
 

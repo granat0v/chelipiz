@@ -129,7 +129,8 @@ void main() {
             float radialFalloff = exp(-rSun * 1.75) * smoothstep(1.25, 0.05, rSun);
             if (radialFalloff > 0.01) {
                 float ray = traceGodRays(vUv, uSunUv);
-                float corona = exp(-rSun * 6.0) * smoothstep(0.9996, 0.99998, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
+                float fragOpenRays = smoothstep(0.99935, 0.99997, texture(uDepth, vUv).r);
+                float corona = exp(-rSun * 6.0) * fragOpenRays * smoothstep(0.9996, 0.99998, texture(uDepth, clamp(uSunUv, 0.001, 0.999)).r);
                 // Soft warm shafts pouring out from sky breaks — zero ugly pinwheel stripes
                 graded += uShaftColor * (ray * radialFalloff * 0.34 + corona * 0.14) * uShafts * uSunFacing;
             }

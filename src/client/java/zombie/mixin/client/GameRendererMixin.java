@@ -58,6 +58,9 @@ public abstract class GameRendererMixin {
         if (!zombie.client.render.world.WorldProjection.settled()) {
             return;
         }
+        // Snapshot the live terrain depth before the clear below: ScreenPost's
+        // sun glare / god rays run after the clear and must occlude by terrain.
+        zombie.client.render.fx.DepthSnapshot.capture();
         FxProfiler.begin(FxProfiler.WET);
         WetGroundRenderer.render();
         FxProfiler.end(FxProfiler.WET);

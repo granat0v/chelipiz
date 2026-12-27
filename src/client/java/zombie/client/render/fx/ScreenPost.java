@@ -149,7 +149,11 @@ public final class ScreenPost {
             glBindTexture(GL_TEXTURE_2D, SCENE.texture());
             glBindSampler(0, sampler);
 
-            int depthId = (target.getDepthAttachment() instanceof GlTexture dt) ? dt.getGlId() : 0;
+            // Real terrain depth of this frame (snapshot taken before the vanilla
+            // depth clear); the live attachment is hand-cleared by now and would
+            // make glare/shafts shine through blocks.
+            int depthId = DepthSnapshot.readyFor(width, height) ? DepthSnapshot.textureId()
+                    : (target.getDepthAttachment() instanceof GlTexture dt) ? dt.getGlId() : 0;
             glActiveTexture(GL_TEXTURE1);
             glBindTexture(GL_TEXTURE_2D, depthId);
             glBindSampler(1, depthSampler);
