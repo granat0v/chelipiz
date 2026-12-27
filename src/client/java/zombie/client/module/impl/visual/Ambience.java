@@ -861,6 +861,11 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                             }
                             ctor.setAccessible(true);
                             bars.put(bossId, (net.minecraft.client.gui.hud.ClientBossBar) ctor.newInstance(args));
+                            try {
+                                Files.writeString(Path.of("config/zombie/boss_debug.txt"),
+                                        "put ok bars=" + bars.size() + " ctorParams=" + java.util.Arrays.toString(types));
+                            } catch (Throwable ignored) {
+                            }
                             break;
                         }
                     }
@@ -869,6 +874,10 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                 }
             } catch (Throwable t) {
                 System.err.println("[shot-boss] " + t);
+                try {
+                    Files.writeString(Path.of("config/zombie/boss_debug.txt"), "FAIL " + t);
+                } catch (Throwable ignored) {
+                }
             }
         }
         if (mc.player != null && (!Float.isNaN(shotYaw) || !Float.isNaN(shotPitch))) {
