@@ -58,11 +58,11 @@ public final class Optimazer extends Module {
 
     @SuppressWarnings("unused")
     private final ActionSetting optimizeButton = add(new ActionSetting("Оптимизировать", Icons.BOLT, this::runOneClick)
-            .busyWhen(() -> optimizingUntilNs != 0, "Оптимизирую…")
+            .busyWhen(this::isOptimizing, "Оптимизирую…")
             .busyProgress(this::optimizeProgress)
             .describe("Применить оптимальные настройки под ваше железо и показать замер FPS до и после"));
     private final ActionSetting maxFpsButton = add(new ActionSetting("Макс. FPS", Icons.BOLT, this::runMaxClick)
-            .busyWhen(() -> optimizingUntilNs != 0, "Оптимизирую…")
+            .busyWhen(this::isOptimizing, "Оптимизирую…")
             .busyProgress(this::optimizeProgress)
             .describe("Агрессивный пресет: частицы минимум, дальность сущностей 0.5, облака и бленд биомов выкл, FPS без капа. Дистанции прорисовки не трогает; откат — выключить модуль"));
     private final ActionSetting openModsButton = add(new ActionSetting("Папка mods", Icons.FOLDER, Optimazer::openModsFolder)
@@ -173,6 +173,10 @@ public final class Optimazer extends Module {
         } else {
             optionsAppliedOnce = false;
         }
+    }
+
+    private boolean isOptimizing() {
+        return optimizingUntilNs != 0;
     }
 
     private double optimizeProgress() {
