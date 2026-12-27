@@ -78,30 +78,16 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             () -> openPageAction.run())
             .describe("Настройка погоды и времени, сезонов, снега, дождя, молний и цветокора"));
 
-    // ------------------------------------------------------------------ Group 0: Sky dome
-    private final BoolSetting skyDome = add(new BoolSetting("Sky dome", true)
-            .describe("Полностью заменяет небо на уровне sky-пасса: солнце, луна и звёзды по режиму ниже, без облаков"));
-    private final ModeSetting skyMode = add(new ModeSetting("Sky mode", "Авто",
-            "Авто", "Ясно", "Утро", "Морозное утро", "Золотое утро", "Закат",
+    // ------------------------------------------------------------------ Group 0: Sky (always replaces vanilla sky while Ambience is on)
+    private final ModeSetting skyMode = add(new ModeSetting("Режим неба", "Ясно",
+            "Ясно", "Утро", "Морозное утро", "Золотое утро", "Закат",
             "Красный закат", "Тёплый закат", "Летний вечер", "Ночь")
-            .visibleWhen(skyDome::isEnabled)
-            .describe("Режим неба; «Авто» следует за временем суток"));
+            .describe("Пресет неба: палитра и время суток всегда соответствуют режиму, ванильное небо при включённой атмосфере убирается автоматически"));
 
-    // ------------------------------------------------------------------ Group 1: Weather, time & sun glare
-    // Former standalone Weather module, now living here: forced precipitation + own time of day.
+    // ------------------------------------------------------------------ Group 1: Weather
     private final ModeSetting weatherOverride = add(new ModeSetting("Weather", "Server",
             "Server", "Clear", "Rain", "Thunderstorm")
             .describe("Force clear skies, rain or a thunderstorm for this client only (server weather untouched)"));
-    private final BoolSetting ownTime = add(new BoolSetting("Own time of day", false)
-            .describe("Freeze the client clock at the slider below; sun glare and grading follow it"));
-    private final NumberSetting ownTimeTicks = add(new NumberSetting("Time of day", 6000, 0, 24000, 100).suffix(" тик")
-            .visibleWhen(ownTime::isEnabled)
-            .describe("0 = dawn, 6000 = noon, 12000 = sunset, 18000 = midnight"));
-    // Sun glare (lens halo + anamorphic streak in post)
-    private final BoolSetting sunGlare = add(new BoolSetting("Sun glare", true)
-            .describe("Bright halo, anamorphic streak and ghost flare when you look toward the sun"));
-    private final NumberSetting sunGlareStrength = add(new NumberSetting("Glare strength", 100, 0, 200, 5).suffix("%")
-            .visibleWhen(sunGlare::isEnabled));
 
     // ------------------------------------------------------------------ Group 3: Seasons, Snow & Autumn
     private final ModeSetting season = add(new ModeSetting("Season", "Auto",
@@ -317,7 +303,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group accessors for AmbiencePage
     public Setting<?>[] skySettings() {
-        return new Setting<?>[]{skyDome, skyMode, weatherOverride, ownTime, ownTimeTicks, sunGlare, sunGlareStrength};
+        return new Setting<?>[]{skyMode, weatherOverride};
     }
 
     public Setting<?>[] snowSettings() {
@@ -380,7 +366,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public boolean isLayerOn(int layer) {
         return switch (layer) {
-            case LAYER_SKY -> skyDome.isEnabled();
+            case LAYER_SKY -> isEnabled();
             case LAYER_SNOW -> snowCover.isEnabled();
             case LAYER_LEAVES -> autumnLeaves.isEnabled();
             case LAYER_BLOOD -> bloodFlowers.isEnabled();
@@ -396,7 +382,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public void toggleLayer(int layer) {
         switch (layer) {
-            case LAYER_SKY -> skyDome.set(!skyDome.isEnabled());
+            case LAYER_SKY -> toggle();
             case LAYER_SNOW -> {
                 snowCover.set(!snowCover.isEnabled());
                 if (!snowCover.isEnabled()) SnowSurfacePass.clear();
@@ -958,20 +944,24 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     }
 
     // ------------------------------------------------------------------ Unified sky time & weather (ex-Weather)
-    /** Effective client time of day in ticks: capture token > own-time slider > world clock. */
+    // Canonical time of day (ticks) for each sky preset: the sun/moon always sit
+    // where the preset says, whatever the server clock shows. Index 0 unused.
+    private static final long[] SKY_PRESET_TICKS = {6000L, 6000L, 600L, 1100L, 2200L, 11900L, 12150L, 11650L, 11200L, 18000L};
+
+    /** Effective client time of day in ticks: capture token > sky preset > world clock. */
     public long effectiveTimeOfDayTicks() {
         if (shotTimeTicks >= 0L) return Math.floorMod(shotTimeTicks, 24000L);
-        if (isEnabled() && ownTime.isEnabled()) return Math.floorMod(ownTimeTicks.get().longValue(), 24000L);
+        if (isEnabled()) return SKY_PRESET_TICKS[Math.min(9, Math.max(1, skyModeIndex()))];
         return mc.world != null ? Math.floorMod(mc.world.getTimeOfDay(), 24000L) : 6000L;
     }
 
     /** 0..1 day phase (0 dawn, 0.25 noon, 0.5 sunset, 0.75 midnight) driving the Realistic Sky dome. */
     public float skyDayPhase() { return effectiveTimeOfDayTicks() / 24000f; }
 
-    /** True while the procedural dome owns the sky. */
-    public boolean skyEnabled() { return isEnabled() && skyDome.isEnabled(); }
+    /** True while the procedural dome owns the sky: always, while Ambience is on. */
+    public boolean skyEnabled() { return isEnabled(); }
 
-    /** 0 = auto (by sun height), 1..9 = fixed modes; a sky<N> shot token wins over the setting. */
+    /** 1..9 = sky presets; a sky<N> shot token wins over the setting. */
     public int skyModeIndex() {
         if (shotSkyMode >= 0) return shotSkyMode;
         return switch (skyMode.get()) {
@@ -984,7 +974,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             case "Тёплый закат" -> 7;
             case "Летний вечер" -> 8;
             case "Ночь" -> 9;
-            default -> 0;
+            default -> 1;
         };
     }
 
@@ -993,9 +983,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private boolean weatherIsThunder() { return "Thunderstorm".equals(shotWeather) || (shotWeather.isEmpty() && weatherOverride.is("Thunderstorm")); }
     public boolean weatherForced() { return isEnabled() && (!shotWeather.isEmpty() || !weatherOverride.is("Server")); }
 
-    /** Sun glare strength 0..2 (0 when disabled), used by screen post. */
+    /** Sun glare is always on with Ambience (no separate toggle): halo + streak + ghost in screen post. */
     public float sunGlareStrength() {
-        return isEnabled() && sunGlare.isEnabled() ? sunGlareStrength.getFloat() / 100f : 0f;
+        return isEnabled() ? 1.15f : 0f;
     }
 
     // Static bridges read from WorldMixin (former standalone Weather module API).
@@ -1017,8 +1007,9 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     public static long ambienceTimeOverride() {
         Ambience a = instance;
-        return a != null && a.isEnabled() && a.ownTime.isEnabled()
-                ? Math.floorMod(a.ownTimeTicks.get().longValue(), 24000L) : -1L;
+        if (a == null || !a.isEnabled()) return -1L;
+        if (a.shotTimeTicks >= 0L) return Math.floorMod(a.shotTimeTicks, 24000L);
+        return SKY_PRESET_TICKS[Math.min(9, Math.max(1, a.skyModeIndex()))];
     }
 
     // ------------------------------------------------------------------ Season tint & wind API

@@ -130,14 +130,14 @@ vec3 applySun(vec3 dir, vec3 col) {
     float ext = smoothstep(-0.06, 0.22, elev);
     vec3 discCol = mix(uSunColor * vec3(1.05, 0.62, 0.38),
                        mix(uSunColor, vec3(1.0, 0.99, 0.96), 0.55), ext);
-    col += discCol * dia * limb * uSunI * (0.42 + 0.38 * ext);
+    col += discCol * dia * limb * uSunI * (0.46 + 0.40 * ext);
 
     // Animated corona rays (slow counter-rotation) + forward-scattering aureole.
-    float rays = 0.82 + 0.18 * sin(ang * 7.0 + uTime * 0.12 + sin(ang * 3.0 - uTime * 0.07) * 1.25);
-    rays *= 0.92 + 0.08 * sin(ang * 13.0 - uTime * 0.05);
+    float rays = 0.78 + 0.22 * sin(ang * 7.0 + uTime * 0.12 + sin(ang * 3.0 - uTime * 0.07) * 1.25);
+    rays *= 0.90 + 0.10 * sin(ang * 13.0 - uTime * 0.05);
     float corona = pow(clamp(sd, 0.0, 1.0), 170.0) * rays;
-    float aureole = pow(clamp(sd, 0.0, 1.0), 10.0) * 0.08 + pow(clamp(sd, 0.0, 1.0), 3.0) * 0.035;
-    col += uSunColor * (corona * 0.14 + aureole) * uGlowI * (0.30 + 0.70 * ext);
+    float aureole = pow(clamp(sd, 0.0, 1.0), 10.0) * 0.12 + pow(clamp(sd, 0.0, 1.0), 3.0) * 0.05;
+    col += uSunColor * (corona * 0.20 + aureole) * uGlowI * (0.30 + 0.70 * ext);
     return col;
 }
 

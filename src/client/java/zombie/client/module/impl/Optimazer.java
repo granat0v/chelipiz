@@ -111,6 +111,11 @@ public final class Optimazer extends Module {
     private boolean optionsAppliedOnce;
     private long lastTierChangeNs;
     private long lastChunkAdjustNs;
+    // Chunk-distance hysteresis: a step needs the triggering state sustained,
+    // and the opposite step is locked out for a while — no +-1 ping-pong reloads.
+    private long sustainedHighTierSinceNs;
+    private long sustainedCalmSinceNs;
+    private int lastDistanceDir;
     private long lastCombatNs;
     private long lastGcNs;
     private long lastJoinNs;
@@ -176,6 +181,9 @@ public final class Optimazer extends Module {
         long now = System.nanoTime();
         lastTierChangeNs = now;
         lastChunkAdjustNs = now;
+        sustainedHighTierSinceNs = 0L;
+        sustainedCalmSinceNs = 0L;
+        lastDistanceDir = 0;
         lastJoinNs = now;
         if (syncMods.enabled()) {
             OptModCompat.logReport(LOG);

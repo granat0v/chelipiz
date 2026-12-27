@@ -30,8 +30,8 @@ import static org.lwjgl.opengl.GL33C.*;
  * never be clipped by this pass. Vanilla clouds are cancelled in the same
  * mixin while the dome is enabled.
  *
- * <p>Modes come from {@link Ambience#skyModeIndex()} (0 = auto by sun height,
- * 1..9 = fixed art-directed palettes). Rain greys the dome toward overcast.
+ * <p>Modes come from {@link Ambience#skyModeIndex()} (1..9 fixed presets; the
+ * sun/moon follow the same preset time). Rain greys the dome toward overcast.
  */
 public final class AmbienceSkyPass {
     private static final Logger LOGGER = LoggerFactory.getLogger("Zombie/AmbienceSky");
@@ -106,7 +106,7 @@ public final class AmbienceSkyPass {
                 starI, moonI, hazeI, exposure);
     }
 
-    // Fixed modes 1..9 (index 0 unused: auto blends DAY/DUSK/NIGHT).
+    // Fixed presets 1..9 (index 0 unused).
     private static final Pal[] MODES = new Pal[10];
     static {
         MODES[1] = pal(0x3263BC, 0xB9D6E8, 0xFFFFFF, 2.4f, 0.95f, 0f, 0f, 0.55f, 1.00f); // Ясно
@@ -122,22 +122,12 @@ public final class AmbienceSkyPass {
     private static final Pal OVERCAST = pal(0x66727F, 0xA7B2BA, 0xC9D2D8, 0.7f, 0.35f,
             0f, 0f, 0.80f, 0.97f);
 
-    private static float smooth(float a, float b, float x) {
-        float t = Math.min(1f, Math.max(0f, (x - a) / (b - a)));
-        return t * t * (3f - 2f * t);
-    }
-
     private static Pal resolvePalette(int mode, float sunY, float rainAmt) {
-        Pal p;
-        if (mode == 0) {
-            Pal a = lerp(MODES[9], MODES[5], smooth(-0.14f, 0.02f, sunY));
-            p = lerp(a, MODES[1], smooth(0.03f, 0.36f, sunY));
-        } else {
-            p = MODES[Math.min(9, Math.max(1, mode))];
-        }
+        // Fixed presets only (no auto ladder): palette is the preset's own, the
+        // sun position follows the same preset via Ambience preset ticks.
+        Pal p = MODES[Math.min(9, Math.max(1, mode))];
         if (rainAmt > 0.01f) {
-            float k = mode == 0 ? rainAmt : rainAmt * 0.55f;
-            p = lerp(p, OVERCAST, Math.min(0.9f, Math.max(0f, k)));
+            p = lerp(p, OVERCAST, Math.min(0.9f, Math.max(0f, rainAmt * 0.55f)));
         }
         return p;
     }
