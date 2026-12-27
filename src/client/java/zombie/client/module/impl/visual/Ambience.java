@@ -838,16 +838,29 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                         ((zombie.mixin.client.BossBarHudAccessor) mc.inGameHud.getBossBarHud()).zombie$bossBars();
                 if (shotBoss) {
                     if (!bars.containsKey(bossId)) {
-                        var ctor = net.minecraft.client.gui.hud.ClientBossBar.class.getConstructors()[0];
-                        Object overlay = ctor.getParameterTypes()[4].getEnumConstants()[0];
-                        bars.put(bossId, (net.minecraft.client.gui.hud.ClientBossBar) ctor.newInstance(bossId,
-                                net.minecraft.text.Text.literal("Ифрит"), 0.72f,
-                                net.minecraft.entity.boss.BossBar.Color.RED, overlay));
+                        for (var ctor : net.minecraft.client.gui.hud.ClientBossBar.class.getConstructors()) {
+                            Class<?>[] types = ctor.getParameterTypes();
+                            if (types.length != 5) {
+                                continue;
+                            }
+                            Object[] args = new Object[5];
+                            args[0] = bossId;
+                            args[1] = net.minecraft.text.Text.literal("Ифрит");
+                            args[2] = 0.72f;
+                            for (int i = 3; i < 5; i++) {
+                                args[i] = types[i] == net.minecraft.entity.boss.BossBar.Color.class
+                                        ? net.minecraft.entity.boss.BossBar.Color.RED
+                                        : types[i].getEnumConstants()[0];
+                            }
+                            bars.put(bossId, (net.minecraft.client.gui.hud.ClientBossBar) ctor.newInstance(args));
+                            break;
+                        }
                     }
                 } else {
                     bars.remove(bossId);
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                System.err.println("[shot-boss] " + t);
             }
         }
         if (mc.player != null && (!Float.isNaN(shotYaw) || !Float.isNaN(shotPitch))) {
