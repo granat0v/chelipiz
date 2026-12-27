@@ -810,6 +810,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             } else {
                 shotFireflies = false;
                 shotBlood = false;
+                shotBoss = false;
+                bossSummoned = false;
                 shotTimeTicks = -1L;
                 shotWeather = "";
                 shotSkyMode = -1;
@@ -819,6 +821,8 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         } catch (Throwable ignored) {
             shotFireflies = false;
             shotBlood = false;
+            shotBoss = false;
+            bossSummoned = false;
             shotTimeTicks = -1L;
             shotWeather = "";
             shotSkyMode = -1;

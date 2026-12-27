@@ -350,20 +350,18 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.6
-    xdotool mousemove --sync 740 678 2>/dev/null || true
+    xdotool mousemove --sync 607 640 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 1.6
     fast_shot "atmo_clickgui_page"
     xdotool key --clearmodifiers Escape 2>/dev/null || true
     sleep 1.5
-    xdotool key --clearmodifiers t 2>/dev/null || true
-    sleep 0.6
-    xdotool type --delay 60 "/summon minecraft:wither ~ ~15 ~" 2>/dev/null || true
-    sleep 0.6
-    xdotool key --clearmodifiers Return 2>/dev/null || true
+    printf '%s
+' "t6000|wclear|boss" > "$RUN/config/zombie/ambience_shot.txt"
     sleep 7.0
     fast_shot "atmo_hud"
+    rm -f "$RUN/config/zombie/ambience_shot.txt"
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
     for _ in 1 2 3 4; do
