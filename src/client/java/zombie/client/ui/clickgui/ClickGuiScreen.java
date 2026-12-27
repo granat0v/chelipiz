@@ -478,6 +478,51 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.popTransform();
     }
 
+    /** Player chip at the right of the search row: skin head avatar plus the session name. */
+    private void drawProfileChip(Canvas c) {
+        String name = "";
+        java.util.UUID uuid = null;
+        try {
+            net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+            name = mc.getSession().getUsername();
+            uuid = mc.getSession().getProfile().id();
+        } catch (Throwable ignored) {
+        }
+        if (name == null || name.isEmpty()) {
+            name = "Игрок";
+        }
+        float chipH = 24f;
+        float nameW = Fonts.TEXT_BOLD.width(name, 9.5f);
+        float chipW = 16f + nameW + 24f;
+        float cx = panelX() + pw() - chipW;
+        float cy = searchY() + (SEARCH_H - chipH) * 0.5f;
+        float avR = 8f;
+        float avX = cx + chipW - 10f - avR;
+        float avY = cy + chipH * 0.5f;
+        boolean drawn = false;
+        if (uuid != null) {
+            try {
+                net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+                var entry = mc.getNetworkHandler() != null ? mc.getNetworkHandler().getPlayerListEntry(uuid) : null;
+                var skin = entry != null ? entry.getSkinTextures()
+                        : net.minecraft.client.util.DefaultSkinHelper.getSkinTextures(uuid);
+                var view = skin != null ? mc.getTextureManager().getTexture(skin.body().texturePath()).getGlTextureView() : null;
+                if (view != null) {
+                    Shape av = Shape.rect(avX - avR, avY - avR, avR * 2f, avR * 2f, 6f);
+                    c.image(av, view, 8f / 64f, 8f / 64f, 16f / 64f, 16f / 64f, 0xFFFFFFFF, true);
+                    c.image(av, view, 40f / 64f, 8f / 64f, 48f / 64f, 16f / 64f, 0xFFFFFFFF, true);
+                    drawn = true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (!drawn) {
+            c.circle(avX, avY, avR, Theme.accent);
+            c.textCentered(Fonts.TEXT_BOLD, name.substring(0, 1).toUpperCase(java.util.Locale.ROOT), avX, avY, 9f, Theme.ON_ACCENT);
+        }
+        c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(name, 9.5f, nameW + 30f), cx + 10f, cy + chipH * 0.5f, 9.5f, Theme.TEXT);
+    }
+
     private void renderSearch(Canvas c, float mx, float my, float dt) {
         float sw = searchW();
         float sx = (screenW - sw) * 0.5f;
@@ -523,6 +568,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (over && !hasText) {
             cursor = StandardCursors.IBEAM;
         }
+        drawProfileChip(c);
     }
 
     /**

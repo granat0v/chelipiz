@@ -21,9 +21,13 @@ public class ZombieClient implements ClientModInitializer {
                 ModuleManager.tick();
             }
             HudManager.tick(client);
+            zombie.client.discord.DiscordIpc.tick(client);
         });
         // the offline account chosen last time is put back once the game is up
-        ClientLifecycleEvents.CLIENT_STARTED.register(client -> zombie.client.account.AccountManager.INSTANCE.restoreRemembered());
+        ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
+            zombie.client.account.AccountManager.INSTANCE.restoreRemembered();
+            zombie.client.discord.DiscordIpc.start();
+        });
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> {
             ModuleManager.save();
             zombie.client.media.MediaSession.shutdown();

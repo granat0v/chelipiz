@@ -38,6 +38,12 @@ final class ConfigsPage extends Page {
     private boolean confirmReset;
     private float confirmResetTime;
     private float caret;
+    private final TextSel sel = new TextSel();
+    private boolean selecting;
+    private float barTextX;
+    private float barFieldX;
+    private float barFieldY;
+    private float barFieldW;
     private String status = "";
     private float statusTime = 10f;
 
@@ -70,6 +76,25 @@ final class ConfigsPage extends Page {
     @Override
     String counter() {
         return String.valueOf(ConfigManager.list().size());
+    }
+
+    private static String prefix(StringBuilder buf, int cpIndex) {
+        return buf.substring(0, TextSel.offset(buf, cpIndex));
+    }
+
+    private int indexAtBar(float mx) {
+        int n = TextSel.count(newName);
+        int bestIdx = n;
+        float best = Float.MAX_VALUE;
+        for (int i = 0; i <= n; i++) {
+            float px = barTextX + Fonts.TEXT.width(prefix(newName, i), Widgets.LABEL);
+            float d = Math.abs(mx - px);
+            if (d < best) {
+                best = d;
+                bestIdx = i;
+            }
+        }
+        return bestIdx;
     }
 
     private void say(String text) {
@@ -113,18 +138,29 @@ final class ConfigsPage extends Page {
         }
         c.icon(Icons.EDIT, fx + 14f, cy, 10f, Theme.TEXT_FAINT);
         float tx = fx + 26f;
+        barTextX = tx;
+        barFieldX = fx;
+        barFieldY = y + 6f;
+        barFieldW = fw;
         c.pushClip(tx, y, fw - 32f, BAR_H);
+        if (typingNew && sel.has()) {
+            float x1 = tx + Fonts.TEXT.width(prefix(newName, sel.start()), Widgets.LABEL);
+            float x2 = tx + Fonts.TEXT.width(prefix(newName, sel.end()), Widgets.LABEL);
+            c.rect(x1, y + 10f, Math.max(1f, x2 - x1), BAR_H - 20f, 0f, Colors.alpha(Theme.accent, 0.35f));
+        }
         if (newName.length() == 0) {
             c.text(Fonts.TEXT, ConfigManager.suggestName(), tx, cy, Widgets.LABEL, Theme.TEXT_FAINT);
         }
-        float adv = c.text(Fonts.TEXT, newName.toString(), tx, cy, Widgets.LABEL, Theme.TEXT);
+        c.text(Fonts.TEXT, newName.toString(), tx, cy, Widgets.LABEL, Theme.TEXT);
         if (typingNew && (caret % 1f) < 0.55f) {
-            c.rect(tx + adv + 1f, cy - 5.5f, 1f, 11f, 0.5f, Theme.accent);
+            float caretX = tx + Fonts.TEXT.width(prefix(newName, sel.caret), Widgets.LABEL);
+            c.rect(caretX + 1f, cy - 5.5f, 1f, 11f, 0.5f, Theme.accent);
         }
         c.popClip();
         hits.add(new Hit(fx, y + 6f, fw, BAR_H - 12f, () -> {
             typingNew = true;
             caret = 0f;
+            sel.reset(TextSel.count(newName));
         }));
 
         float svh = saveHover.update(dt, Widgets.inside(mx, my, saveX, y + 7f, sw, BAR_H - 14f) ? 1f : 0f);
@@ -279,6 +315,11 @@ final class ConfigsPage extends Page {
             c.fill(field, Theme.WELL);
             c.stroke(field, 1f, Colors.alpha(Theme.accent, 0.6f));
             c.pushClip(tx - 4f, cy - 16f, textW + 2f, 18f);
+            if (sel.has()) {
+                float x1 = tx + Fonts.TEXT_BOLD.width(prefix(renameText, sel.start()), Widgets.NAME);
+                float x2 = tx + Fonts.TEXT_BOLD.width(prefix(renameText, sel.end()), Widgets.NAME);
+                c.rect(x1, cy - 13f, Math.max(1f, x2 - x1), 13f, 0f, Colors.alpha(Theme.accent, 0.35f));
+            }
             float adv = c.text(Fonts.TEXT_BOLD, renameText.toString(), tx, cy - 7f, Widgets.NAME, Theme.TEXT);
             if ((caret % 1f) < 0.55f) {
                 c.rect(tx + adv + 1f, cy - 12.5f, 1f, 11f, 0.5f, Theme.accent);
@@ -322,6 +363,7 @@ final class ConfigsPage extends Page {
                 renameText.setLength(0);
                 renameText.append(name);
                 caret = 0f;
+                sel.reset(TextSel.count(renameText));
             }
             default -> {
                 if (ConfigManager.save(name)) {
@@ -369,9 +411,28 @@ final class ConfigsPage extends Page {
     }
 
     @Override
+    void mouseDragged(float mx, float my) {
+        if (selecting && typingNew) {
+            sel.caret = indexAtBar(mx);
+            caret = 0f;
+        }
+    }
+
+    @Override
+    void mouseReleased() {
+        selecting = false;
+    }
+
+    @Override
     boolean mouseClicked(float mx, float my, int button) {
         if (button != 0) {
             return false;
+        }
+        if (typingNew && Widgets.inside(mx, my, barFieldX, barFieldY, barFieldW, BAR_H - 12f)) {
+            sel.reset(indexAtBar(mx));
+            selecting = true;
+            caret = 0f;
+            return true;
         }
         for (Hit hit : hits) {
             if (Widgets.inside(mx, my, hit.x, hit.y, hit.w, hit.h)) {
@@ -394,6 +455,18 @@ final class ConfigsPage extends Page {
         }
         caret = 0f;
         StringBuilder text = typingNew ? newName : renameText;
+        if (sel.editKeys(text, key, null)) {
+            return true;
+        }
+        int cpCount = TextSel.count(text);
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT || key == GLFW.GLFW_KEY_HOME || key == GLFW.GLFW_KEY_END) {
+            if (key == GLFW.GLFW_KEY_LEFT) sel.caret = Math.max(0, sel.caret - 1);
+            else if (key == GLFW.GLFW_KEY_RIGHT) sel.caret = Math.min(cpCount, sel.caret + 1);
+            else if (key == GLFW.GLFW_KEY_HOME) sel.caret = 0;
+            else sel.caret = cpCount;
+            sel.anchor = sel.caret;
+            return true;
+        }
         switch (key) {
             case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> {
                 if (typingNew) {
@@ -409,10 +482,12 @@ final class ConfigsPage extends Page {
             case GLFW.GLFW_KEY_BACKSPACE -> {
                 if (ctrl) {
                     text.setLength(0);
-                } else if (text.length() > 0) {
-                    text.setLength(text.offsetByCodePoints(text.length(), -1));
+                    sel.reset(0);
+                } else {
+                    sel.backspace(text);
                 }
             }
+            case GLFW.GLFW_KEY_DELETE -> sel.deleteForward(text);
             default -> {
             }
         }
@@ -425,9 +500,12 @@ final class ConfigsPage extends Page {
             return false;
         }
         StringBuilder text = typingNew ? newName : renameText;
-        if (text.length() < 32) {
-            text.append(chars);
-        }
+        chars.codePoints().forEach(cp -> {
+            int len = TextSel.count(text) - (sel.has() ? sel.end() - sel.start() : 0);
+            if (len < 32) {
+                sel.insert(text, cp);
+            }
+        });
         caret = 0f;
         return true;
     }
@@ -453,5 +531,6 @@ final class ConfigsPage extends Page {
         commitRename();
         confirmDelete = null;
         confirmReset = false;
+        selecting = false;
     }
 }

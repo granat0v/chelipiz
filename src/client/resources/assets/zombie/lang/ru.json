@@ -2412,5 +2412,17 @@
   "Smooth inertia lag when turning the camera": "Плавная инерция предметов при повороте камеры",
   "Sway amount": "Сила инерции",
   "Reset hand": "Сбросить руки",
-  "Restores all CustomHand settings to defaults": "Сбрасывает все настройки CustomHand по умолчанию"
+  "Restores all CustomHand settings to defaults": "Сбрасывает все настройки CustomHand по умолчанию",
+  "Blocks": "Блоки",
+  "Fracture": "Раскол",
+  "Hands": "Руки",
+  "Head": "Голова",
+  "Jesus": "Иисус",
+  "Offhand": "Вторая рука",
+  "Rain mist spray": "Туман из дождя",
+  "Splash strength": "Сила брызг",
+  "Tags": "Теги",
+  "Tracers": "Линии к блокам",
+  "Volume: ": "Громкость: ",
+  "Walk splashes": "Брызги при ходьбе"
 }
