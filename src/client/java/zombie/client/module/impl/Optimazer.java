@@ -589,8 +589,11 @@ public final class Optimazer extends Module {
         boolean high = hwPower >= 0.72f && !onBattery;
         boolean mid = hwPower >= 0.42f && !softwareGl;
 
-        setIfDiff(o.getViewDistance(), baseViewDistance);
-        setIfDiff(o.getSimulationDistance(), baseSimDistance);
+        // The player's own distance is a floor: the auto-profile may raise it on weak
+        // defaults, but never drags a hand-set value down (it used to reset everyone to
+        // the profile's 14-chunk cap on every relaunch).
+        setIfDiff(o.getViewDistance(), Math.max(baseViewDistance, origViewDistance));
+        setIfDiff(o.getSimulationDistance(), Math.max(baseSimDistance, origSimDistance));
         double entityScale = high ? 0.85 : mid ? 0.72 : 0.55;
         if (compat && OptModCompat.hasZakoOpt()) {
             entityScale = Math.max(entityScale, 0.85);
