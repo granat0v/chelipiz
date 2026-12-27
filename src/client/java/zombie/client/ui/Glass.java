@@ -1,7 +1,6 @@
 package zombie.client.ui;
 
 import zombie.client.hud.HudStyle;
-import zombie.client.module.impl.HudModule;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 
@@ -26,10 +25,6 @@ public final class Glass {
             c.fill(shape, base);
         }
         c.gradientV(shape, Theme.DARK ? Colors.alpha(0xFFFFFFFF, 0.065f) : 0x36FFFFFF, 0x00000000);
-        HudModule hud = HudModule.get();
-        if (hud != null && hud.tintGlow.enabled()) {
-            c.gradientH(shape, Colors.alpha(Theme.accent, 0.045f), Colors.alpha(Theme.ACCENT_2, 0.045f));
-        }
         HudStyle.lightSweep(c, shape);
         float ba = Material.borderAlpha();
         if (ba > 0.005f) {

@@ -224,6 +224,26 @@ public final class WetGroundRenderer {
         program.setFloat("uRain", module.rainRipples());
         program.setFloat("uWalls", module.walls());
         program.setVec3("uSky", fog[0], fog[1], fog[2]);
+        // Reflections follow the Ambience sky palette (zenith + sun glow) when it drives the sky.
+        zombie.client.module.impl.visual.Ambience amb = zombie.client.module.impl.visual.Ambience.active();
+        net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+        if (amb != null && mc.world != null) {
+            float[] sd = amb.effectiveSunDirection(mc.world, zombie.client.render.world.WorldProjection.tickDelta());
+            float sunY = sd != null && sd.length > 1 ? sd[1] : 0f;
+            float rainAmt = mc.world.getRainGradient(1f) * 0.95f;
+            float[] pal = zombie.client.render.fx.AmbienceSkyPass.paletteRgb(amb.skyModeIndex(), sunY, rainAmt);
+            program.setVec3("uSkyZenith", pal[0], pal[1], pal[2]);
+            program.setVec3("uSkySunColor", pal[6], pal[7], pal[8]);
+            if (sd != null && sd.length >= 3) {
+                program.setVec3("uSunDirW", sd[0], sd[1], sd[2]);
+            } else {
+                program.setVec3("uSunDirW", 0f, 1f, 0f);
+            }
+        } else {
+            program.setVec3("uSkyZenith", fog[0] * 0.45f, fog[1] * 0.55f, fog[2] * 0.85f);
+            program.setVec3("uSkySunColor", 0f, 0f, 0f);
+            program.setVec3("uSunDirW", 0f, 1f, 0f);
+        }
 
         program.setInt("uRippleCount", rippleCount);
         if (rippleCount > 0) {

@@ -122,6 +122,15 @@ public final class AmbienceSkyPass {
     private static final Pal OVERCAST = pal(0x66727F, 0xA7B2BA, 0xC9D2D8, 0.7f, 0.35f,
             0f, 0f, 0.80f, 0.97f);
 
+    /** Zenith, horizon and sun RGB triples (0..1) of a preset palette, for wet-ground reflections. */
+    public static float[] paletteRgb(int mode, float sunY, float rainAmt) {
+        Pal p = resolvePalette(mode, sunY, rainAmt);
+        return new float[]{
+                ((p.zen >> 16) & 0xFF) / 255f, ((p.zen >> 8) & 0xFF) / 255f, (p.zen & 0xFF) / 255f,
+                ((p.hor >> 16) & 0xFF) / 255f, ((p.hor >> 8) & 0xFF) / 255f, (p.hor & 0xFF) / 255f,
+                ((p.sun >> 16) & 0xFF) / 255f, ((p.sun >> 8) & 0xFF) / 255f, (p.sun & 0xFF) / 255f};
+    }
+
     private static Pal resolvePalette(int mode, float sunY, float rainAmt) {
         // Fixed presets only (no auto ladder): palette is the preset's own, the
         // sun position follows the same preset via Ambience preset ticks.

@@ -11,8 +11,6 @@ import zombie.client.ui.anim.Anim;
 final class NumberView extends SettingView {
     private static final float H = 32f;
     private static final float TRACK_Y = 23f;
-    private static final float WAVE_LENGTH = 13f;
-    private float phase;
 
     private final NumberSetting number;
     private final Odometer odometer = new Odometer();
@@ -48,15 +46,9 @@ final class NumberView extends SettingView {
         float trackY = y + TRACK_Y;
         float knobX = x + Math.max(2f, Math.min(w - 2f, w * p));
         float gap = 5f + hv * 0.8f;
-        // the filled part is a wave flowing toward the knob; it calms to a line while idle far from the cursor
-        // and the rest of the track stays flat
-        phase += dt * (12f + 10f * hv);
-        float amp = 2.2f + 0.9f * hv;
-        float line = 2.6f;
+        float line = 2.6f + hv * 0.8f;
         float activeW = knobX - gap - x;
-        if (activeW > 10f) {
-            c.wave(x, trackY - amp - line * 0.5f, activeW, amp * 2f + line, line, WAVE_LENGTH, phase, Theme.accent);
-        } else if (activeW > 0.5f) {
+        if (activeW > 0.5f) {
             c.rect(x, trackY - line * 0.5f, activeW, line, line * 0.5f, Theme.accent);
         }
         float restX = knobX + gap;

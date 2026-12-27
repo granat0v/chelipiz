@@ -15,15 +15,6 @@ import java.util.List;
  * full customization.
  */
 public final class HudModule extends Module {
-    public static final String TOP_WAVE = "Волна macOS";
-    public static final String TOP_ISLANDS = "Островки";
-    public static final String TOP_STRIP = "Полоса";
-
-    public static final String SHAPE_SOFT = "Мягкие";
-    public static final String SHAPE_PILL = "Капсулы";
-    public static final String SHAPE_SHARP = "Строгие";
-    public static final String SHAPE_FLAT = "Плоские";
-
     public static final String ACCENT_NONE = "Нет";
     public static final String ACCENT_THIN = "Тонкая";
     public static final String ACCENT_GLOW = "Свечение";
@@ -38,13 +29,8 @@ public final class HudModule extends Module {
 
     // ------------------------------------------------------------------ global HUD silhouette & effects
 
-    public final ModeSetting topStyle = add(new ModeSetting("Стиль верха", TOP_WAVE, TOP_WAVE, TOP_ISLANDS, TOP_STRIP)
-            .describe("Волна macOS плавно вытекает из верхнего края только там, где есть элементы"));
-    public final NumberSetting waveRadius = add(new NumberSetting("Размах волны", 9, 4, 16, 1, " px"));
     public final BoolSetting hugTop = add(new BoolSetting("Вплотную к верху", true));
 
-    public final ModeSetting shapeStyle = add(new ModeSetting("Форма блоков", SHAPE_SOFT,
-            SHAPE_SOFT, SHAPE_PILL, SHAPE_SHARP, SHAPE_FLAT));
     public final NumberSetting cornerRadius = add(new NumberSetting("Скругление", 8.0, 0, 14, 0.5, " px"));
 
     public final BoolSetting shadows = add(new BoolSetting("Тени", true));
@@ -53,23 +39,6 @@ public final class HudModule extends Module {
 
     public final ModeSetting accentEdge = add(new ModeSetting("Акцентная грань", ACCENT_NONE,
             ACCENT_NONE, ACCENT_THIN, ACCENT_GLOW));
-    public final BoolSetting tintGlow = add(new BoolSetting("Живая дымка", false));
-
-    public final ModeSetting sweep = add(new ModeSetting("Световой луч", "Выкл", "Выкл", "Мягкий", "Яркий")
-            .describe("Медленная полоса света проходит по блокам из угла в угол"));
-    public final NumberSetting sweepEvery = add(
-            new NumberSetting("Луч раз в", 12, 4, 30, 1).suffix(" с"));
-
-    // ------------------------------------------------------------------ dynamic bottom underglow
-
-    public final BoolSetting bottomGlow = add(new BoolSetting("Подсветка снизу", true)
-            .describe("Плавные дышащие просветы света вдоль нижней кромки каждой панели"));
-    public final NumberSetting glowIntensity = add(new NumberSetting("Яркость подсветки", 42, 10, 100, 2, "%"));
-    public final NumberSetting glowWidth = add(new NumberSetting("Ширина луча", 58, 25, 95, 5, "%"));
-    public final NumberSetting glowSpeed = add(new NumberSetting("Скорость движения", 0.55, 0.0, 2.0, 0.05, "x")
-            .describe("0x — спокойное дыхание на месте без хода вперёд-назад"));
-    public final ModeSetting glowColor = add(new ModeSetting("Цвет подсветки", "Тема", "Тема", "Перелив", "Белый"));
-
     private static HudModule instance;
 
     public static HudModule get() {
@@ -81,25 +50,10 @@ public final class HudModule extends Module {
 
     public HudModule() {
         super("Hud", "Блоки поверх игры", Category.CLIENT);
-        waveRadius.visibleWhen(() -> topStyle.is(TOP_WAVE));
-        hugTop.visibleWhen(() -> !topStyle.is(TOP_ISLANDS));
         shadowStrength.visibleWhen(shadows::enabled);
         shadowBlur.visibleWhen(shadows::enabled);
-        sweepEvery.visibleWhen(() -> !sweep.is("Выкл"));
-        glowIntensity.visibleWhen(bottomGlow::enabled);
-        glowWidth.visibleWhen(bottomGlow::enabled);
-        glowSpeed.visibleWhen(bottomGlow::enabled);
-        glowColor.visibleWhen(bottomGlow::enabled);
         setEnabled(true);
         instance = this;
         zombie.client.combat.TotemPops.listen(zombie.client.hud.HudEvents::onPop);
-    }
-
-    public boolean isTopWave() {
-        return topStyle.is(TOP_WAVE);
-    }
-
-    public boolean isTopStrip() {
-        return topStyle.is(TOP_STRIP);
     }
 }

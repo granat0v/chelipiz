@@ -261,7 +261,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(() -> wetEnabled.isEnabled() && wetPhysics.isEnabled()));
     private final BoolSetting wetOthers = add(new BoolSetting("Mobs and players", true)
             .visibleWhen(() -> wetEnabled.isEnabled() && wetPhysics.isEnabled()));
-    private final ModeSetting wetQuality = add(new ModeSetting("Wet quality", "Medium", "Low", "Medium", "High", "Ultra")
+    private final ModeSetting wetQuality = add(new ModeSetting("Wet quality", "High", "Low", "Medium", "High", "Ultra")
             .visibleWhen(wetEnabled::isEnabled));
     private final ModeSetting wetReflections = add(new ModeSetting("Wet reflections", "Screen space",
             "Screen space", "Sky only", "Off")

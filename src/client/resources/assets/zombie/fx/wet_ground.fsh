@@ -46,6 +46,9 @@ uniform int uGlossySsr;           // 1: damp surfaces also trace the scene
 uniform float uRain;              // raindrop ripples 0..1
 uniform float uWalls;             // wetness of exposed walls 0..1
 uniform vec3 uSky;                // horizon colour (fog)
+uniform vec3 uSkyZenith;          // reflection zenith (Ambience palette when on)
+uniform vec3 uSkySunColor;        // palette sun colour for the reflected glow
+uniform vec3 uSunDirW;            // world sun direction
 uniform int uRippleCount;
 uniform vec4 uRipples[16];
 #ifdef SSR_TEXTURE
@@ -187,7 +190,10 @@ vec2 entityRipples(vec2 xz) {
 
 vec3 skyColor(vec3 dir) {
     float up = clamp(dir.y, 0.0, 1.0);
-    return mix(uSky, uSky * vec3(0.78, 0.86, 1.0), pow(up, 0.6));
+    vec3 c = mix(uSky, uSkyZenith, pow(up, 0.6));
+    float s = max(dot(dir, uSunDirW), 0.0);
+    c += uSkySunColor * (pow(s, 8.0) * 0.30 + pow(s, 64.0) * 0.70);
+    return c;
 }
 
 vec4 trace(vec3 origin, vec3 dir) {

@@ -102,6 +102,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private final Anim healthBar = new Anim(1f, 12f);
     private final Anim healthTrail = new Anim(1f, 2.6f);
     private final Anim bossBar = new Anim(1f, 5f);
+    private final Anim bossAppear = new Anim(0f, 7f);
     private final Anim bossTrail = new Anim(1f, 1.6f);
     private final Odometer health = new Odometer();
     private final Readouts readouts = new Readouts();
@@ -297,7 +298,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         if (HudManager.MEDIA.islandActive() && (HudManager.MEDIA.playing() || !boss)) {
             return Kind.MEDIA;
         }
-        return boss ? Kind.BOSS : Kind.IDLE;
+        return Kind.IDLE; // the boss bar floats above the pill as its own overlay
     }
 
     @Override
@@ -413,6 +414,7 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         } else {
             bossId = null;
         }
+        bossAppear.update(dt, boss != null ? 1f : 0f);
         Kind next = resolve(boss != null);
         if (next != kind) {
             previous = kind;
@@ -921,6 +923,8 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         if (dragKey != null) {
             drawDragged(c, frame, x, y);
         }
+
+        drawBossOverlay(c, px, y, topH);
     }
 
     private void drawCards(Canvas c, HudFrame frame, int row, float y, float cy) {
@@ -934,7 +938,12 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
                 float lx = cardX.get(last.key + last.row).get() + last.w;
                 float mid = (lx + sx) * 0.5f;
                 if (sx - lx < DIVIDER * 4f) {
-                    HudChrome.dot(c, mid, cy, 1f);
+                    // soft gradient divider: fades out toward both ends
+                    float dh = 11f;
+                    int dim = Colors.alpha(Theme.TEXT, 0f);
+                    int midCol = Colors.alpha(Theme.TEXT, 0.26f);
+                    c.gradientV(Shape.rect(mid - 0.5f, cy - dh * 0.5f, 1f, dh * 0.5f, 0.5f), dim, midCol);
+                    c.gradientV(Shape.rect(mid - 0.5f, cy, 1f, dh * 0.5f, 0.5f), midCol, dim);
                 }
             }
             drawCard(c, frame, slot.key, sx, cy);
@@ -945,13 +954,10 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
     private void drawCard(Canvas c, HudFrame frame, String option, float left, float cy) {
         if (option.equals(LOGO_CARD)) {
             float ww = wordmarkWidth();
-            // the only gradient of the client: logo and wordmark share one slowly flowing wave
-            c.beginGradientLoop(left, cy - 8f, left + Math.max(ww, 60f) * 1.25f, cy + 8f, Theme.ACCENT_2, phase);
             c.icon(Icons.LOGO, left + LOGO_SIZE * 0.5f, cy, LOGO_SIZE, Theme.accent);
             if (wordmark.enabled()) {
                 c.text(Fonts.BRAND, WORDMARK, left + LOGO_SIZE + LOGO_GAP, cy + 0.5f, WORDMARK_SIZE, Theme.accent);
             }
-            c.endGradient();
             return;
         }
         Readouts.Item item = items.get(Readouts.keyOf(option));
@@ -1070,7 +1076,34 @@ public final class IslandElement extends HudElement implements HudManager.Tickin
         c.text(Fonts.TEXT_BOLD, hpUnit, right - unitW, cy, 10.2f, color);
     }
 
-    /** Boss bar: clean title and smooth gradient bar in the boss color. */
+    /** Boss bar floating above the pill: no panel, just title and a thin flat bar, easing in and out. */
+    private void drawBossOverlay(Canvas c, float px, float y, float topH) {
+        float a = bossAppear.get();
+        if (a < 0.01f || bossId == null || bossName == null) {
+            return;
+        }
+        float cx = px + pillW * 0.5f;
+        float bw = Math.max(120f, Math.min(340f, pillW * 0.9f));
+        boolean above = !atTopEdge() || y > 26f;
+        float by = above ? y - 13f - 5f * (1f - a) : y + topH + 6f + 4f * (1f - a);
+        c.pushAlpha(a);
+        String name = Fonts.TEXT_BOLD.trim(bossName, 8.8f, bw);
+        c.textCentered(Fonts.TEXT_BOLD, name, cx, by - 3.4f, 8.8f, Colors.alpha(0xFF000000, 0.45f));
+        c.textCentered(Fonts.TEXT_BOLD, name, cx, by - 4.2f, 8.8f, Theme.TEXT);
+        float bx = cx - bw * 0.5f;
+        c.rect(bx, by, bw, 3f, 1.5f, Colors.alpha(0xFFFFFFFF, 0.16f));
+        float p = bossBar.get();
+        float trail = bossTrail.get();
+        if (trail > p + 0.002f) {
+            c.rect(bx + bw * p, by, bw * (trail - p), 3f, 1.5f, Colors.withAlpha(bossColor, 90));
+        }
+        if (p > 0.002f) {
+            c.rect(bx, by, bw * p, 3f, 1.5f, bossColor);
+        }
+        c.popAlpha();
+    }
+
+    /** Boss bar segment (legacy in-pill variant, superseded by the overlay above). */
     private void drawBoss(Canvas c, float left, float cy, float cw) {
         float inner = left + 12f;
         float right = left + cw - 12f;

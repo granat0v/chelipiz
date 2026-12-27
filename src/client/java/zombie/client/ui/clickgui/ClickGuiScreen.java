@@ -138,7 +138,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         dock.add(new ClientPages.HudPage(this));
         dock.add(new ThemesPage());
         dock.add(new ConfigsPage());
-        dock.add(new AccountsPage());
         dock.add(new ClientPages.SettingsPage());
         searchPage = ModulesPage.search(query::toString, cards);
 

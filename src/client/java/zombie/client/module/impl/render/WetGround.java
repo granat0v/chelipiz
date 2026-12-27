@@ -234,15 +234,15 @@ public final class WetGround extends Module {
 
     public int traceSteps() {
         return switch (quality.get()) {
-            case "Low" -> 12;
-            case "High" -> 40;
-            case "Ultra" -> 64;
-            default -> 24;
+            case "Low" -> 16;
+            case "High" -> 64;
+            case "Ultra" -> 96;
+            default -> 40;
         };
     }
 
     public boolean glossyTrace() {
-        return quality.is("Ultra");
+        return quality.is("Ultra") || quality.is("High");
     }
 
     private int rowsPerTick() {

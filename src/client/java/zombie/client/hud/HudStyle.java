@@ -65,28 +65,8 @@ public final class HudStyle {
         lightSweep(c, shape);
     }
 
-    /** Slow diagonal band of light travelling across HUD surfaces in screen order. */
+    /** Light sweep removed: surfaces stay clean. */
     public static void lightSweep(Canvas c, Shape shape) {
-        zombie.client.module.impl.HudModule hud = zombie.client.module.impl.HudModule.get();
-        if (hud == null || hud.sweep.is("Выкл")) {
-            return;
-        }
-        float period = Math.max(4f, hud.sweepEvery.getFloat());
-        float travel = 3.2f;
-        double now = System.nanoTime() / 1.0e9;
-        float delay = (shape.x() + shape.y()) / 1500f * 0.9f;
-        float local = (float) ((now - delay) % period);
-        if (local < 0f) {
-            local += period;
-        }
-        if (local > travel) {
-            return;
-        }
-        float u = local / travel;
-        float eased = u * u * (3f - 2f * u);
-        float pos = -0.3f + 1.6f * eased;
-        int light = hud.sweep.is("Яркий") ? 0x28FFFFFF : 0x16FFFFFF;
-        c.sweep(shape, Theme.DARK ? light : (light & 0xFF000000) | 0xFFFFFF, pos);
     }
 
     /** Crisp hairline rim for non-glass fallback; in glass mode the Fresnel rim shader handles it. */

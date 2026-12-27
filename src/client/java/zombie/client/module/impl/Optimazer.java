@@ -27,7 +27,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
-import net.fabricmc.loader.api.FabricLoader;
 import zombie.client.module.setting.ActionSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.render.font.Icons;
@@ -61,14 +60,6 @@ public final class Optimazer extends Module {
             .busyWhen(this::isOptimizing, "Оптимизирую…")
             .busyProgress(this::optimizeProgress)
             .describe("Применить оптимальные настройки под ваше железо и показать замер FPS до и после"));
-    private final ActionSetting maxFpsButton = add(new ActionSetting("Макс. FPS", Icons.BOLT, this::runMaxClick)
-            .busyWhen(this::isOptimizing, "Оптимизирую…")
-            .busyProgress(this::optimizeProgress)
-            .describe("Агрессивный пресет: частицы минимум, дальность сущностей 0.5, облака и бленд биомов выкл, FPS без капа. Дистанции прорисовки не трогает; откат — выключить модуль"));
-    private final ActionSetting openModsButton = add(new ActionSetting("Папка mods", Icons.FOLDER, Optimazer::openModsFolder)
-            .describe("Открыть папку mods: Sodium — самый большой прирост FPS без потери качества (на ванильном рендере потолка не обойти)"));
-    private final BoolSetting syncMods = add(new BoolSetting("Sync opt mods", true)
-            .describe("Automatically coordinates Optimazer with Sodium, Sodium Extra, ZakoOpt, EntityCulling, MoreCulling, Dynamic FPS, Lithium, FerriteCore, and others"));
 
     // Hardware profile (filled once on render thread)
     private volatile boolean profiled;
@@ -149,10 +140,6 @@ public final class Optimazer extends Module {
 
     /** Single-button trigger: enables and re-optimizes deeply, or disables & restores original options. */
     private void runOneClick() {
-        applyOptimization(false);
-    }
-
-    private void runMaxClick() {
         applyOptimization(true);
     }
 
@@ -197,9 +184,9 @@ public final class Optimazer extends Module {
             return boostFromFps + " -> " + boostToFps + " FPS";
         }
         int fps = Math.round(smoothFps);
-        String modsTag = syncMods.enabled() && OptModCompat.activeCount() > 0
+        String modsTag = OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + "m" : "";
-        String sodiumTag = syncMods.enabled() && !OptModCompat.hasSodium() ? " · нет Sodium" : "";
+        String sodiumTag = !OptModCompat.hasSodium() ? " · нет Sodium" : "";
         if (onBattery) {
             return fps + " FPS · Eco" + modsTag + sodiumTag;
         }
@@ -220,7 +207,7 @@ public final class Optimazer extends Module {
         long now = System.nanoTime();
         lastTierChangeNs = now;
         lastJoinNs = now;
-        if (syncMods.enabled()) {
+        if (true) {
             OptModCompat.logReport(LOG);
         }
         if (memoryBean == null) {
@@ -346,7 +333,7 @@ public final class Optimazer extends Module {
         double hSpeedSq = vel.x * vel.x + vel.z * vel.z;
         movingFast = mc.player.isGliding() || hSpeedSq > 0.095;
 
-        boolean compat = syncMods.enabled();
+        boolean compat = true;
         // NOTE: view/simulation distance is set ONCE in applyUnifiedOptions and
         // never touched again at runtime — stepping it live reloads chunks.
 
@@ -455,7 +442,7 @@ public final class Optimazer extends Module {
         if (o == null) {
             return;
         }
-        boolean compat = syncMods.enabled();
+        boolean compat = true;
         boolean sodium = compat && OptModCompat.hasSodium();
         boolean sodiumExtra = compat && OptModCompat.hasSodiumExtra();
         boolean vulkan = compat && OptModCompat.hasVulkanMod();
@@ -511,7 +498,7 @@ public final class Optimazer extends Module {
             return;
         }
         saveOriginalOptions(o);
-        boolean compat = syncMods.enabled();
+        boolean compat = true;
         setIfDiff(o.getEntityDistanceScaling(), 0.5);
         if (!(compat && OptModCompat.hasZakoOpt() && tier == 0 && !inCombat)) {
             setIfDiff(o.getParticles(), ParticlesMode.MINIMAL);
@@ -586,27 +573,20 @@ public final class Optimazer extends Module {
             gpuScore = 1.0f;
         }
         hwPower = Math.max(0.05f, Math.min(1f, gpuScore * 0.55f + cpuScore * 0.25f + ramScore * 0.20f));
-        if (syncMods.enabled()) {
+        if (true) {
             OptModCompat.logReport(LOG);
         }
         computeBaseDistances();
         LOG.info("Optimazer auto-profile: {} ({}), {} thr, {} MB, {} Hz, laptop={}, battery={}, power={}, optMods={}",
                 gpuName, gpuVendor, cpuThreads, maxRamMb, refreshHz, laptopHint, onBattery,
                 String.format(Locale.ROOT, "%.2f", hwPower),
-                syncMods.enabled() ? OptModCompat.activeCount() : 0);
-        if (syncMods.enabled() && !OptModCompat.hasSodium()) {
+                true ? OptModCompat.activeCount() : 0);
+        if (!OptModCompat.hasSodium()) {
             LOG.warn("Sodium is not installed: it is the single biggest no-loss FPS boost "
                     + "(often 2x on chunk-heavy scenes). Drop Sodium into the mods folder.");
         }
     }
 
-    private static void openModsFolder() {
-        try {
-            net.minecraft.util.Util.getOperatingSystem().open(
-                    FabricLoader.getInstance().getGameDir().resolve("mods"));
-        } catch (Throwable ignored) {
-        }
-    }
 
     private static boolean hasBatterySysfs() {
         try {
@@ -637,7 +617,7 @@ public final class Optimazer extends Module {
 
     private void computeBaseDistances() {
         float eff = onBattery ? hwPower * 0.72f : hwPower;
-        int bonus = (syncMods.enabled() && OptModCompat.hasChunkSpeedMods() && !onBattery && !softwareGl) ? 1 : 0;
+        int bonus = (OptModCompat.hasChunkSpeedMods() && !onBattery && !softwareGl) ? 1 : 0;
         baseViewDistance = Math.max(6, Math.min(14, Math.round(6f + eff * 8f) + bonus));
         baseSimDistance = Math.max(5, Math.min(9, Math.round(5f + eff * 4f)));
     }
@@ -669,7 +649,7 @@ public final class Optimazer extends Module {
         }
         saveOriginalOptions(o);
 
-        boolean compat = syncMods.enabled();
+        boolean compat = true;
         boolean sodium = compat && OptModCompat.hasSodium();
         boolean sodiumExtra = compat && OptModCompat.hasSodiumExtra();
         boolean dynamicFps = compat && OptModCompat.hasDynamicFps();
@@ -758,7 +738,7 @@ public final class Optimazer extends Module {
         }
         float q = self.qualityFactor;
         boolean pvp = self.inCombat;
-        boolean compat = self.syncMods.enabled();
+        boolean compat = self.true;
         boolean hasEntityCulling = compat && OptModCompat.hasEntityCulling();
         boolean hasZako = compat && OptModCompat.hasZakoOpt();
         boolean hasClumps = compat && OptModCompat.hasClumps();
@@ -813,7 +793,7 @@ public final class Optimazer extends Module {
         if (self == null) {
             return false;
         }
-        boolean compat = self.syncMods.enabled();
+        boolean compat = self.true;
         boolean externalParticles = compat && (OptModCompat.hasZakoOpt() || OptModCompat.hasParticleCore());
         float base = (externalParticles && self.tier == 0 && !self.inCombat) ? 0.0f : 0.15f;
         float dropChance = Math.max(0f, Math.min(0.94f,
@@ -892,7 +872,7 @@ public final class Optimazer extends Module {
                 : laptopHint ? (onBattery ? "Ноутбук (батарея)" : "Ноутбук (сеть)")
                 : hwPower >= 0.78f ? "Мощный ПК"
                 : hwPower >= 0.45f ? "Средний ПК" : "Эконом ПК";
-        String modsPart = syncMods.enabled() && OptModCompat.activeCount() > 0
+        String modsPart = OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + " модов" : "";
         return kind + " · " + cpuThreads + " пот. · " + maxRamMb + " МБ · " + refreshHz + " Hz"
                 + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс"

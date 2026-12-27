@@ -44,13 +44,7 @@ public final class HudChrome {
         if (m == null) {
             return R_FRAME;
         }
-        float r = m.cornerRadius.getFloat();
-        return switch (m.shapeStyle.get()) {
-            case HudModule.SHAPE_PILL -> Math.max(r, 11f);
-            case HudModule.SHAPE_SHARP -> Math.min(r, 4.5f);
-            case HudModule.SHAPE_FLAT -> Math.min(r, 1.5f);
-            default -> r;
-        };
+        return m.cornerRadius.getFloat();
     }
 
     public static float cellRadius() {
@@ -86,23 +80,20 @@ public final class HudChrome {
     }
 
     public static float waveEarRadius() {
-        HudModule m = cfg();
-        return m == null ? 9f : m.waveRadius.getFloat();
+        return 9f;
     }
 
     public static boolean waveTop() {
-        HudModule m = cfg();
-        return m == null || m.isTopWave();
+        return false;
     }
 
     public static boolean stripTop() {
-        HudModule m = cfg();
-        return m != null && m.isTopStrip();
+        return false;
     }
 
     public static boolean hugTopEdge() {
         HudModule m = cfg();
-        return m != null && m.hugTop.enabled() && !m.topStyle.is(HudModule.TOP_ISLANDS);
+        return m != null && m.hugTop.enabled();
     }
 
     public static boolean accentThin() {
@@ -121,8 +112,7 @@ public final class HudChrome {
     }
 
     public static boolean hazeEnabled() {
-        HudModule m = cfg();
-        return m != null && m.tintGlow.enabled();
+        return false;
     }
 
     // ------------------------------------------------------------------ silhouettes
@@ -180,14 +170,6 @@ public final class HudChrome {
     public static void frame(Canvas c, float x, float y, float w, float h, int accentColor, boolean mirror) {
         Shape box = cardShape(x, y, w, h);
         plate(c, box, true);
-        if (accentColor != 0 && accentGlow()) {
-            float sweepW = Math.min(box.width(), Math.max(32f, box.width() * 0.42f));
-            Shape sweep = Shape.rect(mirror ? box.x() + box.width() - sweepW : box.x(), box.y(), sweepW, box.height(),
-                    Math.min(radius(), box.height() * 0.48f));
-            c.gradientH(sweep,
-                    Colors.alpha(accentColor, mirror ? 0f : 0.08f),
-                    Colors.alpha(accentColor, mirror ? 0.08f : 0f));
-        }
     }
 
     public static void wave(Canvas c, float x, float y, float w, float h, float topReach, int accentColor, boolean mirror) {
@@ -345,73 +327,7 @@ public final class HudChrome {
      * hue shift — never reading as a static round dot.
      */
     private static void bottomUnderglow(Canvas c, Shape shape) {
-        HudModule m = cfg();
-        if (m != null && !m.bottomGlow.enabled()) {
-            return;
-        }
-        float w = shape.width();
-        float h = shape.height();
-        if (w < 30f || h < 14f) {
-            return;
-        }
-        float intensity = m == null ? 0.42f : m.glowIntensity.getFloat() / 100f;
-        float widthFrac = m == null ? 0.58f : m.glowWidth.getFloat() / 100f;
-        float speed = m == null ? 0.55f : m.glowSpeed.getFloat();
-        String mode = m == null ? "Тема" : m.glowColor.get();
-
-        double t = System.nanoTime() / 1.0e9;
-        double s = Math.max(0.18, speed);
-        double phase = shape.x() * 0.013 + shape.y() * 0.027;
-
-        // Three incommensurate harmonics for organic flowing motion + undulating wave thickness
-        double wA = 0.5 + 0.5 * Math.sin(t * s * 0.68 + phase);
-        double wB = 0.5 + 0.5 * Math.sin(t * s * 1.19 + phase * 1.7 + 1.3);
-        double wC = 0.5 + 0.5 * Math.cos(t * s * 1.63 - phase * 0.9 + 2.4);
-
-        int cPrimary = switch (mode) {
-            case "Белый" -> 0xFFFFFFFF;
-            case "Перелив" -> Colors.lerp(Theme.accent, Theme.ACCENT_2, (float) (0.5 + 0.5 * Math.sin(t * 0.65 + phase)));
-            default -> Colors.lerp(Theme.accent, Theme.ACCENT_2, (float) (wB * 0.42));
-        };
-        int cSecondary = switch (mode) {
-            case "Белый" -> 0xFFDDEEFF;
-            default -> Colors.lerp(Theme.ACCENT_2, Theme.accent, (float) (wA * 0.45));
-        };
-        int cCore = Colors.lerp(cPrimary, 0xFFFFFFFF, mode.equals("Белый") ? 0.35f : 0.46f);
-
-        float inset = Math.min(w * 0.12f, Math.max(5f, radius() * 0.65f));
-        float span = Math.max(10f, w - inset * 2f);
-        float bottom = shape.y() + h;
-
-        // Layer 1: wide breathing ambient caustic ribbon gently shifting across the bottom edge
-        float baseW = Math.min(span, Math.max(16f, w * Math.min(0.95f, widthFrac * (0.95f + 0.28f * (float) wB))));
-        float baseTravel = speed <= 0.001f ? 0.5f : (float) (0.5 + 0.5 * Math.sin(t * speed * 0.52 + phase * 1.4));
-        float baseX = shape.x() + inset + (span - baseW) * baseTravel;
-        float baseBreath = (float) (0.34 + 0.42 * wA);
-        float stripH1 = Math.min(2.6f, 1.3f + 1.1f * (float) wC);
-        c.shadow(Shape.rect(baseX, bottom - stripH1 * 0.7f, baseW, stripH1 * 0.7f, stripH1 * 0.35f),
-                Math.min(11f, Math.max(6f, h * 0.32f)),
-                Colors.alpha(cPrimary, Math.min(0.32f, intensity * 0.38f * baseBreath)), false);
-
-        // Layer 2: counter-drifting undulating secondary ribbon (creates wavy liquid shimmer)
-        float secW = Math.min(span, Math.max(14f, w * Math.min(0.88f, widthFrac * (0.58f + 0.36f * (float) wC))));
-        float secTravel = speed <= 0.001f ? 0.5f : (float) (0.5 + 0.5 * Math.sin(t * speed * 0.87 + phase * 2.1 + 2.2));
-        float secX = shape.x() + inset + (span - secW) * secTravel;
-        float secBreath = (float) (0.28 + 0.48 * wB);
-        float waveY = 0.6f + 0.9f * (float) wA;
-        c.shadow(Shape.rect(secX, bottom - waveY - 0.8f, secW, 0.9f, 0.45f), 5.5f,
-                Colors.alpha(cSecondary, Math.min(0.36f, intensity * 0.44f * secBreath)), false);
-
-        // Layer 3: undulating razor-thin edge filaments (soft tinted shoulder + shimmering bright core)
-        float rimW1 = Math.min(span, Math.max(14f, w * widthFrac * (0.85f + 0.25f * (float) wA)));
-        float rimX1 = shape.x() + inset + (span - rimW1) * (float) (speed <= 0.001f ? 0.5 : (0.5 + 0.5 * Math.sin(t * speed * 0.74 + phase * 1.6)));
-        c.fadeLine(Shape.rect(rimX1, bottom - 1.35f, rimW1, 1.35f, 0.65f),
-                Colors.alpha(cPrimary, Math.min(0.75f, intensity * 1.05f * baseBreath)));
-
-        float rimW2 = Math.min(rimW1 * 0.72f, Math.max(8f, rimW1 * (0.40f + 0.26f * (float) wC)));
-        float rimX2 = rimX1 + (rimW1 - rimW2) * (float) wB;
-        c.fadeLine(Shape.rect(rimX2, bottom - 0.95f, rimW2, 0.95f, 0.45f),
-                Colors.alpha(cCore, Math.min(0.92f, intensity * 1.25f * secBreath)));
+        // Bottom gradient strip removed: panels stay clean.
     }
 
     public static void spine(Canvas c, float cx, float cy, float h, float thick, int c1, int c2) {
