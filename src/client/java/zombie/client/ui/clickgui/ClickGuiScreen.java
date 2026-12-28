@@ -54,7 +54,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float SLOT_H = 44f;
     private static final float SLOT_H_ICON = 36f;
     private static final float DIVIDER_GAP = 10f;
-    private static final float SIDEBAR_W = 154f;
+    private static final float SIDEBAR_W = 72f;
     private static final float SIDEBAR_ROW = 34f;
     private static final float TAB_H = 34f;
     private static final float DOCKBAR_H = 40f;
@@ -752,8 +752,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.fill(side, Theme.WELL);
         c.stroke(side, 0.6f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-        ClickGuiEffects.zombie(c, px + 27f, py + 25f, 30f, zombieTime, Theme.accent);
-        c.textTracked(Fonts.BRAND, "zombie", px + 49f, py + 25f, 12f, 1.1f, Theme.TEXT);
+        ClickGuiEffects.zombie(c, px + SIDEBAR_W * 0.5f, py + 30f, 30f, zombieTime, Theme.accent);
 
         Shape activePill = Shape.rect(px + 7f, dropCY - pillH * 0.5f,
                 SIDEBAR_W - 14f + 4f * activePulse, pillH, 8f);
@@ -783,7 +782,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float iconBase = Math.min(13f, slotStep() * 0.55f);
             float iconSize = iconBase + 2f * activeValue + (i == active ? activePulse * 1.5f : 0f);
             float iconX = px + SIDEBAR_W * 0.5f;
-            c.icon(dock.get(i).icon(), iconX, cy, iconSize, col);
+            // A gentle looping idle keeps every page icon alive, like the brand mark.
+            float idle = (float) Math.sin(zombieTime * 1.5f + i * 0.8f) * 0.7f;
+            c.icon(dock.get(i).icon(), iconX, cy + idle, iconSize, col);
             ClickGuiEffects.iconEffect(c, dock.get(i).icon(), iconX, cy, iconSize,
                     iconPulseAge[i], iconPulseDirection[i], Theme.accent);
 
@@ -799,13 +800,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float profY = py + ph() - 48f;
         c.rect(px + 14f, profY, SIDEBAR_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
         String name = discordName();
-        float cx = px + 25f;
+        float cx = px + SIDEBAR_W * 0.5f;
         float cy = py + ph() - 24f;
         drawAvatarCircle(c, cx, cy, 11f, name, discordOnline());
-        float maxW = SIDEBAR_W - 52f;
-        c.text(Fonts.NICK, Fonts.NICK.trim(name, 9.5f, maxW), cx + 17f, cy - 4f, 9.5f, Theme.TEXT);
-        String status = discordOnline() ? "Discord · в сети" : "Discord не в сети";
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 6.5f, maxW), cx + 17f, cy + 5f, 6.5f, Theme.TEXT_FAINT);
         c.popClip();
     }
 
@@ -1088,6 +1085,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float markWidth = c.trackedWidth(Fonts.DISPLAY, ":p", 42f, 1.8f);
         c.textTracked(Fonts.DISPLAY, ":p", bx + bw * 0.5f - markWidth * 0.5f,
                 cy, 42f, 1.8f, Colors.alpha(Theme.TEXT_DIM, 0.72f));
+        c.textCentered(Fonts.TEXT, "тута пусто", bx + bw * 0.5f, cy + 32f, 10f,
+                Colors.alpha(Theme.TEXT_FAINT, 0.85f));
     }
 
     private void renderHandle(Canvas c, float px, float py, float mx, float my, float dt) {

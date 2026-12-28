@@ -20,30 +20,42 @@ final class ClickGuiEffects {
     private ClickGuiEffects() {
     }
 
-    /** A small walking zombie mark, drawn in the active theme colour. */
+    /** A small blocky zombie brand mark, drawn part by part in the active theme colour. */
     static void zombie(Canvas c, float cx, float cy, float size, float time, int color) {
         float u = size / 32f;
         float phase = (time * 2.1f) % TAU;
         float step = (float) Math.sin(phase);
-        float bob = Math.abs((float) Math.cos(phase)) * 0.65f * u;
+        float bob = Math.abs((float) Math.cos(phase)) * 0.5f * u;
         float x = cx;
         float y = cy + bob;
         int limb = Colors.alpha(color, 0.78f);
+        int cloth = Colors.alpha(color, 0.9f);
+        int well = Colors.alpha(Theme.WELL, 0.85f);
 
         c.rect(cx - 7f * u, cy + 14f * u, 14f * u, 1.2f * u, 0.6f * u,
                 Colors.alpha(Theme.SHADOW, 0.55f));
-        // Legs and arms alternate; the head keeps the existing Zombie brand silhouette.
-        c.line(x - 3f * u, y + 6f * u, x - 4f * u + step * 2.2f * u, y + 13f * u,
-                2.1f * u, limb);
-        c.line(x + 3f * u, y + 6f * u, x + 4f * u - step * 2.2f * u, y + 13f * u,
-                2.1f * u, limb);
-        c.line(x - 4f * u, y + 1f * u, x - 8f * u - step * 1.8f * u, y + 5f * u,
+
+        // Legs and arms swing in opposite phase; each body part is drawn separately.
+        c.line(x - 3f * u, y + 7f * u, x - 4f * u + step * 2.2f * u, y + 13f * u,
+                2.2f * u, limb);
+        c.line(x + 3f * u, y + 7f * u, x + 4f * u - step * 2.2f * u, y + 13f * u,
+                2.2f * u, limb);
+        c.line(x - 4f * u, y + 1f * u, x - 8f * u - step * 1.6f * u, y + 5f * u,
                 1.8f * u, color);
-        c.line(x + 4f * u, y + 1f * u, x + 8f * u + step * 1.8f * u, y + 5f * u,
+        c.line(x + 4f * u, y + 1f * u, x + 8f * u + step * 1.6f * u, y + 5f * u,
                 1.8f * u, color);
-        c.rect(x - 4.5f * u, y, 9f * u, 8f * u, 2f * u, Colors.alpha(color, 0.88f));
-        c.rect(x - 4f * u, y + 5.5f * u, 8f * u, 1f * u, 0f, Colors.alpha(Theme.WELL, 0.8f));
-        c.icon(Icons.LOGO, x, y - 7f * u, 15f * u, color);
+
+        // Torso with a belt.
+        c.rect(x - 4.5f * u, y, 9f * u, 8f * u, 2f * u, cloth);
+        c.rect(x - 4f * u, y + 5.5f * u, 8f * u, 1f * u, 0f, well);
+
+        // A smaller square head with eyes and mouth; it sways gently with the walk.
+        float headX = x + (float) Math.sin(phase * 0.5f) * 0.5f * u;
+        float headY = y - 7f * u;
+        c.rect(headX - 3.5f * u, headY, 7f * u, 6f * u, 1.6f * u, color);
+        c.rect(headX - 2.2f * u, headY + 1.4f * u, 1.3f * u, 1.3f * u, 0.3f * u, well);
+        c.rect(headX + 0.9f * u, headY + 1.4f * u, 1.3f * u, 1.3f * u, 0.3f * u, well);
+        c.rect(headX - 1.4f * u, headY + 4f * u, 2.8f * u, 0.8f * u, 0f, well);
     }
 
     /** A short icon response for opening or closing a page. */

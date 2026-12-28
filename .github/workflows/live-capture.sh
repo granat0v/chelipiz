@@ -377,13 +377,13 @@ if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     }
     focus_window
     # At 1280x720 the logical UI is 1024x576 (uiScale 1.25). The default panel is
-    # 800x480 at (112,48); the third sidebar icon is therefore at (236,246) in
+    # 800x480 at (112,48); the third sidebar icon is therefore at (185,246) in
     # framebuffer pixels. Ctrl+F focuses search without relying on its title width.
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 4
     redesign_shot "clickgui_redesign_open"
 
-    xdotool mousemove --sync 236 246 2>/dev/null || true
+    xdotool mousemove --sync 185 246 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 0.10
@@ -401,7 +401,7 @@ if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     xdotool key --clearmodifiers ctrl+BackSpace 2>/dev/null || true
     sleep 0.8
 
-    xdotool mousemove --sync 236 246 2>/dev/null || true
+    xdotool mousemove --sync 185 246 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 0.10
@@ -411,29 +411,29 @@ if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     sleep 0.8
     redesign_shot "clickgui_redesign_empty"
 
-    xdotool mousemove --sync 236 246 2>/dev/null || true
+    xdotool mousemove --sync 185 246 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.0
     redesign_shot "clickgui_redesign_reopened"
 
     # Capture additional real pages for the gallery, using the new sidebar.
-    xdotool mousemove --sync 236 344 2>/dev/null || true
+    xdotool mousemove --sync 185 344 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
     redesign_shot "clickgui_redesign_atmosphere"
-    xdotool mousemove --sync 236 472 2>/dev/null || true
+    xdotool mousemove --sync 185 472 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
     redesign_shot "clickgui_redesign_configs"
-    xdotool mousemove --sync 236 429 2>/dev/null || true
+    xdotool mousemove --sync 185 429 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
     redesign_shot "clickgui_redesign_themes"
-    xdotool mousemove --sync 236 161 2>/dev/null || true
+    xdotool mousemove --sync 185 161 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
@@ -455,7 +455,7 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     if grep -q 'Палитра' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="754 90"; UI_AMB="754 90"; PALETTE_TYPE="e"
     elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="250 269"; UI_AMB="250 376"
+        UI_VIS="185 269"; UI_AMB="185 376"
     elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="425 141"; UI_AMB="640 141"
     elif grep -q 'Док' "$RUN/config/zombie/modules.json" 2>/dev/null; then
