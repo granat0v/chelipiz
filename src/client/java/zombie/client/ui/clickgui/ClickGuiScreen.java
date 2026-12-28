@@ -56,9 +56,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float SIDEBAR_W = 176f;
     private static final float BAR_W = 84f;
     private static final float BAR_STEP = 54f;
-    private static final float BAR_ICON_TOP = 16f;
-    /** Space reserved below the icons for the zombie wordmark and Discord profile. */
-    private static final float BAR_BOTTOM_RESERVE = 150f;
+    /** Vertical offset of the first icon slot below the zombie logo block at the top. */
+    private static final float BAR_BASE = 80f;
+    /** Space reserved at the bottom of the bar for the pinned Discord profile. */
+    private static final float BAR_PROFILE_RESERVE = 76f;
     private static final float SIDEBAR_ROW = 38f;
     private static final float TAB_H = 34f;
     private static final float DOCKBAR_H = 40f;
@@ -205,10 +206,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private float slotStep() {
         if (isBar()) {
-            // Keep every page reachable between the brand and the pinned Discord profile.
-            // The divider is part of the layout, so include it in the available height.
+            // Keep every page reachable between the zombie block at the top and the
+            // pinned Discord profile below. The divider is part of the layout.
             float divider = categoryCount > 0 && categoryCount < dock.size() ? DIVIDER_GAP : 0f;
-            float available = ph() - BAR_ICON_TOP - BAR_BOTTOM_RESERVE - divider - 8f;
+            float available = ph() - BAR_BASE - BAR_PROFILE_RESERVE - divider - 8f;
             return Math.max(10f, Math.min(BAR_STEP, available / Math.max(1, dock.size())));
         }
         return isSidebar() ? SIDEBAR_ROW : slotH();
@@ -236,7 +237,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Top edge of rail slot {@code i}; a divider gap sits between the game and client groups. */
     private float slotY(int i) {
-        float base = isBar() ? BAR_ICON_TOP : isSidebar() ? 70f : 58f;
+        float base = isBar() ? BAR_BASE : isSidebar() ? 70f : 58f;
         return panelY() + base + i * slotStep() + (i >= categoryCount ? DIVIDER_GAP : 0f);
     }
 
@@ -733,89 +734,63 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     // ------------------------------------------------------------------ side bar
 
-    /* Original 16×18 pixel sprite: outstretched arms, a torn coat and four walk frames.
+    /* Original 12×14 pixel sprite: outstretched arms, a torn coat and two walk frames.
        It is drawn from rectangles, so the logo stays crisp and follows the active theme. */
-    private static final String[] ZOMBIE_BODY = {
-            ".....hhhhhh.....",
-            "....hhhhhhhh....",
-            "....hHHHHHHh....",
-            "....hHEHHEHh....",
-            "....hHHHHHHh....",
-            ".....hMMMMh.....",
-            "......HHHH......",
-            "..AAABBBBBBAAA..",
-            ".AAABBBBBBBBAAA.",
-            ".AAABBBBBBBBAAA.",
-            "....BBBBBBBB....",
-            "....BBbBBbBB....",
-            ".....BBBBBB.....",
+    private static final String[] ZOMBIE_TOP = {
+            "..HHHH......",
+            ".HHHHHHH....",
+            ".HHHHHEH....",
+            ".HHHHHHH....",
+            "..HHHH......",
+            "...TT.......",
+            "..BBBBBB....",
+            ".BBBBBBBBAAA",
+            ".BBBBBBBBAAA",
+            "..BBBBBB....",
     };
-    private static final String[][] ZOMBIE_LEG_FRAMES = {
-            {
-                    ".....LLLLLL.....",
-                    "....LLL..LLL....",
-                    "...LLL....LLL...",
-                    "..LLL......LL...",
-                    ".SSS........SS..",
-            },
-            {
-                    ".....LLLLLL.....",
-                    ".....LL.LL......",
-                    ".....LL.LL......",
-                    "....LLL..LLL....",
-                    "....SSS..SSS....",
-            },
-            {
-                    ".....LLLLLL.....",
-                    "....LLL..LLL....",
-                    "...LLL....LLL...",
-                    "...LL......LLL..",
-                    "..SS........SSS.",
-            },
-            {
-                    ".....LLLLLL.....",
-                    "......LL.LL.....",
-                    "......LL.LL.....",
-                    "....LLL..LLL....",
-                    "....SSS..SSS....",
-            },
+    private static final String[] ZOMBIE_LEGS_A = {
+            "..LLL.LL....",
+            "..LL...LL...",
+            ".LL.....LL..",
+            ".LLL.....LLL",
+    };
+    private static final String[] ZOMBIE_LEGS_B = {
+            "...LLLL.....",
+            "....LL......",
+            "...LL..LL...",
+            "...LLL..LLL.",
     };
 
-    /** The only continuously looping logo animation: a small in-place zombie walk. */
+    /** Looping walk of the little zombie logo, drawn as pixels in the theme accent. */
     private void drawZombie(Canvas c, float x, float y, float w, float h, float t) {
-        int headC = Colors.lerp(Theme.accent, 0xFFFFFFFF, 0.18f);
-        int coatC = Colors.lerp(Theme.accent, 0xFF000000, 0.25f);
-        int coatDarkC = Colors.lerp(Theme.accent, 0xFF000000, 0.46f);
-        int darkC = Colors.lerp(Theme.accent, 0xFF000000, 0.66f);
-        int eyeC = Colors.lerp(Theme.accent, 0xFF000000, 0.84f);
-        float u = w / 16f;
-        float uy = h / 18f;
-        float bob = (float) Math.sin(t * 4.4f) * 0.45f;
-        String[] legs = ZOMBIE_LEG_FRAMES[((int) Math.floor(t * 2.2f) & 3)];
-        for (int r = 0; r < ZOMBIE_BODY.length; r++) {
-            drawZombieRow(c, ZOMBIE_BODY[r], x, y + bob + r * uy, u, uy,
-                    headC, coatC, coatDarkC, darkC, eyeC);
+        int headC = Theme.accent;
+        int coatC = Colors.lerp(Theme.accent, 0xFF000000, 0.34f);
+        int darkC = Colors.lerp(Theme.accent, 0xFF000000, 0.58f);
+        int eyeC = Colors.lerp(Theme.accent, 0xFF000000, 0.78f);
+        float u = w / 12f;
+        float uy = h / 14f;
+        float bob = (float) Math.sin(t * 15f) * 0.6f;
+        String[] legs = ((int) Math.floor(t * 2.4f) & 1) == 0 ? ZOMBIE_LEGS_A : ZOMBIE_LEGS_B;
+        for (int r = 0; r < ZOMBIE_TOP.length; r++) {
+            drawZombieRow(c, ZOMBIE_TOP[r], x, y + bob + r * uy, u, uy, headC, coatC, darkC, eyeC);
         }
         for (int r = 0; r < legs.length; r++) {
-            drawZombieRow(c, legs[r], x, y + bob + (ZOMBIE_BODY.length + r) * uy, u, uy,
-                    headC, coatC, coatDarkC, darkC, eyeC);
+            drawZombieRow(c, legs[r], x, y + bob + (10 + r) * uy, u, uy, headC, coatC, darkC, eyeC);
         }
     }
 
     private void drawZombieRow(Canvas c, String row, float x, float y, float u, float uy,
-                               int headC, int coatC, int coatDarkC, int darkC, int eyeC) {
+                               int headC, int coatC, int darkC, int eyeC) {
         for (int i = 0; i < row.length(); i++) {
             int col = switch (row.charAt(i)) {
                 case 'H', 'A' -> headC;
                 case 'B' -> coatC;
-                case 'b' -> coatDarkC;
-                case 'h', 'L', 'S' -> darkC;
-                case 'E', 'M' -> eyeC;
+                case 'T', 'L' -> darkC;
+                case 'E' -> eyeC;
                 default -> 0;
             };
             if (col != 0) {
-                // A tiny overlap prevents hairline gaps between adjacent pixels at non-integer scales.
-                c.rect(x + i * u, y, u + 0.08f, uy + 0.08f, 0f, col);
+                c.rect(x + i * u, y, u * 1.05f, uy * 1.05f, u * 0.18f, col);
             }
         }
     }
@@ -887,9 +862,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     /**
-     * The side bar: icon slots (the active one grown, with a bump swelling out of the bar edge
-     * and its signature fx), hairline dividers between groups, and the walking zombie logo with
-     * the tracked lowercase wordmark pinned at the lower left above the Discord profile.
+     * The side bar: walking zombie logo and the tracked lowercase wordmark on top, icon slots
+     * (the active one grown, with a bump swelling out of the bar edge and its signature fx),
+     * hairline dividers between the game and client groups, Discord identity pinned below.
      */
     private void renderBarSidebar(Canvas c, float px, float py, float mx, float my, float dt) {
         Shape side = Shape.rect(px, py, BAR_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
@@ -898,18 +873,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.popClip();
         c.rect(px + BAR_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-        float brandY = py + ph() - BAR_BOTTOM_RESERVE;
-        float zw = 32f;
-        drawZombie(c, px + 8f, brandY, zw, 36f, caretTime);
-        drawTracked(c, Fonts.BRAND, "zombie", px + BAR_W * 0.5f, brandY + 46f, 12.5f, 1.7f, Theme.TEXT);
-        c.rect(px + 18f, brandY + 56f, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
+        float zw = 30f;
+        drawZombie(c, px + (BAR_W - zw) * 0.5f, py + 9f, zw, 34f, caretTime);
+        drawTracked(c, Fonts.BRAND, "zombie", px + BAR_W * 0.5f, py + 54f, 12.5f, 1.7f, Theme.TEXT);
+        c.rect(px + 18f, py + 64f, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
 
         float dropCY = slotCY(drop.get());
         float bump = barOpenVal;
-        float bumpH = Math.min(42f, slotStep() * 1.15f);
         if (bump > 0.01f) {
-            Shape bumpShape = Shape.rect(px + BAR_W - 20f, dropCY - bumpH * 0.5f,
-                    20f + 14f * bump, bumpH, 13f);
+            Shape bumpShape = Shape.rect(px + BAR_W - 20f, dropCY - 21f, 20f + 14f * bump, 42f, 13f);
             c.fill(bumpShape, Colors.alpha(Theme.accent, 0.15f * bump));
             c.stroke(bumpShape, 1f, Colors.alpha(Theme.accent, 0.38f * bump));
         }
@@ -926,19 +898,17 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }
-            float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / (slotStep() * 0.75f));
+            float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / (BAR_STEP * 0.75f));
             float fx = iconFx[i].update(dt, i == active && (pageOpen || query.length() > 0) ? 1f : 0f);
             float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
-            float hoverH = Math.min(32f, slotStep());
             if (hv > 0.01f) {
-                c.fill(Shape.rect(px + 10f, cy - hoverH * 0.5f, BAR_W - 20f, hoverH, 10f),
+                c.fill(Shape.rect(px + 10f, cy - 16f, BAR_W - 20f, 32f, 10f),
                         Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
             int col = Colors.lerp(Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv), Theme.accent,
                     cover * (0.4f + 0.6f * barOpenVal));
             drawIconFx(c, dock.get(i).icon(), iconCx, cy, fx);
-            float size = Math.min(14.5f + 4.5f * cover * (0.4f + 0.6f * barOpenVal) + 1.5f * hv,
-                    Math.max(10f, slotStep() * 0.92f));
+            float size = 14.5f + 4.5f * cover * (0.4f + 0.6f * barOpenVal) + 1.5f * hv;
             if (dock.get(i).icon() == Icons.SWORD) {
                 float swing = (float) Math.sin(fx * Math.PI) * 0.65f;
                 c.icon(dock.get(i).icon(), iconCx, cy, size, swing, col);
@@ -954,7 +924,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         drawAvatarCircle(c, cx, profY + 21f, 11f, name, discordOnline());
         c.textCentered(Fonts.NICK, Fonts.NICK.trim(name, 9f, BAR_W - 14f), cx, profY + 42f, 9f, Theme.TEXT);
         String status = discordOnline() ? "в сети" : "не в сети";
-        c.textCentered(Fonts.SECONDARY, status, cx, profY + 55f, 6.8f, Theme.TEXT_FAINT);
+        c.textCentered(Fonts.TEXT, status, cx, profY + 55f, 6.8f, Theme.TEXT_FAINT);
     }
 
     /** Wide left sidebar: logo + wordmark, labeled category rows, Discord profile pinned at the bottom. */
@@ -1257,6 +1227,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             c.popAlpha();
         }
         c.popClip();
+        // Hairline outline around the live page area so the content reads as a distinct surface.
+        c.stroke(Shape.rect(bx, by, bw, bh, 6f), 0.5f, Colors.alpha(Theme.HAIRLINE, 0.6f));
         if (inBody && current.wantsPointer(mx, my)) {
             cursor = StandardCursors.POINTING_HAND;
         }
