@@ -1230,7 +1230,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
         c.pushClip(bx - 2f, by, bw + 4f, bh);
         // Closing and opening are a crossfade: the empty state never appears on top of a live page.
-        if (isBar() && contentAlpha < 0.999f) {
+        if (isBar() && !contentOpen && contentAlpha < 0.999f) {
             float empty = Easing.outCubic(1f - contentAlpha);
             if (empty > 0.01f) {
                 float cx = bx + bw * 0.5f;
