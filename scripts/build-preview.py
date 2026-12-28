@@ -1,153 +1,119 @@
 #!/usr/bin/env python3
-"""Build preview/index.html — real in-game captures gallery from captures/.
+"""Build preview/index.html — ONLY the fresh ClickGui sidebar captures.
 
-Process (CONTEXT.md): live-capture runs on GitHub Actions and commits PNGs
-into captures/. This script is the HTML step after a capture run:
+Process (CONTEXT.md): the live-capture bot commits PNGs into captures/.
+After a capture run, regenerate the preview page:
 
-    python3 scripts/build-preview.py
+    python3 scripts/build-preview.py [--run <capture-run-id>]
 
-It scans captures/*.png, groups every frame exactly once, and rewrites
-preview/index.html (hero = curated sidebar frames from preview/sidebar/,
-gallery = all real captures). Stdlib only, no external assets.
+The page shows only the new sidebar frames (copied from captures/ into
+preview/sidebar/). Old preview photos are deleted on purpose: anything
+else inside preview/sidebar/, plus the retired preview/atmosphere/ set
+and preview/hud.png, is removed so the page never shows stale shots.
+captures/ itself is the bot's raw archive and is left untouched.
+
 Serve for a live look:  python3 -m http.server 8765 --bind 0.0.0.0
 then open /preview/ .
 """
 
 from __future__ import annotations
 
+import argparse
+import datetime
 import html
 import pathlib
-import datetime
+import shutil
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CAPTURES = ROOT / "captures"
-OUT = ROOT / "preview" / "index.html"
+PREVIEW = ROOT / "preview"
+SIDEBAR_DIR = PREVIEW / "sidebar"
 
-# Curated order for the current sidebar feature (CONTEXT.md). preview/sidebar/
-# holds copies of the same live frames; the gallery below uses captures/.
-SIDEBAR_ORDER = [
-    ("clickgui_modules.png", "визуал", "страница строчными буквами рядом с поиском; модули в 3 столбца, тумблеры как были."),
-    ("atmo_clickgui_page.png", "атмосфера", "у облачной иконки страница открывается с каплями и восходящим солнцем."),
-    ("clickgui_crystal.png", "Кристаллы", "карточки кристаллизуются по столбцам: масштаб, подъём и искры по углам."),
-    ("clickgui_empty.png", "Пустенько…", "повторный клик по активной иконке сворачивает страницу; в центре «:p»."),
-    ("zombie_a.png", "Зомби, кадр А", "зацикленный шаг в цвет темы."),
-    ("zombie_b.png", "Зомби, кадр B", "второй шаг, кадр спустя ~0.3 с."),
-    ("clickgui_reopen.png", "Снова открыл", "клик по иконке возвращает страницу с той же кристальной анимацией."),
-]
-SIDEBAR_CAPTIONS = {name: (title, desc) for name, title, desc in SIDEBAR_ORDER}
-SIDEBAR_STEMS = {name.removesuffix(".png") for name in SIDEBAR_CAPTIONS}
-
-# Gallery groups: (id, title, note, predicate on stem). Order matters; a frame
-# goes to the first matching group. Everything left falls into "other", so a
-# new capture from live-capture.sh appears on the page without code changes.
-GROUPS = [
-    ("sidebar", "Боковой бар — ClickGui (актуально)", "Текущая раскладка меню «Боковой бар», материал — Размытие.",
-     lambda s: s in SIDEBAR_STEMS),
-    ("hud", "HUD", "Редактор, панели и элементы поверх игры.",
-     lambda s: s.startswith("hud_") or s == "atmo_hud" or "_hud_" in s),
-    ("hand", "Рука, взмах и F5", "CustomHand, SwingAnimation и вид от третьего лица.",
-     lambda s: "hand" in s or "swing" in s or s.startswith("new_f5") or s.startswith("fresh_")),
-    ("atmo", "Атмосфера: небо, туман, погода", "atmo_* и все 9 стилей объёмного тумана (fogstyle_*).",
-     lambda s: s.startswith("atmo_") or s.startswith("fogstyle_")),
-    ("real", "Ambience: реалистичное небо", "Часы суток и погода единого реалистичного неба (R28+).",
-     lambda s: "_real_" in s),
-    ("legacy", "Ambience showcase: старые пресеты (архив)", "Кадры старых сюрреалистичных пресетов неба. В текущем меню таких режимов нет (R28) — архив для истории.",
-     lambda s: s.startswith(("ambience_", "sky_"))),
-    ("other", "Остальное", "Пауза, сплеш и прочие живые кадры из captures/.",
-     lambda s: True),
+# The fresh frames of one sidebar capture sequence (live-capture.sh, only_atmo
+# + layout "Боковой бар"): title, spec point it proves, caption.
+FRAMES = [
+    ("clickgui_modules.png", "Страница «визуал»",
+     "Модули в 3 столбца, тумблеры те же (ModuleCard). Вверху бара — ходящий зомби и «zombie» строчными тонким широким Jost Light; название страницы строчными на уровне зомби, рядом поиск; внизу аватар Discord и ник Onest'ом."),
+    ("atmo_clickgui_page.png", "Страница «атмосфера»",
+     "Открытая страница Атмосферы: у облачной иконки — капли и восходящее солнце (разовая подпись при выборе, при закрытии — обратный ход). Иконка выросла, из правого края бара вырос бугорок."),
+    ("clickgui_crystal.png", "Кристаллизация — середина анимации",
+     "Кадр в момент открытия: карточки кристаллизуются по столбцам — масштаб outBack, подъём и искры по углам."),
+    ("clickgui_reopen.png", "Снова открыл",
+     "Клик по иконке возвращает страницу с той же кристальной анимацией."),
+    ("clickgui_empty.png", "«Пустенько…»",
+     "Повторный клик по активной иконке сворачивает страницу: по центру большое «:p» и «пустенько…», бар остаётся."),
+    ("zombie_a.png", "Зомби — шаг А",
+     "Зацикленный пиксельный ход в цвет темы (акцент). Шаг А."),
+    ("zombie_b.png", "Зомби — шаг B",
+     "Шаг B, ~0,55 с спустя: ноги сменились, туловище покачнулось."),
 ]
 
-
-def group_of(stem: str) -> str:
-    for gid, _title, _note, pred in GROUPS:
-        if pred(stem):
-            return gid
-    return "other"
-
-
-def humanize(stem: str) -> str:
-    return stem.replace("_", " ")
+# Built-in cleanup: retired preview sets from older rounds. Deleted every run
+# so the preview folder only ever holds the current sidebar shots.
+STALE_PREVIEW = [PREVIEW / "atmosphere", PREVIEW / "hud.png"]
 
 
 def main() -> int:
-    pngs = sorted(CAPTURES.glob("*.png"))
-    if not pngs:
-        raise SystemExit(f"no PNG captures in {CAPTURES}")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--run", default="—", help="live-capture Actions run id, shown on the page")
+    args = parser.parse_args()
 
-    grouped: dict[str, list[pathlib.Path]] = {gid: [] for gid, *_ in GROUPS}
-    for path in pngs:
-        grouped[group_of(path.stem)].append(path)
+    missing = [name for name, *_ in FRAMES if not (CAPTURES / name).is_file()]
+    if missing:
+        raise SystemExit(f"missing fresh captures in captures/: {', '.join(missing)} — run live-capture first")
 
-    # Sidebar group keeps the curated story order, not alphabetical.
-    by_name = {p.name: p for p in grouped["sidebar"]}
-    grouped["sidebar"] = [by_name[n] for n, *_ in SIDEBAR_ORDER if n in by_name] + \
-        [p for p in grouped["sidebar"] if p.name not in SIDEBAR_CAPTIONS]
+    # Refresh preview/sidebar/ with the fresh frames only.
+    SIDEBAR_DIR.mkdir(parents=True, exist_ok=True)
+    wanted = {name for name, *_ in FRAMES}
+    for old in SIDEBAR_DIR.iterdir():
+        if old.is_file() and old.name not in wanted:
+            old.unlink()
+            print(f"removed stale preview photo: {old.relative_to(ROOT)}")
+    for name in wanted:
+        shutil.copyfile(CAPTURES / name, SIDEBAR_DIR / name)
+    for stale in STALE_PREVIEW:
+        if stale.is_dir():
+            shutil.rmtree(stale)
+            print(f"removed stale preview folder: {stale.relative_to(ROOT)}")
+        elif stale.is_file():
+            stale.unlink()
+            print(f"removed stale preview photo: {stale.relative_to(ROOT)}")
 
-    total = sum(len(v) for v in grouped.values())
-    assert total == len(pngs), "grouping must cover every capture exactly once"
+    by_name = {}
+    for name, title, caption in FRAMES:
+        by_name[name] = (title, caption)
+
+    def figure(name: str, big: bool = False) -> str:
+        title, caption = by_name[name]
+        cls = "fig big" if big else "fig"
+        return (f'<figure class="{cls}"><img loading="lazy" src="sidebar/{html.escape(name)}" '
+                f'alt="{html.escape(title)}"><figcaption><b>{html.escape(title)}</b> — '
+                f'{html.escape(caption)} <span class="file">{html.escape(name)}</span></figcaption></figure>')
 
     today = datetime.date.today().isoformat()
-    chips = ['<button class="chip on" data-filter="all" type="button">Все кадры</button>']
-    for gid, title, _note, _pred in GROUPS:
-        if grouped[gid]:
-            chips.append(
-                f'<button class="chip" data-filter="{gid}" type="button">'
-                f'{html.escape(title)} <span class="n">{len(grouped[gid])}</span></button>')
-
-    sections = []
-    for gid, title, note, _pred in GROUPS:
-        items = grouped[gid]
-        if not items:
-            continue
-        cards = []
-        for path in items:
-            rel = f"../captures/{path.name}"
-            name = path.stem
-            if name in SIDEBAR_CAPTIONS:
-                cap_title, cap_desc = SIDEBAR_CAPTIONS[name]
-                caption = f"<b>{html.escape(cap_title)}</b> — {html.escape(cap_desc)}"
-            else:
-                caption = f"<b>{html.escape(humanize(name))}</b>"
-            cards.append(
-                '<figure class="card" data-group="%s" data-name="%s">'
-                '<img loading="lazy" src="%s" alt="%s">'
-                '<figcaption>%s <span class="file">%s</span></figcaption></figure>'
-                % (gid, html.escape(name), rel, html.escape(name), caption, path.name))
-        sections.append(
-            f'<section data-group="{gid}"><h2>{html.escape(title)} '
-            f'<span class="n">{len(items)}</span></h2><p class="note">{html.escape(note)}</p>'
-            f'<div class="grid">{"".join(cards)}</div></section>')
-
     page = """<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Zombie — реальные кадры из игры</title>
+<title>Zombie — ClickGui «Боковой бар»: свежие кадры</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   body { margin:0; background:#0b0e13; color:#d8dde6; font-family:system-ui, sans-serif; }
   main { max-width:1100px; margin:0 auto; padding:28px 20px 60px; }
   h1 { font-size:22px; font-weight:600; margin:0 0 6px; }
-  h2 { font-size:15px; font-weight:600; margin:34px 0 8px; color:#9fb4a8; letter-spacing:.04em; }
-  h2 .n, .chip .n { color:#7fd8b8; font-weight:400; font-size:12px; }
+  h2 { font-size:15px; font-weight:600; margin:34px 0 10px; color:#9fb4a8; letter-spacing:.04em; }
   p.note { color:#8b95a5; font-size:13px; line-height:1.55; margin:0 0 8px; }
-  .grid { display:grid; grid-template-columns:1fr; gap:26px; }
-  figure { margin:0; }
-  figure.card img { width:100%; border-radius:12px; border:1px solid #232a35; display:block; cursor:zoom-in; }
-  figcaption { font-size:13px; color:#aeb8c6; margin-top:8px; line-height:1.5; }
+  .status { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px; }
+  .status span { background:#121826; border:1px solid #263043; border-radius:999px; padding:5px 12px; font-size:12.5px; color:#aeb8c6; }
+  .status b { color:#7fd8b8; }
+  figure { margin:0 0 26px; }
+  figure img { width:100%; border-radius:12px; border:1px solid #232a35; display:block; cursor:zoom-in; }
+  figcaption { font-size:13px; color:#aeb8c6; margin-top:8px; line-height:1.55; }
   figcaption b { color:#e8edf3; }
   figcaption .file { display:block; color:#5f6b7d; font-size:11px; font-family:ui-monospace, monospace; margin-top:2px; }
-  .toolbar { position:sticky; top:0; background:rgba(11,14,19,.92); backdrop-filter:blur(8px);
-             padding:12px 0; z-index:5; border-bottom:1px solid #1b222e; }
-  .toolbar input { width:100%; box-sizing:border-box; background:#121826; color:#e8edf3; border:1px solid #263043;
-                   border-radius:10px; padding:9px 12px; font-size:14px; }
-  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-  .chip { background:#121826; color:#aeb8c6; border:1px solid #263043; border-radius:999px;
-          padding:6px 12px; font-size:12.5px; cursor:pointer; }
-  .chip.on { color:#0b0e13; background:#7fd8b8; border-color:#7fd8b8; font-weight:600; }
-  .chip.on .n { color:#0b0e13; }
-  .empty { display:none; color:#8b95a5; font-size:14px; margin:30px 0; }
-  ul { font-size:13px; color:#aeb8c6; line-height:1.7; padding-left:18px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  ul.spec { font-size:13.5px; color:#aeb8c6; line-height:1.75; padding-left:18px; }
+  ul.spec b { color:#e8edf3; } ul.spec a { color:#7fd8b8; text-decoration:none; }
   code { color:#7fd8b8; }
   #lightbox { display:none; position:fixed; inset:0; background:rgba(4,6,10,.94); z-index:20;
               align-items:center; justify-content:center; cursor:zoom-out; }
@@ -157,83 +123,87 @@ def main() -> int:
 </head>
 <body>
 <main>
-  <h1>Zombie — реальные кадры из игры</h1>
-  <p class="note">Живые захваты клиента (Fabric 1.21.11, Xvfb + Mesa), а не концепты:
-  кадры коммитит бот <code>live-capture</code> в <code>captures/</code>, эта страница
-  собирается из них скриптом <code>scripts/build-preview.py</code>. Всего кадров: <b>__TOTAL__</b>.
-  Актуальная тема сейчас — боковой бар ClickGui (материал «Размытие», шрифты Jost + Onest).</p>
-
-  <div class="toolbar">
-    <input id="q" type="search" placeholder="Поиск по имени кадра, например: crystal, fog, hud…" aria-label="Поиск кадров">
-    <div class="chips" id="chips">__CHIPS__</div>
+  <h1>Zombie — ClickGui «Боковой бар»</h1>
+  <p class="note">Только свежие живые кадры этого захвата: ходящий зомби-логотип в цвете темы и слово
+  «zombie» строчными (Jost Light, широкий тонкий, с трекингом), иконки страниц столбиком с бугорком
+  на активной и разовой подписью, внизу аватар Discord с ником (Onest). Материал — <b>Размытие (блюр)</b>,
+  не жидкое стекло. Старые фотографии из превью удалены; страница собирается скриптом
+  <code>scripts/build-preview.py</code> из <code>captures/</code>.</p>
+  <div class="status">
+    <span>захват: <b>__DATE__</b></span><span>run: <b>__RUN__</b></span>
+    <span>материал: <b>Размытие</b></span><span>кадров: <b>__COUNT__</b></span>
   </div>
-  <p class="empty" id="empty">Ничего не нашлось — попробуй другой запрос.</p>
-__SECTIONS__
-  <h2>КАК СНИМАЮТСЯ НОВЫЕ КАДРЫ</h2>
-  <ul>
-    <li>GitHub Actions: <code>gh workflow run live-capture.yml -f only_atmo=true -f commit_captures=true -f modules_json='…'</code> (см. CONTEXT.md).</li>
-    <li>Бот сам кликает слоты бара и снимает <code>clickgui_crystal / clickgui_modules / atmo_clickgui_page / clickgui_empty / zombie_a / zombie_b / clickgui_reopen</code> в <code>captures/</code>.</li>
-    <li>После захвата: <code>python3 scripts/build-preview.py</code> — страница перестраивается сама; новый кадр попадёт в «Остальное», пока его не отнесут к группе в скрипте.</li>
-    <li>Не пушить в ветку, пока идёт захват: бот пушит кадры в конец ветки.</li>
+
+  <h2>ПО СПЕКЕ — ГДЕ СМОТРЕТЬ</h2>
+  <ul class="spec">
+    <li><b>Зомби-логотип зациклен, в цвет темы</b> → <a href="#zombie">кадры А/B внизу</a></li>
+    <li><b>«zombie» строчными, широкий тонкий шрифт</b> → верх бара на любом кадре</li>
+    <li><b>Иконки столбиком, черта, аватар Discord + ник внизу</b> → <a href="#pages">страницы</a></li>
+    <li><b>Выбранная иконка выросла, бугорок, подпись</b> (облако — капли и солнце; меч — взмах; бег — штрихи; глаз — блики) → <a href="#pages">страница атмосферы</a></li>
+    <li><b>Повторный клик сворачивает страницу</b>: «:p» + «пустенько…» → <a href="#empty">пустенько</a></li>
+    <li><b>Модули в 3 столбца кристаллизуются</b> → <a href="#crystal">середина анимации</a></li>
+    <li><b>Название страницы строчными на уровне зомби + поиск</b> → шапка на кадрах страниц</li>
+    <li><b>Тумблеры те же</b> → карточки модулей</li>
+    <li><b>Шрифты</b>: Jost (основной, широкий тонкий) + Onest (ник/подписи); иконки Phosphor, анимации разовые, без бесконечных циклов (кроме зомби)</li>
   </ul>
-  <p class="note">Сгенерировано __DATE__ скриптом <code>scripts/build-preview.py</code> из <code>captures/</code> (__TOTAL__ PNG). Не редактировать вручную.</p>
+
+  <h2 id="pages">СТРАНИЦЫ</h2>
+  __FIG_MODULES__
+  __FIG_ATMO__
+
+  <h2 id="crystal">АНИМАЦИИ</h2>
+  __FIG_CRYSTAL__
+  __FIG_REOPEN__
+
+  <h2 id="empty">ПУСТЕНЬКО</h2>
+  __FIG_EMPTY__
+
+  <h2 id="zombie">ЗОМБИ — ШАГ ЗА ШАГОМ</h2>
+  <div class="pair">
+  __FIG_ZA__
+  __FIG_ZB__
+  </div>
+
+  <h2>КАК ПЕРЕСНИМАТЬ</h2>
+  <p class="note"><code>gh workflow run live-capture.yml --ref arena/a59eadbd-chelipiz -f only_atmo=true
+  -f commit_captures=true -f modules_json='…'</code> (раскладка «Боковой бар», материалы «Размытие»),
+  дождаться бота, затем <code>python3 scripts/build-preview.py --run &lt;id&gt;</code>.
+  Не пушить в ветку, пока идёт захват.</p>
+  <p class="note">Сгенерировано __DATE__ из captures/ скриптом scripts/build-preview.py. Не редактировать вручную.</p>
 </main>
 <div id="lightbox"><img alt=""><div class="cap"></div></div>
 <script>
 (function () {
-  var filter = 'all', q = '';
-  var cards = Array.prototype.slice.call(document.querySelectorAll('figure.card'));
-  var sections = Array.prototype.slice.call(document.querySelectorAll('section[data-group]'));
-  var empty = document.getElementById('empty');
-  function apply() {
-    var visible = 0;
-    cards.forEach(function (c) {
-      var ok = (filter === 'all' || c.dataset.group === filter) &&
-               (q === '' || c.dataset.name.indexOf(q) !== -1);
-      c.style.display = ok ? '' : 'none';
-      if (ok) visible++;
-    });
-    sections.forEach(function (s) {
-      var any = Array.prototype.some.call(s.querySelectorAll('figure.card'),
-        function (c) { return c.style.display !== 'none'; });
-      s.style.display = any ? '' : 'none';
-    });
-    empty.style.display = visible ? 'none' : 'block';
-  }
-  document.getElementById('chips').addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-filter]');
-    if (!b) return;
-    filter = b.dataset.filter;
-    Array.prototype.forEach.call(document.querySelectorAll('.chip'),
-      function (c) { c.classList.toggle('on', c === b); });
-    apply();
-  });
-  document.getElementById('q').addEventListener('input', function (e) {
-    q = e.target.value.trim().toLowerCase();
-    apply();
-  });
   var lb = document.getElementById('lightbox'), lbImg = lb.querySelector('img'), lbCap = lb.querySelector('.cap');
   document.addEventListener('click', function (e) {
-    var img = e.target.closest('figure.card img');
+    var img = e.target.closest('figure img');
     if (img) { lbImg.src = img.src; lbCap.textContent = img.alt; lb.style.display = 'flex'; }
     else if (e.target === lb || e.target === lbImg) { lb.style.display = 'none'; }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.style.display = 'none'; });
-  apply();
 })();
 </script>
 </body>
 </html>
 """
-    page = page.replace("__TOTAL__", str(total))
-    page = page.replace("__CHIPS__", "".join(chips))
-    page = page.replace("__SECTIONS__", "\n".join(sections))
-    page = page.replace("__DATE__", today)
+    replacements = {
+        "__DATE__": today,
+        "__RUN__": html.escape(args.run),
+        "__COUNT__": str(len(FRAMES)),
+        "__FIG_MODULES__": figure("clickgui_modules.png", big=True),
+        "__FIG_ATMO__": figure("atmo_clickgui_page.png", big=True),
+        "__FIG_CRYSTAL__": figure("clickgui_crystal.png", big=True),
+        "__FIG_REOPEN__": figure("clickgui_reopen.png"),
+        "__FIG_EMPTY__": figure("clickgui_empty.png", big=True),
+        "__FIG_ZA__": figure("zombie_a.png"),
+        "__FIG_ZB__": figure("zombie_b.png"),
+    }
+    for key, value in replacements.items():
+        page = page.replace(key, value)
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT = PREVIEW / "index.html"
     OUT.write_text(page, encoding="utf-8")
-    counts = ", ".join(f"{gid}={len(grouped[gid])}" for gid, *_ in GROUPS if grouped[gid])
-    print(f"wrote {OUT} ({total} captures: {counts})")
+    print(f"wrote {OUT} ({len(FRAMES)} fresh frames, run {args.run})")
     return 0
 
 
