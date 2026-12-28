@@ -126,8 +126,8 @@ final class ModulesPage extends Page {
                 c.popAlpha();
                 float spark = (float) Math.sin(p * Math.PI);
                 if (spark > 0.02f) {
-                    int scol = Colors.alpha(Theme.accent, 0.8f * spark);
-                    float r = 2.5f + 2.5f * spark;
+                    int scol = Colors.alpha(Theme.accent, 0.9f * spark);
+                    float r = 3.2f + 3f * spark;
                     crystal(c, cardX + 4f, cardY + 4f, r, scol);
                     crystal(c, cardX + colW - 4f, cardY + 4f, r * 0.8f, scol);
                     crystal(c, cardX + 4f, cardY + ch - 4f, r * 0.8f, scol);
