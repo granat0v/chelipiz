@@ -50,6 +50,11 @@ on:
         required: false
         default: false
         type: boolean
+      clickgui_redesign:
+        description: Capture the redesigned ClickGui sidebar, search, empty state and motion frames
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -98,6 +103,7 @@ jobs:
           AQUA_ONLY_SKIES: ${{ inputs.only_skies && '1' || '' }}
           AQUA_ONLY_ATMO: ${{ inputs.only_atmo && '1' || '' }}
           AQUA_ONLY_FOGSTYLES: ${{ inputs.only_fogstyles && '1' || '' }}
+          AQUA_CLICKGUI_REDESIGN: ${{ inputs.clickgui_redesign && '1' || '' }}
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +render -noreset" \
             bash .github/workflows/live-capture.sh

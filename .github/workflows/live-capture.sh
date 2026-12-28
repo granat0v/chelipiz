@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ] || [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -191,7 +191,33 @@ tutorialStep:none
 joinedFirstServer:true
 EOF
 
-if [ -n "${AQUA_MODULES_JSON:-}" ]; then
+if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": false},
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "ClickGui": {
+    "enabled": false,
+    "settings": {
+      "Раскладка меню": "Сайдбар",
+      "Заголовки страниц": false,
+      "Открывать последнюю вкладку": false,
+      "Размер ClickGui": 100
+    }
+  },
+  "Interface": {
+    "enabled": true,
+    "settings": {
+      "Материал меню": "Размытие",
+      "Сила размытия": 100,
+      "Плотность дымки": 8
+    }
+  }
+}
+EOF
+elif [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
 elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
@@ -339,6 +365,53 @@ sleep 20
 
 focus_window
 shot hud_ingame
+
+
+if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
+    echo "=== Running redesigned ClickGui capture ==="
+    focus_window
+    # At 1280x720 the logical UI is 1024x576 (uiScale 1.25). The default panel is
+    # 800x480 at (112,48); the third sidebar icon is therefore at (236,246) in
+    # framebuffer pixels. Ctrl+F focuses search without relying on its title width.
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 4
+    fast_shot "clickgui_redesign_open"
+
+    xdotool mousemove --sync 236 246 2>/dev/null || true
+    sleep 0.2
+    xdotool click 1 2>/dev/null || true
+    sleep 0.10
+    fast_shot "clickgui_redesign_enter_1"
+    sleep 0.16
+    fast_shot "clickgui_redesign_enter_2"
+    sleep 0.65
+    fast_shot "clickgui_redesign_visuals"
+
+    xdotool key --clearmodifiers ctrl+f 2>/dev/null || true
+    sleep 0.25
+    xdotool type --delay 60 "bright" 2>/dev/null || true
+    sleep 1.2
+    fast_shot "clickgui_redesign_search"
+    xdotool key --clearmodifiers ctrl+BackSpace 2>/dev/null || true
+    sleep 0.8
+
+    xdotool mousemove --sync 236 246 2>/dev/null || true
+    sleep 0.2
+    xdotool click 1 2>/dev/null || true
+    sleep 0.10
+    fast_shot "clickgui_redesign_close_1"
+    sleep 0.16
+    fast_shot "clickgui_redesign_close_2"
+    sleep 0.8
+    fast_shot "clickgui_redesign_empty"
+
+    xdotool click 1 2>/dev/null || true
+    sleep 1.0
+    fast_shot "clickgui_redesign_reopened"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 1
+    exit 0
+fi
 
 
 if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
