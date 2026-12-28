@@ -385,7 +385,8 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
         fast_shot "clickgui_empty"
         sleep 0.3
         fast_shot "zombie_a"
-        sleep 0.3
+        # zombie legs swap every ~0.42s (floor(t*2.4)&1); 0.55s guarantees the other step
+        sleep 0.55
         fast_shot "zombie_b"
         # reopen on Visuals for a calm final frame
         xdotool mousemove --sync $UI_VIS 2>/dev/null || true
