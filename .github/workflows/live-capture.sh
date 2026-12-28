@@ -346,55 +346,37 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     focus_window
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3.5
-    # ClickGui layout variants have different nav geometry (logical 1024x576, uiScale 1.25):
-    # pick the Visuals (slot 2) and Ambience (slot 4) click points from the requested layout.
-    UI_VIS="180 245"; UI_AMB="180 348"
-    if grep -q 'Палитра' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="754 90"; UI_AMB="754 90"; PALETTE_TYPE="e"
-    elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="250 269"; UI_AMB="250 376"
-    elif grep -q 'Боковой бар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="193 264"; UI_AMB="193 374"
-    elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="425 141"; UI_AMB="640 141"
-    elif grep -q 'Док' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="500 695"; UI_AMB="640 695"
-    fi
+    # The ClickGui shell is the side bar only (logical 1024x576, uiScale 1.25):
+    # Visuals (slot 2) and Ambience (slot 4) click points for the bar.
+    UI_VIS="193 264"; UI_AMB="193 374"
     xdotool mousemove --sync $UI_VIS 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 0.6
-    if [ -n "$PALETTE_TYPE" ]; then xdotool type --delay 80 "$PALETTE_TYPE" 2>/dev/null || true; sleep 1.2; fi
-    if grep -q 'Боковой бар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        sleep 0.45
-        fast_shot "clickgui_crystal"
-        sleep 1.4
-    else
-        sleep 1.8
-    fi
+    sleep 0.45
+    fast_shot "clickgui_crystal"
+    sleep 1.4
     fast_shot "clickgui_modules"
     xdotool mousemove --sync $UI_AMB 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 1.6
     fast_shot "atmo_clickgui_page"
-    if grep -q 'Боковой бар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        # fold the page away: empty state, then two zombie-walk frames a beat apart
-        xdotool click 1 2>/dev/null || true
-        sleep 1.4
-        fast_shot "clickgui_empty"
-        sleep 0.3
-        fast_shot "zombie_a"
-        # zombie legs swap every ~0.42s (floor(t*2.4)&1); 0.55s guarantees the other step
-        sleep 0.55
-        fast_shot "zombie_b"
-        # reopen on Visuals for a calm final frame
-        xdotool mousemove --sync $UI_VIS 2>/dev/null || true
-        sleep 0.3
-        xdotool click 1 2>/dev/null || true
-        sleep 1.8
-        fast_shot "clickgui_reopen"
-    fi
+    # fold the page away: empty state, then two zombie-walk frames a beat apart
+    xdotool click 1 2>/dev/null || true
+    sleep 1.4
+    fast_shot "clickgui_empty"
+    sleep 0.3
+    fast_shot "zombie_a"
+    # zombie legs swap every ~0.42s (floor(t*2.4)&1); 0.55s guarantees the other step
+    sleep 0.55
+    fast_shot "zombie_b"
+    # reopen on Visuals for a calm final frame
+    xdotool mousemove --sync $UI_VIS 2>/dev/null || true
+    sleep 0.3
+    xdotool click 1 2>/dev/null || true
+    sleep 1.8
+    fast_shot "clickgui_reopen"
     xdotool key --clearmodifiers Escape 2>/dev/null || true
     sleep 1.5
     printf '%s
