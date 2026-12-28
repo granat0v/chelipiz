@@ -734,65 +734,59 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     // ------------------------------------------------------------------ side bar
 
-    /* Original 12×14 pixel sprite: outstretched arms, a torn coat and two walk frames.
-       It is drawn from rectangles, so the logo stays crisp and follows the active theme. */
-    private static final String[] ZOMBIE_TOP = {
-            "..HHHH......",
-            ".HHHHHHH....",
-            ".HHHHHEH....",
-            ".HHHHHHH....",
-            "..HHHH......",
-            "...TT.......",
-            "..BBBBBB....",
-            ".BBBBBBBBAAA",
-            ".BBBBBBBBAAA",
-            "..BBBBBB....",
-    };
-    private static final String[] ZOMBIE_LEGS_A = {
-            "..LLL.LL....",
-            "..LL...LL...",
-            ".LL.....LL..",
-            ".LLL.....LLL",
-    };
-    private static final String[] ZOMBIE_LEGS_B = {
-            "...LLLL.....",
-            "....LL......",
-            "...LL..LL...",
-            "...LLL..LLL.",
-    };
-
-    /** Looping walk of the little zombie logo, drawn as pixels in the theme accent. */
+    /* Polished PvZ-style zombie logo, drawn with smooth vector shapes (circles and
+       rounded rectangles) so it stays crisp and detailed at any size instead of a
+       pixel grid. Two-frame walk: the legs swap between a forward and a planted
+       stance, with a gentle vertical bob. Colors follow the active theme. */
     private void drawZombie(Canvas c, float x, float y, float w, float h, float t) {
         int headC = Theme.accent;
         int coatC = Colors.lerp(Theme.accent, 0xFF000000, 0.34f);
         int darkC = Colors.lerp(Theme.accent, 0xFF000000, 0.58f);
         int eyeC = Colors.lerp(Theme.accent, 0xFF000000, 0.78f);
-        float u = w / 12f;
-        float uy = h / 14f;
         float bob = (float) Math.sin(t * 15f) * 0.6f;
-        String[] legs = ((int) Math.floor(t * 2.4f) & 1) == 0 ? ZOMBIE_LEGS_A : ZOMBIE_LEGS_B;
-        for (int r = 0; r < ZOMBIE_TOP.length; r++) {
-            drawZombieRow(c, ZOMBIE_TOP[r], x, y + bob + r * uy, u, uy, headC, coatC, darkC, eyeC);
-        }
-        for (int r = 0; r < legs.length; r++) {
-            drawZombieRow(c, legs[r], x, y + bob + (10 + r) * uy, u, uy, headC, coatC, darkC, eyeC);
-        }
+        float cx = x + w * 0.5f;
+        float cy = y + bob;
+
+        // ---- legs (drawn first, behind the body), two walk frames
+        float legW = w * 0.20f;
+        float legH = h * 0.32f;
+        float legY = cy + h * 0.58f;
+        float step = w * 0.07f;
+        int frame = ((int) Math.floor(t * 2.4f) & 1);
+        drawZombieLeg(c, x + w * 0.20f, legY, legW, legH, frame == 0 ? 0f : step, darkC);
+        drawZombieLeg(c, x + w * 0.60f, legY, legW, legH, frame == 0 ? step : 0f, coatC);
+
+        // ---- coat / body
+        float bodyW = w * 0.60f;
+        float bodyH = h * 0.38f;
+        float bodyX = x + (w - bodyW) * 0.5f;
+        float bodyY = cy + h * 0.28f;
+        c.rect(bodyX, bodyY, bodyW, bodyH, w * 0.10f, coatC);
+        // center lapel shading
+        c.rect(bodyX + bodyW * 0.44f, bodyY + 1f, bodyW * 0.12f, bodyH - 2f, w * 0.04f, darkC);
+
+        // ---- outstretched arms
+        float armW = w * 0.13f;
+        float armH = h * 0.28f;
+        float armY = cy + h * 0.33f;
+        c.rect(x + w * 0.01f, armY, armW, armH, armW * 0.5f, darkC);
+        c.rect(x + w * 0.86f - armW, armY, armW, armH, armW * 0.5f, darkC);
+
+        // ---- head
+        float headR = w * 0.20f;
+        float headCy = cy + h * 0.15f;
+        c.circle(cx, headCy, headR, headC);
+        // jaw / chin shading
+        c.rect(cx - headR * 0.75f, headCy + headR * 0.30f, headR * 1.5f, headR * 0.55f,
+                headR * 0.35f, darkC);
+        // ---- eyes
+        float eyeR = headR * 0.17f;
+        c.circle(cx - headR * 0.34f, headCy - headR * 0.10f, eyeR, eyeC);
+        c.circle(cx + headR * 0.34f, headCy - headR * 0.10f, eyeR, eyeC);
     }
 
-    private void drawZombieRow(Canvas c, String row, float x, float y, float u, float uy,
-                               int headC, int coatC, int darkC, int eyeC) {
-        for (int i = 0; i < row.length(); i++) {
-            int col = switch (row.charAt(i)) {
-                case 'H', 'A' -> headC;
-                case 'B' -> coatC;
-                case 'T', 'L' -> darkC;
-                case 'E' -> eyeC;
-                default -> 0;
-            };
-            if (col != 0) {
-                c.rect(x + i * u, y, u * 1.05f, uy * 1.05f, u * 0.18f, col);
-            }
-        }
+    private void drawZombieLeg(Canvas c, float x, float y, float w, float h, float offset, int color) {
+        c.rect(x + offset, y, w, h, w * 0.45f, color);
     }
 
     /** Text with manual letter tracking, centered on {@code cx}. */
