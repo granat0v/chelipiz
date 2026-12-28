@@ -750,7 +750,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.fill(side, Theme.WELL);
         c.stroke(side, 0.6f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-        ClickGuiEffects.zombie(c, px + SIDEBAR_W * 0.5f, py + 30f, 30f, Theme.accent);
+        float brandSize = 46f;
+        var brand = ZombieBrandArt.view();
+        if (brand != null) {
+            Shape brandShape = Shape.rect(px + SIDEBAR_W * 0.5f - brandSize * 0.5f,
+                    py + 8f, brandSize, brandSize, 0f);
+            c.image(brandShape, brand, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
+        } else {
+            ClickGuiEffects.zombie(c, px + SIDEBAR_W * 0.5f, py + 30f, 30f, Theme.accent);
+        }
 
         Shape activePill = Shape.rect(px + 7f, dropCY - pillH * 0.5f,
                 SIDEBAR_W - 14f + 4f * activePulse, pillH, 8f);
