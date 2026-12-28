@@ -87,6 +87,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Anim searchHover = new Anim(0f, 16f);
     private final Anim clearHover = new Anim(0f, 16f);
     private final Anim searching = new Anim(0f, 10f);
+    private final Anim brandHover = new Anim(0f, 12f);
     private final Anim pageVisibility = new Anim(1f, 12f);
     private final FadeText counter = new FadeText();
     private String layoutMode = "Сайдбар";
@@ -750,14 +751,41 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.fill(side, Theme.WELL);
         c.stroke(side, 0.6f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-        float brandSize = 46f;
-        var brand = ZombieBrandArt.view();
-        if (brand != null) {
-            Shape brandShape = Shape.rect(px + SIDEBAR_W * 0.5f - brandSize * 0.5f,
-                    py + 8f, brandSize, brandSize, 0f);
-            c.image(brandShape, brand, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
-        } else {
-            ClickGuiEffects.zombie(c, px + SIDEBAR_W * 0.5f, py + 30f, 30f, Theme.accent);
+        boolean brandOver = Widgets.inside(mx, my, px + 7f, py + 7f, SIDEBAR_W - 14f, 50f);
+        float brandMix = brandHover.update(dt, brandOver ? 1f : 0f);
+        if (brandOver) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+        float brandCX = px + SIDEBAR_W * 0.5f;
+        if (brandMix < 0.999f) {
+            c.pushAlpha(1f - brandMix);
+            float badgeSize = 46f;
+            float badgeY = py + 8f;
+            Shape badge = Shape.rect(brandCX - badgeSize * 0.5f, badgeY, badgeSize, badgeSize, 12f);
+            c.gradientH(badge, Colors.alpha(Theme.accent, 0.95f), Colors.alpha(Theme.ACCENT_2, 0.95f));
+            var brandTexture = ZombieBrandArt.view();
+            if (brandTexture != null) {
+                float spriteSize = 34f;
+                Shape sprite = Shape.rect(brandCX - spriteSize * 0.5f, badgeY + 6f,
+                        spriteSize, spriteSize, 0f);
+                c.image(sprite, brandTexture, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
+            } else {
+                ClickGuiEffects.zombie(c, brandCX, badgeY + badgeSize * 0.5f, 26f, Theme.ON_ACCENT);
+            }
+            c.popAlpha();
+        }
+        if (brandMix > 0.001f) {
+            c.pushAlpha(brandMix);
+            String word = "zombie";
+            float wordSize = 14f;
+            float tracking = -0.9f;
+            float wordW = c.trackedWidth(Fonts.TEXT_BOLD, word, wordSize, tracking);
+            float wordX = brandCX - wordW * 0.5f;
+            float wordCY = py + 31f;
+            c.beginGradient(wordX, wordCY, wordX + wordW, wordCY, Theme.ACCENT_2);
+            c.textTracked(Fonts.TEXT_BOLD, word, wordX, wordCY, wordSize, tracking, Theme.accent);
+            c.endGradient();
+            c.popAlpha();
         }
 
         Shape activePill = Shape.rect(px + 7f, dropCY - pillH * 0.5f,

@@ -383,6 +383,13 @@ if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     sleep 4
     redesign_shot "clickgui_redesign_open"
 
+    # Hover the gradient brand badge to capture the wordmark crossfade.
+    xdotool mousemove --sync 185 99 2>/dev/null || true
+    sleep 0.65
+    fast_shot "clickgui_redesign_brand_hover"
+    xdotool mousemove 1200 700 2>/dev/null || true
+    sleep 0.2
+
     xdotool mousemove --sync 185 246 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
