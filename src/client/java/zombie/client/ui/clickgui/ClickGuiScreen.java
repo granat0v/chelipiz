@@ -738,6 +738,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void selectDock(int index) {
         if (index != active) {
+            pageOpen = true;
             zombie.client.module.impl.Sounds.menu(zombie.client.sound.UiSounds.Sfx.PAGE);
             int dir = Integer.signum(index - active);
             active = index;
