@@ -85,3 +85,5 @@ Push в ветку → GitHub Actions `Build` (зелёный на `320ef2f` и 
   `maven.fabricmc.net`, Mojang и Maven Central режутся — локальный Loom даже не
   скачает зависимости. Компиляция проверяется штатно: push ветки → Actions `Build`
   (Temurin JDK 25 + Gradle 9.8.0, таргет Java 21, плюс валидация GLSL).
+  Проверка 2026-12-28: run **52211937119** на этой ветке — зелёный (build 1m30s,
+  компиляция + GLSL-валидация пройдены).
