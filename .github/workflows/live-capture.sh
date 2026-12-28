@@ -346,15 +346,24 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     focus_window
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3.5
-    # Rail slots (logical screen 1024x576 at uiScale 1.25, panel 800x480 at (112,48)):
-    # rail centre x = 180px; Visuals modules page is slot 2 at (180, 245),
-    # the Ambience page is slot 4 at (180, 348).
-    xdotool mousemove --sync 180 245 2>/dev/null || true
+    # ClickGui layout variants have different nav geometry (logical 1024x576, uiScale 1.25):
+    # pick the Visuals (slot 2) and Ambience (slot 4) click points from the requested layout.
+    UI_VIS="180 245"; UI_AMB="180 348"
+    if grep -q 'Палитра' "$RUN/config/zombie/modules.json" 2>/dev/null; then
+        UI_VIS="411 245"; UI_AMB="411 348"
+    elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
+        UI_VIS="250 269"; UI_AMB="250 376"
+    elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
+        UI_VIS="425 141"; UI_AMB="640 141"
+    elif grep -q 'Док' "$RUN/config/zombie/modules.json" 2>/dev/null; then
+        UI_VIS="500 695"; UI_AMB="640 695"
+    fi
+    xdotool mousemove --sync $UI_VIS 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.8
     fast_shot "clickgui_modules"
-    xdotool mousemove --sync 180 348 2>/dev/null || true
+    xdotool mousemove --sync $UI_AMB 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 1.6

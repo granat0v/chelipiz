@@ -52,6 +52,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float SLOT_H = 44f;
     private static final float SLOT_H_ICON = 36f;
     private static final float DIVIDER_GAP = 10f;
+    private static final float SIDEBAR_W = 176f;
+    private static final float SIDEBAR_ROW = 38f;
+    private static final float TAB_H = 34f;
+    private static final float DOCKBAR_H = 40f;
+    private static final float DOCKBAR_STEP = 56f;
+    private static final float PALETTE_W = 430f;
     private static final float MIN_W = 540f;
     private static final float MIN_H = 300f;
     private static final float HANDLE = 16f;
@@ -81,6 +87,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Anim searching = new Anim(0f, 10f);
     private final FadeText counter = new FadeText();
     private float wavePhase;
+    private String layoutMode = "Рейл";
 
     private int active;
     private float dropFrom;
@@ -157,6 +164,31 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return ModuleManager.get(ClickGuiModule.class).titles.enabled();
     }
 
+    private boolean isDock() {
+        return "Док".equals(layoutMode);
+    }
+
+    private boolean isSidebar() {
+        return "Сайдбар".equals(layoutMode);
+    }
+
+    private boolean isTabs() {
+        return "Табы".equals(layoutMode);
+    }
+
+    private boolean isPalette() {
+        return "Палитра".equals(layoutMode);
+    }
+
+    /** Width of the left navigation column (rail, sidebar), or 0 when navigation lives elsewhere. */
+    private float navLeftW() {
+        return isSidebar() ? SIDEBAR_W : isDock() || isTabs() ? 0f : RAIL_W;
+    }
+
+    private float slotStep() {
+        return isSidebar() ? SIDEBAR_ROW : slotH();
+    }
+
     private float panelX() {
         return (screenW - shownW.get()) * 0.5f;
     }
@@ -179,15 +211,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Top edge of rail slot {@code i}; a divider gap sits between the game and client groups. */
     private float slotY(int i) {
-        return panelY() + 58f + i * slotH() + (i >= categoryCount ? DIVIDER_GAP : 0f);
+        float base = isSidebar() ? 70f : 58f;
+        return panelY() + base + i * slotStep() + (i >= categoryCount ? DIVIDER_GAP : 0f);
     }
 
     /** Center Y of rail slot {@code i}. */
     private float slotCY(float index) {
         int i = (int) Math.floor(index);
         float frac = index - i;
-        float y0 = slotY(Math.max(0, Math.min(i, dock.size() - 1))) + slotH() * 0.5f;
-        float y1 = slotY(Math.max(0, Math.min(i + 1, dock.size() - 1))) + slotH() * 0.5f;
+        float y0 = slotY(Math.max(0, Math.min(i, dock.size() - 1))) + slotStep() * 0.5f;
+        float y1 = slotY(Math.max(0, Math.min(i + 1, dock.size() - 1))) + slotStep() * 0.5f;
         if (i >= dock.size() - 1) {
             return y0;
         }
@@ -195,7 +228,73 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float searchX() {
-        return panelX() + pw() - INSET - SEARCH_W;
+        float right = panelX() + pw() - INSET - (isDock() ? 48f : 0f);
+        return right - SEARCH_W;
+    }
+
+    /** Hit rect of navigation slot {@code i} for the current layout, or null when outside. */
+    private float navHitX(int i) {
+        if (isDock()) {
+            return dockBarX() + 8f + i * DOCKBAR_STEP;
+        }
+        if (isTabs()) {
+            return panelX() + INSET + i * tabStep();
+        }
+        return panelX();
+    }
+
+    private float navHitY(int i) {
+        if (isDock()) {
+            return dockBarY();
+        }
+        if (isTabs()) {
+            return panelY() + HEADER_H;
+        }
+        return slotY(i);
+    }
+
+    private float navHitW(int i) {
+        if (isDock()) {
+            return DOCKBAR_STEP;
+        }
+        if (isTabs()) {
+            return tabStep();
+        }
+        return navLeftW();
+    }
+
+    private float navHitH(int i) {
+        if (isDock()) {
+            return DOCKBAR_H;
+        }
+        if (isTabs()) {
+            return TAB_H;
+        }
+        return slotStep();
+    }
+
+    private float tabStep() {
+        return (pw() - INSET * 2f) / Math.max(1, dock.size());
+    }
+
+    private float dockBarW() {
+        return dock.size() * DOCKBAR_STEP + 16f;
+    }
+
+    private float dockBarX() {
+        return (screenW - dockBarW()) * 0.5f;
+    }
+
+    private float dockBarY() {
+        return Math.min(panelY() + ph() + 8f, Math.max(panelY(), screenH - DOCKBAR_H - 4f));
+    }
+
+    /** Center X of slot {@code index} for horizontal layouts (dock bar / tab strip). */
+    private float slotCX(float index) {
+        if (isDock()) {
+            return dockBarX() + 8f + (index + 0.5f) * DOCKBAR_STEP;
+        }
+        return panelX() + INSET + (index + 0.5f) * tabStep();
     }
 
     private float searchY() {
@@ -203,15 +302,18 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float contentTop() {
-        return panelY() + HEADER_H + (titles() ? 30f : 6f);
+        float extra = isTabs() ? TAB_H : 0f;
+        return panelY() + HEADER_H + extra + (titles() ? 30f : 6f);
     }
 
     private float contentX() {
-        return panelX() + RAIL_W + 16f;
+        float nav = navLeftW();
+        return panelX() + nav + (nav > 0f ? 16f : INSET);
     }
 
     private float contentW() {
-        return pw() - RAIL_W - 32f;
+        float nav = navLeftW();
+        return pw() - nav - (nav > 0f ? 32f : INSET * 2f);
     }
 
     private float contentH() {
@@ -247,7 +349,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private float clampedTargetW() {
         float maxW = Math.max(MIN_W, screenW - 24f);
-        return Math.max(MIN_W, Math.min(maxW, panelW));
+        if (isPalette()) {
+            maxW = Math.min(maxW, PALETTE_W);
+        }
+        return Math.max(Math.min(MIN_W, maxW), Math.min(maxW, panelW));
     }
 
     private float clampedTargetH() {
@@ -400,6 +505,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     public void renderUi(Canvas c, float mx, float my, float dt) {
         float baseW = c.width() / AquaRenderer.uiScale();
         float baseH = c.height() / AquaRenderer.uiScale();
+        layoutMode = ModuleManager.get(ClickGuiModule.class).layout.get();
         float targetScale = guiScaleTarget();
         if (shownScale.get() < 0f) {
             shownScale.snap(targetScale);
@@ -458,12 +564,22 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
         Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
         wavePhase += dt * 24f;
-        renderRail(c, px, py, pmx, pmy, dt);
+        if (isSidebar()) {
+            renderSidebar(c, px, py, pmx, pmy, dt);
+        } else if (!isDock() && !isTabs()) {
+            renderRail(c, px, py, pmx, pmy, dt);
+        }
         renderHeader(c, px, py, pmx, pmy, dt);
+        if (isTabs()) {
+            renderTabStrip(c, px, py, pmx, pmy, dt);
+        }
         if (titles()) {
             renderTitle(c, px, py, dt);
         }
         renderBody(c, pmx, pmy, dt);
+        if (isDock()) {
+            renderDockBar(c, pmx, pmy, dt);
+        }
         renderHandle(c, px, py, pmx, pmy, dt);
         c.popTransform();
         c.popAlpha();
@@ -478,25 +594,28 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.popTransform();
     }
 
-    /** Discord identity of the header: avatar disc, nickname in its own face, presence line. */
-    private void drawDiscordHeader(Canvas c, float px, float py) {
+    /** Discord nickname with the session name as fallback. */
+    private String discordName() {
+        String name = DiscordIpc.discordName();
+        if (name != null && !name.isEmpty()) {
+            return name;
+        }
+        try {
+            var mc = net.minecraft.client.MinecraftClient.getInstance();
+            name = mc.getSession() != null ? mc.getSession().getUsername() : "";
+        } catch (Throwable ignored) {
+        }
+        return name == null || name.isEmpty() ? "Игрок" : name;
+    }
+
+    private boolean discordOnline() {
+        return DiscordIpc.isConnected() && !DiscordIpc.discordName().isEmpty();
+    }
+
+    /** Round Discord avatar (or accent disc with initial) plus the presence dot. */
+    private void drawAvatarCircle(Canvas c, float cx, float cy, float r, String name, boolean online) {
         DiscordAvatar.ensure();
         DiscordAvatar.update();
-        String name = DiscordIpc.discordName();
-        boolean online = DiscordIpc.isConnected() && !name.isEmpty();
-        if (name == null || name.isEmpty()) {
-            try {
-                var mc = net.minecraft.client.MinecraftClient.getInstance();
-                name = mc.getSession() != null ? mc.getSession().getUsername() : "";
-            } catch (Throwable ignored) {
-            }
-        }
-        if (name == null || name.isEmpty()) {
-            name = "Игрок";
-        }
-        float cx = px + RAIL_W + 26f;
-        float cy = py + HEADER_H * 0.5f;
-        float r = 12f;
         boolean drawn = false;
         var view = DiscordAvatar.view();
         if (view != null) {
@@ -507,11 +626,21 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (!drawn) {
             c.circle(cx, cy, r, Theme.accent);
             c.textCentered(Fonts.TEXT_BOLD, name.substring(0, 1).toUpperCase(java.util.Locale.ROOT),
-                    cx, cy, 10f, Theme.ON_ACCENT);
+                    cx, cy, r * 0.85f, Theme.ON_ACCENT);
         }
         if (online) {
             c.circle(cx + r * 0.72f, cy + r * 0.72f, 3f, 0xFF57F287);
         }
+    }
+
+    /** Discord identity of the header: avatar disc, nickname in its own face, presence line. */
+    private void drawDiscordHeader(Canvas c, float px, float py) {
+        String name = discordName();
+        boolean online = discordOnline();
+        float cx = px + navLeftW() + 26f;
+        float cy = py + HEADER_H * 0.5f;
+        float r = 12f;
+        drawAvatarCircle(c, cx, cy, r, name, online);
         float tx = cx + r + 9f;
         float maxW = Math.max(60f, searchX() - tx - 14f);
         // nickname: its own face, small and raised above the centre line
@@ -522,13 +651,159 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Header row: Discord identity left, search capsule right, animated wave underneath. */
     private void renderHeader(Canvas c, float px, float py, float mx, float my, float dt) {
+        if (isSidebar()) {
+            renderSearch(c, mx, my, dt);
+            return;
+        }
+        if (isDock()) {
+            float tile = 26f;
+            float tx = px + INSET;
+            float ty = py + (HEADER_H - tile) * 0.5f;
+            c.fill(Shape.rect(tx, ty, tile, tile, 8f), Colors.alpha(Theme.accent, 0.16f));
+            c.icon(Icons.LOGO, tx + tile * 0.5f, ty + tile * 0.5f, 15f, Theme.accent);
+            c.text(Fonts.BRAND, "Zombie", tx + tile + 9f, py + HEADER_H * 0.5f, 12f, Theme.TEXT);
+            renderSearch(c, mx, my, dt);
+            String name = discordName();
+            float cx = px + pw() - INSET - 13f;
+            float cy = py + HEADER_H * 0.5f;
+            drawAvatarCircle(c, cx, cy, 12f, name, discordOnline());
+            String nick = Fonts.NICK.trim(name, 10f, 120f);
+            c.textRight(Fonts.NICK, nick, cx - 19f, cy + 0.2f, 10f, Theme.TEXT);
+            return;
+        }
         drawDiscordHeader(c, px, py);
         renderSearch(c, mx, my, dt);
-        float x0 = px + RAIL_W + 14f;
+        if (isTabs()) {
+            return;
+        }
+        float x0 = px + navLeftW() + 14f;
         float x1 = px + pw() - 14f;
         float wy = py + HEADER_H - 4f;
         c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase, Colors.alpha(Theme.accent, 0.42f));
         c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase + 26f, Colors.alpha(Theme.TEXT_FAINT, 0.30f));
+    }
+
+    /** Wide left sidebar: logo + wordmark, labeled category rows, Discord profile pinned at the bottom. */
+    private void renderSidebar(Canvas c, float px, float py, float mx, float my, float dt) {
+        Shape side = Shape.rect(px, py, SIDEBAR_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
+        c.pushClip(px, py, pw(), ph());
+        c.fill(side, Theme.WELL);
+        c.popClip();
+        c.rect(px + SIDEBAR_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
+
+        float tile = 26f;
+        c.fill(Shape.rect(px + 14f, py + 12f, tile, tile, 8f), Colors.alpha(Theme.accent, 0.16f));
+        c.icon(Icons.LOGO, px + 14f + tile * 0.5f, py + 12f + tile * 0.5f, 15f, Theme.accent);
+        c.text(Fonts.BRAND, "Zombie", px + 14f + tile + 9f, py + 25f, 11.5f, Theme.TEXT);
+
+        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
+        float dropAlpha = 1f - search * 0.65f;
+        float dropCY = slotCY(drop.get());
+        Shape activePill = Shape.rect(px + 8f, dropCY - 15f, SIDEBAR_W - 16f, 30f, 9f);
+        c.fill(activePill, Colors.alpha(Theme.accent, 0.16f * dropAlpha));
+
+        if (categoryCount > 0 && categoryCount < dock.size()) {
+            float dy = slotY(categoryCount) - DIVIDER_GAP * 0.5f;
+            c.rect(px + 14f, dy, SIDEBAR_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
+        }
+        for (int i = 0; i < dock.size(); i++) {
+            float cy = slotY(i) + slotStep() * 0.5f;
+            boolean over = Widgets.inside(mx, my, px, slotY(i), SIDEBAR_W, slotStep());
+            if (over) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+            float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / 27f) * dropAlpha;
+            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
+            if (hv > 0.01f) {
+                c.fill(Shape.rect(px + 8f, cy - 15f, SIDEBAR_W - 16f, 30f, 9f),
+                        Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
+            }
+            int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
+            int col = Colors.lerp(base, Theme.accent, cover);
+            c.icon(dock.get(i).icon(), px + 27f, cy, 12f, col);
+            String label = Fonts.TEXT_BOLD.trim(dock.get(i).title(), 9.5f, SIDEBAR_W - 62f);
+            c.text(Fonts.TEXT_BOLD, label, px + 44f, cy + 0.2f, 9.5f, col);
+        }
+
+        float profY = py + ph() - 52f;
+        c.rect(px + 14f, profY, SIDEBAR_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
+        String name = discordName();
+        float cx = px + 28f;
+        float cy = py + ph() - 26f;
+        drawAvatarCircle(c, cx, cy, 12f, name, discordOnline());
+        float maxW = SIDEBAR_W - 56f;
+        c.text(Fonts.NICK, Fonts.NICK.trim(name, 10f, maxW), cx + 18f, cy - 4f, 10f, Theme.TEXT);
+        String status = discordOnline() ? "Discord · в сети" : "Discord не в сети";
+        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), cx + 18f, cy + 5f, 7f, Theme.TEXT_FAINT);
+    }
+
+    /** Floating dock bar below the panel: icons with tiny labels, travelling active pill. */
+    private void renderDockBar(Canvas c, float mx, float my, float dt) {
+        float bx = dockBarX();
+        float by = dockBarY();
+        float bw = dockBarW();
+        Shape bar = Shape.rect(bx, by, bw, DOCKBAR_H, 20f);
+        c.fill(bar, Theme.solidPanel());
+        c.stroke(bar, 1f, Theme.HAIRLINE);
+
+        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
+        float dropAlpha = 1f - search * 0.65f;
+        float dropX = slotCX(drop.get());
+        c.fill(Shape.rect(dropX - 24f, by + 5f, 48f, DOCKBAR_H - 10f, 15f),
+                Colors.alpha(Theme.accent, 0.16f * dropAlpha));
+        if (categoryCount > 0 && categoryCount < dock.size()) {
+            float divX = bx + 8f + categoryCount * DOCKBAR_STEP;
+            c.rect(divX - 0.5f, by + 9f, 1f, DOCKBAR_H - 18f, 0.5f, Theme.HAIRLINE);
+        }
+        for (int i = 0; i < dock.size(); i++) {
+            float cx = slotCX(i);
+            boolean over = Widgets.inside(mx, my, bx + 8f + i * DOCKBAR_STEP, by, DOCKBAR_STEP, DOCKBAR_H);
+            if (over) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+            float cover = Easing.clamp01(1f - Math.abs(cx - dropX) / 44f) * dropAlpha;
+            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
+            if (hv > 0.01f) {
+                c.fill(Shape.rect(cx - 24f, by + 5f, 48f, DOCKBAR_H - 10f, 15f),
+                        Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
+            }
+            int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
+            int col = Colors.lerp(base, Theme.accent, cover);
+            c.icon(dock.get(i).icon(), cx, by + DOCKBAR_H * 0.5f - 5f, 12f, col);
+            c.textCentered(Fonts.TEXT_BOLD, dock.get(i).title(), cx, by + DOCKBAR_H * 0.5f + 9f, 6.5f, col);
+        }
+    }
+
+    /** Top tab strip under the header: icon + label tabs, travelling accent underline. */
+    private void renderTabStrip(Canvas c, float px, float py, float mx, float my, float dt) {
+        float y0 = py + HEADER_H;
+        float step = tabStep();
+        c.rect(px + INSET, y0 + TAB_H - 0.5f, pw() - INSET * 2f, 1f, 0f, Theme.HAIRLINE);
+        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
+        float dropAlpha = 1f - search * 0.65f;
+        float dropX = slotCX(drop.get());
+        c.rect(dropX - 20f, y0 + TAB_H - 2f, 40f, 2f, 1f, Colors.alpha(Theme.accent, dropAlpha));
+        for (int i = 0; i < dock.size(); i++) {
+            float cx = px + INSET + (i + 0.5f) * step;
+            boolean over = Widgets.inside(mx, my, px + INSET + i * step, y0, step, TAB_H);
+            if (over) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+            float cover = Easing.clamp01(1f - Math.abs(cx - dropX) / (step * 0.55f)) * dropAlpha;
+            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
+            int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
+            int col = Colors.lerp(base, Theme.accent, cover);
+            String label = dock.get(i).title();
+            float lw = Fonts.TEXT_BOLD.width(label, 9f);
+            float groupW = 12f + 5f + lw;
+            float sx = cx - groupW * 0.5f;
+            c.icon(dock.get(i).icon(), sx + 6f, y0 + TAB_H * 0.5f, 11f, col);
+            c.text(Fonts.TEXT_BOLD, label, sx + 17f, y0 + TAB_H * 0.5f + 0.2f, 9f, col);
+        }
+        if (categoryCount > 0 && categoryCount < dock.size()) {
+            float divX = px + INSET + categoryCount * step;
+            c.rect(divX - 0.5f, y0 + 8f, 1f, TAB_H - 16f, 0.5f, Theme.HAIRLINE);
+        }
     }
 
     /** Compact search capsule inside the header. */
@@ -864,9 +1139,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         searchFocused = false;
 
-        float rx = panelX();
         for (int i = 0; i < dock.size(); i++) {
-            if (Widgets.inside(mx, my, rx, slotY(i), RAIL_W, slotH())) {
+            if (Widgets.inside(mx, my, navHitX(i), navHitY(i), navHitW(i), navHitH(i))) {
                 current.mouseClicked(-1.0e4f, -1.0e4f, button);
                 selectDock(i);
                 return true;
