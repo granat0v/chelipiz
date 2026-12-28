@@ -69,3 +69,19 @@
 
 Push в ветку → GitHub Actions `Build` (зелёный на `320ef2f` и новее).
 Локально gradle в песочнице нет — сборка и захваты только через Actions.
+
+## Превью: HTML-процесс и проверка JDK (2026-12-28, ветка `arena/a59eadbd-chelipiz`)
+
+- `preview/index.html` теперь **генерируемая**: `python3 scripts/build-preview.py`
+  собирает галерею из всех реальных PNG в `captures/` (на момент генерации — 84 кадра:
+  sidebar 7, hud 9, рука/взмах/F5 6, atmo+fogstyle 25, «реалистичное небо» 13,
+  архив старых пресетов ambience/sky 22, остальное 2). Руками страницу не править;
+  новый захват из `live-capture` подхватывается перегенерацией (неизвестное уходит
+  в «Остальное»). Поиск по имени кадра, фильтры по группам, клик — полный размер.
+- Локальный просмотр: `python3 -m http.server 8765 --bind 0.0.0.0` из корня репо,
+  открыть `/preview/` (картинки лежат относительным `../captures/…`).
+- JDK в песочнице нет и поставить нельзя: egress разрешён только до
+  github/npm/pypi, а CDN релизов (`release-assets.githubusercontent.com`),
+  `maven.fabricmc.net`, Mojang и Maven Central режутся — локальный Loom даже не
+  скачает зависимости. Компиляция проверяется штатно: push ветки → Actions `Build`
+  (Temurin JDK 25 + Gradle 9.8.0, таргет Java 21, плюс валидация GLSL).
