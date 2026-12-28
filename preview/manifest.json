@@ -2,17 +2,17 @@
   "items": [
     {
       "id": "clickgui-modules",
-      "source": "captures/clickgui_modules.png",
-      "title": "ClickGui · модули",
+      "source": "captures/clickgui_redesign_modules.png",
+      "title": "ClickGui · sidebar",
       "category": "interface",
-      "description": "Раздел модулей поверх игрового мира. Реальный захват экрана в игре."
+      "description": "Новая боковая панель, walking-zombie и Discord nickname поверх игрового мира."
     },
     {
       "id": "clickgui-atmosphere",
-      "source": "captures/fresh_clickgui_skies.png",
+      "source": "captures/clickgui_redesign_atmosphere.png",
       "title": "ClickGui · атмосфера",
       "category": "interface",
-      "description": "Страница атмосферы с настройками неба и погоды."
+      "description": "Страница атмосферы в новой sidebar с blur-материалом."
     },
     {
       "id": "clickgui-accounts",
@@ -23,10 +23,38 @@
     },
     {
       "id": "clickgui-themes",
-      "source": "captures/clickgui_themes.png",
+      "source": "captures/clickgui_redesign_themes.png",
       "title": "ClickGui · темы",
       "category": "interface",
-      "description": "Сетка пресетов тем интерфейса поверх мира."
+      "description": "Сетка пресетов тем интерфейса в новой sidebar."
+    },
+    {
+      "id": "clickgui-redesign-configs",
+      "source": "captures/clickgui_redesign_configs.png",
+      "title": "ClickGui · конфиги",
+      "category": "interface",
+      "description": "Страница конфигов в новой sidebar, реальный захват клиента."
+    },
+    {
+      "id": "clickgui-redesign-visuals",
+      "source": "captures/clickgui_redesign_visuals.png",
+      "title": "ClickGui · три колонки",
+      "category": "interface",
+      "description": "Страница Visuals: три колонки модулей и анимированная иконка страницы."
+    },
+    {
+      "id": "clickgui-redesign-search",
+      "source": "captures/clickgui_redesign_search.png",
+      "title": "ClickGui · поиск",
+      "category": "interface",
+      "description": "Рабочий поиск: запрос bright находит модуль FullBright."
+    },
+    {
+      "id": "clickgui-redesign-empty",
+      "source": "captures/clickgui_redesign_empty.png",
+      "title": "ClickGui · пустое состояние",
+      "category": "interface",
+      "description": "Закрытая страница: большой :p и пустое контентное поле."
     },
     {
       "id": "hud-singleplayer",
