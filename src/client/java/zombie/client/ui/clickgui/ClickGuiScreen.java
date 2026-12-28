@@ -41,7 +41,7 @@ import java.util.Map;
  * Main menu of the client, always centered. A slim icon rail on the left carries the logo and the
  * page slots (the active slot marked by a pill travelling on a spring); the content column opens
  * with a header holding the Discord avatar + nickname on the left and the search capsule on the
- * right, underlined by a fine animated wave. Resizing runs on springs, so the panel and its pages
+ * right, underlined by a fine rule. Resizing runs on springs, so the panel and its pages
  * reflow smoothly. The screen only routes input; drawing goes through the Zombie renderer via
  * {@link UiLayer}.
  */
@@ -87,6 +87,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Anim searchHover = new Anim(0f, 16f);
     private final Anim clearHover = new Anim(0f, 16f);
     private final Anim searching = new Anim(0f, 10f);
+    private final Anim pageVisibility = new Anim(1f, 12f);
     private final FadeText counter = new FadeText();
     private float zombieTime;
     private String layoutMode = "Сайдбар";
@@ -199,7 +200,17 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float slotStep() {
-        return isSidebar() ? SIDEBAR_ROW : slotH();
+        if (!isSidebar()) {
+            return slotH();
+        }
+        float base = sidebarBase();
+        float available = ph() - base - 58f - DIVIDER_GAP;
+        return Math.max(18f, Math.min(SIDEBAR_ROW, available / Math.max(1, dock.size())));
+    }
+
+    private float sidebarBase() {
+        float compact = Easing.clamp01((380f - ph()) / 80f);
+        return 64f - 12f * compact;
     }
 
     private float panelX() {
@@ -224,7 +235,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Top edge of rail slot {@code i}; a divider gap sits between the game and client groups. */
     private float slotY(int i) {
-        float base = isSidebar() ? 64f : 58f;
+        float base = isSidebar() ? sidebarBase() : 58f;
         return panelY() + base + i * slotStep() + (i >= categoryCount ? DIVIDER_GAP : 0f);
     }
 
@@ -555,9 +566,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         shownH.update(dt);
         caretTime += dt;
         zombieTime += dt;
+        pageVisibility.update(dt, pageOpen && !closing ? 1f : 0f);
         for (int i = 0; i < iconPulseAge.length; i++) {
             iconPulseAge[i] += dt;
-            iconActive[i].update(dt, i == active && pageOpen ? 1f : 0f);
+            iconActive[i].update(dt, i == active && pageOpen && !closing ? 1f : 0f);
         }
         dropAge += dt;
         drop.target(active);
@@ -595,7 +607,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
         Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
-        wavePhase += dt * 24f;
         if (isSidebar()) {
             renderSidebar(c, px, py, pmx, pmy, dt);
         } else if (!isDock() && !isTabs() && !isPalette()) {
@@ -681,7 +692,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), tx, cy + 5f, 7f, Theme.TEXT_FAINT);
     }
 
-    /** Header row: Discord identity left, search capsule right, animated wave underneath. */
+    /** Header row: Discord identity left, search capsule right, quiet rule underneath. */
     private void renderHeader(Canvas c, float px, float py, float mx, float my, float dt) {
         if (isSidebar()) {
             if (pageOpen || query.length() > 0) {
@@ -724,15 +735,18 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     /** Icon-only sidebar with the walking mark, one-shot icon responses and Discord identity. */
     private void renderSidebar(Canvas c, float px, float py, float mx, float my, float dt) {
         float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
-        float dropAlpha = (pageOpen ? 1f : 0f) * (1f - search * 0.65f);
+        float dropAlpha = pageVisibility.get() * (1f - search * 0.65f);
         float dropCY = slotCY(drop.get());
         float activePulse = iconPulseAge[active] < 0.42f
                 ? (float) Math.sin(Math.PI * iconPulseAge[active] / 0.42f) : 0f;
+        float pillH = Math.max(10f, Math.min(28f, slotStep() - 4f));
         float bump = dropAlpha * (0.35f + activePulse * 0.65f);
         Shape side = Shape.rect(px, py, SIDEBAR_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
         if (bump > 0.01f) {
             // A circular fillet, not a liquid-glass blend: the selected row makes a small bump.
-            side.fillet(px + SIDEBAR_W - 3f, dropCY - 17f, 9f + 5f * bump, 34f, 9f, 3f);
+            float bumpH = pillH + 6f;
+            side.fillet(px + SIDEBAR_W - 3f, dropCY - bumpH * 0.5f,
+                    9f + 5f * bump, bumpH, 9f, 3f);
         }
         c.pushClip(px, py, pw(), ph());
         c.fill(side, Theme.WELL);
@@ -741,8 +755,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         ClickGuiEffects.zombie(c, px + 27f, py + 25f, 30f, zombieTime, Theme.accent);
         c.textTracked(Fonts.BRAND, "zombie", px + 49f, py + 25f, 12f, 1.1f, Theme.TEXT);
 
-        Shape activePill = Shape.rect(px + 7f, dropCY - 14f,
-                SIDEBAR_W - 14f + 4f * activePulse, 28f, 8f);
+        Shape activePill = Shape.rect(px + 7f, dropCY - pillH * 0.5f,
+                SIDEBAR_W - 14f + 4f * activePulse, pillH, 8f);
         c.fill(activePill, Colors.alpha(Theme.accent, 0.13f * dropAlpha));
         c.stroke(activePill, 0.6f, Colors.alpha(Theme.accent, 0.24f * dropAlpha));
 
@@ -760,13 +774,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / 24f) * dropAlpha;
             float hv = dockHover[i].update(dt, over && !selected ? 1f : 0f);
             if (hv > 0.01f) {
-                c.fill(Shape.rect(px + 7f, cy - 14f, SIDEBAR_W - 14f, 28f, 8f),
+                c.fill(Shape.rect(px + 7f, cy - pillH * 0.5f, SIDEBAR_W - 14f, pillH, 8f),
                         Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
             float activeValue = iconActive[i].get();
             int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
             int col = Colors.lerp(base, Theme.accent, Math.max(cover, activeValue * dropAlpha));
-            float iconSize = 13f + 2f * activeValue + (i == active ? activePulse * 1.5f : 0f);
+            float iconBase = Math.min(13f, slotStep() * 0.55f);
+            float iconSize = iconBase + 2f * activeValue + (i == active ? activePulse * 1.5f : 0f);
             float iconX = px + SIDEBAR_W * 0.5f;
             c.icon(dock.get(i).icon(), iconX, cy, iconSize, col);
             ClickGuiEffects.iconEffect(c, dock.get(i).icon(), iconX, cy, iconSize,
@@ -1013,7 +1028,18 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float crystal = current.revealProgress();
         current.updateReveal(dt);
         if (isSidebar() && !pageOpen) {
+            float visibility = pageVisibility.get();
+            c.pushAlpha(1f - visibility);
             drawEmpty(c, bx, by, bw, bh);
+            c.popAlpha();
+            if (visibility <= 0.001f) {
+                return;
+            }
+            c.pushClip(bx - 2f, by, bw + 4f, bh);
+            c.pushAlpha(visibility);
+            drawPage(c, current, bx, by, bw, bh, -1.0e4f, -1.0e4f, dt, false);
+            c.popAlpha();
+            c.popClip();
             return;
         }
         c.pushClip(bx - 2f, by, bw + 4f, bh);
@@ -1025,7 +1051,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushAlpha(previous != null ? e : crystal);
         if (isSidebar()) {
             ClickGuiEffects.crystalBurst(c, bx + bw * 0.5f, by + bh * 0.38f,
-                    Math.min(bw, bh) * 0.35f, 1f - Easing.clamp01(crystal), Theme.accent);
+                    Math.min(bw, bh) * 0.35f, crystal, Theme.accent);
         }
         drawPage(c, current, bx + (previous != null ? pageDir * 22f * (1f - e) : 0f)
                 + (!isSidebar() ? 0f : (1f - Easing.outCubic(crystal)) * 14f), by, bw, bh, cmx, cmy, dt, true);
@@ -1061,9 +1087,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float markWidth = c.trackedWidth(Fonts.DISPLAY, ":p", 42f, 1.8f);
         c.textTracked(Fonts.DISPLAY, ":p", bx + bw * 0.5f - markWidth * 0.5f,
                 cy, 42f, 1.8f, Colors.alpha(Theme.TEXT_DIM, 0.72f));
-        c.textTracked(Fonts.TEXT, "выбери категорию", bx + bw * 0.5f
-                        - Fonts.TEXT.width("выбери категорию", 9f) * 0.5f,
-                cy + 34f, 9f, 0.6f, Theme.TEXT_FAINT);
     }
 
     private void renderHandle(Canvas c, float px, float py, float mx, float my, float dt) {
@@ -1105,6 +1128,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             if (query.length() > 0) {
                 query.setLength(0);
                 searchFocused = false;
+                showPage(dock.get(index), -1);
                 return;
             }
             pageOpen = !pageOpen;
@@ -1154,6 +1178,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         endPeek();
         closing = true;
+        if (isSidebar()) {
+            iconPulseAge[active] = 0f;
+            iconPulseDirection[active] = -1;
+        }
         searchFocused = false;
         resizing = false;
         current.hidden();
