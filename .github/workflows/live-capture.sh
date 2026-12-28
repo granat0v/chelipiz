@@ -369,29 +369,35 @@ shot hud_ingame
 
 if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     echo "=== Running redesigned ClickGui capture ==="
+    redesign_shot() {
+        # Keep the pointer away from labels so static captures have no tooltip overlay.
+        xdotool mousemove 1200 700 2>/dev/null || true
+        sleep 0.12
+        fast_shot "$1"
+    }
     focus_window
     # At 1280x720 the logical UI is 1024x576 (uiScale 1.25). The default panel is
     # 800x480 at (112,48); the third sidebar icon is therefore at (236,246) in
     # framebuffer pixels. Ctrl+F focuses search without relying on its title width.
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 4
-    fast_shot "clickgui_redesign_open"
+    redesign_shot "clickgui_redesign_open"
 
     xdotool mousemove --sync 236 246 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 0.10
-    fast_shot "clickgui_redesign_enter_1"
+    redesign_shot "clickgui_redesign_enter_1"
     sleep 0.16
-    fast_shot "clickgui_redesign_enter_2"
+    redesign_shot "clickgui_redesign_enter_2"
     sleep 0.65
-    fast_shot "clickgui_redesign_visuals"
+    redesign_shot "clickgui_redesign_visuals"
 
     xdotool key --clearmodifiers ctrl+f 2>/dev/null || true
     sleep 0.25
     xdotool type --delay 60 "bright" 2>/dev/null || true
     sleep 1.2
-    fast_shot "clickgui_redesign_search"
+    redesign_shot "clickgui_redesign_search"
     xdotool key --clearmodifiers ctrl+BackSpace 2>/dev/null || true
     sleep 0.8
 
@@ -399,37 +405,39 @@ if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 0.10
-    fast_shot "clickgui_redesign_close_1"
+    redesign_shot "clickgui_redesign_close_1"
     sleep 0.16
-    fast_shot "clickgui_redesign_close_2"
+    redesign_shot "clickgui_redesign_close_2"
     sleep 0.8
-    fast_shot "clickgui_redesign_empty"
+    redesign_shot "clickgui_redesign_empty"
 
+    xdotool mousemove --sync 236 246 2>/dev/null || true
+    sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.0
-    fast_shot "clickgui_redesign_reopened"
+    redesign_shot "clickgui_redesign_reopened"
 
-    # Capture the same pages that already have gallery entries, using the new sidebar.
+    # Capture additional real pages for the gallery, using the new sidebar.
     xdotool mousemove --sync 236 344 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
-    fast_shot "clickgui_redesign_atmosphere"
+    redesign_shot "clickgui_redesign_atmosphere"
     xdotool mousemove --sync 236 472 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
-    fast_shot "clickgui_redesign_accounts"
+    redesign_shot "clickgui_redesign_configs"
     xdotool mousemove --sync 236 429 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
-    fast_shot "clickgui_redesign_themes"
+    redesign_shot "clickgui_redesign_themes"
     xdotool mousemove --sync 236 161 2>/dev/null || true
     sleep 0.2
     xdotool click 1 2>/dev/null || true
     sleep 1.2
-    fast_shot "clickgui_redesign_modules"
+    redesign_shot "clickgui_redesign_modules"
     xdotool key --clearmodifiers Escape 2>/dev/null || true
     sleep 1
     exit 0
