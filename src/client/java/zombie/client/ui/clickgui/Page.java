@@ -1,6 +1,7 @@
 package zombie.client.ui.clickgui;
 
 import zombie.client.render.Canvas;
+import zombie.client.ui.anim.Easing;
 
 /**
  * One page of the ClickGui. The screen owns scrolling and transitions; a page lays out and draws
@@ -57,5 +58,21 @@ abstract class Page {
 
     /** The screen is about to leave this page. */
     void hidden() {
+    }
+
+    private float revealProgress = 1f;
+
+    final float revealProgress() {
+        return revealProgress;
+    }
+
+    final void revealProgress(float value) {
+        revealProgress = Easing.clamp01(value);
+    }
+
+    final void updateReveal(float dt) {
+        if (revealProgress < 1f) {
+            revealProgress = Math.min(1f, revealProgress + dt / 0.48f);
+        }
     }
 }

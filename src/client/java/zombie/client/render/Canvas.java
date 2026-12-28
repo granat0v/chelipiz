@@ -686,6 +686,52 @@ public final class Canvas {
         return w;
     }
 
+    /** Text with explicit optical tracking, used for the lowercase wordmark. */
+    public float textTracked(SdfFont font, String str, float x, float cy, float size,
+                             float tracking, int argb) {
+        if (str == null || str.isEmpty()) {
+            return 0f;
+        }
+        float screenSize = size * s;
+        float k = screenSize / font.base();
+        float startX = tx + s * x;
+        float baseline = ty + s * cy + font.capHeight() * k * 0.5f;
+        float penX = startX;
+        float bias = Math.max(0f, Math.min(0.22f, (15f - screenSize) * 0.03f)) + font.embolden();
+        int col = multiplyAlpha(argb, alpha);
+        float trackingX = tracking * s;
+        SdfFont.Glyph prev = null;
+        for (int i = 0; i < str.length(); ) {
+            int cp = str.codePointAt(i);
+            i += Character.charCount(cp);
+            SdfFont.Glyph g = font.glyph(cp);
+            boolean digit = cp >= '0' && cp <= '9';
+            if (prev != null) {
+                if (!digit) {
+                    penX += font.kerning(prev, g) * k;
+                }
+                penX += trackingX;
+            }
+            float advance = digit ? font.digitAdvance() : g.advance();
+            float offset = digit ? (font.digitAdvance() - g.advance()) * 0.5f : 0f;
+            if (!g.empty()) {
+                glyph(font, g, penX + (g.xoff() + offset) * k, baseline + g.yoff() * k, k, col, bias);
+            }
+            penX += advance * k;
+            prev = g;
+        }
+        return (penX - startX) / s - tracking;
+    }
+
+    /** Advance of tracked text, including the spaces between its code points. */
+    public float trackedWidth(SdfFont font, String str, float size, float tracking) {
+        if (str == null || str.isEmpty()) {
+            return 0f;
+        }
+        int count = str.codePointCount(0, str.length());
+        return font.width(str, size) + Math.max(0, count - 1) * tracking;
+    }
+
     public float textRight(SdfFont font, String str, float right, float cy, float size, int argb) {
         float w = font.width(str, size);
         text(font, str, right - w, cy, size, argb);
