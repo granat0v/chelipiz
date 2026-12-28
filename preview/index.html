@@ -7,15 +7,27 @@
   <title>Zombie Client — реальные превью из игры</title>
   <style>
     @font-face {
-      font-family: "Zombie Inter";
-      src: url("../src/client/resources/assets/zombie/fonts/inter_medium.ttf") format("truetype");
-      font-weight: 400 600;
+      font-family: "Zombie Onest";
+      src: url("../src/client/resources/assets/zombie/fonts/onest_regular.ttf") format("truetype");
+      font-weight: 400 500;
       font-display: swap;
     }
     @font-face {
-      font-family: "Zombie Inter";
-      src: url("../src/client/resources/assets/zombie/fonts/inter_semibold.ttf") format("truetype");
-      font-weight: 700 900;
+      font-family: "Zombie Onest";
+      src: url("../src/client/resources/assets/zombie/fonts/onest_medium.ttf") format("truetype");
+      font-weight: 600 900;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Zombie Jost";
+      src: url("../src/client/resources/assets/zombie/fonts/jost_light.ttf") format("truetype");
+      font-weight: 300;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Zombie Jost";
+      src: url("../src/client/resources/assets/zombie/fonts/jost_regular.ttf") format("truetype");
+      font-weight: 400 700;
       font-display: swap;
     }
     :root {
@@ -35,7 +47,7 @@
       margin: 0;
       background: var(--bg);
       color: var(--text);
-      font-family: "Zombie Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-family: "Zombie Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
       line-height: 1.5;
     }
     body.modal-open { overflow: hidden; }
@@ -51,7 +63,7 @@
       padding: 22px 0;
       border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 11px; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
+    .brand { display: flex; align-items: center; gap: 11px; font-family: "Zombie Jost", "Zombie Onest", sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
     .brand img { width: 30px; height: 30px; object-fit: contain; }
     .brand span span { color: var(--muted); font-weight: 400; }
     .top-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; }
@@ -59,7 +71,7 @@
     .top-links a:hover { color: var(--mint); }
     .hero { padding: 64px 0 42px; }
     .eyebrow { margin: 0 0 14px; color: var(--mint); font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
-    h1 { max-width: 850px; margin: 0; font-size: clamp(38px, 6vw, 76px); line-height: 1.02; letter-spacing: -.045em; }
+    h1 { max-width: 850px; margin: 0; font-family: "Zombie Jost", "Zombie Onest", sans-serif; font-weight: 300; font-size: clamp(38px, 6vw, 76px); line-height: 1.02; letter-spacing: -.045em; }
     h1 em { color: var(--mint); font-style: normal; }
     .hero-bottom { display: flex; align-items: end; justify-content: space-between; gap: 36px; margin-top: 28px; }
     .hero-copy { max-width: 690px; margin: 0; color: var(--muted); font-size: 16px; }
