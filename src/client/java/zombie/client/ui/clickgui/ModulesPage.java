@@ -7,6 +7,7 @@ import zombie.client.render.Canvas;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Theme;
+import zombie.client.ui.anim.Easing;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +24,9 @@ final class ModulesPage extends Page {
     private final Supplier<List<Module>> source;
     private final Map<Module, ModuleCard> cards;
     private final List<ModuleCard> shown = new ArrayList<>();
+    /** Seconds since this page became the live one; drives the crystal entrance of the cards. */
+    private float appear;
+    private boolean wasLive;
 
     private ModulesPage(String title, int icon, Supplier<List<Module>> source, Map<Module, ModuleCard> cards) {
         this.title = title;
@@ -75,6 +79,13 @@ final class ModulesPage extends Page {
             c.textCentered(Fonts.TEXT, "Ничего не найдено", x + w * 0.5f, y + viewH * 0.4f, Widgets.LABEL, Theme.TEXT_FAINT);
             return 0f;
         }
+        if (live) {
+            if (!wasLive) {
+                appear = 0f;
+            }
+            appear += dt;
+        }
+        wasLive = live;
         int columns = w >= 520f ? 3 : w >= 340f ? 2 : 1;
         float colW = (w - GAP * (columns - 1)) / columns;
         float[] heights = new float[columns];
@@ -92,7 +103,18 @@ final class ModulesPage extends Page {
                 heights[col] += ch + GAP;
                 continue;
             }
-            card.render(c, x + col * (colW + GAP), y + heights[col], colW, mx, my, dt);
+            float cx = x + col * (colW + GAP);
+            float cy = y + heights[col];
+            // cards enter one after another: crystal shards converge, then the card fades in
+            float p = live ? Easing.outCubic(Easing.clamp01((appear - Math.min(i, 14) * 0.04f) / 0.5f)) : 1f;
+            if (p < 1f) {
+                c.pushAlpha(p);
+                card.render(c, cx, cy, colW, mx, my, dt);
+                c.popAlpha();
+                Crystals.scatter(c, cx, cy, colW, ch, p, Theme.accent);
+            } else {
+                card.render(c, cx, cy, colW, mx, my, dt);
+            }
             heights[col] += ch + GAP;
             if (live) {
                 shown.add(card);

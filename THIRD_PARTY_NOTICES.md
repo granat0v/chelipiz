@@ -53,3 +53,12 @@ Unmodified release `2.1.12+1.21.11` from https://github.com/3ako/ZakoOpt (Modrin
 - **MoreCulling** (`1.6.2`, GPL-3.0-only, `51shyZVL` / `wOzykoLV`): author allows modpacks with attribution and explicitly prohibits merging into clients/other mods without permission.
 
 Each bundled mod remains licensed under its respective license terms; source code is available from the corresponding upstream repositories linked on Modrinth.
+
+## Fonts (src/client/resources/assets/zombie/fonts)
+
+- Unbounded (Light, Regular, Medium), SIL Open Font License 1.1, see `Unbounded-OFL.txt`.
+- Onest (Medium, SemiBold), SIL Open Font License 1.1, see `Onest-OFL.txt`.
+- Both were taken from the Fontsource packages (`@fontsource/unbounded`, `@fontsource/onest`). The
+  Latin and Cyrillic subsets are merged into one file each. The arrows and infinity sign come from
+  Inter (SIL OFL 1.1) and are merged into the same files.
+

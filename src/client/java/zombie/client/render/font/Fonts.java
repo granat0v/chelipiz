@@ -1,12 +1,12 @@
 package zombie.client.render.font;
 
 /**
- * Typefaces of the client, all sharing one glyph atlas. A strict grotesk hierarchy:
+ * Typefaces of the client, all sharing one glyph atlas. Two families, both with Cyrillic:
  * <ul>
- *   <li>Inter Medium / SemiBold (OFL): body text and labels — neutral, engineering-grade.</li>
- *   <li>Inter Tight SemiBold: display face for titles and the module list — tighter, denser.</li>
- *   <li>Inter Tight Bold: the wordmark.</li>
- *   <li>Inter Tight Medium: secondary face for names and HUD captions (the Discord nick).</li>
+ *   <li>Unbounded (OFL): a wide display grotesk. Light for the wordmark, Regular for page titles,
+ *       Medium for the Discord nickname.</li>
+ *   <li>Onest (OFL): the secondary text face, not wide. Medium for body text, SemiBold for labels.
+ *       Its arrows and the infinity sign are taken from Inter, merged into the same files.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
@@ -16,11 +16,11 @@ public final class Fonts {
 
     private static final String ROOT = "/assets/zombie/fonts/";
 
-    public static final SdfFont TEXT = new SdfFont("Inter Medium", ROOT + "inter_medium.ttf", ATLAS);
-    public static final SdfFont TEXT_BOLD = new SdfFont("Inter SemiBold", ROOT + "inter_semibold.ttf", ATLAS);
-    public static final SdfFont DISPLAY = new SdfFont("Inter Tight SemiBold", ROOT + "inter_tight_semibold.ttf", ATLAS);
-    public static final SdfFont BRAND = new SdfFont("Inter Tight Bold", ROOT + "inter_tight_bold.ttf", ATLAS);
-    public static final SdfFont NICK = new SdfFont("Inter Tight Medium", ROOT + "inter_tight_medium.ttf", ATLAS);
+    public static final SdfFont TEXT = new SdfFont("Onest Medium", ROOT + "onest_medium.ttf", ATLAS);
+    public static final SdfFont TEXT_BOLD = new SdfFont("Onest SemiBold", ROOT + "onest_semibold.ttf", ATLAS);
+    public static final SdfFont DISPLAY = new SdfFont("Unbounded Regular", ROOT + "unbounded_regular.ttf", ATLAS);
+    public static final SdfFont BRAND = new SdfFont("Unbounded Light", ROOT + "unbounded_light.ttf", ATLAS);
+    public static final SdfFont NICK = new SdfFont("Unbounded Medium", ROOT + "unbounded_medium.ttf", ATLAS);
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
 
     public static final int LOGO_SIZE = 128;

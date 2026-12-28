@@ -32,6 +32,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 
@@ -52,8 +53,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float SLOT_H = 44f;
     private static final float SLOT_H_ICON = 36f;
     private static final float DIVIDER_GAP = 10f;
-    private static final float SIDEBAR_W = 176f;
-    private static final float SIDEBAR_ROW = 38f;
+    private static final float SIDEBAR_W = 80f;
+    private static final float SIDEBAR_ROW = 36f;
     private static final float TAB_H = 34f;
     private static final float DOCKBAR_H = 40f;
     private static final float DOCKBAR_STEP = 56f;
@@ -88,6 +89,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final FadeText counter = new FadeText();
     private float wavePhase;
     private String layoutMode = "Рейл";
+    private final EmptyPage emptyPage = new EmptyPage();
+    /** False while no page is open (the sidebar layout): the empty page with :p is shown instead. */
+    private boolean pageOpen = true;
+    private final Anim closedAmt = new Anim(0f, 12f);
+    private final Anim logoHover = new Anim(0f, 14f);
+    private float logoT;
+    private float iconPulse = 10f;
 
     private int active;
     private float dropFrom;
@@ -211,7 +219,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Top edge of rail slot {@code i}; a divider gap sits between the game and client groups. */
     private float slotY(int i) {
-        float base = isSidebar() ? 70f : 58f;
+        float base = isSidebar() ? 60f : 58f;
         return panelY() + base + i * slotStep() + (i >= categoryCount ? DIVIDER_GAP : 0f);
     }
 
@@ -573,7 +581,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (isTabs()) {
             renderTabStrip(c, px, py, pmx, pmy, dt);
         }
-        if (titles()) {
+        if (titles() && !isSidebar()) {
             renderTitle(c, px, py, dt);
         }
         renderBody(c, pmx, pmy, dt);
@@ -652,7 +660,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     /** Header row: Discord identity left, search capsule right, animated wave underneath. */
     private void renderHeader(Canvas c, float px, float py, float mx, float my, float dt) {
         if (isSidebar()) {
-            renderSearch(c, mx, my, dt);
+            renderSidebarHeader(c, px, py, mx, my, dt);
             return;
         }
         if (isDock()) {
@@ -683,58 +691,181 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase + 26f, Colors.alpha(Theme.TEXT_FAINT, 0.30f));
     }
 
-    /** Wide left sidebar: logo + wordmark, labeled category rows, Discord profile pinned at the bottom. */
+    // ------------------------------------------------------------------ sidebar
+
+    /** Gradient of the logo and the wordmark: the accent slides between the two theme colours. */
+    private int logoColor(float phase) {
+        float f = 0.5f + 0.5f * (float) Math.sin(logoT * 0.9f + phase);
+        return Colors.lerp(Theme.accent, Theme.ACCENT_2, f);
+    }
+
+    /** The lowercase wordmark in the thin wide face, one colour per letter so the gradient runs through it. */
+    private void drawWordmark(Canvas c, float cx, float cy, float size) {
+        String word = "zombie";
+        float x = cx - Fonts.BRAND.width(word, size) * 0.5f;
+        for (int i = 0; i < word.length(); i++) {
+            float lx = x + Fonts.BRAND.width(word.substring(0, i), size);
+            c.text(Fonts.BRAND, word.substring(i, i + 1), lx, cy, size, logoColor(i * 0.45f));
+        }
+    }
+
+    /** Bump of a value over one cycle: 0 at both ends, 1 in the middle. */
+    private static float arch(float t) {
+        return t <= 0f || t >= 1f ? 0f : (float) Math.sin(Math.PI * t);
+    }
+
+    /**
+     * One-shot burst when a page is picked: the sun and the moon send out rays, rain-like icons
+     * drop a few droplets. Runs once and fades, nothing loops.
+     */
+    private void drawIconEffect(Canvas c, int icon, float cx, float cy, float p, int rgb) {
+        float fade = 1f - p;
+        if (fade <= 0.01f) {
+            return;
+        }
+        int col = Colors.alpha(rgb, fade * 0.9f);
+        if (icon == Icons.SUN || icon == Icons.MOON) {
+            float r0 = 10f + 4f * Easing.outCubic(p);
+            for (int k = 0; k < 8; k++) {
+                float a = k * (float) Math.PI * 0.25f;
+                float ca = (float) Math.cos(a);
+                float sa = (float) Math.sin(a);
+                c.line(cx + ca * r0, cy + sa * r0, cx + ca * (r0 + 3.5f), cy + sa * (r0 + 3.5f), 1.1f, col);
+            }
+        } else if (icon == Icons.RAIN || icon == Icons.STORM || icon == Icons.DROP) {
+            for (int k = 0; k < 3; k++) {
+                c.circle(cx + (k - 1) * 4.5f, cy + 9f + 12f * Easing.outCubic(p), 1.4f, col);
+            }
+        }
+    }
+
+    /**
+     * Icon sidebar: the logo on top (it turns into the wordmark on hover), one icon per page in the
+     * middle, the Discord avatar and nickname at the bottom. The active page is a pill that travels on
+     * a spring. When the page is closed, the sidebar grows a bulge around the icon of the last page.
+     */
     private void renderSidebar(Canvas c, float px, float py, float mx, float my, float dt) {
+        float closed = closedAmt.update(dt, pageOpen ? 0f : 1f);
+        logoT += dt;
+        iconPulse += dt;
+        float rowH = SIDEBAR_ROW;
+        float dropCY = slotCY(drop.get());
+        float bumpH = rowH + 6f;
+        float bumpW = 16f * Easing.outCubic(closed);
         Shape side = Shape.rect(px, py, SIDEBAR_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
+        if (bumpW > 0.5f) {
+            side = side.fillet(px + SIDEBAR_W - 4f, dropCY - bumpH * 0.5f, bumpW + 4f, bumpH, bumpH * 0.5f, 12f);
+        }
         c.pushClip(px, py, pw(), ph());
         c.fill(side, Theme.WELL);
         c.popClip();
-        c.rect(px + SIDEBAR_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-        float tile = 26f;
-        c.fill(Shape.rect(px + 14f, py + 12f, tile, tile, 8f), Colors.alpha(Theme.accent, 0.16f));
-        c.icon(Icons.LOGO, px + 14f + tile * 0.5f, py + 12f + tile * 0.5f, 15f, Theme.accent);
-        c.text(Fonts.BRAND, "Zombie", px + 14f + tile + 9f, py + 25f, 11.5f, Theme.TEXT);
+        // hairline on the right edge, interrupted where the bulge joins the content
+        float divX = px + SIDEBAR_W - 1f;
+        float top = py + 12f;
+        float bottom = py + ph() - 12f;
+        int line = Colors.alpha(Theme.HAIRLINE, 0.8f);
+        if (bumpW > 0.5f) {
+            c.rect(divX, top, 1f, Math.max(0f, dropCY - bumpH * 0.5f - top), 0.5f, line);
+            c.rect(divX, dropCY + bumpH * 0.5f, 1f, Math.max(0f, bottom - dropCY - bumpH * 0.5f), 0.5f, line);
+        } else {
+            c.rect(divX, top, 1f, bottom - top, 0.5f, line);
+        }
 
-        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
-        float dropAlpha = 1f - search * 0.65f;
-        float dropCY = slotCY(drop.get());
-        Shape activePill = Shape.rect(px + 8f, dropCY - 15f, SIDEBAR_W - 16f, 30f, 9f);
-        c.fill(activePill, Colors.alpha(Theme.accent, 0.16f * dropAlpha));
+        // logo <-> wordmark, crossfaded by hover
+        float lcx = px + SIDEBAR_W * 0.5f;
+        float lcy = py + 30f;
+        boolean overLogo = Widgets.inside(mx, my, px + 8f, py + 8f, SIDEBAR_W - 16f, 44f);
+        float lh = logoHover.update(dt, overLogo ? 1f : 0f);
+        if (lh < 0.995f) {
+            c.pushAlpha(1f - lh);
+            c.icon(Icons.LOGO, lcx, lcy, 24f, logoColor(0f));
+            c.popAlpha();
+        }
+        if (lh > 0.005f) {
+            c.pushAlpha(lh);
+            drawWordmark(c, lcx, lcy, 12.5f);
+            c.popAlpha();
+        }
+
+        float navAlpha = (1f - searching.update(dt, query.length() > 0 ? 1f : 0f) * 0.65f) * (1f - closed);
+        float pillH = rowH - 8f;
+        c.fill(Shape.rect(px + 12f, dropCY - pillH * 0.5f, SIDEBAR_W - 24f, pillH, 10f),
+                Colors.alpha(Theme.accent, 0.16f * navAlpha));
 
         if (categoryCount > 0 && categoryCount < dock.size()) {
             float dy = slotY(categoryCount) - DIVIDER_GAP * 0.5f;
-            c.rect(px + 14f, dy, SIDEBAR_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
+            c.rect(px + 22f, dy, SIDEBAR_W - 44f, 1f, 0.5f, Theme.HAIRLINE);
         }
         for (int i = 0; i < dock.size(); i++) {
-            float cy = slotY(i) + slotStep() * 0.5f;
-            boolean over = Widgets.inside(mx, my, px, slotY(i), SIDEBAR_W, slotStep());
+            float rowTop = slotY(i);
+            float cy = rowTop + rowH * 0.5f;
+            boolean isActive = i == active;
+            boolean over = Widgets.inside(mx, my, px, rowTop, SIDEBAR_W, rowH);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }
-            float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / 27f) * dropAlpha;
-            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
+            float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / (rowH * 0.6f)) * navAlpha;
+            float hv = dockHover[i].update(dt, over && (!isActive || !pageOpen) ? 1f : 0f);
             if (hv > 0.01f) {
-                c.fill(Shape.rect(px + 8f, cy - 15f, SIDEBAR_W - 16f, 30f, 9f),
+                c.fill(Shape.rect(px + 12f, cy - pillH * 0.5f, SIDEBAR_W - 24f, pillH, 10f),
                         Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
+            float size = 15f;
+            if (isActive) {
+                size *= 1f + 0.22f * Easing.outCubic(closed);
+                if (pageOpen) {
+                    size *= 1f + 0.12f * arch(iconPulse / 0.45f);
+                }
+            }
+            float ix = px + SIDEBAR_W * 0.5f;
+            if (isActive && pageOpen) {
+                drawIconEffect(c, dock.get(i).icon(), ix, cy, Math.min(1f, iconPulse / 0.7f), Theme.accent);
+            }
             int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
-            int col = Colors.lerp(base, Theme.accent, cover);
-            c.icon(dock.get(i).icon(), px + 27f, cy, 12f, col);
-            String label = Fonts.TEXT_BOLD.trim(dock.get(i).title(), 9.5f, SIDEBAR_W - 62f);
-            c.text(Fonts.TEXT_BOLD, label, px + 44f, cy + 0.2f, 9.5f, col);
+            c.icon(dock.get(i).icon(), ix, cy, size, Colors.lerp(base, Theme.accent, cover));
         }
 
-        float profY = py + ph() - 52f;
-        c.rect(px + 14f, profY, SIDEBAR_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
+        // Discord at the bottom: avatar with presence dot, nickname under it
         String name = discordName();
-        float cx = px + 28f;
-        float cy = py + ph() - 26f;
-        drawAvatarCircle(c, cx, cy, 12f, name, discordOnline());
-        float maxW = SIDEBAR_W - 56f;
-        c.text(Fonts.NICK, Fonts.NICK.trim(name, 10f, maxW), cx + 18f, cy - 4f, 10f, Theme.TEXT);
-        String status = discordOnline() ? "Discord · в сети" : "Discord не в сети";
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), cx + 18f, cy + 5f, 7f, Theme.TEXT_FAINT);
+        float ccx = px + SIDEBAR_W * 0.5f;
+        float avY = py + ph() - 56f;
+        drawAvatarCircle(c, ccx, avY, 14f, name, discordOnline());
+        c.textCentered(Fonts.NICK, Fonts.NICK.trim(name, 9.5f, SIDEBAR_W - 14f), ccx, avY + 25f, 9.5f, Theme.TEXT);
+    }
+
+    /**
+     * Header of the content: the page name in lowercase with its counter on the left, the search
+     * capsule on the right and the animated wave underneath. Old and new names cross over.
+     */
+    private void renderSidebarHeader(Canvas c, float px, float py, float mx, float my, float dt) {
+        float e = Easing.inOutCubic(pageT);
+        float x = contentX() + 2f;
+        float cy = py + HEADER_H * 0.5f - 1f;
+        if (previous != null) {
+            drawHeaderTitle(c, previous, x, cy - 6f * e, 1f - e);
+        }
+        drawHeaderTitle(c, current, x, cy + 6f * (previous != null ? 1f - e : 1f), previous != null ? e : 1f);
+        renderSearch(c, mx, my, dt);
+        float x0 = px + navLeftW() + 14f;
+        float x1 = px + pw() - 14f;
+        float wy = py + HEADER_H - 4f;
+        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase, Colors.alpha(Theme.accent, 0.42f));
+        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase + 26f, Colors.alpha(Theme.TEXT_FAINT, 0.30f));
+    }
+
+    private void drawHeaderTitle(Canvas c, Page page, float x, float cy, float alpha) {
+        String title = page.title().toLowerCase(Locale.ROOT);
+        if (title.isEmpty() || alpha <= 0.001f) {
+            return;
+        }
+        c.pushAlpha(alpha);
+        float w = c.text(Fonts.DISPLAY, title, x, cy, 14f, Theme.TEXT);
+        String count = page.counter();
+        if (count != null) {
+            c.text(Fonts.TEXT_BOLD, count, x + w + 8f, cy, 8f, Theme.TEXT_FAINT);
+        }
+        c.popAlpha();
     }
 
     /** Floating dock bar below the panel: icons with tiny labels, travelling active pill. */
@@ -1019,28 +1150,41 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void selectDock(int index) {
-        if (index != active) {
+        // in the sidebar, picking the open page again closes it and shows the empty page
+        if (isSidebar() && index == active && pageOpen && query.length() == 0) {
+            closePage();
+            return;
+        }
+        boolean changed = index != active;
+        int dir = changed ? Integer.signum(index - active) : -1;
+        if (changed || !pageOpen) {
             zombie.client.module.impl.Sounds.menu(zombie.client.sound.UiSounds.Sfx.PAGE);
-            dropFrom = drop.get();
-            dropAge = 0f;
-            int dir = Integer.signum(index - active);
+            if (changed) {
+                dropFrom = drop.get();
+                dropAge = 0f;
+            }
             active = index;
             lastPage = index;
-            if (query.length() > 0) {
-                query.setLength(0);
-                searchFocused = false;
-            }
-            showPage(dock.get(index), dir);
-        } else if (query.length() > 0) {
+            iconPulse = 0f;
+        }
+        boolean hadQuery = query.length() > 0;
+        if (hadQuery) {
             query.setLength(0);
             searchFocused = false;
-            showPage(dock.get(index), -1);
         }
+        pageOpen = true;
+        showPage(dock.get(index), changed ? dir : -1);
+    }
+
+    private void closePage() {
+        zombie.client.module.impl.Sounds.menu(zombie.client.sound.UiSounds.Sfx.PAGE);
+        pageOpen = false;
+        showPage(emptyPage, -1);
     }
 
     private void onQueryChanged() {
         scrollAnim(searchPage).snap(0f);
-        showPage(query.length() > 0 ? searchPage : dock.get(active), 0);
+        showPage(query.length() > 0 ? searchPage : pageOpen ? dock.get(active) : emptyPage, 0);
     }
 
     // ------------------------------------------------------------------ input
