@@ -353,6 +353,8 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
         UI_VIS="754 90"; UI_AMB="754 90"; PALETTE_TYPE="e"
     elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="250 269"; UI_AMB="250 376"
+    elif grep -q 'Боковой бар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
+        UI_VIS="193 326"; UI_AMB="193 474"
     elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="425 141"; UI_AMB="640 141"
     elif grep -q 'Док' "$RUN/config/zombie/modules.json" 2>/dev/null; then
@@ -363,13 +365,35 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     xdotool click 1 2>/dev/null || true
     sleep 0.6
     if [ -n "$PALETTE_TYPE" ]; then xdotool type --delay 80 "$PALETTE_TYPE" 2>/dev/null || true; sleep 1.2; fi
-    sleep 1.8
+    if grep -q 'Боковой бар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
+        sleep 0.45
+        fast_shot "clickgui_crystal"
+        sleep 1.4
+    else
+        sleep 1.8
+    fi
     fast_shot "clickgui_modules"
     xdotool mousemove --sync $UI_AMB 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 1.6
     fast_shot "atmo_clickgui_page"
+    if grep -q 'Боковой бар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
+        # fold the page away: empty state, then two zombie-walk frames a beat apart
+        xdotool click 1 2>/dev/null || true
+        sleep 1.4
+        fast_shot "clickgui_empty"
+        sleep 0.3
+        fast_shot "zombie_a"
+        sleep 0.3
+        fast_shot "zombie_b"
+        # reopen on Visuals for a calm final frame
+        xdotool mousemove --sync $UI_VIS 2>/dev/null || true
+        sleep 0.3
+        xdotool click 1 2>/dev/null || true
+        sleep 1.8
+        fast_shot "clickgui_reopen"
+    fi
     xdotool key --clearmodifiers Escape 2>/dev/null || true
     sleep 1.5
     printf '%s
