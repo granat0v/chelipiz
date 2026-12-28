@@ -57,7 +57,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float BAR_W = 84f;
     private static final float BAR_STEP = 54f;
     /** Vertical offset of the first icon slot below the zombie logo block at the top. */
-    private static final float BAR_BASE = 80f;
+    private static final float BAR_BASE = 96f;
     /** Space reserved at the bottom of the bar for the pinned Discord profile. */
     private static final float BAR_PROFILE_RESERVE = 76f;
     private static final float SIDEBAR_ROW = 38f;
@@ -734,59 +734,136 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     // ------------------------------------------------------------------ side bar
 
-    /* Polished PvZ-style zombie logo, drawn with smooth vector shapes (circles and
-       rounded rectangles) so it stays crisp and detailed at any size instead of a
-       pixel grid. Two-frame walk: the legs swap between a forward and a planted
-       stance, with a gentle vertical bob. Colors follow the active theme. */
+    /* Full-body PvZ-style zombie logo, drawn with smooth vector shapes so it stays
+       crisp and detailed at any size. Faithful to the classic Lawnwalker: a big
+       green head with heavy eyes and an open toothy mouth, a brown coat over a
+       white shirt with a red tie, blue trousers and brown shoes, outstretched
+       arms and a two-frame walking gait with a gentle bob. Bold dark outlines
+       give the cartoon read; the skin follows the active theme accent while the
+       clothing keeps the recognisable PvZ palette. */
     private void drawZombie(Canvas c, float x, float y, float w, float h, float t) {
-        int headC = Theme.accent;
-        int coatC = Colors.lerp(Theme.accent, 0xFF000000, 0.34f);
-        int darkC = Colors.lerp(Theme.accent, 0xFF000000, 0.58f);
-        int eyeC = Colors.lerp(Theme.accent, 0xFF000000, 0.78f);
+        int skin = Theme.accent;
+        int skinShade = Colors.lerp(skin, 0xFF000000, 0.50f);
+        int outline = Colors.lerp(skin, 0xFF000000, 0.68f);
+        int coat = 0xFF7A5230;
+        int coatShade = 0xFF4A2E18;
+        int shirt = 0xFFF2F2EE;
+        int tie = 0xFFD23B3B;
+        int pants = 0xFF3A5BBF;
+        int shoe = 0xFF5A3A22;
+        int eyeWhite = 0xFFFFFFFF;
+        int pupil = 0xFF1A1A1A;
+        int mouth = 0xFF331010;
+        int tongue = 0xFFC84A6A;
+
         float bob = (float) Math.sin(t * 15f) * 0.6f;
         float cx = x + w * 0.5f;
         float cy = y + bob;
-
-        // ---- legs (drawn first, behind the body), two walk frames
-        float legW = w * 0.20f;
-        float legH = h * 0.32f;
-        float legY = cy + h * 0.58f;
-        float step = w * 0.07f;
         int frame = ((int) Math.floor(t * 2.4f) & 1);
-        drawZombieLeg(c, x + w * 0.20f, legY, legW, legH, frame == 0 ? 0f : step, darkC);
-        drawZombieLeg(c, x + w * 0.60f, legY, legW, legH, frame == 0 ? step : 0f, coatC);
+        float armSway = (float) Math.sin(t * 15f) * w * 0.012f;
 
-        // ---- coat / body
-        float bodyW = w * 0.60f;
-        float bodyH = h * 0.38f;
-        float bodyX = x + (w - bodyW) * 0.5f;
-        float bodyY = cy + h * 0.28f;
-        c.rect(bodyX, bodyY, bodyW, bodyH, w * 0.10f, coatC);
-        // center lapel shading
-        c.rect(bodyX + bodyW * 0.44f, bodyY + 1f, bodyW * 0.12f, bodyH - 2f, w * 0.04f, darkC);
+        // proportions
+        float headR = w * 0.235f;
+        float headCy = cy + h * 0.145f;
+        float torsoTop = headCy + headR * 0.80f;
+        float torsoW = w * 0.52f;
+        float torsoH = h * 0.30f;
+        float torsoX = cx - torsoW * 0.5f;
+        float legTop = torsoTop + torsoH * 0.90f;
+        float legH = h * 0.22f;
+        float legW = w * 0.115f;
+        float armW = w * 0.105f;
+        float armH = h * 0.24f;
+        float armTop = torsoTop + h * 0.02f;
 
-        // ---- outstretched arms
-        float armW = w * 0.13f;
-        float armH = h * 0.28f;
-        float armY = cy + h * 0.33f;
-        c.rect(x + w * 0.01f, armY, armW, armH, armW * 0.5f, darkC);
-        c.rect(x + w * 0.86f - armW, armY, armW, armH, armW * 0.5f, darkC);
+        // ---- legs (behind the body), two walk frames
+        float backX = cx - w * 0.12f;
+        float frontX = cx + w * 0.12f;
+        drawZombieLeg(c, backX + (frame == 0 ? 0f : w * 0.05f),
+                legTop + (frame == 0 ? 0f : -h * 0.02f), legW, legH, pants, shoe, outline);
+        drawZombieLeg(c, frontX - (frame == 0 ? w * 0.05f : 0f),
+                legTop, legW, legH, pants, shoe, outline);
+
+        // ---- back arm
+        drawZombieArm(c, cx - w * 0.24f + armSway, armTop, armW, armH, skin, skinShade, outline, true);
+
+        // ---- coat torso
+        fillRRect(c, torsoX, torsoTop, torsoW, torsoH, w * 0.10f, coat, outline);
+        // coat lapels (shaded)
+        fillRRect(c, torsoX + torsoW * 0.10f, torsoTop + h * 0.02f, torsoW * 0.10f, torsoH * 0.50f,
+                w * 0.03f, coatShade, 0);
+        fillRRect(c, torsoX + torsoW * 0.80f, torsoTop + h * 0.02f, torsoW * 0.10f, torsoH * 0.50f,
+                w * 0.03f, coatShade, 0);
+        // white shirt on the upper chest
+        fillRRect(c, cx - torsoW * 0.18f, torsoTop + h * 0.04f, torsoW * 0.36f, torsoH * 0.34f,
+                w * 0.04f, shirt, outline);
+        // red tie down the shirt
+        fillRRect(c, cx - w * 0.022f, torsoTop + h * 0.05f, w * 0.044f, torsoH * 0.42f,
+                w * 0.02f, tie, 0);
+
+        // ---- front arm
+        drawZombieArm(c, cx + w * 0.24f - armSway, armTop, armW, armH, skin, skinShade, outline, false);
+
+        // ---- neck
+        fillRRect(c, cx - w * 0.045f, headCy + headR * 0.68f, w * 0.09f, h * 0.05f,
+                w * 0.02f, skin, 0);
 
         // ---- head
-        float headR = w * 0.20f;
-        float headCy = cy + h * 0.15f;
-        c.circle(cx, headCy, headR, headC);
+        fillCircle(c, cx, headCy, headR, skin, outline);
         // jaw / chin shading
-        c.rect(cx - headR * 0.75f, headCy + headR * 0.30f, headR * 1.5f, headR * 0.55f,
-                headR * 0.35f, darkC);
-        // ---- eyes
-        float eyeR = headR * 0.17f;
-        c.circle(cx - headR * 0.34f, headCy - headR * 0.10f, eyeR, eyeC);
-        c.circle(cx + headR * 0.34f, headCy - headR * 0.10f, eyeR, eyeC);
+        fillRRect(c, cx - headR * 0.70f, headCy + headR * 0.30f, headR * 1.40f, headR * 0.50f,
+                headR * 0.30f, skinShade, 0);
+
+        // ---- heavy eyes
+        float eyeR = w * 0.075f;
+        fillCircle(c, cx - w * 0.098f, headCy - h * 0.018f, eyeR, eyeWhite, outline);
+        fillCircle(c, cx + w * 0.085f, headCy - h * 0.026f, eyeR * 0.92f, eyeWhite, outline);
+        fillCircle(c, cx - w * 0.098f + eyeR * 0.24f, headCy - h * 0.018f, eyeR * 0.42f, pupil, 0);
+        fillCircle(c, cx + w * 0.085f + eyeR * 0.22f, headCy - h * 0.026f, eyeR * 0.40f, pupil, 0);
+
+        // ---- open mouth with teeth and tongue
+        float mw = w * 0.20f;
+        float mh = h * 0.075f;
+        float mTop = headCy + headR * 0.34f;
+        fillRRect(c, cx - mw * 0.5f, mTop, mw, mh, mh * 0.4f, mouth, outline);
+        for (int i = -1; i <= 1; i++) {
+            fillRRect(c, cx + i * mw * 0.28f - mw * 0.05f, mTop + 0.5f,
+                    mw * 0.10f, mh * 0.42f, mw * 0.02f, shirt, 0);
+        }
+        fillRRect(c, cx - mw * 0.22f, mTop + mh * 0.55f, mw * 0.44f, mh * 0.50f,
+                mh * 0.2f, tongue, 0);
     }
 
-    private void drawZombieLeg(Canvas c, float x, float y, float w, float h, float offset, int color) {
-        c.rect(x + offset, y, w, h, w * 0.45f, color);
+    private void drawZombieArm(Canvas c, float x, float y, float w, float h,
+                               int fill, int shade, int outline, boolean back) {
+        int col = back ? shade : fill;
+        float rad = w * 0.5f;
+        fillRRect(c, x, y + rad, w, h - rad, rad, col, outline);
+        fillCircle(c, x + w * 0.5f, y, rad, col, outline);
+        fillCircle(c, x + w * 0.5f, y + h, rad * 1.2f, fill, outline);
+    }
+
+    private void drawZombieLeg(Canvas c, float x, float y, float w, float h,
+                               int pants, int shoe, int outline) {
+        float rad = w * 0.5f;
+        float shoeH = h * 0.34f;
+        fillRRect(c, x, y + rad, w, h - shoeH - rad, rad, pants, outline);
+        fillCircle(c, x + w * 0.5f, y, rad, pants, outline);
+        fillRRect(c, x - w * 0.15f, y + h - shoeH, w * 1.30f, shoeH, shoeH * 0.4f, shoe, outline);
+    }
+
+    private void fillCircle(Canvas c, float cx, float cy, float r, int fill, int outline) {
+        c.circle(cx, cy, r, fill);
+        if (outline != 0) {
+            c.stroke(Shape.circle(cx, cy, r), 1.0f, outline);
+        }
+    }
+
+    private void fillRRect(Canvas c, float x, float y, float w, float h, float rad, int fill, int outline) {
+        c.rect(x, y, w, h, rad, fill);
+        if (outline != 0) {
+            c.stroke(Shape.rect(x, y, w, h, rad), 1.0f, outline);
+        }
     }
 
     /** Text with manual letter tracking, centered on {@code cx}. */
@@ -867,10 +944,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.popClip();
         c.rect(px + BAR_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-        float zw = 30f;
-        drawZombie(c, px + (BAR_W - zw) * 0.5f, py + 9f, zw, 34f, caretTime);
-        drawTracked(c, Fonts.BRAND, "zombie", px + BAR_W * 0.5f, py + 54f, 12.5f, 1.7f, Theme.TEXT);
-        c.rect(px + 18f, py + 64f, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
+        float zw = 54f;
+        drawZombie(c, px + (BAR_W - zw) * 0.5f, py + 6f, zw, 66f, caretTime);
+        drawTracked(c, Fonts.BRAND, "zombie", px + BAR_W * 0.5f, py + 80f, 12.5f, 1.7f, Theme.TEXT);
+        c.rect(px + 18f, py + 88f, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
 
         float dropCY = slotCY(drop.get());
         float bump = barOpenVal;

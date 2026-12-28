@@ -399,11 +399,11 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3
     # Logical side-bar geometry at 1280x720 / uiScale 1.25 (guiScale 1). The 480px
-    # panel uses the adaptive 34.0px slot step with the zombie restored to the top
-    # and the Discord profile pinned at the bottom; these are the Visuals and
-    # Ambience icon centers. screenY = 60 + localY * 1.25.
-    UI_VIS="193 266"
-    UI_AMB="193 364"
+    # panel uses the adaptive 32.22px slot step; the larger full-body PvZ-style
+    # zombie sits at the top and the Discord profile is pinned at the bottom.
+    # These are the Visuals and Ambience icon centers. screenY = slotY * 1.25.
+    UI_VIS="193 281"
+    UI_AMB="193 374"
     xdotool mousemove --sync $UI_VIS 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
