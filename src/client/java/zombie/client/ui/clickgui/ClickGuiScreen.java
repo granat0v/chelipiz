@@ -89,7 +89,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Anim searching = new Anim(0f, 10f);
     private final Anim pageVisibility = new Anim(1f, 12f);
     private final FadeText counter = new FadeText();
-    private float zombieTime;
     private String layoutMode = "Сайдбар";
     private boolean pageOpen = true;
     private Anim[] iconActive;
@@ -565,7 +564,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         shownW.update(dt);
         shownH.update(dt);
         caretTime += dt;
-        zombieTime += dt;
         pageVisibility.update(dt, pageOpen && !closing ? 1f : 0f);
         for (int i = 0; i < iconPulseAge.length; i++) {
             iconPulseAge[i] += dt;
@@ -752,7 +750,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.fill(side, Theme.WELL);
         c.stroke(side, 0.6f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
-        ClickGuiEffects.zombie(c, px + SIDEBAR_W * 0.5f, py + 30f, 30f, zombieTime, Theme.accent);
+        ClickGuiEffects.zombie(c, px + SIDEBAR_W * 0.5f, py + 30f, 30f, Theme.accent);
 
         Shape activePill = Shape.rect(px + 7f, dropCY - pillH * 0.5f,
                 SIDEBAR_W - 14f + 4f * activePulse, pillH, 8f);
@@ -782,9 +780,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float iconBase = Math.min(13f, slotStep() * 0.55f);
             float iconSize = iconBase + 2f * activeValue + (i == active ? activePulse * 1.5f : 0f);
             float iconX = px + SIDEBAR_W * 0.5f;
-            // A gentle looping idle keeps every page icon alive, like the brand mark.
-            float idle = (float) Math.sin(zombieTime * 1.5f + i * 0.8f) * 0.7f;
-            c.icon(dock.get(i).icon(), iconX, cy + idle, iconSize, col);
+            c.icon(dock.get(i).icon(), iconX, cy, iconSize, col);
             ClickGuiEffects.iconEffect(c, dock.get(i).icon(), iconX, cy, iconSize,
                     iconPulseAge[i], iconPulseDirection[i], Theme.accent);
 
