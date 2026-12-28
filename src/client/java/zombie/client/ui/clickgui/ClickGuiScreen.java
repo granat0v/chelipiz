@@ -787,7 +787,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             ClickGuiEffects.iconEffect(c, dock.get(i).icon(), iconX, cy, iconSize,
                     iconPulseAge[i], iconPulseDirection[i], Theme.accent);
 
-            if (over) {
+            if (over && pageOpen && !closing) {
                 String label = dock.get(i).title();
                 float tooltipW = Fonts.TEXT.width(label, 8f) + 12f;
                 float tooltipX = px + SIDEBAR_W + 8f;
@@ -1029,7 +1029,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         current.updateReveal(dt);
         if (isSidebar() && !pageOpen) {
             float visibility = pageVisibility.get();
-            c.pushAlpha(1f - visibility);
+            float emptyAlpha = Easing.clamp01((0.45f - visibility) / 0.45f);
+            c.pushAlpha(emptyAlpha);
             drawEmpty(c, bx, by, bw, bh);
             c.popAlpha();
             if (visibility <= 0.001f) {
@@ -1048,7 +1049,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             drawPage(c, previous, bx - pageDir * 22f * e, by, bw, bh, -1.0e4f, -1.0e4f, dt, false);
             c.popAlpha();
         }
-        c.pushAlpha(previous != null ? e : crystal);
+        c.pushAlpha(previous != null ? e * crystal : crystal);
         if (isSidebar()) {
             ClickGuiEffects.crystalBurst(c, bx + bw * 0.5f, by + bh * 0.38f,
                     Math.min(bw, bh) * 0.35f, crystal, Theme.accent);
@@ -1114,7 +1115,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         current.hidden();
         if (isSidebar()) {
             pageOpen = true;
-            current.revealProgress(0f);
+            next.revealProgress(0f);
         }
         // a page switch in the middle of another one starts from what is visible now
         previous = current;
