@@ -350,7 +350,7 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     # pick the Visuals (slot 2) and Ambience (slot 4) click points from the requested layout.
     UI_VIS="180 245"; UI_AMB="180 348"
     if grep -q 'Палитра' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="580 90"; UI_AMB="580 90"
+        UI_VIS="754 90"; UI_AMB="754 90"; PALETTE_TYPE="amb"
     elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="250 269"; UI_AMB="250 376"
     elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
@@ -361,6 +361,8 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     xdotool mousemove --sync $UI_VIS 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
+    sleep 0.6
+    if [ -n "$PALETTE_TYPE" ]; then xdotool type --delay 80 "$PALETTE_TYPE" 2>/dev/null || true; sleep 1.2; fi
     sleep 1.8
     fast_shot "clickgui_modules"
     xdotool mousemove --sync $UI_AMB 2>/dev/null || true
