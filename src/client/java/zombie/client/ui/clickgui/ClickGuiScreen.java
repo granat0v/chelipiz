@@ -182,7 +182,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Width of the left navigation column (rail, sidebar), or 0 when navigation lives elsewhere. */
     private float navLeftW() {
-        return isSidebar() ? SIDEBAR_W : isDock() || isTabs() ? 0f : RAIL_W;
+        return isSidebar() ? SIDEBAR_W : isDock() || isTabs() || isPalette() ? 0f : RAIL_W;
     }
 
     private float slotStep() {
@@ -566,7 +566,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         wavePhase += dt * 24f;
         if (isSidebar()) {
             renderSidebar(c, px, py, pmx, pmy, dt);
-        } else if (!isDock() && !isTabs()) {
+        } else if (!isDock() && !isTabs() && !isPalette()) {
             renderRail(c, px, py, pmx, pmy, dt);
         }
         renderHeader(c, px, py, pmx, pmy, dt);
@@ -673,7 +673,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         drawDiscordHeader(c, px, py);
         renderSearch(c, mx, my, dt);
-        if (isTabs()) {
+        if (isTabs() || isPalette()) {
             return;
         }
         float x0 = px + navLeftW() + 14f;

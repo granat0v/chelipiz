@@ -25,6 +25,9 @@
   .ok{color:#5eead4;border-color:#134e4a;background:#04201d}
   footer{color:#71839a;font-size:13px;line-height:1.65}
   a{color:#7cc4ff}
+  details{margin-top:6px}
+  details summary{cursor:pointer;color:#7cc4ff;font-size:12.5px}
+  .prompt{font-size:12px;line-height:1.55;color:#93a7bd;margin:8px 0 2px}
 </style>
 </head>
 <body>
@@ -49,6 +52,152 @@
       Слева — рейл иконок, модули в три колонки, в шапке Discord-аватарка с ником, поиск и живая волна-разделитель.
       Шрифты Inter / Inter Tight, иконки Phosphor; слайдеры — с круглой ручкой.</figcaption>
   </figure>
+
+
+  <h2>ClickGui: живые варианты в коде</h2>
+  <p class="sect">Раскладки уже реализованы в настоящем коде и переключаются настройкой
+  <code>Раскладка меню</code> в модуле ClickGui (Рейл · Док · Сайдбар · Табы · Палитра).
+  Все кадры ниже — живые Xvfb-захваты игры 1280×720 (главный кадр вверху страницы — вариант «Рейл»).
+  Выберите направление — оно останется единственным, остальные реализации будут удалены.</p>
+  <div class="grid">
+    <figure><img loading="lazy" src="variants/dock.png" alt="Док — живая реализация"><figcaption><b>Док (код)</b>Плавающий док-бар с иконками и подписями под панелью; в шапке слева логотип Zombie, справа поиск и аватар Discord. Захват 52192712102.</figcaption></figure>
+    <figure><img loading="lazy" src="variants/sidebar.png" alt="Сайдбар — живая реализация"><figcaption><b>Сайдбар (код)</b>Широкий левый сайдбар с разделами и профилем Discord внизу. Захват 52193523400.</figcaption></figure>
+    <figure><img loading="lazy" src="variants/tabs.png" alt="Табы — живая реализация"><figcaption><b>Табы (код)</b>Вкладки с иконками и подписями второй строкой под шапкой, активная подчёркнута. Захват 52194401673.</figcaption></figure>
+    <figure><img loading="lazy" src="variants/palette.png" alt="Палитра — живая реализация"><figcaption><b>Палитра (код)</b>Узкая поисковая панель без рейла и волны: один столбец модулей, шапка с Discord и поиском.</figcaption></figure>
+  </div>
+
+  <h2>ClickGui: концепты v2 (полные промты)</h2>
+  <p class="sect">Шесть картинок сгенерированы по полноценным промтам с конкретными идеями: точная
+  геометрия, реальные названия модулей, заданный текст подписей и запрет на серые полосы-заглушки
+  (именно они испортили первую партию). Полный текст каждого промта — под картинкой и в файле
+  <code>concepts/v2/PROMPTS.md</code>. Картинки — концепты, а не скрины: после выбора идея
+  реализуется в коде (для Дока/Сайдбара/Табов/Палитры живые реализации уже есть выше, Инспектор —
+  новый).</p>
+  <div class="grid">
+    <figure><img loading="lazy" src="concepts/v2/d01-dock.png" alt="Док — плавающий док-бар под панелью"><figcaption><b>Док — плавающий док-бар под панелью</b>Широкая панель без левой навигации: категории живут в отдельной плавающей «пилюле» под окном (Бой · Движение · Визуал · Игрок · Атмосфера · HUD), панель целиком отдана модулям. В шапке — логотип Zombie слева, поиск и аватар Discord у правого края.<details><summary>Полный промт</summary><p class="prompt">16:9 screenshot-style game UI concept, sharp and clean. Background: a Minecraft landscape screenshot
+(bright blue sky, blocky green plains, pixel oak trees) heavily blurred with shallow depth of field,
+so the UI pops. Centered main panel: dark navy frosted glass (#0D1420 at ~85% opacity), 1px faint
+white hairline border, rounded corners 18px, occupying about 78% of frame width and 60% of height,
+upper-center. Header row inside panel top (~56px tall): left — small mint-green rounded square tile
+with a white stylized letter Z logo, next to bold white text &quot;Zombie&quot; (20px); right side — dark search
+pill with magnifier icon and grey placeholder text &quot;Поиск модулей...&quot;, and at the far right edge a
+mint circle avatar with white letter &quot;P&quot; plus white text &quot;Player500&quot; to its left. Thin hairline divider
+under header (plain straight line, no wave). Content: two columns of module rows, LARGE crisp readable
+text only, six modules: &quot;TargetESP&quot; bold white with small grey subtitle &quot;Метка цели в бою&quot;, toggle OFF;
+&quot;ESP&quot; — &quot;Игроки и мобы сквозь стены&quot;, toggle OFF; &quot;Ambience&quot; — &quot;Погода, снег и время суток&quot;, toggle ON
+mint with white knob and a thin mint accent bar on its left edge; &quot;Chams&quot; — &quot;Модели игроков сквозь стены&quot;,
+OFF; &quot;Trails&quot; — &quot;Следы за спиной&quot;, OFF; &quot;DamageNumbers&quot; — &quot;Числа урона над врагами&quot;, OFF. Toggle design:
+pill 36x20px, ON = mint fill with white knob on the right, OFF = dark grey fill with light knob on the
+left, plus a small chevron icon at the far right of each row. BELOW the panel, separated by a visible
+gap of blurred game background, a separate floating dock bar: horizontal dark glass pill with hairline
+border, centered, ~40% frame width, 6 items icon above tiny label: sword &quot;Бой&quot;, running figure
+&quot;Движение&quot;, eye &quot;Визуал&quot; ACTIVE (soft mint rounded-rectangle background behind icon+label, mint text),
+person &quot;Игрок&quot;, sun &quot;Атмосфера&quot;, layout-grid &quot;HUD&quot;. Typography: clean Inter-like sans-serif, titles
+semibold white #FFFFFF, subtitles muted blue-grey #8FA0B5. Accent color mint #2FE6A7 everywhere.
+CRITICAL: render every word exactly as written, crisp and readable, large labels; absolutely no grey
+placeholder bars, no lorem ipsum, no fake blurry micro-text, no gibberish letters, no window control
+buttons (no red/yellow/green circles), no hands, no people, no watermark.</p></details></figcaption></figure>
+    <figure><img loading="lazy" src="concepts/v2/d02-sidebar.png" alt="Сайдбар — классические настройки слева"><figcaption><b>Сайдбар — классические настройки слева</b>Широкий левый сайдбар с подписанными разделами и профилем Discord внизу; справа — заголовок раздела и карточка Ambience с раскрытыми слайдерами «Дождь»/«Снег» и выпадашкой «Небо: Закат».<details><summary>Полный промт</summary><p class="prompt">16:9 screenshot-style game UI concept, sharp and clean. Background: a Minecraft landscape screenshot
+(bright blue sky, blocky green plains, pixel oak trees) heavily blurred with shallow depth of field.
+Centered panel: dark navy frosted glass (#0D1420 at ~85% opacity), 1px faint white hairline border,
+rounded corners 18px, occupying about 80% of frame width and 70% of height. LEFT SIDEBAR taking 24% of
+panel width, slightly different shade (#111826), separated by a vertical hairline: top — small mint
+rounded-square tile with white stylized Z logo + bold white &quot;Zombie&quot; (17px). Below, vertical menu rows
+with simple line icons and LARGE labels (15px): sword &quot;Бой&quot; muted, running figure &quot;Движение&quot; muted,
+eye &quot;Визуал&quot; ACTIVE with soft mint rounded-rectangle background filling the whole row and mint text,
+person &quot;Игрок&quot; muted, sun &quot;Атмосфера&quot; muted, layout-grid &quot;HUD&quot; muted, gear &quot;Настройки&quot; muted. Bottom of
+sidebar after a hairline: mint circle avatar with white &quot;P&quot;, white name &quot;Player500&quot; (13px) and tiny grey
+text under it &quot;Discord не в сети&quot;. RIGHT CONTENT area (76%): big bold white title &quot;Визуал&quot; (24px) at top,
+small grey subtitle &quot;Модули раздела&quot;. Below, ONE expanded module card with hairline border and rounded
+corners: row with bold white &quot;Ambience&quot; (18px) and mint toggle ON at right; inside the card two slider
+rows: label &quot;Дождь&quot; white 14px, horizontal track with mint fill ~70% and white round knob, value &quot;85%&quot;
+at right in white; label &quot;Снег&quot; same with &quot;85%&quot;; then a dropdown row: label &quot;Небо&quot;, right-aligned dark
+pill with white text &quot;Закат&quot; and small chevron-down icon. Under the card, two plain collapsed rows
+separated by hairlines with LARGE text: &quot;TargetESP&quot; white bold + toggle OFF right; &quot;ESP&quot; white bold +
+toggle OFF right. Toggle design: pill 36x20px, ON mint with white knob right, OFF dark grey knob left.
+Typography: clean Inter-like sans-serif, white #FFFFFF titles, muted blue-grey #8FA0B5 secondary text.
+Accent mint #2FE6A7. CRITICAL: render every word exactly as written, crisp readable large text; no grey
+placeholder bars, no lorem ipsum, no blurry fake micro-text, no gibberish, no macOS window buttons, no
+hands, no people, no watermark, no top header on the right side (search is absent by design).</p></details></figcaption></figure>
+    <figure><img loading="lazy" src="concepts/v2/d03-tabs.png" alt="Табы — вкладки под шапкой"><figcaption><b>Табы — вкладки под шапкой</b>Discord-профиль слева в шапке, поиск справа; второй строкой — вкладки с иконками, активная «Визуал» подчёркнута мятной линией. Список модулей в одну колонку, у Ambience виден слайдер.<details><summary>Полный промт</summary><p class="prompt">16:9 screenshot-style game UI concept, sharp and clean. Background: a Minecraft landscape screenshot
+(bright blue sky, blocky green plains, pixel oak trees) heavily blurred with shallow depth of field.
+Centered panel: dark navy frosted glass (#0D1420 at ~85% opacity), 1px faint white hairline border,
+rounded corners 18px, occupying about 80% of frame width and 68% of height. HEADER row (~52px): left —
+mint circle avatar with white letter &quot;P&quot;, white bold text &quot;Player500&quot; (15px) with tiny grey text under
+it &quot;Discord не в сети&quot;; right — dark search pill with magnifier icon and grey placeholder &quot;Поиск
+модулей...&quot;. Second row — TAB STRIP directly under header, full panel width, thin hairline below it:
+six tabs, each a simple line icon + LARGE label (14px): sword &quot;Бой&quot;, running figure &quot;Движение&quot;, eye
+&quot;Визуал&quot; ACTIVE in mint color with a mint underline bar (3px thick, rounded ends) centered under the tab
+on the hairline, person &quot;Игрок&quot;, sun &quot;Атмосфера&quot;, layout-grid &quot;HUD&quot; — inactive tabs muted blue-grey.
+Content below: single-column module list, four rows with LARGE text separated by hairlines: &quot;Ambience&quot;
+bold white (17px) + grey subtitle &quot;Погода, снег и время суток&quot; + mint toggle ON at right + directly
+under its subtitle one slim slider (mint fill 70%, white round knob, value &quot;85%&quot; right); &quot;TargetESP&quot; +
+&quot;Метка цели в бою&quot; + toggle OFF; &quot;ESP&quot; + &quot;Игроки и мобы сквозь стены&quot; + toggle OFF; &quot;Crosshair&quot; +
+&quot;Прицел от первого лица&quot; + toggle OFF. Toggle design: pill 36x20px, ON mint with white knob right, OFF
+dark grey knob left. Typography: clean Inter-like sans-serif, white #FFFFFF titles, muted blue-grey
+#8FA0B5 subtitles. Accent mint #2FE6A7. CRITICAL: render every word exactly as written, crisp readable
+large text; no grey placeholder bars, no lorem ipsum, no blurry fake micro-text, no gibberish letters,
+no window control buttons, no icons-only sidebar on the left, no hands, no people, no watermark.</p></details></figcaption></figure>
+    <figure><img loading="lazy" src="concepts/v2/d04-palette.png" alt="Палитра — командный поиск"><figcaption><b>Палитра — командный поиск</b>Узкая модальная панель по центру: большой поиск «amb», чип категории «Визуал», результаты списком, строка Ambience раскрыта со слайдерами, в подвале — подсказки клавиш. Разделов нет вообще.<details><summary>Полный промт</summary><p class="prompt">16:9 screenshot-style game UI concept, sharp and clean. Background: a Minecraft landscape screenshot
+(bright blue sky, blocky green plains, pixel oak trees) heavily blurred AND darkened (dimmed to ~40%
+brightness) so a modal panel stands out. Centered NARROW panel: only about 38% of frame width and 68%
+of height, very dark navy frosted glass (#0B111C at ~92% opacity), 1px faint white hairline border,
+rounded corners 16px, strong soft shadow. Top search row: mint magnifier icon + typed white bold text
+&quot;amb&quot; (20px) with a thin vertical text cursor after it, small grey keyboard hint &quot;Esc&quot; pill at far
+right. Under search a thin hairline, then a small outlined mint chip with mint text &quot;Визуал&quot;. Results
+list with LARGE readable text (15-16px): first row highlighted with lighter background (#1A2436 rounded
+rect): small square icon tile with cloud/sun glyph + bold white &quot;Ambience&quot; + mint toggle ON at right;
+expanded under it two slider rows indented: &quot;Дождь&quot; label + mint-filled track 70% + white round knob +
+value &quot;85%&quot; right; &quot;Снег&quot; same &quot;85%&quot;. Then plain rows separated by hairlines: &quot;ESP&quot; white + toggle OFF;
+&quot;TargetESP&quot; white + toggle OFF; &quot;Trails&quot; white + toggle ON mint. Footer: hairline + tiny muted grey
+hints text &quot;↑↓ выбор · Enter включить · Esc закрыть&quot; (11px). Toggle design: pill 36x20px, ON mint with
+white knob right, OFF dark grey knob left. Typography: clean Inter-like sans-serif, white #FFFFFF,
+muted blue-grey #8FA0B5 secondary. Accent mint #2FE6A7. CRITICAL: render every word exactly as written,
+crisp readable text, keep text amount small; no grey placeholder bars, no lorem ipsum, no blurry fake
+micro-text, no gibberish letters, no window control buttons, no sidebar, no tabs, no hands, no people,
+no watermark.</p></details></figcaption></figure>
+    <figure><img loading="lazy" src="concepts/v2/d05-rail.png" alt="Рейл-минимал — только иконки слева"><figcaption><b>Рейл-минимал — только иконки слева</b>Доработанный рейл без волны и без Discord-шапки: узкая колонка иконок слева (активная подсвечена), аватарка внизу рейла, заголовок раздела и поиск справа. Самый «игровой» вариант.<details><summary>Полный промт</summary><p class="prompt">16:9 screenshot-style game UI concept, sharp and clean. Background: a Minecraft landscape screenshot
+(bright blue sky, blocky green plains, pixel oak trees) heavily blurred with shallow depth of field.
+Centered panel: dark navy frosted glass (#0D1420 at ~85% opacity), 1px faint white hairline border,
+rounded corners 18px, occupying about 74% of frame width and 68% of height. LEFT NARROW ICON RAIL ~64px
+wide, slightly darker shade (#0A0F18), separated by vertical hairline: vertical stack of six simple
+line icons centered in the rail with generous spacing — sword, running figure, eye ACTIVE (mint icon on
+a soft mint rounded-square background), person, sun, gear — inactive icons muted blue-grey; thin
+hairline divider near rail bottom; at the very bottom of the rail a small mint circle avatar with white
+letter &quot;P&quot;. Absolutely no text labels in the rail. RIGHT AREA: header row with bold white title &quot;Визуал&quot;
+(20px) on the left and a dark search pill on the right with magnifier icon and grey placeholder &quot;Поиск&quot;;
+plain straight hairline under the header (NO wave decoration, NO Discord name anywhere in the header).
+Content: two columns of module rows with LARGE crisp text, six modules: &quot;Ambience&quot; bold white + grey
+subtitle &quot;Погода, снег и время суток&quot; + mint toggle ON (with thin mint accent bar on left edge of the
+row); &quot;TargetESP&quot; — &quot;Метка цели в бою&quot; — toggle OFF; &quot;ESP&quot; — &quot;Игроки и мобы сквозь стены&quot; — OFF; &quot;Chams&quot;
+— &quot;Модели игроков сквозь стены&quot; — OFF; &quot;Trails&quot; — &quot;Следы за спиной&quot; — OFF; &quot;DamageNumbers&quot; — &quot;Числа
+урона над врагами&quot; — OFF. Toggle design: pill 36x20px, ON mint with white knob right, OFF dark grey knob
+left, small chevron icon at far right of each row. Typography: clean Inter-like sans-serif, white
+#FFFFFF titles, muted blue-grey #8FA0B5 subtitles. Accent mint #2FE6A7. CRITICAL: render every word
+exactly as written, crisp readable large text; no grey placeholder bars, no lorem ipsum, no blurry fake
+micro-text, no gibberish letters, no window control buttons, no text labels in the left rail, no wave
+line under the header, no hands, no people, no watermark.</p></details></figcaption></figure>
+    <figure><img loading="lazy" src="concepts/v2/d06-inspector.png" alt="Инспектор — master-detail"><figcaption><b>Инспектор — master-detail</b>Слева — простой список имён модулей, справа — деталь выбранного Ambience: большой тумблер, слайдеры «Дождь»/«Снег»/«Влажность земли», выпадашка «Режим неба» и свотчи цвета тумана. Настройки не распахиваются в списке, а живут в отдельной панели.<details><summary>Полный промт</summary><p class="prompt">16:9 screenshot-style game UI concept, sharp and clean. Background: a Minecraft landscape screenshot
+(bright blue sky, blocky green plains, pixel oak trees) heavily blurred with shallow depth of field.
+Centered panel: dark navy frosted glass (#0D1420 at ~85% opacity), 1px faint white hairline border,
+rounded corners 18px, occupying about 82% of frame width and 70% of height. MASTER-DETAIL layout. LEFT
+LIST column ~34% of panel width: small muted grey uppercase label &quot;Модули · Визуал&quot; (12px) at top; below
+a vertical list of module names in LARGE text (16px), one per row with generous spacing: &quot;Ambience&quot;
+SELECTED — bold white text on a soft mint-tinted rounded-rectangle background filling the row, small
+chevron-right icon at row right edge; then muted rows: &quot;TargetESP&quot;, &quot;ESP&quot;, &quot;Chams&quot;, &quot;Trails&quot;,
+&quot;DamageNumbers&quot; in soft white/grey. Vertical hairline separates list from detail. RIGHT DETAIL pane:
+top row — huge bold white &quot;Ambience&quot; (26px) on the left and a large mint toggle switch ON at the far
+right (pill 48x26px, white knob right); under it grey description text &quot;Погода, дождь, снег и время
+суток&quot; (13px). Settings rows with LARGE labels (15px white): slider row &quot;Дождь&quot; — track with mint fill
+70%, white round knob, value &quot;85%&quot; at right; slider row &quot;Снег&quot; — same, &quot;85%&quot;; slider row &quot;Влажность
+земли&quot; — &quot;62%&quot;; dropdown row &quot;Режим неба&quot; — right-aligned dark pill with white text &quot;Закат&quot; and chevron
+down; color row &quot;Цвет тумана&quot; — three small round color swatches (mint green, warm orange, sky blue),
+the blue one selected with a white ring around it. Rows separated by faint hairlines. Typography: clean
+Inter-like sans-serif, white #FFFFFF titles, muted blue-grey #8FA0B5 secondary text. Accent mint
+#2FE6A7. CRITICAL: render every word exactly as written, crisp readable large text; no grey placeholder
+bars, no lorem ipsum, no blurry fake micro-text, no gibberish letters, no window control buttons, no
+cards grid, no sidebar categories, no hands, no people, no watermark.</p></details></figcaption></figure>
+  </div>
 
   <h2>Режимы неба</h2>
   <p class="sect">Каждый режим — своя палитра зенита, горизонта и солнца. Солнце и луна при этом
