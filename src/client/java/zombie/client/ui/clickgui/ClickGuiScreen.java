@@ -740,12 +740,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 ? (float) Math.sin(Math.PI * iconPulseAge[active] / 0.42f) : 0f;
         float pillH = Math.max(10f, Math.min(28f, slotStep() - 4f));
         float bump = dropAlpha * (0.35f + activePulse * 0.65f);
-        Shape side = Shape.rect(px, py, SIDEBAR_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
+        Shape side = Shape.rect(px, py, SIDEBAR_W, ph(), Theme.RADIUS);
         if (bump > 0.01f) {
-            // A circular fillet, not a liquid-glass blend: the selected row makes a small bump.
+            // A fully rounded pill bump, smoothly joined to the rounded sidebar.
             float bumpH = pillH + 6f;
-            side.fillet(px + SIDEBAR_W - 3f, dropCY - bumpH * 0.5f,
-                    9f + 5f * bump, bumpH, 9f, 3f);
+            side.fillet(px + SIDEBAR_W - 6f, dropCY - bumpH * 0.5f,
+                    12f + 5f * bump, bumpH, bumpH * 0.5f, 6f);
         }
         c.pushClip(px, py, pw(), ph());
         c.fill(side, Theme.WELL);
@@ -789,7 +789,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
 
         Shape activePill = Shape.rect(px + 7f, dropCY - pillH * 0.5f,
-                SIDEBAR_W - 14f + 4f * activePulse, pillH, 8f);
+                SIDEBAR_W - 14f + 4f * activePulse, pillH, pillH * 0.5f);
         c.fill(activePill, Colors.alpha(Theme.accent, 0.13f * dropAlpha));
         c.stroke(activePill, 0.6f, Colors.alpha(Theme.accent, 0.24f * dropAlpha));
 
@@ -807,7 +807,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / 24f) * dropAlpha;
             float hv = dockHover[i].update(dt, over && !selected ? 1f : 0f);
             if (hv > 0.01f) {
-                c.fill(Shape.rect(px + 7f, cy - pillH * 0.5f, SIDEBAR_W - 14f, pillH, 8f),
+                c.fill(Shape.rect(px + 7f, cy - pillH * 0.5f, SIDEBAR_W - 14f, pillH, pillH * 0.5f),
                         Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
             float activeValue = iconActive[i].get();
@@ -956,7 +956,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      * and the client pages, and the whole rail separated from the content by a hairline.
      */
     private void renderRail(Canvas c, float px, float py, float mx, float my, float dt) {
-        Shape rail = Shape.rect(px, py, RAIL_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
+        Shape rail = Shape.rect(px, py, RAIL_W, ph(), Theme.RADIUS);
         c.pushClip(px, py, pw(), ph());
         c.fill(rail, Theme.WELL);
         c.popClip();
@@ -975,7 +975,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float pillW = RAIL_W - 16f;
         float pillH = Math.min(34f, slotH() - 8f);
         float dropCY = slotCY(drop.get());
-        Shape activePill = Shape.rect(px + 8f, dropCY - pillH * 0.5f, pillW, pillH, 10f);
+        Shape activePill = Shape.rect(px + 8f, dropCY - pillH * 0.5f, pillW, pillH, pillH * 0.5f);
         c.fill(activePill, Colors.alpha(Theme.accent, 0.16f * dropAlpha));
 
         // divider between the game categories and the client pages
@@ -995,7 +995,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float cover = Easing.clamp01(1f - dist / (pillH * 0.9f)) * dropAlpha;
             float hv = dockHover[i2].update(dt, over && i2 != active ? 1f : 0f);
             if (hv > 0.01f) {
-                Shape pill = Shape.rect(px + 8f, cy - pillH * 0.5f, pillW, pillH, 10f);
+                Shape pill = Shape.rect(px + 8f, cy - pillH * 0.5f, pillW, pillH, pillH * 0.5f);
                 c.fill(pill, Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
             int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
