@@ -350,7 +350,7 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     # pick the Visuals (slot 2) and Ambience (slot 4) click points from the requested layout.
     UI_VIS="180 245"; UI_AMB="180 348"
     if grep -q 'Палитра' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="754 90"; UI_AMB="754 90"; PALETTE_TYPE="amb"
+        UI_VIS="754 90"; UI_AMB="754 90"; PALETTE_TYPE="e"
     elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="250 269"; UI_AMB="250 376"
     elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
