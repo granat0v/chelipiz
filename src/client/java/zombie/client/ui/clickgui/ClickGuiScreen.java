@@ -55,8 +55,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float DIVIDER_GAP = 10f;
     private static final float SIDEBAR_W = 176f;
     private static final float BAR_W = 84f;
-    private static final float BAR_STEP = 39f;
-    private static final float BAR_BASE = 66f;
+    private static final float BAR_STEP = 54f;
+    private static final float BAR_BASE = 80f;
     private static final float SIDEBAR_ROW = 38f;
     private static final float TAB_H = 34f;
     private static final float DOCKBAR_H = 40f;
@@ -148,7 +148,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         AmbiencePage ambiencePage = new AmbiencePage();
         int ambienceIdx = dock.size();
         dock.add(ambiencePage);
-        zombie.client.module.impl.visual.Ambience.openPageAction = () -> openDockPage(ambienceIdx);
+        zombie.client.module.impl.visual.Ambience.openPageAction = () -> selectDock(ambienceIdx);
         dock.add(new ClientPages.HudPage(this));
         dock.add(new ThemesPage());
         dock.add(new ConfigsPage());
@@ -860,14 +860,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.rect(px + BAR_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
 
         float zw = 30f;
-        drawZombie(c, px + (BAR_W - zw) * 0.5f, py + 7f, zw, 30f, caretTime);
-        drawTracked(c, Fonts.BRAND, "zombie", px + BAR_W * 0.5f, py + 46f, 12.5f, 1.7f, Theme.TEXT);
-        c.rect(px + 18f, py + 56f, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
+        drawZombie(c, px + (BAR_W - zw) * 0.5f, py + 9f, zw, 34f, caretTime);
+        drawTracked(c, Fonts.BRAND, "zombie", px + BAR_W * 0.5f, py + 54f, 12.5f, 1.7f, Theme.TEXT);
+        c.rect(px + 18f, py + 64f, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
 
         float dropCY = slotCY(drop.get());
         float bump = barOpenVal;
         if (bump > 0.01f) {
-            Shape bumpShape = Shape.rect(px + BAR_W - 20f, dropCY - 17f, 20f + 14f * bump, 34f, 12f);
+            Shape bumpShape = Shape.rect(px + BAR_W - 20f, dropCY - 21f, 20f + 14f * bump, 42f, 13f);
             c.fill(bumpShape, Colors.alpha(Theme.accent, 0.15f * bump));
             c.stroke(bumpShape, 1f, Colors.alpha(Theme.accent, 0.38f * bump));
         }
@@ -888,13 +888,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float fx = iconFx[i].update(dt, i == active && pageOpen ? 1f : 0f);
             float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
             if (hv > 0.01f) {
-                c.fill(Shape.rect(px + 10f, cy - 14f, BAR_W - 20f, 28f, 9f),
+                c.fill(Shape.rect(px + 10f, cy - 16f, BAR_W - 20f, 32f, 10f),
                         Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
             }
             int col = Colors.lerp(Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv), Theme.accent,
                     cover * (0.4f + 0.6f * barOpenVal));
             drawIconFx(c, dock.get(i).icon(), iconCx, cy, fx);
-            float size = 13.5f + 4f * cover * (0.4f + 0.6f * barOpenVal) + 1.5f * hv;
+            float size = 14.5f + 4.5f * cover * (0.4f + 0.6f * barOpenVal) + 1.5f * hv;
             if (dock.get(i).icon() == Icons.SWORD) {
                 float swing = (float) Math.sin(fx * Math.PI) * 0.65f;
                 c.icon(dock.get(i).icon(), iconCx, cy, size, swing, col);
@@ -903,14 +903,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
         }
 
-        float profY = py + ph() - 54f;
+        float profY = py + ph() - 68f;
         c.rect(px + 18f, profY, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
         String name = discordName();
         float cx = px + BAR_W * 0.5f;
-        drawAvatarCircle(c, cx, profY + 17f, 10f, name, discordOnline());
-        c.textCentered(Fonts.NICK, Fonts.NICK.trim(name, 9f, BAR_W - 14f), cx, profY + 34f, 9f, Theme.TEXT);
+        drawAvatarCircle(c, cx, profY + 21f, 11f, name, discordOnline());
+        c.textCentered(Fonts.NICK, Fonts.NICK.trim(name, 9f, BAR_W - 14f), cx, profY + 42f, 9f, Theme.TEXT);
         String status = discordOnline() ? "в сети" : "не в сети";
-        c.textCentered(Fonts.TEXT, status, cx, profY + 45f, 6.8f, Theme.TEXT_FAINT);
+        c.textCentered(Fonts.TEXT, status, cx, profY + 55f, 6.8f, Theme.TEXT_FAINT);
     }
 
     /** Wide left sidebar: logo + wordmark, labeled category rows, Discord profile pinned at the bottom. */
@@ -1261,14 +1261,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         current = next;
         pageDir = direction == 0 ? 1 : direction;
         pageT = 0f;
-    }
-
-    /** Opens a page from outside the bar (never folds it away, even if already active). */
-    private void openDockPage(int index) {
-        pageOpen = true;
-        if (index != active) {
-            selectDock(index);
-        }
     }
 
     private void selectDock(int index) {

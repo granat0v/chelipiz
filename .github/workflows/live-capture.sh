@@ -354,7 +354,7 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="250 269"; UI_AMB="250 376"
     elif grep -q 'Боковой бар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="193 264"; UI_AMB="193 374"
+        UI_VIS="193 326"; UI_AMB="193 474"
     elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
         UI_VIS="425 141"; UI_AMB="640 141"
     elif grep -q 'Док' "$RUN/config/zombie/modules.json" 2>/dev/null; then
