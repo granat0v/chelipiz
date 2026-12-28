@@ -1029,7 +1029,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         current.updateReveal(dt);
         if (isSidebar() && !pageOpen) {
             float visibility = pageVisibility.get();
-            float emptyAlpha = Easing.clamp01((0.45f - visibility) / 0.45f);
+            float emptyAlpha = Easing.clamp01((0.18f - visibility) / 0.18f);
             c.pushAlpha(emptyAlpha);
             drawEmpty(c, bx, by, bw, bh);
             c.popAlpha();

@@ -408,6 +408,28 @@ if [ "${AQUA_CLICKGUI_REDESIGN:-}" = "1" ]; then
     xdotool click 1 2>/dev/null || true
     sleep 1.0
     fast_shot "clickgui_redesign_reopened"
+
+    # Capture the same pages that already have gallery entries, using the new sidebar.
+    xdotool mousemove --sync 236 344 2>/dev/null || true
+    sleep 0.2
+    xdotool click 1 2>/dev/null || true
+    sleep 1.2
+    fast_shot "clickgui_redesign_atmosphere"
+    xdotool mousemove --sync 236 472 2>/dev/null || true
+    sleep 0.2
+    xdotool click 1 2>/dev/null || true
+    sleep 1.2
+    fast_shot "clickgui_redesign_accounts"
+    xdotool mousemove --sync 236 429 2>/dev/null || true
+    sleep 0.2
+    xdotool click 1 2>/dev/null || true
+    sleep 1.2
+    fast_shot "clickgui_redesign_themes"
+    xdotool mousemove --sync 236 161 2>/dev/null || true
+    sleep 0.2
+    xdotool click 1 2>/dev/null || true
+    sleep 1.2
+    fast_shot "clickgui_redesign_modules"
     xdotool key --clearmodifiers Escape 2>/dev/null || true
     sleep 1
     exit 0
