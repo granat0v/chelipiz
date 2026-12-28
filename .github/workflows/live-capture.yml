@@ -125,7 +125,7 @@ jobs:
           git config user.name "Arena capture bot"
           git config user.email "arena-capture@users.noreply.github.com"
           ls -la captures/ || true
-          for f in captures/*.png captures/clickgui/*.png captures/clickgui/*.gif captures/gradle.log captures/script.log; do
+          for f in captures/*.png captures/clickgui/*.png captures/clickgui/*.gif; do
             if [ -f "$f" ]; then
               git add -f "$f"
             fi
