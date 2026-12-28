@@ -1,27 +1,42 @@
 package zombie.client.render.font;
 
 /**
- * Typefaces of the client, all sharing one glyph atlas. A strict grotesk hierarchy:
+ * Typefaces of the client, all sharing one glyph atlas. Two families, no template grotesk:
  * <ul>
- *   <li>Inter Medium / SemiBold (OFL): body text and labels — neutral, engineering-grade.</li>
- *   <li>Inter Tight SemiBold: display face for titles and the module list — tighter, denser.</li>
- *   <li>Inter Tight Bold: the wordmark.</li>
- *   <li>Inter Tight Medium: secondary face for names and HUD captions (the Discord nick).</li>
+ *   <li>Jost (OFL, Futura-like geometric): the wide, thin, strict voice — body text, bold labels,
+ *       display titles, and the light wide wordmark.</li>
+ *   <li>Onest (OFL): the secondary, narrower humanist face for descriptions, names and HUD captions
+ *       — the same calm voice, without the width.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
+ * Inter is retained only as a fallback for codepoints missing from Jost or Onest.
  */
 public final class Fonts {
     public static final GlyphAtlas ATLAS = new GlyphAtlas();
 
     private static final String ROOT = "/assets/zombie/fonts/";
 
-    public static final SdfFont TEXT = new SdfFont("Inter Medium", ROOT + "inter_medium.ttf", ATLAS);
-    public static final SdfFont TEXT_BOLD = new SdfFont("Inter SemiBold", ROOT + "inter_semibold.ttf", ATLAS);
-    public static final SdfFont DISPLAY = new SdfFont("Inter Tight SemiBold", ROOT + "inter_tight_semibold.ttf", ATLAS);
-    public static final SdfFont BRAND = new SdfFont("Inter Tight Bold", ROOT + "inter_tight_bold.ttf", ATLAS);
-    public static final SdfFont NICK = new SdfFont("Inter Tight Medium", ROOT + "inter_tight_medium.ttf", ATLAS);
+    /** Existing Inter face is used only when Jost/Onest does not contain a codepoint. */
+    private static final SdfFont FALLBACK = new SdfFont("Inter Medium", ROOT + "inter_medium.ttf", ATLAS);
+
+    public static final SdfFont TEXT = new SdfFont("Jost", ROOT + "jost_regular.ttf", ATLAS);
+    public static final SdfFont TEXT_BOLD = new SdfFont("Jost Medium", ROOT + "jost_medium.ttf", ATLAS);
+    public static final SdfFont DISPLAY = new SdfFont("Jost", ROOT + "jost_regular.ttf", ATLAS);
+    public static final SdfFont BRAND = new SdfFont("Jost Light", ROOT + "jost_light.ttf", ATLAS);
+    /** Secondary copy is deliberately narrower than the primary face, without becoming monospace. */
+    public static final SdfFont SECONDARY = new SdfFont("Onest", ROOT + "onest_regular.ttf", ATLAS);
+    public static final SdfFont NICK = new SdfFont("Onest Medium", ROOT + "onest_medium.ttf", ATLAS);
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
+
+    static {
+        TEXT.setFallback(FALLBACK);
+        TEXT_BOLD.setFallback(FALLBACK);
+        DISPLAY.setFallback(FALLBACK);
+        BRAND.setFallback(FALLBACK);
+        SECONDARY.setFallback(FALLBACK);
+        NICK.setFallback(FALLBACK);
+    }
 
     public static final int LOGO_SIZE = 128;
     public static final int LOGO_SPREAD = 12;
@@ -60,7 +75,7 @@ public final class Fonts {
             }
             float inv = 1f / GlyphAtlas.SIZE;
             logoGlyph = new SdfFont.Glyph(0, LOGO_SIZE, 0f, 0f, LOGO_SIZE, LOGO_SIZE,
-                    pos[0] * inv, pos[1] * inv, (pos[0] + LOGO_SIZE) * inv, (pos[1] + LOGO_SIZE) * inv, false);
+                    pos[0] * inv, pos[1] * inv, (pos[0] + LOGO_SIZE) * inv, (pos[1] + LOGO_SIZE) * inv, false, null);
             return logoGlyph;
         } catch (java.io.IOException e) {
             logoFailed = true;

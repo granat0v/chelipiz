@@ -9,6 +9,7 @@ import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 import zombie.client.render.UiLayer;
 import zombie.client.render.font.Fonts;
+import zombie.client.render.font.SdfFont;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
 import zombie.client.ui.Glass;
@@ -39,7 +40,7 @@ import java.util.Map;
  * Main menu of the client, always centered. A slim icon rail on the left carries the logo and the
  * page slots (the active slot marked by a pill travelling on a spring); the content column opens
  * with a header holding the Discord avatar + nickname on the left and the search capsule on the
- * right, underlined by a fine animated wave. Resizing runs on springs, so the panel and its pages
+ * right, underlined by a fine static divider. Resizing runs on springs, so the panel and its pages
  * reflow smoothly. The screen only routes input; drawing goes through the Zombie renderer via
  * {@link UiLayer}.
  */
@@ -53,6 +54,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float SLOT_H_ICON = 36f;
     private static final float DIVIDER_GAP = 10f;
     private static final float SIDEBAR_W = 176f;
+    private static final float BAR_W = 84f;
+    private static final float BAR_STEP = 54f;
+    private static final float BAR_ICON_TOP = 16f;
+    /** Space reserved below the icons for the zombie wordmark and Discord profile. */
+    private static final float BAR_BOTTOM_RESERVE = 150f;
     private static final float SIDEBAR_ROW = 38f;
     private static final float TAB_H = 34f;
     private static final float DOCKBAR_H = 40f;
@@ -80,13 +86,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Spring shownH = new Spring(panelH, 260f, 27f);
     private final Spring drop;
     private final Anim[] dockHover;
+    private final Anim[] iconFx;
+    private boolean pageOpen = true;
+    private float barOpenVal = 1f;
     private final Anim handleHover = new Anim(0f, 16f);
+    private final Anim barOpen = new Anim(1f, 9f);
     private final Anim searchFocus = new Anim(0f, 14f);
     private final Anim searchHover = new Anim(0f, 16f);
     private final Anim clearHover = new Anim(0f, 16f);
     private final Anim searching = new Anim(0f, 10f);
     private final FadeText counter = new FadeText();
-    private float wavePhase;
     private String layoutMode = "Рейл";
 
     private int active;
@@ -153,8 +162,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         drop = new Spring(active, 150f, 17f);
         dropFrom = active;
         dockHover = new Anim[dock.size()];
+        iconFx = new Anim[dock.size()];
         for (int i = 0; i < dockHover.length; i++) {
             dockHover[i] = new Anim(0f, 16f);
+            iconFx[i] = new Anim(0f, 7f);
         }
     }
 
@@ -162,6 +173,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private boolean titles() {
         return ModuleManager.get(ClickGuiModule.class).titles.enabled();
+    }
+
+    private boolean isBar() {
+        return "Боковой бар".equals(layoutMode);
     }
 
     private boolean isDock() {
@@ -182,10 +197,20 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Width of the left navigation column (rail, sidebar), or 0 when navigation lives elsewhere. */
     private float navLeftW() {
+        if (isBar()) {
+            return BAR_W;
+        }
         return isSidebar() ? SIDEBAR_W : isDock() || isTabs() || isPalette() ? 0f : RAIL_W;
     }
 
     private float slotStep() {
+        if (isBar()) {
+            // Keep every page reachable between the brand and the pinned Discord profile.
+            // The divider is part of the layout, so include it in the available height.
+            float divider = categoryCount > 0 && categoryCount < dock.size() ? DIVIDER_GAP : 0f;
+            float available = ph() - BAR_ICON_TOP - BAR_BOTTOM_RESERVE - divider - 8f;
+            return Math.max(10f, Math.min(BAR_STEP, available / Math.max(1, dock.size())));
+        }
         return isSidebar() ? SIDEBAR_ROW : slotH();
     }
 
@@ -211,7 +236,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Top edge of rail slot {@code i}; a divider gap sits between the game and client groups. */
     private float slotY(int i) {
-        float base = isSidebar() ? 70f : 58f;
+        float base = isBar() ? BAR_ICON_TOP : isSidebar() ? 70f : 58f;
         return panelY() + base + i * slotStep() + (i >= categoryCount ? DIVIDER_GAP : 0f);
     }
 
@@ -228,6 +253,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float searchX() {
+        if (isBar()) {
+            return panelX() + BAR_W + 16f + 178f;
+        }
         float right = panelX() + pw() - INSET - (isDock() ? 48f : 0f);
         return right - SEARCH_W;
     }
@@ -505,7 +533,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     public void renderUi(Canvas c, float mx, float my, float dt) {
         float baseW = c.width() / AquaRenderer.uiScale();
         float baseH = c.height() / AquaRenderer.uiScale();
-        layoutMode = ModuleManager.get(ClickGuiModule.class).layout.get();
+        String requestedLayout = ModuleManager.get(ClickGuiModule.class).layout.get();
+        if (!requestedLayout.equals(layoutMode)) {
+            // The folded state belongs to the side bar, not to the whole screen.
+            layoutMode = requestedLayout;
+            pageOpen = true;
+        }
         float targetScale = guiScaleTarget();
         if (shownScale.get() < 0f) {
             shownScale.snap(targetScale);
@@ -530,6 +563,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         dropAge += dt;
         drop.target(active);
         drop.update(dt);
+        barOpenVal = barOpen.update(dt, pageOpen || query.length() > 0 ? 1f : 0f);
         if (pageT < 1f) {
             pageT = Math.min(1f, pageT + dt / PAGE_TIME);
             if (pageT >= 1f) {
@@ -563,8 +597,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
         Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
-        wavePhase += dt * 24f;
-        if (isSidebar()) {
+        if (isBar()) {
+            renderBarSidebar(c, px, py, pmx, pmy, dt);
+        } else if (isSidebar()) {
             renderSidebar(c, px, py, pmx, pmy, dt);
         } else if (!isDock() && !isTabs() && !isPalette()) {
             renderRail(c, px, py, pmx, pmy, dt);
@@ -646,11 +681,24 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         // nickname: its own face, small and raised above the centre line
         c.text(Fonts.NICK, Fonts.NICK.trim(name, 10.5f, maxW), tx, cy - 4f, 10.5f, Theme.TEXT);
         String status = online ? "Discord · в сети" : "Discord не в сети";
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), tx, cy + 5f, 7f, Theme.TEXT_FAINT);
+        c.text(Fonts.SECONDARY, Fonts.SECONDARY.trim(status, 7f, maxW), tx, cy + 5f, 7f, Theme.TEXT_FAINT);
     }
 
-    /** Header row: Discord identity left, search capsule right, animated wave underneath. */
+    /** Header row: Discord identity left, search capsule right, fine divider underneath. */
     private void renderHeader(Canvas c, float px, float py, float mx, float my, float dt) {
+        if (isBar()) {
+            String title = query.length() > 0 ? "поиск"
+                    : current.title().toLowerCase(java.util.Locale.ROOT);
+            int col = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, barOpenVal);
+            float titleX = contentX() + 2f;
+            float titleMax = Math.max(40f, searchX() - titleX - 18f);
+            c.text(Fonts.DISPLAY, Fonts.DISPLAY.trim(title, 14f, titleMax),
+                    titleX, py + HEADER_H * 0.5f, 14f, col);
+            renderSearch(c, mx, my, dt);
+            c.rect(contentX(), py + HEADER_H - 0.5f, pw() - navLeftW() - 28f, 1f, 0f,
+                    Colors.alpha(Theme.HAIRLINE, 0.55f));
+            return;
+        }
         if (isSidebar()) {
             renderSearch(c, mx, my, dt);
             return;
@@ -679,8 +727,234 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float x0 = px + navLeftW() + 14f;
         float x1 = px + pw() - 14f;
         float wy = py + HEADER_H - 4f;
-        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase, Colors.alpha(Theme.accent, 0.42f));
-        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase + 26f, Colors.alpha(Theme.TEXT_FAINT, 0.30f));
+        c.rect(x0, wy, x1 - x0, 0.5f, 0f, Colors.alpha(Theme.HAIRLINE, 0.65f));
+    }
+
+
+    // ------------------------------------------------------------------ side bar
+
+    /* Original 16×18 pixel sprite: outstretched arms, a torn coat and four walk frames.
+       It is drawn from rectangles, so the logo stays crisp and follows the active theme. */
+    private static final String[] ZOMBIE_BODY = {
+            ".....hhhhhh.....",
+            "....hhhhhhhh....",
+            "....hHHHHHHh....",
+            "....hHEHHEHh....",
+            "....hHHHHHHh....",
+            ".....hMMMMh.....",
+            "......HHHH......",
+            "..AAABBBBBBAAA..",
+            ".AAABBBBBBBBAAA.",
+            ".AAABBBBBBBBAAA.",
+            "....BBBBBBBB....",
+            "....BBbBBbBB....",
+            ".....BBBBBB.....",
+    };
+    private static final String[][] ZOMBIE_LEG_FRAMES = {
+            {
+                    ".....LLLLLL.....",
+                    "....LLL..LLL....",
+                    "...LLL....LLL...",
+                    "..LLL......LL...",
+                    ".SSS........SS..",
+            },
+            {
+                    ".....LLLLLL.....",
+                    ".....LL.LL......",
+                    ".....LL.LL......",
+                    "....LLL..LLL....",
+                    "....SSS..SSS....",
+            },
+            {
+                    ".....LLLLLL.....",
+                    "....LLL..LLL....",
+                    "...LLL....LLL...",
+                    "...LL......LLL..",
+                    "..SS........SSS.",
+            },
+            {
+                    ".....LLLLLL.....",
+                    "......LL.LL.....",
+                    "......LL.LL.....",
+                    "....LLL..LLL....",
+                    "....SSS..SSS....",
+            },
+    };
+
+    /** The only continuously looping logo animation: a small in-place zombie walk. */
+    private void drawZombie(Canvas c, float x, float y, float w, float h, float t) {
+        int headC = Colors.lerp(Theme.accent, 0xFFFFFFFF, 0.18f);
+        int coatC = Colors.lerp(Theme.accent, 0xFF000000, 0.25f);
+        int coatDarkC = Colors.lerp(Theme.accent, 0xFF000000, 0.46f);
+        int darkC = Colors.lerp(Theme.accent, 0xFF000000, 0.66f);
+        int eyeC = Colors.lerp(Theme.accent, 0xFF000000, 0.84f);
+        float u = w / 16f;
+        float uy = h / 18f;
+        float bob = (float) Math.sin(t * 4.4f) * 0.45f;
+        String[] legs = ZOMBIE_LEG_FRAMES[((int) Math.floor(t * 2.2f) & 3)];
+        for (int r = 0; r < ZOMBIE_BODY.length; r++) {
+            drawZombieRow(c, ZOMBIE_BODY[r], x, y + bob + r * uy, u, uy,
+                    headC, coatC, coatDarkC, darkC, eyeC);
+        }
+        for (int r = 0; r < legs.length; r++) {
+            drawZombieRow(c, legs[r], x, y + bob + (ZOMBIE_BODY.length + r) * uy, u, uy,
+                    headC, coatC, coatDarkC, darkC, eyeC);
+        }
+    }
+
+    private void drawZombieRow(Canvas c, String row, float x, float y, float u, float uy,
+                               int headC, int coatC, int coatDarkC, int darkC, int eyeC) {
+        for (int i = 0; i < row.length(); i++) {
+            int col = switch (row.charAt(i)) {
+                case 'H', 'A' -> headC;
+                case 'B' -> coatC;
+                case 'b' -> coatDarkC;
+                case 'h', 'L', 'S' -> darkC;
+                case 'E', 'M' -> eyeC;
+                default -> 0;
+            };
+            if (col != 0) {
+                // A tiny overlap prevents hairline gaps between adjacent pixels at non-integer scales.
+                c.rect(x + i * u, y, u + 0.08f, uy + 0.08f, 0f, col);
+            }
+        }
+    }
+
+    /** Text with manual letter tracking, centered on {@code cx}. */
+    private void drawTracked(Canvas c, SdfFont font, String text, float cx, float cy, float size,
+                             float tracking, int argb) {
+        float total = tracking * (text.length() - 1);
+        for (int i = 0; i < text.length(); i++) {
+            total += font.width(text.substring(i, i + 1), size);
+        }
+        float x = cx - total * 0.5f;
+        for (int i = 0; i < text.length(); i++) {
+            String ch = text.substring(i, i + 1);
+            c.text(font, ch, x, cy, size, argb);
+            x += font.width(ch, size) + tracking;
+        }
+    }
+
+    /** One soft crystal sparkle: a plus of two strokes. */
+    private void drawSparkle(Canvas c, float x, float y, float r, int argb) {
+        c.line(x - r, y, x + r, y, 1.1f, argb);
+        c.line(x, y - r, x, y + r, 1.1f, argb);
+    }
+
+    /**
+     * The selected page's little signature motion, played once on select and reversed on
+     * deselect/close (driven by the per-icon {@code fx} value, never looping): the atmosphere
+     * cloud sheds drops while a sun rises behind it, movement streaks, the sword swings a hint,
+     * the eye glints — everything else gets quiet crystal sparkles.
+     */
+    private void drawIconFx(Canvas c, int icon, float cx, float cy, float fx) {
+        if (fx <= 0.01f) {
+            return;
+        }
+        int col = Colors.alpha(Theme.accent, 0.85f * fx);
+        if (icon == Icons.RAIN || icon == Icons.SUN) {
+            for (int k = 0; k < 3; k++) {
+                float p = Easing.clamp01(fx * 1.5f - k * 0.2f);
+                float dy = cy + 8f + p * 5f;
+                c.line(cx - 5f + k * 5f, dy, cx - 5f + k * 5f, dy + 3f, 1.3f,
+                        Colors.alpha(Theme.accent, 0.75f * p));
+            }
+            float sx = cx + 9.5f;
+            float sy = cy - 10.5f + (1f - fx) * 5f;
+            c.circle(sx, sy, 2.4f, col);
+            for (int k = 0; k < 4; k++) {
+                double a = Math.PI * 0.25 + k * Math.PI * 0.5;
+                float len = 2.6f * fx;
+                c.line(sx + (float) Math.cos(a) * 3.6f, sy + (float) Math.sin(a) * 3.6f,
+                        sx + (float) Math.cos(a) * (3.6f + len), sy + (float) Math.sin(a) * (3.6f + len),
+                        1.1f, col);
+            }
+        } else if (icon == Icons.RUN) {
+            for (int k = -1; k <= 1; k++) {
+                float len = (3f + 4.5f * fx) * (k == 0 ? 1.25f : 1f);
+                c.line(cx - 8f - len, cy + k * 4.5f, cx - 8f, cy + k * 4.5f, 1.2f,
+                        Colors.alpha(Theme.accent, 0.6f * fx));
+            }
+        } else if (icon == Icons.SWORD) {
+            drawSparkle(c, cx + 9f, cy - 9f, 2.5f + 1.5f * fx, col);
+            drawSparkle(c, cx - 9f, cy + 8f, 1.8f + fx, Colors.alpha(Theme.accent, 0.55f * fx));
+        } else if (icon == Icons.EYE) {
+            drawSparkle(c, cx + 10f, cy - 8f, 2.2f + 1.4f * fx, col);
+            drawSparkle(c, cx - 10f, cy + 7f, 1.6f + fx, Colors.alpha(Theme.accent, 0.55f * fx));
+        } else {
+            drawSparkle(c, cx + 9.5f, cy - 9f, 2f + 1.3f * fx, col);
+        }
+    }
+
+    /**
+     * The side bar: icon slots (the active one grown, with a bump swelling out of the bar edge
+     * and its signature fx), hairline dividers between groups, and the walking zombie logo with
+     * the tracked lowercase wordmark pinned at the lower left above the Discord profile.
+     */
+    private void renderBarSidebar(Canvas c, float px, float py, float mx, float my, float dt) {
+        Shape side = Shape.rect(px, py, BAR_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
+        c.pushClip(px, py, pw(), ph());
+        c.fill(side, Theme.WELL);
+        c.popClip();
+        c.rect(px + BAR_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
+
+        float brandY = py + ph() - BAR_BOTTOM_RESERVE;
+        float zw = 32f;
+        drawZombie(c, px + 8f, brandY, zw, 36f, caretTime);
+        drawTracked(c, Fonts.BRAND, "zombie", px + BAR_W * 0.5f, brandY + 46f, 12.5f, 1.7f, Theme.TEXT);
+        c.rect(px + 18f, brandY + 56f, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
+
+        float dropCY = slotCY(drop.get());
+        float bump = barOpenVal;
+        float bumpH = Math.min(42f, slotStep() * 1.15f);
+        if (bump > 0.01f) {
+            Shape bumpShape = Shape.rect(px + BAR_W - 20f, dropCY - bumpH * 0.5f,
+                    20f + 14f * bump, bumpH, 13f);
+            c.fill(bumpShape, Colors.alpha(Theme.accent, 0.15f * bump));
+            c.stroke(bumpShape, 1f, Colors.alpha(Theme.accent, 0.38f * bump));
+        }
+
+        if (categoryCount > 0 && categoryCount < dock.size()) {
+            float dy = slotY(categoryCount) - DIVIDER_GAP * 0.5f;
+            c.rect(px + 18f, dy, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
+        }
+
+        float iconCx = px + BAR_W * 0.5f;
+        for (int i = 0; i < dock.size(); i++) {
+            float cy = slotY(i) + slotStep() * 0.5f;
+            boolean over = Widgets.inside(mx, my, px, slotY(i), BAR_W, slotStep());
+            if (over) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+            float cover = Easing.clamp01(1f - Math.abs(cy - dropCY) / (slotStep() * 0.75f));
+            float fx = iconFx[i].update(dt, i == active && (pageOpen || query.length() > 0) ? 1f : 0f);
+            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
+            float hoverH = Math.min(32f, slotStep());
+            if (hv > 0.01f) {
+                c.fill(Shape.rect(px + 10f, cy - hoverH * 0.5f, BAR_W - 20f, hoverH, 10f),
+                        Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
+            }
+            int col = Colors.lerp(Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv), Theme.accent,
+                    cover * (0.4f + 0.6f * barOpenVal));
+            drawIconFx(c, dock.get(i).icon(), iconCx, cy, fx);
+            float size = Math.min(14.5f + 4.5f * cover * (0.4f + 0.6f * barOpenVal) + 1.5f * hv,
+                    Math.max(10f, slotStep() * 0.92f));
+            if (dock.get(i).icon() == Icons.SWORD) {
+                float swing = (float) Math.sin(fx * Math.PI) * 0.65f;
+                c.icon(dock.get(i).icon(), iconCx, cy, size, swing, col);
+            } else {
+                c.icon(dock.get(i).icon(), iconCx, cy, size, col);
+            }
+        }
+
+        float profY = py + ph() - 68f;
+        c.rect(px + 18f, profY, BAR_W - 36f, 1f, 0.5f, Theme.HAIRLINE);
+        String name = discordName();
+        float cx = px + BAR_W * 0.5f;
+        drawAvatarCircle(c, cx, profY + 21f, 11f, name, discordOnline());
+        c.textCentered(Fonts.NICK, Fonts.NICK.trim(name, 9f, BAR_W - 14f), cx, profY + 42f, 9f, Theme.TEXT);
+        String status = discordOnline() ? "в сети" : "не в сети";
+        c.textCentered(Fonts.SECONDARY, status, cx, profY + 55f, 6.8f, Theme.TEXT_FAINT);
     }
 
     /** Wide left sidebar: logo + wordmark, labeled category rows, Discord profile pinned at the bottom. */
@@ -734,7 +1008,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float maxW = SIDEBAR_W - 56f;
         c.text(Fonts.NICK, Fonts.NICK.trim(name, 10f, maxW), cx + 18f, cy - 4f, 10f, Theme.TEXT);
         String status = discordOnline() ? "Discord · в сети" : "Discord не в сети";
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), cx + 18f, cy + 5f, 7f, Theme.TEXT_FAINT);
+        c.text(Fonts.SECONDARY, Fonts.SECONDARY.trim(status, 7f, maxW), cx + 18f, cy + 5f, 7f, Theme.TEXT_FAINT);
     }
 
     /** Floating dock bar below the panel: icons with tiny labels, travelling active pill. */
@@ -826,7 +1100,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushClip(textX - 1f, sy, textW + 2f, SEARCH_H);
         String text = query.toString();
         if (!hasText) {
-            c.text(Fonts.TEXT, "Поиск", textX, cy, Widgets.LABEL, Theme.TEXT_FAINT);
+            c.text(Fonts.SECONDARY, isBar() ? "поиск" : "Поиск", textX, cy, Widgets.LABEL, Theme.TEXT_FAINT);
         }
         float width = Fonts.TEXT.width(text, Widgets.LABEL);
         float shift = Math.max(0f, width - textW + 3f);
@@ -948,27 +1222,47 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float by = contentTop();
         float bw = contentW();
         float bh = contentH();
-        boolean inBody = Widgets.inside(mx, my, bx, by, bw, bh);
+        boolean contentOpen = pageInputOpen();
+        float contentAlpha = isBar() ? barOpenVal : 1f;
+        boolean inBody = contentOpen && Widgets.inside(mx, my, bx, by, bw, bh);
         float cmx = inBody ? mx : -1.0e4f;
         float cmy = inBody ? my : -1.0e4f;
 
-        float e = Easing.outCubic(pageT);
         c.pushClip(bx - 2f, by, bw + 4f, bh);
-        if (previous != null) {
-            c.pushAlpha(1f - e);
-            drawPage(c, previous, bx - pageDir * 22f * e, by, bw, bh, -1.0e4f, -1.0e4f, dt, false);
+        // Closing and opening are a crossfade: the empty state never appears on top of a live page.
+        if (isBar() && contentAlpha < 0.999f) {
+            float empty = Easing.outCubic(1f - contentAlpha);
+            if (empty > 0.01f) {
+                float cx = bx + bw * 0.5f;
+                float cy = by + bh * 0.42f;
+                c.pushAlpha(empty);
+                c.pushScale(cx, cy, 0.94f + 0.06f * empty);
+                c.textCentered(Fonts.DISPLAY, ":p", cx, cy, 42f, Theme.TEXT);
+                c.popTransform();
+                c.popAlpha();
+            }
+        }
+        if (contentAlpha > 0.001f) {
+            float e = Easing.outCubic(pageT);
+            c.pushAlpha(contentAlpha);
+            if (previous != null) {
+                c.pushAlpha(1f - e);
+                drawPage(c, previous, bx - pageDir * 22f * e, by, bw, bh, -1.0e4f, -1.0e4f, dt, false);
+                c.popAlpha();
+            }
+            c.pushAlpha(previous != null ? e : 1f);
+            drawPage(c, current, bx + (previous != null ? pageDir * 22f * (1f - e) : 0f), by, bw, bh,
+                    cmx, cmy, dt, contentOpen);
+            c.popAlpha();
             c.popAlpha();
         }
-        c.pushAlpha(previous != null ? e : 1f);
-        drawPage(c, current, bx + (previous != null ? pageDir * 22f * (1f - e) : 0f), by, bw, bh, cmx, cmy, dt, true);
-        c.popAlpha();
         c.popClip();
         if (inBody && current.wantsPointer(mx, my)) {
             cursor = StandardCursors.POINTING_HAND;
         }
 
         float content = contentHeight.getOrDefault(current, 0f);
-        if (content > bh) {
+        if (contentOpen && contentAlpha > 0.99f && content > bh) {
             float value = scrollAnim(current).get();
             float barH = Math.max(24f, bh * bh / content);
             float barY = by + (bh - barH) * (value / (content - bh));
@@ -1010,7 +1304,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (next == current) {
             return;
         }
+        current.mouseReleased();
         current.hidden();
+        next.resetAnimation();
         // a page switch in the middle of another one starts from what is visible now
         previous = current;
         current = next;
@@ -1026,6 +1322,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             int dir = Integer.signum(index - active);
             active = index;
             lastPage = index;
+            if (isBar()) {
+                // Choosing another icon always opens its page, even after the previous one was folded.
+                pageOpen = true;
+            }
             if (query.length() > 0) {
                 query.setLength(0);
                 searchFocused = false;
@@ -1034,13 +1334,32 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         } else if (query.length() > 0) {
             query.setLength(0);
             searchFocused = false;
+            if (isBar()) {
+                pageOpen = true;
+            }
             showPage(dock.get(index), -1);
+        } else if (isBar()) {
+            // Clicking the active slot folds/unfolds only the side-bar page.
+            pageOpen = !pageOpen;
+            if (pageOpen) {
+                current.resetAnimation();
+            } else {
+                current.mouseReleased();
+                current.hidden();
+            }
+            zombie.client.module.impl.Sounds.menu(pageOpen
+                    ? zombie.client.sound.UiSounds.Sfx.PAGE : zombie.client.sound.UiSounds.Sfx.CLOSE);
         }
     }
 
     private void onQueryChanged() {
         scrollAnim(searchPage).snap(0f);
         showPage(query.length() > 0 ? searchPage : dock.get(active), 0);
+    }
+
+    /** Hidden side-bar pages must not keep capturing mouse, keyboard or scroll input. */
+    private boolean pageInputOpen() {
+        return !isBar() || pageOpen || query.length() > 0;
     }
 
     // ------------------------------------------------------------------ input
@@ -1053,6 +1372,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         closing = true;
         searchFocused = false;
         resizing = false;
+        current.mouseReleased();
         current.hidden();
     }
 
@@ -1113,7 +1433,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
             return true;
         }
-        if (button >= 2 && current.capturesKeys()) {
+        if (button >= 2 && pageInputOpen() && current.capturesKeys()) {
             current.mouseClicked(mx, my, button);
             return true;
         }
@@ -1158,7 +1478,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return true;
         }
 
-        boolean inBody = Widgets.inside(mx, my, contentX(), contentTop(), contentW(), contentH());
+        boolean inBody = pageInputOpen()
+                && Widgets.inside(mx, my, contentX(), contentTop(), contentW(), contentH());
         current.mouseClicked(inBody ? mx : -1.0e4f, inBody ? my : -1.0e4f, button);
         return true;
     }
@@ -1179,7 +1500,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             peek.mouseDragged(mx, my);
             return true;
         }
-        current.mouseDragged(mx, my);
+        if (pageInputOpen()) {
+            current.mouseDragged(mx, my);
+        }
         return true;
     }
 
@@ -1202,7 +1525,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             peekScroll.target(peekScroll.target() - (float) verticalAmount * 36f);
             return true;
         }
-        if (Widgets.inside(mx, my, panelX(), panelY(), pw(), ph())) {
+        if (pageInputOpen() && Widgets.inside(mx, my, panelX(), panelY(), pw(), ph())) {
             Anim s = scrollAnim(current);
             s.target(s.target() - (float) verticalAmount * 42f);
         }
@@ -1232,7 +1555,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
             return true;
         }
-        if (current.capturesKeys()) {
+        if (pageInputOpen() && current.capturesKeys()) {
             current.keyPressed(key, input.hasCtrl());
             // the character event of this key arrives right after; it must not start a search
             swallowChar = !current.capturesKeys();
@@ -1265,7 +1588,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             swallowChar = true;
             return true;
         }
-        if (current.keyPressed(key, input.hasCtrl())) {
+        if (pageInputOpen() && current.keyPressed(key, input.hasCtrl())) {
             return true;
         }
         if (key == GLFW.GLFW_KEY_ESCAPE || key == ModuleManager.get(ClickGuiModule.class).bind().key()) {
@@ -1293,10 +1616,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             peek.charTyped(input.asString());
             return true;
         }
-        if (current.capturesKeys()) {
+        if (pageInputOpen() && current.capturesKeys()) {
             return current.charTyped(input.asString());
         }
-        if (!searchFocused && current.charTyped(input.asString())) {
+        if (pageInputOpen() && !searchFocused && current.charTyped(input.asString())) {
             return true;
         }
         // typing anywhere starts a search

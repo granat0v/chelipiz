@@ -55,6 +55,10 @@ abstract class Page {
         return false;
     }
 
+    /** Restart entrance motion when this page is deliberately reopened. */
+    void resetAnimation() {
+    }
+
     /** The screen is about to leave this page. */
     void hidden() {
     }

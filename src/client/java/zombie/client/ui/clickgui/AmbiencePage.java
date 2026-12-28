@@ -87,7 +87,7 @@ final class AmbiencePage extends Page {
 
     @Override
     int icon() {
-        return Icons.SUN;
+        return Icons.RAIN;
     }
 
     @Override

@@ -40,6 +40,7 @@ public final class SdfFont {
     private final Int2ObjectOpenHashMap<Glyph> glyphs = new Int2ObjectOpenHashMap<>();
     private final Long2FloatOpenHashMap kerning = new Long2FloatOpenHashMap();
     private Glyph missing;
+    private SdfFont fallback;
 
     public SdfFont(String name, String resource, GlyphAtlas atlas) {
         this(name, resource, atlas, BASE, SPREAD, 0f);
@@ -130,9 +131,18 @@ public final class SdfFont {
 
     private final java.util.Map<Integer, Boolean> present = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** Whether the face has a glyph of its own for the code point (no '?' stand-in). */
+    /** Whether this face or its fallback can render the code point (no '?' stand-in). */
     public boolean has(int codepoint) {
-        return present.computeIfAbsent(codepoint, cp -> STBTruetype.stbtt_FindGlyphIndex(info, cp) != 0);
+        boolean own = present.computeIfAbsent(codepoint, cp -> STBTruetype.stbtt_FindGlyphIndex(info, cp) != 0);
+        return own || fallback != null && fallback.has(codepoint);
+    }
+
+    /** Use another face only for codepoints missing from this one; primary glyphs never change. */
+    public void setFallback(SdfFont fallback) {
+        this.fallback = fallback;
+        glyphs.clear();
+        present.clear();
+        missing = null;
     }
 
     public Glyph glyph(int codepoint) {
@@ -145,7 +155,7 @@ public final class SdfFont {
     }
 
     public float kerning(Glyph left, Glyph right) {
-        if (left.index == 0 || right.index == 0) {
+        if (left.owner() != this || right.owner() != this || left.index == 0 || right.index == 0) {
             return 0f;
         }
         long key = ((long) left.index << 32) | (right.index & 0xFFFFFFFFL);
@@ -233,6 +243,9 @@ public final class SdfFont {
     private Glyph create(int codepoint) {
         int index = STBTruetype.stbtt_FindGlyphIndex(info, codepoint);
         if (index == 0 && codepoint != '?') {
+            if (fallback != null && fallback.has(codepoint)) {
+                return fallback.glyph(codepoint);
+            }
             if (missing == null) {
                 missing = create('?');
             }
@@ -251,19 +264,19 @@ public final class SdfFont {
             ByteBuffer sdf = STBTruetype.stbtt_GetGlyphSDF(info, scale, index, spread, (byte) 128,
                     128f / spread, w, h, xo, yo);
             if (sdf == null) {
-                return new Glyph(index, advance, 0, 0, 0, 0, 0f, 0f, 0f, 0f, true);
+                return new Glyph(index, advance, 0, 0, 0, 0, 0f, 0f, 0f, 0f, true, this);
             }
             try {
                 int gw = w.get(0);
                 int gh = h.get(0);
                 int[] pos = atlas.allocate(gw, gh);
                 if (pos == null) {
-                    return new Glyph(index, advance, 0, 0, 0, 0, 0f, 0f, 0f, 0f, true);
+                    return new Glyph(index, advance, 0, 0, 0, 0, 0f, 0f, 0f, 0f, true, this);
                 }
                 atlas.upload(sdf, pos[0], pos[1], gw, gh);
                 float inv = 1f / GlyphAtlas.SIZE;
                 return new Glyph(index, advance, xo.get(0), yo.get(0), gw, gh,
-                        pos[0] * inv, pos[1] * inv, (pos[0] + gw) * inv, (pos[1] + gh) * inv, false);
+                        pos[0] * inv, pos[1] * inv, (pos[0] + gw) * inv, (pos[1] + gh) * inv, false, this);
             } finally {
                 STBTruetype.nstbtt_FreeSDF(MemoryUtil.memAddress(sdf), MemoryUtil.NULL);
             }
@@ -286,6 +299,6 @@ public final class SdfFont {
 
     /** Glyph metrics in atlas pixels plus normalized atlas coordinates. */
     public record Glyph(int index, float advance, float xoff, float yoff, float width, float height,
-                        float u0, float v0, float u1, float v1, boolean empty) {
+                        float u0, float v0, float u1, float v1, boolean empty, SdfFont owner) {
     }
 }

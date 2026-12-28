@@ -8,10 +8,19 @@ set -o pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 CAP="$ROOT/captures"
+CLICKGUI_CAP="$CAP/clickgui"
 RUN="$ROOT/run"
 WG=/tmp/aqua-worldgen
 
 mkdir -p "$CAP" "$RUN/saves" "$RUN/config/zombie"
+if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+    # This is a replaceable preview set, not an archive. Remove only its old files.
+    mkdir -p "$CLICKGUI_CAP"
+    find "$CLICKGUI_CAP" -maxdepth 1 -type f \( \
+        -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.gif' -o \
+        -name '*.webp' -o -name '*.mp4' -o -name '*.webm' -o -name '*.ogg' \
+    \) -delete
+fi
 exec > >(tee -a "$CAP/script.log") 2>&1
 echo "=== capture start $(date -u) ==="
 echo "ROOT=$ROOT DISPLAY=${DISPLAY:-unset}"
@@ -75,16 +84,41 @@ shot() {
     fast_shot "$name"
 }
 
+shot_path() {
+    local name="$1"
+    if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+        case "$name" in
+            clickgui_*|zombie_*)
+                printf '%s\n' "$CLICKGUI_CAP/$name.png"
+                return
+                ;;
+        esac
+    fi
+    printf '%s\n' "$CAP/$name.png"
+}
+
 fast_shot() {
     local name="$1"
-    echo "shot $name WID=${WID:-none}"
-    if [ -n "$WID" ]; then
-        import -display "$DISPLAY" -window "$WID" -silent "$CAP/$name.png" || \
-            import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
-    else
-        import -display "$DISPLAY" -window root -silent "$CAP/$name.png" || true
+    if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+        case "$name" in
+            clickgui_*|zombie_*)
+                ;;
+            *)
+                echo "skip unrelated capture in ClickGui-only mode: $name"
+                return 0
+                ;;
+        esac
     fi
-    ls -l "$CAP/$name.png" 2>&1 || true
+    local output
+    output="$(shot_path "$name")"
+    echo "shot $name WID=${WID:-none} -> $output"
+    if [ -n "$WID" ]; then
+        import -display "$DISPLAY" -window "$WID" -silent "$output" || \
+            import -display "$DISPLAY" -window root -silent "$output" || true
+    else
+        import -display "$DISPLAY" -window root -silent "$output" || true
+    fi
+    ls -l "$output" 2>&1 || true
 }
 
 focus_window() {
@@ -123,7 +157,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ] || [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -191,7 +225,25 @@ tutorialStep:none
 joinedFirstServer:true
 EOF
 
-if [ -n "${AQUA_MODULES_JSON:-}" ]; then
+if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+    # Force the new side bar and plain backdrop blur for this preview set.
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": false},
+  "Ambience": {"enabled": true},
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": true},
+  "ClickGui": {
+    "enabled": false,
+    "settings": {"Раскладка меню": "Боковой бар"}
+  },
+  "Interface": {
+    "enabled": true,
+    "settings": {"Материал меню": "Размытие", "Сила размытия": 100}
+  }
+}
+EOF
+elif [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
 elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
@@ -340,6 +392,71 @@ sleep 20
 focus_window
 shot hud_ingame
 
+
+if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+    echo "=== Running ClickGui side-bar preview: blur, crystal cascade, empty state and zombie walk ==="
+    focus_window
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 3
+    # Logical side-bar geometry at 1280x720 / guiScale 2. The 480px panel uses
+    # the adaptive 32.89px slot step; these are the Visuals and Ambience centers.
+    UI_VIS="193 183"
+    UI_AMB="193 278"
+    xdotool mousemove --sync $UI_VIS 2>/dev/null || true
+    sleep 0.3
+    xdotool click 1 2>/dev/null || true
+    sleep 0.25
+    fast_shot "clickgui_crystal"
+    sleep 1.4
+    fast_shot "clickgui_modules"
+
+    # Search remains a real input field, not a decorative label.
+    xdotool key --clearmodifiers ctrl+f 2>/dev/null || true
+    sleep 0.35
+    xdotool type --delay 70 "ambience" 2>/dev/null || true
+    sleep 1.2
+    fast_shot "clickgui_search"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.5
+
+    # Fold the active page away and photograph the empty state and the walking logo.
+    xdotool mousemove --sync $UI_VIS 2>/dev/null || true
+    sleep 0.25
+    xdotool click 1 2>/dev/null || true
+    sleep 1.4
+    fast_shot "clickgui_empty"
+    sleep 0.25
+    fast_shot "zombie_a"
+    sleep 0.25
+    fast_shot "zombie_b"
+    sleep 0.25
+    fast_shot "zombie_c"
+    sleep 0.25
+    fast_shot "zombie_d"
+    if command -v convert >/dev/null 2>&1; then
+        convert -delay 25 -loop 0 \
+            "$CLICKGUI_CAP/zombie_a.png" "$CLICKGUI_CAP/zombie_b.png" \
+            "$CLICKGUI_CAP/zombie_c.png" "$CLICKGUI_CAP/zombie_d.png" \
+            "$CLICKGUI_CAP/zombie_walk.gif" || true
+    else
+        echo "ImageMagick convert is unavailable; keeping the four real zombie frames"
+    fi
+
+    # Reopen on Visuals, then show the atmosphere page with its rain/sun icon effect.
+    xdotool mousemove --sync $UI_VIS 2>/dev/null || true
+    sleep 0.25
+    xdotool click 1 2>/dev/null || true
+    sleep 0.25
+    fast_shot "clickgui_reopen_crystal"
+    sleep 1.4
+    fast_shot "clickgui_reopen"
+    xdotool mousemove --sync $UI_AMB 2>/dev/null || true
+    sleep 0.3
+    xdotool click 1 2>/dev/null || true
+    sleep 1.6
+    fast_shot "clickgui_ambience"
+    exit 0
+fi
 
 if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     echo "=== Running atmosphere showcase: weather by time, snow edges, rain puddles, Ambience page ==="

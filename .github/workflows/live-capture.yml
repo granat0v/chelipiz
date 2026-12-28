@@ -3,7 +3,7 @@ name: Live Minecraft capture
 on:
   push:
     branches:
-      - arena/10f419a8-aquamarine2
+      - arena/d50f96ce-chelipiz
   workflow_dispatch:
     inputs:
       modules_json:
@@ -47,6 +47,11 @@ on:
         type: boolean
       only_fogstyles:
         description: Fast-capture all 9 volumetric fog styles (Morning mist .. Night shroud) via fogN shot tokens
+        required: false
+        default: false
+        type: boolean
+      only_clickgui:
+        description: Capture only the new ClickGui side bar, blur, crystal cascade, empty state, search and zombie walk
         required: false
         default: false
         type: boolean
@@ -98,6 +103,7 @@ jobs:
           AQUA_ONLY_SKIES: ${{ inputs.only_skies && '1' || '' }}
           AQUA_ONLY_ATMO: ${{ inputs.only_atmo && '1' || '' }}
           AQUA_ONLY_FOGSTYLES: ${{ inputs.only_fogstyles && '1' || '' }}
+          AQUA_ONLY_CLICKGUI: ${{ inputs.only_clickgui && '1' || '' }}
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +render -noreset" \
             bash .github/workflows/live-capture.sh
@@ -119,7 +125,7 @@ jobs:
           git config user.name "Arena capture bot"
           git config user.email "arena-capture@users.noreply.github.com"
           ls -la captures/ || true
-          for f in captures/*.png captures/gradle.log captures/script.log; do
+          for f in captures/*.png captures/clickgui/*.png captures/gradle.log captures/script.log; do
             if [ -f "$f" ]; then
               git add -f "$f"
             fi

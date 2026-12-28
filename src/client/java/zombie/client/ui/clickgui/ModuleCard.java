@@ -194,14 +194,14 @@ final class ModuleCard {
                 Widgets.NAME, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, 0.35f + hv * 0.65f)));
         if (ls < 0.99f) {
             c.pushAlpha(1f - ls);
-            c.text(Fonts.TEXT, Fonts.TEXT.trim(zombie.client.i18n.Lang.t(module.description()), Widgets.DESC, textWidth), x + PAD, cy + 7f,
+            c.text(Fonts.SECONDARY, Fonts.SECONDARY.trim(zombie.client.i18n.Lang.t(module.description()), Widgets.DESC, textWidth), x + PAD, cy + 7f,
                     Widgets.DESC, Theme.TEXT_FAINT);
             c.popAlpha();
         }
         if (ls > 0.01f) {
             c.pushAlpha(ls);
-            String hint = Fonts.TEXT.trim("Нажмите клавишу · Esc убирает", Widgets.DESC, textWidth);
-            c.text(Fonts.TEXT, hint, x + PAD, cy + 7f + 3f * (1f - ls), Widgets.DESC, Theme.accent);
+            String hint = Fonts.SECONDARY.trim("Нажмите клавишу · Esc убирает", Widgets.DESC, textWidth);
+            c.text(Fonts.SECONDARY, hint, x + PAD, cy + 7f + 3f * (1f - ls), Widgets.DESC, Theme.accent);
             c.popAlpha();
         }
 
