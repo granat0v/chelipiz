@@ -18,7 +18,7 @@ public final class InterfaceModule extends Module {
     public static final String GLASS = "Жидкое стекло";
     public static final String BLUR = "Размытие";
 
-    public final ModeSetting menu = add(new ModeSetting("Материал меню", BLUR, GLASS, BLUR));
+    public final ModeSetting menu = add(new ModeSetting("Материал меню", GLASS, GLASS, BLUR));
     public final ModeSetting hud = add(new ModeSetting("Материал HUD", GLASS, GLASS, BLUR));
     public final NumberSetting blur = add(new NumberSetting("Сила размытия", 100, 0, 200, 5, "%"));
     public final NumberSetting refraction = add(new NumberSetting("Преломление", 55, 0, 200, 5, "%")
