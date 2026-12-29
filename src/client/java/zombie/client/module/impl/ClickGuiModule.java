@@ -10,9 +10,6 @@ import net.minecraft.client.MinecraftClient;
 import org.lwjgl.glfw.GLFW;
 
 public final class ClickGuiModule extends Module {
-    public final BoolSetting titles = add(new BoolSetting("Заголовки страниц", false));
-    /** ClickGui layout variant (concepts process: Рейл / Док / Сайдбар / Табы / Палитра). */
-    public final ModeSetting layout = add(new ModeSetting("Раскладка меню", "Сайдбар", "Рейл", "Док", "Сайдбар", "Табы", "Палитра"));
     public final BoolSetting rememberPage = add(new BoolSetting("Открывать последнюю вкладку", true));
     public final NumberSetting scale = add(new NumberSetting("Размер ClickGui", 100, 60, 150, 5).suffix("%")
             .describe("Общий масштаб всего меню ClickGui"));

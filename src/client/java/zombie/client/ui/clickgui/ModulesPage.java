@@ -6,6 +6,7 @@ import zombie.client.module.ModuleManager;
 import zombie.client.render.Canvas;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
+import zombie.client.ui.Colors;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Easing;
 
@@ -15,9 +16,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** Module cards of one category, or the search results, in a three column masonry. */
+/**
+ * Module rows of one category, or the search results: a single numbered ledger list.
+ * Rows rise a few pixels and fade in, staggered by index, once per visit.
+ */
 final class ModulesPage extends Page {
-    private static final float GAP = 8f;
+    private static final float ROW_GAP = 2f;
+    private static final float NUM_W = 30f;
 
     private final String title;
     private final int icon;
@@ -85,54 +90,44 @@ final class ModulesPage extends Page {
             c.textCentered(Fonts.TEXT, "Ничего не найдено", x + w * 0.5f, y + viewH * 0.4f, Widgets.LABEL, Theme.TEXT_FAINT);
             return 0f;
         }
-        int columns = w >= 520f ? 3 : w >= 340f ? 2 : 1;
-        float colW = (w - GAP * (columns - 1)) / columns;
-        float[] heights = new float[columns];
+        float yOff = 0f;
         for (int i = 0; i < modules.size(); i++) {
-            ModuleCard card = cards.computeIfAbsent(modules.get(i), ModuleCard::new);
-            int col = 0;
-            for (int k = 1; k < columns; k++) {
-                if (heights[k] < heights[col]) {
-                    col = k;
-                }
-            }
-            float ch = card.layout(colW, dt);
+            Module module = modules.get(i);
+            ModuleCard card = cards.computeIfAbsent(module, ModuleCard::new);
+            float ch = card.layout(w - NUM_W, dt);
             if (card == ModuleCard.peeked) {
                 // shown alone over the world right now: keep its place, the screen draws it
-                heights[col] += ch + GAP;
+                yOff += ch + ROW_GAP;
                 continue;
             }
-            float cardX = x + col * (colW + GAP);
-            float cardY = y + heights[col];
-            if (live && entering && enterAge < 2.5f) {
-                // crystal entrance: each card assembles from a small shard, staggered by index
-                float local = Easing.clamp01((enterAge - i * 0.07f) / 0.6f);
+            float dy = 0f;
+            float alpha = 1f;
+            if (live && entering && enterAge < 1.6f) {
+                float local = Easing.clamp01((enterAge - i * 0.045f) / 0.38f);
                 if (local < 1f) {
                     float e = Easing.outCubic(local);
-                    float pop = Easing.outBack(local);
-                    c.pushAlpha(Easing.clamp01(local * 1.7f));
-                    c.pushScale(cardX + colW * 0.5f, cardY, 0.78f + 0.22f * pop);
-                    c.pushClip(cardX - 5f, cardY - 14f * (1f - e), colW + 10f, ch + 20f);
-                    card.render(c, cardX, cardY + (1f - e) * 7f, colW, mx, my, dt);
-                    c.popClip();
-                    c.popTransform();
-                    c.popAlpha();
-                } else {
-                    card.render(c, cardX, cardY, colW, mx, my, dt);
+                    alpha = e;
+                    dy = (1f - e) * 8f;
                 }
-            } else {
-                card.render(c, cardX, cardY, colW, mx, my, dt);
             }
-            heights[col] += ch + GAP;
+            int numCol = module.isEnabled()
+                    ? Colors.alpha(Theme.accent, 0.85f)
+                    : Colors.alpha(Theme.TEXT_FAINT, 0.85f);
+            String num = (i < 9 ? "0" : "") + (i + 1);
+            if (alpha < 1f) {
+                c.pushAlpha(alpha);
+            }
+            c.text(Fonts.TEXT_BOLD, num, x + 2f, y + yOff + dy + ModuleCard.HEADER * 0.5f, 8.5f, numCol);
+            card.render(c, x + NUM_W, y + yOff + dy, w - NUM_W, mx, my - dy, dt);
+            if (alpha < 1f) {
+                c.popAlpha();
+            }
+            yOff += ch + ROW_GAP;
             if (live) {
                 shown.add(card);
             }
         }
-        float content = 0f;
-        for (float value : heights) {
-            content = Math.max(content, value - GAP);
-        }
-        return content;
+        return Math.max(0f, yOff - ROW_GAP);
     }
 
     @Override

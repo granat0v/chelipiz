@@ -1,5 +1,7 @@
 package zombie.client.ui.clickgui;
 
+import zombie.client.discord.DiscordAvatar;
+import zombie.client.discord.DiscordIpc;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.ModuleManager;
@@ -12,10 +14,7 @@ import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
 import zombie.client.ui.Glass;
-import zombie.client.ui.FadeText;
 import zombie.client.ui.Theme;
-import zombie.client.discord.DiscordAvatar;
-import zombie.client.discord.DiscordIpc;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
 import zombie.client.ui.anim.Spring;
@@ -36,36 +35,35 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Main menu of the client, always centered. A slim icon rail on the left carries the logo and the
- * page slots (the active slot marked by a pill travelling on a spring); the content column opens
- * with a header holding the Discord avatar + nickname on the left and the search capsule on the
- * right, underlined by a fine animated wave. Resizing runs on springs, so the panel and its pages
- * reflow smoothly. The screen only routes input; drawing goes through the Zombie renderer via
- * {@link UiLayer}.
+ * Main menu of the client, always centered. A top bar carries the wordmark on the left and the
+ * search capsule plus the Discord identity on the right. Under it runs an index strip: every page
+ * is a numbered tab, and a short accent bar rides the dividing hairline on a spring. The page
+ * title stands wide over the content, which is a plain ledger of module rows. The screen only
+ * routes input; drawing goes through the Zombie renderer via {@link UiLayer}.
  */
 public final class ClickGuiScreen extends Screen implements UiLayer {
-    private static final float INSET = 14f;
-    private static final float RAIL_W = 64f;
-    private static final float HEADER_H = 48f;
-    private static final float SEARCH_W = 216f;
-    private static final float SEARCH_H = 30f;
-    private static final float SLOT_H = 44f;
-    private static final float SLOT_H_ICON = 36f;
-    private static final float DIVIDER_GAP = 10f;
-    private static final float SIDEBAR_W = 176f;
-    private static final float SIDEBAR_ROW = 38f;
-    private static final float TAB_H = 34f;
-    private static final float DOCKBAR_H = 40f;
-    private static final float DOCKBAR_STEP = 56f;
-    private static final float PALETTE_W = 430f;
-    private static final float MIN_W = 540f;
-    private static final float MIN_H = 300f;
+    private static final float INSET = 16f;
+    private static final float TOP_H = 46f;
+    private static final float STRIP_H = 32f;
+    private static final float TITLE_H = 32f;
+    private static final float SEARCH_W = 200f;
+    private static final float SEARCH_H = 28f;
+    private static final float MIN_W = 560f;
+    private static final float MIN_H = 320f;
     private static final float HANDLE = 16f;
     private static final float PAGE_TIME = 0.3f;
 
+    // tab metrics: [pad][index][gap][icon][gap][title][pad]
+    private static final float TAB_PAD = 8f;
+    private static final float TAB_NUM_W = 13f;
+    private static final float TAB_GAP_NUM = 4f;
+    private static final float TAB_ICON = 11f;
+    private static final float TAB_GAP_ICON = 5f;
+    private static final float GROUP_GAP = 14f;
+
     private static int lastPage;
-    private static float panelW = 800f;
-    private static float panelH = 480f;
+    private static float panelW = 820f;
+    private static float panelH = 470f;
 
     private final Map<Module, ModuleCard> cards = new IdentityHashMap<>();
     private final List<Page> dock = new ArrayList<>();
@@ -85,18 +83,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final Anim searchHover = new Anim(0f, 16f);
     private final Anim clearHover = new Anim(0f, 16f);
     private final Anim searching = new Anim(0f, 10f);
-    private final Anim pageOpenAnim = new Anim(0f, 11f);
-    private final Anim logoHover = new Anim(0f, 13f);
-    private final Anim[] iconSel;
-    private float logoPhase;
-    private boolean pageOpen = true;
-    private final FadeText counter = new FadeText();
-    private float wavePhase;
-    private String layoutMode = "Рейл";
 
     private int active;
-    private float dropFrom;
-    private float dropAge = 10f;
     private Page current;
     private Page previous;
     private float pageT = 1f;
@@ -113,6 +101,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final StringBuilder query = new StringBuilder();
     private boolean searchFocused;
     private float caretTime;
+    private boolean swallowChar;
 
     private float screenW;
     private float screenH;
@@ -156,59 +145,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         active = module.rememberPage.enabled() ? Math.min(lastPage, dock.size() - 1) : 0;
         current = dock.get(active);
         drop = new Spring(active, 150f, 17f);
-        dropFrom = active;
         dockHover = new Anim[dock.size()];
         for (int i = 0; i < dockHover.length; i++) {
             dockHover[i] = new Anim(0f, 16f);
         }
-        iconSel = new Anim[dock.size()];
-        for (int i = 0; i < iconSel.length; i++) {
-            iconSel[i] = new Anim(0f, 11f);
-        }
-        if (isSidebarLayout()) {
-            // the sidebar opens closed: a lonely face until a page is picked
-            pageOpen = false;
-            current = null;
-            previous = null;
-            pageT = 1f;
-        }
     }
 
     // ------------------------------------------------------------------ geometry
-
-    private boolean titles() {
-        return ModuleManager.get(ClickGuiModule.class).titles.enabled();
-    }
-
-    private boolean isDock() {
-        return "Док".equals(layoutMode);
-    }
-
-    private boolean isSidebar() {
-        return "Сайдбар".equals(layoutMode);
-    }
-
-    /** Sidebar layout straight from the setting, for use before the first render. */
-    private boolean isSidebarLayout() {
-        return "Сайдбар".equals(ModuleManager.get(ClickGuiModule.class).layout.get());
-    }
-
-    private boolean isTabs() {
-        return "Табы".equals(layoutMode);
-    }
-
-    private boolean isPalette() {
-        return "Палитра".equals(layoutMode);
-    }
-
-    /** Width of the left navigation column (rail, sidebar), or 0 when navigation lives elsewhere. */
-    private float navLeftW() {
-        return isSidebar() ? SIDEBAR_W : isDock() || isTabs() || isPalette() ? 0f : RAIL_W;
-    }
-
-    private float slotStep() {
-        return isSidebar() ? SIDEBAR_ROW : slotH();
-    }
 
     private float panelX() {
         return (screenW - shownW.get()) * 0.5f;
@@ -226,143 +169,96 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return (screenH - shownH.get()) * 0.5f;
     }
 
-    private float slotH() {
-        return titles() ? SLOT_H : SLOT_H_ICON;
-    }
-
-    /** Top edge of rail slot {@code i}; a divider gap sits between the game and client groups. */
-    private float slotY(int i) {
-        float base = isSidebar() ? 70f : 58f;
-        return panelY() + base + i * slotStep() + (i >= categoryCount ? DIVIDER_GAP : 0f);
-    }
-
-    /** Center Y of rail slot {@code i}. */
-    private float slotCY(float index) {
-        int i = (int) Math.floor(index);
-        float frac = index - i;
-        float y0 = slotY(Math.max(0, Math.min(i, dock.size() - 1))) + slotStep() * 0.5f;
-        float y1 = slotY(Math.max(0, Math.min(i + 1, dock.size() - 1))) + slotStep() * 0.5f;
-        if (i >= dock.size() - 1) {
-            return y0;
-        }
-        return y0 + (y1 - y0) * frac;
-    }
-
-    private float searchX() {
-        if (isSidebar()) {
-            return sidebarSearchX();
-        }
-        float right = panelX() + pw() - INSET - (isDock() ? 48f : 0f);
-        return right - SEARCH_W;
-    }
-
-    /** Search sits right after the page name in the sidebar header; alone at the content edge when closed. */
-    private float sidebarSearchX() {
-        float x = contentX();
-        String title = sidebarHeaderTitle();
-        if (title != null) {
-            x += Fonts.BRAND.width(title, 13f) + 22f;
-        }
-        return x;
-    }
-
-    private String sidebarHeaderTitle() {
-        if (query.length() > 0) {
-            return searchPage.title().toLowerCase(java.util.Locale.ROOT);
-        }
-        if (!pageOpen || current == null) {
-            return null;
-        }
-        return current.title().toLowerCase(java.util.Locale.ROOT);
-    }
-
-    /** Hit rect of navigation slot {@code i} for the current layout, or null when outside. */
-    private float navHitX(int i) {
-        if (isDock()) {
-            return dockBarX() + 8f + i * DOCKBAR_STEP;
-        }
-        if (isTabs()) {
-            return panelX() + INSET + i * tabStep();
-        }
-        return panelX();
-    }
-
-    private float navHitY(int i) {
-        if (isDock()) {
-            return dockBarY();
-        }
-        if (isTabs()) {
-            return panelY() + HEADER_H;
-        }
-        return slotY(i);
-    }
-
-    private float navHitW(int i) {
-        if (isDock()) {
-            return DOCKBAR_STEP;
-        }
-        if (isTabs()) {
-            return tabStep();
-        }
-        return navLeftW();
-    }
-
-    private float navHitH(int i) {
-        if (isDock()) {
-            return DOCKBAR_H;
-        }
-        if (isTabs()) {
-            return TAB_H;
-        }
-        return slotStep();
-    }
-
-    private float tabStep() {
-        return (pw() - INSET * 2f) / Math.max(1, dock.size());
-    }
-
-    private float dockBarW() {
-        return dock.size() * DOCKBAR_STEP + 16f;
-    }
-
-    private float dockBarX() {
-        return (screenW - dockBarW()) * 0.5f;
-    }
-
-    private float dockBarY() {
-        return Math.min(panelY() + ph() + 8f, Math.max(panelY(), screenH - DOCKBAR_H - 4f));
-    }
-
-    /** Center X of slot {@code index} for horizontal layouts (dock bar / tab strip). */
-    private float slotCX(float index) {
-        if (isDock()) {
-            return dockBarX() + 8f + (index + 0.5f) * DOCKBAR_STEP;
-        }
-        return panelX() + INSET + (index + 0.5f) * tabStep();
-    }
-
-    private float searchY() {
-        return panelY() + (HEADER_H - SEARCH_H) * 0.5f;
-    }
-
     private float contentTop() {
-        float extra = isTabs() ? TAB_H : 0f;
-        return panelY() + HEADER_H + extra + (titles() ? 30f : 6f);
+        return panelY() + TOP_H + STRIP_H + TITLE_H + 4f;
     }
 
     private float contentX() {
-        float nav = navLeftW();
-        return panelX() + nav + (nav > 0f ? 16f : INSET);
+        return panelX() + INSET;
     }
 
     private float contentW() {
-        float nav = navLeftW();
-        return pw() - nav - (nav > 0f ? 32f : INSET * 2f);
+        return pw() - INSET * 2f;
     }
 
     private float contentH() {
         return panelY() + ph() - INSET - contentTop();
     }
+
+    private float searchY() {
+        return panelY() + (TOP_H - SEARCH_H) * 0.5f;
+    }
+
+    /** Width of the Discord identity block at the right of the top bar. */
+    private float discordBlockW() {
+        String name = discordName();
+        float nickW = Fonts.NICK.width(Fonts.NICK.trim(name, 10f, 110f), 10f);
+        float statusW = Fonts.TEXT.width(discordStatus(), 6.5f);
+        return 20f + 8f + Math.max(nickW, statusW);
+    }
+
+    private String discordStatus() {
+        return discordOnline() ? "Discord · в сети" : "Discord не в сети";
+    }
+
+    private float searchX() {
+        return panelX() + pw() - INSET - discordBlockW() - 12f - SEARCH_W;
+    }
+
+    // ------------------------------------------------------------------ index strip geometry
+
+    private float tabWidth(String title, float size) {
+        return TAB_PAD * 2f + TAB_NUM_W + TAB_GAP_NUM + TAB_ICON + TAB_GAP_ICON
+                + Fonts.TEXT_BOLD.width(title, size);
+    }
+
+    private float tabsTotal(float size) {
+        float total = GROUP_GAP;
+        for (Page page : dock) {
+            total += tabWidth(page.title(), size);
+        }
+        return total;
+    }
+
+    /** Tab title size, shrunk just enough for the whole index to fit the panel width. */
+    private float tabTitleSize(float avail) {
+        float size = 9.5f;
+        float total = tabsTotal(size);
+        if (total > avail && total > 0f) {
+            size = Math.max(7.5f, size * avail / total);
+        }
+        return size;
+    }
+
+    /** Left edges and widths of every tab at the current panel width. */
+    private float[][] tabGeometry() {
+        float avail = pw() - INSET * 2f;
+        float size = tabTitleSize(avail);
+        float[] lefts = new float[dock.size()];
+        float[] widths = new float[dock.size()];
+        float x = panelX() + INSET;
+        for (int i = 0; i < dock.size(); i++) {
+            if (i == categoryCount) {
+                x += GROUP_GAP;
+            }
+            widths[i] = tabWidth(dock.get(i).title(), size);
+            lefts[i] = x;
+            x += widths[i];
+        }
+        return new float[][]{lefts, widths};
+    }
+
+    private float interp(float[] a, float index) {
+        int i = (int) Math.floor(index);
+        float frac = index - i;
+        i = Math.max(0, Math.min(i, a.length - 1));
+        if (i >= a.length - 1) {
+            return a[i];
+        }
+        return a[i] + (a[i + 1] - a[i]) * frac;
+    }
+
+    // ------------------------------------------------------------------ scale and size
 
     private float guiScaleTarget() {
         return ModuleManager.get(ClickGuiModule.class).scaleFactor();
@@ -393,9 +289,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private float clampedTargetW() {
         float maxW = Math.max(MIN_W, screenW - 24f);
-        if (isPalette()) {
-            maxW = Math.min(maxW, PALETTE_W);
-        }
         return Math.max(Math.min(MIN_W, maxW), Math.min(maxW, panelW));
     }
 
@@ -430,7 +323,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         ModuleCard.peeked = null;
     }
 
-    /** The card alone at the right edge, inside a small glass panel with a "back" line on top. */
+    /** The card alone at the right edge, inside a small panel with a "back" line on top. */
     private void renderPeek(Canvas c, float mx, float my, float dt, float shown) {
         ModuleCard card = peek;
         if (card == null) {
@@ -540,7 +433,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public void renderBackdrop(Canvas c, float dt) {
-        // Backdrops intentionally removed for a clean view of the game world behind the glass menu.
+        // Backdrops intentionally removed for a clean view of the game world behind the panel.
     }
 
     // ------------------------------------------------------------------ rendering
@@ -549,7 +442,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     public void renderUi(Canvas c, float mx, float my, float dt) {
         float baseW = c.width() / AquaRenderer.uiScale();
         float baseH = c.height() / AquaRenderer.uiScale();
-        layoutMode = ModuleManager.get(ClickGuiModule.class).layout.get();
         float targetScale = guiScaleTarget();
         if (shownScale.get() < 0f) {
             shownScale.snap(targetScale);
@@ -571,7 +463,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         shownW.update(dt);
         shownH.update(dt);
         caretTime += dt;
-        dropAge += dt;
         drop.target(active);
         drop.update(dt);
         if (pageT < 1f) {
@@ -607,23 +498,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
         Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
-        wavePhase += dt * 24f;
-        if (isSidebar()) {
-            renderSidebar(c, px, py, pmx, pmy, dt);
-        } else if (!isDock() && !isTabs() && !isPalette()) {
-            renderRail(c, px, py, pmx, pmy, dt);
-        }
-        renderHeader(c, px, py, pmx, pmy, dt);
-        if (isTabs()) {
-            renderTabStrip(c, px, py, pmx, pmy, dt);
-        }
-        if (titles()) {
-            renderTitle(c, px, py, dt);
-        }
+        renderTopbar(c, px, py, pmx, pmy, dt);
+        renderTabStrip(c, px, py, pmx, pmy, dt);
+        renderPageTitle(c, px, py, dt);
         renderBody(c, pmx, pmy, dt);
-        if (isDock()) {
-            renderDockBar(c, pmx, pmy, dt);
-        }
         renderHandle(c, px, py, pmx, pmy, dt);
         c.popTransform();
         c.popAlpha();
@@ -677,324 +555,30 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
     }
 
-    /** Discord identity of the header: avatar disc, nickname in its own face, presence line. */
-    private void drawDiscordHeader(Canvas c, float px, float py) {
-        String name = discordName();
-        boolean online = discordOnline();
-        float cx = px + navLeftW() + 26f;
-        float cy = py + HEADER_H * 0.5f;
-        float r = 12f;
-        drawAvatarCircle(c, cx, cy, r, name, online);
-        float tx = cx + r + 9f;
-        float maxW = Math.max(60f, searchX() - tx - 14f);
-        // nickname: its own face, small and raised above the centre line
-        c.text(Fonts.NICK, Fonts.NICK.trim(name, 10.5f, maxW), tx, cy - 4f, 10.5f, Theme.TEXT);
-        String status = online ? "Discord · в сети" : "Discord не в сети";
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), tx, cy + 5f, 7f, Theme.TEXT_FAINT);
-    }
+    /** Top bar: wordmark left, search capsule and the Discord identity right-aligned. */
+    private void renderTopbar(Canvas c, float px, float py, float mx, float my, float dt) {
+        float cy = py + TOP_H * 0.5f;
+        float tile = 26f;
+        float tx = px + INSET;
+        c.fill(Shape.rect(tx, cy - tile * 0.5f, tile, tile, 8f), Colors.alpha(Theme.accent, 0.16f));
+        c.icon(Icons.LOGO, tx + tile * 0.5f, cy, 15f, Theme.accent);
+        c.text(Fonts.BRAND, "zombie", tx + tile + 10f, cy, 12.5f, Theme.TEXT);
 
-    /** Header row: Discord identity left, search capsule right, animated wave underneath. */
-    private void renderHeader(Canvas c, float px, float py, float mx, float my, float dt) {
-        if (isSidebar()) {
-            renderSidebarHeader(c, px, py, dt);
-            renderSearch(c, mx, my, dt);
-            return;
-        }
-        if (isDock()) {
-            float tile = 26f;
-            float tx = px + INSET;
-            float ty = py + (HEADER_H - tile) * 0.5f;
-            c.fill(Shape.rect(tx, ty, tile, tile, 8f), Colors.alpha(Theme.accent, 0.16f));
-            c.icon(Icons.LOGO, tx + tile * 0.5f, ty + tile * 0.5f, 15f, Theme.accent);
-            c.text(Fonts.BRAND, "Zombie", tx + tile + 9f, py + HEADER_H * 0.5f, 12f, Theme.TEXT);
-            renderSearch(c, mx, my, dt);
-            String name = discordName();
-            float cx = px + pw() - INSET - 13f;
-            float cy = py + HEADER_H * 0.5f;
-            drawAvatarCircle(c, cx, cy, 12f, name, discordOnline());
-            String nick = Fonts.NICK.trim(name, 10f, 120f);
-            c.textRight(Fonts.NICK, nick, cx - 19f, cy + 0.2f, 10f, Theme.TEXT);
-            return;
-        }
-        drawDiscordHeader(c, px, py);
+        float blockW = discordBlockW();
+        float right = px + pw() - INSET;
+        float bx = right - blockW;
+        float r = 10f;
+        String name = discordName();
+        drawAvatarCircle(c, bx + r, cy, r, name, discordOnline());
+        float textX = bx + r * 2f + 8f;
+        float maxW = Math.max(40f, right - textX);
+        c.text(Fonts.NICK, Fonts.NICK.trim(name, 10f, maxW), textX, cy - 4.5f, 10f, Theme.TEXT);
+        c.text(Fonts.TEXT, Fonts.TEXT.trim(discordStatus(), 6.5f, maxW), textX, cy + 5f, 6.5f, Theme.TEXT_FAINT);
+
         renderSearch(c, mx, my, dt);
-        if (isTabs() || isPalette()) {
-            return;
-        }
-        float x0 = px + navLeftW() + 14f;
-        float x1 = px + pw() - 14f;
-        float wy = py + HEADER_H - 4f;
-        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase, Colors.alpha(Theme.accent, 0.42f));
-        c.wave(x0, wy - 2.5f, x1 - x0, 5f, 1.1f, 52f, wavePhase + 26f, Colors.alpha(Theme.TEXT_FAINT, 0.30f));
     }
 
-    /** Sidebar header row, level with the logo: the page name in lowercase, its counter small beside it. */
-    private void renderSidebarHeader(Canvas c, float px, float py, float dt) {
-        Page shown = query.length() > 0 ? searchPage : current;
-        float x = contentX();
-        float cy = py + 25f;
-        float e = Easing.outCubic(pageT);
-        if (previous != null && previous != shown) {
-            c.pushAlpha(1f - e);
-            c.text(Fonts.BRAND, previous.title().toLowerCase(java.util.Locale.ROOT), x, cy - 5f * e, 13f, Theme.TEXT_DIM);
-            c.popAlpha();
-        }
-        if (shown != null) {
-            c.pushAlpha(previous != null ? e : 1f);
-            float w = c.text(Fonts.BRAND, shown.title().toLowerCase(java.util.Locale.ROOT), x,
-                    cy + (previous != null ? 5f * (1f - e) : 0f), 13f, Theme.TEXT);
-            String count = shown.counter();
-            if (count != null) {
-                c.text(Fonts.TEXT_BOLD, count, x + w + 7f, cy - 4f, 8f, Theme.TEXT_FAINT);
-            }
-            c.popAlpha();
-        }
-    }
-
-    /** Accent to accent-2 gradient color, travelling slowly with {@link #logoPhase}. */
-    private int gradientColor(float t) {
-        float wave = 0.5f + 0.5f * (float) Math.sin(logoPhase - t * 5.2f);
-        return Colors.lerp(Theme.ACCENT_2, Theme.accent, wave);
-    }
-
-    /** The logo mark drawn in vertical bands of the travelling theme gradient. */
-    private void drawGradientLogo(Canvas c, float cx, float cy, float size, float yOff) {
-        int bands = 6;
-        float bandW = size / bands;
-        for (int b = 0; b < bands; b++) {
-            float t = (b + 0.5f) / bands;
-            c.pushClip(cx - size * 0.5f + b * bandW - 0.5f, cy - size, bandW + 1f, size * 2f);
-            c.icon(Icons.LOGO, cx, cy + yOff, size, gradientColor(t));
-            c.popClip();
-        }
-    }
-
-    /** Lowercase wordmark drawn glyph by glyph so the gradient can travel across it. */
-    private void drawGradientWordmark(Canvas c, String word, float x, float cy, float size) {
-        float pen = x;
-        for (int i = 0; i < word.length(); i++) {
-            String ch = word.substring(i, i + 1);
-            float t = word.length() <= 1 ? 0f : (float) i / (word.length() - 1);
-            c.text(Fonts.BRAND, ch, pen, cy, size, gradientColor(t));
-            pen += Fonts.BRAND.width(ch, size);
-        }
-    }
-
-    /**
-     * A sidebar page icon. It grows a little while selected; during that short settle a small
-     * motif plays once — a sun rising out of the atmosphere icon, droplets under a cloud-like
-     * one, a glint at the eye — and is gone when the icon rests. No looping motion.
-     */
-    private void drawPageIcon(Canvas c, int codepoint, float cx, float cy, float size, float sel, int col) {
-        if (codepoint == Icons.SETTINGS && sel > 0.001f) {
-            c.icon(codepoint, cx, cy, size, sel * 1.1f, col);
-        } else {
-            c.icon(codepoint, cx, cy, size, col);
-        }
-        if (sel <= 0.02f || sel >= 0.98f) {
-            return;
-        }
-        float motif = (float) Math.sin(sel * Math.PI);
-        int mc = Colors.alpha(Theme.accent, motif * 0.9f);
-        float r = size * 0.5f;
-        if (codepoint == Icons.SUN) {
-            float sy = cy - r - 2f - (1f - sel) * 5f;
-            c.circle(cx, sy, 1.2f + 1.6f * motif, mc);
-            for (int k = 0; k < 3; k++) {
-                double a = Math.toRadians(-135 + k * 45);
-                float x1 = cx + (float) Math.cos(a) * 4.2f;
-                float y1 = sy + (float) Math.sin(a) * 4.2f;
-                float x2 = cx + (float) Math.cos(a) * (4.2f + 2.6f * motif);
-                float y2 = sy + (float) Math.sin(a) * (4.2f + 2.6f * motif);
-                c.line(x1, y1, x2, y2, 1.1f, mc);
-            }
-        } else if (codepoint == Icons.EYE) {
-            float gx = cx + r * 0.85f + (1f - sel) * 3f;
-            float gy = cy - r * 0.85f - (1f - sel) * 3f;
-            float s = 3.4f * motif;
-            c.line(gx - s, gy, gx + s, gy, 1.1f, mc);
-            c.line(gx, gy - s, gx, gy + s, 1.1f, mc);
-        } else if (codepoint == Icons.RUN) {
-            for (int k = -1; k <= 1; k++) {
-                float ly = cy + k * 4.5f;
-                float len = (7f - Math.abs(k) * 2f) * motif;
-                c.line(cx - r - len - 1f, ly, cx - r - 1f, ly, 1.1f, mc);
-            }
-        } else if (codepoint == Icons.SWORD) {
-            float x1 = cx - r * 0.6f + sel * r * 1.3f;
-            float y1 = cy + r * 0.35f - sel * r * 1.1f;
-            float s = 3.6f * motif;
-            c.line(x1 - s, y1 + s, x1 + s, y1 - s, 1.2f, mc);
-        } else if (codepoint == Icons.PALETTE) {
-            float dy = cy + r * 0.45f + sel * 6f;
-            c.circle(cx + r * 0.55f, dy, 1.1f + 1.1f * motif, mc);
-            c.circle(cx + r * 0.55f, dy - 5f * motif, 0.8f, Colors.alpha(mc, motif * 0.55f));
-        } else if (codepoint == Icons.USER) {
-            float gx = cx + r * 0.8f;
-            float gy = cy - r * 0.8f - (1f - sel) * 2.5f;
-            c.circle(gx, gy, 0.9f + 1.3f * motif, mc);
-        } else {
-            // generic droplets slipping out under the icon
-            float dy = cy + r + 2f + sel * 5f;
-            c.circle(cx - 3f, dy, 1.5f, mc);
-            c.circle(cx + 3f, dy - 2.5f, 1.15f, Colors.alpha(mc, motif * 0.7f));
-        }
-    }
-
-    /** Wide left sidebar: gradient logo wordmark block, centered page icons, Discord profile pinned at the bottom. */
-    private void renderSidebar(Canvas c, float px, float py, float mx, float my, float dt) {
-        Shape side = Shape.rect(px, py, SIDEBAR_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
-        c.pushClip(px, py, pw(), ph());
-        c.fill(side, Theme.WELL);
-        c.popClip();
-        c.rect(px + SIDEBAR_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
-
-        // Logo block: the mark in a travelling theme gradient; on hover the wordmark takes its place.
-        float logoX = px + 14f;
-        float logoY = py + 12f;
-        float logoW = SIDEBAR_W - 28f;
-        float logoH = 38f;
-        boolean logoOver = Widgets.inside(mx, my, logoX, logoY, logoW, logoH);
-        if (logoOver) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        float lh = logoHover.update(dt, logoOver ? 1f : 0f);
-        logoPhase += dt * 1.5f;
-        float markSize = 25f;
-        float markCx = logoX + markSize * 0.5f + 2f;
-        float markCy = logoY + logoH * 0.5f;
-        if (lh < 0.98f) {
-            c.pushAlpha(1f - Easing.outCubic(lh));
-            drawGradientLogo(c, markCx, markCy, markSize, -(1f - lh) * 2f);
-            c.popAlpha();
-        }
-        if (lh > 0.02f) {
-            c.pushAlpha(Easing.outCubic(lh));
-            drawGradientWordmark(c, "zombie", logoX + 1f, markCy + (1f - lh) * 4f, 17f);
-            c.popAlpha();
-        }
-
-        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
-        float openT = pageOpenAnim.update(dt, pageOpen || query.length() > 0 ? 1f : 0f);
-        float dropAlpha = (1f - search * 0.65f) * openT;
-        float dropCY = slotCY(drop.get());
-        Shape activePill = Shape.rect(px + 8f, dropCY - 15f, SIDEBAR_W - 16f, 30f, 9f);
-        c.fill(activePill, Colors.alpha(Theme.accent, 0.16f * dropAlpha));
-
-        // the sidebar grows a soft bump toward the content at the selected icon
-        if (dropAlpha > 0.02f) {
-            float bumpW = 11f * dropAlpha;
-            Shape bump = Shape.rect(px + SIDEBAR_W - 2f, dropCY - 16f, bumpW + 2f, 32f, 9f);
-            c.fill(bump, Colors.alpha(Theme.WELL, Math.min(1f, dropAlpha * 1.5f)));
-            c.rect(px + SIDEBAR_W + bumpW - 1.5f, dropCY - 9f, 1.5f, 18f, 0.7f,
-                    Colors.alpha(Theme.accent, 0.4f * dropAlpha));
-        }
-
-        if (categoryCount > 0 && categoryCount < dock.size()) {
-            float dy = slotY(categoryCount) - DIVIDER_GAP * 0.5f;
-            c.rect(px + 14f, dy, SIDEBAR_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
-        }
-        for (int i = 0; i < dock.size(); i++) {
-            float cy = slotY(i) + slotStep() * 0.5f;
-            boolean over = Widgets.inside(mx, my, px, slotY(i), SIDEBAR_W, slotStep());
-            if (over) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            float sel = iconSel[i].update(dt, (pageOpen || query.length() > 0) && i == active ? 1f : 0f);
-            float cover = sel * (1f - search * 0.65f);
-            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
-            if (hv > 0.01f) {
-                c.fill(Shape.rect(px + 8f, cy - 15f, SIDEBAR_W - 16f, 30f, 9f),
-                        Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
-            }
-            int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
-            int col = Colors.lerp(base, Theme.accent, cover);
-            float iconSize = 15f + 3.5f * sel;
-            drawPageIcon(c, dock.get(i).icon(), px + SIDEBAR_W * 0.5f, cy, iconSize, sel, col);
-        }
-
-        float profY = py + ph() - 52f;
-        c.rect(px + 14f, profY, SIDEBAR_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
-        String name = discordName();
-        float cx = px + 28f;
-        float cy = py + ph() - 26f;
-        drawAvatarCircle(c, cx, cy, 12f, name, discordOnline());
-        float maxW = SIDEBAR_W - 56f;
-        c.text(Fonts.NICK, Fonts.NICK.trim(name, 10f, maxW), cx + 18f, cy - 4f, 10f, Theme.TEXT);
-        String status = discordOnline() ? "Discord · в сети" : "Discord не в сети";
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(status, 7f, maxW), cx + 18f, cy + 5f, 7f, Theme.TEXT_FAINT);
-    }
-
-    /** Floating dock bar below the panel: icons with tiny labels, travelling active pill. */
-    private void renderDockBar(Canvas c, float mx, float my, float dt) {
-        float bx = dockBarX();
-        float by = dockBarY();
-        float bw = dockBarW();
-        Shape bar = Shape.rect(bx, by, bw, DOCKBAR_H, 20f);
-        c.fill(bar, Theme.solidPanel());
-        c.stroke(bar, 1f, Theme.HAIRLINE);
-
-        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
-        float dropAlpha = 1f - search * 0.65f;
-        float dropX = slotCX(drop.get());
-        c.fill(Shape.rect(dropX - 24f, by + 5f, 48f, DOCKBAR_H - 10f, 15f),
-                Colors.alpha(Theme.accent, 0.16f * dropAlpha));
-        if (categoryCount > 0 && categoryCount < dock.size()) {
-            float divX = bx + 8f + categoryCount * DOCKBAR_STEP;
-            c.rect(divX - 0.5f, by + 9f, 1f, DOCKBAR_H - 18f, 0.5f, Theme.HAIRLINE);
-        }
-        for (int i = 0; i < dock.size(); i++) {
-            float cx = slotCX(i);
-            boolean over = Widgets.inside(mx, my, bx + 8f + i * DOCKBAR_STEP, by, DOCKBAR_STEP, DOCKBAR_H);
-            if (over) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            float cover = Easing.clamp01(1f - Math.abs(cx - dropX) / 44f) * dropAlpha;
-            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
-            if (hv > 0.01f) {
-                c.fill(Shape.rect(cx - 24f, by + 5f, 48f, DOCKBAR_H - 10f, 15f),
-                        Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
-            }
-            int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
-            int col = Colors.lerp(base, Theme.accent, cover);
-            c.icon(dock.get(i).icon(), cx, by + DOCKBAR_H * 0.5f - 5f, 12f, col);
-            c.textCentered(Fonts.TEXT_BOLD, dock.get(i).title(), cx, by + DOCKBAR_H * 0.5f + 9f, 6.5f, col);
-        }
-    }
-
-    /** Top tab strip under the header: icon + label tabs, travelling accent underline. */
-    private void renderTabStrip(Canvas c, float px, float py, float mx, float my, float dt) {
-        float y0 = py + HEADER_H;
-        float step = tabStep();
-        c.rect(px + INSET, y0 + TAB_H - 0.5f, pw() - INSET * 2f, 1f, 0f, Theme.HAIRLINE);
-        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
-        float dropAlpha = 1f - search * 0.65f;
-        float dropX = slotCX(drop.get());
-        c.rect(dropX - 20f, y0 + TAB_H - 2f, 40f, 2f, 1f, Colors.alpha(Theme.accent, dropAlpha));
-        for (int i = 0; i < dock.size(); i++) {
-            float cx = px + INSET + (i + 0.5f) * step;
-            boolean over = Widgets.inside(mx, my, px + INSET + i * step, y0, step, TAB_H);
-            if (over) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            float cover = Easing.clamp01(1f - Math.abs(cx - dropX) / (step * 0.55f)) * dropAlpha;
-            float hv = dockHover[i].update(dt, over && i != active ? 1f : 0f);
-            int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
-            int col = Colors.lerp(base, Theme.accent, cover);
-            String label = dock.get(i).title();
-            float lw = Fonts.TEXT_BOLD.width(label, 9f);
-            float groupW = 12f + 5f + lw;
-            float sx = cx - groupW * 0.5f;
-            c.icon(dock.get(i).icon(), sx + 6f, y0 + TAB_H * 0.5f, 11f, col);
-            c.text(Fonts.TEXT_BOLD, label, sx + 17f, y0 + TAB_H * 0.5f + 0.2f, 9f, col);
-        }
-        if (categoryCount > 0 && categoryCount < dock.size()) {
-            float divX = px + INSET + categoryCount * step;
-            c.rect(divX - 0.5f, y0 + 8f, 1f, TAB_H - 16f, 0.5f, Theme.HAIRLINE);
-        }
-    }
-
-    /** Compact search capsule inside the header. */
+    /** Search capsule in the top bar, left of the Discord identity. */
     private void renderSearch(Canvas c, float mx, float my, float dt) {
         float sx = searchX();
         float sy = searchY();
@@ -1037,101 +621,69 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
     }
 
-    /**
-     * Left rail: logo tile on top, page slots below with a travelling active pill (a spring rides
-     * the slots, stretching a little with speed), a hairline divider between the game categories
-     * and the client pages, and the whole rail separated from the content by a hairline.
-     */
-    private void renderRail(Canvas c, float px, float py, float mx, float my, float dt) {
-        Shape rail = Shape.rect(px, py, RAIL_W, ph()).radii(Theme.RADIUS, 0f, 0f, Theme.RADIUS);
-        c.pushClip(px, py, pw(), ph());
-        c.fill(rail, Theme.WELL);
-        c.popClip();
-        c.rect(px + RAIL_W - 1f, py + 10f, 1f, ph() - 20f, 0.5f, Colors.alpha(Theme.HAIRLINE, 0.8f));
+    /** Index strip: one numbered tab per page over a hairline; the accent bar rides on a spring. */
+    private void renderTabStrip(Canvas c, float px, float py, float mx, float my, float dt) {
+        float searchingA = searching.update(dt, query.length() > 0 ? 1f : 0f);
+        float[][] g = tabGeometry();
+        float[] lefts = g[0];
+        float[] widths = g[1];
+        float size = tabTitleSize(pw() - INSET * 2f);
+        float yTop = py + TOP_H;
+        float cy = yTop + STRIP_H * 0.5f - 1f;
+        float dim = 1f - searchingA * 0.45f;
 
-        // logo tile
-        float tile = 30f;
-        float tx = px + (RAIL_W - tile) * 0.5f;
-        float ty = py + 12f;
-        Shape tileShape = Shape.rect(tx, ty, tile, tile, 9f);
-        c.fill(tileShape, Colors.alpha(Theme.accent, 0.16f));
-        c.icon(Icons.LOGO, tx + tile * 0.5f, ty + tile * 0.5f, 17f, Theme.accent);
-
-        float search = searching.update(dt, query.length() > 0 ? 1f : 0f);
-        float dropAlpha = 1f - search * 0.65f;
-        float pillW = RAIL_W - 16f;
-        float pillH = Math.min(34f, slotH() - 8f);
-        float dropCY = slotCY(drop.get());
-        Shape activePill = Shape.rect(px + 8f, dropCY - pillH * 0.5f, pillW, pillH, 10f);
-        c.fill(activePill, Colors.alpha(Theme.accent, 0.16f * dropAlpha));
-
-        // divider between the game categories and the client pages
-        if (categoryCount > 0 && categoryCount < dock.size()) {
-            float dy = slotY(categoryCount) - DIVIDER_GAP * 0.5f;
-            c.rect(px + 14f, dy, RAIL_W - 28f, 1f, 0.5f, Theme.HAIRLINE);
-        }
-
-        boolean showLabels = titles();
-        for (int i2 = 0; i2 < dock.size(); i2++) {
-            float cy = slotY(i2) + slotH() * 0.5f;
-            boolean over = Widgets.inside(mx, my, px, slotY(i2), RAIL_W, slotH());
+        for (int i = 0; i < dock.size(); i++) {
+            Page page = dock.get(i);
+            boolean sel = i == active;
+            boolean over = Widgets.inside(mx, my, lefts[i], yTop, widths[i], STRIP_H);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }
-            float dist = Math.abs(cy - dropCY);
-            float cover = Easing.clamp01(1f - dist / (pillH * 0.9f)) * dropAlpha;
-            float hv = dockHover[i2].update(dt, over && i2 != active ? 1f : 0f);
-            if (hv > 0.01f) {
-                Shape pill = Shape.rect(px + 8f, cy - pillH * 0.5f, pillW, pillH, 10f);
-                c.fill(pill, Colors.alpha(Theme.SURFACE_HOVER, hv * (1f - cover)));
-            }
-            int base = Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
-            float iconY = showLabels ? cy - 7f : cy;
-            c.icon(dock.get(i2).icon(), px + RAIL_W * 0.5f, iconY, 13f, Colors.lerp(base, Theme.accent, cover));
-            if (showLabels) {
-                c.textCentered(Fonts.TEXT_BOLD, dock.get(i2).title(), px + RAIL_W * 0.5f, cy + 10f, 7f,
-                        Colors.lerp(Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv), Theme.accent, cover));
-            }
+            float hv = dockHover[i].update(dt, over ? 1f : 0f);
+            int titleCol = sel ? Theme.TEXT : Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, hv);
+            int numCol = sel ? Theme.accent : Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv);
+            c.pushAlpha(dim);
+            float tx = lefts[i] + TAB_PAD;
+            c.text(Fonts.TEXT_BOLD, (i < 9 ? "0" : "") + (i + 1), tx, cy, 8f, numCol);
+            tx += TAB_NUM_W + TAB_GAP_NUM;
+            c.icon(page.icon(), tx + TAB_ICON * 0.5f, cy, TAB_ICON, titleCol);
+            tx += TAB_ICON + TAB_GAP_ICON;
+            c.text(Fonts.TEXT_BOLD, page.title(), tx, cy, size, titleCol);
+            c.popAlpha();
+        }
+
+        float divY = yTop + STRIP_H - 1f;
+        c.rect(px + INSET, divY, pw() - INSET * 2f, 1f, 0f, Colors.alpha(Theme.HAIRLINE, 0.85f));
+        float barA = 1f - searchingA;
+        if (barA > 0.01f) {
+            float bx = interp(lefts, drop.get());
+            float bw = interp(widths, drop.get());
+            c.rect(bx + TAB_PAD * 0.5f, divY - 0.5f, Math.max(12f, bw - TAB_PAD), 2f, 1f,
+                    Colors.alpha(Theme.accent, barA));
         }
     }
 
-    /**
-     * Optional page title: large and heavy on the left, the item count set small against the
-     * top of the capitals, like an index. Old and new titles cross over with a short vertical move.
-     */
-    private void renderTitle(Canvas c, float px, float py, float dt) {
-        if (isSidebar() || current == null) {
+    /** Page title in the wide face over the content, with its counter; old title fades up and out. */
+    private void renderPageTitle(Canvas c, float px, float py, float dt) {
+        Page shown = query.length() > 0 ? searchPage : current;
+        if (shown == null) {
             return;
         }
-        float e = Easing.inOutCubic(pageT);
-        float x = contentX() + 2f;
-        float cy = contentTop() - 12f;
-        if (previous != null) {
+        float x = px + INSET;
+        float cy = py + TOP_H + STRIP_H + TITLE_H * 0.5f - 2f;
+        float e = Easing.outCubic(pageT);
+        if (previous != null && previous != shown) {
             c.pushAlpha(1f - e);
-            drawTitle(c, previous, x, cy - 7f * e, null, dt);
+            c.text(Fonts.DISPLAY, previous.title(), x, cy - 4f * e, 14f, Theme.TEXT_DIM);
             c.popAlpha();
         }
         c.pushAlpha(previous != null ? e : 1f);
-        drawTitle(c, current, x, cy + 7f * (1f - (previous != null ? e : 1f)), counter, dt);
+        float w = c.text(Fonts.DISPLAY, shown.title(), x, cy + (previous != null ? 4f * (1f - e) : 0f), 14f, Theme.TEXT);
+        String count = shown.counter();
+        if (count != null) {
+            c.text(Fonts.TEXT_BOLD, count, x + w + 9f, cy - 3f, 9f, Colors.alpha(Theme.accent, 0.9f));
+        }
         c.popAlpha();
-    }
-
-    private void drawTitle(Canvas c, Page page, float x, float cy, FadeText fade, float dt) {
-        float titleSize = 15f;
-        float w = c.text(Fonts.DISPLAY, page.title(), x, cy, titleSize, Theme.TEXT);
-        String count = page.counter();
-        if (count == null) {
-            return;
-        }
-        float capTop = cy - titleSize * 0.36f;
-        float size = 8f;
-        float cx = x + w + 6f;
-        if (fade != null) {
-            float digits = Fonts.TEXT_BOLD.digitAdvance() * size / Fonts.TEXT_BOLD.base() * count.length();
-            fade.drawRight(c, Fonts.TEXT_BOLD, count, cx + digits, capTop + 3.5f, size, Theme.TEXT_FAINT, dt);
-        } else {
-            c.text(Fonts.TEXT_BOLD, count, cx, capTop + 3.5f, size, Theme.TEXT_FAINT);
-        }
     }
 
     private void renderBody(Canvas c, float mx, float my, float dt) {
@@ -1147,11 +699,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushClip(bx - 2f, by, bw + 4f, bh);
         if (previous != null) {
             c.pushAlpha(1f - e);
-            drawPage(c, previous, bx - pageDir * 22f * e, by, bw, bh, -1.0e4f, -1.0e4f, dt, false);
+            drawPage(c, previous, bx - pageDir * 22f * e, by, bw, bh, -1.0e4f, -1.0e4f, dt);
             c.popAlpha();
         }
         c.pushAlpha(previous != null ? e : 1f);
-        drawPage(c, current, bx + (previous != null ? pageDir * 22f * (1f - e) : 0f), by, bw, bh, cmx, cmy, dt, true);
+        drawPage(c, current, bx + (previous != null ? pageDir * 22f * (1f - e) : 0f), by, bw, bh, cmx, cmy, dt);
         c.popAlpha();
         c.popClip();
         if (inBody && current != null && current.wantsPointer(mx, my)) {
@@ -1163,19 +715,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float value = scrollAnim(current).get();
             float barH = Math.max(24f, bh * bh / content);
             float barY = by + (bh - barH) * (value / (content - bh));
-            c.rect(panelX() + pw() - 6f, barY, 2f, barH, 1f, Colors.alpha(Theme.TEXT_FAINT, inBody ? 0.8f : 0.35f));
+            c.rect(panelX() + pw() - 9f, barY, 2f, barH, 1f, Colors.alpha(Theme.TEXT_FAINT, inBody ? 0.8f : 0.35f));
         }
     }
 
-    /** Closed page: one big lonely ":p" in the middle of the content. */
-    private void drawClosedFace(Canvas c, float x, float y, float w, float h) {
-        c.textCentered(Fonts.BRAND, ":p", x + w * 0.5f, y + h * 0.5f, 68f,
-                Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, 0.45f));
-    }
-
-    private void drawPage(Canvas c, Page page, float x, float y, float w, float h, float mx, float my, float dt, boolean live) {
+    private void drawPage(Canvas c, Page page, float x, float y, float w, float h, float mx, float my, float dt) {
         if (page == null) {
-            drawClosedFace(c, x, y, w, h);
             return;
         }
         Anim s = scrollAnim(page);
@@ -1185,7 +730,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float content = contentHeight.getOrDefault(page, 0f);
         s.target(Math.max(0f, Math.min(Math.max(0f, content - h), s.target())));
         float offset = s.update(dt);
-        float measured = page.render(c, x, y - offset, w, h, mx, my, dt, live);
+        float measured = page.render(c, x, y - offset, w, h, mx, my, dt, true);
         contentHeight.put(page, measured);
     }
 
@@ -1222,18 +767,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void selectDock(int index) {
-        if (isSidebar() && pageOpen && index == active && query.length() == 0) {
-            // clicking the open page again closes it back down to the lonely face
-            zombie.client.module.impl.Sounds.menu(zombie.client.sound.UiSounds.Sfx.CLOSE);
-            pageOpen = false;
-            showPage(null, 1);
-            return;
-        }
-        pageOpen = true;
         if (index != active) {
             zombie.client.module.impl.Sounds.menu(zombie.client.sound.UiSounds.Sfx.PAGE);
-            dropFrom = drop.get();
-            dropAge = 0f;
             int dir = Integer.signum(index - active);
             active = index;
             lastPage = index;
@@ -1246,8 +781,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             query.setLength(0);
             searchFocused = false;
             showPage(dock.get(index), -1);
-        } else if (current == null) {
-            showPage(dock.get(index), 1);
+        } else {
+            // clicking the open tab again returns to the top of its page
+            scrollAnim(dock.get(index)).snap(0f);
         }
     }
 
@@ -1256,7 +792,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (query.length() > 0) {
             showPage(searchPage, 0);
         } else {
-            showPage(isSidebar() && !pageOpen ? null : dock.get(active), 0);
+            showPage(dock.get(active), 0);
         }
     }
 
@@ -1360,8 +896,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         searchFocused = false;
 
+        float[][] g = tabGeometry();
+        float[] lefts = g[0];
+        float[] widths = g[1];
         for (int i = 0; i < dock.size(); i++) {
-            if (Widgets.inside(mx, my, navHitX(i), navHitY(i), navHitW(i), navHitH(i))) {
+            if (Widgets.inside(mx, my, lefts[i], panelY() + TOP_H, widths[i], STRIP_H)) {
                 if (current != null) {
                     current.mouseClicked(-1.0e4f, -1.0e4f, button);
                 }
@@ -1437,8 +976,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         return true;
     }
-
-    private boolean swallowChar;
 
     @Override
     public boolean keyPressed(KeyInput input) {

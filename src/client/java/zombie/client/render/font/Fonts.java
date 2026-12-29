@@ -1,27 +1,29 @@
 package zombie.client.render.font;
 
 /**
- * Typefaces of the client, all sharing one glyph atlas. A strict geometric hierarchy:
+ * Typefaces of the client, all sharing one glyph atlas. A strict two-voice hierarchy:
  * <ul>
- *   <li>Jost Book / Medium (OFL): the wide geometric body face — even, calm, engineering-clean.</li>
- *   <li>Jost Light: the wide thin display face — wordmark, page titles, the large captions.</li>
- *   <li>Fira Sans Medium: the narrower secondary face for names and HUD captions (the Discord nick).</li>
- *   <li>Fira Sans Regular: fallback for the rare glyphs the geometric face does not carry.</li>
+ *   <li>Onest Regular (OFL): the text face — calm, narrow, engineering-grade at small sizes.
+ *       The variable font renders at its Regular instance; the bold voice is the same face
+ *       with a small shader embolden.</li>
+ *   <li>Unbounded Regular (OFL): the wide display face for titles and the module list.</li>
+ *   <li>Unbounded Light: the wide thin face — wordmark and large captions.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
+ * Glyphs a face does not carry (rare symbols) fall back to Unbounded in the canvas.
  */
 public final class Fonts {
     public static final GlyphAtlas ATLAS = new GlyphAtlas();
 
     private static final String ROOT = "/assets/zombie/fonts/";
 
-    public static final SdfFont TEXT = new SdfFont("Jost Book", ROOT + "jost_book.ttf", ATLAS, 48f, 6, 0.22f);
-    public static final SdfFont TEXT_BOLD = new SdfFont("Jost Medium", ROOT + "jost_medium.ttf", ATLAS, 48f, 6, 0.18f);
-    public static final SdfFont DISPLAY = new SdfFont("Jost Book Display", ROOT + "jost_book.ttf", ATLAS, 48f, 6, 0.3f);
-    public static final SdfFont BRAND = new SdfFont("Jost Light", ROOT + "jost_light.ttf", ATLAS, 52f, 6, 0.1f);
-    public static final SdfFont NICK = new SdfFont("Fira Sans Medium", ROOT + "fira_medium.ttf", ATLAS, 48f, 6, 0.1f);
-    public static final SdfFont FALLBACK = new SdfFont("Fira Sans Regular", ROOT + "fira_regular.ttf", ATLAS, 48f, 6, 0.1f);
+    public static final SdfFont TEXT = new SdfFont("Onest", ROOT + "onest.ttf", ATLAS, 48f, 6, 0.12f);
+    public static final SdfFont TEXT_BOLD = new SdfFont("Onest Bold", ROOT + "onest.ttf", ATLAS, 48f, 6, 0.42f);
+    public static final SdfFont DISPLAY = new SdfFont("Unbounded Regular", ROOT + "unbounded_regular.ttf", ATLAS, 48f, 6, 0.05f);
+    public static final SdfFont BRAND = new SdfFont("Unbounded Light", ROOT + "unbounded_light.ttf", ATLAS, 52f, 6, 0.05f);
+    public static final SdfFont NICK = new SdfFont("Onest Medium", ROOT + "onest.ttf", ATLAS, 48f, 6, 0.22f);
+    public static final SdfFont FALLBACK = DISPLAY;
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
 
     public static final int LOGO_SIZE = 128;

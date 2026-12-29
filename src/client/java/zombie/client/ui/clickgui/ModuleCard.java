@@ -190,8 +190,9 @@ final class ModuleCard {
         float textRight = right - (capVis > 0.01f ? capW + 8f : 0f);
         float textWidth = textRight - (x + PAD);
 
-        c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(module.name(), Widgets.NAME, textWidth), x + PAD, cy - 6f,
-                Widgets.NAME, Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, 0.35f + hv * 0.65f)));
+        int nameCol = Colors.lerp(Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, Math.max(on, 0.35f + hv * 0.65f)),
+                Theme.accent, on * 0.4f);
+        c.text(Fonts.DISPLAY, Fonts.DISPLAY.trim(module.name(), 10f, textWidth), x + PAD, cy - 6f, 10f, nameCol);
         if (ls < 0.99f) {
             c.pushAlpha(1f - ls);
             c.text(Fonts.TEXT, Fonts.TEXT.trim(zombie.client.i18n.Lang.t(module.description()), Widgets.DESC, textWidth), x + PAD, cy + 7f,
