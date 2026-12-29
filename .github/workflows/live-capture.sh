@@ -392,9 +392,10 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     sleep 1.8
     fast_shot "clickgui_popup"
     esc
-    # --- 3. a card from the middle column: the window slides left, the panel sits right
+    # --- 3. a card from the right column (X11 900): the panel sits on the right of the window
+    # (cardIsOnLeft compares the card centre with screenW * 0.5, so only the right column flips it)
     open_clickgui
-    xdotool mousemove --sync 600 204 2>/dev/null || true
+    xdotool mousemove --sync 900 204 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.8
