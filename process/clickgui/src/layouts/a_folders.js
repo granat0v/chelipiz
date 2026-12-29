@@ -2,7 +2,7 @@
    с окном, со стороны карточки, и листаются внутри себя. */
 window.LAYOUTS.push({
   id: 'folders', letter: 'A', title: 'Папки',
-  about: 'Окно ClickGUI: язычки-папки категорий, карточки модулей в две колонки. Настройки модуля всплывают рядом с окном.',
+  about: 'Окно ClickGUI: язычки-папки категорий, карточки модулей в три колонки. Настройки модуля всплывают рядом с окном.',
   parts: [['E', 'экран 960×540'], ['W', 'окно ClickGUI'], ['P', 'всплывающая панель настроек']],
   meta: '1–5 — папка<br>клик по карточке — настройки · двойной клик — включить<br>ПКМ — меню модуля · / — поиск · Esc — закрыть панель',
   mount(host) {
@@ -11,10 +11,12 @@ window.LAYOUTS.push({
     const P = window.P;
     const D = window.ZOMBIE_DATA;
 
-    // геометрия окна внутри экрана 960×540: по бокам остаётся место для панели настроек
-    const WIN_W = 460, WIN_LEFT = 250, WIN_TOP = 22, WIN_H = 496;
-    const POP_W = 238;
-    const SCREEN_H = 540;
+    // широкое окно (три колонки) и панель настроек рядом с ним: когда панель открыта,
+    // окно уступает ей место и сдвигается в противоположную сторону
+    const WIN_W = 660, WIN_H = 504, WIN_TOP = 18;
+    const WIN_CENTER = 150, WIN_LEFT_POP = 260, WIN_RIGHT_POP = 8;
+    const POP_W = 244, POP_LEFT = 8, POP_RIGHT = 960 - 8 - POP_W, SCREEN_H = 540;
+    const SCREEN_W = 960;
 
     // «Интерфейс» живёт в шестерёнке, в папках его нет
     const inFolder = (m) => m.name !== 'Interface';
@@ -155,7 +157,7 @@ window.LAYOUTS.push({
           W.switchEl(Core.isOn(m), (v) => { Core.toggle(m, host, v); refresh(); }, 'sm'),
           h('button', { class: 'icon-btn fld-pop-x', type: 'button', 'aria-label': 'Закрыть', title: 'Закрыть · Esc', text: '×', onClick: () => closePop() })),
         h('div', { class: 'fld-pop-acts' },
-          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? 'биндится по ' + Core.bindName(Core.bind(m)) : 'назначить кнопку мыши', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
+          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? Core.bindName(Core.bind(m)) : 'назначить бинд', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
           h('button', { class: 'link', type: 'button', text: 'сбросить', onClick: () => { Core.resetModule(m); buildPop(); host.notify(m.name + ': настройки сброшены'); } })));
       const body = h('div', { class: 'scroll fld-pop-body' }, P.meters(m, { host, onChange: () => {} }));
       pop = h('aside', { class: 'fld-pop', role: 'dialog', 'aria-label': m.name + ' — настройки' }, head, body);
@@ -174,28 +176,28 @@ window.LAYOUTS.push({
       const scr = host.gui.getBoundingClientRect();
       const k = Core.scale || 1;
       let side = 'right';
-      let cardTop = WIN_TOP + 80;
+      let cardTop = WIN_TOP + 84;
       if (card) {
         const cr = card.getBoundingClientRect();
         const gr = grid.getBoundingClientRect();
-        const midX = ((cr.left + cr.right) / 2 - scr.left) / k;
-        side = midX < 480 ? 'left' : 'right';
-        // если карточка прокручена за пределы сетки — панель прижимается к краю сетки
+        const visLeft = Math.max(cr.left, gr.left), visRight = Math.min(cr.right, gr.right);
+        const cx = ((visLeft + visRight) / 2 - scr.left) / k;
+        side = cx <= SCREEN_W / 2 ? 'left' : 'right';
+        // карточка, прокрученная за край сетки, тянет панель за собой до границы
         const top = Math.max(gr.top, Math.min(cr.top, gr.bottom - cr.height));
         cardTop = (top - scr.top) / k;
       }
-      const left = side === 'left' ? WIN_LEFT - 8 - POP_W : WIN_LEFT + WIN_W + 8;
-      const hgt = Math.min(pop.offsetHeight || 200, SCREEN_H - 24);
+      const hgt = Math.min(pop.offsetHeight || 220, SCREEN_H - 24);
       const top = Math.max(12, Math.min(cardTop, SCREEN_H - hgt - 12));
       pop.dataset.side = side;
-      pop.style.left = left + 'px';
       pop.style.top = top + 'px';
+      pop.style.left = (side === 'left' ? POP_LEFT : POP_RIGHT) + 'px';
+      root.dataset.pop = side;
     }
 
     function closePop(keepState) {
-      if (!pop) { if (!keepState) { openName = ''; Core.setOpen(''); } return; }
-      pop.remove();
-      pop = null;
+      if (pop) { pop.remove(); pop = null; }
+      delete root.dataset.pop;
       if (!keepState) { openName = ''; Core.setOpen(''); }
       grid.querySelectorAll('.fld-card.is-open').forEach(c => c.classList.remove('is-open'));
     }
