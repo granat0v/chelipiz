@@ -1,88 +1,67 @@
 {
   "items": [
     {
-      "id": "hud-ingame",
-      "source": "captures/hud_ingame.png",
-      "title": "HUD в игре",
+      "id": "gui-closed",
+      "source": "captures/gui_closed.png",
+      "title": "ClickGui · закрыто",
       "category": "interface",
-      "description": "Первый вид в одиночной игре: интерфейс Zombie поверх мира."
+      "description": "Закрытая страница: большое одинокое :p по центру контента."
     },
     {
-      "id": "player-f5",
-      "source": "captures/ambience_dusk_walk.png",
-      "title": "Игрок со спины (F5)",
-      "category": "world",
-      "description": "Третье лицо: модель игрока на фоне неба."
+      "id": "gui-logo-hover",
+      "source": "captures/gui_logo_hover.png",
+      "title": "ClickGui · слово zombie",
+      "category": "interface",
+      "description": "При наведении знак логотипа сменяется словом zombie в переливающемся градиенте темы."
+    },
+    {
+      "id": "gui-visuals",
+      "source": "captures/clickgui_modules.png",
+      "title": "ClickGui · визуал",
+      "category": "interface",
+      "description": "Открытая страница: модули в три столбца, название страницы и поиск в одной строке."
+    },
+    {
+      "id": "hud-ingame",
+      "source": "captures/atmo_hud.png",
+      "title": "HUD в игре",
+      "category": "interface",
+      "description": "Интерфейс поверх мира от первого лица."
     },
     {
       "id": "real-dawn",
-      "source": "captures/ambience_real_dawn.png",
-      "title": "Реалистичное небо · рассвет",
+      "source": "captures/atmo_real_dawn.png",
+      "title": "Небо · утро",
       "category": "sky",
-      "description": "Утренний свет на ровном мире."
-    },
-    {
-      "id": "real-noon",
-      "source": "captures/ambience_real_noon.png",
-      "title": "Реалистичное небо · полдень",
-      "category": "sky",
-      "description": "Дневное небо над равниной."
-    },
-    {
-      "id": "real-rain",
-      "source": "captures/ambience_real_rain.png",
-      "title": "Реалистичное небо · дождь",
-      "category": "world",
-      "description": "Пасмурная дождливая погода."
-    },
-    {
-      "id": "real-storm",
-      "source": "captures/ambience_real_storm.png",
-      "title": "Реалистичное небо · гроза",
-      "category": "world",
-      "description": "Тёмное грозовое небо."
+      "description": "Светлое небо над равниной."
     },
     {
       "id": "real-night",
-      "source": "captures/ambience_real_night.png",
-      "title": "Реалистичное небо · ночь",
+      "source": "captures/atmo_real_night.png",
+      "title": "Небо · ночь",
       "category": "sky",
-      "description": "Ночное небо над миром."
+      "description": "Тёмное ночное небо."
     },
     {
-      "id": "sky-golden",
-      "source": "captures/ambience_sky_golden.png",
-      "title": "Небо · золотое солнце",
-      "category": "sky",
-      "description": "Яркое солнце и тёплый горизонт."
-    },
-    {
-      "id": "sky-frost",
-      "source": "captures/ambience_sky_frost.png",
-      "title": "Небо · морозный свет",
-      "category": "sky",
-      "description": "Светлое холодное небо."
-    },
-    {
-      "id": "sky-sunset",
-      "source": "captures/ambience_sky_sunset.png",
-      "title": "Небо · закат",
-      "category": "sky",
-      "description": "Оранжевый закатный горизонт."
+      "id": "fog-storm",
+      "source": "captures/atmo_fog_storm.png",
+      "title": "Гроза в тумане",
+      "category": "world",
+      "description": "Густой туман и осадки."
     },
     {
       "id": "sky-red-sunset",
-      "source": "captures/ambience_sky_redsunset.png",
+      "source": "captures/atmo_sky_redsunset.png",
       "title": "Небо · красный закат",
       "category": "special",
-      "description": "Красное небо у горизонта."
+      "description": "Красный горизонт на закате."
     },
     {
       "id": "sky-night",
-      "source": "captures/ambience_sky_night.png",
-      "title": "Небо · звёздная ночь",
+      "source": "captures/atmo_sky_night.png",
+      "title": "Небо · звёзды и луна",
       "category": "special",
-      "description": "Звёзды и луна в ночном небе."
+      "description": "Звёздное небо с луной."
     }
   ]
 }

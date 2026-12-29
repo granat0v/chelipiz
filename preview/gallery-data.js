@@ -1,98 +1,74 @@
 window.ZOMBIE_PREVIEWS = [
   {
+    "id": "gui-closed",
+    "title": "ClickGui · закрыто",
+    "category": "interface",
+    "description": "Закрытая страница: большое одинокое :p по центру контента.",
+    "image": "real/gui-closed.jpg",
+    "original": "../captures/gui_closed.png"
+  },
+  {
+    "id": "gui-logo-hover",
+    "title": "ClickGui · слово zombie",
+    "category": "interface",
+    "description": "При наведении знак логотипа сменяется словом zombie в переливающемся градиенте темы.",
+    "image": "real/gui-logo-hover.jpg",
+    "original": "../captures/gui_logo_hover.png"
+  },
+  {
+    "id": "gui-visuals",
+    "title": "ClickGui · визуал",
+    "category": "interface",
+    "description": "Открытая страница: модули в три столбца, название страницы и поиск в одной строке.",
+    "image": "real/gui-visuals.jpg",
+    "original": "../captures/clickgui_modules.png"
+  },
+  {
     "id": "hud-ingame",
     "title": "HUD в игре",
     "category": "interface",
-    "description": "Первый вид в одиночной игре: интерфейс Zombie поверх мира.",
+    "description": "Интерфейс поверх мира от первого лица.",
     "image": "real/hud-ingame.jpg",
-    "original": "../captures/hud_ingame.png"
-  },
-  {
-    "id": "player-f5",
-    "title": "Игрок со спины (F5)",
-    "category": "world",
-    "description": "Третье лицо: модель игрока на фоне неба.",
-    "image": "real/player-f5.jpg",
-    "original": "../captures/ambience_dusk_walk.png"
+    "original": "../captures/atmo_hud.png"
   },
   {
     "id": "real-dawn",
-    "title": "Реалистичное небо · рассвет",
+    "title": "Небо · утро",
     "category": "sky",
-    "description": "Утренний свет на ровном мире.",
+    "description": "Светлое небо над равниной.",
     "image": "real/real-dawn.jpg",
-    "original": "../captures/ambience_real_dawn.png"
-  },
-  {
-    "id": "real-noon",
-    "title": "Реалистичное небо · полдень",
-    "category": "sky",
-    "description": "Дневное небо над равниной.",
-    "image": "real/real-noon.jpg",
-    "original": "../captures/ambience_real_noon.png"
-  },
-  {
-    "id": "real-rain",
-    "title": "Реалистичное небо · дождь",
-    "category": "world",
-    "description": "Пасмурная дождливая погода.",
-    "image": "real/real-rain.jpg",
-    "original": "../captures/ambience_real_rain.png"
-  },
-  {
-    "id": "real-storm",
-    "title": "Реалистичное небо · гроза",
-    "category": "world",
-    "description": "Тёмное грозовое небо.",
-    "image": "real/real-storm.jpg",
-    "original": "../captures/ambience_real_storm.png"
+    "original": "../captures/atmo_real_dawn.png"
   },
   {
     "id": "real-night",
-    "title": "Реалистичное небо · ночь",
+    "title": "Небо · ночь",
     "category": "sky",
-    "description": "Ночное небо над миром.",
+    "description": "Тёмное ночное небо.",
     "image": "real/real-night.jpg",
-    "original": "../captures/ambience_real_night.png"
+    "original": "../captures/atmo_real_night.png"
   },
   {
-    "id": "sky-golden",
-    "title": "Небо · золотое солнце",
-    "category": "sky",
-    "description": "Яркое солнце и тёплый горизонт.",
-    "image": "real/sky-golden.jpg",
-    "original": "../captures/ambience_sky_golden.png"
-  },
-  {
-    "id": "sky-frost",
-    "title": "Небо · морозный свет",
-    "category": "sky",
-    "description": "Светлое холодное небо.",
-    "image": "real/sky-frost.jpg",
-    "original": "../captures/ambience_sky_frost.png"
-  },
-  {
-    "id": "sky-sunset",
-    "title": "Небо · закат",
-    "category": "sky",
-    "description": "Оранжевый закатный горизонт.",
-    "image": "real/sky-sunset.jpg",
-    "original": "../captures/ambience_sky_sunset.png"
+    "id": "fog-storm",
+    "title": "Гроза в тумане",
+    "category": "world",
+    "description": "Густой туман и осадки.",
+    "image": "real/fog-storm.jpg",
+    "original": "../captures/atmo_fog_storm.png"
   },
   {
     "id": "sky-red-sunset",
     "title": "Небо · красный закат",
     "category": "special",
-    "description": "Красное небо у горизонта.",
+    "description": "Красный горизонт на закате.",
     "image": "real/sky-red-sunset.jpg",
-    "original": "../captures/ambience_sky_redsunset.png"
+    "original": "../captures/atmo_sky_redsunset.png"
   },
   {
     "id": "sky-night",
-    "title": "Небо · звёздная ночь",
+    "title": "Небо · звёзды и луна",
     "category": "special",
-    "description": "Звёзды и луна в ночном небе.",
+    "description": "Звёздное небо с луной.",
     "image": "real/sky-night.jpg",
-    "original": "../captures/ambience_sky_night.png"
+    "original": "../captures/atmo_sky_night.png"
   }
 ];
