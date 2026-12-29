@@ -1,29 +1,36 @@
 {
   "items": [
     {
-      "id": "gui-closed",
-      "source": "captures/gui_closed.png",
-      "title": "ClickGui · закрыто",
-      "category": "interface",
-      "description": "Закрытая страница: большое одинокое :p по центру контента."
-    },
-    {
-      "id": "gui-logo-hover",
-      "source": "captures/gui_logo_hover.png",
-      "title": "ClickGui · слово zombie",
-      "category": "interface",
-      "description": "При наведении знак логотипа сменяется словом zombie в переливающемся градиенте темы."
-    },
-    {
       "id": "gui-visuals",
-      "source": "captures/clickgui_modules.png",
-      "title": "ClickGui · визуал",
+      "source": "captures/gui_visuals.png",
+      "title": "ClickGui · Визуал",
       "category": "interface",
-      "description": "Открытая страница: модули в три столбца, название страницы и поиск в одной строке."
+      "description": "Индексная полоса сверху, список-реестр модулей, раскрытая строка TargetESP с настройками."
+    },
+    {
+      "id": "gui-list",
+      "source": "captures/gui_list.png",
+      "title": "ClickGui · список",
+      "category": "interface",
+      "description": "Страницы — пронумерованные вкладки; акцентная плашка под активной едет на пружине, строки поднимаются по очереди."
+    },
+    {
+      "id": "gui-search",
+      "source": "captures/gui_search.png",
+      "title": "ClickGui · поиск",
+      "category": "interface",
+      "description": "Живой поиск по модулям: вкладки тускнеют, результат — тот же реестр, отфильтрованный по запросу."
+    },
+    {
+      "id": "gui-atmo",
+      "source": "captures/atmo_clickgui_page.png",
+      "title": "ClickGui · Атмосфера",
+      "category": "interface",
+      "description": "Страница атмосферы: небо, погода и время в том же индексе."
     },
     {
       "id": "hud-ingame",
-      "source": "captures/atmo_hud.png",
+      "source": "captures/hud_ingame.png",
       "title": "HUD в игре",
       "category": "interface",
       "description": "Интерфейс поверх мира от первого лица."
@@ -40,7 +47,7 @@
       "source": "captures/atmo_real_night.png",
       "title": "Небо · ночь",
       "category": "sky",
-      "description": "Тёмное ночное небо."
+      "description": "Ночное небо."
     },
     {
       "id": "fog-storm",
@@ -55,13 +62,6 @@
       "title": "Небо · красный закат",
       "category": "special",
       "description": "Красный горизонт на закате."
-    },
-    {
-      "id": "sky-night",
-      "source": "captures/atmo_sky_night.png",
-      "title": "Небо · звёзды и луна",
-      "category": "special",
-      "description": "Звёздное небо с луной."
     }
   ]
 }

@@ -1,27 +1,35 @@
 window.ZOMBIE_PREVIEWS = [
   {
-    "id": "gui-closed",
-    "title": "ClickGui · закрыто",
-    "category": "interface",
-    "description": "Закрытая страница: большое одинокое :p по центру контента.",
-    "image": "real/gui-closed.jpg",
-    "original": "../captures/gui_closed.png"
-  },
-  {
-    "id": "gui-logo-hover",
-    "title": "ClickGui · слово zombie",
-    "category": "interface",
-    "description": "При наведении знак логотипа сменяется словом zombie в переливающемся градиенте темы.",
-    "image": "real/gui-logo-hover.jpg",
-    "original": "../captures/gui_logo_hover.png"
-  },
-  {
     "id": "gui-visuals",
-    "title": "ClickGui · визуал",
+    "title": "ClickGui · Визуал",
     "category": "interface",
-    "description": "Открытая страница: модули в три столбца, название страницы и поиск в одной строке.",
+    "description": "Индексная полоса сверху, список-реестр модулей, раскрытая строка TargetESP с настройками.",
     "image": "real/gui-visuals.jpg",
-    "original": "../captures/clickgui_modules.png"
+    "original": "../captures/gui_visuals.png"
+  },
+  {
+    "id": "gui-list",
+    "title": "ClickGui · список",
+    "category": "interface",
+    "description": "Страницы — пронумерованные вкладки; акцентная плашка под активной едет на пружине, строки поднимаются по очереди.",
+    "image": "real/gui-list.jpg",
+    "original": "../captures/gui_list.png"
+  },
+  {
+    "id": "gui-search",
+    "title": "ClickGui · поиск",
+    "category": "interface",
+    "description": "Живой поиск по модулям: вкладки тускнеют, результат — тот же реестр, отфильтрованный по запросу.",
+    "image": "real/gui-search.jpg",
+    "original": "../captures/gui_search.png"
+  },
+  {
+    "id": "gui-atmo",
+    "title": "ClickGui · Атмосфера",
+    "category": "interface",
+    "description": "Страница атмосферы: небо, погода и время в том же индексе.",
+    "image": "real/gui-atmo.jpg",
+    "original": "../captures/atmo_clickgui_page.png"
   },
   {
     "id": "hud-ingame",
@@ -29,7 +37,7 @@ window.ZOMBIE_PREVIEWS = [
     "category": "interface",
     "description": "Интерфейс поверх мира от первого лица.",
     "image": "real/hud-ingame.jpg",
-    "original": "../captures/atmo_hud.png"
+    "original": "../captures/hud_ingame.png"
   },
   {
     "id": "real-dawn",
@@ -43,7 +51,7 @@ window.ZOMBIE_PREVIEWS = [
     "id": "real-night",
     "title": "Небо · ночь",
     "category": "sky",
-    "description": "Тёмное ночное небо.",
+    "description": "Ночное небо.",
     "image": "real/real-night.jpg",
     "original": "../captures/atmo_real_night.png"
   },
@@ -62,13 +70,5 @@ window.ZOMBIE_PREVIEWS = [
     "description": "Красный горизонт на закате.",
     "image": "real/sky-red-sunset.jpg",
     "original": "../captures/atmo_sky_redsunset.png"
-  },
-  {
-    "id": "sky-night",
-    "title": "Небо · звёзды и луна",
-    "category": "special",
-    "description": "Звёздное небо с луной.",
-    "image": "real/sky-night.jpg",
-    "original": "../captures/atmo_sky_night.png"
   }
 ];
