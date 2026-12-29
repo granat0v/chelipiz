@@ -140,7 +140,7 @@
   P.moduleMenu = (host, m, e, done) => {
     const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
     const items = [
-      { label: 'Назначить бинд', right: Core.bind(m) || '', action: () => Core.captureBind(m, host, done) },
+      { label: 'Назначить бинд', right: Core.bindName(Core.bind(m)), action: () => Core.captureBind(m, host, done) },
       { label: 'Сбросить настройки', action: () => { Core.resetModule(m); done && done(); host.notify(m.name + ': настройки сброшены'); } },
       '-',
       Core.isOn(m) ? { label: 'Выключить', action: () => { Core.toggle(m, host, false); done && done(); } } : null,
@@ -279,16 +279,16 @@
     const list = h('div', { class: 'rows' });
     const paint = () => {
       const bound = D.modules.filter(m => Core.bind(m));
-      if (!bound.length) { list.replaceChildren(h('div', { class: 'pm-hint', text: 'Биндов пока нет — назначьте клавишу из меню модуля.' })); return; }
+      if (!bound.length) { list.replaceChildren(h('div', { class: 'pm-hint', text: 'Биндов пока нет — назначьте кнопку мыши из меню модуля.' })); return; }
       list.replaceChildren(...bound.map(m => {
         const row = h('div', { class: 'row', tabindex: '0' },
           h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: m.name }), h('span', { class: 'row-sub', text: D.cats[m.cat] })),
-          W.keycap(Core.bind(m)));
+          W.keycap(Core.bindName(Core.bind(m))));
         row.addEventListener('click', () => Core.captureBind(m, host, () => { paint(); host.reload && host.reload(); }));
         return row;
       }));
     };
     paint();
-    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'Клик по строке — переназначить клавишу. Esc снимает бинд.' }), list);
+    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'Биндится только кнопка мыши, по умолчанию — средняя. Клик по строке — переназначить.' }), list);
   }
 })();

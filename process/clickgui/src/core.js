@@ -60,6 +60,7 @@
   };
   Core.resetModule = (m) => { for (const s of m.settings) S.val[key(m, s)] = norm(s); };
   Core.bind = (m) => S.bind[m.cls || m.name] || '';
+  Core.bindName = (b) => !b ? '' : b === 'M2' ? 'СКМ' : b === 'M3' ? 'боковая мышь' : b[0] === 'M' ? 'кнопка ' + b[1] : b;
   Core.setBind = (m, b) => { S.bind[m.cls || m.name] = b || ''; };
   // открытая панель настроек переживает закрытие ClickGUI: имя модуля лежит в localStorage
   const OPEN_KEY = 'zombie.clickgui.open';
@@ -157,7 +158,7 @@
         const i = layers.indexOf(entry); if (i >= 0) layers.splice(i, 1);
         onClose && onClose();
       }
-      const entry = { el: scrim, close };
+      const entry = { el: scrim, modal: true, close };
       layers.push(entry);
       return close;
     };
@@ -195,40 +196,74 @@
       return false;
     };
 
+    function deliver(code) {
+      if (!keyCapture) return;
+      if (code === 'M1') { host.notify('Левая кнопка занята — выберите другую'); return; }
+      const fn = keyCapture; keyCapture = null; fn(code);
+    }
+    // захват кнопки: слушаем в фазе перехвата, чтобы клик не дошёл до интерфейса
+    gui.addEventListener('mousedown', (e) => { if (keyCapture) { e.preventDefault(); e.stopPropagation(); deliver('M' + (e.button + 1)); } }, true);
+    document.addEventListener('mousedown', (e) => {
+      // клик вне окна во время захвата тоже считается кнопкой мыши
+      if (!keyCapture) return;
+      e.preventDefault(); e.stopPropagation(); deliver('M' + (e.button + 1));
+    }, true);
+
     document.addEventListener('keydown', (e) => {
-      if (keyCapture && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (keyCapture) {
+        // бинд — только клавиша мыши: Esc отменяет захват, остальные клавиши игнорируются
         e.preventDefault();
-        const fn = keyCapture; keyCapture = null;
-        fn(e.key === 'Escape' ? '' : (e.key.length === 1 ? e.key.toUpperCase() : e.key));
+        if (e.key === 'Escape') {
+          const fn = keyCapture; keyCapture = null;
+          host.escape();
+          fn(null);
+        }
         return;
       }
       if (e.key === 'Escape') { if (host.escape()) e.preventDefault(); return; }
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); host.focusSearch && host.focusSearch(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); host.focusSearch && host.focusSearch(); return; }
       host.onKey && host.onKey(e);
     });
+
+    // бинд — кнопка мыши: нажатие назначенной кнопки внутри меню переключает модуль
     gui.addEventListener('mousedown', (e) => {
-      if (keyCapture) { e.preventDefault(); e.stopPropagation(); const fn = keyCapture; keyCapture = null; fn('M' + (e.button + 1)); }
-    }, true);
+      if (keyCapture || e.button === 0) return;
+      if (e.target.closest('.gui-modal-scrim, .gui-menu, .mt-row, input, select')) return;
+      const code = 'M' + (e.button + 1);
+      const key = Object.keys(S.bind).find(k => S.bind[k] === code);
+      const mod = key && D.modules.find(m => (m.cls || m.name) === key);
+      if (!mod || mod.name === 'Interface') return;
+      e.preventDefault();
+      Core.toggle(mod, host);
+      host.reload && host.reload();
+      host.notify(mod.name + (Core.isOn(mod) ? ' включён' : ' выключен'));
+    });
 
     return host;
   };
 
   // ------------------------------------------------------------------ shared dialogs
-  /** Назначение бинда: Esc снимает бинд. */
+  /** Назначение бинда: биндится только кнопка мыши, Esc — отмена, без изменений. */
   Core.captureBind = (m, host, done) => {
+    let closed = false;
     const close = host.modal({
-      title: 'Клавиша для «' + m.name + '»',
-      width: 300,
-      body: h('div', { class: 'txt' }, 'Нажмите клавишу или кнопку мыши. ', h('b', { text: 'Esc' }), ' — снять бинд.'),
-      actions: [{ label: 'Отмена', action: () => close() }],
+      title: 'Кнопка мыши для «' + m.name + '»',
+      width: 320,
+      body: h('div', { class: 'txt' }, 'Нажмите ', h('b', { text: 'среднюю кнопку мыши' }), ' — или любую другую кнопку, кроме левой. ',
+        h('b', { text: 'Esc' }), ' — отмена.'),
+      actions: [{ label: 'Снять бинд', action: () => { if (closed) return; closed = true; Core.setBind(m, ''); close(); done && done(); host.notify(m.name + ': бинд снят'); } },
+        { label: 'Отмена', action: () => { if (closed) return; closed = true; close(); } }],
+      onClose: () => { closed = true; },
     });
     host.captureKey((code) => {
+      if (code === null || closed) return;
+      closed = true;
       Core.setBind(m, code);
       close();
       done && done();
-      host.notify(code ? m.name + ' → ' + code : m.name + ': бинд снят');
+      host.notify(m.name + ' → ' + Core.bindName(code));
     });
   };
 

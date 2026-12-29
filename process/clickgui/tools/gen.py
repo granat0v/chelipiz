@@ -154,8 +154,8 @@ DATA = {
     "catOrder": ["COMBAT", "MOVEMENT", "VISUALS", "PLAYER", "CLIENT"],
     "modules": MODULES,
     "themes": THEMES,
-    # Sample bind keys on some modules (the client keeps real binds in configs; these are only defaults here)
-    "binds": {"Esp": "B", "TargetEsp": "H", "Trajectories": "G", "Zoom": "C", "FreeLook": "V", "Chams": "N"},
+    # Бинды — только кнопки мыши (M2 — средняя). Клиент хранит их в конфигах, здесь значения по умолчанию.
+    "binds": {"Esp": "M2", "Chams": "M3", "Zoom": "M3"},
 }
 
 OUT.parent.mkdir(parents=True, exist_ok=True)

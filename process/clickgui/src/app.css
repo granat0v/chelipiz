@@ -102,7 +102,7 @@ body {
 
 .key {
   display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px;
-  border-radius: 4px; background: var(--panel-2); color: var(--dim);
+  border-radius: 4px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--dim);
   font: 400 9.5px/1 "Plex Mono", ui-monospace, monospace; letter-spacing: .02em;
 }
 .key.empty { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--faint); }
@@ -213,18 +213,18 @@ select.field { appearance: none; padding-right: 22px; cursor: pointer; }
 /* язычки папок в тёмной полосе, активный поднят и сливается с окном */
 .fld-tabs { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 1px; padding: 8px 10px 0; background: var(--well); }
 .fld-tab {
-  position: relative; top: 1px; flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 11px;
-  display: inline-flex; align-items: center; gap: 6px;
+  position: relative; top: 1px; flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border-radius: 9px 9px 0 0; background: transparent; color: var(--dim);
-  font: 500 11.5px/1 "Plex Sans", sans-serif;
+  font: 500 12px/1 "Plex Sans", sans-serif;
   transition: background .14s, color .14s, height .14s, top .14s;
 }
 .fld-tab:hover { background: var(--panel-2); color: var(--text); }
 .fld-tab.on { top: 0; height: 33px; background: var(--panel); color: var(--text); }
-.fld-tab-n { flex: 0 0 auto; font: 400 9px/1 "Plex Mono", ui-monospace, monospace; color: var(--faint); }
-.fld-tab.live .fld-tab-n { color: var(--accent); }
 
-.fld-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.fld-tools { flex: 0 0 auto; align-items: center; gap: 10px; height: 30px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+.fld-tools:not(.on) { display: none; }
+.fld-tools.on { display: flex; }
 .fld-meta { flex: 1; min-width: 0; font-size: 11px; color: var(--faint); }
 
 .fld-grid { flex: 1; min-height: 0; padding: 10px 10px 14px; }
@@ -242,14 +242,13 @@ select.field { appearance: none; padding-right: 22px; cursor: pointer; }
 .fld-card.is-on { background: color-mix(in srgb, var(--accent) 11%, var(--panel-2)); }
 .fld-card.is-on:hover { background: color-mix(in srgb, var(--accent) 15%, var(--panel-2)); }
 .fld-card-top { display: flex; align-items: center; gap: 7px; }
-.fld-card-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--dim); transition: color .14s; }
+.fld-card-name { flex: 1; min-width: 0; font-size: 13px; font-weight: 500; color: var(--dim); transition: color .14s; }
 .fld-card:hover .fld-card-name, .fld-card.is-open .fld-card-name, .fld-card.is-on .fld-card-name { color: var(--text); }
-.fld-card-desc { font-size: 10.5px; line-height: 1.45; color: var(--faint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fld-card-desc { font-size: 11px; line-height: 1.45; color: var(--faint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .fld-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 18px; }
 .fld-card-meta { min-width: 0; font-size: 10px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fld-card-meta.is-hit { color: var(--accent); }
 
-.fld-foot { flex: 0 0 auto; display: flex; align-items: center; height: 26px; padding: 0 14px; border-top: 1px solid var(--line); color: var(--faint); font-size: 10.5px; }
 
 .fld-empty { display: flex; flex-direction: column; gap: 5px; padding: 28px 6px; color: var(--faint); font-size: 11.5px; line-height: 1.5; }
 .fld-empty b { font-size: 13px; font-weight: 500; color: var(--dim); }
@@ -288,9 +287,9 @@ select.field { appearance: none; padding-right: 22px; cursor: pointer; }
   transition: width .1s linear;
 }
 .mt-row[data-type="num"]:active .mt-fill { transition: none; }
-.mt-name { position: relative; flex: 1; min-width: 0; font-size: 11.5px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-name { position: relative; flex: 1; min-width: 0; font-size: 12px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-row:hover .mt-name { color: var(--text); }
-.mt-val { position: relative; flex: 0 0 auto; font-size: 11.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.mt-val { position: relative; flex: 0 0 auto; font-size: 12px; color: var(--text); font-variant-numeric: tabular-nums; }
 
 .mt-row[data-type="bool"] .mt-fill { transition: width .16s ease; }
 .mt-row[data-type="bool"].on .mt-fill { background: color-mix(in srgb, var(--accent) 16%, transparent); }

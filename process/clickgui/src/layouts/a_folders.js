@@ -40,8 +40,7 @@ window.LAYOUTS.push({
     const tabsRow = h('div', { class: 'fld-tabs', role: 'tablist', 'aria-label': 'Категории' });
     const tools = h('div', { class: 'fld-tools' });
     const grid = h('div', { class: 'scroll fld-grid' });
-    const foot = h('div', { class: 'fld-foot' });
-    win.append(top, tabsRow, tools, grid, foot);
+    win.append(top, tabsRow, tools, grid);
     root.append(win);
     host.gui.append(root);
 
@@ -68,8 +67,7 @@ window.LAYOUTS.push({
           class: 'fld-tab' + (active ? ' on' : '') + (on ? ' live' : ''), type: 'button', role: 'tab',
           'aria-selected': String(active), title: D.cats[c] + ' — клавиша ' + (i + 1),
         },
-          h('span', { class: 'fld-tab-name ellipsis', text: D.cats[c] }),
-          h('span', { class: 'fld-tab-n', text: on + '/' + mods.length }));
+          h('span', { class: 'fld-tab-name ellipsis', text: D.cats[c] }));
         tab.addEventListener('click', () => selectCat(c));
         tab.addEventListener('contextmenu', (e) => {
           e.preventDefault();
@@ -93,12 +91,11 @@ window.LAYOUTS.push({
     // ---------------------------------------------------------------- строка под язычками
     function paintTools() {
       const q = state.q.trim();
-      const mods = D.modules.filter(m => m.cat === state.cat && inFolder(m));
-      const on = mods.filter(m => Core.isOn(m)).length;
-      const shown = listed().length;
-      tools.replaceChildren(
-        h('span', { class: 'fld-meta', text: q ? 'найдено ' + shown + ' из ' + mods.length : mods.length + ' модулей · ' + on + ' включено' }),
-        q ? h('button', { class: 'link', type: 'button', text: 'сбросить поиск', onClick: () => { input.value = ''; state.q = ''; paint(); } }) : '');
+      tools.classList.toggle('on', !!q);
+      tools.replaceChildren(...(q ? [
+        h('span', { class: 'fld-meta', text: 'найдено ' + listed().length }),
+        h('button', { class: 'link', type: 'button', text: 'сбросить поиск', onClick: () => { input.value = ''; state.q = ''; paint(); } }),
+      ] : []));
     }
 
     // ---------------------------------------------------------------- сетка карточек
@@ -120,7 +117,7 @@ window.LAYOUTS.push({
           h('span', { class: 'fld-card-desc', text: m.desc }),
           h('div', { class: 'fld-card-foot' },
             h('span', { class: 'fld-card-meta' + (settingHit ? ' is-hit' : ''), text: settingHit ? settingHit.n : '' }),
-            bind ? W.keycap(bind) : ''));
+            bind ? W.keycap(Core.bindName(bind)) : ''));
         card.addEventListener('click', (e) => {
           if (e.target.closest('.sw')) return;
           togglePop(m);
@@ -158,7 +155,7 @@ window.LAYOUTS.push({
           W.switchEl(Core.isOn(m), (v) => { Core.toggle(m, host, v); refresh(); }, 'sm'),
           h('button', { class: 'icon-btn fld-pop-x', type: 'button', 'aria-label': 'Закрыть', title: 'Закрыть · Esc', text: '×', onClick: () => closePop() })),
         h('div', { class: 'fld-pop-acts' },
-          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? 'клавиша: ' + Core.bind(m) : 'назначить клавишу', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
+          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? 'биндится по ' + Core.bindName(Core.bind(m)) : 'назначить кнопку мыши', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
           h('button', { class: 'link', type: 'button', text: 'сбросить', onClick: () => { Core.resetModule(m); buildPop(); host.notify(m.name + ': настройки сброшены'); } })));
       const body = h('div', { class: 'scroll fld-pop-body' }, P.meters(m, { host, onChange: () => {} }));
       pop = h('aside', { class: 'fld-pop', role: 'dialog', 'aria-label': m.name + ' — настройки' }, head, body);
@@ -219,15 +216,11 @@ window.LAYOUTS.push({
       const keep = grid.scrollTop;
       paintTabs(); paintTools(); paintGrid();
       grid.scrollTop = keep;
-      const s = Core.stats();
-      foot.textContent = s.on + ' из ' + s.total + ' модулей включено · биндов ' + s.binds;
     }
     function paint() {
       // панель остаётся, только пока её модуль виден в текущей папке и подходит под поиск
       if (openName && !listed().some(m => m.name === openName)) closePop();
       paintTabs(); paintTools(); paintGrid();
-      const s = Core.stats();
-      foot.textContent = s.on + ' из ' + s.total + ' модулей включено · биндов ' + s.binds;
       if (openName) buildPop();
     }
 
