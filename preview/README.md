@@ -62,3 +62,12 @@ AQUA_ONLY_ATMO=1 xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +rende
 (кнопка **Run workflow**, вариант `only_atmo` или другой нужный режим). Workflow
 использует Temurin JDK 25 и Gradle 9.8.0; перед запуском проверьте, что в нём
 указаны нужные версии и ветка.
+
+
+## Gallery rule
+
+The public gallery (`preview/index.html`) shows **only the current variant**.
+Whenever a new variant replaces an old one, delete the superseded sections,
+manifest items and image files (`preview/refs/`, stale `preview/real/*.jpg`,
+non-manifest `captures/*.png`) instead of accumulating them. Rebuild with
+`python3 scripts/build_preview.py` and verify every referenced URL returns 200.

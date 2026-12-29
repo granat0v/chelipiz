@@ -38,37 +38,5 @@ window.ZOMBIE_PREVIEWS = [
     "description": "Интерфейс поверх мира от первого лица — в том же шрифтовом голосе, что и ClickGui.",
     "image": "real/hud-ingame.jpg",
     "original": "../captures/hud_ingame.png"
-  },
-  {
-    "id": "real-dawn",
-    "title": "Небо · утро",
-    "category": "sky",
-    "description": "Светлое небо над равниной.",
-    "image": "real/real-dawn.jpg",
-    "original": "../captures/atmo_real_dawn.png"
-  },
-  {
-    "id": "real-night",
-    "title": "Небо · ночь",
-    "category": "sky",
-    "description": "Ночное небо.",
-    "image": "real/real-night.jpg",
-    "original": "../captures/atmo_real_night.png"
-  },
-  {
-    "id": "fog-storm",
-    "title": "Гроза в тумане",
-    "category": "world",
-    "description": "Густой туман и осадки.",
-    "image": "real/fog-storm.jpg",
-    "original": "../captures/atmo_fog_storm.png"
-  },
-  {
-    "id": "sky-red-sunset",
-    "title": "Небо · красный закат",
-    "category": "special",
-    "description": "Красный горизонт на закате.",
-    "image": "real/sky-red-sunset.jpg",
-    "original": "../captures/atmo_sky_redsunset.png"
   }
 ];

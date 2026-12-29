@@ -34,34 +34,6 @@
       "title": "HUD в игре",
       "category": "interface",
       "description": "Интерфейс поверх мира от первого лица — в том же шрифтовом голосе, что и ClickGui."
-    },
-    {
-      "id": "real-dawn",
-      "source": "captures/atmo_real_dawn.png",
-      "title": "Небо · утро",
-      "category": "sky",
-      "description": "Светлое небо над равниной."
-    },
-    {
-      "id": "real-night",
-      "source": "captures/atmo_real_night.png",
-      "title": "Небо · ночь",
-      "category": "sky",
-      "description": "Ночное небо."
-    },
-    {
-      "id": "fog-storm",
-      "source": "captures/atmo_fog_storm.png",
-      "title": "Гроза в тумане",
-      "category": "world",
-      "description": "Густой туман и осадки."
-    },
-    {
-      "id": "sky-red-sunset",
-      "source": "captures/atmo_sky_redsunset.png",
-      "title": "Небо · красный закат",
-      "category": "special",
-      "description": "Красный горизонт на закате."
     }
   ]
 }
