@@ -4,24 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Папки — дизайны ClickGUI</title>
+  <link rel="stylesheet" href="src/base.css">
   <link rel="stylesheet" href="shell.css">
-  <link rel="stylesheet" href="designs.css">
+  <link rel="stylesheet" href="skins.css">
 </head>
 <body>
-<div id="bar">
-  <span class="logo" aria-hidden="true"></span>
-  <b>Zombie</b><i>ClickGUI · дизайны</i>
-  <span class="grow"></span>
-  <span class="pick" id="pick"></span>
-  <button type="button" id="themeBtn">тема · Зомби</button>
+<div id="lab">
+  <div class="lab-bar">
+    <div class="lab-brand">
+      <span class="mark"></span>
+      <span class="name">Zombie</span>
+      <span class="what">ClickGUI · Папки · дизайны</span>
+    </div>
+    <div class="lab-skins" id="skins" role="tablist" aria-label="Дизайны"></div>
+    <div class="lab-grow"></div>
+    <div class="lab-tools">
+      <button id="themeBtn" class="lab-btn" type="button" title="Клавиша T">тема · Зомби</button>
+    </div>
+  </div>
+  <div class="lab-stage" id="stage">
+    <div class="lab-viewport" id="viewport">
+      <div class="lab-screen" id="screen"></div>
+    </div>
+  </div>
+  <div class="lab-foot"><div class="notes-about" id="about"></div></div>
 </div>
-<div id="board">
-  <div id="vp"><div id="screen"></div></div>
-</div>
-<div id="about" hidden></div>
 
-<script src="data.js"></script>
-<script src="shell.js"></script>
-<script src="designs.js"></script>
+<script src="src/data.js"></script>
+<script src="src/core.js"></script>
+<script src="src/parts.js"></script>
+<script>window.LAYOUTS = [];</script>
+<script src="src/a_folders.js"></script>
+<script src="skins.js"></script>
+<script src="theme.js"></script>
 </body>
 </html>
