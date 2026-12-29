@@ -744,6 +744,8 @@ body { margin: 0; background: var(--page); color: var(--text); font-family: var(
 
 header.top { padding: 48px 0 8px; }
 .crumb { margin: 0 0 12px; font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+.crumb a { color: var(--text-2); text-decoration: none; }
+.crumb a:hover { color: var(--text); }
 h1 { margin: 0; font-size: 36px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
 .lead { max-width: 760px; margin: 14px 0 0; color: var(--text-2); font-size: 16px; }
 .scope { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 28px 0 0; border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
@@ -981,7 +983,7 @@ def build() -> str:
 <body>
 <div class="shell">
   <header class="top">
-    <p class="crumb">Zombie Client · HUD · шаг 01</p>
+    <p class="crumb">Zombie Client · HUD · <a href="../clickgui/index.html">ClickGUI</a> · шаг 01</p>
     <h1>Формы и раскладки HUD</h1>
     <p class="lead">Референсы нового HUD: только геометрия, зоны и состав элементов на логическом экране 960 × 540. Цвет, шрифт, радиусы, стекло и анимации здесь намеренно не выбраны — это следующие шаги процесса.</p>
     <div class="scope">
