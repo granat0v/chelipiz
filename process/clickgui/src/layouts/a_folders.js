@@ -28,8 +28,18 @@ window.LAYOUTS.push({
     const root = h('div', { class: 'fld' });
     const win = h('div', { class: 'fld-win' });
 
-    const input = h('input', { type: 'search', placeholder: 'Модуль или настройка', 'aria-label': 'Поиск', autocomplete: 'off', spellcheck: 'false' });
-    const search = h('label', { class: 'field fld-search' }, input);
+    const SV = (d, extra) => '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + (extra || '') + '</svg>';
+    const ICON = {
+      COMBAT: SV('<path d="M4 4l12 12"/><path d="M20 4L8 16"/><path d="M4.5 15.5l4 4"/><path d="M19.5 15.5l-4 4"/>'),
+      MOVEMENT: SV('<path d="M5 6l6 6-6 6"/><path d="M13 6l6 6-6 6"/>'),
+      VISUALS: SV('<path d="M2.2 12s3.6-6.5 9.8-6.5S21.8 12 21.8 12s-3.6 6.5-9.8 6.5S2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.9"/>'),
+      PLAYER: SV('<circle cx="12" cy="8" r="3.6"/><path d="M4.6 20c.9-3.6 4-5.6 7.4-5.6s6.5 2 7.4 5.6"/>'),
+      CLIENT: SV('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/>'),
+      SEARCH: SV('<circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6L20 20"/>'),
+    };
+    const input = h('input', { type: 'search', placeholder: 'Поиск...', 'aria-label': 'Поиск', autocomplete: 'off', spellcheck: 'false' });
+    const search = h('label', { class: 'field fld-search' },
+      h('span', { class: 'fld-search-ic', html: ICON.SEARCH }), input);
     const gear = h('button', {
       class: 'icon-btn fld-gear', type: 'button', title: 'Настройки', 'aria-label': 'Настройки',
       html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.66 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.66 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -69,6 +79,7 @@ window.LAYOUTS.push({
           class: 'fld-tab' + (active ? ' on' : '') + (on ? ' live' : ''), type: 'button', role: 'tab',
           'aria-selected': String(active), title: D.cats[c] + ' — клавиша ' + (i + 1),
         },
+          h('span', { class: 'fld-tab-ic', html: ICON[c] || '' }),
           h('span', { class: 'fld-tab-name ellipsis', text: D.cats[c] }));
         tab.addEventListener('click', () => selectCat(c));
         tab.addEventListener('contextmenu', (e) => {
