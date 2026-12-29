@@ -1,165 +1,88 @@
 {
   "items": [
     {
-      "id": "clickgui-modules",
-      "source": "captures/clickgui_modules.png",
-      "title": "ClickGui · модули",
-      "category": "interface",
-      "description": "Раздел модулей поверх игрового мира. Реальный захват экрана в игре."
-    },
-    {
-      "id": "clickgui-atmosphere",
-      "source": "captures/fresh_clickgui_skies.png",
-      "title": "ClickGui · атмосфера",
-      "category": "interface",
-      "description": "Страница атмосферы с настройками неба и погоды."
-    },
-    {
-      "id": "clickgui-accounts",
-      "source": "captures/fresh_clickgui_accounts.png",
-      "title": "ClickGui · аккаунты",
-      "category": "interface",
-      "description": "Экран управления аккаунтами в ClickGui."
-    },
-    {
-      "id": "clickgui-themes",
-      "source": "captures/clickgui_themes.png",
-      "title": "ClickGui · темы",
-      "category": "interface",
-      "description": "Сетка пресетов тем интерфейса поверх мира."
-    },
-    {
-      "id": "hud-singleplayer",
+      "id": "hud-ingame",
       "source": "captures/hud_ingame.png",
-      "title": "HUD в singleplayer",
+      "title": "HUD в игре",
       "category": "interface",
-      "description": "Интерфейс HUD и элементы экрана поверх игрового мира."
+      "description": "Первый вид в одиночной игре: интерфейс Zombie поверх мира."
     },
     {
-      "id": "ambience-dawn",
+      "id": "player-f5",
+      "source": "captures/ambience_dusk_walk.png",
+      "title": "Игрок со спины (F5)",
+      "category": "world",
+      "description": "Третье лицо: модель игрока на фоне неба."
+    },
+    {
+      "id": "real-dawn",
       "source": "captures/ambience_real_dawn.png",
-      "title": "Рассвет",
+      "title": "Реалистичное небо · рассвет",
       "category": "sky",
-      "description": "Мягкий рассветный свет, облака и горизонт."
+      "description": "Утренний свет на ровном мире."
     },
     {
-      "id": "ambience-noon",
+      "id": "real-noon",
       "source": "captures/ambience_real_noon.png",
-      "title": "Полдень",
+      "title": "Реалистичное небо · полдень",
       "category": "sky",
-      "description": "Дневное небо с объёмной облачностью."
+      "description": "Дневное небо над равниной."
     },
     {
-      "id": "ambience-sunset",
-      "source": "captures/ambience_real_sunset.png",
-      "title": "Закат",
-      "category": "sky",
-      "description": "Тёплая вечерняя палитра и облака над горизонтом."
-    },
-    {
-      "id": "ambience-night",
-      "source": "captures/ambience_real_night.png",
-      "title": "Ночь",
-      "category": "sky",
-      "description": "Ночное небо со звёздами и тёмным горизонтом."
-    },
-    {
-      "id": "ambience-rain",
+      "id": "real-rain",
       "source": "captures/ambience_real_rain.png",
-      "title": "Дождь",
-      "category": "sky",
-      "description": "Дождевая погода и пасмурное небо."
+      "title": "Реалистичное небо · дождь",
+      "category": "world",
+      "description": "Пасмурная дождливая погода."
     },
     {
-      "id": "ambience-storm",
+      "id": "real-storm",
       "source": "captures/ambience_real_storm.png",
-      "title": "Гроза",
-      "category": "sky",
-      "description": "Плотная грозовая облачность над миром."
-    },
-    {
-      "id": "ambience-sakura",
-      "source": "captures/ambience_sakura.png",
-      "title": "Сакура",
-      "category": "sky",
-      "description": "Розовая сезонная дымка и лепестки в воздухе."
-    },
-    {
-      "id": "ambience-winter",
-      "source": "captures/ambience_winter_frost.png",
-      "title": "Зимний свет",
-      "category": "sky",
-      "description": "Холодный зимний свет и снежная дымка."
-    },
-    {
-      "id": "ambience-autumn",
-      "source": "captures/ambience_golden_autumn.png",
-      "title": "Золотая осень",
-      "category": "sky",
-      "description": "Тёплый осенний горизонт и опавшая листва."
-    },
-    {
-      "id": "fog-morning",
-      "source": "captures/fogstyle_morning_mist.png",
-      "title": "Утренний туман",
+      "title": "Реалистичное небо · гроза",
       "category": "world",
-      "description": "Туман над землёй в утреннем свете."
+      "description": "Тёмное грозовое небо."
     },
     {
-      "id": "fog-golden-hour",
-      "source": "captures/fogstyle_golden_hour.png",
-      "title": "Золотой час",
-      "category": "world",
-      "description": "Тёплый свет и туман над зелёной равниной."
+      "id": "real-night",
+      "source": "captures/ambience_real_night.png",
+      "title": "Реалистичное небо · ночь",
+      "category": "sky",
+      "description": "Ночное небо над миром."
     },
     {
-      "id": "blood-flowers-player",
-      "source": "captures/new_f5_blood_player.png",
-      "title": "Третий вид · кровавые цветы",
-      "category": "world",
-      "description": "Игрок среди красных цветов, вид от третьего лица."
+      "id": "sky-golden",
+      "source": "captures/ambience_sky_golden.png",
+      "title": "Небо · золотое солнце",
+      "category": "sky",
+      "description": "Яркое солнце и тёплый горизонт."
     },
     {
-      "id": "snow-footprints",
-      "source": "captures/ambience_snow_footprints.png",
-      "title": "Следы на снегу",
-      "category": "world",
-      "description": "Игрок и следы в зимнем мире."
+      "id": "sky-frost",
+      "source": "captures/ambience_sky_frost.png",
+      "title": "Небо · морозный свет",
+      "category": "sky",
+      "description": "Светлое холодное небо."
     },
     {
-      "id": "special-aurora",
-      "source": "captures/ambience_aurora.png",
-      "title": "Северное сияние",
+      "id": "sky-sunset",
+      "source": "captures/ambience_sky_sunset.png",
+      "title": "Небо · закат",
+      "category": "sky",
+      "description": "Оранжевый закатный горизонт."
+    },
+    {
+      "id": "sky-red-sunset",
+      "source": "captures/ambience_sky_redsunset.png",
+      "title": "Небо · красный закат",
       "category": "special",
-      "description": "Зелёное сияние над ночным горизонтом."
+      "description": "Красное небо у горизонта."
     },
     {
-      "id": "special-black-hole",
-      "source": "captures/ambience_black_hole.png",
-      "title": "Чёрная дыра",
+      "id": "sky-night",
+      "source": "captures/ambience_sky_night.png",
+      "title": "Небо · звёздная ночь",
       "category": "special",
-      "description": "Особый режим неба с чёрной дырой."
-    },
-    {
-      "id": "special-blood-eclipse",
-      "source": "captures/ambience_blood_eclipse.png",
-      "title": "Кровавое затмение",
-      "category": "special",
-      "description": "Красный закат и кольцо затмения."
-    },
-    {
-      "id": "special-synthwave",
-      "source": "captures/ambience_synthwave.png",
-      "title": "Неоновый закат",
-      "category": "special",
-      "description": "Синтвейв-палитра неба с большим солнцем."
-    },
-    {
-      "id": "special-toxic-haze",
-      "source": "captures/ambience_toxic_haze.png",
-      "title": "Токсичная дымка",
-      "category": "special",
-      "description": "Зелёная дымка и необычная палитра мира."
+      "description": "Звёзды и луна в ночном небе."
     }
   ]
 }
