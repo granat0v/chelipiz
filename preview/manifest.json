@@ -1,18 +1,3 @@
 {
-  "items": [
-    {
-      "id": "world-ingame",
-      "source": "captures/hud_ingame.png",
-      "title": "Геймплей · без HUD",
-      "category": "gameplay",
-      "description": "Кастомный HUD полностью вырезан: в кадре только ванильный хотбар. Модули при этом работают как раньше — включаются биндами, настройки хранятся в конфигах."
-    },
-    {
-      "id": "pause-menu",
-      "source": "captures/clickgui_main.png",
-      "title": "Пауза · без ClickGui",
-      "category": "gameplay",
-      "description": "ClickGui удалён целиком: клавиша открытия больше ничего не показывает, пауза — обычная ванильная. Экраны альт-менеджера и прочие меню остались."
-    }
-  ]
+  "items": []
 }
