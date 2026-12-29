@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zombie Client — ClickGUI: 10 лаяутов</title>
+<link rel="stylesheet" href="src/app.css">
+</head>
+<body>
+<div id="lab">
+  <header class="lab-bar">
+    <div class="lab-brand">
+      <span class="mark" aria-hidden="true"></span>
+      <span class="name">Zombie</span>
+      <span class="what">ClickGUI lab</span>
+    </div>
+    <nav class="lab-tabs" id="layoutTabs" aria-label="Лаяуты"></nav>
+    <div class="lab-tools">
+      <label class="lab-select"><span>тема</span><select id="themeSelect" aria-label="Тема"></select></label>
+      <button class="lab-btn" id="resetBtn" type="button" title="Сбросить правки модулей и настройки">сброс</button>
+    </div>
+  </header>
+
+  <div class="lab-stage" id="stage">
+    <div class="lab-viewport" id="viewport">
+      <div class="lab-screen" id="screen"></div>
+    </div>
+  </div>
+
+  <footer class="lab-foot" id="layoutNotes"></footer>
+</div>
+<script src="src/data.js"></script>
+<script src="src/core.js"></script>
+<script src="src/parts.js"></script>
+<script src="src/render.js"></script>
+<script>window.LAYOUTS = [];</script>
+<script src="src/layouts/a_hub.js"></script>
+<script src="src/layouts/b_shelf.js"></script>
+<script src="src/layouts/c_palette.js"></script>
+<script src="src/layouts/d_stage.js"></script>
+<script src="src/layouts/e_board.js"></script>
+<script src="src/layouts/f_windows.js"></script>
+<script src="src/layouts/g_timeline.js"></script>
+<script src="src/layouts/h_themes.js"></script>
+<script src="src/layouts/i_tiles.js"></script>
+<script src="src/layouts/j_posters.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
