@@ -122,6 +122,9 @@
     .empty.visible { display: block; }
     .empty strong { display: block; margin-bottom: 8px; color: var(--text); font-size: 18px; }
     .reset { margin-top: 18px; padding: 9px 15px; border: 1px solid var(--mint); border-radius: 8px; background: transparent; color: var(--mint); cursor: pointer; }
+    .refs-sheet { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; background: #05080b; }
+    .refs-note { color: var(--muted); font-size: 12px; margin: 10px 0 34px; }
+    .refs-note a { color: var(--mint); text-decoration: none; }
     .process { margin: 0 0 34px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
     .process summary { padding: 15px 18px; cursor: pointer; color: var(--text); font-size: 14px; font-weight: 700; }
     .process-content { padding: 0 18px 18px; color: var(--muted); font-size: 12px; }
@@ -203,6 +206,10 @@
       <div class="empty" id="empty"><strong>Ничего не найдено</strong><span>Попробуйте другой запрос или сбросьте фильтр.</span><br><button class="reset" id="reset" type="button">Сбросить фильтры</button></div>
       <noscript><p class="notice">Для галереи нужен JavaScript. Исходные снимки доступны в папке <code>captures/</code>.</p></noscript>
     </main>
+
+    <div class="section-heading"><h2>Референсы · раскладка</h2><span class="result-count">10 схем — выбери номера</span></div>
+    <a href="refs/layout-refs.jpg" target="_blank" rel="noopener"><img class="refs-sheet" src="refs/layout-refs.jpg" alt="Лист референсов раскладки ClickGui: 10 пронумерованных схем интерфейсов"></a>
+    <p class="refs-note">Клик по листу откроет полный размер. Напиши номера понравившихся схем (можно несколько или микс) — под выбранную раскладку соберу референсы по дизайну: шрифты, углы, цвет, фактуру.</p>
 
     <details class="process">
       <summary>Как обновить реальные превью</summary>
