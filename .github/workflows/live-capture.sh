@@ -344,6 +344,20 @@ shot hud_ingame
 if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     echo "=== Running atmosphere showcase: weather by time, snow edges, rain puddles, Ambience page ==="
     focus_window
+    # Backdrop for the GUI frames: clear sunset light, HUD hidden so the
+    # module list / island / hotbar do not clutter the menu shots.
+    xdotool key --clearmodifiers slash 2>/dev/null || true
+    sleep 0.4
+    xdotool type --delay 40 "time set 9000" 2>/dev/null || true
+    xdotool key --clearmodifiers Return 2>/dev/null || true
+    sleep 1.2
+    xdotool key --clearmodifiers slash 2>/dev/null || true
+    sleep 0.4
+    xdotool type --delay 40 "weather clear" 2>/dev/null || true
+    xdotool key --clearmodifiers Return 2>/dev/null || true
+    sleep 1.2
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.6
     # --- ClickGui animation frames (stitched into a video locally):
     # open (panel settle + rows rise) -> tab switch (accent bar springs) ->
     # row expand -> live search -> close.
@@ -400,6 +414,8 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     printf '%s
 ' "t6000|wclear|boss" > "$RUN/config/zombie/ambience_shot.txt"
     sleep 7.0
+    xdotool key --clearmodifiers F1 2>/dev/null || true
+    sleep 0.5
     fast_shot "atmo_hud"
     rm -f "$RUN/config/zombie/ambience_shot.txt"
     xdotool key --clearmodifiers F1 2>/dev/null || true

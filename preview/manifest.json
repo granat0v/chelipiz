@@ -1,35 +1,35 @@
 {
   "items": [
     {
-      "id": "gui-visuals",
+      "id": "plate-visuals",
       "source": "captures/gui_visuals.png",
       "title": "ClickGui · Визуал",
       "category": "interface",
       "description": "Master-detail как приборная пластина: слева каталог модулей с номерами, справа настройки выбранного (Breadcrumbs). Интерфейс — IBM Plex Sans, цифры и статусы — Plex Mono; акцент только у включённого состояния."
     },
     {
-      "id": "gui-list",
+      "id": "plate-combat",
       "source": "captures/gui_combat.png",
       "title": "ClickGui · Бой",
       "category": "interface",
       "description": "Категория «Бой»: один модуль — справа его настройки. Тихая графика, волосяные линии, состояние пишется словом «вкл»."
     },
     {
-      "id": "gui-search",
+      "id": "plate-search",
       "source": "captures/gui_search.png",
       "title": "ClickGui · поиск",
       "category": "interface",
       "description": "Живой поиск по всем категориям: слева результаты, справа сразу настройки найденного модуля (FullBright включён)."
     },
     {
-      "id": "gui-atmo",
+      "id": "plate-atmo",
       "source": "captures/atmo_clickgui_page.png",
       "title": "ClickGui · Атмосфера",
       "category": "interface",
       "description": "Страница «Атмосфера»: заголовок и списки — IBM Plex Sans, счётчики и статусы — Plex Mono."
     },
     {
-      "id": "hud-ingame",
+      "id": "plate-hud",
       "source": "captures/hud_ingame.png",
       "title": "HUD в игре",
       "category": "interface",
