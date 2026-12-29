@@ -1538,6 +1538,3 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return true;
     }
 }
-turn true;
-    }
-}
