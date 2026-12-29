@@ -50,6 +50,11 @@ on:
         required: false
         default: false
         type: boolean
+      only_clickgui:
+        description: Fast-capture the ClickGui «Папки» (folders, settings panel, menus, search, settings pages)
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
