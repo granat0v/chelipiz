@@ -61,6 +61,14 @@
   Core.resetModule = (m) => { for (const s of m.settings) S.val[key(m, s)] = norm(s); };
   Core.bind = (m) => S.bind[m.cls || m.name] || '';
   Core.setBind = (m, b) => { S.bind[m.cls || m.name] = b || ''; };
+  // открытая панель настроек переживает закрытие ClickGUI: имя модуля лежит в localStorage
+  const OPEN_KEY = 'zombie.clickgui.open';
+  Core.open = () => { try { return localStorage.getItem(OPEN_KEY) || ''; } catch (e) { return Core._open || ''; } };
+  Core.setOpen = (name) => {
+    Core._open = name || '';
+    try { name ? localStorage.setItem(OPEN_KEY, name) : localStorage.removeItem(OPEN_KEY); } catch (e) { /* file:// */ }
+  };
+
   Core.hidden = (m) => S.val[m.name + '\u0000@hide'] === true;
   Core.hide = (m, v) => { S.val[m.name + '\u0000@hide'] = !!v; };
   Core.visible = (m) => !Core.hidden(m);

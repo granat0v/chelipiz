@@ -169,7 +169,7 @@
   const restore = (snap) => { Object.assign(Core.S.on, snap.on); Object.assign(Core.S.val, snap.val); Object.assign(Core.S.bind, snap.bind); };
 
   P.pagesModal = (host, start = 'themes') => {
-    const TABS = [['themes', 'Темы'], ['configs', 'Конфиги'], ['accounts', 'Аккаунты'], ['keys', 'Клавиши']];
+    const TABS = [['iface', 'Интерфейс'], ['themes', 'Темы'], ['configs', 'Конфиги'], ['accounts', 'Аккаунты'], ['keys', 'Клавиши']];
     let page = start;
     const tabs = h('div', { class: 'pm-tabs', role: 'tablist' });
     const body = h('div', { class: 'pm-body scroll' });
@@ -179,11 +179,19 @@
         b.addEventListener('click', () => { page = id; paint(); });
         return b;
       }));
-      body.replaceChildren(page === 'themes' ? themes(host) : page === 'configs' ? configsBlock(host, paint) : page === 'accounts' ? accountsBlock(host, paint) : keysBlock(host, paint));
+      body.replaceChildren(page === 'iface' ? ifaceBlock(host) : page === 'themes' ? themes(host) : page === 'configs' ? configsBlock(host, paint) : page === 'accounts' ? accountsBlock(host, paint) : keysBlock(host, paint));
     };
     paint();
-    host.modal({ title: 'Разделы', width: 500, body: h('div', { class: 'pm' }, tabs, body) });
+    host.modal({ title: 'Настройки', width: 540, body: h('div', { class: 'pm' }, tabs, body) });
   };
+
+  function ifaceBlock(host) {
+    const m = D.modules.find(x => x.name === 'Interface');
+    if (!m) return h('div', { class: 'pm-hint', text: 'Модуль Interface не найден в данных.' });
+    return h('div', { class: 'pm-block' },
+      h('div', { class: 'pm-hint', text: 'Материал меню и HUD. Эти настройки всегда включены и в папки не попадают.' }),
+      P.meters(m, { host, onChange: () => { host.reload && host.reload(); } }));
+  }
 
   function themes(host) {
     const grid = h('div', { class: 'th-grid' });
