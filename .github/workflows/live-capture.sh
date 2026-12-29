@@ -123,7 +123,7 @@ online-mode=false
 allow-flight=true
 spawn-protection=0
 EOF
-if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
+if [ "${AQUA_ONLY_BH:-}" = "1" ] || [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ] || [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ] || [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ] || [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     echo 'level-type=minecraft\:flat' >> server.properties
 fi
 
@@ -193,6 +193,32 @@ EOF
 
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
+elif [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": false},
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "TargetEsp": {"enabled": true},
+  "Esp": {"enabled": true},
+  "BlockEsp": {"enabled": true},
+  "SwingAnimation": {"enabled": true},
+  "Interface": {"enabled": true},
+  "ClickGUI": {"enabled": false, "bind": 344}
+}
+EOF
+    # second saved config for the configs page + a hidden module for the folder menu
+    cat > "$RUN/config/zombie/clickgui.properties" <<'EOF'
+hidden=Trails,Halo
+EOF
+    mkdir -p "$RUN/Zombie/configs"
+    cat > "$RUN/Zombie/configs/PvP.ac" <<'EOF'
+{"format":"zombie-config","version":1,"modules":{},"theme":"Midnight"}
+EOF
+    cat > "$RUN/Zombie/configs/Хайп.ac" <<'EOF'
+{"format":"zombie-config","version":1,"modules":{},"theme":"Midnight"}
+EOF
 elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
@@ -340,6 +366,104 @@ sleep 20
 focus_window
 shot hud_ingame
 
+if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+    echo "=== Running ClickGUI «Папки» showcase ==="
+    focus_window
+    # The window is 1280x720; the ClickGui draws on a 960x540 logical field, so one logical
+    # unit is 1.3333 X11 pixels (logical (x, y) -> X11 (x * 4/3, y * 4/3)).
+    # Window: 660x504 at logical x=150 (X11 200), y=18 (X11 24). Tabs at logical y=64..102
+    # (X11 85..136) with the strip at X11 y=110. Cards: grid starts at logical (160, 102),
+    # three columns of 206.67 px, 96 px high, 8 px apart (X11 column step 287, row step 139).
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    sleep 2.6
+    fast_shot "clickgui_folders"
+    # open the settings panel of the first Visuals card (click its body, not the switch)
+    xdotool mousemove --sync 300 190 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 1.6
+    fast_shot "clickgui_popup"
+    # second card in the same folder: the window slides the other way and the panel flips to the left
+    xdotool mousemove --sync 587 190 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 1.6
+    fast_shot "clickgui_popup_right"
+    # module menu on the third card (right button)
+    xdotool mousemove --sync 874 190 2>/dev/null || true
+    sleep 0.4
+    xdotool click 3 2>/dev/null || true
+    sleep 1.4
+    fast_shot "clickgui_module_menu"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.5
+    # folder menu on the Combat tab (right button)
+    xdotool mousemove --sync 140 110 2>/dev/null || true
+    sleep 0.4
+    xdotool click 3 2>/dev/null || true
+    sleep 1.4
+    fast_shot "clickgui_folder_menu"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.5
+    # search: type "esp" while the frame is focused
+    xdotool mousemove --sync 400 400 2>/dev/null || true
+    xdotool click 1 2>/dev/null || true
+    sleep 0.4
+    xdotool key --clearmodifiers slash 2>/dev/null || true
+    sleep 0.4
+    xdotool type --delay 180 "esp" 2>/dev/null || true
+    sleep 1.2
+    fast_shot "clickgui_search"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.4
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.6
+    # gear -> Settings modal, Interface page (default)
+    xdotool mousemove --sync 985 55 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 1.8
+    fast_shot "clickgui_page_interface"
+    # pages modal: 540x432 at logical (210, 36) -> X11 (280, 48), chips at logical y=81 (X11 108),
+    # first chip x=228 (X11 304), chip pitch ~100 logical (133 X11): Themes 2nd, Configs 3rd,
+    # Accounts 4th, Keys 5th.
+    xdotool mousemove --sync 431 108 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 1.6
+    fast_shot "clickgui_page_themes"
+    xdotool mousemove --sync 555 108 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 1.6
+    fast_shot "clickgui_page_configs"
+    xdotool mousemove --sync 690 108 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "clickgui_page_accounts"
+    xdotool mousemove --sync 804 108 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 1.6
+    fast_shot "clickgui_page_keys"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.8
+    # back on the frame: bind modal from a module menu
+    xdotool mousemove --sync 587 190 2>/dev/null || true
+    sleep 0.4
+    xdotool click 3 2>/dev/null || true
+    sleep 1.0
+    xdotool mousemove --sync 620 218 2>/dev/null || true
+    sleep 0.3
+    xdotool click 1 2>/dev/null || true
+    sleep 1.4
+    fast_shot "clickgui_bind_modal"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.6
+    ls -l "$CAP"/clickgui_*.png 2>&1 || true
+    exit 0
+fi
 
 if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     echo "=== Running atmosphere showcase: weather by time, snow edges, rain puddles, Ambience page ==="
