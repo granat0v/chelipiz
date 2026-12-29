@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ClickGUI «Папки» Zombie Client — реальные скриншоты из живой игры">
+  <title>ClickGUI «Папки» — живые скриншоты</title>
+  <style>
+    @font-face {
+      font-family: "Zombie Sans";
+      src: url("../../src/client/resources/assets/zombie/fonts/plex-sans.ttf") format("truetype");
+      font-weight: 400 600;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Zombie Slab";
+      src: url("../../src/client/resources/assets/zombie/fonts/kelly-slab.ttf") format("truetype");
+      font-display: swap;
+    }
+    :root {
+      color-scheme: dark;
+      --bg: #0B0B0D;
+      --surface: #141416;
+      --raised: #1B1B1E;
+      --line: #26262A;
+      --text: #EEEDE8;
+      --muted: #9A9A93;
+      --accent: #F0442E;
+      --accent-dim: #3A1710;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Zombie Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.5;
+    }
+    body.modal-open { overflow: hidden; }
+    a { color: var(--accent); }
+    .shell { width: min(1380px, 100%); margin: 0 auto; padding: 0 28px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+      padding: 20px 0; border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 13px; font-weight: 700; letter-spacing: .12em; }
+    .brand img { width: 28px; height: 28px; object-fit: contain; }
+    .brand span span { color: var(--muted); font-weight: 400; }
+    .top-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; }
+    .top-links a { color: var(--muted); text-decoration: none; transition: color .2s; }
+    .top-links a:hover { color: var(--accent); }
+    .hero { padding: 52px 0 30px; }
+    .eyebrow { margin: 0 0 14px; color: var(--accent); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 0 0 18px; font-family: "Zombie Slab", Georgia, serif; font-size: clamp(34px, 5vw, 58px); line-height: 1.04; font-weight: 400; }
+    h1 em { color: var(--accent); font-style: normal; }
+    .hero-copy { margin: 0; max-width: 70ch; color: var(--muted); font-size: 15px; }
+    .stats { display: flex; gap: 26px; margin-top: 26px; }
+    .stat strong { display: block; font-size: 26px; }
+    .stat span { color: var(--muted); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; }
+    .notice {
+      display: flex; align-items: center; gap: 10px;
+      margin: 26px 0 0; padding: 12px 16px;
+      border: 1px solid var(--line); border-radius: 10px;
+      background: var(--surface); color: var(--muted); font-size: 13px;
+    }
+    .notice-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 34px 0 18px; }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter {
+      padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px;
+      background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px;
+      transition: color .2s, border-color .2s, background .2s;
+    }
+    .filter:hover { color: var(--text); }
+    .filter[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent); color: var(--text); }
+    .search input {
+      width: 280px; max-width: 100%; padding: 9px 14px;
+      border: 1px solid var(--line); border-radius: 8px;
+      background: var(--surface); color: var(--text); font: inherit; font-size: 13px;
+    }
+    .search input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+    .section-heading h2 { margin: 0; font-size: 17px; font-weight: 600; }
+    .result-count { color: var(--muted); font-size: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; padding-bottom: 20px; }
+    .card {
+      display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+      transition: border-color .2s, transform .2s;
+    }
+    .card:hover { border-color: var(--accent); }
+    .card-open { display: block; padding: 0; border: 0; background: none; text-align: left; cursor: zoom-in; width: 100%; }
+    .card-image { display: block; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+    .card-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .card-copy { display: block; padding: 13px 15px 4px; }
+    .card-copy strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .card-description { display: block; color: var(--muted); font-size: 12.5px; }
+    .card-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 15px 13px; font-size: 11px; color: var(--muted); }
+    .card-meta a { text-decoration: none; }
+    .card-meta a:hover { text-decoration: underline; }
+    .empty { display: none; padding: 40px 0; text-align: center; color: var(--muted); }
+    .empty.visible { display: block; }
+    dialog.lightbox {
+      width: min(1200px, 94vw); max-width: 94vw; padding: 0;
+      border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text);
+    }
+    dialog.lightbox::backdrop { background: rgba(0, 0, 0, .78); }
+    .lightbox-head { display: flex; justify-content: space-between; gap: 16px; padding: 16px 20px 12px; }
+    .lightbox-head h3 { margin: 0 0 4px; font-size: 16px; }
+    .lightbox-head p { margin: 0; color: var(--muted); font-size: 13px; }
+    .lightbox-close {
+      align-self: start; padding: 4px 11px; border: 1px solid var(--line); border-radius: 7px;
+      background: var(--raised); cursor: pointer; font-size: 18px; line-height: 1.2; color: var(--text);
+    }
+    .lightbox-close:hover { border-color: var(--accent); color: var(--accent); }
+    .lightbox-image-wrap { background: #000; display: flex; align-items: center; justify-content: center; }
+    .lightbox-image { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; }
+    .lightbox-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 13px 20px 17px; color: var(--muted); font-size: 12px; }
+    .lightbox-nav { display: flex; gap: 8px; }
+    .lightbox-nav button { padding: 7px 11px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); cursor: pointer; color: var(--text); }
+    .lightbox-nav button:hover { border-color: var(--accent); color: var(--accent); }
+    footer { padding: 26px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+    footer code { color: var(--text); }
+    @media (max-width: 700px) {
+      .shell { padding: 0 16px; }
+      .search input { width: 100%; }
+      .lightbox-foot { flex-direction: column; align-items: start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="topbar">
+        <div class="brand"><img src="../../art/logo.svg" alt=""><span>ZOMBIE <span>/ CLIENT</span></span></div>
+        <nav class="top-links" aria-label="Ссылки">
+          <a href="../../clickgui.html">Прототип ClickGUI</a>
+          <a href="../../preview/index.html">Все превью</a>
+          <a href="#how">Как это снято</a>
+        </nav>
+      </div>
+      <section class="hero">
+        <p class="eyebrow">Live capture · ClickGUI «Папки»</p>
+        <h1>ClickGUI «Папки»<br><em>в живой игре</em></h1>
+        <p class="hero-copy">
+          Настоящий Java-клиент Zombie Client в Minecraft 1.21.11: окно ClickGUI, панель настроек,
+          меню модулей и папок, поиск и все страницы настроек — кадры сняты из запущенного клиента
+          в Xvfb-сессии на GitHub Actions, без макетов и дорисовок.
+        </p>
+        <div class="stats" aria-label="Сводка">
+          <div class="stat"><strong id="total-count">—</strong><span>кадров</span></div>
+          <div class="stat"><strong>сборка</strong><span>GitHub Actions · зелёная</span></div>
+        </div>
+        <p class="notice"><span class="notice-dot"></span>Это архив реальных захватов. Клик по кадру открывает его в полном размере.</p>
+      </section>
+    </header>
+
+    <main>
+      <section class="toolbar" aria-label="Фильтры">
+        <div class="filters" id="filters">
+          <button class="filter" type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button class="filter" type="button" data-filter="window" aria-pressed="false">Окно и панели</button>
+          <button class="filter" type="button" data-filter="menu" aria-pressed="false">Меню и поиск</button>
+          <button class="filter" type="button" data-filter="pages" aria-pressed="false">Страницы настроек</button>
+        </div>
+        <label class="search"><input id="search" type="search" placeholder="Найти кадр…" aria-label="Поиск по кадрам"></label>
+      </section>
+      <div class="section-heading"><h2>Кадры из игры</h2><span class="result-count" id="result-count" aria-live="polite"></span></div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty"><strong>Ничего не найдено</strong><br><span>Попробуйте другой запрос или сбросьте фильтр.</span><br><button class="reset filter" id="reset" type="button">Сбросить фильтры</button></div>
+    </main>
+
+    <footer id="how">
+      <p><strong>Как это снято.</strong> Воркфлоу <code>.github/workflows/live-capture.yml</code> с входом
+      <code>only_clickgui</code> поднимает Xvfb 1280×720, запускает клиент через <code>gradle runClient</code>,
+      открывает ClickGUI правым Shift и проходит сценарий xdotool-кликами: папки → панель настроек → меню
+      модуля → меню папки → поиск → страницы настроек → модалка бинда. Кадры лежат в <code>captures/</code>,
+      копии для этой страницы — в <code>process/clickgui-live/shots/</code>.</p>
+      <p>Пересобрать галерею: <code>python3 process/clickgui-live/build.py</code> ·
+      Поднять страницу: <code>python3 process/clickgui-live/serve.py</code></p>
+    </footer>
+  </div>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-head">
+      <div><h3 id="lightbox-title"></h3><p id="lightbox-description"></p></div>
+      <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Закрыть">×</button>
+    </div>
+    <div class="lightbox-image-wrap"><img class="lightbox-image" id="lightbox-image" alt=""></div>
+    <div class="lightbox-foot">
+      <a id="lightbox-original" href="#" target="_blank" rel="noopener">Открыть исходный PNG ↗</a>
+      <div class="lightbox-nav"><button id="previous" type="button" aria-label="Предыдущий кадр">←</button><button id="next" type="button" aria-label="Следующий кадр">→</button></div>
+    </div>
+  </dialog>
+
+  <script src="gallery-data.js"></script>
+  <script>
+    (() => {
+      const items = Array.isArray(window.CLICKGUI_SHOTS) ? window.CLICKGUI_SHOTS : [];
+      const groupOf = item => item.group || "window";
+      const categoryLabels = { window: "Окно и панели", menu: "Меню и поиск", pages: "Страницы настроек" };
+      const grid = document.getElementById("grid");
+      const empty = document.getElementById("empty");
+      const resultCount = document.getElementById("result-count");
+      const search = document.getElementById("search");
+      const filters = [...document.querySelectorAll("[data-filter]")];
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImage = document.getElementById("lightbox-image");
+      const lightboxTitle = document.getElementById("lightbox-title");
+      const lightboxDescription = document.getElementById("lightbox-description");
+      const lightboxOriginal = document.getElementById("lightbox-original");
+      let activeFilter = "all";
+      let visibleItems = [];
+      let currentIndex = -1;
+
+      const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+      document.getElementById("total-count").textContent = items.length;
+      if (!items.length) {
+        empty.classList.add("visible");
+        empty.querySelector("strong").textContent = "Кадры ещё не собраны";
+        empty.querySelector("span").textContent = "Запустите python3 process/clickgui-live/build.py";
+        resultCount.textContent = "0 кадров";
+        return;
+      }
+
+      function render() {
+        const query = search.value.trim().toLocaleLowerCase("ru");
+        visibleItems = items.filter(item => {
+          const group = groupOf(item);
+          const searchable = `${item.title} ${item.description} ${categoryLabels[group] || ""}`.toLocaleLowerCase("ru");
+          return (activeFilter === "all" || group === activeFilter) && (!query || searchable.includes(query));
+        });
+        resultCount.textContent = `Показано ${visibleItems.length} из ${items.length}`;
+        empty.classList.toggle("visible", visibleItems.length === 0);
+        grid.innerHTML = visibleItems.map((item, index) => {
+          const group = groupOf(item);
+          return `<article class="card">
+            <button class="card-open" type="button" data-open="${escapeHtml(item.id)}" aria-label="Открыть кадр: ${escapeHtml(item.title)}">
+              <span class="card-image"><img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}" loading="${index < 3 ? "eager" : "lazy"}" decoding="async"></span>
+              <span class="card-copy"><strong>${escapeHtml(item.title)}</strong><span class="card-description">${escapeHtml(item.description)}</span></span>
+            </button>
+            <div class="card-meta"><span>${escapeHtml(categoryLabels[group] || group)}</span><a href="${escapeHtml(item.image)}" target="_blank" rel="noopener">PNG ↗</a></div>
+          </article>`;
+        }).join("");
+      }
+
+      function showItem(index) {
+        if (!visibleItems.length) return;
+        currentIndex = (index + visibleItems.length) % visibleItems.length;
+        const item = visibleItems[currentIndex];
+        lightboxTitle.textContent = item.title;
+        lightboxDescription.textContent = item.description;
+        lightboxImage.src = item.image;
+        lightboxImage.alt = item.title;
+        lightboxOriginal.href = item.image;
+        if (!lightbox.open) lightbox.showModal();
+        document.body.classList.add("modal-open");
+      }
+
+      grid.addEventListener("click", event => {
+        const button = event.target.closest("[data-open]");
+        if (!button) return;
+        const index = visibleItems.findIndex(item => item.id === button.dataset.open);
+        if (index >= 0) showItem(index);
+      });
+      filters.forEach(button => button.addEventListener("click", () => {
+        activeFilter = button.dataset.filter;
+        filters.forEach(other => other.setAttribute("aria-pressed", String(other === button)));
+        render();
+      }));
+      search.addEventListener("input", render);
+      document.getElementById("reset").addEventListener("click", () => {
+        search.value = "";
+        activeFilter = "all";
+        filters.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.filter === "all")));
+        render();
+      });
+      document.getElementById("lightbox-close").addEventListener("click", () => lightbox.close());
+      document.getElementById("previous").addEventListener("click", () => showItem(currentIndex - 1));
+      document.getElementById("next").addEventListener("click", () => showItem(currentIndex + 1));
+      lightbox.addEventListener("close", () => document.body.classList.remove("modal-open"));
+      lightbox.addEventListener("click", event => { if (event.target === lightbox) lightbox.close(); });
+      document.addEventListener("keydown", event => {
+        if (!lightbox.open) return;
+        if (event.key === "ArrowLeft") showItem(currentIndex - 1);
+        if (event.key === "ArrowRight") showItem(currentIndex + 1);
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>
