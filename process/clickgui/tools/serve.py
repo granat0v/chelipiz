@@ -24,6 +24,7 @@ DESIGN_SRC = ROOT / 'design/clickgui'
 DESIGN_PAGE = ROOT / 'design/clickgui.html'
 
 live_index = '''<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Папки — ClickGUI</title>
+<style>@font-face{font-family:'Kelly Slab';src:url(/fonts/kelly-slab.ttf) format('truetype');font-display:swap}</style>
 <link rel="stylesheet" href="/src/app.css"></head><body>
 <div id="lab">
   <div class="lab-bar">
@@ -66,9 +67,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 if DESIGN_SRC in f.parents and f.is_file():
                     return self.send(f.read_bytes(), TYPES.get(f.suffix, 'text/plain; charset=utf-8'))
                 return self.not_found()
-            if path.startswith('/fonts/') and path.split('/')[-1] in ('plex-sans.ttf', 'plex-mono.ttf'):
+            if path.startswith('/fonts/') and path.split('/')[-1] in ('plex-sans.ttf', 'plex-mono.ttf', 'kelly-slab.ttf'):
                 return self.send((FONT_DIR / path.split('/')[-1]).read_bytes(), TYPES['.ttf'])
             return self.not_found()
+        if path.startswith('/fonts/'):
+            name = path.split('/')[-1]
+            if name in ('plex-sans.ttf', 'plex-mono.ttf', 'kelly-slab.ttf'):
+                return self.send((FONT_DIR / name).read_bytes(), TYPES['.ttf'])
         if not LIVE:
             if path in ('/', '/index.html', '/clickgui.html'):
                 return self.send(PAGE.read_bytes(), TYPES['.html'])
@@ -80,7 +85,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if SRC in f.parents and f.is_file():
                 return self.send(f.read_bytes(), TYPES.get(f.suffix, 'text/plain; charset=utf-8'))
             # шрифты живут в ресурсах клиента, а не рядом со страницей
-            if f.name in ('plex-sans.ttf', 'plex-mono.ttf') and (FONT_DIR / f.name).is_file():
+            if f.name in ('plex-sans.ttf', 'plex-mono.ttf', 'kelly-slab.ttf') and (FONT_DIR / f.name).is_file():
                 return self.send((FONT_DIR / f.name).read_bytes(), TYPES['.ttf'])
         return self.not_found()
 
