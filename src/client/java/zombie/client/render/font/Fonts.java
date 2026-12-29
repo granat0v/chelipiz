@@ -1,12 +1,12 @@
 package zombie.client.render.font;
 
 /**
- * Typefaces of the client, all sharing one glyph atlas. A strict grotesk hierarchy:
+ * Typefaces of the client, all sharing one glyph atlas. A strict geometric hierarchy:
  * <ul>
- *   <li>Inter Medium / SemiBold (OFL): body text and labels — neutral, engineering-grade.</li>
- *   <li>Inter Tight SemiBold: display face for titles and the module list — tighter, denser.</li>
- *   <li>Inter Tight Bold: the wordmark.</li>
- *   <li>Inter Tight Medium: secondary face for names and HUD captions (the Discord nick).</li>
+ *   <li>Jost Book / Medium (OFL): the wide geometric body face — even, calm, engineering-clean.</li>
+ *   <li>Jost Light: the wide thin display face — wordmark, page titles, the large captions.</li>
+ *   <li>Fira Sans Medium: the narrower secondary face for names and HUD captions (the Discord nick).</li>
+ *   <li>Fira Sans Regular: fallback for the rare glyphs the geometric face does not carry.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
@@ -16,11 +16,12 @@ public final class Fonts {
 
     private static final String ROOT = "/assets/zombie/fonts/";
 
-    public static final SdfFont TEXT = new SdfFont("Inter Medium", ROOT + "inter_medium.ttf", ATLAS);
-    public static final SdfFont TEXT_BOLD = new SdfFont("Inter SemiBold", ROOT + "inter_semibold.ttf", ATLAS);
-    public static final SdfFont DISPLAY = new SdfFont("Inter Tight SemiBold", ROOT + "inter_tight_semibold.ttf", ATLAS);
-    public static final SdfFont BRAND = new SdfFont("Inter Tight Bold", ROOT + "inter_tight_bold.ttf", ATLAS);
-    public static final SdfFont NICK = new SdfFont("Inter Tight Medium", ROOT + "inter_tight_medium.ttf", ATLAS);
+    public static final SdfFont TEXT = new SdfFont("Jost Book", ROOT + "jost_book.ttf", ATLAS, 48f, 6, 0.22f);
+    public static final SdfFont TEXT_BOLD = new SdfFont("Jost Medium", ROOT + "jost_medium.ttf", ATLAS, 48f, 6, 0.18f);
+    public static final SdfFont DISPLAY = new SdfFont("Jost Book Display", ROOT + "jost_book.ttf", ATLAS, 48f, 6, 0.3f);
+    public static final SdfFont BRAND = new SdfFont("Jost Light", ROOT + "jost_light.ttf", ATLAS, 52f, 6, 0.1f);
+    public static final SdfFont NICK = new SdfFont("Fira Sans Medium", ROOT + "fira_medium.ttf", ATLAS, 48f, 6, 0.1f);
+    public static final SdfFont FALLBACK = new SdfFont("Fira Sans Regular", ROOT + "fira_regular.ttf", ATLAS, 48f, 6, 0.1f);
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
 
     public static final int LOGO_SIZE = 128;

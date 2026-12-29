@@ -346,6 +346,27 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     focus_window
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 3.5
+    # --- ClickGui animation frames (stitched into a video locally):
+    # closed lonely face -> logo hover wordmark -> page open (crystal cards) -> sun motif -> close.
+    # Panel is the default 800x480 centered on 1280x720, sidebar rows: visuals y=285, ambience y=371.
+    sleep 1.0
+    fast_shot "gui_closed"
+    xdotool mousemove --sync 328 151 2>/dev/null || true
+    for i in 01 02 03 04 05 06 07 08; do sleep 0.16; fast_shot "vid_logo_$i"; done
+    fast_shot "gui_logo_hover"
+    xdotool mousemove --sync 328 285 2>/dev/null || true
+    xdotool click 1 2>/dev/null || true
+    for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do sleep 0.12; fast_shot "vid_open_$i"; done
+    sleep 1.2
+    xdotool mousemove --sync 328 371 2>/dev/null || true
+    xdotool click 1 2>/dev/null || true
+    for i in 01 02 03 04 05 06 07 08 09 10; do sleep 0.12; fast_shot "vid_sun_$i"; done
+    sleep 1.0
+    xdotool click 1 2>/dev/null || true
+    for i in 01 02 03 04 05 06 07 08; do sleep 0.12; fast_shot "vid_close_$i"; done
+    sleep 0.8
+    fast_shot "gui_closed_again"
+    xdotool mousemove --sync 640 360 2>/dev/null || true
     # ClickGui layout variants have different nav geometry (logical 1024x576, uiScale 1.25):
     # pick the Visuals (slot 2) and Ambience (slot 4) click points from the requested layout.
     UI_VIS="180 245"; UI_AMB="180 348"

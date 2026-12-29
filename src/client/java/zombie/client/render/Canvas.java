@@ -655,27 +655,36 @@ public final class Canvas {
         }
         float screenSize = size * s;
         float k = screenSize / font.base();
+        SdfFont fallback = Fonts.FALLBACK;
         float startX = tx + s * x;
         float baseline = ty + s * cy + font.capHeight() * k * 0.5f;
         float penX = startX;
-        float bias = Math.max(0f, Math.min(0.22f, (15f - screenSize) * 0.03f)) + font.embolden();
+        float baseBias = Math.max(0f, Math.min(0.22f, (15f - screenSize) * 0.03f));
         int col = multiplyAlpha(argb, alpha);
         SdfFont.Glyph prev = null;
+        SdfFont prevFont = null;
         for (int i = 0; i < str.length(); ) {
             int cp = str.codePointAt(i);
             i += Character.charCount(cp);
-            SdfFont.Glyph g = font.glyph(cp);
+            SdfFont used = font;
+            if (used != fallback && !used.has(cp) && fallback.has(cp)) {
+                used = fallback;
+            }
+            float gk = screenSize / used.base();
+            SdfFont.Glyph g = used.glyph(cp);
             boolean digit = cp >= '0' && cp <= '9';
-            if (prev != null && !digit) {
-                penX += font.kerning(prev, g) * k;
+            if (prev != null && !digit && used == prevFont) {
+                penX += used.kerning(prev, g) * gk;
             }
-            float advance = digit ? font.digitAdvance() : g.advance();
-            float offset = digit ? (font.digitAdvance() - g.advance()) * 0.5f : 0f;
+            float advance = digit ? used.digitAdvance() : g.advance();
+            float offset = digit ? (used.digitAdvance() - g.advance()) * 0.5f : 0f;
             if (!g.empty()) {
-                glyph(font, g, penX + (g.xoff() + offset) * k, baseline + g.yoff() * k, k, col, bias);
+                glyph(used, g, penX + (g.xoff() + offset) * gk, baseline + g.yoff() * gk, gk, col,
+                        baseBias + used.embolden());
             }
-            penX += advance * k;
+            penX += advance * gk;
             prev = g;
+            prevFont = used;
         }
         return (penX - startX) / s;
     }
