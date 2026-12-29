@@ -105,6 +105,8 @@
     if (!view) return;
     const skin = view.skin;
     let i = want == null ? (themes.has(index) ? themes.get(index) : themeIndex) : want;
+    // в режиме шрифтов образцы всегда на теме «Зомби» — сравниваются только буквы
+    if (window.TYPO && window.TYPO.inFonts) i = 0;
     const t0 = D.themes[i] || D.themes[0];
     if (skin.forceLight && t0.dark) i = LIGHT[0] ?? i;
     if (skin.forceDark && !t0.dark) i = DARK[0] ?? i;
@@ -208,9 +210,31 @@
   }
 
   // эффекты дизайна живут ВНУТРИ окна, а не на фоне: .fxw вставляется в .fld-win / .fld-pop
+  // «.lab-screen[data-skin="glow"][data-spec="x"] …» → «.lab-screen[data-skin="glow"] …»
+  function fontsCss(css) {
+    return css.replace(/\.lab-screen\[data-skin="glow"\]\[data-spec="[a-z]+"\] /g, '.lab-screen[data-skin="glow"] ');
+  }
+
+  let fontsChrome = false;
+
   function decorate(screen, host, skin) {
     const gui = host.gui;
     const doc = screen.ownerDocument;
+    if (window.TYPO && window.TYPO.inFonts) {
+      // режим шрифтов: эффекты и палитра — от «Глоу», панель настроек держим как в «Глоу»,
+      // а гарнитуру заголовков ставит typefaces.js (style[data-spec-css] + inline на первом имени)
+      if (skin.fx) gui.querySelectorAll('.fld-win, .fld-pop').forEach((el) => {
+        if (el.querySelector(':scope > .fxw')) return;
+        const fx = doc.createElement('div');
+        fx.className = 'fxw fxw-' + skin.id;
+        fx.innerHTML = skin.fx;
+        el.prepend(fx);
+      });
+      const n = gui.querySelector('.fld-card-name');
+      const sp = window.TYPO.specimen;
+      if (n && sp) n.style.fontFamily = sp.family;
+      return;
+    }
     const ensure = () => {
       if (skin.fx) {
         gui.querySelectorAll('.fld-win, .fld-pop').forEach((el) => {
@@ -255,6 +279,7 @@
     stage.classList.toggle('has-prev', cur > 0);
     stage.classList.toggle('has-next', cur < N - 1);
     themeBtn.textContent = 'тема · ' + ((D.themes[themes.get(cur) ?? themeIndex] || D.themes[0]).name);
+    if (window.TYPO && window.TYPO.inFonts) return;
     try { history.replaceState(null, '', '#' + skin.id); } catch (e) { /* file:// */ }
   }
 
@@ -406,6 +431,7 @@
   // ---------------------------------------------------------------- старт
   const fromHash = (location.hash || '').slice(1);
   const found = SK.findIndex(s => s.id === fromHash);
+  const fontsMode = window.TYPO ? window.TYPO.inFonts : false;
   function applyHash(hash) {
     const hsh = (hash || '').slice(1);
     if (hsh.indexOf('type-') === 0 && window.TYPO) {
@@ -416,6 +442,10 @@
     }
     const si = SK.findIndex(s => s.id === hsh);
     if (si >= 0) { if (window.TYPO && window.TYPO.active) setMode('design'); cur = si; pos = cur; mountView(cur, 0); preload(); refreshShell(); place(false); }
+  }
+  if (fontsMode) {
+    document.body.classList.add('in-fonts');
+    [...modesEl.children].forEach(b => b.classList.toggle('on', b.dataset.mode === 'fonts'));
   }
   applyHash(location.hash);
   window.addEventListener('hashchange', () => applyHash(location.hash));

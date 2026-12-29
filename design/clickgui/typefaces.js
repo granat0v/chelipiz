@@ -6,6 +6,8 @@
   const Core = window.Core;
   const D = window.ZOMBIE_DATA;
 
+  let inFonts = (window.LAB_MODE || 'designs') === 'fonts';
+
   const box = document.getElementById('fontMode');
   const stageEl = document.getElementById('fontStage');
   const barEl = document.getElementById('fontBar');
@@ -13,26 +15,26 @@
 
   // ---------------------------------------------------------------- десять начертаний
   const SPECIMENS = [
-    { id: 'monts', name: 'Montserrat', family: '"Montserrat", sans-serif', weight: 300, size: 13.5, spacing: '.075em',
-      note: 'Геометрический гротеск, вес 300 в разрядку — широкие, тихие, «плакатные» заголовки.' },
-    { id: 'oswald', name: 'Oswald', family: '"Oswald", sans-serif', weight: 300, size: 15, spacing: '.02em',
-      note: 'Узкий высокий гротеск, вес 300 — вытянутые буквы, много строки на ширине.' },
-    { id: 'russo', name: 'Russo One', family: '"Russo One", sans-serif', weight: 400, size: 12, spacing: '.015em',
-      note: 'Плотный широкий гротеск, одно начертание — весомые, уверенные имена.' },
-    { id: 'comfortaa', name: 'Comfortaa', family: '"Comfortaa", sans-serif', weight: 400, size: 13, spacing: '.02em',
-      note: 'Округлый геометрический, вес 400 — мягкие, дружелюбные буквы.' },
-    { id: 'yeseva', name: 'Yeseva One', family: '"Yeseva One", serif', weight: 400, size: 13.5, spacing: '.01em',
-      note: 'Высококонтрастная антиква с каплей — заголовок как вывеска.' },
-    { id: 'cormorant', name: 'Cormorant', family: '"Cormorant", serif', weight: 400, size: 18, spacing: '.01em',
-      note: 'Тонкая высокая антиква, вес 400 — журнальный заголовок в 18 px.' },
-    { id: 'lora', name: 'Lora', family: '"Lora", serif', weight: 500, size: 14, spacing: '0',
-      note: 'Мягкая антиква с засечками, вес 500 — спокойная, читаемая.' },
-    { id: 'playfair', name: 'Playfair Display', family: '"Playfair Display", serif', weight: 500, size: 14, spacing: '-.01em',
-      note: 'Контрастная антиква, вес 500 — модная, с тонкими волосами.' },
-    { id: 'onest', name: 'Onest', family: '"Onest", sans-serif', weight: 500, size: 13.5, spacing: '0',
-      note: 'Нейтральный гротеск, вес 500 — ровный, современный, без украшений.' },
-    { id: 'tenor', name: 'Tenor Sans', family: '"Tenor Sans", sans-serif', weight: 400, size: 14.5, spacing: '.02em',
-      note: 'Широкий широкий гротеск без засечек, одно начертание — буквы как архитектурные.' },
+    { id: 'inter', name: 'Inter', family: '"Inter", sans-serif', weight: 500, size: 18, spacing: '-.005em',
+      note: 'Нейтральный гротеск, вес 500 — тот самый «системный» вид: ровные формы, плотная посадка.' },
+    { id: 'intertight', name: 'Inter Tight', family: '"Inter Tight", sans-serif', weight: 500, size: 18, spacing: '-.01em',
+      note: 'Межбуквенные интервалы ужаты — строка короче, заголовок собраннее.' },
+    { id: 'geist', name: 'Geist', family: '"Geist", sans-serif', weight: 500, size: 18, spacing: '-.005em',
+      note: 'Техничный гротеск с открытыми апертурами — чистый, чуть инженерный.' },
+    { id: 'golos', name: 'Golos Text', family: '"Golos Text", sans-serif', weight: 500, size: 17.5, spacing: '0',
+      note: 'Русский гротеск под кириллицу — одинаково ровно и в латинице, и в русских названиях.' },
+    { id: 'wix', name: 'Wix Madefor Text', family: '"Wix Madefor Text", sans-serif', weight: 500, size: 17, spacing: '-.005em',
+      note: 'Сделан под интерфейсы: спокойные пропорции, крупный x-высота, хорошо читается мелко.' },
+    { id: 'opensans', name: 'Open Sans', family: '"Open Sans", sans-serif', weight: 500, size: 17, spacing: '0',
+      note: 'Гуманистический гротеск, проверенный временем — нейтральный и очень читаемый.' },
+    { id: 'sourcesans', name: 'Source Sans 3', family: '"Source Sans 3", sans-serif', weight: 500, size: 17.5, spacing: '.005em',
+      note: 'Открытые формы, чуть шире — строки дышат, буквы не слипаются.' },
+    { id: 'rubik', name: 'Rubik', family: '"Rubik", sans-serif', weight: 500, size: 17.5, spacing: '.005em',
+      note: 'Скруглённые углы штрихов — мягкая геометрия, дружелюбнее остальных.' },
+    { id: 'commissioner', name: 'Commissioner', family: '"Commissioner", sans-serif', weight: 500, size: 17.5, spacing: '.005em',
+      note: 'Компактный гротеск с низким контрастом — спокойный рабочий вид.' },
+    { id: 'geologica', name: 'Geologica', family: '"Geologica", sans-serif', weight: 500, size: 17, spacing: '0',
+      note: 'Геометрический с широкими апертурами — сдержанный, почти без характера.' },
   ];
 
   // ---------------------------------------------------------------- образец
@@ -58,8 +60,11 @@
     return [
       '.fld-card-name', '.fld-brand', '.fld-pop-name', '.gui-modal-head b',
     ].map(sel => pre + sel).join(',\n') + ' { font-family: ' + s.family + '; font-weight: ' + s.weight + '; letter-spacing: ' + s.spacing + '; }\n' +
+      // как в референсе: одна гарнитура на весь интерфейс окна (кроме моно-метаданных)
+      pre + '.gui, ' + pre + '.gui :where(button, input, select, .fld-card-desc, .fld-tab) { font-family: ' + s.family + '; }\n' +
+      pre + '.fld-tab { font-weight: 400; }\n' +
       pre + '.fld-card-name { font-size: ' + s.size + 'px; line-height: 1.16; }\n' +
-      pre + '.fld-brand { font-size: 13.5px; }\n' +
+      pre + '.fld-brand { font-size: 14px; letter-spacing: ' + s.spacing + '; }\n' +
       pre + '.fld-pop-name { font-size: 16px; }\n' +
       pre + '.gui-modal-head b { font-size: 16px; }\n';
   };
@@ -248,8 +253,11 @@
     get index() { return cur; },
     get specimen() { return SPECIMENS[cur]; },
     list: SPECIMENS,
+    get inFonts() { return inFonts; },
     open(i) {
       active = true;
+      inFonts = true;
+      document.body.classList.add('in-fonts');
       box.hidden = false;
       if (i != null) cur = Math.max(0, Math.min(SPECIMENS.length - 1, i));
       layout();
@@ -258,6 +266,8 @@
     },
     close() {
       active = false;
+      inFonts = false;
+      document.body.classList.remove('in-fonts');
       box.hidden = true;
     },
     select(i) { go(i); },
