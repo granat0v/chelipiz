@@ -61,4 +61,6 @@ Each bundled mod remains licensed under its respective license terms; source cod
 - Both were taken from the Fontsource packages (`@fontsource/unbounded`, `@fontsource/onest`). The
   Latin and Cyrillic subsets are merged into one file each. The arrows and infinity sign come from
   Inter (SIL OFL 1.1) and are merged into the same files.
-
+- Solar (Bold), CC-BY-4.0, icon set distributed as npm `@iconify-json/solar` (1.2.18).
+  The 77 icons used by the client are listed in `art/icons/solar_bold_subset.json` and compiled into
+  `solar_icons.ttf` by `scripts/build_icon_font.py`; the icons are changed (scaled, outlines resolved).

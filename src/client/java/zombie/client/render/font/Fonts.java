@@ -7,7 +7,7 @@ package zombie.client.render.font;
  *       Medium for the Discord nickname.</li>
  *   <li>Onest (OFL): the secondary text face, not wide. Medium for body text, SemiBold for labels.
  *       Its arrows and the infinity sign are taken from Inter, merged into the same files.</li>
- *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
+ *   <li>Solar Bold (CC-BY-4.0): filled icons, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
  */
@@ -21,7 +21,7 @@ public final class Fonts {
     public static final SdfFont DISPLAY = new SdfFont("Unbounded Regular", ROOT + "unbounded_regular.ttf", ATLAS);
     public static final SdfFont BRAND = new SdfFont("Unbounded Light", ROOT + "unbounded_light.ttf", ATLAS);
     public static final SdfFont NICK = new SdfFont("Unbounded Medium", ROOT + "unbounded_medium.ttf", ATLAS);
-    public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
+    public static final SdfFont ICONS = new SdfFont("Solar Icons", ROOT + "solar_icons.ttf", ATLAS);
 
     public static final int LOGO_SIZE = 128;
     public static final int LOGO_SPREAD = 12;
