@@ -362,58 +362,59 @@ shot hud_ingame
 if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     echo "=== Running ClickGUI «Папки» showcase ==="
     focus_window
-    # Window 1280x720 with guiScale 2 gives uiScale 1.25 (logical field 1024x576): one logical
-    # unit is 1.25 X11 pixels. Window 660x504 at logical x=182, y=36 -> X11 (228, 45); it ends
-    # at X11 (1053, 675). Top bar logical y 36..82 (X11 45..103): search field logical x 618,
-    # y 45 -> X11 (773, 56); gear logical (976, 45) -> X11 (1220, 56).
-    # Tabs: strip X11 y 103..150, Visuals tab X11 x 145..250, Клиент tab X11 x ~400..500.
-    # Cards: 3 cols from logical x 192, card 206.67x96, gap 8 -> X11 cols start at 240/511/781,
-    # row 0 at X11 y 144..264 (center 204), row 1 at 278.
-    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
-    sleep 2.8
+    # Window 1280x720 with guiScale 2 gives uiScale 1.25 (logical field 1024x576): one logical unit
+    # is 1.25 X11 pixels. The window is 660x504 at logical x=182, y=36 -> X11 (228, 45), ending at
+    # X11 (1053, 675). Top bar logical y 36..82 (X11 45..103): search field at X11 (773, 56), gear
+    # at X11 (1220, 56). Tabs strip X11 y 103..150; the Visuals tab spans X11 x 144..250.
+    # Cards: three columns from logical x 192, 206.67x96 with an 8 gap -> X11 columns start at
+    # 240 / 511 / 781, rows at X11 y 144 and 278 (204 high centre is the first row).
+    # Screen (1024x576 logical) centre: X11 (640, 360).
+    open_clickgui() {
+        # every scene below closes exactly the layer it opened with one Esc, so the screen is
+        # always shut here and right Shift opens a fresh one
+        xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+        sleep 2.4
+    }
+    esc() {
+        xdotool key --clearmodifiers Escape 2>/dev/null || true
+        sleep 0.9
+    }
+    # --- 1. the window itself, with the Visuals folder open on the first tab
+    open_clickgui
     fast_shot "clickgui_folders"
-    # settings panel of the first Visuals card: the window slides right, the panel sits on the left
+    # --- 2. the settings panel of the first card: the window slides right, the panel sits left
     xdotool mousemove --sync 300 204 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.8
     fast_shot "clickgui_popup"
-    # a card from the left column: the window slides left, the panel sits on the right
+    esc
+    # --- 3. a card from the middle column: the window slides left, the panel sits right
+    open_clickgui
     xdotool mousemove --sync 600 204 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.8
     fast_shot "clickgui_popup_right"
-    # the panel's own X closes it; the click that follows flushes the double-click memory
-    xdotool mousemove --sync 1035 71 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 1.2
-    xdotool mousemove --sync 640 560 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 0.8
-    # module menu (right button) on the third card of the Visuals folder
+    esc
+    # --- 4. module menu (right button) on the third card
+    open_clickgui
     xdotool mousemove --sync 900 204 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.6
     fast_shot "clickgui_module_menu"
-    # clicking empty space closes the menu; then the folder menu of the Visuals tab
-    xdotool mousemove --sync 640 560 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 0.8
+    esc
+    # --- 5. folder menu (right button) on the Visuals tab: brings back the hidden Trails and Halo
+    open_clickgui
     xdotool mousemove --sync 200 130 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.6
     fast_shot "clickgui_folder_menu"
-    xdotool mousemove --sync 640 560 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 0.8
-    # search: click the field, type; the query works across folders
+    esc
+    # --- 6. search across folders
+    open_clickgui
     xdotool mousemove --sync 773 56 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
@@ -421,13 +422,10 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     xdotool type --delay 200 "esp" 2>/dev/null || true
     sleep 1.4
     fast_shot "clickgui_search"
-    # Esc clears the query, a second Esc drops the focus
-    xdotool key --clearmodifiers Escape 2>/dev/null || true
-    sleep 0.8
-    xdotool key --clearmodifiers Escape 2>/dev/null || true
-    sleep 0.8
-    # gear -> Settings modal. Chips at X11 y 161: Интерфейс 375, Темы 464, Конфиги 545,
-    # Аккаунты 640, Клавиши 736.
+    esc
+    # --- 7. the settings pages: gear opens the modal on the Interface page; chips sit at X11 y=161
+    # at Интерфейс 375, Темы 464, Конфиги 545, Аккаунты 640, Клавиши 736.
+    open_clickgui
     xdotool mousemove --sync 1220 56 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
@@ -453,20 +451,20 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_keys"
-    xdotool key --clearmodifiers Escape 2>/dev/null || true
-    sleep 1.0
-    # bind modal: right-click the second card, pick the first menu item ("Назначить клавишу")
+    esc
+    # --- 8. bind modal: right-click the second card, the first menu item starts a bind capture
+    open_clickgui
     xdotool mousemove --sync 600 204 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.2
-    xdotool mousemove --sync 650 240 2>/dev/null || true
+    xdotool mousemove --sync 650 224 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.6
     fast_shot "clickgui_bind_modal"
-    xdotool key --clearmodifiers Escape 2>/dev/null || true
-    sleep 0.8
+    esc
+    esc
     ls -l "$CAP"/clickgui_*.png 2>&1 || true
     exit 0
 fi
