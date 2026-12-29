@@ -6,7 +6,7 @@ window.LAYOUTS.push({
   parts: [['E', 'экран 960×540'], ['C', 'плитки-модули'], ['F', 'раскрытие в потоке'], ['F', 'настройки внутри плитки'], ['D', 'шапка-строка состояния']],
   meta: 'клик по плитке — раскрыть/свернуть<br>переключатель на плитке — включить<br>стрелки ← → — соседняя плитка',
   mount(host) {
-    const { h, W, D, iconEl, ic, toggle, isOn, getBind } = window.Core;
+    const { h, W, D, iconEl, toggle, isOn, getBind } = window.Core;
     const { LW } = window;
     const state = { open: 'ESP', query: '', cat: null };
     host.focusSearch = () => searchInput.focus();
@@ -40,16 +40,18 @@ window.LAYOUTS.push({
     win.append(head, scroll, foot);
     host.gui.append(win);
 
-    function tileWidth(m) {
-      // widths by name hash: 1, 2 or 3 units of the 6-column rhythm
-      let n = 0; for (const ch of m.name) n = (n * 31 + ch.charCodeAt(0)) % 7;
-      return n < 3 ? 2 : n < 5 ? 2 : 3;
+    function tileWidth(m, inCat, catSize) {
+      if (catSize <= 1) return 6;
+      if (catSize === 2) return 3;
+      if (catSize === 3) return 2;
+      // wider tiles for the first ones so rows tend to fill the 6-column rhythm
+      return inCat % 4 === 0 ? 3 : inCat % 4 === 3 ? 3 : 2;
     }
 
-    function tile(m) {
+    function tile(m, inCat, catSize) {
       const on = isOn(m);
       const open = state.open === m.name;
-      const span = open ? 6 : tileWidth(m);
+      const span = open ? 6 : tileWidth(m, inCat, catSize);
       const el = h('div', { class: 'tile' + (open ? ' open' : ''), style: {
         gridColumn: 'span ' + span, display: 'flex', flexDirection: 'column', minHeight: '0',
         background: open ? 'var(--panel-2)' : 'var(--well)', border: '1px solid ' + (open ? 'var(--line-strong)' : 'var(--line)'),
@@ -90,8 +92,8 @@ window.LAYOUTS.push({
         const catRow = h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', padding: '0 2px 8px' } });
         catRow.append(h('span', { class: 'ic sm' }), h('b', { style: { fontWeight: '500', fontSize: '12px' }, text: D.cats[cat] }),
           h('span', { class: 'count', text: mods.length + ' / ' + D.modules.filter(m => m.cat === cat).length + ' вкл. ' + mods.filter(isOn).length }));
-        const grid = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '8px', alignItems: 'start' } });
-        mods.forEach(m => grid.append(tile(m)));
+        const grid = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: '8px', alignItems: 'start' } });
+        mods.forEach((m, i) => grid.append(tile(m, i, mods.length)));
         sec.append(catRow, grid);
         scroll.append(sec);
       });

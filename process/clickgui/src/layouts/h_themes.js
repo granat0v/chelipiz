@@ -87,7 +87,8 @@ window.LAYOUTS.push({
     function slot(label, key) {
       const s = { label, key };
       const valEl = h('span', { style: { fontFamily: '"Plex Mono", monospace', fontSize: '10px', color: 'var(--faint)', minWidth: '56px', textAlign: 'right' } });
-      const inp = h('input', { class: 'range', type: 'range', min: 0, max: 100, step: 1, 'aria-label': label });
+      const inp = h('input', { class: 'range', type: 'range', min: 0, max: 100, step: 1, value: '100', 'aria-label': label });
+      inp.style.setProperty('--p', '100%');
       inp.addEventListener('input', () => {
         state[key] = Number(inp.value);
         applyMix();
@@ -134,7 +135,7 @@ window.LAYOUTS.push({
       }
       const base = D.themes.find(x => x.name === state.active) || D.themes[0];
       state.bg = 100; state.text = 100; state.a1 = 100; state.a2 = 100;
-      Object.values(sliders).forEach(s => { s.inp.value = 100; s.valEl.textContent = '100%'; });
+      Object.values(sliders).forEach(s => { s.inp.value = 100; s.inp.style.setProperty('--p', '100%'); s.valEl.textContent = '100%'; });
     }
 
     function paintPreview() {

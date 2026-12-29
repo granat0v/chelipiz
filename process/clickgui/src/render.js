@@ -40,6 +40,34 @@
     return wrap;
   };
 
+  /** Compact theme strip: how many themes fit, rest in a "все темы" modal. */
+  R.themeStrip = (host, opts = {}) => {
+    const box = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', minHeight: '0' } });
+    const grid = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' } });
+    const slots = (opts.rows || 2) * 2;
+    const paint = () => {
+      grid.replaceChildren();
+      D.themes.slice(0, slots).forEach((t, i) => {
+        const on = t.name === host.getTheme();
+        const card = h('button', { type: 'button', title: t.name, style: {
+          height: '30px', padding: '0 7px', display: 'flex', alignItems: 'center', gap: '6px', textAlign: 'left', cursor: 'pointer',
+          border: '1px solid ' + (on ? 'var(--accent)' : 'var(--line)'), borderRadius: '5px', background: t.bg, color: t.text, fontSize: '10px', fontWeight: '500',
+        } }, h('span', { style: { width: '7px', height: '14px', borderRadius: '2px', background: t.a1, flex: '0 0 auto' } }),
+          h('span', { class: 'ellipsis', style: { flex: '1' }, text: t.name }));
+        card.addEventListener('click', () => { host.setTheme(i); paint(); host.notify('Тема: ' + t.name); });
+        grid.append(card);
+      });
+    };
+    paint();
+    const more = h('button', { class: 'btn ghost', type: 'button', style: { height: '24px', fontSize: '11px', alignSelf: 'flex-start' } }, 'Все ' + D.themes.length + ' тем…');
+    more.addEventListener('click', () => {
+      const g = R.themeGrid(host, { cols: 4, h: '36px', gap: '8px', onChange: () => { paint(); } });
+      const close = host.modal({ title: 'Темы', width: 460, body: g });
+    });
+    box.append(grid, more);
+    return box;
+  };
+
   /** Plain configs header with create button, returns { el, refresh }. */
   R.configs = (host, opts = {}) => {
     const box = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } });

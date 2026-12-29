@@ -6,7 +6,7 @@ window.LAYOUTS.push({
   parts: [['E', 'окно 912×500'], ['D', 'фильтры-сегменты'], ['F', 'список с переключателями'], ['F', 'карточка модуля'], ['D', 'низ со статистикой']],
   meta: 'список слева, карточка справа<br>↑ ↓ — перебор модулей<br>ПКМ по модулю — бинд и скрытие',
   mount(host) {
-    const { h, W, D, iconEl, ic, toggle, isOn, getBind } = window.Core;
+    const { h, W, D, iconEl, toggle, isOn, getBind } = window.Core;
     const { LW } = window;
     const state = { query: '', cat: 'ALL', filter: 'all', index: 0 };
     host.focusSearch = () => searchInput.focus();
@@ -118,8 +118,7 @@ window.LAYOUTS.push({
             h('span', { class: 'count', style: { marginTop: '3px' }, text: (D.cats[m.cat] || m.cat) + ' · ' + m.settings.length + ' настр. · ' + (on ? 'включён' : 'выключен') })),
           W.switchEl(on, (v) => { toggle(m, host, v); paintList(); paintDetail(); paintFoot(); })),
         h('div', { style: { color: 'var(--dim)', fontSize: '12px', lineHeight: '1.55', marginTop: '10px' }, text: m.desc }),
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginTop: '8px' } }, bindBtn,
-          h('span', { style: { color: 'var(--faint)', fontSize: '10px', fontFamily: '"Plex Mono", monospace' }, text: 'включение: ЛКМ по переключателю' })));
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', marginTop: '8px' } }, bindBtn));
       const scroll = h('div', { class: 'scroll', style: { flex: '1', overflowY: 'auto', padding: '14px 18px 30px', minHeight: '0' } },
         m.settings.length ? W.settings(m, { modeChips: true, stacked: true, cols: 2 }) : LW.hint('У модуля нет отдельных настроек.'));
       right.append(headBlock, scroll);

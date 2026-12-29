@@ -8,17 +8,17 @@
   const ICON = {
     SWORD: 0xE000, RUN: 0xE001, EYE: 0xE002, USER: 0xE003, GLOBE: 0xE004, SETTINGS: 0xE005,
     SEARCH: 0xE006, CHEVRON_DOWN: 0xE007, CHECK: 0xE008, CLOSE: 0xE009, KEYBOARD: 0xE00A,
-    GAUGE: 0xE00B, HEART: 0xE011, SHIELD: 0xE012, WARNING: 0xE015, MOVE: 0xE016, LAYERS: 0xE02D,
-    PALETTE: 0xE02C, STAR: 0xE02E, POWER: 0xE021, REFRESH: 0xE022, FOLDER: 0xE03C, SAVE: 0xE03D,
-    MORE: 0xE04B, FILE: 0xE047, KEY: 0xE03A, CLOCK: 0xE00E, SUN: 0xE00F, MOON: 0xE010, TIME: 0xE044,
-    PLUS: 0xE036, EDIT: 0xE037, DELETE: 0xE033, COPY: 0xE032, DOWNLOAD: 0xE034, UPLOAD: 0xE035,
-    GRID: 0xE017, TARGET: 0xE01C, MAGNET: 0xE02A, BOLT: 0xE019, DROP: 0xE038, FILTER: 0xE031,
+    GAUGE: 0xE00B, CLOCK: 0xE00E, SUN: 0xE00F, MOON: 0xE010, HEART: 0xE011, SHIELD: 0xE012,
+    WARNING: 0xE015, MOVE: 0xE016, GRID: 0xE017, BOLT: 0xE019, TARGET: 0xE01C,
+    POWER: 0xE021, REFRESH: 0xE022, MAGNET: 0xE02A, PALETTE: 0xE02C, LAYERS: 0xE02D,
+    STAR: 0xE02E, CROSSHAIR: 0xE030, LAYOUT: 0xE031, COPY: 0xE032, DELETE: 0xE033,
+    DOWNLOAD: 0xE034, UPLOAD: 0xE035, ADD: 0xE036, EDIT: 0xE037, DROP: 0xE038,
+    KEY: 0xE03A, LOGO: 0xE03B, FOLDER: 0xE03C, SAVE: 0xE03D, PLAY: 0xE03E, NEXT: 0xE040,
+    PREV: 0xE041, FILE: 0xE047, MORE: 0xE04B, PASTE: 0xE04C,
   };
-  const CAT_ICON = { COMBAT: ICON.SWORD, MOVEMENT: ICON.RUN, VISUALS: ICON.EYE, PLAYER: ICON.USER, CLIENT: ICON.SETTINGS };
   Core.ICON = ICON;
   Core.icon = (name, size = 16) => `<i class="icon" aria-hidden="true" style="font-size:${size}px">&#x${ICON[name].toString(16).toUpperCase()};</i>`;
-  Core.catIcon = (cat, size = 16) => Core.icon(Object.keys(ICON).find(k => ICON[k] === CAT_ICON[cat]) || 'SETTINGS', size);
-  Core.ic = (cls = 'ic') => `<span class="${cls}" aria-hidden="true"></span>`;
+
 
   // ------------------------------------------------------------------ helpers
   const h = Core.h = (tag, attrs = {}, ...kids) => {
@@ -86,7 +86,8 @@
   Core.fmt = (s, v) => {
     const step = s.step || 1;
     const dec = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
-    const n = Number(v).toFixed(dec).replace(/\.?0+$/, '');
+    let n = Number(v).toFixed(dec);
+    if (dec > 0) n = n.replace(/0+$/, '').replace(/\.$/, '');
     return n + (s.s || '');
   };
   Core.clampNum = (s, v) => {
@@ -112,7 +113,7 @@
     return b;
   };
   W.keycap = (label) => label ? h('span', { class: 'key', text: label }) : h('span', { class: 'key empty', text: '—' });
-  W.ic = (cls) => h('span', { class: cls });
+  W.ic = (cls = 'ic') => h('span', { class: cls, 'aria-hidden': 'true' });
   W.iconEl = (name, size = 16) => {
     const el = h('i', { class: 'icon', 'aria-hidden': 'true', style: { fontSize: size + 'px' } });
     el.innerHTML = '&#' + ICON[name] + ';';

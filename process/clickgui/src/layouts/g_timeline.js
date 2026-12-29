@@ -2,7 +2,7 @@
    Interaction: click a card -> details popover (modal) with load/save/duplicate/delete. */
 window.LAYOUTS.push({
   id: 'g-timeline', letter: 'G', title: 'Таймлайн',
-  about: 'Конфиги на ленте: сверху шкала дней, у каждого конфига своя дорожка, карточки стоят на дне последнего сохранения. Клик по карточке открывает её действия.',
+  about: 'Слева — список ваших конфигов, справа — лента дней. Карточка конфига стоит на том дне, когда его сохраняли. Клик по конфигу или карточке открывает его действия.',
   parts: [['E', 'доска 880×500'], ['C', 'дорожки-конфиги'], ['B', 'карточки на шкале дней'], ['D', 'переключатель 7 / 14 / 30 дней'], ['D', 'карточка деталей']],
   meta: 'клик по карточке — детали и действия<br>шкала: 7, 14 или 30 дней<br>сегодняшний день подсвечен',
   mount(host) {
@@ -63,47 +63,60 @@ window.LAYOUTS.push({
       const q = state.query.trim().toLowerCase();
       const list = LW.cfg.list().filter(c => !q || c.name.toLowerCase().includes(q));
       const span = state.span;
-      const colTpl = `164px repeat(${Math.min(span, 7)} , 1fr)`;
+      const days = Math.max(1, Math.min(span, 10));
+      const leftTpl = '212px';
+      const rowTpl = leftTpl + ' 1fr';
 
-      const inner = h('div', { style: { display: 'flex', flexDirection: 'column' } });
+      const inner = h('div', { style: { display: 'flex', flexDirection: 'column', minHeight: '0' } });
 
       // scale header
-      const scale = h('div', { style: { display: 'grid', gridTemplateColumns: colTpl, minHeight: '54px', position: 'sticky', top: '0', zIndex: '2', background: 'var(--panel)', borderBottom: '1px solid var(--line)', padding: '0 16px' } });
-      scale.append(h('div', { style: { display: 'flex', alignItems: 'flex-end', paddingBottom: '8px', color: 'var(--faint)', fontSize: '10px', fontFamily: '"Plex Mono", monospace' }, text: 'конфиг / день' }));
-      const colsCount = Math.min(span, 7);
-      for (let i = 0; i < colsCount; i++) {
-        const cell = h('div', { style: { display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', padding: '0 0 8px 8px', borderLeft: '1px solid var(--line)', fontSize: '10px', fontFamily: '"Plex Mono", monospace', color: i === 0 ? 'var(--accent)' : 'var(--faint)' } },
-          h('span', { text: i === 0 ? 'сегодня' : dayLabel(i) }));
-        scale.append(cell);
+      const scale = h('div', { style: { display: 'grid', gridTemplateColumns: rowTpl, minHeight: '52px', flex: '0 0 auto', borderBottom: '1px solid var(--line-strong)', padding: '0 16px' } });
+      const scaleLeft = h('div', { style: { display: 'flex', alignItems: 'flex-end', paddingBottom: '8px', color: 'var(--faint)', fontSize: '10px', fontFamily: '"Plex Mono", monospace' }, text: 'конфиг' });
+      const scaleLane = h('div', { style: { display: 'grid', gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))` } });
+      for (let i = 0; i < days; i++) {
+        const label = i === 0 ? 'сегодня' : i === 1 ? 'вчера' : i + ' дн. назад';
+        scaleLane.append(h('div', { style: {
+          display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'flex-start', padding: '0 0 8px 9px',
+          borderLeft: '1px solid var(--line-strong)', fontSize: '10px', fontFamily: '"Plex Mono", monospace', color: i === 0 ? 'var(--accent)' : 'var(--faint)', whiteSpace: 'nowrap',
+        } }, h('span', { text: label })));
       }
+      scale.append(scaleLeft, scaleLane);
       inner.append(scale);
 
-      // lanes
+      // rows: left has name + meta + actions, right has the timeline lane
       list.forEach(c => {
-        const row = h('div', { style: { display: 'grid', gridTemplateColumns: colTpl, minHeight: '62px', alignItems: 'center', padding: '0 16px', borderBottom: '1px solid var(--line)', position: 'relative' } });
-        // lane label
-        row.append(h('div', { style: { minWidth: '0', paddingRight: '10px', display: 'flex', flexDirection: 'column', gap: '2px' } },
-          h('span', { class: 'ellipsis', style: { fontWeight: '500', fontSize: '12px' }, text: c.name }),
-          h('span', { class: 'ellipsis mono', style: { fontSize: '10px', color: 'var(--faint)' }, text: c.folder + ' · ' + c.on + ' мод.' })));
-        for (let i = 0; i < colsCount; i++) {
-          row.append(h('div', { style: { height: '100%', borderLeft: '1px solid var(--line)', background: i === 0 ? 'color-mix(in srgb, var(--accent) 6%, transparent)' : 'transparent' } }));
-        }
-        // card placed absolutely across the day columns
         const ago = AGO[c.name] !== undefined ? AGO[c.name] : Math.max(0, Math.min(span - 1, 2));
+        const row = h('div', { style: { display: 'grid', gridTemplateColumns: rowTpl, minHeight: '60px', alignItems: 'stretch', padding: '0 16px', borderBottom: '1px solid var(--line)' } });
+        // left cell
+        const left = h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', paddingRight: '12px', cursor: 'pointer' } });
+        left.append(
+          h('span', { class: 'ic', style: { color: LW.cfg.active === c.name ? 'var(--accent)' : 'var(--faint)' } }),
+          h('div', { style: { minWidth: '0', flex: '1', display: 'flex', flexDirection: 'column', gap: '2px' } },
+            h('span', { class: 'ellipsis', style: { fontWeight: '500', fontSize: '12px' }, text: c.name }),
+            h('span', { class: 'ellipsis mono', style: { fontSize: '10px', color: 'var(--faint)' }, text: c.folder + ' · ' + c.on + ' мод. · ' + c.size + ' КБ' })));
+        const loadBtn = h('button', { class: 'btn ghost', type: 'button', style: { height: '24px', padding: '0 8px', fontSize: '11px' }, text: 'Загрузить' });
+        loadBtn.addEventListener('click', (e) => { e.stopPropagation(); LW.cfg.load(c.id, host); paint(); });
+        left.append(loadBtn);
+        left.addEventListener('click', () => openDetails(c));
+        row.append(left);
+
+        // timeline cells behind the card
+        const lane = h('div', { style: { position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))` } });
+        for (let i = 0; i < days; i++) lane.append(h('div', { style: { borderLeft: '1px solid var(--line)', background: i === 0 ? 'color-mix(in srgb, var(--accent) 7%, transparent)' : 'transparent' } }));
         if (ago < span) {
-          const card = h('button', { type: 'button', style: {
-            position: 'absolute', top: '14px', height: '34px', left: `calc(164px + (100% - 164px - 32px) * ${ago / colsCount} + 8px)`,
-            width: `calc((100% - 164px - 32px) / ${colsCount} - 16px)`, minWidth: '86px', display: 'flex', alignItems: 'center', gap: '6px',
-            padding: '0 9px', borderRadius: '5px', cursor: 'pointer', textAlign: 'left',
-            border: '1px solid ' + (LW.cfg.active === c.name ? 'var(--accent)' : 'var(--line-strong)'),
-            background: 'var(--panel-2)', color: 'var(--text)', fontSize: '11px', fontWeight: '500', zIndex: '1',
-            transition: 'border-color .14s, background .14s',
-          } }, iconEl('SAVE', 12), h('span', { class: 'ellipsis', style: { flex: '1' }, text: c.name }));
-          card.addEventListener('click', (e) => { e.stopPropagation(); openDetails(c); });
-          card.addEventListener('mouseenter', () => { if (LW.cfg.active !== c.name) card.style.borderColor = 'var(--line-strong)', card.style.background = 'var(--well)'; });
+          const col = Math.min(ago, days - 1);
+          const card = h('button', { type: 'button', title: c.name + ' · ' + c.when, style: {
+            position: 'absolute', top: '13px', height: '34px', left: `calc(${(col / days) * 100}% + 6px)`,
+            width: `calc(${100 / days}% - 12px)`, display: 'flex', alignItems: 'center', gap: '5px', padding: '0 6px', borderRadius: '6px', overflow: 'hidden',
+            cursor: 'pointer', textAlign: 'left', border: '1px solid ' + (LW.cfg.active === c.name ? 'var(--accent)' : 'var(--line-strong)'),
+            background: 'var(--panel-2)', color: 'var(--text)', fontSize: '11px', fontWeight: '500', transition: 'border-color .14s, background .14s',
+          } }, h('span', { class: 'ellipsis', style: { flex: '1', minWidth: '0' }, text: c.name }));
+          card.addEventListener('mouseenter', () => { card.style.background = 'var(--well)'; });
           card.addEventListener('mouseleave', () => { card.style.background = 'var(--panel-2)'; });
-          row.append(card);
+          card.addEventListener('click', (e) => { e.stopPropagation(); openDetails(c); });
+          lane.append(card);
         }
+        row.append(lane);
         inner.append(row);
       });
 

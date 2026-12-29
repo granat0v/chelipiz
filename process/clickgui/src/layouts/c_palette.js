@@ -6,7 +6,7 @@ window.LAYOUTS.push({
   parts: [['D', 'окно-палитра 560×?'], ['D', 'поле поиска'], ['F', 'плоский список результатов'], ['D', 'подсказки клавиш'], ['U', 'подтверждение ПКМ']],
   meta: '↑ ↓ — выбор · Enter — действие<br>Tab — дополнительное действие (настройки, бинд)<br>Esc — закрыть',
   mount(host) {
-    const { h, W, D, iconEl, ic, toggle, isOn, getBind } = window.Core;
+    const { h, W, D, iconEl, toggle, isOn, getBind } = window.Core;
     const { LW } = window;
     const state = { query: '', index: 0, results: [], preview: null };
 
@@ -148,7 +148,7 @@ window.LAYOUTS.push({
       const body = h('div', { class: 'scroll', style: { flex: '1', padding: '4px 16px 12px', overflowY: 'auto', minHeight: '0' } },
         h('div', { style: { color: 'var(--dim)', fontSize: '11px', lineHeight: '1.5', padding: '10px 0 4px' }, text: m.desc }),
         W.settings(m, { modeChips: true, stacked: true }));
-      host._pv = host.win({ title: m.name, icon: ic('ic'), x: 684, y: 64, w: 264, h: 380, bodyEl: body,
+      host._pv = host.win({ title: m.name, icon: W.ic(), x: 684, y: 64, w: 264, h: 380, bodyEl: body,
         headExtra: W.switchEl(isOn(m), (v) => { toggle(m, host, v); paintList(); paintPreview(); }), onClose: () => { host._pv = null; } });
     }
 

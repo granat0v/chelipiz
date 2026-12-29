@@ -6,7 +6,7 @@ window.LAYOUTS.push({
   parts: [['E', 'окно 928×504'], ['D', 'вкладки-разделы'], ['F', 'список модулей'], ['B', 'конфиги'], ['C', 'темы'], ['D', 'аккаунты и настройки']],
   meta: 'верх — разделы<br>низ — статистика и подсказки<br>ПКМ по модулю — окно настроек',
   mount(host) {
-    const { h, W, D, iconEl, catIcon, ic, toggle, isOn, getBind } = window.Core;
+    const { h, W, D, iconEl, catIcon, toggle, isOn, getBind } = window.Core;
     const { LW } = window;
     const scrim = h('div', { class: 'scrim' });
     host.gui.append(scrim);
@@ -60,7 +60,7 @@ window.LAYOUTS.push({
       const content = h('div', { class: 'scroll', style: { flex: '1', padding: '4px 14px 12px', overflowY: 'auto' } },
         h('div', { style: { color: 'var(--dim)', fontSize: '11px', padding: '10px 0 6px', lineHeight: '1.5' }, text: m.desc }),
         W.settings(m, { modeChips: true, stacked: true }));
-      const mw = host.win({ title: m.name, icon: ic('ic'), x: 644, y: 72, w: 280, h: 372, bodyEl: content,
+      const mw = host.win({ title: m.name, icon: W.ic(), x: 644, y: 72, w: 280, h: 372, bodyEl: content,
         headExtra: W.switchEl(isOn(m), (v) => { toggle(m, host, v); paintBody(); }), onClose: () => { host._mw = null; } });
       host._mw = mw;
     };
@@ -76,20 +76,60 @@ window.LAYOUTS.push({
 
     function modsPage() {
       const q = state.query.trim().toLowerCase();
-      const wrap = h('div', { class: 'scroll', style: { flex: '1', padding: '4px 14px 14px', overflowY: 'auto', columnCount: '3', columnGap: '16px' } });
+      const CAT_ICONS = { COMBAT: 'SWORD', MOVEMENT: 'RUN', VISUALS: 'EYE', PLAYER: 'USER', CLIENT: 'SETTINGS' };
+      const HEAD = 40, ROW = 34, GAP = 10;
+
+      // flat list of render units with heights
+      const units = [];
       D.catOrder.forEach(cat => {
         let mods = D.modules.filter(m => m.cat === cat && window.Core.showInList(m));
-        if (q) mods = mods.filter(m => m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q) || m.settings.some(s => s.n.toLowerCase().includes(q)));
+        const total = mods.length;
+        if (q) mods = mods.filter(m => m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q) || m.settings.some(x => x.n.toLowerCase().includes(q)));
         if (!mods.length) return;
-        const sec = h('div', { style: { breakInside: 'avoid', marginBottom: '14px' } });
-        sec.append(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 4px 6px', borderBottom: '1px solid var(--line)' } },
-          iconEl(Object.keys(window.Core.ICON).find(k => window.Core.ICON[k] === [0xE000, 0xE001, 0xE002, 0xE003, 0xE005][D.catOrder.indexOf(cat)]), 12),
-          h('b', { style: { fontWeight: '500', fontSize: '12px' }, text: D.cats[cat] }),
-          h('span', { class: 'count', style: { marginLeft: 'auto' }, text: mods.length + ' / ' + D.modules.filter(m => m.cat === cat).length })));
-        mods.forEach(m => sec.append(LW.moduleRow(host, m, { onChange: paintFoot })));
-        wrap.append(sec);
+        units.push({ type: 'head', cat, count: mods.length, total, h: HEAD });
+        mods.forEach(m => units.push({ type: 'row', m, cat, h: ROW }));
+        units.push({ type: 'gap', h: GAP });
       });
-      if (!wrap.children.length) wrap.append(h('div', { style: { padding: '24px 4px', color: 'var(--faint)' }, text: 'Ничего не нашлось по запросу «' + state.query + '»' }));
+      if (!units.length) {
+        return h('div', { style: { flex: '1', padding: '24px 16px', color: 'var(--faint)' } }, 'Ничего не нашлось по запросу «' + state.query + '»');
+      }
+      // distribute into 3 columns of equal budget; a heading always keeps its first row
+      const totalH = units.reduce((a, u) => a + u.h, 0);
+      const cap = totalH / 3;
+      const cols = [[], [], []];
+      let ci = 0, acc = 0;
+      units.forEach((u, i) => {
+        const next = units[i + 1];
+        if (u.type === 'row' && ci < 2 && acc + u.h > cap) { ci++; acc = 0; }
+        if (u.type === 'head' && ci < 2 && acc > 0 && acc + u.h + (next ? next.h : 0) > cap + 10) { ci++; acc = 0; }
+        if (u.type === 'gap' && ci < 2 && acc > cap - u.h) { ci++; acc = 0; }
+        cols[ci].push(u);
+        acc += u.h;
+      });
+
+      const wrap = h('div', { class: 'scroll', style: { flex: '1', display: 'flex', gap: '16px', padding: '2px 14px 14px', overflowY: 'auto', minHeight: '0', alignItems: 'flex-start' } });
+      cols.forEach((col, cIdx) => {
+        const colEl = h('div', { style: { flex: '1 1 0', minWidth: '0', display: 'flex', flexDirection: 'column' } });
+        let lastName = null;
+        col.forEach((u, i) => {
+          if (u.type === 'gap') { colEl.append(h('div', { style: { height: GAP + 'px' } })); return; }
+          if (u.type === 'head') {
+            colEl.append(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', height: HEAD + 'px', padding: '10px 4px 6px', borderBottom: '1px solid var(--line)', flex: '0 0 auto' } },
+              iconEl(CAT_ICONS[u.cat] || 'LAYERS', 12),
+              h('b', { style: { fontWeight: '500', fontSize: '12px' }, text: D.cats[u.cat] }),
+              h('span', { class: 'count', style: { marginLeft: 'auto' }, text: u.count + ' / ' + u.total })));
+            lastName = u.cat;
+            return;
+          }
+          if (u.cat !== lastName) {
+            colEl.append(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', height: '28px', padding: '8px 4px 0', color: 'var(--faint)', fontSize: '10px', fontFamily: '"Plex Mono", monospace', flex: '0 0 auto' } },
+              h('span', { text: D.cats[u.cat] + ' · продолжение' })));
+          }
+          lastName = u.cat;
+          colEl.append(LW.moduleRow(host, u.m, { onChange: paintFoot }));
+        });
+        wrap.append(colEl);
+      });
       return wrap;
     }
 
@@ -107,7 +147,7 @@ window.LAYOUTS.push({
         const label = f === 'ALL' ? 'Все конфиги' : f === 'NONE' ? 'Без папки' : f;
         const n = f === 'ALL' ? LW.cfg.list().length : f === 'NONE' ? LW.cfg.list().filter(c => c.folder === '—').length : (counts[f] || 0);
         const b = h('button', { type: 'button', style: { display: 'flex', alignItems: 'center', gap: '8px', height: '30px', padding: '0 10px', border: '0', borderRadius: '5px', background: f === filter ? 'var(--panel-2)' : 'transparent', color: f === filter ? 'var(--text)' : 'var(--dim)', font: '500 12px/1 "Plex Sans", sans-serif', cursor: 'pointer' } },
-          f === 'ALL' ? ic('ic sm') : ic('ic sm'), h('span', { class: 'ellipsis', style: { flex: '1', textAlign: 'left' }, text: label }), h('span', { class: 'count', text: n }));
+          f === 'ALL' ? W.ic('ic sm') : W.ic('ic sm'), h('span', { class: 'ellipsis', style: { flex: '1', textAlign: 'left' }, text: label }), h('span', { class: 'count', text: n }));
         b.addEventListener('click', () => { filter = f; left.querySelectorAll('button').forEach(x => { x.style.background = 'transparent'; x.style.color = 'var(--dim)'; }); b.style.background = 'var(--panel-2)'; b.style.color = 'var(--text)'; paintList(); });
         left.append(b);
       });

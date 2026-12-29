@@ -2,26 +2,27 @@
    справа панель выбранного модуля с настройками. Interaction: click card = select, switch = toggle. */
 window.LAYOUTS.push({
   id: 'b-shelf', letter: 'B', title: 'Полка',
-  about: 'Полный экран: рейка категорий слева, карточки модулей в четыре колонки, справа — карточка выбранного модуля с его настройками. Карточка выбирается кликом, включается переключателем.',
-  parts: [['E', 'во весь экран 960×540'], ['C', 'рейка категорий'], ['F', 'карточки 2×4'], ['F', 'панель модуля'], ['D', 'шапка с поиском']],
+  about: 'Полный экран: рейка категорий слева, карточки модулей в четыре колонки, справа — выбранный модуль с настройками. Клик по карточке выбирает, переключатель включает.',
+  parts: [['E', 'во весь экран 960×540'], ['C', 'рейка категорий'], ['F', 'карточки в 4 колонки'], ['F', 'панель модуля'], ['D', 'шапка с поиском']],
   meta: 'клик по карточке — выбрать<br>переключатель — включить<br>двойной клик — включить',
   mount(host) {
-    const { h, W, D, iconEl, ic, toggle, isOn, getBind } = window.Core;
+    const { h, W, D, iconEl, toggle, isOn, getBind } = window.Core;
     const { LW } = window;
     const state = { cat: 'ALL', query: '', selected: D.modules.find(m => m.name === 'ESP') || D.modules[0] };
     host.focusSearch = () => searchInput.focus();
 
-    const root = h('div', { style: { position: 'absolute', inset: '0', display: 'flex', flexDirection: 'column', background: 'var(--bg)', zIndex: '5', borderRadius: '0' } });
+    const root = h('div', { style: { position: 'absolute', inset: '0', display: 'flex', flexDirection: 'row', background: 'var(--bg)', zIndex: '5' } });
 
     // ---------- rail
     const rail = h('div', { style: { width: '56px', flex: '0 0 auto', borderRight: '1px solid var(--line)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', padding: '10px 0' } });
     rail.append(h('span', { class: 'ic lg', style: { background: 'var(--accent)', marginBottom: '10px' } }));
     const railBtns = [];
-    [['ALL', 'GRID', 'Все модули']].concat(D.catOrder.map(c => [c, null, D.cats[c]])).forEach(([id, icon, title]) => {
+    const CAT_ICONS = { COMBAT: 'SWORD', MOVEMENT: 'RUN', VISUALS: 'EYE', PLAYER: 'USER', CLIENT: 'SETTINGS' };
+    [['ALL', 'GRID', 'Все модули']].concat(D.catOrder.map(c => [c, CAT_ICONS[c] || 'LAYERS', D.cats[c]])).forEach(([id, icon, title]) => {
       const b = h('button', { type: 'button', title, 'aria-label': title, style: {
         position: 'relative', width: '36px', height: '36px', border: '0', borderRadius: '6px', background: 'transparent', cursor: 'pointer',
         display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--faint)', transition: 'background .14s, color .14s',
-      } }, id === 'ALL' ? iconEl(icon, 16) : ic('ic'));
+      } }, iconEl(icon, 16));
       b.dataset.id = id;
       b.addEventListener('click', () => { state.cat = id; paintRail(); paintGrid(); });
       railBtns.push(b); rail.append(b);
@@ -30,10 +31,10 @@ window.LAYOUTS.push({
 
     // ---------- top
     const top = h('div', { style: { height: '48px', flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '12px', padding: '0 14px', borderBottom: '1px solid var(--line)' } });
-    const titleEl = h('b', { style: { fontSize: '16px', fontWeight: '500', letterSpacing: '.01em' } });
+    const titleEl = h('b', { style: { fontSize: '16px', fontWeight: '500', letterSpacing: '.01em', whiteSpace: 'nowrap' } });
     const countEl = h('span', { class: 'count', style: { paddingTop: '3px' } });
-    const searchWrap = h('div', { class: 'field', style: { width: '220px', marginLeft: 'auto', height: '28px' } }, iconEl('SEARCH', 12),
-      h('input', { type: 'search', placeholder: 'Поиск модуля или настройки', 'aria-label': 'Поиск' }));
+    const searchWrap = h('div', { class: 'field', style: { width: '190px', marginLeft: 'auto', height: '28px' } }, iconEl('SEARCH', 12),
+      h('input', { type: 'search', placeholder: 'Поиск модуля', 'aria-label': 'Поиск' }));
     const searchInput = searchWrap.querySelector('input');
     searchInput.addEventListener('input', () => { state.query = searchInput.value; paintGrid(); });
     searchInput.addEventListener('keydown', e => { if (e.key === 'Escape') { searchInput.value = ''; state.query = ''; paintGrid(); } e.stopPropagation(); });
@@ -45,7 +46,8 @@ window.LAYOUTS.push({
 
     // ---------- centre grid
     const gridWrap = h('div', { class: 'scroll', style: { flex: '1', minWidth: '0', overflowY: 'auto', padding: '14px' } });
-    const grid = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' } });
+    const grid = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '10px' } });
+    gridWrap.append(grid);
 
     // ---------- detail
     const detail = h('div', { style: { width: '300px', flex: '0 0 auto', borderLeft: '1px solid var(--line)', display: 'flex', flexDirection: 'column', minHeight: '0' } });
@@ -53,7 +55,7 @@ window.LAYOUTS.push({
     // ---------- footer
     const foot = h('div', { style: { height: '28px', flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '16px', padding: '0 14px', borderTop: '1px solid var(--line)', color: 'var(--faint)', fontFamily: '"Plex Mono", monospace', fontSize: '10px' } });
     const footStats = h('span');
-    foot.append(footStats, h('span', { style: { marginLeft: 'auto' }, text: 'Enter — настроить выбранный · ПКМ — меню модуля' }));
+    foot.append(footStats, h('span', { style: { marginLeft: 'auto' }, text: 'ПКМ по карточке — меню модуля' }));
 
     const main = h('div', { style: { flex: '1', minHeight: '0', display: 'flex' } },
       h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column' } }, top, gridWrap, foot),
@@ -74,7 +76,7 @@ window.LAYOUTS.push({
       const on = isOn(m);
       const bind = getBind(m);
       const c = h('button', { type: 'button', class: 'b-card', style: {
-        display: 'flex', flexDirection: 'column', gap: '6px', height: '76px', padding: '10px 10px 8px', textAlign: 'left',
+        display: 'flex', flexDirection: 'column', gap: '6px', height: '76px', minWidth: '0', padding: '10px 10px 8px', textAlign: 'left',
         border: '1px solid ' + (state.selected === m ? 'var(--line-strong)' : 'var(--line)'), borderRadius: '6px',
         background: state.selected === m ? 'var(--panel-2)' : 'var(--panel)', cursor: 'pointer', transition: 'background .14s, border-color .14s',
       } });

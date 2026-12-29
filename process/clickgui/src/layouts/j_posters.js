@@ -4,9 +4,9 @@ window.LAYOUTS.push({
   id: 'j-posters', letter: 'J', title: 'Постеры',
   about: 'Полный экран, крупные карточки по три в ряд: имя модуля во весь размер, описание, бинд и переключатель. Внизу — страницы по шесть модулей. Клик по постеру открывает настройки.',
   parts: [['E', 'во весь экран'], ['C', 'постеры 3×2'], ['D', 'страницы листания'], ['F', 'карточка настроек'], ['D', 'строки категорий сверху']],
-  meta: 'клик по постеру — настройки<br>‹ › или стрелки — страницы<br>Esc — назад на сетку',
+  meta: 'клик по постеру — настройки<br>‹ › или ← → — страницы<br>«Разделы» — конфиги и темы',
   mount(host) {
-    const { h, W, D, iconEl, ic, toggle, isOn, getBind } = window.Core;
+    const { h, W, D, iconEl, toggle, isOn, getBind } = window.Core;
     const { LW } = window;
     const state = { cat: 'ALL', page: 0, query: '' };
     host.focusSearch = () => searchInput.focus();
@@ -31,7 +31,7 @@ window.LAYOUTS.push({
 
     // grid
     const gridWrap = h('div', { style: { flex: '1', minHeight: '0', padding: '16px 18px 8px', display: 'flex' } });
-    const grid = h('div', { style: { flex: '1', display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gridTemplateRows: 'repeat(2, 1fr)', gap: '12px', minHeight: '0' } });
+    const grid = h('div', { style: { flex: '1', display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gridTemplateRows: 'repeat(2, 1fr)', gap: '12px', minHeight: '0' } });
     gridWrap.append(grid);
 
     // footer pagination
@@ -94,7 +94,7 @@ window.LAYOUTS.push({
         m.settings.length ? W.settings(m, { modeChips: true, stacked: true }) : LW.hint('У модуля нет отдельных настроек.'));
       const bindEl = h('span', { class: 'count', style: { cursor: 'pointer' }, text: getBind(m) || 'нет бинда' });
       bindEl.addEventListener('click', () => window.Core.captureBind(m, host, () => { paint(); openModule(m); }));
-      const w = host.win({ title: m.name, icon: ic('ic'), x: 626, y: 70, w: 306, h: 388, bodyEl,
+      const w = host.win({ title: m.name, icon: W.ic(), x: 626, y: 70, w: 306, h: 388, bodyEl,
         headExtra: h('span', { style: { display: 'flex', alignItems: 'center', gap: '8px' } }, bindEl, W.switchEl(isOn(m), (v) => { toggle(m, host, v); paint(); openModule(m); })),
       });
       w.el.animate && w.el.animate([{ transform: 'translateY(10px)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(0.22,1,0.36,1)' });
