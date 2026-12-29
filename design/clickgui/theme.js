@@ -1,22 +1,45 @@
-/* Оболочка витрины: список дизайнов, тема, масштаб экрана 960×540 под окно.
-   Внутри экрана — настоящий лаяут «Папки» (process/clickgui/src/layouts/a_folders.js),
-   поэтому всё, что умеет основной ClickGUI, работает и в каждом дизайне. */
+/* Оболочка витрины: лента дизайнов (листается мышью, колесом, клавишами), тема, масштаб 960×540.
+   Внутри каждого экрана — настоящий лаяут «Папки» (process/clickgui/src/layouts/a_folders.js),
+   так что всё, что умеет основной ClickGUI, работает в каждом дизайне. */
 (() => {
   const { h } = window.Core;
   const Core = window.Core;
   const D = window.ZOMBIE_DATA;
   const SK = window.SKINS || [];
 
-  const screenEl = document.getElementById('screen');
   const stage = document.getElementById('stage');
-  const viewport = document.getElementById('viewport');
+  const deck = document.getElementById('deck');
   const picks = document.getElementById('skins');
   const aboutEl = document.getElementById('about');
   const themeBtn = document.getElementById('themeBtn');
+  const countEl = document.getElementById('count');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
 
-  let skinIndex = 0;
+  const N = SK.length;
+  const ASPECT = 16 / 9;
+  let ratio = 0.8;
+  let slotW = 960;
+  let gap = 30;
+  let pos = 0;         // позиция ленты в дизайнах (дробная во время перетаскивания)
+  let cur = 0;         // текущий дизайн (целый)
   let themeIndex = 0;
-  let current = null;
+  let darkIndex = 0;
+  const views = new Map();   // индекс дизайна -> { vp, screen, host, dispose, skin, ready, disposeHook }
+  const slots = [];          // постоянные слоты ленты: у каждого дизайна своё место, даже если он ещё не смонтирован
+  const themes = new Map();  // индекс дизайна -> индекс темы
+
+  const DARK = D.themes.map((t, i) => ({ t, i })).filter(x => x.t.dark).map(x => x.i);
+  const LIGHT = D.themes.map((t, i) => ({ t, i })).filter(x => !x.t.dark).map(x => x.i);
+  const rgb = (x) => {
+    x = String(x || '').replace('#', '');
+    return x.length === 6 ? [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)) : [0, 0, 0];
+  };
+  const mix = (a, b, k) => '#' + rgb(a).map((v, i) => Math.round(v * k + rgb(b)[i] * (1 - k)).toString(16).padStart(2, '0')).join('');
+  const TOKENS = ['--bg', '--panel', '--panel-2', '--well', '--text', '--dim', '--faint',
+    '--line', '--line-strong', '--accent', '--accent-2', '--on-accent', '--shadow'];
+
+  D.layouts = window.LAYOUTS;
 
   // ---------------------------------------------------------------- сцена под интерфейсом
   function buildScene(gui) {
@@ -25,50 +48,73 @@
     gui.append(sc);
   }
 
-  // ---------------------------------------------------------------- вписать 960×540 в окно
-  function fit() {
-    const pad = 36;
-    const k = Math.min(
-      Math.max(240, stage.clientWidth - pad) / 960,
-      Math.max(160, stage.clientHeight - pad) / 540
-    );
-    Core.scale = k;
-    viewport.style.width = Math.round(960 * k) + 'px';
-    viewport.style.height = Math.round(540 * k) + 'px';
-    screenEl.style.transform = 'scale(' + k + ')';
+  // ---------------------------------------------------------------- размер слота и масштаб
+  function layout() {
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    const padX = Math.min(380, sw * 0.26), padY = 42;
+    slotW = Math.max(300, Math.min(sw - padX, (sh - padY) * ASPECT));
+    ratio = slotW / 960;
+    deck.style.height = Math.round(540 * ratio) + 'px';
+    slots.forEach((slot, i) => {
+      slot.style.width = Math.round(slotW) + 'px';
+      slot.style.height = Math.round(540 * ratio) + 'px';
+      slot.style.left = Math.round(i * (slotW + gap)) + 'px';
+    });
+    views.forEach((view) => {
+      view.vp.style.width = Math.round(slotW) + 'px';
+      view.vp.style.height = Math.round(540 * ratio) + 'px';
+      view.screen.style.transform = 'scale(' + ratio + ')';
+      view.host.gui.__k = ratio;
+    });
+    Core.scale = ratio;
+    place(false);
   }
-  window.addEventListener('resize', fit);
+  window.addEventListener('resize', layout);
 
-  // ---------------------------------------------------------------- тема (токены «Папок»)
-  const rgb = (x) => {
-    x = String(x || '').replace('#', '');
-    return x.length === 6 ? [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)) : [0, 0, 0];
-  };
-  const mix = (a, b, k) => '#' + rgb(a).map((v, i) => Math.round(v * k + rgb(b)[i] * (1 - k)).toString(16).padStart(2, '0')).join('');
+  // ---------------------------------------------------------------- слоты ленты
+  SK.forEach((s, i) => {
+    const slot = h('div', { class: 'lab-slot' });
+    slot.dataset.index = String(i);
+    deck.append(slot);
+    slots.push(slot);
+  });
 
-  const TOKENS = ['--bg', '--panel', '--panel-2', '--well', '--text', '--dim', '--faint',
-    '--line', '--line-strong', '--accent', '--accent-2', '--on-accent', '--shadow'];
+  // ---------------------------------------------------------------- позиция ленты
+  function place(animate) {
+    deck.style.transition = animate ? 'transform .46s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+    deck.style.transform = 'translate3d(' + (Math.round(stage.clientWidth / 2 - slotW / 2 - pos * (slotW + gap))) + 'px, 0, 0)';
+    const p = Math.max(0, Math.min(1, pos / (N - 1 || 1)));
+    deck.style.setProperty('--p', p.toFixed(4));
+    deck.style.setProperty('--at', pos.toFixed(3));
+    views.forEach((view, i) => {
+      const d = i - pos;
+      const ad = Math.abs(d);
+      view.vp.classList.toggle('side', Math.round(pos) !== i);
+      view.vp.classList.toggle('far', ad > 1.35);
+      view.vp.style.opacity = String(Math.max(0, Math.min(1, 1 - ad * 0.9)));
+    });
+    slots.forEach((slot, i) => {
+      const d = Math.abs(i - pos);
+      slot.style.opacity = String(Math.max(0, Math.min(1, 1 - d * 0.9)));
+    });
+  }
 
-  // индекс тёмной темы «в круге» и текущая тема
-  let darkIndex = 0;
-  const DARK = D.themes.map((t, i) => ({ t, i })).filter(x => x.t.dark).map(x => x.i);
-  const LIGHT = D.themes.map((t, i) => ({ t, i })).filter(x => !x.t.dark).map(x => x.i);
-
-  function applyTheme(i) {
-    const skin = current ? current.skin : null;
-    const want = D.themes[i] || D.themes[0];
-    // скин может требовать тьму или бумагу — тогда тема берётся своего класса
-    if (skin && skin.forceLight && want.dark) i = LIGHT[0] ?? i;
-    if (skin && skin.forceDark && !want.dark) i = DARK[0] ?? i;
-    themeIndex = i;
-    darkIndex = Math.max(0, DARK.indexOf(i));
+  // ---------------------------------------------------------------- тема конкретного экрана
+  function applyThemeTo(index, want) {
+    const view = views.get(index);
+    if (!view) return;
+    const skin = view.skin;
+    let i = want == null ? (themes.has(index) ? themes.get(index) : themeIndex) : want;
+    const t0 = D.themes[i] || D.themes[0];
+    if (skin.forceLight && t0.dark) i = LIGHT[0] ?? i;
+    if (skin.forceDark && !t0.dark) i = DARK[0] ?? i;
     const t = D.themes[i] || D.themes[0];
-    const s = screenEl.style;
-    screenEl.classList.toggle('light', !t.dark);
-    screenEl.dataset.theme = t.name;
-    // скин может подменить палитру целиком (например, «Бумага» или «CRT»)
+    themes.set(index, i);
+    const s = view.screen.style;
     TOKENS.forEach(k => s.removeProperty(k));
-    const over = current && current.skin.palette ? current.skin.palette(t) : null;
+    view.screen.classList.toggle('light', !t.dark);
+    view.screen.dataset.theme = t.name;
+    const over = skin.palette ? skin.palette(t) : null;
     if (!over) {
       s.setProperty('--bg', t.bg);
       s.setProperty('--panel', t.dark ? mix(t.text, t.bg, 0.065) : '#fffdf9');
@@ -86,72 +132,196 @@
     } else {
       Object.entries(over).forEach(([k, v]) => v && s.setProperty(k, v));
     }
-    themeBtn.textContent = 'тема · ' + t.name;
-    themeBtn.title = 'Тема «' + t.name + '» · клавиша T';
+    if (index === cur) {
+      themeIndex = i;
+      darkIndex = Math.max(0, DARK.indexOf(i));
+      themeBtn.textContent = 'тема · ' + t.name;
+      themeBtn.title = 'Тема «' + t.name + '» · клавиша T';
+    }
   }
-  Core.resetTheme = () => applyTheme(themeIndex);
 
-  // следующая тема: тёмные идут по кругу по часовой, из светлой — назад в тёмные
+  // ---------------------------------------------------------------- монтирование одного дизайна
+  function mountView(index, themeFor) {
+    const skin = SK[index];
+    let view = views.get(index);
+    if (view) {
+      if (themeFor != null) applyThemeTo(index, themeFor);
+      return view;
+    }
+    const vp = h('div', { class: 'lab-viewport side no-anim' });
+    vp.dataset.index = String(index);
+    const screen = h('div', { class: 'lab-screen' });
+    vp.append(screen);
+    slots[index].append(vp);
+    requestAnimationFrame(() => requestAnimationFrame(() => vp.classList.remove('no-anim')));
+    if (themeFor != null) themes.set(index, themeFor);
+
+    view = { vp, screen, host: null, dispose: null, skin, index };
+    views.set(index, view);
+
+    screen.dataset.skin = skin.id;
+    screen.className = 'lab-screen';
+    // стили дизайна — в общий <head>, но с префиксом экрана: у каждого экрана своя копия правил
+    if (skin._css) {
+      let st = document.querySelector('style[data-skin-css="' + skin.id + '"]');
+      if (!st) {
+        st = document.createElement('style');
+        st.dataset.skinCss = skin.id;
+        st.textContent = skin._css;
+        document.head.append(st);
+      }
+    }
+    const host = Core.createHost({ screen });
+    host.gui.__k = ratio;
+    host.setTheme = (i) => applyThemeTo(index, i);
+    host.onChange = () => { if (index === cur) refreshShell(); };
+    buildScene(host.gui);
+
+    // тема должна быть проставлена до отрисовки содержимого
+    view.host = host;
+    applyThemeTo(index, themeFor != null ? themeFor : themeIndex);
+
+    const def = D.layouts[0];
+    Core.setOpen('');
+    host._open = '';
+    try {
+      view.dispose = def.mount(host) || null;
+    } catch (err) {
+      // чужой экран мог оставить открытую панель в localStorage — начинаем чисто
+      Core.setOpen('');
+      view.dispose = def.mount(host) || null;
+    }
+    const cards = screen.querySelectorAll(".fld-card");
+    cards.forEach((c, i) => c.style.setProperty('--i', i % 12));
+    // масштаб слота изменился после layout() — переставим карточку панели настроек
+    requestAnimationFrame(() => {
+      try { window.dispatchEvent(new Event('resize')); } catch (e) { /* noop */ }
+    });
+
+    // дизайну может понадобиться собственное движение (дымка, волны, глоу, разлёт карточек)
+    if (skin.dynamic) {
+      view.disposeHook = skin.dynamic(screen, host, { api: { Core, D, SKINS: SK }, index }) || null;
+    }
+    return view;
+  }
+
+  function destroyView(index) {
+    const view = views.get(index);
+    if (!view) return;
+    try { view.disposeHook && view.disposeHook(); } catch (e) { /* noop */ }
+    try { view.dispose && view.dispose(); } catch (e) { /* noop */ }
+    view.host.gui.remove();
+    view.vp.remove();
+    views.delete(index);
+  }
+
+  // ---------------------------------------------------------------- оболочка (список, счётчик, описание)
+  function refreshShell() {
+    const skin = SK[cur];
+    [...picks.children].forEach((b, i) => {
+      const on = i === cur;
+      b.classList.toggle('on', on);
+      b.classList.toggle('off', i < cur - 1 || i > cur + 1);
+      b.setAttribute('aria-selected', String(on));
+    });
+    countEl.innerHTML = '<b>' + (cur + 1) + '</b> / ' + N;
+    aboutEl.innerHTML = '<b>' + (cur + 1) + ' · ' + skin.name + '</b>' + skin.about;
+    stage.classList.toggle('has-prev', cur > 0);
+    stage.classList.toggle('has-next', cur < N - 1);
+    themeBtn.textContent = 'тема · ' + ((D.themes[themes.get(cur) ?? themeIndex] || D.themes[0]).name);
+    try { history.replaceState(null, '', '#' + skin.id); } catch (e) { /* file:// */ }
+  }
+
+  function preload() {
+    [cur - 1, cur + 1].forEach((i) => { if (i >= 0 && i < N) mountView(i, themes.get(cur) ?? themeIndex); });
+    [cur - 2, cur + 2].forEach((i) => { if (i >= 0 && i < N) mountView(i, themes.get(cur) ?? themeIndex); });
+    [...views.keys()].forEach((i) => { if (Math.abs(i - cur) > 2) destroyView(i); });
+  }
+
+  function go(index, animate) {
+    const i = Math.max(0, Math.min(N - 1, index));
+    cur = i;
+    pos = i;
+    if (!views.has(i)) mountView(i, themeIndex);
+    // тема текущего экрана — в подпись и в тему по умолчанию
+    themeIndex = themes.get(i) ?? themeIndex;
+    darkIndex = Math.max(0, DARK.indexOf(themeIndex));
+    preload();
+    refreshShell();
+    place(animate !== false);
+  }
+
+  // ---------------------------------------------------------------- листание
+  prevBtn.addEventListener('click', () => go(cur - 1));
+  nextBtn.addEventListener('click', () => go(cur + 1));
+
+  let drag = null, suppressClick = false;
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    // внутри панели настроек, шкал, меню и модалок лента не листается — там свои жесты
+    if (e.target.closest && e.target.closest('.fld-pop, .gui-modal, .gui-menu, .mt-row, .sw, input, .fld-tab')) return;
+    suppressClick = false;
+    drag = { x: e.clientX, start: pos, moved: 0, id: e.pointerId, t: performance.now() };
+    stage.classList.add('grabbing');
+    deck.style.transition = 'none';
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x;
+    drag.moved = Math.max(drag.moved, Math.abs(dx));
+    if (drag.moved < 6) return;
+    suppressClick = true;
+    pos = Math.max(-0.35, Math.min(N - 1 + 0.35, drag.start - dx / (slotW + gap)));
+    place(false);
+  }, true);
+  window.addEventListener('pointerup', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dt = Math.max(1, performance.now() - drag.t);
+    const v = dx / dt;                    // px/ms
+    let target = drag.start - dx / (slotW + gap);
+    if (Math.abs(v) > 0.45) target = drag.start - Math.sign(v) * (0.6 + Math.min(1.2, Math.abs(v)));
+    const next = Math.max(0, Math.min(N - 1, Math.round(target)));
+    stage.classList.remove('grabbing');
+    const wasDrag = drag.moved >= 6;
+    drag = null;
+    if (wasDrag || Math.abs(dx) > 3) { go(next); setTimeout(() => { suppressClick = false; }, 60); }
+    else place(true);
+  });
+  window.addEventListener('pointercancel', () => { if (drag) { drag = null; stage.classList.remove('grabbing'); place(true); } });
+
+  // клики внутри не должны работать, если это было перетаскивание
+  stage.addEventListener('click', (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+  let wheelAt = 0;
+  stage.addEventListener('wheel', (e) => {
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (Math.abs(d) < 2) return;
+    e.preventDefault();
+    const now = performance.now();
+    if (now - wheelAt < 260) return;
+    wheelAt = now;
+    go(cur + (d > 0 ? 1 : -1));
+  }, { passive: false });
+
   function nextTheme() {
-    const cur = D.themes[themeIndex] || D.themes[0];
-    const skin = current ? current.skin : null;
-    const lightOK = !skin || !skin.forceDark;
-    if (cur.dark) {
+    const skin = SK[cur];
+    const t = D.themes[themeIndex] || D.themes[0];
+    const lightOK = !skin.forceDark;
+    let i;
+    if (t.dark) {
       const at = DARK.indexOf(themeIndex);
-      const nxt = DARK.length > 1 ? DARK[(at + 1 + DARK.length) % DARK.length] : themeIndex;
-      // раз в круг заглядываем на светлую тему (если дизайн её допускает)
-      if (lightOK && LIGHT.length && at === DARK.length - 1) applyTheme(LIGHT[0]);
-      else applyTheme(nxt);
+      if (lightOK && LIGHT.length && at === DARK.length - 1) i = LIGHT[0];
+      else i = DARK[(at + 1 + DARK.length) % DARK.length];
     } else {
       const at = LIGHT.indexOf(themeIndex);
-      applyTheme(at >= 0 && at < LIGHT.length - 1 ? LIGHT[at + 1] : DARK[0]);
+      i = at >= 0 && at < LIGHT.length - 1 ? LIGHT[at + 1] : DARK[0];
     }
-    mount();
+    themeIndex = i;
+    [cur, cur - 1, cur + 1, cur + 2, cur - 2].forEach((k) => { if (views.has(k)) applyThemeTo(k, i); });
+    refreshShell();
   }
-
-  // ---------------------------------------------------------------- монтирование
-  function loadLayout(skin) {
-    try { current && current.dispose && current.dispose(); } catch (e) { /* noop */ }
-    if (current && current.host) current.host.gui.remove();
-    screenEl.innerHTML = '';
-    current = { def: D.layouts[0], host: null, dispose: null, skin };
-    // панель настроек помнит модуль в localStorage — начинаем чисто
-    Core.setOpen('');
-    const def = D.layouts[0];
-    const host = Core.createHost({ screen: screenEl });
-    host.setTheme = applyTheme;
-    buildScene(host.gui);
-    const dispose = def.mount(host) || null;
-    current = { def, host, dispose, skin: SK[skinIndex] };
-  }
-
-  function mount() {
-    const skin = SK[skinIndex];
-    screenEl.dataset.skin = skin.id;
-    screenEl.className = 'lab-screen' + (window.__noAnim ? ' no-anim' : '');
-    loadLayout(skin);
-    applyTheme(themeIndex);
-    // задержки волны: номер карточки в колонке
-    const cards = screenEl.querySelectorAll('.fld-card');
-    cards.forEach((c, i) => c.style.setProperty('--i', i % 12));
-    skin.onMount && skin.onMount(screenEl, host());
-    aboutEl.innerHTML = '<b>' + (skinIndex + 1) + ' · ' + skin.name + '</b>' + skin.about;
-    [...picks.children].forEach((b, i) => b.classList.toggle('on', i === skinIndex));
-    try { history.replaceState(null, '', '#' + skin.id); } catch (e) { /* file:// */ }
-    window.__noAnim = false;
-    fit();
-  }
-  const host = () => current && current.host;
-
-  SK.forEach((s, i) => {
-    const b = h('button', { class: 'lab-skin', type: 'button', role: 'tab', 'aria-selected': 'false', title: s.name + ' — клавиша ' + (i + 1) },
-      h('i', { style: { background: s.dot || '#8b8b93' } }),
-      h('b', { text: String(i + 1) }),
-      document.createTextNode(s.name));
-    b.addEventListener('click', () => { skinIndex = i; mount(); });
-    picks.append(b);
-  });
-
+  Core.resetTheme = () => applyThemeTo(cur, themeIndex);
   themeBtn.addEventListener('click', nextTheme);
 
   // ---------------------------------------------------------------- клавиатура витрины
@@ -159,28 +329,53 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-    if (current && current.host.gui.querySelector('.gui-modal-scrim, .gui-menu')) return;
+    const active = views.get(cur);
+    if (active && active.host.gui.querySelector('.gui-modal-scrim, .gui-menu')) return;
     if (e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е') { e.preventDefault(); nextTheme(); return; }
+    if (e.key === '[' || e.key === 'ArrowLeft' && e.shiftKey) { e.preventDefault(); go(cur - 1); return; }
+    if (e.key === ']' || e.key === 'ArrowRight' && e.shiftKey) { e.preventDefault(); go(cur + 1); return; }
+    if (e.key === '0') { e.preventDefault(); go(N - 1); return; }
     const n = Number(e.key);
-    if (n >= 1 && n <= SK.length) { e.preventDefault(); skinIndex = n - 1; mount(); return; }
-    if (e.key === '[' || e.key === ']') {
-      e.preventDefault();
-      skinIndex = (skinIndex + (e.key === ']' ? 1 : SK.length - 1)) % SK.length;
-      mount();
-    }
+    if (n >= 1 && n <= Math.min(9, N)) { e.preventDefault(); go(n - 1); return; }
+  });
+
+  // ---------------------------------------------------------------- кнопки дизайнов
+  SK.forEach((s, i) => {
+    const b = h('button', { class: 'lab-skin', type: 'button', role: 'tab', 'aria-selected': 'false', title: s.name + ' — клавиша ' + (i + 1) },
+      h('i', { style: { background: s.dot || '#8b8b93' } }),
+      h('b', { text: String(i + 1) }),
+      document.createTextNode(s.name));
+    b.addEventListener('click', () => go(i));
+    picks.append(b);
   });
 
   // ---------------------------------------------------------------- старт
-  D.layouts = window.LAYOUTS;
   const fromHash = (location.hash || '').slice(1);
   const found = SK.findIndex(s => s.id === fromHash);
-  skinIndex = found >= 0 ? found : 0;
-  if (found >= 0) window.__noAnim = true;
-  fit();
-  mount();
+  cur = found >= 0 ? found : 0;
+  pos = cur;
+  // Ratio по умолчанию считаем от окна, чтобы первый кадр был правильным
+  const stageReady = () => {
+    layout();
+    mountView(cur, 0);
+    preload();
+    refreshShell();
+    place(false);
+    requestAnimationFrame(() => { views.forEach(v => v.vp.classList.remove('no-anim')); });
+  };
+  layout();
+  stageReady();
+
   window.DG = {
-    get skin() { return SK[skinIndex]; },
-    show(i) { skinIndex = ((i % SK.length) + SK.length) % SK.length; mount(); },
-    theme(i) { applyTheme(i); mount(); },
+    get skin() { return SK[cur]; },
+    show(i) { go(i, false); },
+    theme(i) {
+      themeIndex = i;
+      views.forEach((v, k) => applyThemeTo(k, i));
+      refreshShell();
+    },
+    next() { go(cur + 1); },
+    prev() { go(cur - 1); },
+    get index() { return cur; },
   };
 })();
