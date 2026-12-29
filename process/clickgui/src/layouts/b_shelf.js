@@ -1,13 +1,13 @@
-/* B · Полка — полноэкранная витрина: слева узкая рейка категорий, в центре карточки модулей в 3 колонки,
-   справа — инспектор выбранного модуля: переключатель, бинд и настройки полосами. */
+/* B · Полка — полноэкранная витрина: рейка категорий слева, карточки модулей в 3 колонки,
+   справа инспектор выбранного модуля. Настройки — «шкалы»: строка сама заполняется значением и тянется мышью. */
 window.LAYOUTS.push({
   id: 'b-shelf', letter: 'B', title: 'Полка',
-  about: 'Полный экран: рейка категорий слева, карточки модулей в три колонки, справа инспектор выбранного модуля. Клик по карточке выбирает модуль, переключатель включает, настройки — чипы, выпадашки и полосы.',
-  parts: [['E', 'во весь экран 960×540'], ['C', 'рейка категорий'], ['F', 'карточки в 3 колонки'], ['F', 'инспектор модуля'], ['D', 'шапка с поиском']],
-  meta: 'клик по карточке — выбрать<br>переключатель — включить<br>ПКМ по карточке — меню',
+  about: 'Полный экран: рейка категорий слева, карточки модулей в три колонки, справа инспектор выбранного модуля. Настройки — шкалы: каждая строка сама заполнена пропорционально значению, тяни мышью в любом месте строки.',
+  parts: [['E', 'во весь экран 960×540'], ['C', 'рейка категорий'], ['F', 'карточки в 3 колонки'], ['F', 'инспектор-шкалы'], ['D', 'шапка с поиском']],
+  meta: 'клик по карточке — выбрать<br>тяни строку-шкалу — поменять значение<br>ПКМ по варианту — шаг назад',
   mount(host) {
     const { h, W, D, iconEl, toggle, isOn, getBind } = window.Core;
-    const { LW } = window;
+    const { LW, U } = window;
     const state = { cat: 'ALL', query: '', selected: D.modules.find(m => m.name === 'ESP') || D.modules[0] };
     const CAT_ICONS = { COMBAT: 'SWORD', MOVEMENT: 'RUN', VISUALS: 'EYE', PLAYER: 'USER', CLIENT: 'SETTINGS' };
 
@@ -29,7 +29,6 @@ window.LAYOUTS.push({
     rail.append(h('div', { style: { flex: '1' } }), h('span', { class: 'mono', style: { fontSize: '9px', color: 'var(--faint)', writingMode: 'vertical-rl', transform: 'rotate(180deg)', letterSpacing: '.08em' }, text: 'ZH2.4' }));
 
     // ---------- top
-    const top = h('div', { style: { height: '46px', flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '12px', padding: '0 14px', borderBottom: '1px solid var(--line)' } });
     const titleEl = h('b', { style: { fontSize: '16px', fontWeight: '500', letterSpacing: '.01em', whiteSpace: 'nowrap' } });
     const countEl = h('span', { class: 'count', style: { whiteSpace: 'nowrap' } });
     const searchWrap = h('div', { class: 'field', style: { width: '150px', marginLeft: 'auto', height: '28px' } }, iconEl('SEARCH', 12),
@@ -42,7 +41,7 @@ window.LAYOUTS.push({
     clientBtn.addEventListener('click', () => window.R.pagesModal(host, 'settings'));
     const closeBtn = h('button', { class: 'btn ghost', type: 'button', 'aria-label': 'Закрыть', style: { width: '28px', height: '28px', padding: '0', color: 'var(--faint)' }, text: '×' });
     closeBtn.addEventListener('click', () => host.notify('RShift — открыть/закрыть ClickGUI'));
-    top.append(titleEl, countEl, searchWrap, clientBtn, closeBtn);
+    const top = U.bar([titleEl, countEl], [searchWrap, clientBtn, closeBtn], { height: '46px' });
 
     // ---------- centre grid
     const gridWrap = h('div', { class: 'scroll', style: { flex: '1', minWidth: '0', overflowY: 'auto', padding: '14px' } });
@@ -53,9 +52,9 @@ window.LAYOUTS.push({
     const detail = h('div', { style: { width: '336px', flex: '0 0 auto', borderLeft: '1px solid var(--line)', display: 'flex', flexDirection: 'column', minHeight: '0', background: 'var(--panel)' } });
 
     // ---------- footer
-    const foot = h('div', { style: { height: '28px', flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '16px', padding: '0 14px', borderTop: '1px solid var(--line)', color: 'var(--faint)', fontFamily: '"Plex Mono", monospace', fontSize: '10px' } });
     const footStats = h('span');
-    foot.append(footStats, h('span', { style: { marginLeft: 'auto' }, text: 'ПКМ по карточке — меню модуля' }));
+    const foot = h('div', { style: { height: '28px', flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '16px', padding: '0 14px', borderTop: '1px solid var(--line)', color: 'var(--faint)', fontFamily: '"Plex Mono", monospace', fontSize: '10px' } },
+      footStats, h('span', { style: { marginLeft: 'auto' }, text: 'ПКМ по карточке — меню модуля' }));
 
     const centre = h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column' } }, top, gridWrap, foot);
     root.append(rail, centre, detail);
@@ -69,7 +68,6 @@ window.LAYOUTS.push({
         b.style.boxShadow = on ? 'inset 2px 0 0 var(--accent)' : 'none';
       });
     }
-
     function paintFoot() {
       const st = LW.stats();
       footStats.textContent = st.on + ' / ' + st.total + ' модулей включено · биндов ' + st.binds;
@@ -117,28 +115,24 @@ window.LAYOUTS.push({
       paintFoot();
     }
 
-    // ---------- inspector -------------------------------------------------------------
-    function swatch(hex) {
-      return h('span', { style: { width: '22px', height: '22px', borderRadius: '5px', background: hex, border: '1px solid var(--line-strong)', flex: '0 0 22px' } });
-    }
-
-    function inspector(m) {
+    // ---------- inspector
+    function paintDetail() {
+      detail.replaceChildren();
+      const m = state.selected;
+      if (!m) {
+        detail.append(h('div', { style: { padding: '20px 16px', color: 'var(--faint)', fontSize: '12px', lineHeight: '1.5' }, text: 'Выбери модуль слева — здесь появятся его настройки.' }));
+        return;
+      }
       const on = isOn(m);
-      const total = m.settings.length;
-      const long = total > 10;
-      const state = { q: '' };
-
-      // ---------- header
       const head = h('div', { style: { padding: '14px 16px 12px', borderBottom: '1px solid var(--line)', flex: '0 0 auto' } });
       head.append(h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
         h('span', { style: { width: '30px', height: '30px', borderRadius: '7px', background: 'var(--panel-2)', border: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: '0 0 auto', color: on ? 'var(--accent)' : 'var(--faint)' } }, iconEl('LAYERS', 14)),
         h('div', { style: { flex: '1', minWidth: '0' } },
           h('b', { class: 'ellipsis', style: { display: 'block', fontSize: '15px', fontWeight: '500', lineHeight: '1.2' }, text: m.name }),
-          h('span', { class: 'count', text: (D.cats[m.cat] || m.cat) + ' · ' + total + ' настр.' })),
+          h('span', { class: 'count', text: (D.cats[m.cat] || m.cat) + ' · ' + m.settings.length + ' настр.' })),
         W.switchEl(on, (v) => { toggle(m, host, v); paintGrid(); paintDetail(); paintFoot(); })));
       head.append(h('div', { style: { color: 'var(--dim)', fontSize: '11.5px', lineHeight: '1.5', marginTop: '10px' }, text: m.desc }));
 
-      // ---------- bind + reset row
       const bindBtn = h('button', { type: 'button', title: 'Назначить бинд', style: {
         display: 'flex', alignItems: 'center', gap: '6px', height: '26px', padding: '0 6px 0 9px',
         background: 'transparent', border: '1px solid var(--line)', borderRadius: '6px', cursor: 'pointer', color: 'var(--dim)', fontSize: '11px',
@@ -149,151 +143,11 @@ window.LAYOUTS.push({
         cursor: 'pointer', color: 'var(--faint)', fontSize: '11px',
       }, text: 'Сбросить' });
       resetBtn.addEventListener('click', () => { window.Core.resetModule(m); paintDetail(); host.notify('Настройки «' + m.name + '» сброшены'); });
-      resetBtn.addEventListener('mouseenter', () => resetBtn.style.color = 'var(--text)');
-      resetBtn.addEventListener('mouseleave', () => resetBtn.style.color = 'var(--faint)');
-      head.append(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px' } }, bindBtn, total ? resetBtn : ''));
+      head.append(h('div', { style: { display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px' } }, bindBtn, resetBtn));
 
-      // ---------- list
       const list = h('div', { class: 'scroll', style: { flex: '1', minHeight: '0', overflowY: 'auto' } });
-      if (!total) {
-        list.append(h('div', { style: { padding: '18px 16px', color: 'var(--faint)', fontSize: '12px', lineHeight: '1.5' },
-          text: m.name === 'Optimazer' ? 'У этого модуля одна кнопка — «Оптимизировать», отдельных настроек нет.' : 'У этого модуля нет настроек: только включение и бинд.' }));
-        return [head, list, null];
-      }
-
-      const body = h('div');
-      const empty = h('div', { style: { display: 'none', padding: '18px 16px', color: 'var(--faint)', fontSize: '12px' }, text: 'В этом модуле ничего не нашлось.' });
-
-      const rows = m.settings.map(s => {
-        const row = settingRow(s, m);
-        row._s = s;
-        return row;
-      });
-      rows.forEach(r => body.append(r));
-
-      const applyFilter = () => {
-        const q = state.q.trim().toLowerCase();
-        let shown = 0;
-        rows.forEach(r => {
-          const hit = !q || r._s.n.toLowerCase().includes(q);
-          r.style.display = hit ? 'flex' : 'none';
-          if (hit) shown++;
-        });
-        empty.style.display = shown ? 'none' : '';
-      };
-
-      if (long) {
-        const field = h('div', { class: 'field', style: { height: '28px', margin: '10px 16px 2px' } }, iconEl('SEARCH', 12),
-          h('input', { type: 'search', placeholder: 'Найти настройку в модуле', 'aria-label': 'Поиск по настройкам' }));
-        const inp = field.querySelector('input');
-        inp.addEventListener('input', () => { state.q = inp.value; applyFilter(); });
-        inp.addEventListener('keydown', e => { if (e.key === 'Escape') { inp.value = ''; state.q = ''; applyFilter(); } e.stopPropagation(); });
-        list.append(field);
-      }
-      list.append(body, empty);
-      return [head, list, rows.length];
-    }
-
-    // one setting: a single aligned row, control on the right
-    function settingRow(s, m) {
-      const row = h('div', { style: {
-        display: 'flex', alignItems: 'center', gap: '12px', minHeight: '34px', padding: '5px 16px',
-        borderBottom: '1px solid var(--line)', cursor: 'default',
-      } });
-      const label = h('span', { class: 'ellipsis', title: s.n, style: { flex: '1', minWidth: '0', fontSize: '12px', color: 'var(--dim)' }, text: s.n });
-      row.append(label);
-
-      if (s.t === 'num') {
-        const v = window.Core.getVal(m, s);
-        const lo = Math.min(s.min, s.max), hi = Math.max(s.max, s.min);
-        const valEl = h('span', { class: 'mono ellipsis', style: { flex: '0 0 auto', minWidth: '46px', maxWidth: '84px', textAlign: 'right', fontSize: '11px', color: 'var(--text)' }, text: window.Core.fmt(s, v) });
-        const input = h('input', { class: 'range', type: 'range', min: lo, max: hi, step: s.step || 1, value: v, 'aria-label': s.n });
-        input.style.setProperty('--p', (((v - lo) / (hi - lo || 1)) * 100) + '%');
-        input.style.flex = '0 0 124px';
-        input.style.width = '124px';
-        input.addEventListener('input', () => {
-          const nv = window.Core.clampNum(s, Number(input.value));
-          window.Core.setVal(m, s, nv);
-          input.style.setProperty('--p', (((nv - lo) / (hi - lo || 1)) * 100) + '%');
-          valEl.textContent = window.Core.fmt(s, nv);
-        });
-        row.append(input, valEl);
-        return row;
-      }
-      if (s.t === 'bool') {
-        const ctl = h('span', { style: { display: 'flex', alignItems: 'center', gap: '8px', flex: '0 0 auto' } });
-        const paintSw = () => ctl.replaceChildren(W.switchEl(window.Core.getVal(m, s), (x) => { window.Core.setVal(m, s, x); label.style.color = x ? 'var(--text)' : 'var(--dim)'; }));
-        paintSw();
-        row.append(ctl);
-        return row;
-      }
-      if (s.t === 'mode') {
-        if (s.opts.length <= 3) {
-          const seg = h('div', { style: { display: 'flex', flex: '0 0 auto', width: '152px', border: '1px solid var(--line)', borderRadius: '6px', overflow: 'hidden' } });
-          const paintSeg = () => {
-            seg.replaceChildren();
-            s.opts.forEach(o => {
-              const active = window.Core.getVal(m, s) === o;
-              const b = h('button', { type: 'button', style: {
-                flex: '1', height: '26px', border: '0', cursor: 'pointer', fontSize: '11px', fontWeight: '500', padding: '0 4px',
-                background: active ? 'var(--text)' : 'transparent', color: active ? 'var(--bg)' : 'var(--dim)',
-              }, text: o });
-              b.addEventListener('click', () => { window.Core.setVal(m, s, o); paintSeg(); });
-              seg.append(b);
-            });
-          };
-          paintSeg();
-          row.append(seg);
-        } else {
-          const sel = W.select(s, m, { host, width: '152px' });
-          row.append(sel);
-        }
-        return row;
-      }
-      if (s.t === 'multi') {
-        const val = window.Core.getVal(m, s);
-        row.style.flexDirection = 'column';
-        row.style.alignItems = 'stretch';
-        row.style.gap = '6px';
-        row.style.padding = '8px 16px 9px';
-        label.style.flex = '0 0 auto';
-        const chips = h('div', { style: { display: 'flex', flexWrap: 'wrap', gap: '5px', justifyContent: 'flex-start' } });
-        const paint = () => {
-          chips.replaceChildren();
-          s.opts.forEach((o, i) => {
-            const c = h('button', { class: 'chip' + (val[i] ? ' on' : ''), type: 'button', text: o, style: { height: '22px', fontSize: '11px', padding: '0 9px' } });
-            c.addEventListener('click', () => { val[i] = !val[i]; window.Core.setVal(m, s, val); paint(); });
-            chips.append(c);
-          });
-        };
-        paint();
-        row.append(chips);
-        return row;
-      }
-      if (s.t === 'color') {
-        const v = window.Core.getVal(m, s);
-        const sw = swatch(v);
-        const hex = h('span', { class: 'mono', style: { fontSize: '11px', color: 'var(--dim)' }, text: String(v).toUpperCase() });
-        const inp = h('input', { type: 'color', value: v, 'aria-label': s.n, style: { position: 'absolute', opacity: '0', width: '1px', height: '1px', pointerEvents: 'none' } });
-        inp.addEventListener('input', () => { window.Core.setVal(m, s, inp.value); sw.style.background = inp.value; hex.textContent = inp.value.toUpperCase(); });
-        const pick = h('button', { type: 'button', title: 'Выбрать цвет', style: { width: '22px', height: '22px', border: '0', background: 'transparent', padding: '0', cursor: 'pointer', color: 'var(--faint)' } }, iconEl('EDIT', 12));
-        pick.addEventListener('click', () => inp.click());
-        row.append(sw, hex, inp, pick);
-        return row;
-      }
-      row.append(h('span', { class: 'mono', style: { fontSize: '11px', color: 'var(--dim)' }, text: String(window.Core.getVal(m, s)) }));
-      return row;
-    }
-
-    function paintDetail() {
-      detail.replaceChildren();
-      const m = state.selected;
-      if (!m) {
-        detail.append(h('div', { style: { padding: '20px 16px', color: 'var(--faint)', fontSize: '12px', lineHeight: '1.5' }, text: 'Выбери модуль слева — здесь появятся его настройки.' }));
-        return;
-      }
-      const parts = inspector(m);
-      detail.append(parts[0], parts[1]);
+      list.append(U.meterSettings(m, { onChange: () => paintGrid() }));
+      detail.append(head, list);
     }
 
     paintRail(); paintGrid(); paintDetail();

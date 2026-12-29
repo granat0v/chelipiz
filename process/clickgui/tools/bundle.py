@@ -14,7 +14,7 @@ for face, fn in [('Plex Sans', 'plex-sans.ttf'), ('Plex Mono', 'plex-mono.ttf'),
                  '@font-face { font-family: "%s"; src: url(data:font/ttf;base64,%s)' % (face, b64(fn)), css)
 
 scripts = []
-for name in ['data.js', 'core.js', 'parts.js', 'render.js']:
+for name in ['data.js', 'core.js', 'parts.js', 'render.js', 'ui.js']:
     scripts.append((SRC / 'src' / name).read_text(encoding='utf-8'))
 layout_files = sorted((SRC / 'src/layouts').glob('*.js'))
 layout_js = '\n'.join(f.read_text(encoding='utf-8') for f in layout_files)
@@ -25,7 +25,7 @@ html = f'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zombie Client — ClickGUI: 10 лаяутов</title>
+<title>Zombie Client — ClickGUI: 25 лаяутов</title>
 <style>
 {css}
 </style>
@@ -64,6 +64,9 @@ html = f'''<!DOCTYPE html>
 </script>
 <script>
 {scripts[3]}
+</script>
+<script>
+{scripts[4]}
 </script>
 <script>window.LAYOUTS = [];</script>
 <script>

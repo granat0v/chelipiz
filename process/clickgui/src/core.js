@@ -71,7 +71,7 @@
 
   Core.getVal = (m, s) => store.value[key(m.name, s.n)];
   Core.setVal = (m, s, v) => { store.value[key(m.name, s.n)] = v; };
-  Core.isOn = (m) => !!store.on[m.name];
+  Core.isOn = (m) => (m && m.name === 'Interface') ? true : !!(m && store.on[m.name]);
   Core.setBind = (m, b) => { store.bind[m.name] = b || ''; };
   Core.getBind = (m) => store.bind[m.name] || '';
 
@@ -270,6 +270,7 @@
 
   /** Toggle a module and notify. */
   Core.toggle = (m, host, force) => {
+    if (m.name === 'Interface') { if (host && host.notify) host.notify('Interface — клиентский модуль, всегда включён'); return true; }
     const v = force === undefined ? !Core.isOn(m) : !!force;
     store.on[m.name] = v;
     if (host && host.notify) host.notify(m.name + (v ? ' включён' : ' выключен'));
