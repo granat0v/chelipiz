@@ -17,6 +17,10 @@
       <span class="name">Zombie</span>
       <span class="what">ClickGUI · Папки · дизайны</span>
     </div>
+    <div class="lab-modes" id="modes" role="tablist" aria-label="Режим">
+      <button type="button" data-mode="design" class="on">дизайны</button>
+      <button type="button" data-mode="fonts">шрифты</button>
+    </div>
     <div class="lab-skins" id="skins" role="tablist" aria-label="Дизайны"></div>
     <div class="lab-grow"></div>
     <div class="lab-tools">
@@ -32,6 +36,10 @@
     </button>
     <div class="lab-deck" id="deck"></div>
     <div class="lab-count" id="count"><b>1</b> / 10</div>
+    <div class="lab-fonts" id="fontMode" hidden>
+      <div class="lab-fontstage" id="fontStage"></div>
+      <div class="lab-fontbar" id="fontBar"></div>
+    </div>
   </div>
   <div class="lab-foot"><div class="notes-about" id="about"></div></div>
 </div>
@@ -42,6 +50,7 @@
 <script>window.LAYOUTS = [];</script>
 <script src="src/a_folders.js"></script>
 <script src="skins.js"></script>
+<script src="typefaces.js"></script>
 <script src="theme.js"></script>
 </body>
 </html>

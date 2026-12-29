@@ -350,8 +350,36 @@
   Core.resetTheme = () => applyThemeTo(cur, themeIndex);
   themeBtn.addEventListener('click', nextTheme);
 
+  // ---------------------------------------------------------------- режимы: дизайны / шрифты
+  const modesEl = document.getElementById('modes');
+  function setMode(mode) {
+    const fonts = mode === 'fonts';
+    if (fonts) {
+      window.TYPO && window.TYPO.open(typeof window.TYPO.index === 'number' ? window.TYPO.index : 0);
+    } else {
+      window.TYPO && window.TYPO.close();
+    }
+    [...modesEl.children].forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+    picks.style.display = fonts ? 'none' : '';
+    countEl.style.display = fonts ? 'none' : '';
+    prevBtn.style.display = fonts ? 'none' : '';
+    nextBtn.style.display = fonts ? 'none' : '';
+    aboutEl.parentElement.style.display = fonts ? 'none' : '';
+    if (fonts) themeBtn.textContent = 'тема · ' + ((D.themes[themeIndex] || D.themes[0]).name);
+    else refreshShell();
+  }
+  modesEl.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button[data-mode]');
+    if (b) setMode(b.dataset.mode);
+  });
+  window.addEventListener('typo:change', () => {
+    const b = modesEl.querySelector('[data-mode="fonts"]');
+    if (b && !b.classList.contains('on')) setMode('fonts');
+  });
+
   // ---------------------------------------------------------------- клавиатура витрины
   document.addEventListener('keydown', (e) => {
+    if (window.TYPO && window.TYPO.active) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -378,6 +406,19 @@
   // ---------------------------------------------------------------- старт
   const fromHash = (location.hash || '').slice(1);
   const found = SK.findIndex(s => s.id === fromHash);
+  function applyHash(hash) {
+    const hsh = (hash || '').slice(1);
+    if (hsh.indexOf('type-') === 0 && window.TYPO) {
+      const ti = window.TYPO.list.findIndex(x => x.id === hsh.slice(5));
+      setMode('fonts');
+      if (ti >= 0) window.TYPO.select(ti);
+      return;
+    }
+    const si = SK.findIndex(s => s.id === hsh);
+    if (si >= 0) { if (window.TYPO && window.TYPO.active) setMode('design'); cur = si; pos = cur; mountView(cur, 0); preload(); refreshShell(); place(false); }
+  }
+  applyHash(location.hash);
+  window.addEventListener('hashchange', () => applyHash(location.hash));
   cur = found >= 0 ? found : 0;
   pos = cur;
   // Ratio по умолчанию считаем от окна, чтобы первый кадр был правильным
@@ -394,7 +435,8 @@
 
   window.DG = {
     get skin() { return SK[cur]; },
-    show(i) { go(i, false); },
+    setMode,
+    show(i) { if (window.TYPO && window.TYPO.active) setMode('design'); go(i, false); },
     theme(i) {
       themeIndex = i;
       views.forEach((v, k) => applyThemeTo(k, i));
