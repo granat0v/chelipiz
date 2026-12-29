@@ -10,6 +10,9 @@ package zombie.client.render.font;
  *       at its Regular instance.</li>
  *   <li>IBM Plex Mono (OFL): figures and meta — catalogue indices, bind chips, values,
  *       status readouts. Tabular by construction.</li>
+ *   <li>Kelly Slab (OFL): the slab display face of the ClickGui — the wordmark, the window titles
+ *       and the names of modules. Cyrillic included, so the product name and the Russian interface
+ *       share one voice.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
@@ -26,6 +29,8 @@ public final class Fonts {
     public static final SdfFont BRAND = new SdfFont("Plex Sans Brand", ROOT + "plex-sans.ttf", ATLAS, 48f, 6, 0.14f);
     public static final SdfFont NICK = new SdfFont("Plex Sans Medium", ROOT + "plex-sans.ttf", ATLAS, 48f, 6, 0.18f);
     public static final SdfFont MONO = new SdfFont("Plex Mono", ROOT + "plex-mono.ttf", ATLAS, 48f, 6, 0.05f);
+    /** Kelly Slab (OFL): the slab display face — ClickGui wordmark, titles, module names. */
+    public static final SdfFont SLAB = new SdfFont("Kelly Slab", ROOT + "kelly-slab.ttf", ATLAS, 56f, 9, 0.06f);
     public static final SdfFont FALLBACK = DISPLAY;
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
 

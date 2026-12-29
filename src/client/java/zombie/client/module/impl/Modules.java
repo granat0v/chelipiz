@@ -57,6 +57,7 @@ public final class Modules {
                 new AutoTool(), new FastPlace(), new AutoArmor(), new AutoEat(), new ChestStealer(), new Refill(),
                 new Friends(), new Replay(), new Optimazer(), new Sounds(), new Commands(),
                 new PvpStats(),
-                new InterfaceModule());
+                new InterfaceModule(),
+                new ClickGui());
     }
 }

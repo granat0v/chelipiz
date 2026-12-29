@@ -244,13 +244,19 @@ public final class ConfigManager {
         Util.getOperatingSystem().open(dir);
     }
 
-    /** Why a name was refused, for the status line. */
+    /** Why a name is refused, for the status line, or null when the name can be used. */
     public static String refusal(String name) {
         String n = clean(name);
         if (n.isEmpty()) {
             return "Имя не может быть пустым";
         }
-        return representable(n) ? "Не удалось записать " + n : "Система не принимает такое имя файла, используйте латиницу";
+        return representable(n) ? null : "Система не принимает такое имя файла, используйте латиницу";
+    }
+
+    /** Why a name could not be written, for the status line when the save itself failed. */
+    public static String writeRefusal(String name) {
+        String reason = refusal(name);
+        return reason != null ? reason : "Не удалось записать " + clean(name);
     }
 
     /** "сегодня, 17:05", "вчера, 09:12" or "4 дек, 11:30". */
