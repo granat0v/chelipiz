@@ -13,7 +13,6 @@ import zombie.client.render.UiLayer;
 import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
-import zombie.client.ui.Glass;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -36,18 +35,23 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Main menu of the client, always centered. A top bar carries the wordmark on the left and the
- * search capsule plus the Discord identity on the right. Under it runs an index strip: every page
- * is a numbered tab, and a short accent bar rides the dividing hairline on a spring. The page
- * title stands wide over the content in the display face; module pages are master-detail — a
- * plain module list on the left, the selected module's settings pane on the right. The screen
- * only routes input; drawing goes through the Zombie renderer via {@link UiLayer}.
+ * Main menu of the client, always centered: a flat equipment plate over the live game.
+ * A top bar carries the wordmark on the left and the search field plus the Discord identity
+ * on the right. Under it runs an index strip: every page is a quiet numbered tab, and a short
+ * accent bar rides the dividing hairline on a spring. The page title stands over the content;
+ * module pages are master-detail — a plain catalogue list on the left, the selected module's
+ * settings on the right, and a status readout along the bottom. The screen only routes input;
+ * drawing goes through the Zombie renderer via {@link UiLayer}.
+ *
+ * <p>Redesigned following the unslop skill by Damir Sokolovsky (heydamir/unslop, CC BY 4.0):
+ * quiet neutral chrome, one accent kept for state, sentence-case type, 4px spacing grid.
+ */
  */
 public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float INSET = 16f;
-    private static final float TOP_H = 46f;
+    private static final float TOP_H = 48f;
     private static final float STRIP_H = 32f;
-    private static final float TITLE_H = 32f;
+    private static final float TITLE_H = 36f;
     private static final float SEARCH_W = 200f;
     private static final float SEARCH_H = 28f;
     private static final float MIN_W = 560f;
@@ -195,7 +199,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private float discordBlockW() {
         String name = discordName();
         float nickW = Fonts.NICK.width(Fonts.NICK.trim(name, 10f, 110f), 10f);
-        float statusW = Fonts.TEXT.width(discordStatus(), 6.5f);
+        float statusW = Fonts.MONO.width(discordStatus(), 7f);
         return 20f + 8f + Math.max(nickW, statusW);
     }
 
@@ -345,8 +349,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float scroll = peekScroll.update(dt, peekScroll.target());
 
         c.pushAlpha(e);
-        Shape pane = Shape.rect(peekX, peekY, peekW, peekH, Theme.RADIUS);
-        Glass.pane(c, pane, 26f);
+        Shape pane = Shape.rect(peekX, peekY, peekW, peekH, 2f);
+        c.fill(pane, Theme.solidPanel());
+        c.stroke(pane, 1f, Colors.alpha(Theme.HAIRLINE, 0.9f));
         // header: eye, title, back
         float hy = peekY + PEEK_HINT * 0.5f + 3f;
         c.icon(Icons.EYE, peekX + 18f, hy, 11f, Theme.accent);
@@ -500,7 +505,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushAlpha(eo * (1f - 0.93f * Easing.inOutCubic(pk)));
         c.pushScale(screenW * 0.5f, py + ph() * 0.5f, 0.96f + 0.04f * eo);
 
-        Glass.pane(c, Shape.rect(px, py, pw(), ph(), Theme.RADIUS), 34f);
+        Shape plate = Shape.rect(px, py, pw(), ph(), 2f);
+        c.fill(plate, Theme.solidPanel());
+        c.stroke(plate, 1f, Colors.alpha(Theme.HAIRLINE, 0.9f));
         renderTopbar(c, px, py, pmx, pmy, dt);
         renderTabStrip(c, px, py, pmx, pmy, dt);
         renderPageTitle(c, px, py, dt);
@@ -544,7 +551,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean drawn = false;
         var view = DiscordAvatar.view();
         if (view != null) {
-            Shape av = Shape.rect(cx - r, cy - r, r * 2f, r * 2f, r);
+            Shape av = Shape.rect(cx - r, cy - r, r * 2f, r * 2f, 4f);
             c.image(av, view, 0f, 0f, 1f, 1f, 0xFFFFFFFF, false);
             drawn = true;
         }
@@ -554,7 +561,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                     cx, cy, r * 0.85f, Theme.ON_ACCENT);
         }
         if (online) {
-            c.circle(cx + r * 0.72f, cy + r * 0.72f, 3f, 0xFF57F287);
+            c.rect(cx + r * 0.72f - 2.5f, cy + r * 0.72f - 2.5f, 5f, 5f, 1f, 0xFF57F287);
         }
     }
 
@@ -563,7 +570,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float cy = py + TOP_H * 0.5f;
         float tile = 26f;
         float tx = px + INSET;
-        c.fill(Shape.rect(tx, cy - tile * 0.5f, tile, tile, 8f), Colors.alpha(Theme.accent, 0.16f));
+        c.fill(Shape.rect(tx, cy - tile * 0.5f, tile, tile, 2f), Colors.alpha(Theme.accent, 0.10f));
         c.icon(Icons.LOGO, tx + tile * 0.5f, cy, 15f, Theme.accent);
         c.text(Fonts.BRAND, "zombie", tx + tile + 10f, cy, 12.5f, Theme.TEXT);
 
@@ -576,7 +583,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float textX = bx + r * 2f + 8f;
         float maxW = Math.max(40f, right - textX);
         c.text(Fonts.NICK, Fonts.NICK.trim(name, 10f, maxW), textX, cy - 4.5f, 10f, Theme.TEXT);
-        c.text(Fonts.TEXT, Fonts.TEXT.trim(discordStatus(), 6.5f, maxW), textX, cy + 5f, 6.5f, Theme.TEXT_FAINT);
+        c.text(Fonts.MONO, Fonts.MONO.trim(discordStatus(), 7f, maxW), textX, cy + 5f, 7f, Theme.TEXT_FAINT);
 
         renderSearch(c, mx, my, dt);
     }
@@ -590,14 +597,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean over = Widgets.inside(mx, my, sx, sy, sw, SEARCH_H);
         float hv = searchHover.update(dt, over ? 1f : 0f);
         float f = searchFocus.update(dt, searchFocused ? 1f : 0f);
-        Shape capsule = Shape.rect(sx, sy, sw, SEARCH_H, SEARCH_H * 0.5f);
-        c.fill(capsule, Colors.lerp(Theme.SURFACE, Theme.SURFACE_ACTIVE, Math.max(hv, f) * 0.6f));
-        c.stroke(capsule, 1f, Colors.alpha(Theme.HAIRLINE, 0.7f + f * 0.3f));
-        c.icon(Icons.SEARCH, sx + 14f, cy, 10f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hv, f)));
+        float lineA = Math.max(hv, f);
+        c.rect(sx, sy + SEARCH_H - 1f, sw, 1f, 0f,
+                f > 0.05f ? Colors.lerp(Colors.alpha(Theme.HAIRLINE, 0.9f), Theme.accent, f)
+                        : Colors.alpha(Theme.HAIRLINE, 0.55f + hv * 0.35f));
+        c.icon(Icons.SEARCH, sx + 8f, cy, 10f, Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, lineA));
 
         boolean hasText = query.length() > 0;
-        float textX = sx + 29f;
-        float textW = sw - 29f - 14f - (hasText ? 22f : 0f);
+        float textX = sx + 22f;
+        float textW = sw - 22f - 10f - (hasText ? 22f : 0f);
         c.pushClip(textX - 1f, sy, textW + 2f, SEARCH_H);
         String text = query.toString();
         if (!hasText) {
@@ -647,7 +655,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             int numCol = sel ? Theme.accent : Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hv);
             c.pushAlpha(dim);
             float tx = lefts[i] + TAB_PAD;
-            c.text(Fonts.TEXT_BOLD, (i < 9 ? "0" : "") + (i + 1), tx, cy, 8f, numCol);
+            c.text(Fonts.MONO, (i < 9 ? "0" : "") + (i + 1), tx, cy, 8f, numCol);
             tx += TAB_NUM_W + TAB_GAP_NUM;
             c.icon(page.icon(), tx + TAB_ICON * 0.5f, cy, TAB_ICON, titleCol);
             tx += TAB_ICON + TAB_GAP_ICON;
@@ -677,14 +685,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float e = Easing.outCubic(pageT);
         if (previous != null && previous != shown) {
             c.pushAlpha(1f - e);
-            c.text(Fonts.DISPLAY, previous.title(), x, cy - 4f * e, 14f, Theme.TEXT_DIM);
+            c.text(Fonts.DISPLAY, previous.title(), x, cy - 4f * e, 19f, Theme.TEXT_DIM);
             c.popAlpha();
         }
         c.pushAlpha(previous != null ? e : 1f);
-        float w = c.text(Fonts.DISPLAY, shown.title(), x, cy + (previous != null ? 4f * (1f - e) : 0f), 14f, Theme.TEXT);
+        float w = c.text(Fonts.DISPLAY, shown.title(), x, cy + (previous != null ? 4f * (1f - e) : 0f), 19f, Theme.TEXT);
         String count = shown.counter();
         if (count != null) {
-            c.text(Fonts.TEXT_BOLD, count, x + w + 9f, cy - 3f, 9f, Colors.alpha(Theme.accent, 0.9f));
+            c.text(Fonts.MONO, count, x + w + 10f, cy - 2f, 10f, Colors.alpha(Theme.accent, 0.9f));
         }
         c.popAlpha();
     }

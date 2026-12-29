@@ -25,7 +25,7 @@ import java.util.Locale;
 final class ModuleCard {
     static final float HEADER = 44f;
     /** Height of the detail-pane header drawn by {@link #renderDetailHeader}. */
-    static final float DETAIL_H = 56f;
+    static final float DETAIL_H = 64f;
     private static final float PAD = 12f;
     private static final float SPACING = 7f;
 
@@ -436,45 +436,61 @@ final class ModuleCard {
         detSwitchW = 38f;
         detSwitchH = 16f;
         detSwitchX = x + w - detSwitchW - 2f;
-        detSwitchY = y + 15f;
-        detEyeX = detSwitchX - 15f;
-        detEyeY = y + 23f;
+        detSwitchY = y + 26f;
+        detEyeX = detSwitchX - 16f;
+        detEyeY = y + 34f;
 
         String key = module.bind().isBound() ? KeyNames.name(module.bind().key()) : "";
         boolean showKey = !key.isEmpty() && ls < 0.5f;
 
-        c.text(Fonts.TEXT_BOLD, module.category().title().toUpperCase(Locale.ROOT), x + 2f, y + 8f, 7.5f,
-                Colors.alpha(Theme.accent, 0.9f));
-        float nameMaxW = w - 130f;
-        c.text(Fonts.DISPLAY, Fonts.DISPLAY.trim(module.name().toUpperCase(Locale.ROOT), 13f, nameMaxW),
-                x + 1f, y + 24f, 13f, Theme.TEXT);
+        int catNum = module.category().ordinal() + 1;
+        c.text(Fonts.MONO, module.category().title() + " · " + (catNum < 10 ? "0" : "") + catNum,
+                x + 2f, y + 12f, 8f, Theme.TEXT_FAINT);
+        float nameMaxW = w - 150f;
+        c.text(Fonts.DISPLAY, Fonts.DISPLAY.trim(module.name(), 20f, nameMaxW), x + 1f, y + 34f, 20f, Theme.TEXT);
         if (ls > 0.01f) {
             c.pushAlpha(ls);
-            c.text(Fonts.TEXT, "Нажмите клавишу · Esc — убрать бинд", x + 2f, y + 42f, 8.5f, Theme.accent);
+            c.text(Fonts.TEXT, "Нажмите клавишу · Esc — убрать бинд", x + 2f, y + 56f, 9.5f, Theme.accent);
             c.popAlpha();
         }
         if (ls < 0.99f) {
             c.pushAlpha(1f - ls);
             float descW = w - (showKey ? 120f : 24f);
-            c.text(Fonts.TEXT, Fonts.TEXT.trim(zombie.client.i18n.Lang.t(module.description()), 8.5f, descW),
-                    x + 2f, y + 42f, 8.5f, Theme.TEXT_DIM);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(zombie.client.i18n.Lang.t(module.description()), 9.5f, descW),
+                    x + 2f, y + 56f, 9.5f, Theme.TEXT_DIM);
             c.popAlpha();
         }
+
+        boolean onNow = module.isEnabled();
+        String stateWord = onNow ? "вкл" : "выкл";
+        float wordRight = detSwitchX - 10f - (canPeek() ? 26f : 0f);
+        float wordW = Fonts.MONO.width(stateWord, 8.5f);
+        c.text(Fonts.MONO, stateWord, wordRight - wordW, detEyeY, 8.5f,
+                onNow ? Theme.accent : Theme.TEXT_FAINT);
 
         if (canPeek()) {
             boolean overEye = Math.abs(mx - detEyeX) < 11f && Math.abs(my - detEyeY) < 13f;
             float eh = eyeHover.update(dt, overEye ? 1f : 0f);
-            if (overEye) {
-                c.circle(detEyeX, detEyeY, 10f, Colors.alpha(Theme.SURFACE_ACTIVE, 0.9f));
+            if (eh > 0.01f) {
+                c.pushAlpha(eh);
+                c.rect(detEyeX - 10f, detEyeY - 10f, 20f, 20f, 2f, Theme.SURFACE_ACTIVE);
+                c.popAlpha();
             }
             c.icon(Icons.EYE, detEyeX, detEyeY, 11f,
-                    Colors.lerp(Theme.TEXT_FAINT, Theme.accent, Math.max(eh, 0.35f)));
+                    Colors.lerp(Theme.TEXT_FAINT, Theme.accent, Math.max(eh, 0.3f)));
         }
+
         boolean overSwitch = Widgets.inside(mx, my, detSwitchX - 4f, detSwitchY - 4f, detSwitchW + 8f, detSwitchH + 8f);
-        Widgets.drawSwitch(c, detSwitchX, detSwitchY, detSwitchW, detSwitchH, on, overSwitch ? 1f : 0f);
+        int offTrack = Colors.lerp(Theme.CONTROL, Theme.SURFACE_ACTIVE, overSwitch ? 1f : 0f);
+        int trackCol = on <= 0.001f ? offTrack : (on >= 0.999f ? Theme.accent : Colors.lerp(offTrack, Theme.accent, on));
+        c.rect(detSwitchX, detSwitchY, detSwitchW, detSwitchH, 2f, trackCol);
+        float knobW = 12f;
+        float kx = detSwitchX + 2f + (detSwitchW - 4f - knobW) * on;
+        c.rect(kx, detSwitchY + 2f, knobW, detSwitchH - 4f, 2f, Theme.KNOB);
+
         if (showKey) {
             c.pushAlpha(1f - ls);
-            Widgets.keycap(c, key, detX + detW - 2f, y + 42f, Theme.SURFACE_ACTIVE, Theme.TEXT_DIM);
+            Widgets.keycap(c, key, detX + detW - 2f, y + 56f, Theme.SURFACE_ACTIVE, Theme.TEXT_DIM);
             c.popAlpha();
         }
         return DETAIL_H;

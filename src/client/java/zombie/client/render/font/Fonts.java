@@ -1,28 +1,31 @@
 package zombie.client.render.font;
 
 /**
- * Typefaces of the client, all sharing one glyph atlas. A strict two-voice hierarchy:
+ * Typefaces of the client, all sharing one glyph atlas. One family plus a mono partner,
+ * chosen for the product's world (an equipment plate over a live game screen, redesigned
+ * following the unslop skill by Damir Sokolovsky, heydamir/unslop, CC BY 4.0):
  * <ul>
- *   <li>Dela Gothic One (OFL): the loud heading face — page titles, the wordmark, module names
- *       in the detail pane. Used sparingly, only where something must be read from afar.</li>
- *   <li>Golos Text (OFL): the functional face — every label, list and setting. The variable
- *       font renders at its Regular instance; the bold voice is the same face with a small
- *       shader embolden. Native Cyrillic design, calm at small sizes.</li>
+ *   <li>IBM Plex Sans (OFL): the interface voice — calm grotesk, weights up to about 600
+ *       (the bold voice is the same face with a shader embolden). The variable font renders
+ *       at its Regular instance.</li>
+ *   <li>IBM Plex Mono (OFL): figures and meta — catalogue indices, bind chips, values,
+ *       status readouts. Tabular by construction.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
- * Glyphs a face does not carry (rare symbols) fall back to the display face in the canvas.
+ * Glyphs a face does not carry (rare symbols) fall back to the sans face in the canvas.
  */
 public final class Fonts {
     public static final GlyphAtlas ATLAS = new GlyphAtlas();
 
     private static final String ROOT = "/assets/zombie/fonts/";
 
-    public static final SdfFont TEXT = new SdfFont("Golos", ROOT + "golos.ttf", ATLAS, 48f, 6, 0.10f);
-    public static final SdfFont TEXT_BOLD = new SdfFont("Golos Bold", ROOT + "golos.ttf", ATLAS, 48f, 6, 0.40f);
-    public static final SdfFont DISPLAY = new SdfFont("Dela Gothic One", ROOT + "dela.ttf", ATLAS, 48f, 6, 0.03f);
-    public static final SdfFont BRAND = new SdfFont("Dela Gothic One Brand", ROOT + "dela.ttf", ATLAS, 48f, 6, 0.02f);
-    public static final SdfFont NICK = new SdfFont("Golos Medium", ROOT + "golos.ttf", ATLAS, 48f, 6, 0.20f);
+    public static final SdfFont TEXT = new SdfFont("Plex Sans", ROOT + "plex-sans.ttf", ATLAS, 48f, 6, 0.08f);
+    public static final SdfFont TEXT_BOLD = new SdfFont("Plex Sans SemiBold", ROOT + "plex-sans.ttf", ATLAS, 48f, 6, 0.30f);
+    public static final SdfFont DISPLAY = new SdfFont("Plex Sans Display", ROOT + "plex-sans.ttf", ATLAS, 48f, 6, 0.05f);
+    public static final SdfFont BRAND = new SdfFont("Plex Sans Brand", ROOT + "plex-sans.ttf", ATLAS, 48f, 6, 0.14f);
+    public static final SdfFont NICK = new SdfFont("Plex Sans Medium", ROOT + "plex-sans.ttf", ATLAS, 48f, 6, 0.18f);
+    public static final SdfFont MONO = new SdfFont("Plex Mono", ROOT + "plex-mono.ttf", ATLAS, 48f, 6, 0.05f);
     public static final SdfFont FALLBACK = DISPLAY;
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
 

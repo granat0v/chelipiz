@@ -348,18 +348,18 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     # open (panel settle + rows rise) -> tab switch (accent bar springs) ->
     # row expand -> live search -> close.
     # Logical 1024x576, X11 = logical * 1.25. Panel 820x470 at logical (102,53):
-    # index strip center y=144 (X11), Visuals tab x=410, Ambience tab x=640, search capsule (890,95).
-    # Master-detail body: module list rows at x=260 (X11), second row y=264; settings pane right.
+    # index strip center y=146 (X11), Visuals tab x=405, Ambience tab x=630, search capsule (890,96).
+    # Master-detail body: module list rows at x=250 (X11), second row y=279; settings pane right.
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     for i in 01 02 03 04 05 06 07 08 09 10; do sleep 0.12; fast_shot "vid_open_$i"; done
     sleep 1.6
     fast_shot "gui_combat"
-    xdotool mousemove --sync 410 144 2>/dev/null || true
+    xdotool mousemove --sync 405 146 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     for i in 01 02 03 04 05 06 07 08 09 10; do sleep 0.12; fast_shot "vid_tab_$i"; done
     sleep 1.6
-    xdotool mousemove --sync 260 264 2>/dev/null || true
+    xdotool mousemove --sync 250 279 2>/dev/null || true
     xdotool click 1 2>/dev/null || true
     sleep 1.2
     fast_shot "gui_visuals"
@@ -382,15 +382,15 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     # Stills: reopen, Visuals page with the second module selected, then the Ambience page.
     xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 1.8
-    xdotool mousemove --sync 410 144 2>/dev/null || true
+    xdotool mousemove --sync 405 146 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 0.5
-    xdotool mousemove --sync 260 264 2>/dev/null || true
+    xdotool mousemove --sync 250 279 2>/dev/null || true
     xdotool click 1 2>/dev/null || true
     sleep 1.6
     fast_shot "clickgui_modules"
-    xdotool mousemove --sync 640 144 2>/dev/null || true
+    xdotool mousemove --sync 630 146 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 1.6

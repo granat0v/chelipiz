@@ -35,15 +35,15 @@ final class Widgets {
 
     /** Width of a keycap for the label. */
     static float keycapWidth(String label) {
-        return Fonts.TEXT_BOLD.width(label, 7.5f) + 10f;
+        return Fonts.MONO.width(label, 7.5f) + 10f;
     }
 
     /** Small keycap with the key name, right-aligned at {@code right}. Returns its width. */
     static float keycap(Canvas c, String label, float right, float cy, int fill, int text) {
         float w = keycapWidth(label);
         float h = 13f;
-        c.rect(right - w, cy - h * 0.5f, w, h, 4f, fill);
-        c.textCentered(Fonts.TEXT_BOLD, label, right - w * 0.5f, cy, 7.5f, text);
+        c.rect(right - w, cy - h * 0.5f, w, h, 2f, fill);
+        c.textCentered(Fonts.MONO, label, right - w * 0.5f, cy, 7.5f, text);
         return w;
     }
 

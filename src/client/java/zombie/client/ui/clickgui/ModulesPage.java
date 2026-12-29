@@ -32,13 +32,13 @@ import java.util.function.Supplier;
  * itself never scrolls; the wheel over a column scrolls that column.
  */
 final class ModulesPage extends Page {
-    private static final float LIST_W = 218f;
-    private static final float COL_GAP = 14f;
-    private static final float ROW_H = 27f;
+    private static final float LIST_W = 220f;
+    private static final float COL_GAP = 16f;
+    private static final float ROW_H = 32f;
     private static final float ROW_GAP = 2f;
     private static final float STEP = ROW_H + ROW_GAP;
-    private static final float PANE_PAD = 14f;
-    private static final float FOOTER_H = 20f;
+    private static final float PANE_PAD = 16f;
+    private static final float FOOTER_H = 24f;
 
     private final String title;
     private final int icon;
@@ -170,7 +170,7 @@ final class ModulesPage extends Page {
         float listW = Math.min(LIST_W, w * 0.36f);
         float paneX = x + listW + COL_GAP;
         float paneW = w - listW - COL_GAP;
-        float listTop = y + 2f;
+        float listTop = y;
         float listH = Math.max(40f, viewH - FOOTER_H - 4f);
 
         gListX = x;
@@ -183,7 +183,7 @@ final class ModulesPage extends Page {
         gPaneH = viewH;
 
         // divider between the columns
-        c.rect(x + listW + COL_GAP * 0.5f - 0.5f, y + 2f, 1f, Math.max(0f, viewH - 4f), 0f,
+        c.rect(x + listW + COL_GAP * 0.5f - 0.5f, y, 1f, Math.max(0f, viewH - FOOTER_H - 4f), 0f,
                 Colors.alpha(Theme.HAIRLINE, 0.7f));
 
         // ------------------------------------------------------------ left: module list
@@ -212,17 +212,14 @@ final class ModulesPage extends Page {
             if (rowY + ROW_H < listTop || rowY > listTop + listH) {
                 continue;
             }
-            float dy = 0f;
             float alpha = 1f;
-            if (live && entering && enterAge < 1.2f) {
-                float local = Easing.clamp01((enterAge - i * 0.03f) / 0.35f);
+            if (live && entering && enterAge < 0.9f) {
+                float local = Easing.clamp01((enterAge - i * 0.02f) / 0.3f);
                 if (local < 1f) {
-                    float e = Easing.outCubic(local);
-                    alpha = e;
-                    dy = (1f - e) * 5f;
+                    alpha = Easing.outCubic(local);
                 }
             }
-            float drawY = rowY + dy;
+            float drawY = rowY;
             boolean over = Widgets.inside(mx, my, x, drawY, listW, ROW_H);
             Anim hovAnim = rowHovers.computeIfAbsent(module, k -> new Anim(0f, 16f));
             float hov = hovAnim.update(dt, over ? 1f : 0f);
@@ -233,37 +230,47 @@ final class ModulesPage extends Page {
             if (alpha < 1f) {
                 c.pushAlpha(alpha);
             }
+            if (hov > 0.01f && !sel) {
+                c.fill(Shape.rect(x, drawY, listW, ROW_H, 2f), Colors.alpha(Theme.TEXT, hov * 0.05f));
+            }
+            c.rect(x + 2f, drawY + ROW_H, listW - 4f, 1f, 0f, Colors.alpha(Theme.HAIRLINE, 0.5f));
             if (sel) {
-                c.fill(Shape.rect(x, drawY, listW, ROW_H, 8f), Colors.alpha(Theme.SURFACE_ACTIVE, 0.85f));
-                c.rect(x + 2f, drawY + 6f, 2.5f, ROW_H - 12f, 1.25f, Theme.accent);
-            } else if (hov > 0.01f) {
-                c.fill(Shape.rect(x, drawY, listW, ROW_H, 8f), Colors.alpha(Theme.SURFACE, hov * 0.55f));
+                c.rect(x, drawY + 8f, 2.5f, ROW_H - 16f, 0f, Theme.accent);
             }
 
             float cy = drawY + ROW_H * 0.5f;
+            String num = (i < 9 ? "0" : "") + (i + 1);
+            c.text(Fonts.MONO, num, x + 8f, cy, 8f, sel ? Theme.TEXT_DIM : Colors.alpha(Theme.TEXT_FAINT, 0.85f));
+
             String key = module.bind().isBound() ? KeyNames.name(module.bind().key()) : "";
-            float nameMaxW = listW - 11f - 30f - (!key.isEmpty() && !listening ? Widgets.keycapWidth(key) + 6f : 0f);
+            boolean enabled = module.isEnabled();
+            float stateW = enabled && !listening ? Fonts.MONO.width("вкл", 8f) : 0f;
+            float capW = !key.isEmpty() && !listening ? Widgets.keycapWidth(key) : 0f;
             int nameCol;
             if (listening) {
                 nameCol = Theme.accent;
-            } else if (module.isEnabled()) {
+            } else if (enabled || sel) {
                 nameCol = Theme.TEXT;
             } else {
-                nameCol = Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, Math.max(hov, sel ? 0.7f : 0f));
+                nameCol = Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, hov);
             }
-            c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(module.name(), 9.5f, Math.max(30f, nameMaxW)),
-                    x + 11f, cy, 9.5f, nameCol);
+            float nameMaxW = listW - 34f - 12f - (enabled && !listening ? stateW + 10f : 0f)
+                    - (capW > 0f ? capW + 8f : 0f) - (listening ? 30f : 0f);
+            c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(module.name(), 10.5f, Math.max(30f, nameMaxW)),
+                    x + 34f, cy, 10.5f, nameCol);
 
             if (listening) {
-                for (int d = 0; d < 3; d++) {
-                    c.circle(x + listW - 20f + d * 5f, cy, 1.4f, Theme.accent);
-                }
+                float dotsW = Fonts.MONO.width("···", 10f);
+                c.text(Fonts.MONO, "···", x + listW - 6f - dotsW, cy, 10f, Theme.accent);
             } else {
-                if (!key.isEmpty()) {
-                    Widgets.keycap(c, key, x + listW - 24f, cy, Theme.SURFACE_ACTIVE, Theme.TEXT_DIM);
+                float rightEdge = x + listW - 6f;
+                if (enabled) {
+                    c.text(Fonts.MONO, "вкл", rightEdge - stateW, cy, 8f, Theme.accent);
+                    rightEdge -= stateW + 8f;
                 }
-                c.circle(x + listW - 11f, cy, 2.6f,
-                        module.isEnabled() ? Theme.accent : Colors.alpha(Theme.TEXT_FAINT, 0.45f));
+                if (capW > 0f) {
+                    Widgets.keycap(c, key, rightEdge, cy, Theme.SURFACE_ACTIVE, Theme.TEXT_DIM);
+                }
             }
             if (alpha < 1f) {
                 c.popAlpha();
@@ -274,38 +281,32 @@ final class ModulesPage extends Page {
         if (modules.isEmpty()) {
             c.textCentered(Fonts.TEXT, "Ничего не найдено", x + listW * 0.5f, listTop + listH * 0.4f,
                     Widgets.LABEL, Theme.TEXT_FAINT);
-        } else {
-            c.text(Fonts.TEXT, Fonts.TEXT.trim("↑↓ выбор · Enter вкл/выкл · СКМ бинд", 8f, listW),
-                    x + 2f, y + viewH - 6f, 8f, Colors.alpha(Theme.TEXT_FAINT, 0.8f));
         }
 
         // ------------------------------------------------------------ right: detail pane
-        Shape pane = Shape.rect(paneX, y, paneW, viewH, 12f);
-        c.fill(pane, Colors.alpha(Theme.SURFACE, 0.45f));
-        c.stroke(pane, 1f, Colors.alpha(Theme.HAIRLINE, 0.6f));
-
         ModuleCard card = selectedCard();
         if (card == null) {
             c.textCentered(Fonts.TEXT, "Выберите модуль слева", paneX + paneW * 0.5f, y + viewH * 0.45f,
                     Widgets.LABEL, Theme.TEXT_FAINT);
             gSettingsTop = y;
             gMaxSettings = 0f;
+            drawStatusStrip(c, x, y, w, viewH);
             return viewH;
         }
 
         float innerX = paneX + PANE_PAD;
         float innerW = paneW - PANE_PAD * 2f;
         float settingsContent = card.detailSettingsHeight(innerW, dt);
-        float settingsTop = y + 10f + ModuleCard.DETAIL_H + 10f;
-        float settingsH = Math.max(20f, y + viewH - 10f - settingsTop);
+        float settingsTop = y + PANE_PAD + ModuleCard.DETAIL_H + 12f;
+        float settingsH = Math.max(20f, y + viewH - FOOTER_H - 4f - settingsTop);
         gSettingsTop = settingsTop;
         gMaxSettings = Math.max(0f, settingsContent - settingsH);
         settingsScroll.target(Math.max(0f, Math.min(gMaxSettings, settingsScroll.target())));
         float sScroll = settingsScroll.update(dt);
 
         c.pushAlpha(Math.max(0f, Math.min(1f, selFade.get())));
-        card.renderDetailHeader(c, innerX, y + 10f, innerW, mx, my, dt);
-        c.rect(innerX, y + 10f + ModuleCard.DETAIL_H + 2f, innerW, 1f, 0f,
+        card.renderDetailHeader(c, innerX, y + PANE_PAD, innerW, mx, my, dt);
+        c.rect(innerX, y + PANE_PAD + ModuleCard.DETAIL_H + 6f, innerW, 1f, 0f,
                 Colors.alpha(Theme.HAIRLINE, 0.7f));
         c.pushClip(innerX - 2f, settingsTop, innerW + 4f, settingsH);
         if (!card.hasSettings()) {
@@ -316,7 +317,37 @@ final class ModulesPage extends Page {
         }
         c.popClip();
         c.popAlpha();
+        drawStatusStrip(c, x, y, w, viewH);
         return viewH;
+    }
+
+    /** Bottom readout: controls hint on the left, the selected module's state on the right. */
+    private void drawStatusStrip(Canvas c, float x, float y, float w, float viewH) {
+        float stripY = y + viewH - FOOTER_H;
+        c.rect(x, stripY, w, 1f, 0f, Colors.alpha(Theme.HAIRLINE, 0.7f));
+        float cy = stripY + FOOTER_H * 0.5f;
+        String hint = "RShift — закрыть · ↑↓ — выбор · Enter — вкл/выкл · СКМ — бинд";
+        float maxHintW = w * 0.55f;
+        if (Fonts.MONO.width(hint, 8f) > maxHintW) {
+            hint = Fonts.MONO.trim(hint, 8f, maxHintW);
+        }
+        c.text(Fonts.MONO, hint, x + 2f, cy, 8f, Theme.TEXT_FAINT);
+        if (selected != null) {
+            boolean enabled = selected.isEnabled();
+            String stateWord = enabled ? "вкл" : "выкл";
+            String bindPart = selected.bind().isBound() ? " · [" + KeyNames.name(selected.bind().key()) + "]" : "";
+            String namePart = selected.name() + " · ";
+            float rx = x + w - 2f;
+            float bindW = Fonts.MONO.width(bindPart, 8.5f);
+            if (!bindPart.isEmpty()) {
+                c.text(Fonts.MONO, bindPart, rx - bindW, cy, 8.5f, Theme.TEXT_DIM);
+                rx -= bindW;
+            }
+            float stateW = Fonts.MONO.width(stateWord, 8.5f);
+            c.text(Fonts.MONO, stateWord, rx - stateW, cy, 8.5f, enabled ? Theme.accent : Theme.TEXT_FAINT);
+            rx -= stateW;
+            c.text(Fonts.MONO, namePart, rx - Fonts.MONO.width(namePart, 8.5f), cy, 8.5f, Theme.TEXT_DIM);
+        }
     }
 
     @Override
@@ -344,7 +375,7 @@ final class ModulesPage extends Page {
                         card.startListening();
                     }
                 } else if (button == 0) {
-                    boolean dotZone = mx >= gListX + gListW - 24f;
+                    boolean dotZone = mx >= gListX + gListW - 34f;
                     if (dotZone) {
                         select(module);
                         module.toggle();
