@@ -154,7 +154,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return new MenuItem(label, "", false, false, disabled, action);
         }
 
-        static MenuItem separator() {
+        static MenuItem sep() {
             return new MenuItem("", "", false, true, false, null);
         }
     }
@@ -1607,7 +1607,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         String bind = bindLabel(m);
         items.add(MenuItem.of(t("Bind key"), bind, () -> startBind(m)));
         items.add(MenuItem.of(t("Reset"), () -> resetModule(m)));
-        items.add(MenuItem.separator());
+        items.add(MenuItem.sep());
         if (m.isEnabled()) {
             items.add(MenuItem.of(t("Turn off"), () -> toggleModule(m, false)));
         } else {
