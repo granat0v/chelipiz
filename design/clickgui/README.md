@@ -58,9 +58,12 @@
 
 ## Запуск
 
+Отдавать корень репозитория через `python3 -m http.server` нельзя: локальный сервер — это только для нас, в том числе `.git/`. Оба штатных `serve.py` (витрины и `process/clickgui/tools/serve.py --design`) отдают лишь страницу и её исходники, всё остальное — `404`.
+
 ```bash
-python3 design/clickgui/tools/serve.py            # живое превью, правки видны сразу
-PORT=8092 python3 design/clickgui/tools/serve.py  # другой порт
+python3 design/clickgui/tools/serve.py                    # живое превью, правки видны сразу
+PORT=8092 python3 design/clickgui/tools/serve.py          # другой порт
+PORT=8091 python3 process/clickgui/tools/serve.py --design  # то же, но одним файлом design/clickgui.html
 python3 design/clickgui/tools/bundle.py           # собрать один файл design/clickgui.html (~1,5 МБ со шрифтами)
 python3 design/clickgui/tools/sync.py             # подтянуть свежий код «Папок» из process/clickgui/src
 ```
