@@ -2,6 +2,7 @@
 
     python3 process/clickgui/tools/serve.py          # http://localhost:8080/ — собранный clickgui.html
     python3 process/clickgui/tools/serve.py --src    # то же, но из process/clickgui/ (без пересборки)
+    python3 process/clickgui/tools/serve.py --design # корень — витрина дизайнов (design/clickgui.html), /src — её исходники
 
 Порт берётся из PORT (по умолчанию 8080), слушаем 0.0.0.0, чтобы превью было доступно снаружи.
 """
@@ -18,6 +19,9 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=u
          '.css': 'text/css; charset=utf-8', '.ttf': 'font/ttf'}
 
 LIVE = '--src' in sys.argv
+DESIGN = '--design' in sys.argv
+DESIGN_SRC = ROOT / 'design/clickgui'
+DESIGN_PAGE = ROOT / 'design/clickgui.html'
 
 live_index = '''<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Папки — ClickGUI</title>
 <link rel="stylesheet" href="/src/app.css"></head><body>
@@ -54,6 +58,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split('?')[0]
+        if DESIGN:
+            if path in ('/', '/index.html', '/clickgui.html'):
+                return self.send(DESIGN_PAGE.read_bytes(), TYPES['.html'])
+            if path.startswith('/d/'):
+                f = (DESIGN_SRC / path[len('/d/'):]).resolve()
+                if DESIGN_SRC in f.parents and f.is_file():
+                    return self.send(f.read_bytes(), TYPES.get(f.suffix, 'text/plain; charset=utf-8'))
+                return self.not_found()
+            if path.startswith('/fonts/') and path.split('/')[-1] in ('plex-sans.ttf', 'plex-mono.ttf'):
+                return self.send((FONT_DIR / path.split('/')[-1]).read_bytes(), TYPES['.ttf'])
+            return self.not_found()
         if not LIVE:
             if path in ('/', '/index.html', '/clickgui.html'):
                 return self.send(PAGE.read_bytes(), TYPES['.html'])
@@ -80,5 +95,5 @@ class Server(socketserver.ThreadingTCPServer):
 
 port = int(os.environ.get('PORT') or dict(a.split('=', 1) for a in sys.argv[1:] if a.startswith('PORT=')).get('PORT', 8080))
 with Server(('0.0.0.0', port), Handler) as srv:
-    print('ClickGUI %s on 0.0.0.0:%d' % ('src (live)' if LIVE else 'clickgui.html', port), flush=True)
+    print('ClickGUI %s on 0.0.0.0:%d' % ('design' if DESIGN else 'src (live)' if LIVE else 'clickgui.html', port), flush=True)
     srv.serve_forever()

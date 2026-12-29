@@ -70,3 +70,10 @@ node --check process/clickgui/src/layouts/a_folders.js
 ```
 
 Шрифты — реальные файлы клиента (`assets/zombie/fonts/plex-sans.ttf`, `plex-mono.ttf`).
+
+## Дизайн-варианты
+
+Рядом живёт второй процесс — `design/clickgui/` (витрина `design/clickgui.html`): тот же
+ClickGUI на тех же данных модулей в семи разных визуальных решениях (Тихий, Реестр,
+Плитка, Лён, Стекло, Протокол, Консоль). Лаяут «Папки» из этого каталога он не меняет;
+подробности — в `design/clickgui/README.md`.
