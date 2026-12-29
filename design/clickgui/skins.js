@@ -1,58 +1,49 @@
-/* Десять динамичных дизайнов одного ClickGUI «Папки».
-   Разметка везде одна — меняются палитра, шрифт заголовков и живая графика:
-   дымка, волны, глоу, разлёт, стекло, шторка, перспектива.
-   css — стили дизайна (вставляются <style data-skin-id>), dynamic(screen, host, ctx) — его движение. */
+/* Одиннадцать дизайнов одного ClickGUI «Папки».
+   Разметка и поведение везде одни (копия process/clickgui/src) — меняются палитра,
+   шрифт заголовков и живая графика ВНУТРИ окна: дымка, глоу, волны, дрейф, гранж.
+   Все линейные анимации — плавные и медленные (14–40 с); никаких миганий. */
 (() => {
-  const hp = (hex, k) => {
-    hex = String(hex || '#000000').replace('#', '');
-    if (hex.length !== 6) return '#000000';
-    return '#' + [0, 2, 4].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
-  };
   const FONT = {
-    ui: '"Manrope", "Plex Sans", system-ui, sans-serif',
-    thin: '"Raleway", "Manrope", sans-serif',
-    wide: '"Unbounded", "Manrope", sans-serif',
-    uncial: '"Tenor Sans", "Manrope", sans-serif',
-    serif: '"Playfair Display", "Raleway", serif',
-    mono: '"JetBrains Mono", "Plex Mono", ui-monospace, monospace',
+    ui: '"Onest", "Plex Sans", system-ui, sans-serif',
+    mono: '"Roboto Mono", "Plex Mono", ui-monospace, monospace',
+    monts: '"Montserrat", "Onest", sans-serif',
+    oswald: '"Oswald", "Onest", sans-serif',
+    comfortaa: '"Comfortaa", "Onest", sans-serif',
+    russo: '"Russo One", "Onest", sans-serif',
+    cormorant: '"Cormorant", "Onest", serif',
+    yeseva: '"Yeseva One", "Onest", serif',
+    lora: '"Lora", "Onest", serif',
   };
-
-  // общие куски css
-  const HEAD = (font, size, weight, spacing, extra = '') => `
-    .fld-card-name, .fld-brand, .fld-pop-name, .gui-modal-head b { font-family: ${font}; font-weight: ${weight}; }
-    .fld-card-name { font-size: ${size}; letter-spacing: ${spacing}; line-height: 1.12; ${extra} }
-    .fld-brand { letter-spacing: ${spacing}; }
-    .fld-pop-name { letter-spacing: ${spacing}; }
-  `;
-  const NO_PSEUDO = '';
 
   const SKINS = [
     // ================================================================= 01 · Папки (база)
     {
       id: 'base', name: 'Папки', dot: '#F0442E',
-      about: 'База: тёмный графит, тонкие линии, один акцент, ровные 120–180 мс. Точка отсчёта, с которой сравниваем остальные.',
+      about: 'База: графитовое окно, тонкие линии, один акцент, ровные 120–180 мс. Точка отсчёта, с которой сравниваем остальные.',
+      head: [FONT.ui, 13.5, 500, '0'],
     },
 
     // ================================================================= 02 · Дымка
     {
       id: 'mist', name: 'Дымка', dot: '#9FB4C8',
-      about: 'Дымка: три размытых облака дрейфуют под окном, окно и панель — матовое стекло. Заголовки — Raleway 300 в разрядку, тонкие и широкие. Включённая карточка мягко светится, над ней поднимается пар.',
-      head: [FONT.thin, 14.5, 300, '.09em'],
+      about: 'Дымка: внутри окна и панели настроек дрейфуют три мягких облака (26–38 с), окно — матовое стекло. Заголовки — Montserrat 300 в разрядку. Включённая карточка мягко светится, от неё поднимается пар.',
+      head: [FONT.monts, 14, 300, '.08em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fld-frame { position: absolute; inset: 4px; border: 1px solid var(--line); pointer-events: none; border-radius: 14px; }
-        .fx .mist-a, .fx .mist-b, .fx .mist-c {
-          position: absolute; border-radius: 50%; filter: blur(52px); mix-blend-mode: screen; will-change: transform;
+        .fxw .mist-a, .fxw .mist-b, .fxw .mist-c {
+          position: absolute; border-radius: 50%; filter: blur(40px); mix-blend-mode: screen; will-change: transform;
         }
-        .fx .mist-a { left: -14%; top: -22%; width: 70%; height: 120%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 34%, transparent), transparent 72%); animation: drift1 26s ease-in-out infinite; }
-        .fx .mist-b { right: -18%; top: 12%; width: 64%; height: 110%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 36%, transparent), transparent 72%); animation: drift2 32s ease-in-out infinite; }
-        .fx .mist-c { left: 22%; bottom: -34%; width: 62%; height: 90%; background: radial-gradient(closest-side, color-mix(in srgb, var(--text) 16%, transparent), transparent 70%); animation: drift3 38s ease-in-out infinite; }
-        .lab-screen.light .fx .mist-a, .lab-screen.light .fx .mist-b { mix-blend-mode: multiply; opacity: .55; }
-        .lab-screen.light .fx .mist-c { opacity: .35; }
-        .fx .shield { position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent 40%, color-mix(in srgb, var(--bg) 70%, transparent) 100%); }
+        .fxw .mist-a { left: -16%; top: -30%; width: 76%; height: 130%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 32%, transparent), transparent 70%); animation: mdrift1 26s ease-in-out infinite; }
+        .fxw .mist-b { right: -20%; top: 8%; width: 70%; height: 120%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 34%, transparent), transparent 70%); animation: mdrift2 34s ease-in-out infinite; }
+        .fxw .mist-c { left: 20%; bottom: -40%; width: 68%; height: 100%; background: radial-gradient(closest-side, color-mix(in srgb, var(--text) 15%, transparent), transparent 68%); animation: mdrift3 38s ease-in-out infinite; }
+        @keyframes mdrift1 { 0%, 100% { transform: translate3d(-5%, -3%, 0) scale(1); } 50% { transform: translate3d(7%, 5%, 0) scale(1.12); } }
+        @keyframes mdrift2 { 0%, 100% { transform: translate3d(6%, 6%, 0) scale(1.08); } 50% { transform: translate3d(-7%, -5%, 0) scale(1); } }
+        @keyframes mdrift3 { 0%, 100% { transform: translate3d(0, 8%, 0) scale(1); } 50% { transform: translate3d(-5%, -7%, 0) scale(1.14); } }
+        .lab-screen.light .fxw .mist-a, .lab-screen.light .fxw .mist-b { mix-blend-mode: multiply; opacity: .5; }
+        .lab-screen.light .fxw .mist-c { opacity: .3; }
 
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
-          background: color-mix(in srgb, var(--panel) 66%, transparent);
+          background: color-mix(in srgb, var(--panel) 68%, transparent);
           -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%);
           border-color: color-mix(in srgb, var(--text) 14%, transparent); border-radius: 16px;
           box-shadow: 0 34px 80px -36px var(--shadow), inset 0 1px 0 color-mix(in srgb, var(--text) 22%, transparent);
@@ -70,7 +61,7 @@
         .fld-card::after {
           content: ""; position: absolute; left: 10%; right: 10%; top: -14px; height: 26px; border-radius: 50%;
           background: radial-gradient(closest-side, color-mix(in srgb, var(--text) 40%, transparent), transparent);
-          filter: blur(12px); opacity: 0; transition: opacity .5s, transform .6s; transform: translateY(10px); pointer-events: none; z-index: -1;
+          filter: blur(12px); opacity: 0; transition: opacity .6s, transform .8s; transform: translateY(10px); pointer-events: none; z-index: -1;
         }
         .fld-card:hover { background: color-mix(in srgb, var(--text) 11%, transparent); transform: translateY(-2px); border-color: var(--line); }
         .fld-card.is-on {
@@ -78,70 +69,38 @@
           border-color: color-mix(in srgb, var(--accent) 40%, transparent);
           box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), 0 18px 40px -24px var(--accent);
         }
-        .fld-card.is-on::after { opacity: 1; transform: translateY(-6px); animation: mistSteam 5.5s ease-in-out infinite; }
-        @keyframes mistSteam { 0%, 100% { opacity: .35; transform: translateY(-4px) scaleX(.92); } 50% { opacity: .8; transform: translateY(-16px) scaleX(1.08); } }
+        .fld-card.is-on::after { opacity: .55; animation: msteam 7s ease-in-out infinite; }
+        @keyframes msteam { 0%, 100% { opacity: .3; transform: translateY(-4px) scaleX(.94); } 50% { opacity: .65; transform: translateY(-15px) scaleX(1.06); } }
         .fld-card.is-on .fld-card-name { color: var(--text); }
         .fld-card.is-on .fld-card-desc { color: color-mix(in srgb, var(--text) 62%, transparent); }
         .fld-card.is-open { border-color: color-mix(in srgb, var(--accent) 64%, transparent); }
         .fld-card::before { display: none; }
-        .fld-card-name { text-transform: none; }
         .sw { background: color-mix(in srgb, var(--text) 18%, transparent); }
         .field, .mt-row, .row, .th, .btn { border-radius: 12px; background: color-mix(in srgb, var(--text) 7%, transparent); }
         .chip { border-radius: 999px; }
         .mt-fill { background: color-mix(in srgb, var(--text) 13%, transparent); border-radius: 12px; transition: width .22s cubic-bezier(0.22, 1, 0.36, 1); }
-        .fld-pop { box-shadow: 0 34px 80px -36px var(--shadow), inset 0 1px 0 color-mix(in srgb, var(--text) 22%, transparent); }
         .fld[data-pop="left"] .fld-win, .fld[data-pop="right"] .fld-win { box-shadow: 0 34px 80px -36px var(--shadow), inset 0 1px 0 color-mix(in srgb, var(--text) 22%, transparent), 0 0 90px -40px var(--accent); }
       `,
-      dynamic(screen, host) {
-        const gui = host.gui;
-        const fx = host.gui.ownerDocument.createElement('div');
-        fx.className = 'fx mist-fx';
-        fx.innerHTML = '<i class="mist-a"></i><i class="mist-b"></i><i class="mist-c"></i><i class="shield"></i>';
-        gui.append(fx);
-        // тонкая рамка, которая дышит вместе с открытой панелью
-        const frame = host.gui.ownerDocument.createElement('div');
-        frame.className = 'fld-frame';
-        const fld = host.gui.querySelector('.fld');
-        if (fld) fld.append(frame);
-        const anim = (el, shift) => {
-          if (el && el.animate) el.animate([{ transform: 'none' }, { transform: 'translateY(' + shift + 'px) scale(1.01)' }, { transform: 'none' }], { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', delay: shift });
-        };
-        const mo = new MutationObserver(() => {
-          const win = gui.querySelector('.fld-win');
-          const cards = gui.querySelectorAll('.fld-card');
-          if (win && win.animate) win.animate([{ opacity: .6, transform: 'translateY(6px) scale(.995)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-          cards.forEach((c, i) => {
-            if (c.animate && c.__seen === undefined) { c.__seen = 1; }
-          });
-        });
-        mo.observe(gui, { childList: true, subtree: true });
-        return () => mo.disconnect();
-      },
     },
 
     // ================================================================= 03 · Глоу
     {
       id: 'glow', name: 'Глоу', dot: '#FF6A3D',
-      about: 'Глоу: чёрная ночь, свет под карточками реагирует на курсор, под окном медленно вращается тёплый ореол. Заголовки — Unbounded 300, широкие и плоские. Включённое горит, курсор оставляет световой шлейф.',
-      head: [FONT.wide, 13, 300, '.02em'],
+      about: 'Глоу: чёрная ночь, внутри окна медленно вращается тёплый ореол (36 с), свет в сетке идёт за курсором, включённое горит. Заголовки — Yeseva One, высокий контраст, как неоновая вывеска.',
+      head: [FONT.yeseva, 14.5, 400, '.01em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fx .orb {
-          position: absolute; left: 50%; top: 50%; width: 78%; height: 92%; margin: -46% 0 0 -39%;
-          background: conic-gradient(from var(--turn, 0deg), color-mix(in srgb, var(--accent) 60%, transparent), color-mix(in srgb, var(--accent-2) 50%, transparent), transparent 62%, color-mix(in srgb, var(--accent) 60%, transparent));
-          filter: blur(64px) saturate(160%); opacity: .62; border-radius: 50%;
-          animation: orgSpin 34s linear infinite; will-change: transform;
+        .fxw .orb {
+          position: absolute; left: 50%; top: 50%; width: 90%; height: 130%; margin: -65% 0 0 -45%;
+          background: conic-gradient(from 0deg, color-mix(in srgb, var(--accent) 62%, transparent), color-mix(in srgb, var(--accent-2) 46%, transparent), transparent 62%, color-mix(in srgb, var(--accent) 62%, transparent));
+          filter: blur(52px) saturate(150%); opacity: .5; border-radius: 50%;
+          animation: gspin 36s linear infinite; will-change: transform;
         }
-        .fx .orb2 { position: absolute; inset: 0; background: radial-gradient(90% 70% at 50% 45%, transparent 30%, var(--bg) 92%); }
-        @keyframes orgSpin { to { transform: rotate(360deg); } }
-        .fx .sheen {
-          position: absolute; inset: 0; pointer-events: none;
-          background: radial-gradient(280px circle at var(--mx, 50%) var(--my, 40%), color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%);
-          mix-blend-mode: screen; opacity: .9;
+        @keyframes gspin { to { transform: rotate(360deg); } }
+        .fxw .deep { position: absolute; inset: 0; background: radial-gradient(100% 84% at 50% 46%, transparent 34%, color-mix(in srgb, var(--bg) 84%, transparent) 100%); }
+        .fld-grid {
+          background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 40%), color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
         }
-        .lab-screen.light .fx .orb { opacity: .3; filter: blur(70px) saturate(120%); }
-        .lab-screen.light .fx .sheen { mix-blend-mode: multiply; opacity: .35; }
-
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
           background: color-mix(in srgb, var(--panel) 94%, #000); border-radius: 14px;
           border-color: color-mix(in srgb, var(--accent) 22%, transparent);
@@ -156,9 +115,8 @@
           box-shadow: inset 0 -2px 0 var(--accent), 0 10px 28px -12px var(--accent);
         }
         .fld-tab.on .fld-tab-ic { color: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
-        .fld-grid { background: radial-gradient(600px circle at var(--mx, 50%) var(--my, 45%), color-mix(in srgb, var(--accent) 9%, transparent), transparent 62%); }
         .fld-card {
-          background: color-mix(in srgb, var(--panel-2) 76%, transparent); border-radius: 12px;
+          background: color-mix(in srgb, var(--panel-2) 78%, transparent); border-radius: 12px;
           border: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
           transition: transform .3s cubic-bezier(0.22, 1, 0.36, 1), border-color .25s, box-shadow .3s, background .25s;
         }
@@ -169,7 +127,6 @@
           box-shadow: 0 0 30px -8px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 0 24px -14px var(--accent);
         }
         .fld-card.is-on .fld-card-name { color: var(--accent); text-shadow: 0 0 16px color-mix(in srgb, var(--accent) 60%, transparent); }
-        .fld-card.is-on::before { display: none; }
         .fld-card.is-open { border-color: var(--accent); box-shadow: 0 0 34px -6px var(--accent); }
         .sw.on { box-shadow: 0 0 16px -2px var(--accent); }
         .mt-row { border-radius: 9px; background: color-mix(in srgb, var(--text) 6%, transparent); }
@@ -181,13 +138,8 @@
       `,
       dynamic(screen, host) {
         const gui = host.gui;
-        const doc = host.gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx glow-fx';
-        fx.innerHTML = '<i class="orb"></i><i class="orb2"></i><i class="sheen"></i>';
-        gui.insertBefore(fx, gui.firstChild && gui.firstChild.classList && gui.firstChild.classList.contains('scene') ? gui.firstChild.nextSibling : gui.firstChild);
         const grid = gui.querySelector('.fld-grid');
-        let raf = 0, target = { x: 50, y: 45 }, now = { x: 50, y: 45 };
+        let target = { x: 50, y: 45 }, now = { x: 50, y: 45 };
         const onMove = (e) => {
           const r = gui.getBoundingClientRect();
           const k = gui.__k || 1;
@@ -195,16 +147,12 @@
           target.y = ((e.clientY - r.top) / k) / 540 * 100;
         };
         const tick = () => {
-          now.x += (target.x - now.x) * 0.14; now.y += (target.y - now.y) * 0.14;
-          fx.style.setProperty('--mx', now.x.toFixed(2) + '%');
-          fx.style.setProperty('--my', now.y.toFixed(2) + '%');
-          gui.style.setProperty('--mx', now.x.toFixed(2) + '%');
-          gui.style.setProperty('--my', now.y.toFixed(2) + '%');
+          now.x += (target.x - now.x) * 0.1; now.y += (target.y - now.y) * 0.1;
           if (grid) { grid.style.setProperty('--mx', now.x.toFixed(2) + '%'); grid.style.setProperty('--my', now.y.toFixed(2) + '%'); }
           raf = requestAnimationFrame(tick);
         };
         gui.addEventListener('pointermove', onMove);
-        raf = requestAnimationFrame(tick);
+        let raf = requestAnimationFrame(tick);
         return () => { cancelAnimationFrame(raf); gui.removeEventListener('pointermove', onMove); };
       },
     },
@@ -212,27 +160,25 @@
     // ================================================================= 04 · Волна
     {
       id: 'wave', name: 'Волна', dot: '#5AD39A',
-      about: 'Волна: под окном катятся концентрические дуги, активная категория — акцентная пилюля. Карточки выезжают волной (столбец за столбцом), при наведении приподнимаются, тумблеры на пружинке, шкалы догоняют значение.',
-      head: [FONT.thin, 14, 400, '.06em'],
+      about: 'Волна: внутри окна расходятся концентрические дуги (7 с), карточки выезжают волной по столбцам, от клика по карточке бежит круг, активная категория — акцентная пилюля, тумблеры на пружинке, шкалы догоняют значение. Заголовки — Montserrat 400, 14 px, широкие.',
+      head: [FONT.monts, 14, 400, '.03em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fx .waves { position: absolute; inset: 0; }
-        .fx .waves i {
-          position: absolute; left: 50%; top: 54%; width: 240px; height: 240px; margin: -120px 0 0 -120px;
-          border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 46%, transparent);
-          opacity: 0; animation: waveRipple 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+        .fxw .waves i {
+          position: absolute; left: 50%; top: 62%; width: 200px; height: 200px; margin: -100px 0 0 -100px;
+          border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+          opacity: 0; animation: wrip 7.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
         }
-        .fx .waves i:nth-child(2) { animation-delay: 1.3s; }
-        .fx .waves i:nth-child(3) { animation-delay: 2.6s; }
-        .fx .waves i:nth-child(4) { animation-delay: 3.9s; }
-        @keyframes waveRipple {
-          0% { transform: scale(.2); opacity: 0; }
-          18% { opacity: .8; }
-          100% { transform: scale(4.6); opacity: 0; }
+        .fxw .waves i:nth-child(2) { animation-delay: 1.8s; }
+        .fxw .waves i:nth-child(3) { animation-delay: 3.6s; }
+        .fxw .waves i:nth-child(4) { animation-delay: 5.4s; }
+        @keyframes wrip {
+          0% { transform: scale(.25); opacity: 0; }
+          14% { opacity: .55; }
+          70% { opacity: .22; }
+          100% { transform: scale(4.2); opacity: 0; }
         }
-        .fx .wash { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--accent) 10%, transparent) 100%); }
-        .lab-screen.light .fx .waves i { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-        .fx .waves i + i { filter: blur(1px); }
+        .fxw .tint { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 46%, color-mix(in srgb, var(--accent) 9%, transparent) 100%); }
 
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
           border-radius: 24px; border-color: transparent;
@@ -252,7 +198,7 @@
         .fld-card.is-on::before { display: none; }
         .fld-card.is-open { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
         .fld-card-name { transition: color .18s, letter-spacing .3s cubic-bezier(0.22, 1, 0.36, 1); }
-        .fld-card:hover .fld-card-name { letter-spacing: .09em; }
+        .fld-card:hover .fld-card-name { letter-spacing: .07em; }
         .sw { width: 32px; height: 18px; border-radius: 9px; }
         .sw i { width: 14px; height: 14px; transition: transform .3s cubic-bezier(0.34, 1.56, 0.64, 1), background .2s; }
         .sw.on i { transform: translateX(14px); }
@@ -262,33 +208,24 @@
         .mt-row, .row, .field, .th { border-radius: 14px; }
         .chip { border-radius: 999px; }
         .mt-fill { border-radius: 14px; background: color-mix(in srgb, var(--text) 13%, transparent); transition: width .3s cubic-bezier(0.22, 1, 0.36, 1); }
-        .fld-card { animation: waveIn .52s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 82ms); }
-        @keyframes waveIn { from { opacity: 0; transform: translateY(22px) scale(.94); } to { opacity: 1; transform: none; } }
-        .fld-pop.in { animation: popWave .42s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        @keyframes popWave { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
+        .fld-pop.in { animation: wpop .42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        @keyframes wpop { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
       `,
       dynamic(screen, host) {
         const gui = host.gui;
         const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx wave-fx';
-        fx.innerHTML = '<i class="waves"><i></i><i></i><i></i><i></i></i><i class="wash"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
-        // волна по клику: от нажатой карточки расходится круг
         const grid = gui.querySelector('.fld-grid');
-        if (grid) {
-          grid.addEventListener('pointerdown', (e) => {
-            const card = e.target.closest('.fld-card');
-            if (!card) return;
-            const r = card.getBoundingClientRect();
-            const ring = doc.createElement('span');
-            ring.className = 'rip';
-            const cs = getComputedStyle(card).backgroundColor;
-            ring.style.cssText = 'position:absolute;left:' + (e.clientX - r.left) + 'px;top:' + (e.clientY - r.top) + 'px;width:' + Math.max(r.width, r.height) + 'px;height:' + Math.max(r.width, r.height) + 'px;color:' + cs + ';opacity:1;background:color-mix(in srgb, var(--accent) 30%, transparent);z-index:0;';
-            card.append(ring);
-            setTimeout(() => ring.remove(), 520);
-          });
-        }
+        if (!grid) return null;
+        grid.addEventListener('pointerdown', (e) => {
+          const card = e.target.closest && e.target.closest('.fld-card');
+          if (!card) return;
+          const r = card.getBoundingClientRect();
+          const ring = doc.createElement('span');
+          ring.className = 'rip';
+          ring.style.cssText = 'position:absolute;left:' + (e.clientX - r.left) + 'px;top:' + (e.clientY - r.top) + 'px;width:' + Math.max(r.width, r.height) + 'px;height:' + Math.max(r.width, r.height) + 'px;opacity:1;background:color-mix(in srgb, var(--accent) 26%, transparent);z-index:0;';
+          card.append(ring);
+          setTimeout(() => ring.remove(), 560);
+        });
         return null;
       },
     },
@@ -296,13 +233,14 @@
     // ================================================================= 05 · Редакционное
     {
       id: 'editorial', name: 'Редакционное', dot: '#D4A24C',
-      about: 'Журнальная вёрстка: волосяные линии вместо карточек, заголовки — Playfair Display 500, 18 px, с отрицательным трекингом. Кадр виньетирован, панель настроек — форма-таблица.',
-      head: [FONT.serif, 18, 500, '-.02em'],
+      about: 'Журнальная вёрстка: внутри окна — мягкая бумажная виньетка, волосяные линии вместо карточек, под строкой курсора бежит акцентная линия. Заголовки — Cormorant 400, 19 px, тонкий высокий шрифт с засечками.',
+      head: [FONT.cormorant, 19, 400, '.01em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fx .vig { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 45%, transparent 52%, color-mix(in srgb, #000 46%, transparent) 100%); }
-        .lab-screen.light .fx .vig { background: radial-gradient(120% 100% at 50% 45%, transparent 52%, color-mix(in srgb, #6b5a3c 26%, transparent) 100%); }
-        .fx .rule { position: absolute; left: 8%; right: 8%; top: 0; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 70%, transparent), transparent); }
+        .fxw .vig { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 42%, transparent 54%, color-mix(in srgb, #000 40%, transparent) 100%); }
+        .lab-screen.light .fxw .vig { background: radial-gradient(120% 100% at 50% 42%, transparent 54%, color-mix(in srgb, #6b5a3c 24%, transparent) 100%); }
+        .fxw .fibers { position: absolute; inset: 0; background-image: repeating-linear-gradient(115deg, color-mix(in srgb, var(--text) 3%, transparent) 0 1px, transparent 1px 5px), repeating-linear-gradient(25deg, color-mix(in srgb, var(--text) 2%, transparent) 0 1px, transparent 1px 7px); opacity: .8; }
+        .fxw .rule { position: absolute; left: 8%; top: 0; height: 1px; width: 0; opacity: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 80%, transparent), transparent); transition: opacity .2s; }
         .fld-win, .fld-pop, .gui-modal, .gui-menu { border-radius: 2px; border-color: var(--line-strong); box-shadow: 0 30px 70px -34px var(--shadow); }
         .fld-top { height: 58px; border-bottom: 1px solid var(--line-strong); }
         .fld-mark { border-radius: 0; width: 8px; height: 18px; }
@@ -330,30 +268,22 @@
         .mt-name { font-size: 12.5px; }
         .fld-pop-head { padding: 14px 12px 12px 14px; }
         .gui-modal-head b { font-size: 18px; }
-        .fld-card { animation: edIn .46s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 66ms); }
-        @keyframes edIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
       `,
       dynamic(screen, host) {
         const gui = host.gui;
-        const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx';
-
-        fx.innerHTML = '<i class="vig"></i><i class="rule"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
-        // тонкая линия-акцент под курсором текущей карточки
-        const rule = fx.querySelector('.rule');
         const move = (e) => {
+          const win = gui.querySelector('.fld-win');
+          const rule = win && win.querySelector('.fxw .rule');
+          if (!rule) return;
           const card = e.target.closest && e.target.closest('.fld-card');
           if (!card) { rule.style.opacity = '0'; return; }
           const r = card.getBoundingClientRect();
-          const g = gui.getBoundingClientRect();
+          const w = win.getBoundingClientRect();
           const k = gui.__k || 1;
           rule.style.opacity = '.9';
-          rule.style.top = (((r.bottom - g.top) / k) - 1) + 'px';
-          rule.style.left = (((r.left - g.left) / k) + 14) + 'px';
-          rule.style.right = 'auto';
-          rule.style.width = Math.max(0, ((r.width / k) - 28)) + 'px';
+          rule.style.top = (((r.bottom - w.top) / k) - 1) + 'px';
+          rule.style.left = (((r.left - w.left) / k) + 14) + 'px';
+          rule.style.width = Math.max(0, (r.width / k) - 28) + 'px';
         };
         gui.addEventListener('pointermove', move);
         return () => gui.removeEventListener('pointermove', move);
@@ -363,80 +293,71 @@
     // ================================================================= 06 · Неон
     {
       id: 'neon', name: 'Неон', dot: '#39FFB0',
-      about: 'Ночной неон: почти чёрная база, контуры и включённое светятся акцентом, фон притемнён. Заголовки — Unbounded 300, широкие. Всегда тёмный.',
+      about: 'Ночной неон: внутри окна медленно крутится луч-конус (46 с), контуры и включённое светятся акцентом, при включении по карточке проходит вспышка. Заголовки — Russo One. Всегда тёмный.',
       forceDark: true,
-      head: [FONT.wide, 13, 300, '.015em'],
+      head: [FONT.russo, 12, 400, '.02em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fx .ray { position: absolute; left: 50%; top: 52%; width: 120%; height: 120%; margin: -60% 0 0 -60%; background: conic-gradient(from 0deg, transparent 0 70%, color-mix(in srgb, var(--accent) 16%, transparent) 80%, transparent 90%, color-mix(in srgb, var(--accent-2) 14%, transparent) 96%, transparent 100%); filter: blur(40px); animation: orgSpin 44s linear infinite; opacity: .8; }
-        .fx .dark { position: absolute; inset: 0; background: radial-gradient(90% 80% at 50% 50%, transparent 40%, #05060a 100%); }
+        .fxw .ray { position: absolute; left: 50%; top: 52%; width: 150%; height: 150%; margin: -75% 0 0 -75%; background: conic-gradient(from 0deg, transparent 0 66%, color-mix(in srgb, var(--accent) 15%, transparent) 78%, transparent 88%, color-mix(in srgb, var(--accent-2) 12%, transparent) 96%, transparent 100%); filter: blur(34px); animation: nspin 46s linear infinite; opacity: .9; }
+        @keyframes nspin { to { transform: rotate(360deg); } }
+        .fxw .deep { position: absolute; inset: 0; background: radial-gradient(110% 90% at 50% 50%, transparent 42%, #05060a 100%); }
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
           border-radius: 10px; background: color-mix(in srgb, var(--panel) 92%, #000);
           border-color: color-mix(in srgb, var(--accent) 26%, transparent);
           box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 10%, transparent), 0 26px 70px -30px color-mix(in srgb, var(--accent) 40%, transparent);
         }
         .fld-tabs { background: var(--well); border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
-        .fld-tab { font-weight: 300; letter-spacing: .04em; }
-        .fld-tab.on { color: var(--accent); background: transparent; text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent); box-shadow: inset 0 -2px 0 var(--accent), 0 8px 24px -10px var(--accent); }
+        .fld-tab { letter-spacing: .04em; }
+        .fld-tab.on { color: var(--accent); background: transparent; text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: inset 0 -2px 0 var(--accent), 0 8px 24px -10px var(--accent); }
         .fld-tab.on .fld-tab-ic { color: var(--accent); filter: drop-shadow(0 0 6px var(--accent)); }
-        .fld-card { background: color-mix(in srgb, var(--panel-2) 80%, transparent); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); border-radius: 10px; transition: transform .28s cubic-bezier(0.22, 1, 0.36, 1), border-color .22s, box-shadow .3s; }
+        .fld-card { background: color-mix(in srgb, var(--panel-2) 82%, transparent); border: 1px solid color-mix(in srgb, var(--text) 8%, transparent); border-radius: 10px; transition: transform .28s cubic-bezier(0.22, 1, 0.36, 1), border-color .22s, box-shadow .3s; }
         .fld-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); box-shadow: 0 0 22px -6px color-mix(in srgb, var(--accent) 45%, transparent); transform: translateY(-1px); }
         .fld-card.is-on { background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); border-color: color-mix(in srgb, var(--accent) 60%, transparent); box-shadow: 0 0 26px -8px var(--accent), inset 0 0 22px -14px var(--accent); }
         .fld-card.is-on .fld-card-name { color: var(--accent); text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent); }
-        .fld-card::before { display: none; }
         .sw.on { box-shadow: 0 0 14px -2px var(--accent); }
         .mt-row { border-radius: 8px; }
         .mt-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--accent) 8%, transparent)); }
         .mt-row[data-type="bool"].on .mt-fill { background: color-mix(in srgb, var(--accent) 16%, transparent); }
         .scene { filter: brightness(.4) saturate(1.2); }
         .fld-mark { box-shadow: 0 0 12px var(--accent); }
-        .fld-card { animation: neonIn .38s ease-out both; animation-delay: calc(var(--i, 0) * 76ms); }
-        @keyframes neonIn { from { opacity: 0; transform: scale(.955); filter: saturate(.4); } to { opacity: 1; transform: none; filter: none; } }
       `,
       dynamic(screen, host) {
         const gui = host.gui;
-        const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx';
-        fx.innerHTML = '<i class="ray"></i><i class="dark"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
-        // при включении по карточке пробегает свечение
         const grid = gui.querySelector('.fld-grid');
-        if (grid) {
-          grid.addEventListener('click', (e) => {
-            const sw = e.target.closest && e.target.closest('.sw');
-            if (!sw) return;
-            const card = sw.closest('.fld-card');
-            if (!card || !card.animate) return;
-            setTimeout(() => {
-              card.animate([
-                { boxShadow: '0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent)' },
-                { boxShadow: '0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 46px -4px var(--accent)' },
-                { boxShadow: '0 0 26px -8px var(--accent)' },
-              ], { duration: 640, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-            }, 10);
-          });
-        }
+        if (!grid) return null;
+        grid.addEventListener('click', (e) => {
+          const sw = e.target.closest && e.target.closest('.sw');
+          if (!sw) return;
+          const card = sw.closest('.fld-card');
+          if (!card || !card.animate) return;
+          setTimeout(() => {
+            card.animate([
+              { boxShadow: '0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent)' },
+              { boxShadow: '0 0 0 6px color-mix(in srgb, var(--accent) 16%, transparent), 0 0 46px -4px var(--accent)' },
+              { boxShadow: '0 0 26px -8px var(--accent)' },
+            ], { duration: 680, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          }, 10);
+        });
         return null;
       },
     },
 
-    // ================================================================= 07 · Дрейф (фоновые волны)
+    // ================================================================= 07 · Дрейф
     {
       id: 'drift', name: 'Дрейф', dot: '#6C8CFF',
-      about: 'Дрейф: по сцене постоянно бегут мягкие волны — три ленты разной ширины, чуть повёрнутые и размытые, они живут своей жизнью. Окно почти матовое, категории — текстовые с полосой-волной под активной. Заголовки — Tenor Sans.',
-      head: [FONT.uncial, 15, 400, '.02em'],
+      about: 'Дрейф: внутри окна постоянно и плавно плывут три мягкие волны-ленты (22–30 с), окно матовое, под активной категорией бежит волна, у включённой карточки снизу колышется свечение. Заголовки — Cormorant 600, 16 px.',
+      head: [FONT.cormorant, 16, 600, '.005em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fx .band { position: absolute; left: -40%; right: -40%; height: 34%; border-radius: 50%; filter: blur(46px); opacity: .85; will-change: transform; }
-        .fx .band.b1 { top: 8%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 88%, transparent), transparent); animation: driftBand1 18s ease-in-out infinite; }
-        .fx .band.b2 { top: 42%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-2) 84%, transparent), transparent); animation: driftBand2 24s ease-in-out infinite; }
-        .fx .band.b3 { top: 72%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 46%, transparent), transparent); animation: driftBand3 21s ease-in-out infinite; }
-        @keyframes driftBand1 { 0%, 100% { transform: translate3d(-8%, 0, 0) rotate(-6deg) scaleY(1); } 50% { transform: translate3d(8%, 6%, 0) rotate(4deg) scaleY(1.25); } }
-        @keyframes driftBand2 { 0%, 100% { transform: translate3d(8%, 0, 0) rotate(5deg) scaleY(1.1); } 50% { transform: translate3d(-8%, -4%, 0) rotate(-4deg) scaleY(.9); } }
-        @keyframes driftBand3 { 0%, 100% { transform: translate3d(-4%, 2%, 0) rotate(2deg); } 50% { transform: translate3d(6%, -4%, 0) rotate(-3deg); } }
-        .fx .fade { position: absolute; inset: 0; background: radial-gradient(110% 90% at 50% 45%, transparent 38%, color-mix(in srgb, var(--bg) 82%, transparent) 100%); }
-        .lab-screen.light .fx .band { opacity: .38; filter: blur(52px); }
+        .fxw .band { position: absolute; left: -45%; right: -45%; height: 36%; border-radius: 50%; filter: blur(38px); opacity: .8; will-change: transform; }
+        .fxw .band.b1 { top: 4%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 78%, transparent), transparent); animation: dband1 22s ease-in-out infinite; }
+        .fxw .band.b2 { top: 38%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent-2) 72%, transparent), transparent); animation: dband2 30s ease-in-out infinite; }
+        .fxw .band.b3 { top: 70%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 34%, transparent), transparent); animation: dband3 26s ease-in-out infinite; }
+        @keyframes dband1 { 0%, 100% { transform: translate3d(-8%, 0, 0) rotate(-5deg) scaleY(1); } 50% { transform: translate3d(8%, 5%, 0) rotate(4deg) scaleY(1.22); } }
+        @keyframes dband2 { 0%, 100% { transform: translate3d(8%, 0, 0) rotate(4deg) scaleY(1.08); } 50% { transform: translate3d(-8%, -4%, 0) rotate(-4deg) scaleY(.92); } }
+        @keyframes dband3 { 0%, 100% { transform: translate3d(-4%, 2%, 0) rotate(2deg); } 50% { transform: translate3d(6%, -4%, 0) rotate(-3deg); } }
+        .fxw .fade { position: absolute; inset: 0; background: radial-gradient(110% 90% at 50% 45%, transparent 34%, color-mix(in srgb, var(--bg) 78%, transparent) 100%); }
+        .lab-screen.light .fxw .band { opacity: .5; filter: blur(44px); }
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
           background: color-mix(in srgb, var(--panel) 80%, transparent);
           -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
@@ -450,55 +371,42 @@
         .fld-tab.on::after {
           content: ""; position: absolute; left: 8px; right: 8px; bottom: 2px; height: 2px; border-radius: 2px;
           background: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
-          background-size: 200% 100%; animation: tabWave 3.4s linear infinite;
+          background-size: 200% 100%; animation: dtab 4.6s linear infinite;
         }
-        @keyframes tabWave { to { background-position: 200% 0; } }
+        @keyframes dtab { to { background-position: 200% 0; } }
         .fld-card { background: color-mix(in srgb, var(--text) 7%, transparent); border-radius: 16px; border: 1px solid transparent; overflow: hidden; transition: transform .34s cubic-bezier(0.22, 1, 0.36, 1), background .25s, border-color .25s; }
         .fld-card:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--text) 11%, transparent); border-color: var(--line); }
         .fld-card.is-on { background: color-mix(in srgb, var(--accent) 13%, transparent); border-color: color-mix(in srgb, var(--accent) 42%, transparent); }
         .fld-card.is-on::after {
           content: ""; position: absolute; left: -30%; right: -30%; bottom: -46%; height: 80%;
           background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
-          filter: blur(16px); animation: cardWave 6s ease-in-out infinite; pointer-events: none;
+          filter: blur(16px); animation: dcard 9s ease-in-out infinite; pointer-events: none;
         }
-        @keyframes cardWave { 0%, 100% { transform: translateX(-12%) scaleY(.9); } 50% { transform: translateX(12%) scaleY(1.15); } }
+        @keyframes dcard { 0%, 100% { transform: translateX(-10%) scaleY(.94); } 50% { transform: translateX(10%) scaleY(1.12); } }
         .fld-card::before { display: none; }
         .mt-row, .row, .field, .th { border-radius: 13px; background: color-mix(in srgb, var(--text) 6%, transparent); }
         .chip { border-radius: 999px; }
         .mt-fill { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 26%, transparent), color-mix(in srgb, var(--text) 10%, transparent)); border-radius: 13px; transition: width .34s cubic-bezier(0.22, 1, 0.36, 1); }
-        .fld-pop.in { animation: driftPop .44s cubic-bezier(0.22, 1, 0.36, 1) both; }
-        @keyframes driftPop { from { opacity: 0; transform: translateX(18px) scale(.97); } to { opacity: 1; transform: none; } }
+        .fld-pop.in { animation: dpop .44s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        @keyframes dpop { from { opacity: 0; transform: translateX(18px) scale(.97); } to { opacity: 1; transform: none; } }
       `,
-      dynamic(screen, host) {
-        const gui = host.gui;
-        const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx drift-fx';
-        fx.innerHTML = '<i class="band b1"></i><i class="band b2"></i><i class="band b3"></i><i class="fade"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
-        // волна идёт и по сетке: лёгкий сдвиг карточек в такт фонам
-        const cards = [...gui.querySelectorAll('.fld-card')];
-        cards.forEach((c, i) => { c.style.setProperty('--i', i % 12); });
-        return null;
-      },
     },
 
     // ================================================================= 08 · Терминал
     {
       id: 'crt', name: 'Терминал', dot: '#57F28A',
-      about: 'Экран терминала: моно-шрифт JetBrains Mono, строки-карточки «./Имя», категории в скобках, скан-линии поверх окна. Включённое светится и мигает курсором, шкалы мгновенные. Всегда тёмный.',
+      about: 'Экран терминала: внутри окна неподвижные скан-линии и медленно ползущая полоса развёртки (10 с), строки-карточки «./Имя», категории в скобках, включённое помечено курсором. Шрифт — Roboto Mono. Всегда тёмный.',
       forceDark: true,
-      head: [FONT.mono, 12.5, 400, '0'],
+      head: [FONT.mono, 12.5, 500, '0'],
       css: `
         .fld { font-family: ${FONT.mono}; }
-        .fx .scan { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, .26) 2px 3px); opacity: .5; mix-blend-mode: multiply; }
-        .fx .sweep { position: absolute; left: 0; right: 0; top: 0; height: 140px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 14%, transparent), transparent); animation: crtSweep 6.4s linear infinite; }
-        @keyframes crtSweep { from { transform: translateY(-160px); } to { transform: translateY(560px); } }
-        .fx .flick { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 4%, transparent); animation: crtFlick 2.6s steps(2, jump-none) infinite; }
-        @keyframes crtFlick { 0%, 100% { opacity: .3; } 50% { opacity: .7; } }
+        .fxw .scan { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, .24) 2px 3px); opacity: .5; }
+        .fxw .sweep { position: absolute; left: 0; right: 0; top: 0; height: 160px; background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 13%, transparent), transparent); animation: csweep 10s linear infinite; }
+        @keyframes csweep { from { transform: translateY(-180px); } to { transform: translateY(520px); } }
+        .fxw .glow { position: absolute; inset: 0; box-shadow: inset 0 0 90px -44px var(--accent); }
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
           border-radius: 4px; border-color: var(--line-strong);
-          box-shadow: inset 0 0 90px -40px var(--accent), 0 24px 60px -30px #000;
+          box-shadow: 0 24px 60px -30px #000;
         }
         .fld-brand { letter-spacing: .1em; text-transform: lowercase; }
         .fld-brand::before { content: "> "; color: var(--accent); }
@@ -513,60 +421,34 @@
         .fld-card { border-radius: 2px; background: transparent; border: 1px solid var(--line); box-shadow: none; }
         .fld-card:hover { border-color: var(--line-strong); }
         .fld-card.is-on { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: var(--accent); }
-        .fld-card-name { font-family: inherit; font-weight: 400; letter-spacing: 0; }
+        .fld-card-name { font-family: inherit; letter-spacing: 0; }
         .fld-card-name::before { content: "./"; opacity: .4; }
         .fld-card-desc { -webkit-line-clamp: 2; font-size: 10.5px; }
-        .fld-card.is-on .fld-card-name::after { content: "▍"; color: var(--accent); animation: crtCaret 1s steps(2, jump-none) infinite; }
-        @keyframes crtCaret { 50% { opacity: 0; } }
+        .fld-card.is-on .fld-card-name::after { content: "▍"; color: var(--accent); }
         .fld-card::before { display: none; }
         .sw { border-radius: 2px; background: transparent; box-shadow: inset 0 0 0 1px var(--accent); }
         .sw i { border-radius: 1px; background: var(--accent); }
         .sw.on { background: color-mix(in srgb, var(--accent) 22%, transparent); }
         .mt-row, .row, .field, .th, .btn, .chip { border-radius: 2px; font-family: inherit; }
         .mt-name::before { content: "> "; opacity: .5; }
-        .mt-fill { background: color-mix(in srgb, var(--accent) 22%, transparent); transition: width .06s linear; }
+        .mt-fill { background: color-mix(in srgb, var(--accent) 22%, transparent); transition: width .08s linear; }
         .fld-pop-head { border-bottom-style: dashed; }
         .scene { filter: grayscale(1) brightness(.45) contrast(1.2); }
       `,
-      dynamic(screen, host) {
-        const gui = host.gui;
-        const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx crt-fx';
-        fx.innerHTML = '<i class="flick"></i><i class="sweep"></i><i class="scan"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
-        // печать строки: новая карточка проявляется строчками
-        const grid = gui.querySelector('.fld-grid');
-        if (grid) {
-          const mo = new MutationObserver(() => {
-            gui.querySelectorAll('.fld-card').forEach((c, i) => {
-              if (c.__typed) return;
-              c.__typed = 1;
-              if (c.animate) c.animate([
-                { clipPath: 'inset(0 0 100% 0)', opacity: 0 },
-                { clipPath: 'inset(0 0 0% 0)', opacity: 1 },
-              ], { duration: 260, delay: (i % 12) * 26, easing: 'steps(6, end)', fill: 'backwards' });
-            });
-          });
-          mo.observe(grid, { childList: true, subtree: true });
-          return () => mo.disconnect();
-        }
-        return null;
-      },
     },
 
     // ================================================================= 09 · Контур
     {
       id: 'outline', name: 'Контур', dot: '#E8E8E2',
-      about: 'Только контуры: окно прозрачное, фон просвечивает сквозь размытие, всё обведено 1 px, углы прямые, шкалы — штриховка. Заголовки — Raleway 300 в разрядку, включённая карточка обведена акцентом и мягко пульсирует.',
-      head: [FONT.thin, 14, 300, '.08em'],
+      about: 'Только контуры: окно прозрачное, фон просвечивает, внутри окна — миллиметровая сетка и медленное «дыхание» акцента по краям (11 с), всё обведено 1 px, углы прямые, шкалы — штриховка. Заголовки — Montserrat 200 в разрядку.',
+      head: [FONT.monts, 14, 200, '.07em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fx .grid { position: absolute; inset: 0; background-image: linear-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px); background-size: 60px 60px; mask-image: radial-gradient(90% 80% at 50% 50%, #000 30%, transparent 100%); }
-        .fx .breath { position: absolute; inset: 0; background: radial-gradient(70% 60% at 50% 50%, transparent 40%, color-mix(in srgb, var(--accent) 12%, transparent) 100%); animation: outlineBreath 8s ease-in-out infinite; }
-        @keyframes outlineBreath { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
+        .fxw .grid { position: absolute; inset: 0; background-image: linear-gradient(color-mix(in srgb, var(--text) 8%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--text) 8%, transparent) 1px, transparent 1px); background-size: 48px 48px; }
+        .fxw .breath { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 50%, transparent 46%, color-mix(in srgb, var(--accent) 26%, transparent) 100%); animation: obreath 11s ease-in-out infinite; }
+        @keyframes obreath { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
-          background: color-mix(in srgb, var(--panel) 46%, transparent); border: 1px solid var(--text); border-radius: 0;
+          background: color-mix(in srgb, var(--panel) 52%, transparent); border: 1px solid var(--text); border-radius: 0;
           -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: none;
         }
         .fld-tabs { background: transparent; border-top: 1px solid var(--text); border-bottom: 1px solid var(--line-strong); padding: 6px 0 0; gap: 0; }
@@ -576,9 +458,8 @@
         .fld-tab-ic { opacity: .6; }
         .fld-card { background: transparent; border: 1px solid var(--line-strong); border-radius: 0; }
         .fld-card:hover { border-color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
-        .fld-card.is-on { background: transparent; border-color: var(--accent); }
-        .fld-card.is-open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--text); animation: outlineBlink .9s steps(2, jump-none) infinite alternate; }
-        @keyframes outlineBlink { from { box-shadow: 0 0 0 1px var(--text); } to { box-shadow: 0 0 0 2px var(--accent); } }
+        .fld-card.is-on { background: transparent; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        .fld-card.is-open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--text); }
         .fld-card::before { display: none; }
         .fld-card.is-on .fld-card-name { color: var(--accent); }
         .sw { background: transparent; box-shadow: inset 0 0 0 1px var(--text); border-radius: 3px; }
@@ -589,42 +470,27 @@
         .mt-row:hover { box-shadow: inset 0 0 0 1px var(--text); background: transparent; }
         .mt-fill { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--text) 22%, transparent) 0 3px, transparent 3px 6px); transition: none; }
         .mt-row[data-type="bool"].on .mt-fill { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--accent) 40%, transparent) 0 3px, transparent 3px 6px); }
-        .scene { filter: grayscale(1) brightness(.55); }
+        .scene { filter: grayscale(1) brightness(.62); }
       `,
-      dynamic(screen, host) {
-        const gui = host.gui;
-        const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx';
-        fx.innerHTML = '<i class="grid"></i><i class="breath"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
-        // штрих-волна по шкалам: при движении ползунка по строке пробегает светлый штрих
-        const grid = gui.querySelector('.fld-grid');
-        if (grid) {
-          grid.addEventListener('pointermove', (e) => {
-            const row = e.target.closest && e.target.closest('.mt-row');
-            if (!row) return;
-            row.style.setProperty('--k', (e.clientX - row.getBoundingClientRect().left) + 'px');
-          });
-        }
-        return null;
-      },
     },
 
     // ================================================================= 10 · Материя
     {
       id: 'soft', name: 'Материя', dot: '#F2A08C',
-      about: 'Мягкие формы: радиусы 16–26 px, пружинные тумблеры, панель въезжает с овершутом, карточки всплывают каскадом. Заголовки — Raleway 400, без засечек, мягкие. Ноль острых углов.',
-      head: [FONT.thin, 14.5, 400, '.04em'],
+      about: 'Мягкие формы: внутри окна медленно дышат два тёплых блина (24–32 с), радиусы 16–26 px, пружинные тумблеры, панель въезжает с овершутом, карточка проминается по клику, каскад появления по столбцам. Заголовки — Lora 500, мягкая антиква.',
+      head: [FONT.lora, 13.5, 500, '0'],
       css: `
         .fld { font-family: ${FONT.ui}; }
-        .fx .blob { position: absolute; border-radius: 50%; filter: blur(64px); opacity: .55; }
-        .fx .blob.a { left: -12%; top: -18%; width: 62%; height: 110%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 46%, transparent), transparent 70%); animation: drift1 30s ease-in-out infinite; }
-        .fx .blob.b { right: -14%; bottom: -22%; width: 60%; height: 100%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 42%, transparent), transparent 70%); animation: drift2 36s ease-in-out infinite; }
-        .lab-screen.light .fx .blob { opacity: .34; }
+        .fxw .blob { position: absolute; border-radius: 50%; filter: blur(46px); opacity: .6; }
+        .fxw .blob.a { left: -18%; top: -24%; width: 74%; height: 124%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 46%, transparent), transparent 70%); animation: sdrift1 24s ease-in-out infinite; }
+        .fxw .blob.b { right: -20%; bottom: -30%; width: 72%; height: 116%; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 42%, transparent), transparent 70%); animation: sdrift2 32s ease-in-out infinite; }
+        @keyframes sdrift1 { 0%, 100% { transform: translate3d(-4%, -2%, 0) scale(1); } 50% { transform: translate3d(6%, 5%, 0) scale(1.1); } }
+        @keyframes sdrift2 { 0%, 100% { transform: translate3d(4%, 4%, 0) scale(1.08); } 50% { transform: translate3d(-6%, -5%, 0) scale(1); } }
+        .lab-screen.light .fxw .blob { opacity: .36; }
         .fld-win, .fld-pop, .gui-modal, .gui-menu {
           border-radius: 26px; border-color: transparent;
-          background: color-mix(in srgb, var(--panel) 93%, #000);
+          background: color-mix(in srgb, var(--panel) 90%, transparent);
+          -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
           box-shadow: 0 46px 96px -42px var(--shadow), 0 0 90px -34px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 color-mix(in srgb, var(--text) 12%, transparent);
           transition: left .34s cubic-bezier(0.34, 1.4, 0.64, 1), transform .34s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow .3s;
         }
@@ -641,28 +507,20 @@
         .sw { border-radius: 999px; }
         .sw i { transition: transform .3s cubic-bezier(0.34, 1.56, 0.64, 1); }
         .mt-fill { border-radius: 16px; background: color-mix(in srgb, var(--text) 12%, transparent); transition: width .28s cubic-bezier(0.34, 1.4, 0.64, 1); }
-        .fld-pop.in { animation: popSoft .46s cubic-bezier(0.34, 1.25, 0.64, 1) both; }
-        @keyframes popSoft { from { opacity: 0; transform: translateX(24px) scale(.93); } to { opacity: 1; transform: none; } }
-        .fld-card { animation: softIn .5s cubic-bezier(0.34, 1.4, 0.64, 1) both; animation-delay: calc(var(--i, 0) * 76ms); }
-        @keyframes softIn { from { opacity: 0; transform: translateY(20px) scale(.9); } to { opacity: 1; transform: none; } }
+        .fld-pop.in { animation: spop .46s cubic-bezier(0.34, 1.25, 0.64, 1) both; }
+        @keyframes spop { from { opacity: 0; transform: translateX(24px) scale(.93); } to { opacity: 1; transform: none; } }
       `,
       dynamic(screen, host) {
         const gui = host.gui;
-        const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx';
-        fx.innerHTML = '<i class="blob a"></i><i class="blob b"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
         const grid = gui.querySelector('.fld-grid');
-        if (grid) {
-          grid.addEventListener('pointerdown', (e) => {
-            const card = e.target.closest && e.target.closest('.fld-card');
-            if (!card || !card.animate) return;
-            card.animate([
-              { transform: 'scale(1)' }, { transform: 'scale(.975)' }, { transform: 'scale(1.012)' }, { transform: 'scale(1)' },
-            ], { duration: 460, easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)' });
-          });
-        }
+        if (!grid) return null;
+        grid.addEventListener('pointerdown', (e) => {
+          const card = e.target.closest && e.target.closest('.fld-card');
+          if (!card || !card.animate) return;
+          card.animate([
+            { transform: 'scale(1)' }, { transform: 'scale(.975)' }, { transform: 'scale(1.012)' }, { transform: 'scale(1)' },
+          ], { duration: 480, easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)' });
+        });
         return null;
       },
     },
@@ -670,23 +528,21 @@
     // ================================================================= 11 · Глубина
     {
       id: 'depth', name: 'Глубина', dot: '#8FB6FF',
-      about: 'Пространство: экран — сцена в перспективе, окно развёрнуто на 6°, активный язычок выступает вперёд, карточки при наведении вылетают на 26 px к зрителю, панель настроек — отдельный слой впереди. Заголовки — Unbounded 200.',
-      head: [FONT.wide, 13, 200, '.01em'],
+      about: 'Пространство: экран — сцена в перспективе, окно развёрнуто на 6° и плавно доворачивается за курсором, внутри окна плывёт звёздное поле (44 с), активный язычок выступает, карточки вылетают к зрителю на 26 px, панель настроек — отдельный слой впереди. Заголовки — Oswald 300, узкие и высокие.',
+      head: [FONT.oswald, 14, 300, '.04em'],
       css: `
         .fld { font-family: ${FONT.ui}; perspective: 1200px; perspective-origin: 55% 42%; }
-        .fx .stars { position: absolute; inset: -10%; background-image: radial-gradient(1px 1px at 12% 18%, color-mix(in srgb, var(--text) 70%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 42% 62%, color-mix(in srgb, var(--text) 50%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 68% 28%, color-mix(in srgb, var(--text) 60%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 84% 72%, color-mix(in srgb, var(--text) 46%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 22% 84%, color-mix(in srgb, var(--text) 44%, transparent) 50%, transparent 51%); background-size: 340px 300px; animation: starFloat 40s linear infinite; opacity: .8; }
-        @keyframes starFloat { to { transform: translate3d(-34px, 30px, 0); } }
-        .fx .haze { position: absolute; inset: 0; background: radial-gradient(80% 70% at 50% 50%, transparent 40%, color-mix(in srgb, var(--bg) 86%, transparent) 100%); }
+        .fxw .stars { position: absolute; inset: -12%; background-image: radial-gradient(1px 1px at 12% 18%, color-mix(in srgb, var(--text) 66%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 42% 62%, color-mix(in srgb, var(--text) 48%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 68% 28%, color-mix(in srgb, var(--text) 56%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 84% 72%, color-mix(in srgb, var(--text) 44%, transparent) 50%, transparent 51%), radial-gradient(1px 1px at 22% 84%, color-mix(in srgb, var(--text) 42%, transparent) 50%, transparent 51%); background-size: 320px 280px; animation: starFloat 44s linear infinite; opacity: .75; }
+        @keyframes starFloat { to { transform: translate3d(-30px, 26px, 0); } }
+        .fxw .haze { position: absolute; inset: 0; background: radial-gradient(90% 80% at 50% 50%, transparent 38%, color-mix(in srgb, var(--bg) 80%, transparent) 100%); }
         .fld-win {
           border-radius: 14px; border-color: var(--line-strong);
-          transform: translateZ(-34px) rotateY(-6deg) rotateX(2deg);
+          transform: rotateY(calc(-6deg + var(--px, 0) * 3deg)) rotateX(calc(2deg + var(--py, 0) * -2deg));
           transform-style: preserve-3d; transform-origin: 70% 50%;
           box-shadow: 28px 34px 60px -34px var(--shadow), 0 0 0 1px var(--line);
-          transition: transform .4s cubic-bezier(0.22, 1, 0.36, 1), left .3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .3s;
+          transition: left .3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow .3s;
         }
-        .fld-win:hover { transform: translateZ(-16px) rotateY(-3deg) rotateX(1deg); }
-        .fld[data-pop="right"] .fld-win { transform: translateZ(-34px) rotateY(6deg) rotateX(2deg); transform-origin: 30% 50%; }
-        .fld[data-pop="right"] .fld-win:hover { transform: translateZ(-16px) rotateY(3deg) rotateX(1deg); }
+        .fld[data-pop="right"] .fld-win { transform: rotateY(calc(6deg + var(--px, 0) * 3deg)) rotateX(calc(2deg + var(--py, 0) * -2deg)); transform-origin: 30% 50%; }
         .fld-pop {
           border-radius: 14px; transform: translateZ(34px) translateX(26px) rotateY(8deg); transform-origin: 0 50%; opacity: 0;
           box-shadow: 0 44px 76px -32px var(--shadow);
@@ -703,28 +559,17 @@
         .fld-card::before { display: none; }
         .mt-fill { transition: width .12s linear; }
         .scene { filter: brightness(.55) saturate(1.1); }
-        .fld-card { animation: depthIn .46s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
-        @keyframes depthIn { from { opacity: 0; transform: translateZ(-46px) translateY(8px); } to { opacity: 1; transform: translateZ(0); } }
-        .fld-card.is-on { animation-name: depthInOn; }
-        @keyframes depthInOn { from { opacity: 0; transform: translateZ(-46px); } to { opacity: 1; transform: translateZ(12px); } }
       `,
       dynamic(screen, host) {
         const gui = host.gui;
-        const doc = gui.ownerDocument;
-        const fx = doc.createElement('div');
-        fx.className = 'fx';
-        fx.innerHTML = '<i class="stars"></i><i class="haze"></i>';
-        gui.insertBefore(fx, gui.querySelector('.fld'));
-        // параллакс: окно слегка доворачивается за курсором
-        const fld = gui.querySelector('.fld');
-        let raf = 0, tx = 0, ty = 0, cx = 0, cy = 0;
+        let tx = 0, ty = 0, cx = 0, cy = 0, raf = 0;
         const onMove = (e) => {
           const r = gui.getBoundingClientRect();
           tx = ((e.clientX - r.left) / r.width - 0.5) * 2;
           ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
         };
         const tick = () => {
-          cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08;
+          cx += (tx - cx) * 0.07; cy += (ty - cy) * 0.07;
           gui.style.setProperty('--px', cx.toFixed(3));
           gui.style.setProperty('--py', cy.toFixed(3));
           raf = requestAnimationFrame(tick);
@@ -735,50 +580,6 @@
       },
     },
   ];
-
-  // ---------------------------------------------------------------- изоляция css по дизайну
-  // Каждый блок стилей получает префикс .lab-screen[data-skin="id"], включая все селекторы в списке.
-  function scope(id, css) {
-    const pre = '.lab-screen[data-skin="' + id + '"] ';
-    let out = '', i = 0;
-    while (i < css.length) {
-      while (i < css.length && /\s/.test(css[i])) i++;
-      // ключевые кадры — глобальные имена, не трогаем внутренности
-      if (css.startsWith('@keyframes', i)) {
-        const open = css.indexOf('{', i);
-        let depth = 0, j = open;
-        for (; j < css.length; j++) { if (css[j] === '{') depth++; else if (css[j] === '}') { depth--; if (!depth) break; } }
-        out += css.slice(i, j + 1);
-        i = j + 1;
-        continue;
-      }
-      const open = css.indexOf('{', i);
-      if (open < 0) break;
-      let depth = 0, j = open;
-      for (; j < css.length; j++) { if (css[j] === '{') depth++; else if (css[j] === '}') { depth--; if (!depth) break; } }
-      const sel = css.slice(i, open).trim();
-      const body = css.slice(open, j + 1);
-      if (sel.startsWith('@')) {
-        out += sel + body;
-      } else {
-        const prefixed = sel.split(',').map(x => pre + x.trim()).join(',\n') + ' ';
-        out += prefixed + body + '\n';
-      }
-      i = j + 1;
-    }
-    return out;
-  }
-
-  function headCss(id, head) {
-    const [font, size, weight, spacing] = head;
-    return scope(id, `
-      .fld-card-name, .fld-brand, .fld-pop-name, .gui-modal-head b { font-family: ${font}; font-weight: ${weight}; letter-spacing: ${spacing}; }
-      .fld-card-name { font-size: ${size}px; line-height: 1.12; }
-      .fld-brand { font-size: 13.5px; }
-      .fld-pop-name { font-size: 16px; }
-      .gui-modal-head b { font-size: 16px; }
-    `);
-  }
 
   // ---------------------------------------------------------------- палитры
   const PAL = {
@@ -834,23 +635,23 @@
       '--accent': '#57f28a', '--accent-2': '#a8f24a', '--on-accent': '#041007', '--shadow': 'rgba(0,0,0,0.9)',
     }),
     outline: (t) => t.dark ? {
-      '--bg': '#0b0b0c', '--panel': 'rgba(11,11,12,0.46)', '--panel-2': 'rgba(255,255,255,0.04)', '--well': 'rgba(0,0,0,0.22)',
+      '--bg': '#0b0b0c', '--panel': 'rgba(11,11,12,0.52)', '--panel-2': 'rgba(255,255,255,0.04)', '--well': 'rgba(0,0,0,0.22)',
       '--text': '#f4f4f2', '--dim': '#a9a9a4', '--faint': '#6e6e69',
       '--line': 'rgba(244,244,242,0.16)', '--line-strong': 'rgba(244,244,242,0.44)',
       '--accent': t.a1, '--accent-2': t.a2, '--on-accent': '#0b0b0c', '--shadow': 'rgba(0,0,0,0.5)',
     } : {
-      '--bg': '#f6f5f1', '--panel': 'rgba(255,255,255,0.46)', '--panel-2': 'rgba(20,20,20,0.04)', '--well': 'rgba(20,20,20,0.05)',
+      '--bg': '#f6f5f1', '--panel': 'rgba(255,255,255,0.52)', '--panel-2': 'rgba(20,20,20,0.04)', '--well': 'rgba(20,20,20,0.05)',
       '--text': '#141414', '--dim': '#55554f', '--faint': '#86867f',
       '--line': 'rgba(20,20,20,0.16)', '--line-strong': 'rgba(20,20,20,0.46)',
       '--accent': t.a1, '--accent-2': t.a2, '--on-accent': '#ffffff', '--shadow': 'rgba(20,20,20,0.18)',
     },
     soft: (t) => t.dark ? {
-      '--bg': '#121218', '--panel': '#1b1b22', '--panel-2': '#25252e', '--well': '#0f0f13',
+      '--bg': '#121218', '--panel': 'rgba(27,27,34,0.88)', '--panel-2': 'rgba(255,255,255,0.07)', '--well': 'rgba(0,0,0,0.22)',
       '--text': t.text, '--dim': '#a7a7b2', '--faint': '#6a6a76',
       '--line': 'rgba(237,237,237,0.08)', '--line-strong': 'rgba(237,237,237,0.18)',
       '--accent': t.a1, '--accent-2': t.a2, '--on-accent': '#101014', '--shadow': 'rgba(0,0,0,0.75)',
     } : {
-      '--bg': '#f2f1ec', '--panel': '#fbfaf7', '--panel-2': '#eeece6', '--well': '#e7e5de',
+      '--bg': '#f2f1ec', '--panel': 'rgba(251,250,247,0.88)', '--panel-2': 'rgba(30,28,24,0.05)', '--well': 'rgba(30,28,24,0.05)',
       '--text': t.text, '--dim': '#5f5c56', '--faint': '#8d8a83',
       '--line': 'rgba(30,28,24,0.09)', '--line-strong': 'rgba(30,28,24,0.20)',
       '--accent': t.a1, '--accent-2': t.a2, '--on-accent': '#ffffff', '--shadow': 'rgba(40,36,28,0.28)',
@@ -868,11 +669,71 @@
     },
   };
 
+  // ---------------------------------------------------------------- слой эффектов и изоляция css
+  function scope(id, css) {
+    const pre = '.lab-screen[data-skin="' + id + '"] ';
+    let out = '', i = 0;
+    while (i < css.length) {
+      while (i < css.length && /\s/.test(css[i])) i++;
+      if (css.startsWith('@keyframes', i)) {
+        const open = css.indexOf('{', i);
+        let depth = 0, j = open;
+        for (; j < css.length; j++) { if (css[j] === '{') depth++; else if (css[j] === '}') { depth--; if (!depth) break; } }
+        out += css.slice(i, j + 1);
+        i = j + 1;
+        continue;
+      }
+      const open = css.indexOf('{', i);
+      if (open < 0) break;
+      let depth = 0, j = open;
+      for (; j < css.length; j++) { if (css[j] === '{') depth++; else if (css[j] === '}') { depth--; if (!depth) break; } }
+      const sel = css.slice(i, open).trim();
+      const body = css.slice(open, j + 1);
+      if (sel.startsWith('@')) out += sel + body;
+      else out += sel.split(',').map(x => pre + x.trim()).join(',\n') + ' ' + body + '\n';
+      i = j + 1;
+    }
+    return out;
+  }
+
+  function headCss(id, head) {
+    const [font, size, weight, spacing] = head;
+    return scope(id, `
+      .fld-card-name, .fld-brand, .fld-pop-name, .gui-modal-head b { font-family: ${font}; font-weight: ${weight}; letter-spacing: ${spacing}; }
+      .fld-card-name { font-size: ${size}px; line-height: 1.14; }
+      .fld-brand { font-size: 13.5px; }
+      .fld-pop-name { font-size: 16px; }
+      .gui-modal-head b { font-size: 16px; }
+    `);
+  }
+
+  // fx — содержимое слоя .fxw (живёт внутри окна и панели настроек)
+  const FX = {
+    mist: '<i class="mist-a"></i><i class="mist-b"></i><i class="mist-c"></i>',
+    glow: '<i class="orb"></i><i class="deep"></i>',
+    wave: '<i class="waves"><i></i><i></i><i></i><i></i></i><i class="tint"></i>',
+    editorial: '<i class="fibers"></i><i class="vig"></i><i class="rule"></i>',
+    neon: '<i class="ray"></i><i class="deep"></i>',
+    drift: '<i class="band b1"></i><i class="band b2"></i><i class="band b3"></i><i class="fade"></i>',
+    crt: '<i class="glow"></i><i class="sweep"></i><i class="scan"></i>',
+    outline: '<i class="grid"></i><i class="breath"></i>',
+    soft: '<i class="blob a"></i><i class="blob b"></i>',
+    depth: '<i class="stars"></i><i class="haze"></i>',
+  };
+
+  // ---------------------------------------------------------------- сборка
   SKINS.forEach((s) => {
     if (PAL[s.id]) s.palette = PAL[s.id];
-    if (s.css) {
-      s._css = headCss(s.id, s.head || [FONT.ui, 13, 500, '0']) + scope(s.id, s.css);
-    }
+    s.fx = FX[s.id] || '';
+    let css = headCss(s.id, s.head || [FONT.ui, 13, 500, '0']);
+    if (s.css) css += scope(s.id, s.css);
+    // общие шрифтовые/wave-правила для всех дизайнов с заголовком: задержка появления по столбцам
+    css += scope(s.id, `
+      .fld-cards > .fld-card:nth-child(3n+1) { --i: 0; }
+      .fld-cards > .fld-card:nth-child(3n+2) { --i: 1; }
+      .fld-cards > .fld-card:nth-child(3n) { --i: 2; }
+    `);
+    s._css = css;
   });
 
   window.SKINS = SKINS;

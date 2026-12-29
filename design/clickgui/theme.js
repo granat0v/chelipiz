@@ -192,7 +192,9 @@
       view.dispose = def.mount(host) || null;
     }
     const cards = screen.querySelectorAll(".fld-card");
-    cards.forEach((c, i) => c.style.setProperty('--i', i % 12));
+    cards.forEach((c, i) => c.style.setProperty('--i', i % 3));
+    // слой эффектов внутри окна (и панели настроек при её появлении)
+    decorate(screen, host, skin);
     // масштаб слота изменился после layout() — переставим карточку панели настроек
     requestAnimationFrame(() => {
       try { window.dispatchEvent(new Event('resize')); } catch (e) { /* noop */ }
@@ -205,11 +207,35 @@
     return view;
   }
 
+  // эффекты дизайна живут ВНУТРИ окна, а не на фоне: .fxw вставляется в .fld-win / .fld-pop
+  function decorate(screen, host, skin) {
+    const gui = host.gui;
+    const doc = screen.ownerDocument;
+    const ensure = () => {
+      if (skin.fx) {
+        gui.querySelectorAll('.fld-win, .fld-pop').forEach((el) => {
+          if (el.querySelector(':scope > .fxw')) return;
+          const fx = doc.createElement('div');
+          fx.className = 'fxw fxw-' + skin.id;
+          fx.innerHTML = skin.fx;
+          el.prepend(fx);
+        });
+      }
+      // при смене категории перераздаём задержки появления карточкам
+      gui.querySelectorAll('.fld-card').forEach((c, i) => c.style.setProperty('--i', i % 3));
+    };
+    ensure();
+    const mo = new MutationObserver(ensure);
+    mo.observe(gui, { childList: true, subtree: true });
+    host._fxmo = mo;
+  }
+
   function destroyView(index) {
     const view = views.get(index);
     if (!view) return;
     try { view.disposeHook && view.disposeHook(); } catch (e) { /* noop */ }
     try { view.dispose && view.dispose(); } catch (e) { /* noop */ }
+    try { view.host._fxmo && view.host._fxmo.disconnect(); } catch (e) { /* noop */ }
     view.host.gui.remove();
     view.vp.remove();
     views.delete(index);

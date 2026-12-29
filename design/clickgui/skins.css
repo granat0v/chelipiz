@@ -1,40 +1,22 @@
-/* Общие примитивы динамичных дизайнов: слой эффектов, заголовки, волна карточек, рябь.
-   Всё остальное — в skins.js (у каждого дизайна свой css и своя динамика). */
+/* Общие примитивы дизайнов: шрифты витрины, слой эффектов ВНУТРИ окна, появление карточек. */
 
-.lab-screen .fx { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.lab-screen .scene { z-index: 0; }
-.lab-screen .gui > .fld, .lab-screen .gui > .gui-modal-scrim, .lab-screen .gui > .toast { z-index: 2; }
-.lab-screen .gui > .fx + .fld, .lab-screen .fld { z-index: 2; }
+/* UI — Onest, метаданные — Roboto Mono; заголовки каждый дизайн задаёт сам */
+.lab-screen .gui, .lab-screen .gui :where(button, input, select) { font-family: "Onest", system-ui, sans-serif; }
+.lab-screen .gui :where(.key, .tag, .gui-menu-right) { font-family: "Roboto Mono", ui-monospace, monospace; }
 
-/* волна: номер колонки даёт задержку появления */
-.lab-screen .fld-card { animation: cardIn .42s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * var(--stagger, 18ms)); }
-@keyframes cardIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .lab-screen .fld-card { animation: none !important; } }
+.lab-screen .fld-card { position: relative; }
 
-.lab-screen .fld-cards > .fld-card:nth-child(1) { --i: 0; }
-.lab-screen .fld-cards > .fld-card:nth-child(2) { --i: 2; }
-.lab-screen .fld-cards > .fld-card:nth-child(3) { --i: 4; }
-.lab-screen .fld-cards > .fld-card:nth-child(4) { --i: 1; }
-.lab-screen .fld-cards > .fld-card:nth-child(5) { --i: 3; }
-.lab-screen .fld-cards > .fld-card:nth-child(6) { --i: 5; }
-.lab-screen .fld-cards > .fld-card:nth-child(7) { --i: 2; }
-.lab-screen .fld-cards > .fld-card:nth-child(8) { --i: 4; }
-.lab-screen .fld-cards > .fld-card:nth-child(9) { --i: 6; }
-.lab-screen .fld-cards > .fld-card:nth-child(10) { --i: 3; }
-.lab-screen .fld-cards > .fld-card:nth-child(11) { --i: 5; }
-.lab-screen .fld-cards > .fld-card:nth-child(12) { --i: 7; }
-.lab-screen .fld-cards > .fld-card:nth-child(13) { --i: 4; }
-.lab-screen .fld-cards > .fld-card:nth-child(14) { --i: 6; }
-.lab-screen .fld-cards > .fld-card:nth-child(15) { --i: 8; }
-.lab-screen .fld-cards > .fld-card:nth-child(16) { --i: 5; }
-.lab-screen .fld-cards > .fld-card:nth-child(17) { --i: 7; }
-.lab-screen .fld-cards > .fld-card:nth-child(18) { --i: 9; }
+/* слой эффектов живёт внутри окна и панели настроек, под содержимым */
+.lab-screen .fxw {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit;
+}
+.lab-screen .fld-win > :not(.fxw), .lab-screen .fld-pop > :not(.fxw) { position: relative; z-index: 1; }
 
-/* рябь по нажатию (тумблеры) — включает дизайн через ripple() */
-@keyframes rip { from { opacity: .55; transform: translate(-50%, -50%) scale(0); } to { opacity: 0; transform: translate(-50%, -50%) scale(1); } }
-.rip { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; border-radius: 50%; pointer-events: none; background: currentColor; animation: rip .5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+/* появление карточек: мягкая волна по столбцам (--i ставит theme.js при монтировании и обновлении) */
+.lab-screen .fld-card { animation: cardIn .46s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * var(--stagger, 26ms)); }
+@keyframes cardIn { from { opacity: 0; transform: translateY(10px) scale(.99); } to { opacity: 1; transform: none; } }
+.lab-screen .fld-grid.scrolling .fld-card { animation: none; }
 
-/* тонкие размытые слои «дымки»/«дрейфа» */
-@keyframes drift1 { 0% { transform: translate3d(-6%, -4%, 0) scale(1); } 50% { transform: translate3d(8%, 6%, 0) scale(1.12); } 100% { transform: translate3d(-6%, -4%, 0) scale(1); } }
-@keyframes drift2 { 0% { transform: translate3d(6%, 8%, 0) scale(1.08); } 50% { transform: translate3d(-8%, -6%, 0) scale(1); } 100% { transform: translate3d(6%, 8%, 0) scale(1.08); } }
-@keyframes drift3 { 0% { transform: translate3d(0, 10%, 0) scale(1); } 50% { transform: translate3d(-6%, -8%, 0) scale(1.16); } 100% { transform: translate3d(0, 10%, 0) scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .lab-screen .fld-card, .lab-screen .fxw i { animation: none !important; }
+}
