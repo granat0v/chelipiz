@@ -14,8 +14,13 @@
       <span class="name">Zombie</span>
       <span class="what">ClickGUI lab</span>
     </div>
-    <nav class="lab-tabs" id="layoutTabs" aria-label="Лаяуты"></nav>
+    <div class="lab-tabs-wrap">
+      <button class="lab-arrow" id="tabsPrev" type="button" aria-label="Лаяуты назад" title="Назад · [">‹</button>
+      <nav class="lab-tabs" id="layoutTabs" aria-label="Лаяуты"></nav>
+      <button class="lab-arrow" id="tabsNext" type="button" aria-label="Лаяуты вперёд" title="Вперёд · ]">›</button>
+    </div>
     <div class="lab-tools">
+      <label class="lab-select"><span>лаяут</span><select id="layoutSelect" aria-label="Лаяут"></select></label>
       <label class="lab-select"><span>тема</span><select id="themeSelect" aria-label="Тема"></select></label>
       <button class="lab-btn" id="resetBtn" type="button" title="Сбросить правки модулей и настройки">сброс</button>
     </div>

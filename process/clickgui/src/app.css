@@ -33,6 +33,14 @@ body {
 .lab-brand .mark { width: 14px; height: 14px; border-radius: 3px; background: #F0442E; }
 .lab-brand .name { font-weight: 600; letter-spacing: 0.02em; }
 .lab-brand .what { color: #7d7d84; font-size: 12px; }
+.lab-tabs-wrap { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; }
+.lab-arrow {
+  flex: 0 0 auto; width: 24px; height: 30px; padding: 0; border: 1px solid rgba(237, 237, 237, 0.10);
+  border-radius: 6px; background: transparent; color: #8d8d94; font: 400 15px/1 "Plex Sans", sans-serif;
+  cursor: pointer; transition: background 0.14s, color 0.14s, opacity 0.14s;
+}
+.lab-arrow:hover:not(:disabled) { background: #1f1f24; color: #ededed; }
+.lab-arrow:disabled { opacity: 0.25; cursor: default; }
 .lab-tabs { display: flex; align-items: center; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .lab-tabs::-webkit-scrollbar { display: none; }
 .lab-tab {

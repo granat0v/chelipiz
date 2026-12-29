@@ -9,6 +9,9 @@
   const viewport = document.getElementById('viewport');
   const screenEl = document.getElementById('screen');
   const tabsEl = document.getElementById('layoutTabs');
+  const tabsPrev = document.getElementById('tabsPrev');
+  const tabsNext = document.getElementById('tabsNext');
+  const layoutSel = document.getElementById('layoutSelect');
   const themeSel = document.getElementById('themeSelect');
   const notesEl = document.getElementById('layoutNotes');
 
@@ -74,11 +77,37 @@
   function buildTabs() {
     tabsEl.replaceChildren();
     D.layouts.forEach((l, i) => {
-      const b = h('button', { class: 'lab-tab' + (i === currentTab ? ' on' : ''), type: 'button', title: l.about },
+      const b = h('button', { class: 'lab-tab' + (i === currentTab ? ' on' : ''), type: 'button', title: l.about,
+        'data-index': String(i), 'aria-current': i === currentTab ? 'true' : 'false' },
         h('b', { text: String(l.letter) }), l.title);
-      b.addEventListener('click', () => { currentTab = i; buildTabs(); load(i); });
+      b.addEventListener('click', () => { currentTab = i; load(i); });
       tabsEl.append(b);
     });
+    syncTabs();
+  }
+  // the strip is wider than the bar: keep the active tab in view and let the arrows / wheel / [ ] reach the rest
+  function syncTabs() {
+    // only the arrows and the picker follow the scroll — never fight a manual scroll
+    if (tabsPrev) tabsPrev.disabled = tabsEl.scrollLeft <= 2;
+    if (tabsNext) tabsNext.disabled = tabsEl.scrollLeft + tabsEl.clientWidth >= tabsEl.scrollWidth - 2;
+    if (layoutSel) layoutSel.value = String(currentTab);
+  }
+  function revealActiveTab() {
+    const active = tabsEl.children[currentTab];
+    if (!active) return;
+    const tr = tabsEl.getBoundingClientRect(), ar = active.getBoundingClientRect();
+    if (ar.left < tr.left + 12) tabsEl.scrollLeft += ar.left - tr.left - 24;
+    else if (ar.right > tr.right - 12) tabsEl.scrollLeft += ar.right - tr.right + 24;
+    syncTabs();
+  }
+  function scrollTabsBy(dx) {
+    if (tabsEl.scrollBy) tabsEl.scrollBy({ left: dx, behavior: 'smooth' });
+    else tabsEl.scrollLeft += dx;
+    setTimeout(syncTabs, 220);
+  }
+  function step(dir) {
+    const n = D.layouts.length;
+    load(((currentTab + dir) % n + n) % n);
   }
 
   // ---------------------------------------------------------------- layout lifecycle
@@ -105,13 +134,29 @@
       h('div', { class: 'notes-meta', html: def.meta }),
     );
     try { history.replaceState(null, '', '#' + def.id); } catch (e) { /* file:// */ }
+    buildTabs();
+    revealActiveTab();
     fit();
   }
 
   // ---------------------------------------------------------------- boot
   D.layouts = window.LAYOUTS;
-  buildTabs();
   D.themes.forEach((t, i) => themeSel.append(h('option', { value: i, text: t.name })));
+  D.layouts.forEach((l, i) => layoutSel.append(h('option', { value: i, text: l.letter + ' · ' + l.title })));
+  layoutSel.addEventListener('change', () => load(Number(layoutSel.value)));
+  tabsPrev.addEventListener('click', () => scrollTabsBy(-220));
+  tabsNext.addEventListener('click', () => scrollTabsBy(220));
+  tabsEl.addEventListener('scroll', syncTabs, { passive: true });
+  tabsEl.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); tabsEl.scrollLeft += e.deltaY; syncTabs(); }
+  }, { passive: false });
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === '[' || (e.altKey && e.key === 'ArrowLeft')) { e.preventDefault(); step(-1); }
+    else if (e.key === ']' || (e.altKey && e.key === 'ArrowRight')) { e.preventDefault(); step(1); }
+  });
   themeSel.addEventListener('change', () => applyTheme(Number(themeSel.value)));
   document.getElementById('resetBtn').addEventListener('click', () => {
     window.Core.resetState();
