@@ -282,3 +282,83 @@ body {
 .setrow.stacked .range { width: auto; flex: 1; min-width: 70px; }
 .setrow.stacked .val { min-width: 42px; text-align: left; }
 .setrow .colorbox { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font: 400 11px/1 "Plex Mono", monospace; }
+
+
+/* =============================== Папки (единственный лаяут) =============================== */
+.fld-head { height: 46px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.fld-mark { width: 14px; height: 14px; border-radius: 3px; background: var(--accent); flex: 0 0 14px; }
+.fld-brand { font-size: 14px; font-weight: 500; letter-spacing: .01em; }
+.fld-sub { color: var(--faint); font: 400 10px/1 "Plex Mono", monospace; margin-top: 2px; }
+
+.fld-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 14px 8px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; }
+
+/* tabs: folder tongues rising out of a darker strip */
+.fld-tabs { flex: 0 0 auto; display: flex; align-items: flex-end; gap: 3px; padding: 9px 10px 0; background: var(--well); border-bottom: 1px solid var(--line-strong); }
+.fld-tab {
+  position: relative; top: 1px; flex: 0 0 auto; height: 31px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-bottom: 0; border-radius: 7px 7px 0 0; background: var(--panel-2);
+  color: var(--dim); font: 500 12px/1 "Plex Sans", sans-serif; cursor: pointer;
+  transition: background .14s, color .14s, height .14s, top .14s;
+}
+.fld-tab:hover { background: var(--panel); color: var(--text); }
+.fld-tab.on { top: 0; height: 34px; background: var(--panel); color: var(--text); border-color: var(--line-strong); }
+.fld-tab.live::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-radius: 50%; background: var(--accent); }
+.fld-tab-n { font: 400 9.5px/1 "Plex Mono", monospace; color: var(--faint); }
+.fld-tab-n b { font-weight: 400; color: var(--faint); }
+.fld-tab.live .fld-tab-n b { color: var(--accent); }
+.fld-tabs-meta { margin-left: auto; display: flex; align-items: center; gap: 8px; padding-bottom: 9px; }
+.fld-bar { width: 86px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; display: block; }
+.fld-bar > span { display: block; height: 100%; background: var(--accent); transition: width .16s; }
+.fld-tabs-meta-n { font-size: 10px; color: var(--faint); }
+
+/* tools row */
+.fld-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.fld-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fld-title b { font-size: 14px; font-weight: 500; line-height: 1.15; }
+.fld-title span { font-size: 10px; color: var(--faint); }
+.fld-note { padding: 2px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--well); color: var(--dim); font: 400 10px/1.4 "Plex Mono", monospace; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fld-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; flex: 0 0 auto; }
+.fld-seg button { height: 24px; padding: 0 9px; border: 0; background: transparent; color: var(--faint); font: 500 11px/1 "Plex Sans", sans-serif; cursor: pointer; transition: background .14s, color .14s; }
+.fld-seg button:hover { color: var(--text); }
+.fld-seg button.on { background: var(--text); color: var(--bg); }
+
+/* body */
+.fld-body { flex: 1; min-height: 0; display: flex; }
+.fld-grid { flex: 1; min-width: 0; overflow-y: auto; padding: 10px 12px 16px; }
+.fld-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.fld-card {
+  display: flex; flex-direction: column; gap: 8px; min-height: 92px; padding: 11px 12px 10px;
+  border: 1px solid var(--line); border-radius: 7px; background: transparent; cursor: pointer;
+  transition: background .14s, border-color .14s;
+}
+.fld-card:hover { background: var(--panel-2); border-color: var(--line-strong); }
+.fld-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.fld-card.on { background: color-mix(in srgb, var(--accent) 9%, transparent); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+.fld-card.on:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.fld-card.sel { border-color: var(--line-strong); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.fld-card-top { display: flex; align-items: center; gap: 8px; }
+.fld-card-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 500; color: var(--dim); transition: color .14s; }
+.fld-card.on .fld-card-name, .fld-card:hover .fld-card-name, .fld-card.sel .fld-card-name { color: var(--text); }
+.fld-card-desc { font-size: 11px; line-height: 1.45; color: var(--faint); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 16px; }
+.fld-card-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 10px; color: var(--faint); }
+.fld-hit { flex: 1; min-width: 0; font: 400 10px/1.4 "Plex Mono", monospace; color: var(--accent); }
+.fld-side-crumb { display: block; margin-bottom: 5px; color: var(--faint); font: 400 10px/1 "Plex Mono", monospace; }
+.fld-bindkey { cursor: pointer; }
+.fld-bindkey:hover { border-color: var(--line-strong); color: var(--text); }
+.fld-empty { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 30px 6px; color: var(--faint); font-size: 12px; line-height: 1.5; }
+.fld-empty b { font-size: 13px; font-weight: 500; color: var(--dim); }
+
+/* inspector */
+.fld-side { width: 336px; flex: 0 0 336px; display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--line-strong); background: var(--well); }
+.fld-side-head { flex: 0 0 auto; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+.fld-side-title { display: flex; align-items: center; gap: 10px; }
+.fld-side-title b { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; letter-spacing: -.01em; }
+.fld-side-desc { display: block; margin-top: 8px; color: var(--dim); font-size: 11.5px; line-height: 1.5; }
+.fld-side-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.fld-side-lbl { color: var(--faint); font-size: 11px; }
+.fld-side-empty { padding: 18px 16px; color: var(--faint); font-size: 12px; line-height: 1.6; }
+
+.fld-foot { height: 26px; flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 0 16px; color: var(--faint); font: 400 10px/1 "Plex Mono", monospace; }
+
+/* the search field inside Папки: kill the browser's blue clear button, keep the quiet one */
+.fld-search input::-webkit-search-cancel-button { display: none; }

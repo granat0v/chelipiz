@@ -141,6 +141,13 @@
 
   // ---------------------------------------------------------------- boot
   D.layouts = window.LAYOUTS;
+  if (D.layouts.length < 2) {
+    // единственный лаяут: прячем переключатели, оставляем только тему
+    const wrap = tabsEl.parentElement;
+    if (wrap) wrap.style.display = 'none';
+    const lsel = layoutSel && layoutSel.closest('label');
+    if (lsel) lsel.style.display = 'none';
+  }
   D.themes.forEach((t, i) => themeSel.append(h('option', { value: i, text: t.name })));
   D.layouts.forEach((l, i) => layoutSel.append(h('option', { value: i, text: l.letter + ' · ' + l.title })));
   layoutSel.addEventListener('change', () => load(Number(layoutSel.value)));
@@ -151,6 +158,7 @@
     if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); tabsEl.scrollLeft += e.deltaY; syncTabs(); }
   }, { passive: false });
   document.addEventListener('keydown', (e) => {
+    if (D.layouts.length < 2) return;
     if (e.ctrlKey || e.metaKey) return;
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;

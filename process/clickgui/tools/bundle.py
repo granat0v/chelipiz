@@ -25,7 +25,7 @@ html = f'''<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zombie Client — ClickGUI: 25 лаяутов</title>
+<title>Zombie Client — Папки — ClickGUI</title>
 <style>
 {css}
 </style>
