@@ -351,7 +351,7 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     # Panel is the default 800x480 centered on 1280x720, sidebar rows: visuals y=285, ambience y=371.
     sleep 1.0
     fast_shot "gui_closed"
-    xdotool mousemove --sync 328 151 2>/dev/null || true
+    xdotool mousemove --sync 250 100 2>/dev/null || true
     for i in 01 02 03 04 05 06 07 08; do sleep 0.16; fast_shot "vid_logo_$i"; done
     fast_shot "gui_logo_hover"
     xdotool mousemove --sync 328 285 2>/dev/null || true

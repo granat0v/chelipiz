@@ -106,7 +106,7 @@ final class ModulesPage extends Page {
             float cardY = y + heights[col];
             if (live && entering && enterAge < 2.5f) {
                 // crystal entrance: each card assembles from a small shard, staggered by index
-                float local = Easing.clamp01((enterAge - i * 0.05f) / 0.45f);
+                float local = Easing.clamp01((enterAge - i * 0.07f) / 0.6f);
                 if (local < 1f) {
                     float e = Easing.outCubic(local);
                     float pop = Easing.outBack(local);

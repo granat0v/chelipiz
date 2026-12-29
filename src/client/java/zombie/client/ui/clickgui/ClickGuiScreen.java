@@ -1169,7 +1169,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Closed page: one big lonely ":p" in the middle of the content. */
     private void drawClosedFace(Canvas c, float x, float y, float w, float h) {
-        c.textCentered(Fonts.BRAND, ":p", x + w * 0.5f, y + h * 0.5f, 54f,
+        c.textCentered(Fonts.BRAND, ":p", x + w * 0.5f, y + h * 0.5f, 68f,
                 Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT_DIM, 0.45f));
     }
 
