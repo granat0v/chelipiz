@@ -32,6 +32,11 @@ abstract class Page {
     void mouseReleased() {
     }
 
+    /** Wheel over the page; return true when the page scrolled itself. */
+    boolean mouseScrolled(float mx, float my, float amount) {
+        return false;
+    }
+
     boolean keyPressed(int key, boolean ctrl) {
         return false;
     }

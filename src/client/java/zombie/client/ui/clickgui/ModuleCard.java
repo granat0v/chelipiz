@@ -16,6 +16,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Module tile. Left click toggles the module, right click or the arrow unfolds its settings,
@@ -23,6 +24,8 @@ import java.util.List;
  */
 final class ModuleCard {
     static final float HEADER = 44f;
+    /** Height of the detail-pane header drawn by {@link #renderDetailHeader}. */
+    static final float DETAIL_H = 56f;
     private static final float PAD = 12f;
     private static final float SPACING = 7f;
 
@@ -71,12 +74,21 @@ final class ModuleCard {
         return listening;
     }
 
-    private boolean hasSettings() {
+    boolean hasSettings() {
         return !views.isEmpty();
     }
 
+    void setExpanded(boolean value) {
+        expanded = value;
+    }
+
+    void startListening() {
+        listening = true;
+        listenTime = 0f;
+    }
+
     /** Visual effects can be previewed: the menu steps aside and only this card stays, over the world. */
-    private boolean canPeek() {
+    boolean canPeek() {
         return module.category() == zombie.client.module.Category.VISUALS && hasSettings();
     }
 
@@ -358,5 +370,159 @@ final class ModuleCard {
             }
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------ detail pane (master-detail)
+
+    private float detX;
+    private float detY;
+    private float detW;
+    private float detSwitchX;
+    private float detSwitchY;
+    private float detSwitchW;
+    private float detSwitchH;
+    private float detEyeX;
+    private float detEyeY;
+
+    /** Height of the settings list alone, at the given width; updates visibility animations. */
+    float detailSettingsHeight(float width, float dt) {
+        float total = 0f;
+        for (SettingView view : views) {
+            float vis = view.visibility.update(dt, view.setting.isVisible() ? 1f : 0f);
+            if (vis <= 0.001f) {
+                continue;
+            }
+            total += (view.height(width, dt) + SPACING) * Easing.inOutCubic(vis);
+        }
+        return Math.max(0f, total - SPACING);
+    }
+
+    /** Draws only the settings views, stacked, starting at (x, y). */
+    void renderSettingsList(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+        float vy = y;
+        for (SettingView view : views) {
+            float vis = view.visibility.get();
+            if (vis <= 0.001f) {
+                continue;
+            }
+            float vh = view.height(w, 0f);
+            float slot = (vh + SPACING) * Easing.inOutCubic(vis);
+            view.x = x;
+            view.y = vy;
+            view.w = w;
+            c.pushClip(x, vy, w, slot);
+            c.pushAlpha(vis);
+            view.render(c, mx, my, dt);
+            c.popAlpha();
+            c.popClip();
+            vy += slot;
+        }
+    }
+
+    /**
+     * Detail-pane header: category caption, the module name in the display face, its
+     * description, the on/off switch at the right (and the preview eye for visuals).
+     * Middle click anywhere on the header waits for a key to bind.
+     */
+    float renderDetailHeader(Canvas c, float x, float y, float w, float mx, float my, float dt) {
+        detX = x;
+        detY = y;
+        detW = w;
+        float on = state.update(dt, module.isEnabled() ? 1f : 0f);
+        float ls = listen.update(dt, listening ? 1f : 0f);
+        if (listening) {
+            listenTime += dt;
+        }
+        detSwitchW = 38f;
+        detSwitchH = 16f;
+        detSwitchX = x + w - detSwitchW - 2f;
+        detSwitchY = y + 15f;
+        detEyeX = detSwitchX - 15f;
+        detEyeY = y + 23f;
+
+        String key = module.bind().isBound() ? KeyNames.name(module.bind().key()) : "";
+        boolean showKey = !key.isEmpty() && ls < 0.5f;
+
+        c.text(Fonts.TEXT_BOLD, module.category().title().toUpperCase(Locale.ROOT), x + 2f, y + 8f, 7.5f,
+                Colors.alpha(Theme.accent, 0.9f));
+        float nameMaxW = w - 130f;
+        c.text(Fonts.DISPLAY, Fonts.DISPLAY.trim(module.name().toUpperCase(Locale.ROOT), 13f, nameMaxW),
+                x + 1f, y + 24f, 13f, Theme.TEXT);
+        if (ls > 0.01f) {
+            c.pushAlpha(ls);
+            c.text(Fonts.TEXT, "Нажмите клавишу · Esc — убрать бинд", x + 2f, y + 42f, 8.5f, Theme.accent);
+            c.popAlpha();
+        }
+        if (ls < 0.99f) {
+            c.pushAlpha(1f - ls);
+            float descW = w - (showKey ? 120f : 24f);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(zombie.client.i18n.Lang.t(module.description()), 8.5f, descW),
+                    x + 2f, y + 42f, 8.5f, Theme.TEXT_DIM);
+            c.popAlpha();
+        }
+
+        if (canPeek()) {
+            boolean overEye = Math.abs(mx - detEyeX) < 11f && Math.abs(my - detEyeY) < 13f;
+            float eh = eyeHover.update(dt, overEye ? 1f : 0f);
+            if (overEye) {
+                c.circle(detEyeX, detEyeY, 10f, Colors.alpha(Theme.SURFACE_ACTIVE, 0.9f));
+            }
+            c.icon(Icons.EYE, detEyeX, detEyeY, 11f,
+                    Colors.lerp(Theme.TEXT_FAINT, Theme.accent, Math.max(eh, 0.35f)));
+        }
+        boolean overSwitch = Widgets.inside(mx, my, detSwitchX - 4f, detSwitchY - 4f, detSwitchW + 8f, detSwitchH + 8f);
+        Widgets.drawSwitch(c, detSwitchX, detSwitchY, detSwitchW, detSwitchH, on, overSwitch ? 1f : 0f);
+        if (showKey) {
+            c.pushAlpha(1f - ls);
+            Widgets.keycap(c, key, detX + detW - 2f, y + 42f, Theme.SURFACE_ACTIVE, Theme.TEXT_DIM);
+            c.popAlpha();
+        }
+        return DETAIL_H;
+    }
+
+    boolean detailHeaderClicked(float mx, float my, int button) {
+        if (button == 0 && Widgets.inside(mx, my, detSwitchX - 4f, detSwitchY - 4f, detSwitchW + 8f, detSwitchH + 8f)) {
+            module.toggle();
+            return true;
+        }
+        if (button == 0 && canPeek() && Math.abs(mx - detEyeX) < 11f && Math.abs(my - detEyeY) < 13f) {
+            peekHandler.accept(this);
+            return true;
+        }
+        if (button == 2 && Widgets.inside(mx, my, detX, detY, detW, DETAIL_H)) {
+            startListening();
+            return true;
+        }
+        return false;
+    }
+
+    /** Settings clicks of the detail pane; mirrors the lower half of {@link #mouseClicked}. */
+    boolean detailMouseClicked(float mx, float my, int button) {
+        if (button >= 2) {
+            for (SettingView view : views) {
+                if (view instanceof BindView bind && bind.listening()) {
+                    return bind.mouseClicked(mx, my, button);
+                }
+            }
+        }
+        for (SettingView view : views) {
+            if (view.visibility.get() > 0.5f && view.mouseClicked(mx, my, button)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** While waiting for a key, any click ends the wait; right/middle clicks bind that mouse button. */
+    boolean bindClick(int button) {
+        if (!listening) {
+            return false;
+        }
+        listening = false;
+        if ((button >= 2 || button == 1) && button <= GLFW.GLFW_MOUSE_BUTTON_LAST) {
+            module.bind().set(BindSetting.mouseCode(button));
+            ModuleManager.save();
+        }
+        return true;
     }
 }

@@ -3,26 +3,26 @@ package zombie.client.render.font;
 /**
  * Typefaces of the client, all sharing one glyph atlas. A strict two-voice hierarchy:
  * <ul>
- *   <li>Onest Regular (OFL): the text face — calm, narrow, engineering-grade at small sizes.
- *       The variable font renders at its Regular instance; the bold voice is the same face
- *       with a small shader embolden.</li>
- *   <li>Unbounded Regular (OFL): the wide display face for titles and the module list.</li>
- *   <li>Unbounded Light: the wide thin face — wordmark and large captions.</li>
+ *   <li>Dela Gothic One (OFL): the loud heading face — page titles, the wordmark, module names
+ *       in the detail pane. Used sparingly, only where something must be read from afar.</li>
+ *   <li>Golos Text (OFL): the functional face — every label, list and setting. The variable
+ *       font renders at its Regular instance; the bold voice is the same face with a small
+ *       shader embolden. Native Cyrillic design, calm at small sizes.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
- * Glyphs a face does not carry (rare symbols) fall back to Unbounded in the canvas.
+ * Glyphs a face does not carry (rare symbols) fall back to the display face in the canvas.
  */
 public final class Fonts {
     public static final GlyphAtlas ATLAS = new GlyphAtlas();
 
     private static final String ROOT = "/assets/zombie/fonts/";
 
-    public static final SdfFont TEXT = new SdfFont("Onest", ROOT + "onest.ttf", ATLAS, 48f, 6, 0.12f);
-    public static final SdfFont TEXT_BOLD = new SdfFont("Onest Bold", ROOT + "onest.ttf", ATLAS, 48f, 6, 0.42f);
-    public static final SdfFont DISPLAY = new SdfFont("Unbounded Regular", ROOT + "unbounded_regular.ttf", ATLAS, 48f, 6, 0.05f);
-    public static final SdfFont BRAND = new SdfFont("Unbounded Light", ROOT + "unbounded_light.ttf", ATLAS, 52f, 6, 0.05f);
-    public static final SdfFont NICK = new SdfFont("Onest Medium", ROOT + "onest.ttf", ATLAS, 48f, 6, 0.22f);
+    public static final SdfFont TEXT = new SdfFont("Golos", ROOT + "golos.ttf", ATLAS, 48f, 6, 0.10f);
+    public static final SdfFont TEXT_BOLD = new SdfFont("Golos Bold", ROOT + "golos.ttf", ATLAS, 48f, 6, 0.40f);
+    public static final SdfFont DISPLAY = new SdfFont("Dela Gothic One", ROOT + "dela.ttf", ATLAS, 48f, 6, 0.03f);
+    public static final SdfFont BRAND = new SdfFont("Dela Gothic One Brand", ROOT + "dela.ttf", ATLAS, 48f, 6, 0.02f);
+    public static final SdfFont NICK = new SdfFont("Golos Medium", ROOT + "golos.ttf", ATLAS, 48f, 6, 0.20f);
     public static final SdfFont FALLBACK = DISPLAY;
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
 

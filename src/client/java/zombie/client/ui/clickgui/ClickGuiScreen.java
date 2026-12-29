@@ -32,14 +32,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * Main menu of the client, always centered. A top bar carries the wordmark on the left and the
  * search capsule plus the Discord identity on the right. Under it runs an index strip: every page
  * is a numbered tab, and a short accent bar rides the dividing hairline on a spring. The page
- * title stands wide over the content, which is a plain ledger of module rows. The screen only
- * routes input; drawing goes through the Zombie renderer via {@link UiLayer}.
+ * title stands wide over the content in the display face; module pages are master-detail — a
+ * plain module list on the left, the selected module's settings pane on the right. The screen
+ * only routes input; drawing goes through the Zombie renderer via {@link UiLayer}.
  */
 public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float INSET = 16f;
@@ -318,6 +320,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (peek != null) {
             peek.cancelListening();
             peek.mouseReleased();
+            peek.setExpanded(false);
         }
         peek = null;
         ModuleCard.peeked = null;
