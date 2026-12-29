@@ -173,6 +173,30 @@
     return box;
   };
 
+  /** Inline dropdown: options with a tick on the current value. */
+  W.select = (s, m, opts = {}) => {
+    const host = opts.host || Core._host;
+    const wrap = h('div', { style: { position: 'relative', width: opts.width || '132px', flex: '0 0 auto' } });
+    const paint = () => {
+      wrap.replaceChildren();
+      const cur = Core.getVal(m, s);
+      const btn = h('button', { type: 'button', 'aria-haspopup': 'listbox', 'aria-expanded': 'false', style: {
+        display: 'flex', alignItems: 'center', gap: '6px', width: '100%', height: '26px', padding: '0 8px', cursor: 'pointer',
+        background: 'var(--panel-2)', border: '1px solid var(--line)', borderRadius: '5px', color: 'var(--text)', fontSize: '11px', textAlign: 'left',
+      } }, h('span', { class: 'ellipsis', style: { flex: '1' }, text: cur }), W.iconEl('CHEVRON_DOWN', 8));
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const r = btn.getBoundingClientRect(), scr = host.getBoundingClientRect();
+        const k = Core.scale || 1;
+        const x = (r.left - scr.left) / k, y = (r.bottom - scr.top) / k + 4;
+        host.menu(x, y, s.opts.map(o => ({ label: o, right: o === cur ? '✓' : '', action: () => { Core.setVal(m, s, o); paint(); opts.onChange && opts.onChange(o); } })));
+      });
+      wrap.append(btn);
+    };
+    paint();
+    return wrap;
+  };
+
   W.modeCycle = (s, m) => {
     const v = Core.getVal(m, s);
     const b = h('button', { class: 'btn ghost', type: 'button', style: { height: '24px', padding: '0 8px', gap: '6px' } },

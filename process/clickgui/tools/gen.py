@@ -84,7 +84,9 @@ def parse_settings(src: str):
                                    "opts": list(dict.fromkeys(tr(o) for o in opts)),
                                    "v": list(dict.fromkeys(tr(o) for o in opts))[:1]}))
     for m in COLOR_RE.finditer(src):
-        found.append((m.start(), {"t": "color", "n": tr(m.group(1)), "v": "#" + m.group(2)}))
+        hexargb = m.group(2)
+        # 0xFFRRGGBB (ARGB) -> #RRGGBB for the browser
+        found.append((m.start(), {"t": "color", "n": tr(m.group(1)), "v": "#" + hexargb[2:]}))
     found.sort(key=lambda pair: pair[0])
     # deduplicate by position+type (regexes never overlap, but be safe)
     return [item for _, item in found]
