@@ -1,258 +1,286 @@
-/* Zombie ClickGUI lab — parts shared by several layouts: module rows, config store, account store,
-   search field, stats. Keeps page state real: configs snapshot the actual module state. */
+/* Zombie ClickGUI — детали интерфейса в стиле «Папок»: шкалы настроек, меню модуля, разделы. */
 (() => {
-  const { h, W, S, D, iconEl } = window.Core;
-  window.Core.hostHooks = window.Core.hostHooks || {};
-  const LW = (window.LW = {});
+  const { h, W } = window.Core;
+  const Core = window.Core;
+  const D = window.ZOMBIE_DATA;
+  const P = (window.P = {});
 
-  // ------------------------------------------------------------------ module rows
-  LW.moduleRow = (host, m, opts = {}) => {
-    const row = h('div', { class: 'mrow' + (window.Core.isOn(m) ? ' on' : '') + (opts.cls ? ' ' + opts.cls : ''), style: {
-      display: 'flex', alignItems: 'center', gap: '10px', minHeight: opts.tall ? '46px' : '34px',
-      padding: opts.dense ? '4px 8px' : '6px 10px', borderRadius: '5px', cursor: 'pointer',
-      transition: 'background .14s', background: 'transparent',
-    } });
-    row.addEventListener('mouseenter', () => row.style.background = 'var(--panel-2)');
-    row.addEventListener('mouseleave', () => row.style.background = 'transparent');
-    row.append(h('div', { class: 'ellipsis', style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '1px' } },
-      h('span', { class: 'ellipsis', style: { fontWeight: '500', color: window.Core.isOn(m) ? 'var(--text)' : 'var(--dim)' }, text: m.name }),
-      opts.desc ? h('span', { class: 'ellipsis', style: { color: 'var(--faint)', fontSize: '11px' }, text: m.desc }) : ''));
-    const bind = window.Core.getBind(m);
-    if (bind && opts.binds) row.append(W.keycap(bind));
-    const sw = W.switchEl(window.Core.isOn(m), (v) => { window.Core.toggle(m, host, v); paintRow(); opts.onChange && opts.onChange(); });
-    row.append(sw);
-    function paintRow() {
-      const on = window.Core.isOn(m);
-      row.classList.toggle('on', on);
-      row.querySelector(':scope > div > span').style.color = on ? 'var(--text)' : 'var(--dim)';
+  // ---------------------------------------------------------------- шкалы настроек
+  /**
+   * Настройка как «шкала»: строка сама является полосой значения.
+   *   num   — тянуть мышью в любом месте строки, ↓/↑ шаг с клавиатуры
+   *   bool  — клик по строке
+   *   mode  — клик листает варианты, ПКМ — назад; если вариантов много — меню
+   *   multi — чипы в строке
+   *   color — свотч и HEX
+   */
+  P.meters = (m, opts = {}) => {
+    const box = h('div', { class: 'mt' });
+    const onChange = opts.onChange || (() => {});
+    if (!m.settings.length) {
+      box.append(h('div', { class: 'mt-empty', text: m.name === 'Optimazer' ? 'У модуля одна кнопка — «Оптимизировать», отдельных настроек нет.' : 'У этого модуля нет настроек.' }));
+      return box;
     }
-    row.addEventListener('click', (e) => { if (e.target.closest('.sw')) return; window.Core.toggle(m, host); paintRow(); opts.onChange && opts.onChange(); });
-    row.addEventListener('contextmenu', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      LW.moduleMenu(host, m, e, () => { paintRow(); opts.onChange && opts.onChange(); });
+    m.settings.forEach((s, i) => {
+      const last = i === m.settings.length - 1;
+      const row = h('div', { class: 'mt-row' + (s.t === 'multi' ? ' is-multi' : '') + (last ? ' is-last' : ''), 'data-type': s.t, 'data-name': s.n, title: s.n });
+      const fill = h('span', { class: 'mt-fill' });
+      const name = h('span', { class: 'mt-name ellipsis', text: s.n });
+      const val = h('span', { class: 'mt-val' });
+      row.append(fill, name, val);
+
+      if (s.t === 'num') {
+        const paint = () => {
+          const v = Core.get(m, s);
+          fill.style.width = Core.pct(s, v) + '%';
+          val.textContent = Core.fmt(s, v);
+        };
+        const fromX = (clientX) => {
+          const r = row.getBoundingClientRect();
+          const k = Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+          const lo = Math.min(s.min, s.max), hi = Math.max(s.max, s.min);
+          Core.set(m, s, Core.snap(s, lo + k * (hi - lo)));
+          paint(); onChange();
+        };
+        let drag = false;
+        row.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          drag = true;
+          row.setPointerCapture && row.setPointerCapture(e.pointerId);
+          fromX(e.clientX);
+        });
+        row.addEventListener('pointermove', (e) => { if (drag) fromX(e.clientX); });
+        row.addEventListener('pointerup', () => { drag = false; });
+        row.addEventListener('pointercancel', () => { drag = false; });
+        row.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          e.preventDefault(); e.stopPropagation();
+          const dir = (e.key === 'ArrowRight' || e.key === 'ArrowUp') ? 1 : -1;
+          Core.set(m, s, Core.snap(s, Core.get(m, s) + dir * (s.step || 1)));
+          paint(); onChange();
+        });
+        paint();
+      } else if (s.t === 'bool') {
+        const paint = () => {
+          const v = Core.get(m, s);
+          row.classList.toggle('on', v);
+          fill.style.width = v ? '100%' : '0%';
+          val.textContent = v ? 'вкл' : 'выкл';
+        };
+        row.addEventListener('click', (e) => { e.stopPropagation(); Core.set(m, s, !Core.get(m, s)); paint(); onChange(); });
+        paint();
+      } else if (s.t === 'mode') {
+        const many = s.opts.length > 4;
+        const paint = () => {
+          const v = Core.get(m, s);
+          const idx = Math.max(0, s.opts.indexOf(v));
+          fill.style.width = (s.opts.length > 1 ? (idx / (s.opts.length - 1)) * 100 : 100) + '%';
+          val.textContent = String(v);
+          row.classList.toggle('has-more', many);
+        };
+        const cycle = (dir) => {
+          const idx = s.opts.indexOf(Core.get(m, s));
+          Core.set(m, s, s.opts[(idx + dir + s.opts.length) % s.opts.length]);
+          paint(); onChange();
+        };
+        row.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!many) { cycle(1); return; }
+          const host = opts.host;
+          if (!host || !row.isConnected) { cycle(1); return; }
+          const r = row.getBoundingClientRect(), scr = host.gui.getBoundingClientRect();
+          const k = window.Core.scale || 1;
+          const cur = Core.get(m, s);
+          host.menu((r.left - scr.left) / k, (r.bottom - scr.top) / k + 2,
+            s.opts.map(o => ({ label: o, right: o === cur ? '✓' : '', action: () => { Core.set(m, s, o); paint(); onChange(); } })));
+        });
+        row.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (!many) cycle(-1); });
+        paint();
+      } else if (s.t === 'multi') {
+        const chips = h('div', { class: 'mt-chips' });
+        const paint = () => {
+          const v = Core.get(m, s);
+          chips.replaceChildren(...s.opts.map((o, k) => {
+            const c = h('button', { type: 'button', class: 'chip' + (v[k] ? ' on' : ''), text: o });
+            c.addEventListener('click', (e) => { e.stopPropagation(); v[k] = !v[k]; Core.set(m, s, v.slice()); paint(); onChange(); });
+            return c;
+          }));
+        };
+        fill.style.display = 'none';
+        val.style.display = 'none';
+        name.classList.add('mt-name-top');
+        row.append(chips);
+        paint();
+      } else if (s.t === 'color') {
+        const sw = h('span', { class: 'mt-swatch' });
+        const input = h('input', { type: 'color', 'aria-label': s.n, tabindex: '-1' });
+        const paint = () => {
+          const v = Core.get(m, s);
+          sw.style.background = v;
+          input.value = v;
+          fill.style.width = '100%';
+          fill.style.background = v;
+          fill.style.opacity = '.16';
+          val.textContent = String(v).toUpperCase();
+        };
+        input.addEventListener('input', () => { Core.set(m, s, input.value); paint(); onChange(); });
+        row.addEventListener('click', (e) => { e.stopPropagation(); input.click(); });
+        val.before(sw, input);
+        paint();
+      } else {
+        fill.style.display = 'none';
+        val.textContent = String(Core.get(m, s));
+      }
+      box.append(row);
     });
-    return row;
+    return box;
   };
 
-  /** Right-click menu: settings / bind / hide-from-list. */
-  LW.moduleMenu = (host, m, e, onDone) => {
-    const r = host.gui.getBoundingClientRect();
-    const k = window.Core.scale || 1;
+  // ---------------------------------------------------------------- меню модуля
+  P.moduleMenu = (host, m, e, done) => {
+    const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
     const items = [
-      { label: 'Настроить', right: String(m.settings.length), disabled: !m.settings.length, action: () => host.openModule && host.openModule(m, onDone) },
-      { label: 'Назначить бинд', right: window.Core.getBind(m) || '', action: () => window.Core.captureBind(m, host, onDone) },
+      { label: 'Назначить бинд', right: Core.bind(m) || '', action: () => Core.captureBind(m, host, done) },
+      { label: 'Сбросить настройки', action: () => { Core.resetModule(m); done && done(); host.notify(m.name + ': настройки сброшены'); } },
       '-',
-      { label: 'Скрыть из списка', action: () => { window.Core.setShowInList(m, false); onDone && onDone(); host.notify(m.name + ' скрыт из списка'); } },
-      { label: 'Копировать название', action: () => { try { navigator.clipboard && navigator.clipboard.writeText(m.name); } catch (err) {} host.notify('Название скопировано'); } },
-    ];
-    if (window.Core.isOn(m)) items.splice(1, 0, { label: 'Выключить', action: () => { window.Core.toggle(m, host, false); onDone && onDone(); } });
+      Core.isOn(m) ? { label: 'Выключить', action: () => { Core.toggle(m, host, false); done && done(); } } : null,
+      Core.hidden(m) ? { label: 'Показать в папке', action: () => { Core.hide(m, false); done && done(); } }
+        : { label: 'Скрыть из папки', action: () => { Core.hide(m, true); done && done(); host.notify(m.name + ' скрыт из папки'); } },
+    ].filter(Boolean);
     host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, items);
   };
 
-  // ------------------------------------------------------------------ search field
-  LW.search = (host, placeholder, onInput, opts = {}) => {
-    const wrap = h('div', { class: 'field', style: Object.assign({ flex: '1', minWidth: '0' }, opts.style || {}) },
-      iconEl('SEARCH', 12), h('input', { type: 'search', placeholder, autocomplete: 'off', spellcheck: 'false' }));
-    const input = wrap.querySelector('input');
-    input.addEventListener('input', () => onInput(input.value));
-    input.addEventListener('keydown', e => { if (e.key === 'Escape') input.value = '', onInput(''); e.stopPropagation(); });
-    host.focusSearch = () => { input.focus(); input.select(); };
-    return wrap;
+  // ---------------------------------------------------------------- «Разделы»: темы, конфиги, аккаунты
+  const cfgSeq = { v: 100 };
+  const configs = () => {
+    if (!D.configs) {
+      D.configs = [
+        { id: 1, name: 'Основной', folder: 'pvp', size: '2.4', when: 'сегодня' },
+        { id: 2, name: 'Тренировка', folder: 'pvp', size: '1.9', when: 'вчера' },
+        { id: 3, name: 'Рейды', folder: 'pvp', size: '3.1', when: '27 дек' },
+        { id: 4, name: 'Бедварс', folder: 'mini', size: '2.2', when: '26 дек' },
+        { id: 5, name: 'Красиво снимать', folder: 'визуал', size: '4.0', when: '24 дек' },
+        { id: 6, name: 'Без лишнего', folder: '—', size: '0.8', when: '19 дек' },
+      ];
+    }
+    return D.configs;
   };
+  const snapshot = () => JSON.parse(JSON.stringify({ on: Core.S.on, val: Core.S.val, bind: Core.S.bind }));
+  const restore = (snap) => { Object.assign(Core.S.on, snap.on); Object.assign(Core.S.val, snap.val); Object.assign(Core.S.bind, snap.bind); };
 
-  // ------------------------------------------------------------------ stats
-  LW.stats = () => ({
-    on: D.modules.filter(m => window.Core.isOn(m)).length,
-    total: D.modules.length,
-    binds: Object.values(S.bind).filter(Boolean).length,
-  });
-
-  // ------------------------------------------------------------------ configs (real snapshot / restore)
-  const snapshot = () => JSON.parse(JSON.stringify({ on: S.on, value: S.value, bind: S.bind }));
-  const restore = (snap) => {
-    Object.assign(S.on, snap.on);
-    Object.assign(S.value, snap.value);
-    Object.assign(S.bind, snap.bind);
-  };
-  let cfgSeq = 100;
-  const configs = [
-    { id: 1, name: 'Основной', folder: 'pvp', on: 6, size: '2.4', when: 'сегодня, 19:04' },
-    { id: 2, name: 'Тренировка', folder: 'pvp', on: 4, size: '1.9', when: 'вчера, 23:10' },
-    { id: 3, name: 'Рейды', folder: 'pvp', on: 9, size: '3.1', when: '27 дек' },
-    { id: 4, name: 'Бедварс', folder: 'mini', on: 7, size: '2.2', when: '26 дек' },
-    { id: 5, name: 'Красиво снимать', folder: 'визуал', on: 14, size: '4.0', when: '24 дек' },
-    { id: 6, name: 'Без лишнего', folder: '—', on: 2, size: '0.8', when: '19 дек' },
-  ];
-  const folders = ['pvp', 'mini', 'визуал'];
-  const Store = LW.cfg = {
-    list: () => configs.slice(),
-    folders: () => folders.slice(),
-    active: 'Основной',
-    counts: () => { const o = {}; configs.forEach(c => o[c.folder] = (o[c.folder] || 0) + 1); return o; },
-    save: (id) => {
-      const c = configs.find(x => x.id === id);
-      if (!c) return;
-      c.snap = snapshot();
-      c.on = Object.values(S.on).filter(Boolean).length;
-      c.when = 'только что';
-      Store.active = c.name;
-    },
-    load: (id, host) => {
-      const c = configs.find(x => x.id === id);
-      if (!c) return;
-      if (c.snap) restore(JSON.parse(JSON.stringify(c.snap)));
-      Store.active = c.name;
-      if (host) { host.reload ? host.reload() : null; }
-      if (host) host.notify('Загружен конфиг «' + c.name + '»');
-    },
-    create: (name, folder) => {
-      const c = { id: ++cfgSeq, name: name || 'Новый конфиг', folder: folder || '—', on: Object.values(S.on).filter(Boolean).length,
-        size: '0.4', when: 'только что', snap: snapshot() };
-      configs.unshift(c);
-      return c;
-    },
-    remove: (id) => { const i = configs.findIndex(x => x.id === id); if (i >= 0) configs.splice(i, 1); },
-    rename: (id, name) => { const c = configs.find(x => x.id === id); if (c) c.name = name; },
-    move: (id, folder) => { const c = configs.find(x => x.id === id); if (c) c.folder = folder; },
-    duplicate: (id) => {
-      const src = configs.find(x => x.id === id);
-      if (!src) return null;
-      const copy = Object.assign({}, src, { id: ++cfgSeq, name: src.name + ' (копия)', when: 'только что' });
-      configs.splice(configs.indexOf(src) + 1, 0, copy);
-      return copy;
-    },
-  };
-
-  /** A reusable configs panel body (list, no chrome). opts: {compact, onChanged, folderFilter:'ALL'|'NONE'|name} */
-  LW.cfgList = (host, opts = {}) => {
-    const box = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '4px' } });
+  P.pagesModal = (host, start = 'themes') => {
+    const TABS = [['themes', 'Темы'], ['configs', 'Конфиги'], ['accounts', 'Аккаунты'], ['keys', 'Клавиши']];
+    let page = start;
+    const tabs = h('div', { class: 'pm-tabs', role: 'tablist' });
+    const body = h('div', { class: 'pm-body scroll' });
     const paint = () => {
-      box.replaceChildren();
-      let list = Store.list();
-      if (opts.folderFilter && opts.folderFilter !== 'ALL') {
-        list = list.filter(c => opts.folderFilter === 'NONE' ? c.folder === '—' : c.folder === opts.folderFilter);
-      }
-      if (!list.length) {
-        box.append(h('div', { style: { padding: '18px 6px', color: 'var(--faint)', fontSize: '12px' }, text: 'В этой папке пока пусто' }));
-      }
-      list.forEach(c => box.append(cfgRow(c, () => { paint(); opts.onChanged && opts.onChanged(); })));
-    };
-    const cfgRow = (c, refresh) => {
-      const row = h('div', { class: 'cfgrow' + (Store.active === c.name ? ' on' : ''), style: {
-        display: 'flex', alignItems: 'center', gap: '10px', minHeight: '40px', padding: '6px 10px', borderRadius: '5px', cursor: 'pointer',
-        background: Store.active === c.name ? 'var(--panel-2)' : 'transparent', transition: 'background .14s',
-      } });
-      const meta = h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '2px' } },
-        h('span', { class: 'ellipsis', style: { fontWeight: '500' }, text: c.name }),
-        h('span', { class: 'ellipsis mono', style: { color: 'var(--faint)', fontSize: '10px' }, text: c.folder + ' · ' + c.on + ' мод. · ' + c.size + ' КБ · ' + c.when }));
-      const more = h('button', { class: 'btn ghost', type: 'button', style: { height: '24px', width: '24px', padding: '0', color: 'var(--faint)' }, title: 'Действия с конфигом' }, iconEl('MORE', 16));
-      more.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
-        host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-          { label: 'Загрузить', action: () => Store.load(c.id, host) },
-          { label: 'Сохранить сюда', action: () => { Store.save(c.id); refresh(); host.notify('Конфиг «' + c.name + '» обновлён'); } },
-          { label: 'Переименовать', action: () => { const inp = h('input', { class: 'field', style: { width: '100%', padding: '0 10px' }, value: c.name });
-            const close = host.modal({ title: 'Переименовать конфиг', width: 300, body: inp, actions: [
-              { label: 'Отмена', action: () => close() },
-              { label: 'Сохранить', primary: true, action: () => { const v = inp.value.trim(); if (v) Store.rename(c.id, v); close(); refresh(); } } ] });
-            setTimeout(() => { inp.focus(); inp.select(); }, 30); } },
-          { label: 'Дублировать', action: () => { Store.duplicate(c.id); refresh(); } },
-          '-',
-          { label: 'Удалить', danger: true, action: () => { Store.remove(c.id); refresh(); host.notify('Конфиг «' + c.name + '» удалён'); } },
-        ]);
-      });
-      row.append(meta, more);
-      row.addEventListener('click', () => Store.load(c.id, host));
-      row.addEventListener('mouseenter', () => { if (Store.active !== c.name) row.style.background = 'var(--panel-2)'; });
-      row.addEventListener('mouseleave', () => { if (Store.active !== c.name) row.style.background = 'transparent'; });
-      return row;
+      tabs.replaceChildren(...TABS.map(([id, label]) => {
+        const b = h('button', { type: 'button', role: 'tab', class: 'chip' + (id === page ? ' on' : ''), text: label, 'aria-selected': String(id === page) });
+        b.addEventListener('click', () => { page = id; paint(); });
+        return b;
+      }));
+      body.replaceChildren(page === 'themes' ? themes(host) : page === 'configs' ? configsBlock(host, paint) : page === 'accounts' ? accountsBlock(host, paint) : keysBlock(host, paint));
     };
     paint();
-    box.refresh = paint;
-    return box;
+    host.modal({ title: 'Разделы', width: 500, body: h('div', { class: 'pm' }, tabs, body) });
   };
 
-  /** New-config modal. */
-  LW.newCfgModal = (host, onCreated) => {
-    const name = h('input', { class: 'field', style: { width: '100%', padding: '0 10px' }, placeholder: 'Название конфига', value: 'Новый конфиг' });
-    const folder = h('select', { class: 'field', style: { width: '100%', padding: '0 8px' } });
-    ['—'].concat(Store.folders()).forEach(f => folder.append(h('option', { value: f, text: f === '—' ? 'Без папки' : f })));
-    const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-      h('label', { style: { color: 'var(--dim)', fontSize: '11px' } }, 'Название'), name,
-      h('label', { style: { color: 'var(--dim)', fontSize: '11px' } }, 'Папка'), folder);
-    const close = host.modal({ title: 'Новый конфиг', width: 320, body, actions: [
-      { label: 'Отмена', action: () => close() },
-      { label: 'Создать', primary: true, action: () => {
-        const c = Store.create(name.value.trim() || 'Новый конфиг', folder.value);
-        close(); onCreated && onCreated(c); host.notify('Конфиг «' + c.name + '» создан');
-      } } ] });
-    setTimeout(() => { name.focus(); name.select(); }, 30);
-  };
+  function themes(host) {
+    const grid = h('div', { class: 'th-grid' });
+    const paint = () => {
+      grid.replaceChildren(...D.themes.map((t, i) => {
+        const on = t.name === host.getTheme();
+        const card = h('button', { type: 'button', class: 'th' + (on ? ' on' : ''), title: t.name, 'aria-pressed': String(on) },
+          h('span', { class: 'th-prev', style: { background: t.bg } },
+            h('i', { style: { background: t.text, width: '54%', top: '8px' } }),
+            h('i', { style: { background: t.a2, width: '34%', top: '17px' } }),
+            h('i', { style: { background: t.a1, width: '16px', height: '10px', top: 'auto', bottom: '8px', borderRadius: '3px' } })),
+          h('span', { class: 'th-name ellipsis', text: t.name }));
+        card.addEventListener('click', () => { host.setTheme(i); paint(); host.notify('Тема: ' + t.name); });
+        return card;
+      }));
+    };
+    paint();
+    return grid;
+  }
 
-  // ------------------------------------------------------------------ accounts
-  let accSeq = 10;
-  let accounts = [
-    { id: 1, name: 'zombie_main', kind: 'Майкрософт', note: 'основной', when: 'сейчас' },
-    { id: 2, name: 'DeadInside_', kind: 'Майкрософт', note: 'альт', when: 'вчера' },
-    { id: 3, name: 'KartoshkaPvP', kind: 'Пират', note: '', when: '27 дек' },
-    { id: 4, name: 'Nox_LP', kind: 'Пират', note: '', when: '27 дек' },
-    { id: 5, name: 'milkdrop', kind: 'Майкрософт', note: 'альт', when: '19 дек' },
-  ];
-  LW.acc = {
-    list: () => accounts.slice(),
-    active: 'zombie_main',
-    add: (name, kind) => { const a = { id: ++accSeq, name: name || 'Новый аккаунт', kind: kind || 'Пират', note: '', when: 'только что' }; accounts.unshift(a); return a; },
-    remove: (id) => { const i = accounts.findIndex(a => a.id === id); if (i >= 0) accounts.splice(i, 1); },
-    use: (id) => { const a = accounts.find(x => x.id === id); if (a) { LW.acc.active = a.name; a.when = 'сейчас'; } return a; },
-  };
-  LW.accRow = (host, a, onChange, opts = {}) => {
-    const row = h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', minHeight: '42px', padding: '6px 10px', borderRadius: '5px', cursor: 'pointer', transition: 'background .14s' } });
-    const active = LW.acc.active === a.name;
-    const av = h('span', { class: 'ic', style: { borderRadius: '50%' } });
-    const meta = h('div', { style: { flex: '1', minWidth: '0', display: 'flex', flexDirection: 'column', gap: '2px' } },
-      h('span', { class: 'ellipsis', style: { fontWeight: '500' }, text: a.name }),
-      h('span', { class: 'ellipsis mono', style: { color: 'var(--faint)', fontSize: '10px' }, text: a.kind + (a.note ? ' · ' + a.note : '') + ' · ' + a.when }));
-    row.append(av, meta);
-    if (opts.right) row.append(opts.right);
-    const badge = active ? h('span', { class: 'count', style: { color: 'var(--accent)' }, text: active ? 'активен' : '' }) : h('span', { class: 'count', text: '' });
-    row.append(badge);
-    row.addEventListener('click', () => { LW.acc.use(a.id); onChange && onChange(); host.notify('Аккаунт: ' + a.name); });
-    row.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
-      host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-        { label: 'Сделать активным', action: () => { LW.acc.use(a.id); onChange && onChange(); } },
-        { label: 'Удалить', danger: true, action: () => { LW.acc.remove(a.id); onChange && onChange(); host.notify('Аккаунт «' + a.name + '» удалён'); } },
-      ]);
-    });
-    row.addEventListener('mouseenter', () => row.style.background = 'var(--panel-2)');
-    row.addEventListener('mouseleave', () => row.style.background = 'transparent');
-    return row;
-  };
-  LW.newAccModal = (host, onCreated) => {
-    const name = h('input', { class: 'field', style: { width: '100%', padding: '0 10px' }, placeholder: 'Ник', value: '' });
-    const kind = h('select', { class: 'field', style: { width: '100%', padding: '0 8px' } });
+  function configsBlock(host, refresh) {
+    const list = h('div', { class: 'rows' });
+    const paint = () => {
+      list.replaceChildren(...configs().map(c => {
+        const row = h('div', { class: 'row', tabindex: '0' },
+          h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: c.name }), h('span', { class: 'row-sub', text: c.folder + ' · ' + c.size + ' КБ · ' + c.when })),
+          h('button', { type: 'button', class: 'btn sm', text: 'Загрузить', onClick: (e) => { e.stopPropagation(); if (c.snap) restore(JSON.parse(JSON.stringify(c.snap))); host.reload && host.reload(); host.notify('Загружен конфиг «' + c.name + '»'); } }),
+          h('button', { type: 'button', class: 'icon-btn', title: 'Действия', text: '⋯', onClick: (e) => {
+            e.stopPropagation();
+            const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
+            host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
+              { label: 'Сохранить сюда', action: () => { c.snap = snapshot(); c.when = 'только что'; paint(); host.notify('Конфиг «' + c.name + '» обновлён'); } },
+              { label: 'Дублировать', action: () => { const copy = Object.assign({}, c, { id: ++cfgSeq.v, name: c.name + ' (копия)', when: 'только что' }); configs().splice(configs().indexOf(c) + 1, 0, copy); paint(); } },
+              '-',
+              { label: 'Удалить', danger: true, action: () => { const l = configs(); l.splice(l.indexOf(c), 1); paint(); host.notify('Конфиг «' + c.name + '» удалён'); } },
+            ]);
+          } }));
+        row.addEventListener('click', () => { if (c.snap) restore(JSON.parse(JSON.stringify(c.snap))); host.reload && host.reload(); host.notify('Загружен конфиг «' + c.name + '»'); });
+        return row;
+      }));
+    };
+    paint();
+    const name = h('input', { class: 'field', placeholder: 'Название конфига', 'aria-label': 'Название конфига' });
+    const folder = h('select', { class: 'field' });
+    ['pvp', 'mini', 'визуал', '—'].forEach(f => folder.append(h('option', { value: f, text: f === '—' ? 'без папки' : f })));
+    const add = h('button', { type: 'button', class: 'btn on', text: 'Создать', onClick: () => {
+      const c = { id: ++cfgSeq.v, name: name.value.trim() || 'Новый конфиг', folder: folder.value, size: '0.4', when: 'только что', snap: snapshot() };
+      configs().unshift(c); name.value = ''; paint(); host.notify('Конфиг «' + c.name + '» создан');
+    } });
+    const newRow = h('div', { class: 'pm-new' }, name, folder, add);
+    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'Конфиг хранит включённые модули, значения и бинды целиком.' }), newRow, list);
+  }
+
+  function accountsBlock(host, refresh) {
+    if (!D.accounts) {
+      D.accounts = [
+        { id: 1, name: 'zombie_main', kind: 'Майкрософт', when: 'сейчас' },
+        { id: 2, name: 'DeadInside_', kind: 'Майкрософт', when: 'вчера' },
+        { id: 3, name: 'KartoshkaPvP', kind: 'Пират', when: '27 дек' },
+        { id: 4, name: 'milkdrop', kind: 'Майкрософт', when: '19 дек' },
+      ];
+    }
+    if (!D.activeAccount) D.activeAccount = 'zombie_main';
+    const seq = { v: 10 };
+    const list = h('div', { class: 'rows' });
+    const paint = () => list.replaceChildren(...D.accounts.map(a => {
+      const on = D.activeAccount === a.name;
+      return h('div', { class: 'row' + (on ? ' is-on' : ''), tabindex: '0', onClick: () => { D.activeAccount = a.name; paint(); host.notify('Аккаунт: ' + a.name); } },
+        h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: a.name }), h('span', { class: 'row-sub', text: a.kind + ' · ' + a.when })),
+        on ? h('span', { class: 'tag', text: 'активен' }) : '',
+        h('button', { type: 'button', class: 'icon-btn', title: 'Удалить', text: '×', onClick: (e) => { e.stopPropagation(); D.accounts.splice(D.accounts.indexOf(a), 1); paint(); } }));
+    }));
+    paint();
+    const nick = h('input', { class: 'field', placeholder: 'Ник', 'aria-label': 'Ник' });
+    const kind = h('select', { class: 'field' });
     ['Майкрософт', 'Пират'].forEach(k => kind.append(h('option', { value: k, text: k })));
-    const body = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-      h('label', { style: { color: 'var(--dim)', fontSize: '11px' } }, 'Ник'), name,
-      h('label', { style: { color: 'var(--dim)', fontSize: '11px' } }, 'Тип входа'), kind);
-    const close = host.modal({ title: 'Добавить аккаунт', width: 320, body, actions: [
-      { label: 'Отмена', action: () => close() },
-      { label: 'Добавить', primary: true, action: () => { const a = LW.acc.add(name.value.trim(), kind.value); close(); onCreated && onCreated(a); host.notify('Аккаунт «' + a.name + '» добавлен'); } } ] });
-    setTimeout(() => name.focus(), 30);
-  };
+    const add = h('button', { type: 'button', class: 'btn on', text: 'Добавить', onClick: () => {
+      const a = { id: ++seq.v, name: nick.value.trim() || 'Новый аккаунт', kind: kind.value, when: 'только что' };
+      D.accounts.unshift(a); nick.value = ''; paint(); host.notify('Аккаунт «' + a.name + '» добавлен');
+    } });
+    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-new' }, nick, kind, add), list);
+  }
 
-  // ------------------------------------------------------------------ client (Interface) settings block
-  LW.clientModule = () => window.Core.mod('Interface');
-  LW.clientSettings = (host, opts = {}) => {
-    const m = LW.clientModule();
-    const box = h('div', { class: 'settings' });
-    if (!m) return box;
-    (opts.limit ? m.settings.slice(0, opts.limit) : m.settings).forEach(s => box.append(W.settingRow(m, s, opts)));
-    return box;
-  };
-
-  // ------------------------------------------------------------------ toast helper for page-level notices
-  LW.hint = (text) => h('div', { style: { color: 'var(--faint)', fontSize: '11px', lineHeight: '1.5' }, text });
+  function keysBlock(host, refresh) {
+    const list = h('div', { class: 'rows' });
+    const paint = () => {
+      const bound = D.modules.filter(m => Core.bind(m));
+      if (!bound.length) { list.replaceChildren(h('div', { class: 'pm-hint', text: 'Биндов пока нет — назначьте клавишу из меню модуля.' })); return; }
+      list.replaceChildren(...bound.map(m => {
+        const row = h('div', { class: 'row', tabindex: '0' },
+          h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: m.name }), h('span', { class: 'row-sub', text: D.cats[m.cat] })),
+          W.keycap(Core.bind(m)));
+        row.addEventListener('click', () => Core.captureBind(m, host, () => { paint(); host.reload && host.reload(); }));
+        return row;
+      }));
+    };
+    paint();
+    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'Клик по строке — переназначить клавишу. Esc снимает бинд.' }), list);
+  }
 })();

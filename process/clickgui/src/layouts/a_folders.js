@@ -1,291 +1,240 @@
-/* Папки — единственный лаяут после отбора: папка-регистратор с язычками категорий,
-   сеткой модулей-карточек и инспектором выбранного (шкалы). */
+/* Папки — единственный лаяут: регистратор с язычками категорий, сеткой карточек и инспектором модуля. */
 window.LAYOUTS.push({
-  id: 'a-folders', letter: 'A', title: 'Папки',
-  about: 'Регистратор: сверху язычки-папки по категориям, под ними сетка карточек модулей, справа инспектор выбранного модуля со шкалами. Язычок переключается кликом, цифрами 1–5 или колесом; поиск ищет по настройкам и сам открывает нужную папку.',
-  parts: [['E', 'экран 960×540'], ['D', 'язычки-папки сверху'], ['C', 'сетка карточек'], ['F', 'инспектор и шкалы справа']],
-  meta: 'клик по язычку или 1–5 — папка<br>клик по карточке — инспектор · двойной клик — вкл/выкл<br>ПКМ — меню модуля · Ctrl+F — поиск',
+  id: 'folders', letter: 'A', title: 'Папки',
+  about: 'Язычки-папки категорий, сетка карточек модулей и карточка выбранного модуля со шкалами справа.',
+  parts: [['E', 'экран 960×540'], ['D', 'язычки-папки'], ['C', 'сетка карточек'], ['F', 'инспектор со шкалами']],
+  meta: '1–5 — папка<br>клик по карточке — выбрать · двойной клик — включить<br>ПКМ — меню модуля · / — поиск',
   mount(host) {
-    const { h, W, D, iconEl, toggle, isOn, getBind, captureBind, resetModule } = window.Core;
-    const { LW, U } = window;
-    const state = { cat: 'VISUALS', sel: D.modules.find(m => m.name === 'ESP') || D.modules[0], query: '', onlyOn: false };
-
-    const root = h('div', { class: 'fld', style: { position: 'absolute', inset: '0', display: 'flex', flexDirection: 'column', background: 'var(--bg)', zIndex: '5' } });
-    const cycleCat = (dir) => {
-      const i = D.catOrder.indexOf(state.cat);
-      selectCat(D.catOrder[(i + dir + D.catOrder.length) % D.catOrder.length]);
+    const { h, W } = window.Core;
+    const Core = window.Core;
+    const D = window.ZOMBIE_DATA;
+    const { P } = window;
+    const state = {
+      cat: 'VISUALS',
+      sel: D.modules.find(m => m.name === 'ESP') || D.modules[0],
+      q: '',
+      sideScroll: 0,
     };
 
-    // ------------------------------------------------ header: brand, search, sections
-    const search = h('div', { class: 'field fld-search', style: { width: '250px', height: '28px' } },
-      iconEl('SEARCH', 12),
-      h('input', { type: 'search', placeholder: 'Модуль или настройка', 'aria-label': 'Поиск' }));
+    const root = h('div', { class: 'fld' });
+    const search = h('div', { class: 'field fld-search' },
+      h('input', { type: 'search', placeholder: 'Модуль или настройка', 'aria-label': 'Поиск', autocomplete: 'off', spellcheck: 'false' }));
     const input = search.querySelector('input');
+    const sectionsBtn = h('button', { class: 'btn', type: 'button', text: 'Разделы' });
     const head = h('div', { class: 'fld-head' },
-      h('span', { class: 'fld-mark' }),
+      h('span', { class: 'fld-mark', 'aria-hidden': 'true' }),
       h('b', { class: 'fld-brand', text: 'Zombie' }),
-      h('span', { class: 'fld-sub', text: 'Папки' }),
-      h('div', { style: { flex: '1' } }),
+      h('div', { class: 'fld-gap' }),
       search,
-      U.sectionsBtn(host, { height: '28px' }));
+      sectionsBtn);
 
-    // ------------------------------------------------ sheet: tabs + tools + body
-    const tabsRow = h('div', { class: 'fld-tabs', role: 'tablist' });
+    const tabsRow = h('div', { class: 'fld-tabs', role: 'tablist', 'aria-label': 'Категории' });
     const tools = h('div', { class: 'fld-tools' });
     const grid = h('div', { class: 'scroll fld-grid' });
     const side = h('div', { class: 'fld-side' });
-    const sheet = h('div', { class: 'fld-sheet' },
-      tabsRow, tools,
-      h('div', { class: 'fld-body' }, grid, side));
-    const foot = h('div', { class: 'fld-foot' },
-      h('span', { class: 'fld-foot-1' }),
-      h('span', { style: { marginLeft: 'auto' }, text: 'язычки — категории · 1–5 · колесо' }));
+    const sheet = h('div', { class: 'fld-sheet' }, tabsRow, tools, h('div', { class: 'fld-body' }, grid, side));
+    const foot = h('div', { class: 'fld-foot' });
     root.append(head, sheet, foot);
     host.gui.append(root);
 
-    // ------------------------------------------------ helpers
-    const catMods = (c) => D.modules.filter(m => m.cat === c && window.Core.showInList(m));
-    const matches = (m, q) => !q || m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q) || m.settings.some(s => s.n.toLowerCase().includes(q));
-    function visibleMods() {
-      const q = state.query.trim().toLowerCase();
-      let mods = catMods(state.cat);
-      if (q) mods = mods.filter(m => matches(m, q));
-      if (state.onlyOn) mods = mods.filter(m => isOn(m));
-      return mods;
+    // ---------------------------------------------------------------- данные
+    const inCat = (c) => D.modules.filter(m => m.cat === c && Core.visible(m));
+    const hit = (m, q) => !q
+      || m.name.toLowerCase().includes(q)
+      || m.desc.toLowerCase().includes(q)
+      || m.settings.some(s => s.n.toLowerCase().includes(q));
+    function listMods() {
+      const q = state.q.trim().toLowerCase();
+      return inCat(state.cat).filter(m => hit(m, q));
     }
 
-    // ------------------------------------------------ tabs (folder tongues)
+    // ---------------------------------------------------------------- язычки
     function paintTabs() {
       tabsRow.replaceChildren();
       D.catOrder.forEach((c, i) => {
-        const on = D.modules.filter(m => m.cat === c && isOn(m)).length;
-        const total = D.modules.filter(m => m.cat === c).length;
+        const mods = D.modules.filter(m => m.cat === c);
+        const on = mods.filter(m => Core.isOn(m)).length;
         const active = state.cat === c;
-        const tab = h('button', { class: 'fld-tab' + (active ? ' on' : '') + (on ? ' live' : ''), type: 'button', role: 'tab',
-          'aria-selected': active ? 'true' : 'false', title: D.cats[c] + ' · цифра ' + (i + 1) },
+        const tab = h('button', {
+          class: 'fld-tab' + (active ? ' on' : '') + (on ? ' live' : ''), type: 'button', role: 'tab',
+          'aria-selected': String(active), title: D.cats[c] + ' — клавиша ' + (i + 1),
+        },
           h('span', { class: 'fld-tab-name', text: D.cats[c] }),
-          h('span', { class: 'fld-tab-n' }, h('b', { text: String(on) }), '/' + total));
+          h('span', { class: 'fld-tab-n', text: on + '/' + mods.length }));
         tab.addEventListener('click', () => selectCat(c));
         tab.addEventListener('contextmenu', (e) => {
           e.preventDefault();
-          const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
-          const list = D.modules.filter(m => m.cat === c);
+          const mods2 = D.modules.filter(m => m.cat === c);
+          const r = host.gui.getBoundingClientRect(); const k = Core.scale || 1;
           host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-            { label: 'Включить всю папку', right: String(list.length), action: () => { list.forEach(m => toggle(m, host, true)); paint(); host.notify('Папка «' + D.cats[c] + '» включена'); } },
-            { label: 'Выключить всю папку', disabled: !on, action: () => { list.forEach(m => toggle(m, host, false)); paint(); host.notify('Папка «' + D.cats[c] + '» выключена'); } },
+            { label: 'Включить всю папку', action: () => { mods2.forEach(m => Core.toggle(m, host, true)); paint(); host.notify('Папка «' + D.cats[c] + '» включена'); } },
+            { label: 'Выключить всю папку', disabled: !on, action: () => { mods2.forEach(m => Core.toggle(m, host, false)); paint(); host.notify('Папка «' + D.cats[c] + '» выключена'); } },
           ]);
         });
         tabsRow.append(tab);
       });
-      // right edge of the strip: quick state of the open folder
-      const on = D.modules.filter(m => m.cat === state.cat && isOn(m)).length;
-      const total = D.modules.filter(m => m.cat === state.cat).length;
-      tabsRow.append(h('div', { class: 'fld-tabs-meta' },
-        h('span', { class: 'fld-bar' }, h('span', { style: { width: (total ? (on / total) * 100 : 0) + '%' } })),
-        h('span', { class: 'fld-tabs-meta-n mono', text: on + ' / ' + total })));
     }
 
-    function selectCat(c, keepSel) {
+    function selectCat(c) {
       state.cat = c;
-      side._scroll = 0;
-      if (!keepSel) {
-        const inCat = catMods(c);
-        state.sel = inCat.find(m => isOn(m)) || inCat[0] || state.sel;
-      }
+      state.sideScroll = 0;
+      const mods = inCat(c);
+      state.sel = mods.find(m => Core.isOn(m)) || mods[0] || state.sel;
       grid.scrollTop = 0;
       paint();
     }
 
-    // ------------------------------------------------ tools row
+    // ---------------------------------------------------------------- строка под язычками
     function paintTools() {
-      tools.replaceChildren();
-      const on = D.modules.filter(m => m.cat === state.cat && isOn(m)).length;
-      const total = D.modules.filter(m => m.cat === state.cat).length;
-      const q = state.query.trim();
-      tools.append(
-        h('div', { class: 'fld-title' },
-          h('b', { text: D.cats[state.cat] }),
-          h('span', { class: 'mono', text: total + ' модулей · ' + on + ' включено' })),
-        q ? h('span', { class: 'fld-note', text: 'поиск: «' + q + '»' }) : '',
-        h('div', { style: { flex: '1' } }));
-
-      const seg = h('div', { class: 'fld-seg' });
-      [['все', false], ['включённые', true]].forEach(([label, only]) => {
-        const b = h('button', { type: 'button', class: state.onlyOn === only ? 'on' : '', text: label });
-        b.addEventListener('click', () => { state.onlyOn = only; paint(); });
-        seg.append(b);
-      });
-      tools.append(seg);
+      const q = state.q.trim();
+      const mods = D.modules.filter(m => m.cat === state.cat);
+      const on = mods.filter(m => Core.isOn(m)).length;
+      const shown = listMods().length;
+      tools.replaceChildren(
+        h('span', { class: 'fld-meta', text: (q ? 'найдено ' + shown + ' из ' + mods.length : mods.length + ' модулей · ' + on + ' включено') }),
+        q ? h('button', { class: 'link', type: 'button', text: 'сбросить поиск', onClick: () => { input.value = ''; state.q = ''; paint(); } }) : '');
     }
 
-    // ------------------------------------------------ grid of cards
+    // ---------------------------------------------------------------- сетка карточек
     function paintGrid() {
-      const keep = grid.scrollTop;
-      const mods = visibleMods();
-      grid.replaceChildren();
-      const g = h('div', { class: 'fld-cards' });
-      const q = state.query.trim().toLowerCase();
+      const keepTop = grid.scrollTop;
+      const q = state.q.trim().toLowerCase();
+      const mods = listMods();
+      const cards = h('div', { class: 'fld-cards' });
       mods.forEach(m => {
-        const on = isOn(m), sel = state.sel === m, bind = getBind(m);
-        const hitSetting = q && !(m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q))
-          ? m.settings.find(st => st.n.toLowerCase().includes(q)) : null;
-        const card = h('div', { class: 'fld-card' + (on ? ' on' : '') + (sel ? ' sel' : ''), tabindex: '-1', 'data-mod': m.name },
+        const on = Core.isOn(m);
+        const sel = state.sel === m;
+        const bind = Core.bind(m);
+        const settingHit = q && !(m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q))
+          ? m.settings.find(s => s.n.toLowerCase().includes(q)) : null;
+        const card = h('div', { class: 'fld-card' + (on ? ' is-on' : '') + (sel ? ' is-sel' : ''), tabindex: '-1', 'data-mod': m.name },
           h('div', { class: 'fld-card-top' },
-            h('span', { class: 'ellipsis fld-card-name', text: m.name }),
-            W.switchEl(on, (v) => { toggle(m, host, v); afterToggle(); }, 'sm')),
-          h('span', { class: 'ellipsis fld-card-desc', text: m.desc }),
+            h('span', { class: 'fld-card-name ellipsis', text: m.name }),
+            W.switchEl(on, (v) => { Core.toggle(m, host, v); refresh(); }, 'sm')),
+          h('span', { class: 'fld-card-desc', text: m.desc }),
           h('div', { class: 'fld-card-foot' },
-            hitSetting
-              ? h('span', { class: 'fld-hit ellipsis', text: '↳ ' + hitSetting.n })
-              : h('span', { class: 'mono', text: m.settings.length ? m.settings.length + ' настр.' : 'без настроек' }),
-            bind ? h('span', { class: 'key', text: bind }) : ''));
-        card.addEventListener('click', (e) => { if (e.target.closest('.sw')) return; state.sel = m; side._scroll = 0; paint(); });
-        card.addEventListener('dblclick', (e) => { if (e.target.closest('.sw')) return; toggle(m, host); afterToggle(); });
-        card.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(m, host); afterToggle(); }
-        });
-        card.addEventListener('contextmenu', (e) => { e.preventDefault(); LW.moduleMenu(host, m, e, paint); });
-        g.append(card);
+            h('span', { class: 'fld-card-meta' + (settingHit ? ' is-hit' : ''), text: settingHit ? settingHit.n : (m.settings.length ? m.settings.length + ' настр.' : 'без настроек') }),
+            bind ? W.keycap(bind) : ''));
+        card.addEventListener('click', (e) => { if (e.target.closest('.sw')) return; state.sel = m; state.sideScroll = 0; paint(); });
+        card.addEventListener('dblclick', (e) => { if (e.target.closest('.sw')) return; Core.toggle(m, host); refresh(); });
+        card.addEventListener('contextmenu', (e) => { e.preventDefault(); P.moduleMenu(host, m, e, paint); });
+        cards.append(card);
       });
-      grid.append(g);
+      grid.replaceChildren();
+      grid.append(cards);
       if (!mods.length) {
         grid.append(h('div', { class: 'fld-empty' },
-          h('b', { text: state.onlyOn ? 'В этой папке ничего не включено' : (state.query ? 'Ничего не нашлось' : 'Папка пустая') }),
-          h('span', { text: state.onlyOn && !state.query ? 'Снимите фильтр «включённые», чтобы увидеть все модули.' : (state.query ? 'Проверьте запрос или загляните в другую папку.' : 'Здесь пока нет модулей.') })));
+          h('b', { text: q ? 'Ничего не нашлось' : 'В папке пусто' }),
+          h('span', { text: q ? 'Проверьте запрос — или сбросьте его, чтобы увидеть всю папку.' : 'Модули этой категории пока скрыты: снимите фильтр в меню модуля.' })));
       }
-      grid.scrollTop = keep;
-      if (grid.scrollTop > grid.scrollHeight) grid.scrollTop = 0;
-      paintTabs();
+      grid.scrollTop = keepTop;
+      if (grid.scrollTop > grid.scrollHeight - grid.clientHeight) grid.scrollTop = Math.max(0, grid.scrollHeight - grid.clientHeight);
     }
 
-    // ------------------------------------------------ inspector
+    // ---------------------------------------------------------------- инспектор
     function paintSide() {
       const m = state.sel;
       side.replaceChildren();
       if (!m) {
-        side.append(h('div', { class: 'fld-side-empty', text: 'Выберите модуль — здесь появятся его шкалы.' }));
+        side.append(h('div', { class: 'fld-empty', text: 'Выберите модуль — здесь появятся его шкалы.' }));
         return;
       }
-      const bind = getBind(m);
+      const bind = Core.bind(m);
       const headEl = h('div', { class: 'fld-side-head' },
-        h('span', { class: 'fld-side-crumb', text: D.cats[m.cat] }),
-        h('div', { class: 'fld-side-title' },
-          h('b', { class: 'ellipsis', text: m.name }),
-          W.switchEl(isOn(m), (v) => { toggle(m, host, v); afterToggle(); })),
-        h('span', { class: 'fld-side-desc', text: m.desc }),
-        h('div', { class: 'fld-side-row' },
-          h('span', { class: 'fld-side-lbl', text: 'Бинд' }),
-          h('div', { style: { flex: '1' } }),
-          h('button', { class: 'btn ghost', type: 'button', style: { height: '22px', padding: '0 8px', fontSize: '11px' }, text: bind ? 'сменить' : 'назначить',
-            onClick: () => captureBind(m, host, paint) }),
-          h('button', { class: 'btn ghost', type: 'button', style: { height: '22px', padding: '0 8px', fontSize: '11px', color: 'var(--faint)' }, text: 'сброс',
-            title: 'Вернуть настройки модуля к значениям по умолчанию',
-            onClick: () => { resetModule(m); paint(); host.notify(m.name + ': настройки сброшены'); } }),
-          (() => {
-            const kc = W.keycap(bind);
-            kc.classList.add('fld-bindkey');
-            kc.title = bind ? 'Сменить бинд' : 'Назначить бинд';
-            kc.addEventListener('click', () => captureBind(m, host, paint));
-            return kc;
-          })()));
-      const keepScroll = side._for === m ? (side._scroll || 0) : 0;
-      const sc = h('div', { class: 'scroll', style: { flex: '1', minHeight: '0', overflowY: 'auto' } },
-        U.meterSettings(m, { onChange: () => { refreshLists(); syncSideSwitch(); } }));
-      side._for = m;
-      sc.scrollTop = keepScroll;
-      sc.addEventListener('scroll', () => { side._scroll = sc.scrollTop; }, { passive: true });
+        h('div', { class: 'fld-side-top' },
+          h('span', { class: 'fld-side-cat', text: D.cats[m.cat] }),
+          W.switchEl(Core.isOn(m), (v) => { Core.toggle(m, host, v); refresh(); })),
+        h('b', { class: 'fld-side-name', text: m.name }),
+        h('p', { class: 'fld-side-desc', text: m.desc }),
+        h('div', { class: 'fld-side-acts' },
+          h('button', { class: 'link', type: 'button', text: bind ? 'клавиша: ' + bind : 'назначить клавишу', onClick: () => Core.captureBind(m, host, paint) }),
+          h('button', { class: 'link', type: 'button', text: 'сбросить', onClick: () => { Core.resetModule(m); paint(); host.notify(m.name + ': настройки сброшены'); } })));
+      const sc = h('div', { class: 'scroll fld-side-scroll' }, P.meters(m, { host, onChange: () => refresh() }));
       side.append(headEl, sc);
+      sc.scrollTop = state.sideScroll;
+      sc.addEventListener('scroll', () => { state.sideScroll = sc.scrollTop; }, { passive: true });
     }
 
-    function afterToggle() {
-      refreshLists();
-      paintSide();
-    }
-
-    // repaint everything around the inspector without rebuilding it — an open meter must keep its DOM while dragging
-    function refreshLists() {
-      const keep = grid.scrollTop;
-      paintTabs(); paintTools(); paintGrid();
-      grid.scrollTop = keep;
-      foot.firstChild.textContent = LW.stats().on + ' / ' + D.modules.length + ' модулей включено · биндов ' + LW.stats().binds;
-    }
     function syncSideSwitch() {
       const m = state.sel;
       if (!m) return;
-      const sw = side.querySelector('.fld-side-title .sw');
+      const sw = side.querySelector('.fld-side-top .sw');
       if (!sw) return;
-      const on = isOn(m);
+      const on = Core.isOn(m);
       sw.classList.toggle('on', on);
       sw.setAttribute('aria-checked', String(on));
     }
 
+    // ---------------------------------------------------------------- обновления
+    // перерисовывает всё вокруг инспектора, не трогая его: открытая шкала должна дожить до pointerup
+    function refresh() {
+      paintTabs(); paintTools(); paintGrid();
+      const s = Core.stats();
+      foot.textContent = s.on + ' из ' + s.total + ' модулей включено · биндов ' + s.binds;
+      syncSideSwitch();
+    }
     function paint() {
       paintTabs(); paintTools(); paintGrid(); paintSide();
-      foot.firstChild.textContent = LW.stats().on + ' / ' + D.modules.length + ' модулей включено · биндов ' + LW.stats().binds;
+      const s = Core.stats();
+      foot.textContent = s.on + ' из ' + s.total + ' модулей включено · биндов ' + s.binds;
     }
 
-    // ------------------------------------------------ search behaviour
+    // ---------------------------------------------------------------- поиск
     input.addEventListener('input', () => {
-      state.query = input.value;
-      const q = state.query.trim().toLowerCase();
-      if (q) {
-        // if the open folder has nothing for this query, jump to a folder that does
-        const here = catMods(state.cat).filter(m => matches(m, q));
+      const q = input.value;
+      state.q = q;
+      const low = q.trim().toLowerCase();
+      if (low) {
+        const here = inCat(state.cat).filter(m => hit(m, low));
         if (!here.length) {
-          const other = D.catOrder.find(c => catMods(c).some(m => matches(m, q)));
+          const other = D.catOrder.find(c => inCat(c).some(m => hit(m, low)));
           if (other) {
             state.cat = other;
-            const first = catMods(other).find(m => matches(m, q));
-            if (first) state.sel = first;
+            state.sel = inCat(other).find(m => hit(m, low)) || state.sel;
+            state.sideScroll = 0;
             grid.scrollTop = 0;
           }
-        } else if (!here.some(m => m === state.sel)) {
-          state.sel = here[0];
+        } else if (!here.includes(state.sel)) {
+          state.sel = here[0]; state.sideScroll = 0;
         }
       }
       paint();
     });
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { input.value = ''; state.query = ''; paint(); e.stopPropagation(); }
-      else if (e.key === 'Enter') {
-        const first = visibleMods()[0];
-        if (first) { state.sel = first; paint(); host.notify('Модуль: ' + first.name); }
-      }
       e.stopPropagation();
+      if (e.key === 'Escape') { input.value = ''; state.q = ''; paint(); }
+      if (e.key === 'Enter') { const first = listMods()[0]; if (first) { state.sel = first; state.sideScroll = 0; paint(); } }
     });
     host.focusSearch = () => { input.focus(); input.select(); };
 
-    // ------------------------------------------------ folder hotkeys 1..5 and "/"
-    // move the selection inside the card grid (3 columns)
+    search.addEventListener('click', (e) => { if (e.target === search) input.focus(); });
+
+    // ---------------------------------------------------------------- клавиатура
     function moveSel(dx, dy) {
-      const mods = visibleMods();
+      const mods = listMods();
       if (!mods.length) return;
-      let i = mods.indexOf(state.sel);
-      if (i < 0) i = 0;
       const cols = 3;
+      let i = Math.max(0, mods.indexOf(state.sel));
       if (dx) i += dx;
       if (dy) {
         const row = Math.floor(i / cols), col = i % cols;
         const next = row + dy;
-        if (next < 0) i = col;
-        else if (next * cols + col >= mods.length) i = mods.length - 1;
-        else i = next * cols + col;
+        i = next < 0 ? col : Math.min(mods.length - 1, next * cols + col);
       }
       i = Math.max(0, Math.min(mods.length - 1, i));
       const m = mods[i];
-      if (state.sel === m) return;
-      state.sel = m;
-      side._scroll = 0;
+      if (m === state.sel) return;
+      state.sel = m; state.sideScroll = 0;
       paint();
-      const el = grid.querySelector('.fld-card[data-mod="' + m.name.replace(/"/g, '\\"') + '"]');
+      const el = grid.querySelector('.fld-card.is-sel');
       if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
     }
 
     const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (host.gui.querySelector('.gui-modal-scrim, .gui-menu')) return;
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (host.gui.querySelector('.gui-modal-scrim')) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const n = Number(e.key);
       if (n >= 1 && n <= D.catOrder.length) { e.preventDefault(); selectCat(D.catOrder[n - 1]); return; }
       if (e.key === '/') { e.preventDefault(); host.focusSearch(); return; }
@@ -294,17 +243,22 @@ window.LAYOUTS.push({
       if (e.key === 'ArrowDown') { e.preventDefault(); moveSel(0, 1); return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); moveSel(0, -1); return; }
       if (e.key === 'Enter' || e.key === ' ') {
-        if (state.sel) { e.preventDefault(); toggle(state.sel, host); afterToggle(); }
+        if (state.sel) { e.preventDefault(); Core.toggle(state.sel, host); refresh(); paintSide(); }
       }
     };
     document.addEventListener('keydown', onKey);
+
+    let wheelAt = 0;
     tabsRow.addEventListener('wheel', (e) => {
       if (Math.abs(e.deltaY) < 1) return;
       e.preventDefault();
-      if (Date.now() - (tabsRow._w || 0) < 140) return;
-      tabsRow._w = Date.now();
-      cycleCat(e.deltaY > 0 ? 1 : -1);
+      if (Date.now() - wheelAt < 160) return;
+      wheelAt = Date.now();
+      const i = D.catOrder.indexOf(state.cat);
+      selectCat(D.catOrder[(i + (e.deltaY > 0 ? 1 : -1) + D.catOrder.length) % D.catOrder.length]);
     }, { passive: false });
+
+    sectionsBtn.addEventListener('click', () => P.pagesModal(host, 'themes'));
 
     paint();
     host.reload = paint;

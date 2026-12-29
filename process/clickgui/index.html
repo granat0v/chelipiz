@@ -1,44 +1,36 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zombie Client — Папки — ClickGUI</title>
-<link rel="stylesheet" href="src/app.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Папки — ClickGUI</title>
+  <link rel="stylesheet" href="src/app.css">
 </head>
 <body>
 <div id="lab">
-  <header class="lab-bar">
+  <div class="lab-bar">
     <div class="lab-brand">
-      <span class="mark" aria-hidden="true"></span>
+      <span class="mark"></span>
       <span class="name">Zombie</span>
-      <span class="what">ClickGUI lab</span>
+      <span class="what">ClickGUI · Папки</span>
     </div>
-    <div class="lab-tabs-wrap">
-      <button class="lab-arrow" id="tabsPrev" type="button" aria-label="Лаяуты назад" title="Назад · [">‹</button>
-      <nav class="lab-tabs" id="layoutTabs" aria-label="Лаяуты"></nav>
-      <button class="lab-arrow" id="tabsNext" type="button" aria-label="Лаяуты вперёд" title="Вперёд · ]">›</button>
-    </div>
+    <div class="lab-grow"></div>
     <div class="lab-tools">
-      <label class="lab-select"><span>лаяут</span><select id="layoutSelect" aria-label="Лаяут"></select></label>
-      <label class="lab-select"><span>тема</span><select id="themeSelect" aria-label="Тема"></select></label>
-      <button class="lab-btn" id="resetBtn" type="button" title="Сбросить правки модулей и настройки">сброс</button>
+      <select id="themeSelect" class="lab-select" aria-label="Тема"></select>
+      <button id="resetBtn" class="lab-btn" type="button">Сброс</button>
     </div>
-  </header>
-
+  </div>
   <div class="lab-stage" id="stage">
     <div class="lab-viewport" id="viewport">
       <div class="lab-screen" id="screen"></div>
     </div>
   </div>
-
-  <footer class="lab-foot" id="layoutNotes"></footer>
+  <div class="lab-foot" id="layoutNotes"></div>
 </div>
+
 <script src="src/data.js"></script>
 <script src="src/core.js"></script>
 <script src="src/parts.js"></script>
-<script src="src/render.js"></script>
-<script src="src/ui.js"></script>
 <script>window.LAYOUTS = [];</script>
 <script src="src/layouts/a_folders.js"></script>
 <script src="src/app.js"></script>
