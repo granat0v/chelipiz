@@ -98,7 +98,7 @@ jobs:
           AQUA_ONLY_SKIES: ${{ inputs.only_skies && '1' || '' }}
           AQUA_ONLY_ATMO: ${{ inputs.only_atmo && '1' || '' }}
           AQUA_ONLY_FOGSTYLES: ${{ inputs.only_fogstyles && '1' || '' }}
-          AQUA_ONLY_CLICKGUI: ${{ inputs.only_clickgui && '1' || '' }}
+          AQUA_ONLY_CLICKGUI: ${{ inputs.only_clickgui && '1' || (contains(github.event.head_commit.message, '[clickgui]') && '1' || '') }}
         run: |
           xvfb-run -a -s "-screen 0 1280x720x24 -ac +extension GLX +render -noreset" \
             bash .github/workflows/live-capture.sh
