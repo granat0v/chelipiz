@@ -1,3 +1,88 @@
 {
-  "items": []
+  "items": [
+    {
+      "id": "clickgui_live_folders",
+      "source": "captures/clickgui_folders.png",
+      "title": "ClickGUI «Папки»",
+      "category": "interface",
+      "description": "Окно ClickGUI «Папки» из живой игры: язычки-папки по категориям и карточки модулей в три колонки."
+    },
+    {
+      "id": "clickgui_live_popup",
+      "source": "captures/clickgui_popup.png",
+      "title": "ClickGUI · панель слева",
+      "category": "interface",
+      "description": "Панель настроек TargetESP: окно уступило левую сторону, шкалы и переключатели модуля."
+    },
+    {
+      "id": "clickgui_live_popup_right",
+      "source": "captures/clickgui_popup_right.png",
+      "title": "ClickGUI · панель справа",
+      "category": "interface",
+      "description": "Панель настроек ESP справа от окна: чипы «Типы» и «Цели», дальность и стиль коробки."
+    },
+    {
+      "id": "clickgui_live_module_menu",
+      "source": "captures/clickgui_module_menu.png",
+      "title": "ClickGUI · меню модуля",
+      "category": "interface",
+      "description": "ПКМ по карточке: назначить клавишу, сброс, включить, скрыть в папке."
+    },
+    {
+      "id": "clickgui_live_folder_menu",
+      "source": "captures/clickgui_folder_menu.png",
+      "title": "ClickGUI · меню папки",
+      "category": "interface",
+      "description": "ПКМ по язычку «Визуал»: включить всё, выключить всё, показать скрытые (2)."
+    },
+    {
+      "id": "clickgui_live_search",
+      "source": "captures/clickgui_search.png",
+      "title": "ClickGUI · поиск",
+      "category": "interface",
+      "description": "Поиск «esp» находит четыре модуля и сам открывает нужную папку."
+    },
+    {
+      "id": "clickgui_live_interface",
+      "source": "captures/clickgui_page_interface.png",
+      "title": "ClickGUI · Интерфейс",
+      "category": "interface",
+      "description": "Страница настроек «Интерфейс»: материал меню и HUD, размытие, преломление, кромка, дымка."
+    },
+    {
+      "id": "clickgui_live_themes",
+      "source": "captures/clickgui_page_themes.png",
+      "title": "ClickGUI · Темы",
+      "category": "interface",
+      "description": "Каталог тем плиткой: обложка, акцент и название темы."
+    },
+    {
+      "id": "clickgui_live_configs",
+      "source": "captures/clickgui_page_configs.png",
+      "title": "ClickGUI · Конфиги",
+      "category": "interface",
+      "description": "Сохранённые конфиги, поле имени и кнопка «Создать»."
+    },
+    {
+      "id": "clickgui_live_accounts",
+      "source": "captures/clickgui_page_accounts.png",
+      "title": "ClickGUI · Аккаунты",
+      "category": "interface",
+      "description": "Текущий аккаунт, добавление по нику, поиск и активный аккаунт."
+    },
+    {
+      "id": "clickgui_live_keys",
+      "source": "captures/clickgui_page_keys.png",
+      "title": "ClickGUI · Клавиши",
+      "category": "interface",
+      "description": "Список биндов мыши и клавиатуры, пустое состояние с подсказкой."
+    },
+    {
+      "id": "clickgui_live_bind",
+      "source": "captures/clickgui_bind_modal.png",
+      "title": "ClickGUI · бинд",
+      "category": "interface",
+      "description": "Модалка захвата клавиши: левая кнопка занята, Esc отменяет."
+    }
+  ]
 }
