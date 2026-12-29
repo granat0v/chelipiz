@@ -46,7 +46,6 @@ import java.util.Map;
  * <p>Redesigned following the unslop skill by Damir Sokolovsky (heydamir/unslop, CC BY 4.0):
  * quiet neutral chrome, one accent kept for state, sentence-case type, 4px spacing grid.
  */
- */
 public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float INSET = 16f;
     private static final float TOP_H = 48f;
