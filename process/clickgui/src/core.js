@@ -75,6 +75,7 @@
   Core.setBind = (m, b) => { store.bind[m.name] = b || ''; };
   Core.getBind = (m) => store.bind[m.name] || '';
 
+  Core.resetModule = (m) => { for (const s of m.settings) store.value[key(m.name, s.n)] = normVal(s); };
   Core.mod = (name) => D.modules.find(m => m.name === name);
   Core.modules = () => D.modules;
   Core.catTitle = (c) => D.cats[c] || c;
