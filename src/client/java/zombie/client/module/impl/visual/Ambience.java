@@ -39,10 +39,6 @@ import java.util.*;
 public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static Ambience instance;
 
-    /** Callback registered by {@code ClickGuiScreen} to jump directly to the Ambience dock tab. */
-    public static Runnable openPageAction = () -> {
-    };
-
     // Atmospheric particle modes
     private static final int MODE_FIREFLIES = 0;
     private static final int MODE_PETALS = 1;
@@ -71,12 +67,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     private static final List<String> EVENT_TYPES = List.of(
             "Stars", "Hearts", "Sparks", "Orbs", "Snowflakes", "Embers",
             "Petals", "Shards", "Bubbles", "Crosses", "Spikes");
-
-    // ------------------------------------------------------------------ card button (shown in VISUALS)
-    private final ActionSetting openTab = add(new ActionSetting("Открыть вкладку Атмосферы",
-            zombie.client.render.font.Icons.MOON,
-            () -> openPageAction.run())
-            .describe("Настройка погоды и времени, сезонов, снега, дождя, молний и цветокора"));
 
     // ------------------------------------------------------------------ Group 0: Sky (always replaces vanilla sky while Ambience is on)
     private final ModeSetting skyMode = add(new ModeSetting("Режим неба", "Ясно",
@@ -422,10 +412,6 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
         if (layer == LAYER_WET) zombie.client.module.impl.render.WetGround.tickFromAmbienceReset();
         if (layer == LAYER_LIGHTNING) { bolts.clear(); flashStrength = 0f; }
         if (layer == LAYER_PARTICLES) poolInit = false;
-    }
-
-    public Setting<?>[] cardOnlySettings() {
-        return new Setting<?>[]{openTab};
     }
 
     public void resetDefaults() {

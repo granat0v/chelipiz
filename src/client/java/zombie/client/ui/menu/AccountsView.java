@@ -25,8 +25,7 @@ import java.util.UUID;
 
 /**
  * Shared AltManager UI panel backed by {@link AccountManager} and {@link SkinFaces}.
- * Used both as a standalone modal ({@link AltManagerScreen}) from the main/multiplayer menus
- * and as an embedded page inside {@code ClickGuiScreen}.
+ * Used as a standalone modal ({@link AltManagerScreen}) from the main/multiplayer menus.
  */
 public final class AccountsView {
     private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("dd.MM HH:mm", Locale.ROOT);

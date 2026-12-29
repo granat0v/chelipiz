@@ -1,7 +1,6 @@
 package zombie.client.gps;
 
 import zombie.client.command.Reply;
-import zombie.client.hud.HudFrame;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 import zombie.client.render.font.Fonts;
@@ -62,55 +61,6 @@ public final class Gps {
 
     public static String dimensionOf(ClientPlayerEntity player) {
         return player == null ? null : currentDimension(player);
-    }
-
-    public static void draw(Canvas c, HudFrame frame) {
-        ClientPlayerEntity player = frame.player;
-        float a = SHOWN.update(frame.dt, active && player != null ? 1f : 0f);
-        if (a <= 0.004f || player == null) {
-            return;
-        }
-        boolean here = dimension == null || dimension.equals(currentDimension(player));
-        double dx = tx + 0.5 - player.getX();
-        double dz = tz + 0.5 - player.getZ();
-        double dist = Math.sqrt(dx * dx + dz * dz);
-        if (active && here && dist < 2.5 && (!hasY || Math.abs(ty - player.getY()) < 3)) {
-            active = false;
-            Reply.good("Вы на месте: " + describe());
-        }
-        float target = 0f;
-        if (here) {
-            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-            target = MathHelper.wrapDegrees(yaw - player.getYaw(frame.client.getRenderTickCounter().getTickProgress(false)));
-        }
-        if (!arrowSet) {
-            arrow = target;
-            arrowSet = true;
-        }
-        arrow += MathHelper.wrapDegrees(target - arrow) * (1f - (float) Math.exp(-frame.dt * 14f));
-
-        String main = here ? formatDistance(dist) : "другое измерение";
-        String sub = describe();
-        float size = 10.5f;
-        float subSize = 8.5f;
-        float w = 30f + Fonts.TEXT_BOLD.width(main, size) + 8f + Fonts.TEXT.width(sub, subSize) + 12f;
-        float h = 24f;
-        float x = (frame.screenW - w) * 0.5f;
-        float y = frame.screenH - 96f + (1f - Easing.outCubic(a)) * 8f;
-        c.pushAlpha(a);
-        Shape pill = Shape.rect(x, y, w, h, h * 0.5f);
-        frame.panel(c, pill);
-        float ax = x + 15f;
-        float ay = y + h * 0.5f;
-        if (here) {
-            c.icon(Icons.CHEVRON_DOWN, ax, ay, 13f, (float) Math.toRadians(arrow) + (float) Math.PI, Theme.accent);
-        } else {
-            c.icon(Icons.GLOBE, ax, ay, 11f, Colors.alpha(Theme.TEXT, 0.7f));
-        }
-        float tx0 = x + 27f;
-        c.text(Fonts.TEXT_BOLD, main, tx0, ay + 0.5f, size, Theme.TEXT);
-        c.text(Fonts.TEXT, sub, tx0 + Fonts.TEXT_BOLD.width(main, size) + 8f, ay + 0.5f, subSize, Colors.alpha(Theme.TEXT, 0.5f));
-        c.popAlpha();
     }
 
     private static String formatDistance(double d) {

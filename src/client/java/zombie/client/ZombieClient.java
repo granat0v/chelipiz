@@ -1,7 +1,6 @@
 package zombie.client;
 
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import zombie.client.hud.HudManager;
 import zombie.client.module.ModuleManager;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -13,14 +12,12 @@ public class ZombieClient implements ClientModInitializer {
         // the interface is Russian: settings of the ported effects carry English keys translated from lang/ru.json
         zombie.client.i18n.Lang.set(zombie.client.i18n.Lang.Language.RU);
         ModuleManager.init();
-        HudManager.load();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null) {
                 zombie.client.render.fx.FxEvents.tick();
                 zombie.client.dev.FxBench.tick();
                 ModuleManager.tick();
             }
-            HudManager.tick(client);
             zombie.client.discord.DiscordIpc.tick(client);
         });
         // the offline account chosen last time is put back once the game is up

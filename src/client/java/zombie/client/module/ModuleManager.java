@@ -1,6 +1,5 @@
 package zombie.client.module;
 
-import zombie.client.module.impl.ClickGuiModule;
 import zombie.client.module.impl.Modules;
 import zombie.client.module.setting.BindSetting;
 import zombie.client.module.setting.BoolSetting;
@@ -96,11 +95,7 @@ public final class ModuleManager {
             if (module.bind().key() != key) {
                 continue;
             }
-            if (module instanceof ClickGuiModule gui) {
-                gui.open();
-            } else {
-                module.toggle();
-            }
+            module.toggle();
         }
     }
 
@@ -141,7 +136,7 @@ public final class ModuleManager {
                         }
                     }
                 }
-                if (o.has("enabled") && !(module instanceof ClickGuiModule)) {
+                if (o.has("enabled")) {
                     module.setEnabled(o.get("enabled").getAsBoolean());
                 }
             }

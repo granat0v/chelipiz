@@ -673,13 +673,6 @@ public final class WorldFx {
         halfDepthVerified = false;
         if (!reported) {
             reported = true;
-            String reason = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
-            if (reason.length() > 90) {
-                reason = reason.substring(0, 90) + "…";
-            }
-            String text = reason;
-            MinecraftClient.getInstance().execute(() -> zombie.client.hud.HudManager.NOTIFICATIONS.push(
-                    zombie.client.render.font.Icons.WARNING, "World effects", text, 0xFFFF8A5B));
         }
     }
 

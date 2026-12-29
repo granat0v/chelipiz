@@ -509,11 +509,6 @@ public final class Trajectories extends VisualModule {
             double dz = s.hz - mc.player.getZ();
             if (s.pearl && !s.mine && pearls.isEnabled() && s.landed && dx * dx + dz * dz < 64.0
                     && Math.abs(s.hy - mc.player.getY()) < 8.0 && pearlAlerts.add(p.getId())) {
-                zombie.client.hud.HudEvents.event("Жемчуг врага",
-                        zombie.client.render.font.Icons.TARGET,
-                        (s.thrower.isEmpty() ? "Жемчуг" : s.thrower) + " летит к вам",
-                        String.format(Locale.ROOT, "через %.1f с · %.0f м", s.ticks / 20f, Math.sqrt(dx * dx + dz * dz)),
-                        0xFFB278FF);
             }
             boolean danger = !s.mine && (s.entity == mc.player || dx * dx + dz * dz < 9.0);
             if (isSkull) {

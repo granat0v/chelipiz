@@ -1,6 +1,5 @@
 package zombie.client.module.impl;
 
-import zombie.client.hud.HudEvents;
 import zombie.client.module.Category;
 import zombie.client.module.Module;
 import zombie.client.module.ModuleManager;
@@ -91,8 +90,6 @@ public final class Friends extends Module {
             if (p != null) {
                 String name = p.getName().getString();
                 boolean now = FriendList.toggle(name);
-                HudEvents.event("Друзья", now ? Icons.USER : Icons.CLOSE_CIRCLE, now ? "Друг добавлен" : "Друг удалён",
-                        name, now ? colour() : 0xFFE5486A);
             }
         }
         middleDown = down;
@@ -144,13 +141,10 @@ public final class Friends extends Module {
         if (online != null) {
             for (String k : now) {
                 if (!online.contains(k)) {
-                    HudEvents.event("Друзья", Icons.USER, "Друг зашёл", k.substring(k.indexOf('\u0000') + 1), colour());
                 }
             }
             for (String k : online) {
                 if (!now.contains(k)) {
-                    HudEvents.event("Друзья", Icons.USER, "Друг вышел", k.substring(k.indexOf('\u0000') + 1),
-                            0xFF9AA3AD);
                 }
             }
         }

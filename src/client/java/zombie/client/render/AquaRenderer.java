@@ -3,7 +3,6 @@ package zombie.client.render;
 import zombie.client.ui.Theme;
 import zombie.client.ui.theme.ThemeManager;
 
-import zombie.client.hud.HudManager;
 import zombie.client.render.fx.CrashBreadcrumb;
 import zombie.client.render.fx.FxOverlay;
 import zombie.client.render.font.Fonts;
@@ -72,11 +71,10 @@ public final class AquaRenderer {
     }
 
     private static void renderWorldLayers(MinecraftClient client) {
-        boolean hud = HudManager.shouldDraw(client);
         Canvas fx = FxOverlay.take();
         float vig = vignette;
         vignette = -1f;
-        if (!hud && fx == null && vig <= 0f) {
+        if (fx == null && vig <= 0f) {
             return;
         }
         Window window = client.getWindow();
@@ -96,21 +94,15 @@ public final class AquaRenderer {
         if (fx != null) {
             flush(client, fx, fbWidth, fbHeight);
         }
-        if (!hud) {
+        if (vig <= 0f) {
             return;
         }
         CANVAS.begin(fbWidth, fbHeight);
-        if (vig > 0f) {
-            CANVAS.vignette(0f, 0f, fbWidth, fbHeight, ((int) (vig * 255f + 0.5f)) << 24);
-        }
-        CANVAS.pushTransform(0f, 0f, uiScale);
-        HudManager.render(CANVAS);
-        CANVAS.popTransform();
-        zombie.client.render.text.VanillaText.flushHud();
+        CANVAS.vignette(0f, 0f, fbWidth, fbHeight, ((int) (vig * 255f + 0.5f)) << 24);
         flush(client, fbWidth, fbHeight);
     }
 
-    /** Second pass, after the vanilla GUI: the editor overlay of the open chat and Zombie screens. */
+    /** Second pass, after the vanilla GUI: the open Zombie screens. */
     public static void renderFrame() {
         MinecraftClient client = MinecraftClient.getInstance();
         long now = System.nanoTime();
@@ -119,9 +111,7 @@ public final class AquaRenderer {
 
         ThemeManager.frame(dt);
         UiLayer layer = client.currentScreen instanceof UiLayer l ? l : null;
-        boolean overlay = HudManager.hasOverlay(client);
-        boolean over = HudManager.hasOver(client);
-        if (layer == null && !overlay && !over) {
+        if (layer == null) {
             return;
         }
 
@@ -137,30 +127,16 @@ public final class AquaRenderer {
         double my = client.mouse.getY() * fbHeight / Math.max(1, window.getHeight());
 
         BLUR.beginStage(frameId, BackdropBlur.Stage.OVER_GUI);
-        if (over || layer != null) {
-            CANVAS.begin(fbWidth, fbHeight);
-            CANVAS.pushTransform(0f, 0f, uiScale);
-            if (over) {
-                HudManager.renderOver(CANVAS);
-            }
-            if (layer != null) {
-                layer.renderBackdrop(CANVAS, dt);
-            }
-            CANVAS.popTransform();
-            flush(client, fbWidth, fbHeight);
-        }
-        if (overlay || layer != null) {
-            CANVAS.begin(fbWidth, fbHeight);
-            CANVAS.pushTransform(0f, 0f, uiScale);
-            if (overlay) {
-                HudManager.renderOverlay(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
-            }
-            if (layer != null) {
-                layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
-            }
-            CANVAS.popTransform();
-            flush(client, fbWidth, fbHeight);
-        }
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        layer.renderBackdrop(CANVAS, dt);
+        CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
+        CANVAS.begin(fbWidth, fbHeight);
+        CANVAS.pushTransform(0f, 0f, uiScale);
+        layer.renderUi(CANVAS, (float) (mx / uiScale), (float) (my / uiScale), dt);
+        CANVAS.popTransform();
+        flush(client, fbWidth, fbHeight);
     }
 
     private static void flush(MinecraftClient client, int fbWidth, int fbHeight) {

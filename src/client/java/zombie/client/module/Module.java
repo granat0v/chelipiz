@@ -1,6 +1,5 @@
 package zombie.client.module;
 
-import zombie.client.hud.HudEvents;
 import zombie.client.module.setting.BindSetting;
 import zombie.client.module.setting.Setting;
 
@@ -142,7 +141,6 @@ public abstract class Module {
         } else {
             onDisable();
         }
-        HudEvents.onToggle(this, value);
         for (java.util.function.BiConsumer<Module, Boolean> watcher : TOGGLE_WATCHERS) {
             watcher.accept(this, value);
         }

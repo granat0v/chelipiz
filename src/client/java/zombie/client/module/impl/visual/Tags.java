@@ -20,7 +20,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 import zombie.client.combat.TotemPops;
-import zombie.client.hud.HudManager;
 import zombie.client.module.ModuleManager;
 import zombie.client.module.impl.Friends;
 import zombie.client.module.setting.BoolSetting;
@@ -474,7 +473,6 @@ public final class Tags extends VisualModule {
         float w = rect[2];
         boolean hasGear = hasGear(e);
         float upGuard = hasGear ? (16f + armorGap.getFloat()) * k : 0f;
-        VanillaText.mute(HudManager.covers(x, y - upGuard, w, h + upGuard));
 
         // 1) Pure plate — no dots, no vertical lines, no HP bar
         plateWithRadius(c, x, y, w, h, radius(h, k), k, accent, a, this, isZombie);
@@ -701,7 +699,6 @@ public final class Tags extends VisualModule {
         float y = rect[1];
         float w = rect[2];
         float h = rect[3];
-        VanillaText.mute(HudManager.covers(x, y, w, h));
         plateWithRadius(c, x, y, w, h, radius(h, k), k, 0, a, this, isZombie);
         c.pushAlpha(a);
         float mid = y + h * 0.5f;

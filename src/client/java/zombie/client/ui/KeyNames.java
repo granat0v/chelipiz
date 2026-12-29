@@ -1,4 +1,4 @@
-package zombie.client.ui.clickgui;
+package zombie.client.ui;
 
 import zombie.client.module.setting.BindSetting;
 import org.lwjgl.glfw.GLFW;

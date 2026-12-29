@@ -1,6 +1,5 @@
 package zombie.client.config;
 
-import zombie.client.hud.HudManager;
 import zombie.client.module.ModuleManager;
 import zombie.client.ui.theme.ThemeData;
 import zombie.client.ui.theme.ThemeManager;
@@ -147,7 +146,6 @@ public final class ConfigManager {
         root.addProperty("format", "zombie-config");
         root.addProperty("version", VERSION);
         root.add("modules", ModuleManager.toJson());
-        root.add("hud", HudManager.toJson());
         ThemeData theme = ThemeManager.current();
         root.addProperty("theme", theme.name);
         if (!theme.builtin) {
@@ -176,10 +174,6 @@ public final class ConfigManager {
             if (root.has("modules")) {
                 ModuleManager.apply(root.getAsJsonObject("modules"));
                 ModuleManager.save();
-            }
-            if (root.has("hud")) {
-                HudManager.apply(root.getAsJsonObject("hud"));
-                HudManager.save();
             }
             if (root.has("theme")) {
                 String theme = root.get("theme").getAsString();

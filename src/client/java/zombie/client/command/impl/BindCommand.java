@@ -5,7 +5,7 @@ import zombie.client.command.Reply;
 import zombie.client.module.Module;
 import zombie.client.module.ModuleManager;
 import zombie.client.module.setting.BindSetting;
-import zombie.client.ui.clickgui.KeyNames;
+import zombie.client.ui.KeyNames;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.MutableText;
 import org.lwjgl.glfw.GLFW;

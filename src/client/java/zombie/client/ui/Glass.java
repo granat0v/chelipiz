@@ -1,13 +1,11 @@
 package zombie.client.ui;
 
-import zombie.client.hud.HudStyle;
 import zombie.client.render.Canvas;
 import zombie.client.render.Shape;
 
 /**
- * ClickGui glass surface carrying the same HUD effects (ambient shadow, material, smoked glass
- * tint, top specular sheen, optional tint haze, light sweep and crisp hairline rim) — without the
- * bottom gradient underglow line.
+ * Glass surface for the client screens: material fill, smoked tint, ambient shadow
+ * and a crisp hairline rim.
  */
 public final class Glass {
     private Glass() {
@@ -24,7 +22,6 @@ public final class Glass {
                     : Colors.alpha(0xFFF6F8FB, Math.min(0.92f, smoke + 0.18f));
             c.fill(shape, base);
         }
-        HudStyle.lightSweep(c, shape);
         float ba = Material.borderAlpha();
         if (ba > 0.005f) {
             c.stroke(shape, 0.65f, Colors.alpha(Theme.DARK ? 0xFFFFFFFF : 0xFF000000, ba));

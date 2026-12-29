@@ -24,7 +24,7 @@ public final class Refill extends Module {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.interactionManager == null || player.isSpectator()
-                || client.currentScreen != null && !(client.currentScreen instanceof zombie.client.ui.clickgui.ClickGuiScreen)) {
+                || client.currentScreen != null) {
             return;
         }
         long now = System.currentTimeMillis();

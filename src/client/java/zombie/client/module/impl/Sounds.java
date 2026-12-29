@@ -8,7 +8,6 @@ import zombie.client.module.setting.NumberSetting;
 import zombie.client.module.setting.Setting;
 import zombie.client.sound.UiSounds;
 import zombie.client.sound.UiSounds.Sfx;
-import zombie.client.ui.clickgui.ClickGuiScreen;
 import net.minecraft.client.gui.screen.ChatScreen;
 
 /**
@@ -46,7 +45,7 @@ public final class Sounds extends Module {
     }
 
     private static boolean inMenu() {
-        return mc.currentScreen instanceof ClickGuiScreen || mc.currentScreen instanceof ChatScreen;
+        return mc.currentScreen instanceof ChatScreen;
     }
 
     private void onSetting(Setting<?> setting, Object before, Object after) {

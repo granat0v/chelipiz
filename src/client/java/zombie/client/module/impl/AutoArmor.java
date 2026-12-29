@@ -31,7 +31,7 @@ public final class AutoArmor extends Module {
         MinecraftClient client = MinecraftClient.getInstance();
         ClientPlayerEntity player = client.player;
         if (player == null || client.interactionManager == null
-                || client.currentScreen != null && !(client.currentScreen instanceof zombie.client.ui.clickgui.ClickGuiScreen)) {
+                || client.currentScreen != null) {
             return;
         }
         long now = System.currentTimeMillis();
