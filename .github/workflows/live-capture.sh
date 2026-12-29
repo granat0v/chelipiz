@@ -344,49 +344,52 @@ shot hud_ingame
 if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     echo "=== Running atmosphere showcase: weather by time, snow edges, rain puddles, Ambience page ==="
     focus_window
-    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
-    sleep 3.5
     # --- ClickGui animation frames (stitched into a video locally):
-    # closed lonely face -> logo hover wordmark -> page open (crystal cards) -> sun motif -> close.
-    # Panel is the default 800x480 centered on 1280x720, sidebar rows: visuals y=285, ambience y=371.
-    sleep 1.0
-    fast_shot "gui_closed"
-    xdotool mousemove --sync 250 100 2>/dev/null || true
-    for i in 01 02 03 04 05 06 07 08; do sleep 0.16; fast_shot "vid_logo_$i"; done
-    fast_shot "gui_logo_hover"
-    xdotool mousemove --sync 328 285 2>/dev/null || true
+    # open (panel settle + rows rise) -> tab switch (accent bar springs) ->
+    # row expand -> live search -> close.
+    # Logical 1024x576, X11 = logical * 1.25. Panel 820x470 at logical (102,53):
+    # index strip center y=143 (X11), Visuals tab x=401, Ambience tab x=628, search capsule (890,95).
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
+    for i in 01 02 03 04 05 06 07 08 09 10; do sleep 0.12; fast_shot "vid_open_$i"; done
+    sleep 1.6
+    fast_shot "gui_combat"
+    xdotool mousemove --sync 401 143 2>/dev/null || true
+    sleep 0.3
     xdotool click 1 2>/dev/null || true
-    for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14; do sleep 0.12; fast_shot "vid_open_$i"; done
+    for i in 01 02 03 04 05 06 07 08 09 10; do sleep 0.12; fast_shot "vid_tab_$i"; done
+    sleep 1.6
+    xdotool mousemove --sync 500 250 2>/dev/null || true
+    xdotool click 3 2>/dev/null || true
     sleep 1.2
-    xdotool mousemove --sync 328 371 2>/dev/null || true
+    fast_shot "gui_visuals"
+    xdotool mousemove --sync 890 95 2>/dev/null || true
     xdotool click 1 2>/dev/null || true
-    for i in 01 02 03 04 05 06 07 08 09 10; do sleep 0.12; fast_shot "vid_sun_$i"; done
-    sleep 1.0
-    xdotool click 1 2>/dev/null || true
+    sleep 0.3
+    xdotool type --delay 180 "vis" 2>/dev/null || true
+    for i in 01 02 03 04 05 06 07 08; do sleep 0.14; fast_shot "vid_search_$i"; done
+    sleep 1.4
+    fast_shot "gui_search"
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.5
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
+    sleep 0.5
+    xdotool key --clearmodifiers Escape 2>/dev/null || true
     for i in 01 02 03 04 05 06 07 08; do sleep 0.12; fast_shot "vid_close_$i"; done
     sleep 0.8
     fast_shot "gui_closed_again"
     xdotool mousemove --sync 640 360 2>/dev/null || true
-    # ClickGui layout variants have different nav geometry (logical 1024x576, uiScale 1.25):
-    # pick the Visuals (slot 2) and Ambience (slot 4) click points from the requested layout.
-    UI_VIS="180 245"; UI_AMB="180 348"
-    if grep -q 'Палитра' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="754 90"; UI_AMB="754 90"; PALETTE_TYPE="e"
-    elif grep -q 'Сайдбар' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="250 269"; UI_AMB="250 376"
-    elif grep -q 'Табы' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="425 141"; UI_AMB="640 141"
-    elif grep -q 'Док' "$RUN/config/zombie/modules.json" 2>/dev/null; then
-        UI_VIS="500 695"; UI_AMB="640 695"
-    fi
-    xdotool mousemove --sync $UI_VIS 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 0.6
-    if [ -n "$PALETTE_TYPE" ]; then xdotool type --delay 80 "$PALETTE_TYPE" 2>/dev/null || true; sleep 1.2; fi
+    # Stills: reopen, Visuals page with a row unfolded, then the Ambience page.
+    xdotool key --clearmodifiers Shift_R 2>/dev/null || true
     sleep 1.8
+    xdotool mousemove --sync 401 143 2>/dev/null || true
+    sleep 0.3
+    xdotool click 1 2>/dev/null || true
+    sleep 0.5
+    xdotool mousemove --sync 500 250 2>/dev/null || true
+    xdotool click 3 2>/dev/null || true
+    sleep 1.6
     fast_shot "clickgui_modules"
-    xdotool mousemove --sync $UI_AMB 2>/dev/null || true
+    xdotool mousemove --sync 628 143 2>/dev/null || true
     sleep 0.3
     xdotool click 1 2>/dev/null || true
     sleep 1.6
