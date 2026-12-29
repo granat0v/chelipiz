@@ -364,8 +364,10 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     focus_window
     # Window 1280x720 with guiScale 2 gives uiScale 1.25 (logical field 1024x576): one logical unit
     # is 1.25 X11 pixels. The window is 660x504 at logical x=182, y=36 -> X11 (228, 45), ending at
-    # X11 (1053, 675). Top bar logical y 36..82 (X11 45..103): search field at X11 (773, 56), gear
-    # at X11 (1220, 56). Tabs strip X11 y 103..150; the Visuals tab spans X11 x 144..250.
+    # X11 (1053, 675). Top bar logical y 36..82 (X11 45..103): search field at logical x 599..795
+    # (X11 749..994), gear at logical x 804..832 (X11 1005..1040, centre 1022).
+    # Tabs strip X11 y 103..150: Бой 240..330, Движение 331..460, Визуал 462..569 (centre 515),
+    # Игрок 570..670, Клиент 671..778.
     # Cards: three columns from logical x 192, 206.67x96 with an 8 gap -> X11 columns start at
     # 240 / 511 / 781, rows at X11 y 144 and 278 (204 high centre is the first row).
     # Screen (1024x576 logical) centre: X11 (640, 360).
@@ -407,7 +409,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     esc
     # --- 5. folder menu (right button) on the Visuals tab: brings back the hidden Trails and Halo
     open_clickgui
-    xdotool mousemove --sync 200 130 2>/dev/null || true
+    xdotool mousemove --sync 515 130 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.6
@@ -426,7 +428,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     # --- 7. the settings pages: gear opens the modal on the Interface page; chips sit at X11 y=161
     # at Интерфейс 375, Темы 464, Конфиги 545, Аккаунты 640, Клавиши 736.
     open_clickgui
-    xdotool mousemove --sync 1220 56 2>/dev/null || true
+    xdotool mousemove --sync 1022 56 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
