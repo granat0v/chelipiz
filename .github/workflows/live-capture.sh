@@ -365,7 +365,8 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     # Window 1280x720 with guiScale 2 gives uiScale 1.25 (logical field 1024x576): one logical unit
     # is 1.25 X11 pixels. The window is 660x504 at logical x=182, y=36 -> X11 (228, 45), ending at
     # X11 (1053, 675). Top bar logical y 36..82 (X11 45..103): search field at logical x 599..795
-    # (X11 749..994), gear at logical x 804..832 (X11 1005..1040, centre 1022).
+    # (X11 749..994), gear at logical x 804..832 (X11 1005..1040, centre 1022); both sit at logical
+    # y 45..73 (X11 56..91), so the click lands in the middle at X11 y 73.
     # Tabs strip X11 y 103..150: Бой 240..330, Движение 331..460, Визуал 462..569 (centre 515),
     # Игрок 570..670, Клиент 671..778.
     # Cards: three columns from logical x 192, 206.67x96 with an 8 gap -> X11 columns start at
@@ -417,7 +418,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     esc
     # --- 6. search across folders
     open_clickgui
-    xdotool mousemove --sync 773 56 2>/dev/null || true
+    xdotool mousemove --sync 773 73 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 0.4
@@ -428,7 +429,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     # --- 7. the settings pages: gear opens the modal on the Interface page; chips sit at X11 y=161
     # at Интерфейс 375, Темы 464, Конфиги 545, Аккаунты 640, Клавиши 736.
     open_clickgui
-    xdotool mousemove --sync 1022 56 2>/dev/null || true
+    xdotool mousemove --sync 1022 73 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
