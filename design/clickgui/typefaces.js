@@ -14,27 +14,33 @@
   if (!box || !stageEl || !barEl) return;
 
   // ---------------------------------------------------------------- десять начертаний
+  // «vary» — необязательные оси вариативного шрифта (font-variation-settings)
   const SPECIMENS = [
-    { id: 'inter', name: 'Inter', family: '"Inter", sans-serif', weight: 500, size: 18, spacing: '-.005em',
-      note: 'Нейтральный гротеск, вес 500 — тот самый «системный» вид: ровные формы, плотная посадка.' },
-    { id: 'intertight', name: 'Inter Tight', family: '"Inter Tight", sans-serif', weight: 500, size: 18, spacing: '-.01em',
-      note: 'Межбуквенные интервалы ужаты — строка короче, заголовок собраннее.' },
-    { id: 'geist', name: 'Geist', family: '"Geist", sans-serif', weight: 500, size: 18, spacing: '-.005em',
-      note: 'Техничный гротеск с открытыми апертурами — чистый, чуть инженерный.' },
-    { id: 'golos', name: 'Golos Text', family: '"Golos Text", sans-serif', weight: 500, size: 17.5, spacing: '0',
-      note: 'Русский гротеск под кириллицу — одинаково ровно и в латинице, и в русских названиях.' },
-    { id: 'wix', name: 'Wix Madefor Text', family: '"Wix Madefor Text", sans-serif', weight: 500, size: 17, spacing: '-.005em',
-      note: 'Сделан под интерфейсы: спокойные пропорции, крупный x-высота, хорошо читается мелко.' },
-    { id: 'opensans', name: 'Open Sans', family: '"Open Sans", sans-serif', weight: 500, size: 17, spacing: '0',
-      note: 'Гуманистический гротеск, проверенный временем — нейтральный и очень читаемый.' },
-    { id: 'sourcesans', name: 'Source Sans 3', family: '"Source Sans 3", sans-serif', weight: 500, size: 17.5, spacing: '.005em',
-      note: 'Открытые формы, чуть шире — строки дышат, буквы не слипаются.' },
-    { id: 'rubik', name: 'Rubik', family: '"Rubik", sans-serif', weight: 500, size: 17.5, spacing: '.005em',
-      note: 'Скруглённые углы штрихов — мягкая геометрия, дружелюбнее остальных.' },
-    { id: 'commissioner', name: 'Commissioner', family: '"Commissioner", sans-serif', weight: 500, size: 17.5, spacing: '.005em',
-      note: 'Компактный гротеск с низким контрастом — спокойный рабочий вид.' },
-    { id: 'geologica', name: 'Geologica', family: '"Geologica", sans-serif', weight: 500, size: 17, spacing: '0',
-      note: 'Геометрический с широкими апертурами — сдержанный, почти без характера.' },
+    { id: 'unbounded', name: 'Unbounded', family: '"Unbounded", sans-serif', weight: 300, size: 14.5, spacing: '0',
+      vary: '"wdth" 100',
+      note: 'Широкий геометрический гротеск, вес 300 — размашистые округлые буквы, характер без декора.' },
+    { id: 'daysone', name: 'Days One', family: '"Days One", sans-serif', weight: 400, size: 15.5, spacing: '0',
+      note: 'Плотный широкий дисплейный, одно начертание — тяжёлые, уверенные имена в духе гоночных вывесок.' },
+    { id: 'jura', name: 'Jura', family: '"Jura", sans-serif', weight: 500, size: 17.5, spacing: '.01em',
+      vary: '"wdth" 100',
+      note: 'Технологичный широкий гротеск с плавными переходами — «футуристичный» без кислоты.' },
+    { id: 'tektur', name: 'Tektur', family: '"Tektur", sans-serif', weight: 500, size: 17.5, spacing: '.01em',
+      vary: '"wdth" 100',
+      note: 'Угловатый инженерный гротеск (есть ось ширины) — собранный, «чертёжный» вид.' },
+    { id: 'exo2', name: 'Exo 2', family: '"Exo 2", sans-serif', weight: 450, size: 17, spacing: '.005em',
+      note: 'Широкий техно-гротеск, вес 450 — открытые формы, много воздуха между буквами.' },
+    { id: 'advent', name: 'Advent Pro', family: '"Advent Pro", sans-serif', weight: 450, size: 17.5, spacing: '.01em',
+      vary: '"wdth" 135',
+      note: 'Растянут по оси ширины до 135 — буквально «широкий и стильный», но всё ещё читаемый.' },
+    { id: 'scada', name: 'Scada', family: '"Scada", sans-serif', weight: 400, size: 17, spacing: '.01em',
+      note: 'Геометрический с широкими апертурами (400/700) — строгий, приборный, с кириллицей.' },
+    { id: 'sofia', name: 'Sofia Sans', family: '"Sofia Sans", sans-serif', weight: 500, size: 16.5, spacing: '.005em',
+      vary: '"wdth" 100',
+      note: 'Современный широкий гротеск, вес 500 — ровный, чуть размашистый, без «нейросетевой» мягкости.' },
+    { id: 'murecho', name: 'Murecho', family: '"Murecho", sans-serif', weight: 500, size: 17.5, spacing: '.005em',
+      note: 'Японский по происхождению гротеск с полной кириллицей — широкие открытые знаки, ровный ритм.' },
+    { id: 'ruda', name: 'Ruda', family: '"Ruda", sans-serif', weight: 500, size: 16.5, spacing: '.005em',
+      note: 'Широкий гротеск с крупной x-высотой и каплевидными окончаниями — «спортивный» характер.' },
   ];
 
   // ---------------------------------------------------------------- образец
@@ -59,7 +65,7 @@
     const pre = '.lab-screen[data-skin="glow"][data-spec="' + s.id + '"] ';
     return [
       '.fld-card-name', '.fld-brand', '.fld-pop-name', '.gui-modal-head b',
-    ].map(sel => pre + sel).join(',\n') + ' { font-family: ' + s.family + '; font-weight: ' + s.weight + '; letter-spacing: ' + s.spacing + '; }\n' +
+    ].map(sel => pre + sel).join(',\n') + ' { font-family: ' + s.family + '; font-weight: ' + s.weight + '; letter-spacing: ' + s.spacing + ';' + (s.vary ? ' font-variation-settings: ' + s.vary + ';' : '') + ' }\n' +
       // как в референсе: одна гарнитура на весь интерфейс окна (кроме моно-метаданных)
       pre + '.gui, ' + pre + '.gui :where(button, input, select, .fld-card-desc, .fld-tab) { font-family: ' + s.family + '; }\n' +
       pre + '.fld-tab { font-weight: 400; }\n' +
