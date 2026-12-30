@@ -1,37 +1,44 @@
 window.CLICKGUI_SHOTS = [
   {
-    "id": "clickgui_folders",
+    "id": "clickgui_main",
     "group": "window",
     "title": "Колонки категорий",
-    "description": "ClickGUI на английском: вертикальные колонки «Search», Combat, Movement, Visuals, Player, Client с закруглёнными углами и шапкой-плашкой, строки модулей по 20 логических пикселей. При открытии каждую колонку накрывает лист цвета темы и выгорает шейдером (kind 23), открывая готовую колонку.",
+    "description": "ClickGUI на английском из живого прогона: шесть колонок со шапкой-плашкой — Search, Combat, Movement, Visuals, Player, Client; строки модулей по 20 логических пикселей, включённые помечены акцентной чертой слева, рядом с именем — бинд.",
+    "image": "shots/clickgui_main.png"
+  },
+  {
+    "id": "clickgui_folders",
+    "group": "window",
+    "title": "Лист настроек под строкой",
+    "description": "Клик по Halo включил модуль и разложил лист настроек прямо под строкой: «бумага» растёт вниз от строки, слайдеры с тонким треком, у режимов шеврон, набор — чипы.",
     "image": "shots/clickgui_folders.png"
   },
   {
     "id": "clickgui_popup",
     "group": "window",
-    "title": "Настройки под строкой (лист вниз)",
-    "description": "Клик по Chams включил модуль и сразу разложил настройки под строкой: «бумага» растёт вниз от строки, слайдеры получили тонкий трек, булевы — свитч 28×15 на акцентной подложке, у режимов шеврон.",
+    "title": "Настройки ESP: чипы и слайдеры",
+    "description": "Тот же лист у ESP: чипы «Types» и «Targets», размер, свечение — всё в одной бумажной карточке под строкой, без отдельного окна.",
     "image": "shots/clickgui_popup.png"
   },
   {
     "id": "clickgui_popup_right",
     "group": "window",
-    "title": "Настройки в колонке «Player» (лист вверх)",
-    "description": "Refill — строка вверху колонки, лист раскрывается вниз; в нижней части колонки лист растёт вверх и висит над строками, не сдвигая поток. Прокрутка держит модуль на виду.",
+    "title": "Настройки в колонке Player",
+    "description": "Колонка Player: Refill, Replay, Sounds, AutoEat, Friends и AutoTool — лист раскрывается в своей колонке; у нижней строки он растёт вверх, не толкая список.",
     "image": "shots/clickgui_popup_right.png"
   },
   {
     "id": "clickgui_module_menu",
     "group": "menu",
     "title": "Меню модуля",
-    "description": "ПКМ по строке модуля: Bind key, Reset, Turn on/off, Hide from folder — одно меню с разделителем.",
+    "description": "ПКМ по строке модуля: назначить клавишу, сбросить настройки, включить/выключить, скрыть из колонки.",
     "image": "shots/clickgui_module_menu.png"
   },
   {
     "id": "clickgui_folder_menu",
     "group": "menu",
     "title": "Меню колонки",
-    "description": "ПКМ по шапке Visuals: единственный пункт «Show hidden (2)» — включение всего сразу живёт на строке, а не в меню.",
+    "description": "ПКМ по шапке колонки: включить всё, выключить всё, показать скрытые.",
     "image": "shots/clickgui_folder_menu.png"
   },
   {
@@ -49,17 +56,17 @@ window.CLICKGUI_SHOTS = [
     "image": "shots/clickgui_page_interface.png"
   },
   {
-    "id": "clickgui_page_themes",
+    "id": "clickgui_themes",
     "group": "pages",
     "title": "Настройки · Themes",
-    "description": "Каталог тем плиткой: обложка, акцент и название; активная тема обведена акцентом.",
-    "image": "shots/clickgui_page_themes.png"
+    "description": "Каталог тем в четыре колонки: обложка, акцент и название; активная тема обведена акцентом.",
+    "image": "shots/clickgui_themes.png"
   },
   {
     "id": "clickgui_page_ambience",
     "group": "pages",
     "title": "Настройки · Ambience",
-    "description": "Новая страница атмосферы: мастер-свитч «World ambience» и десять слоёв — Sky & light, Snow & frost, Season & leaves, Blood flowers, Rain & wind, Wet ground, Lightning, Air particles, Cinema grading, Event bursts; у каждого свои свитч, счётчик настроек и раскрытие.",
+    "description": "Страница атмосферы: мастер-свитч «World ambience» и десять слоёв — Sky & light, Snow & frost, Season & leaves, Blood flowers, Rain & wind, Wet ground, Lightning, Air particles, Cinema grading, Event bursts; у каждого свои свитч, счётчик настроек и раскрытие.",
     "image": "shots/clickgui_page_ambience.png"
   },
   {
@@ -73,7 +80,7 @@ window.CLICKGUI_SHOTS = [
     "id": "clickgui_page_accounts",
     "group": "pages",
     "title": "Настройки · Accounts",
-    "description": "Карточка текущего аккаунта, добавление по нику, поиск по списку и активный аккаунт.",
+    "description": "Карточка текущего аккаунта, добавление по нику, поиск по списку и активный аккаунт; пустой список — одна строка-подсказка.",
     "image": "shots/clickgui_page_accounts.png"
   },
   {
@@ -87,7 +94,7 @@ window.CLICKGUI_SHOTS = [
     "id": "clickgui_bind_modal",
     "group": "pages",
     "title": "Модалка бинда",
-    "description": "Захват клавиши для Drops: левая кнопка занята, Esc отменяет, Reset очищает бинд.",
+    "description": "Захват клавиши: «Mouse button — Chams», левая кнопка занята, Esc отменяет, Reset очищает бинд.",
     "image": "shots/clickgui_bind_modal.png"
   }
 ];

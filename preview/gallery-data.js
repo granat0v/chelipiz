@@ -3,8 +3,16 @@ window.ZOMBIE_PREVIEWS = [
     "id": "clickgui_live_folders",
     "title": "ClickGUI · колонки",
     "category": "interface",
-    "description": "Новая форма ClickGUI: вертикальные колонки «Search», Combat, Movement, Visuals, Player, Client с закруглёнными углами, шапкой-плашкой и строками по 20 px. При открытии колонку накрывает лист и выгорает шейдером; шапку можно перетащить.",
+    "description": "Живой ClickGUI из игры: шесть колонок — Search, Combat, Movement, Visuals, Player, Client; строки по 20 px, включённые помечены акцентной чертой слева, рядом с именем — бинд.",
     "image": "real/clickgui_live_folders.jpg",
+    "original": "../captures/clickgui_main.png"
+  },
+  {
+    "id": "clickgui_live_sheet",
+    "title": "ClickGUI · лист настроек под строкой",
+    "category": "interface",
+    "description": "Клик по Halo включил модуль и разложил лист настроек под строкой: бумажная карточка растёт вниз, слайдеры с тонким треком, режимы с шевроном, набор — чипами.",
+    "image": "real/clickgui_live_sheet.jpg",
     "original": "../captures/clickgui_folders.png"
   },
   {
@@ -59,15 +67,15 @@ window.ZOMBIE_PREVIEWS = [
     "id": "clickgui_live_themes",
     "title": "ClickGUI · Темы",
     "category": "interface",
-    "description": "Каталог тем в четыре колонки: обложка, акцент и название темы.",
+    "description": "Каталог тем в четыре колонки: обложка, акцент и название; активная тема обведена акцентом.",
     "image": "real/clickgui_live_themes.jpg",
-    "original": "../captures/clickgui_page_themes.png"
+    "original": "../captures/clickgui_themes.png"
   },
   {
     "id": "clickgui_live_ambience",
     "title": "ClickGUI · Ambience",
     "category": "interface",
-    "description": "Страница «Ambience»: общий выключатель мира и девять слоёв — Sky & light, Snow & frost, Season & leaves, Rain & wind, Wet ground, Lightning, Air particles.",
+    "description": "Страница «Ambience»: мастер-свитч World ambience и десять слоёв атмосферы со своими свитчами, счётчиками настроек и раскрытием.",
     "image": "real/clickgui_live_ambience.jpg",
     "original": "../captures/clickgui_page_ambience.png"
   },

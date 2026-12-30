@@ -7,18 +7,19 @@ Fabric) в Xvfb-сессии на GitHub Actions — без макетов и д
 
 | Кадр | Что видно |
 | --- | --- |
-| `clickgui_folders` | Колонки «Search», Combat, Movement, Visuals, Player, Client со строками по 20 px; колонку накрывает лист и выгорает шейдером |
-| `clickgui_popup` | Настройки Chams раскрыты листом вниз под строкой |
+| `clickgui_main` | Колонки «Search», Combat, Movement, Visuals, Player, Client со строками по 20 px, включённые помечены чертой, рядом бинд |
+| `clickgui_folders` | Лист настроек Halo раскрыт под строкой (бумажная карточка вниз от строки) |
+| `clickgui_popup` | Настройки ESP: чипы «Types»/«Targets» и слайдеры (лист вниз) |
 | `clickgui_popup_right` | Настройки в колонке «Player» (нижний лист растёт вверх) |
 | `clickgui_module_menu` | ПКМ-меню модуля |
 | `clickgui_folder_menu` | ПКМ-меню колонки, «Показать скрытые» |
 | `clickgui_search` | Поиск «esp» по всем колонкам и счётчик найденного |
-| `clickgui_page_interface` | Настройки → Интерфейс |
-| `clickgui_page_themes` | Настройки → Темы |
-| `clickgui_page_ambience` | Настройки → Ambience: общий выключатель мира и девять слоёв |
-| `clickgui_page_configs` | Настройки → Конфиги |
-| `clickgui_page_accounts` | Настройки → Аккаунты |
-| `clickgui_page_keys` | Настройки → Клавиши |
+| `clickgui_page_interface` | Настройки → Interface: Material, ClickGUI, Commands |
+| `clickgui_themes` | Настройки → Themes |
+| `clickgui_page_ambience` | Настройки → Ambience: мастер-свитч «World ambience» и десять слоёв атмосферы |
+| `clickgui_page_configs` | Настройки → Configs: список, поле имени, Create |
+| `clickgui_page_accounts` | Настройки → Accounts (пустой список — одна строка-подсказка) |
+| `clickgui_page_keys` | Настройки → Keys: бинды мыши и клавиатуры |
 | `clickgui_bind_modal` | Модалка захвата бинда: «Mouse button — Chams» |
 
 ## Что тут лежит
