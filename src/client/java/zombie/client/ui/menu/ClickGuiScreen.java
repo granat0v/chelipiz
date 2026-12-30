@@ -305,7 +305,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private String hoverHint = "";
     private float hoverHintX;
     private float hoverHintW;
-    private float hoverHintH;
     private final Anim hoverHintAnim = new Anim(0f, 13f);
     private float openMix;
     private float openKick;
@@ -786,26 +785,29 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private void drawHoverHint(Canvas c, Module target) {
         String want = hoverSetting != null ? t(hoverSetting)
                 : (target == null || target.description() == null ? "" : target.displayDescription());
+        // with the pointer off the cards the line still describes the open module, pinned to the right
+        boolean pinned = false;
         if (want.isEmpty()) {
-            // a card whose description is empty still names itself above the window
-            Module open = target == null ? openModule() : target;
-            if (open != null && target != null) {
-                want = t(open.name());
+            Module open = openModule();
+            if (open != null && open.description() != null && !open.description().isEmpty()) {
+                want = open.displayDescription();
+                pinned = true;
             }
         }
-        if (!want.isEmpty()) {
-            if (!want.equals(hoverHint)) {
-                hoverHint = Fonts.TEXT.trim(want, SMALL_SIZE, Math.max(80f, winW - 48f));
-                hoverHintW = Fonts.TEXT.width(hoverHint, SMALL_SIZE);
-                hoverHintH = SMALL_SIZE;
-                hoverHintAnim.snap(0f);
-            }
-            hoverHintX = clamp(lastMx, winX + 14f + hoverHintW * 0.5f,
-                    Math.max(winX + 14f + hoverHintW * 0.5f, winX + winW - 14f - hoverHintW * 0.5f));
+        if (!want.isEmpty() && !want.equals(hoverHint)) {
+            hoverHint = Fonts.TEXT.trim(want, SMALL_SIZE, Math.max(80f, winW - 48f));
+            hoverHintW = Fonts.TEXT.width(hoverHint, SMALL_SIZE);
+            hoverHintAnim.snap(0f);
         }
         float k = Easing.outCubic(hoverHintAnim.update(dt, want.isEmpty() ? 0f : 1f));
         if (k <= 0.004f || hoverHint.isEmpty()) {
             return;
+        }
+        if (pinned) {
+            hoverHintX = winX + winW - GRID_PAD - hoverHintW * 0.5f - 8f;
+        } else {
+            hoverHintX = clamp(lastMx, winX + 14f + hoverHintW * 0.5f,
+                    Math.max(winX + 14f + hoverHintW * 0.5f, winX + winW - 14f - hoverHintW * 0.5f));
         }
         float cy = Math.max(11f, winY - 7f) - 3f * k;
         float padW = hoverHintW + 18f;
@@ -1771,8 +1773,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         modalY = (screenH - modalH) * 0.5f;
 
         Shape box = Shape.rect(modalX, modalY, modalW, modalH, Theme.RADIUS);
-        Glass.pane(c, box, 30f);
-        c.stroke(box, 0.9f, Colors.alpha(Theme.TEXT, 0.15f));
+        c.shadow(box, 32f, Theme.SHADOW, true);
+        c.fill(box, Theme.solidPanel());
+        c.stroke(box, 0.9f, Colors.alpha(Theme.TEXT, 0.16f));
         c.pushClip(modalX, modalY, modalW, modalH);
 
         c.text(Fonts.TEXT_BOLD, t("Settings"), modalX + 18f, modalY + 25f, TITLE_SIZE, Theme.TEXT);
@@ -1838,6 +1841,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             case CONFIGS -> drawConfigsPage(c, mx, my);
             case ACCOUNTS -> drawAccountsPage(c, mx, my);
             case KEYS -> drawKeysPage(c, mx, my);
+        }
+        if (modalScrollMax > 0.5f) {
+            // the page dissolves into the modal instead of being cut by its edge
+            float fade = 26f * gridFade.get();
+            c.gradientV(Shape.rect(bodyX - 2f, bodyY + bodyH - fade, bodyW + 4f, fade, 0f),
+                    Colors.alpha(Theme.solidPanel(), 0f), Colors.alpha(Theme.solidPanel(), 0.96f));
         }
         c.popClip();
         c.popClip();
@@ -2022,11 +2031,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             for (ConfigManager.Entry entry : list) {
                 boolean isActive = entry.name().equalsIgnoreCase(active);
                 boolean over = inside(mx, my, x, cy, w, ROW_H);
-                Shape row = Shape.rect(x, cy, w, ROW_H, 9f);
-                c.fill(row, Colors.lerp(cardSurface(), Theme.TEXT, over ? 0.10f : 0f));
-                if (isActive) {
-                    c.stroke(row, 1f, Colors.alpha(Theme.accent, 0.5f));
-                }
+                Shape row = Shape.rect(x, cy, w, ROW_H, 8f);
+                c.fill(row, isActive ? Colors.lerp(cardSurface(), Theme.accent, 0.10f)
+                        : Colors.lerp(cardSurface(), Theme.TEXT, over ? 0.07f : 0f));
                 float mid = cy + ROW_H * 0.5f;
                 float right = x + w - 10f;
                 boolean confirming = entry.name().equals(confirmDelete);
@@ -2185,8 +2192,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         } else {
             for (Module m : bound) {
                 boolean over = inside(mx, my, x, cy, w, ROW_H);
-                Shape row = Shape.rect(x, cy, w, ROW_H, 9f);
-                c.fill(row, Colors.lerp(cardSurface(), Theme.TEXT, over ? 0.10f : 0f));
+                Shape row = Shape.rect(x, cy, w, ROW_H, 8f);
+                c.fill(row, Colors.lerp(cardSurface(), Theme.TEXT, over ? 0.07f : 0f));
                 float mid = cy + ROW_H * 0.5f;
                 String bind = bindLabel(m);
                 float kw = Fonts.MONO.width(bind, KEYCAP_SIZE) + 12f;
