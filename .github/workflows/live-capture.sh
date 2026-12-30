@@ -382,8 +382,11 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
         xdotool key --clearmodifiers Escape 2>/dev/null || true
         sleep 0.9
     }
-    # --- 1. the window itself, with the Visuals folder open on the first tab
+    # --- 1. the window itself, with the Visuals folder open on the first tab; the pointer rests
+    # on a card, so the description line above the window is in the frame too
     open_clickgui
+    xdotool mousemove --sync 300 204 2>/dev/null || true
+    sleep 1.2
     fast_shot "clickgui_folders"
     # --- 2. the settings panel of the first card: the window slides right, the panel sits left
     xdotool mousemove --sync 300 204 2>/dev/null || true
