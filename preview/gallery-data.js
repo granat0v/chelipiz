@@ -1,25 +1,25 @@
 window.ZOMBIE_PREVIEWS = [
   {
     "id": "clickgui_live_folders",
-    "title": "ClickGUI «Папки»",
+    "title": "ClickGUI · колонки",
     "category": "interface",
-    "description": "Окно ClickGUI «Папки» из живой игры: язычки-папки по категориям и карточки модулей в три колонки.",
+    "description": "Новая форма ClickGUI: вертикальные колонки по категориям (Поиск, Бой, Движение, Визуал, Игрок, Клиент) с плоскими строками модулей; включённые подсвечены фисташкой, колонки перетаскиваются за шапку.",
     "image": "real/clickgui_live_folders.jpg",
     "original": "../captures/clickgui_folders.png"
   },
   {
     "id": "clickgui_live_popup",
-    "title": "ClickGUI · панель слева",
+    "title": "ClickGUI · настройки модуля",
     "category": "interface",
-    "description": "Панель настроек TargetESP: окно уступило левую сторону, шкалы и переключатели модуля.",
+    "description": "Клик по модулю ESP: он включился, а его настройки раскрылись прямо под строкой — чипы «Типы» и «Цели», дальность, заливка, свечение.",
     "image": "real/clickgui_live_popup.jpg",
     "original": "../captures/clickgui_popup.png"
   },
   {
     "id": "clickgui_live_popup_right",
-    "title": "ClickGUI · панель справа",
+    "title": "ClickGUI · настройки в другой колонке",
     "category": "interface",
-    "description": "Панель настроек ESP справа от окна: чипы «Типы» и «Цели», дальность и стиль коробки.",
+    "description": "Колонка «Игрок»: AutoTool включён, его настройки раскрыты под строкой в той же колонке, прокрутка держит модуль на виду.",
     "image": "real/clickgui_live_popup_right.jpg",
     "original": "../captures/clickgui_popup_right.png"
   },
@@ -27,15 +27,15 @@ window.ZOMBIE_PREVIEWS = [
     "id": "clickgui_live_module_menu",
     "title": "ClickGUI · меню модуля",
     "category": "interface",
-    "description": "ПКМ по карточке: назначить клавишу, сброс, включить, скрыть в папке.",
+    "description": "ПКМ по строке модуля: назначить клавишу, сброс, включить/выключить, скрыть в папке.",
     "image": "real/clickgui_live_module_menu.jpg",
     "original": "../captures/clickgui_module_menu.png"
   },
   {
     "id": "clickgui_live_folder_menu",
-    "title": "ClickGUI · меню папки",
+    "title": "ClickGUI · меню колонки",
     "category": "interface",
-    "description": "ПКМ по язычку «Визуал»: включить всё, выключить всё, показать скрытые (2).",
+    "description": "ПКМ по шапке «Визуал»: включить всё, выключить всё, показать скрытые (2).",
     "image": "real/clickgui_live_folder_menu.jpg",
     "original": "../captures/clickgui_folder_menu.png"
   },
@@ -43,7 +43,7 @@ window.ZOMBIE_PREVIEWS = [
     "id": "clickgui_live_search",
     "title": "ClickGUI · поиск",
     "category": "interface",
-    "description": "Поиск «esp» находит четыре модуля и сам открывает нужную папку.",
+    "description": "Поиск «esp»: колонки фильтруются разом, панель «Поиск» собирает четыре совпадения из всех категорий, вверху — «найдено 4».",
     "image": "real/clickgui_live_search.jpg",
     "original": "../captures/clickgui_search.png"
   },
