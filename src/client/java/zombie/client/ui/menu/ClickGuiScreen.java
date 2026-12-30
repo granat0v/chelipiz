@@ -304,6 +304,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     /** Hover description line: the text on screen and its fade. */
     private String hoverHint = "";
     private float hoverHintX;
+    private float hoverHintW;
+    private float hoverHintH;
     private final Anim hoverHintAnim = new Anim(0f, 13f);
     private float openMix;
     private float openKick;
@@ -317,6 +319,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private float wheelCooldown;
 
     private final Anim windowX = new Anim(WIN_CENTER, 16f);
+    /** Soft fade at the bottom of the card grid: content dissolves instead of cutting off. */
+    private final Anim gridFade = new Anim(0f, 10f);
     private final Anim windowIn = new Anim(0f, 12f);
     private final Anim searchGlow = new Anim(0f, 16f);
     private final Anim gearGlow = new Anim(0f, 16f);
@@ -725,6 +729,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
 
         float enter = Easing.outCubic(windowIn.update(dt, 1f));
+        gridFade.update(dt, modal == Modal.NONE ? 1f : 0f);
 
         // window position: centred on its own, or shifted to give the settings panel its side
         float extra = (screenW - DESIGN_W) * 0.5f;
@@ -782,20 +787,29 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         String want = hoverSetting != null ? t(hoverSetting)
                 : (target == null || target.description() == null ? "" : target.displayDescription());
         if (!want.isEmpty()) {
-            hoverHintX = clamp(lastMx, winX + 24f, winX + winW - 24f);
             if (!want.equals(hoverHint)) {
-                hoverHint = want;
+                hoverHint = Fonts.TEXT.trim(want, SMALL_SIZE, Math.max(80f, winW - 48f));
+                hoverHintW = Fonts.TEXT.width(hoverHint, SMALL_SIZE);
+                hoverHintH = SMALL_SIZE;
                 hoverHintAnim.snap(0f);
             }
+            hoverHintX = clamp(lastMx, winX + 14f + hoverHintW * 0.5f,
+                    Math.max(winX + 14f + hoverHintW * 0.5f, winX + winW - 14f - hoverHintW * 0.5f));
         }
         float k = Easing.outCubic(hoverHintAnim.update(dt, want.isEmpty() ? 0f : 1f));
         if (k <= 0.004f || hoverHint.isEmpty()) {
             return;
         }
         float cy = Math.max(11f, winY - 7f) - 3f * k;
+        float padW = hoverHintW + 18f;
+        float padH = 19f;
+        Shape chip = Shape.rect(hoverHintX - padW * 0.5f, cy - padH * 0.5f, padW, padH, 5f);
         c.pushAlpha(k);
+        // a quiet pane keeps the line readable over the world
+        c.fill(chip, Colors.lerp(Theme.solidPanel(), Theme.TEXT, 0.04f));
+        c.stroke(chip, 0.75f, Colors.alpha(Theme.TEXT, 0.14f));
         c.textCentered(Fonts.TEXT, hoverHint, hoverHintX, cy, SMALL_SIZE,
-                Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, k));
+                Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, k));
         c.popAlpha();
     }
 
@@ -872,6 +886,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         gridScrollMax = Math.max(0f, content - gridH);
         gridScroll = clamp(gridScroll, 0f, gridScrollMax);
         drawCards(c, mods, q, mx, my);
+        if (gridScrollMax > 0.5f) {
+            // the last row dissolves into the window instead of being cut by its edge
+            float fade = 30f * gridFade.get();
+            c.gradientV(Shape.rect(gridX, gridY + gridH - fade, gridW, fade, 0f),
+                    Colors.alpha(Theme.solidPanel(), 0f), Colors.alpha(Theme.solidPanel(), 0.92f));
+        }
 
         c.popClip();
         c.stroke(win, 0.75f, Colors.alpha(Theme.TEXT, 0.10f));
