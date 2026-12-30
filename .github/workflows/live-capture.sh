@@ -382,58 +382,69 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
         xdotool key --clearmodifiers Escape 2>/dev/null || true
         sleep 0.9
     }
-    # --- 1. the window itself, with the Visuals folder open on the first tab; the pointer rests
-    # on a card, so the description line above the window is in the frame too
+    # X11 = logical * 1.25 (1280x720 window, guiScale 2 -> logical field 1024x576).
+    # Columns: search 17..177, Бой 194..394, Движение 411..611, Визуал 629..829,
+    # Игрок 846..1046, Клиент 1063..1263. Title bars sit at X11 y 37..66 (centre 52);
+    # rows begin at X11 y 91: first row centre 103, then every 24 pixels (19 logical).
+    # Визуал rows: 1 TargetESP (103), 2 Breadcrumbs (127), 3 ESP (151), 4 Chams (175).
+    # Игрок rows: 1 AutoArmor (103), 2 AutoEat (127). Иконка-шестерёнка настроек стоит
+    # в шапке колонки «Клиент»: X11 (1247, 52). Поле поиска: X11 (96, 85).
+    # header = the column title bar, row1..row4 = module rows of that column
+    col_combat=293 col_move=511 col_visuals=729 col_player=946 col_client=1163
+    row1=103 row2=127 row3=151 row4=175
+    # --- 1. the columns themselves: pointer rests on a row so the hint line above is in frame
     open_clickgui
-    xdotool mousemove --sync 300 204 2>/dev/null || true
+    xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
     sleep 1.2
     fast_shot "clickgui_folders"
-    # --- 2. the settings panel of the first card: the window slides right, the panel sits left
-    xdotool mousemove --sync 300 204 2>/dev/null || true
+    # --- 2. a click turns ESP on and folds its settings out right under the row
+    xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.8
     fast_shot "clickgui_popup"
     esc
-    # --- 3. a card from the right column (X11 900): the panel sits on the right of the window
-    # (cardIsOnLeft compares the card centre with screenW * 0.5, so only the right column flips it)
+    # --- 3. the same in another column: AutoArmor in «Игрок» opens under its own row
     open_clickgui
-    xdotool mousemove --sync 900 204 2>/dev/null || true
+    xdotool mousemove --sync $col_player $row1 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.8
     fast_shot "clickgui_popup_right"
     esc
-    # --- 4. module menu (right button) on the third card
+    # --- 4. module menu (right button) on the ESP row
     open_clickgui
-    xdotool mousemove --sync 900 204 2>/dev/null || true
+    xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.6
     fast_shot "clickgui_module_menu"
     esc
-    # --- 5. folder menu (right button) on the Visuals tab: brings back the hidden Trails and Halo
+    # --- 5. column menu (right button) on the «Визуал» title bar: brings back hidden Trails/Halo
     open_clickgui
-    xdotool mousemove --sync 515 130 2>/dev/null || true
+    xdotool mousemove --sync $col_visuals 52 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.6
     fast_shot "clickgui_folder_menu"
     esc
-    # --- 6. search across folders
+    # --- 6. search: every column filters at once, the search panel lists the matches
     open_clickgui
-    xdotool mousemove --sync 773 73 2>/dev/null || true
+    xdotool mousemove --sync 96 85 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
-    sleep 0.4
-    xdotool type --delay 200 "esp" 2>/dev/null || true
+    sleep 0.5
+    xdotool type --delay 200 "es" 2>/dev/null || true
+    sleep 0.3
+    xdotool type --delay 200 "p" 2>/dev/null || true
     sleep 1.4
     fast_shot "clickgui_search"
     esc
-    # --- 7. the settings pages: gear opens the modal on the Interface page; chips sit at X11 y=161
-    # at Интерфейс 375, Темы 464, Конфиги 545, Аккаунты 640, Клавиши 736.
+    # --- 7. the settings pages: the gear in the «Клиент» title bar opens the modal
+    # at Интерфейс; chips sit at X11 y=161 at Интерфейс 375, Темы 464, Конфиги 545,
+    # Аккаунты 640, Клавиши 736.
     open_clickgui
-    xdotool mousemove --sync 1022 73 2>/dev/null || true
+    xdotool mousemove --sync 1247 52 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
@@ -459,13 +470,13 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     sleep 2.0
     fast_shot "clickgui_page_keys"
     esc
-    # --- 8. bind modal: right-click the second card, the first menu item starts a bind capture
+    # --- 8. bind modal: right-click the Chams row, the first menu item starts a bind capture
     open_clickgui
-    xdotool mousemove --sync 600 204 2>/dev/null || true
+    xdotool mousemove --sync $col_visuals $row4 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.2
-    xdotool mousemove --sync 650 224 2>/dev/null || true
+    xdotool mousemove --sync $((col_visuals + 70)) $((row4 + 26)) 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 1.6
