@@ -1080,7 +1080,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         List<String> lines = wrapText(m.displayDescription(), DESC_SIZE, cardW - pad * 2f, 2);
         float descCy = y + 44f;
         for (int i = 0; i < lines.size(); i++) {
-            c.text(Fonts.TEXT, lines.get(i), x + pad, descCy + i * 13.5f, DESC_SIZE, Theme.TEXT_FAINT);
+            c.text(Fonts.TEXT, lines.get(i), x + pad, descCy + i * 13.5f, DESC_SIZE, Theme.TEXT_DIM);
         }
 
         float footCy = y + CARD_H - 19f;
