@@ -297,6 +297,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private String openName;
     private String cursorName;
+    /** Module under the pointer on the grid: feeds the description line above the window. */
+    private Module hoverModule;
+    /** A setting under the pointer (popup or the pages modal): its description wins over the card. */
+    private String hoverSetting;
+    /** Hover description line: the text on screen and its fade. */
+    private String hoverHint = "";
+    private float hoverHintX;
+    private final Anim hoverHintAnim = new Anim(0f, 13f);
     private float openMix;
     private float openKick;
     private boolean openOnLeft;
@@ -447,7 +455,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float w = c.width() / AquaRenderer.uiScale();
         float h = c.height() / AquaRenderer.uiScale();
         float enter = Easing.outCubic(windowIn.get());
-        c.fill(Shape.rect(0f, 0f, w, h), Colors.alpha(0xFF060A12, 0.5f * enter));
+        c.fill(Shape.rect(0f, 0f, w, h), Colors.alpha(scrimColor(), 0.5f * enter));
+    }
+
+    /** Dim behind the window: a deep shade of the theme background rather than a fixed blue-black. */
+    private static int scrimColor() {
+        return Colors.withAlpha(Colors.lerp(Theme.solidPanel(), 0xFF000000, 0.55f), 0xFF);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -521,6 +534,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return;
         }
         m.setEnabled(on);
+        hoverHintAnim.snap(0f);
     }
 
     private void closeMenu() {
@@ -735,6 +749,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         popHits.clear();
         modalHits.clear();
         menuHits.clear();
+        hoverModule = null;
+        hoverSetting = null;
 
         c.pushAlpha(enter);
         c.pushTranslate(0f, (1f - enter) * 12f);
@@ -745,15 +761,42 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             popHits.clear();
             modalHits.clear();
             drawModal(c, mx, my);
+            drawHoverHint(c, null);
         } else {
             drawFrame(c, mx, my);
             drawPopup(c, mx, my);
             drawMenu(c, mx, my);
+            drawHoverHint(c, openName == null && !menuOpen() ? hoverModule : null);
             drawToast(c);
         }
 
         c.popAlpha();
         c.popTransform();
+    }
+
+    /**
+     * The description of the module under the pointer, on one line above the window. It fades in
+     * fast at the pointer, fades out and drains to a faint grey when the pointer leaves.
+     */
+    private void drawHoverHint(Canvas c, Module target) {
+        String want = hoverSetting != null ? t(hoverSetting)
+                : (target == null || target.description() == null ? "" : target.displayDescription());
+        if (!want.isEmpty()) {
+            hoverHintX = clamp(mx, winX + 24f, winX + winW - 24f);
+            if (!want.equals(hoverHint)) {
+                hoverHint = want;
+                hoverHintAnim.snap(0f);
+            }
+        }
+        float k = Easing.outCubic(hoverHintAnim.update(dt, want.isEmpty() ? 0f : 1f));
+        if (k <= 0.004f || hoverHint.isEmpty()) {
+            return;
+        }
+        float cy = Math.max(11f, winY - 7f) - 3f * k;
+        c.pushAlpha(k);
+        c.textCentered(Fonts.TEXT, hoverHint, hoverHintX, cy, SMALL_SIZE,
+                Colors.lerp(Theme.TEXT_FAINT, Theme.TEXT, k));
+        c.popAlpha();
     }
 
     private void drawFrame(Canvas c, float mx, float my) {
@@ -889,39 +932,24 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float labelSize = 11.5f;
         for (Category cat : Category.values()) {
             String title = t(cat.title());
-            float tw = Math.max(72f, Fonts.TEXT_BOLD.width(title, labelSize) + 25f + 10f + 12f);
+            float tw = Math.max(72f, Fonts.TEXT_BOLD.width(title, labelSize) + 25f + 12f);
             if (x + tw > winX + winW - 8f) {
                 break;
             }
             boolean active = cat == category;
             float th = active ? TAB_H_ON : TAB_H;
             float ty = bottom - th + (active ? 0f : 1f);
-            List<Module> mods = folderModules(cat);
-            boolean anyOn = false;
-            for (Module m : mods) {
-                if (m.isEnabled()) {
-                    anyOn = true;
-                    break;
-                }
-            }
             boolean over = inside(mx, my, x, ty, tw, TAB_H + 4f);
             Shape tab = Shape.rect(x, ty, tw, th, 0f).radii(9f, 9f, 0f, 0f);
             if (active) {
                 c.fill(tab, Theme.DARK ? Colors.lerp(Theme.WELL, Theme.TEXT, 0.085f) : Theme.SURFACE);
-                c.gradientV(tab, Colors.alpha(Theme.accent, 0.10f), 0x00000000);
-                c.rect(x + 1f, ty + 5f, 1f, th - 5f, 0f, Colors.alpha(Theme.TEXT, 0.12f));
-                c.rect(x + tw - 2f, ty + 5f, 1f, th - 5f, 0f, Colors.alpha(Theme.TEXT, 0.12f));
                 c.rect(x + 9f, ty, tw - 18f, 2f, 1f, Theme.accent);
             } else if (over) {
                 c.fill(tab, Colors.alpha(Theme.SURFACE, 0.85f));
             }
             float cy = ty + th * 0.5f + 1f;
             c.icon(cat.icon(), x + 14f, cy, 12f, active ? Theme.accent : (over ? Theme.TEXT : Theme.TEXT_DIM));
-            float nameW = c.text(Fonts.TEXT_BOLD, title, x + 25f, cy, labelSize,
-                    active || over ? Theme.TEXT : Theme.TEXT_DIM);
-            if (anyOn) {
-                c.circle(x + 25f + nameW + 7f, cy, 2.1f, active ? Theme.accent : Colors.alpha(Theme.accent, 0.55f));
-            }
+            c.text(Fonts.TEXT_BOLD, title, x + 25f, cy, labelSize, active || over ? Theme.TEXT : Theme.TEXT_DIM);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }
@@ -1046,15 +1074,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             right = kx - 6f;
         }
         String matched = settingHit(m, low);
-        String meta = matched.isEmpty() ? (bind.isEmpty() ? t(m.suffix()) : "") : matched;
-        if (meta != null && !meta.isEmpty()) {
+        if (!matched.isEmpty()) {
             float metaW = Math.max(20f, right - (x + pad));
-            c.text(Fonts.TEXT, Fonts.TEXT.trim(meta, META_SIZE, metaW), x + pad, footCy, META_SIZE,
-                    matched.isEmpty() ? (on ? Theme.TEXT_DIM : Theme.TEXT_FAINT) : Theme.accent);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim(matched, META_SIZE, metaW), x + pad, footCy, META_SIZE,
+                    Theme.accent);
         }
 
         if (over) {
             cursor = StandardCursors.POINTING_HAND;
+            hoverModule = m;
         }
         final float fSwX = swX;
         final float fSwY = swY;
@@ -1203,7 +1231,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushAlpha(alpha);
         c.pushTranslate(slide, 0f);
         Shape panel = Shape.rect(popX, popY, POP_W, popH, Theme.RADIUS);
-        Glass.pane(c, panel, 28f);
+        // the settings panel replaces the window's width, so it reads as its own surface
+        c.shadow(panel, 28f, Theme.SHADOW, true);
+        c.fill(panel, Theme.solidPanel());
         c.stroke(panel, 0.8f, Colors.alpha(Theme.TEXT, 0.13f));
 
         c.pushClip(popX, popY, POP_W, popH);
@@ -1294,6 +1324,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void drawSetting(Canvas c, Setting<?> s, float x, float y, float w, float mx, float my, List<Hit> out) {
+        // a setting under the pointer explains itself in the line above the window
+        String described = s.getDescription();
+        if (described != null && !described.isEmpty() && inside(mx, my, x, y, w, settingHeight(s, w))) {
+            hoverSetting = described;
+        }
         if (s instanceof NumberSetting num) {
             drawNumber(c, num, x, y, w, mx, my, out);
         } else if (s instanceof BoolSetting bool) {
@@ -1322,10 +1357,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private void drawNumber(Canvas c, NumberSetting num, float x, float y, float w, float mx, float my, List<Hit> out) {
         boolean over = inside(mx, my, x, y, w, METER_H);
         meterBase(c, x, y, w, over ? 1f : 0f);
-        float pct = clamp(num.progress(), 0f, 1f);
-        if (pct > 0.001f) {
-            c.fill(Shape.rect(x, y, w * pct, METER_H, 8f), Colors.alpha(Theme.TEXT, 0.11f));
-        }
         float cy = y + METER_H * 0.5f;
         String value = num.format() + num.suffix();
         float valW = Fonts.MONO.width(value, METER_NAME_SIZE);
@@ -1357,7 +1388,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean over = inside(mx, my, x, y, w, METER_H);
         meterBase(c, x, y, w, over ? 1f : 0f);
         if (on) {
-            c.fill(Shape.rect(x, y, w, METER_H, 8f), Colors.alpha(Theme.accent, 0.16f));
+            c.fill(Shape.rect(x, y, w, METER_H, 8f), Colors.alpha(Theme.accent, 0.10f));
         }
         float cy = y + METER_H * 0.5f;
         c.text(Fonts.TEXT, Fonts.TEXT.trim(bool.label(), METER_NAME_SIZE, w - 20f - 42f), x + 10f, cy,
@@ -1374,17 +1405,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean over = inside(mx, my, x, y, w, METER_H);
         meterBase(c, x, y, w, over ? 1f : 0f);
         int count = mode.modes().size();
-        float fill = count > 1 ? (float) mode.index() / (count - 1) : 1f;
-        if (fill > 0.001f) {
-            c.fill(Shape.rect(x, y, w * fill, METER_H, 8f), Colors.alpha(Theme.TEXT, 0.09f));
-        }
         float cy = y + METER_H * 0.5f;
         String value = ModeSetting.label(mode.get());
         float valW = Fonts.TEXT_BOLD.width(value, METER_NAME_SIZE) + 10f;
         c.text(Fonts.TEXT, Fonts.TEXT.trim(mode.label(), METER_NAME_SIZE, w - 20f - valW - 12f), x + 10f, cy,
                 METER_NAME_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-        c.textRight(Fonts.TEXT_BOLD, value, x + w - 20f, cy, METER_NAME_SIZE, Theme.TEXT);
-        c.icon(Icons.CHEVRON_DOWN, x + w - 12f, cy, 8f, Theme.TEXT_FAINT);
+        c.textRight(Fonts.TEXT_BOLD, value, x + w - 10f, cy, METER_NAME_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
         if (over) {
             cursor = StandardCursors.POINTING_HAND;
         }
@@ -1422,14 +1448,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
             boolean on = multi.has(opt);
             boolean over = inside(mx, my, cx, cy - CHIP_H * 0.5f, cw, CHIP_H);
-            Shape chip = Shape.rect(cx, cy - CHIP_H * 0.5f, cw, CHIP_H, CHIP_H * 0.5f);
+            Shape chip = Shape.rect(cx, cy - CHIP_H * 0.5f, cw, CHIP_H, 6f);
             if (on) {
-                c.fill(chip, Theme.TEXT);
+                c.fill(chip, Colors.alpha(Theme.accent, 0.16f));
+                c.stroke(chip, 0.8f, Colors.alpha(Theme.accent, 0.4f));
             } else {
-                c.stroke(chip, 0.9f, over ? Colors.alpha(Theme.TEXT, 0.36f) : Theme.HAIRLINE);
+                c.fill(chip, Colors.alpha(Theme.TEXT, over ? 0.05f : 0f));
+                c.stroke(chip, 0.9f, over ? Colors.alpha(Theme.TEXT, 0.28f) : Theme.HAIRLINE);
             }
             c.textCentered(Fonts.TEXT, label, cx + cw * 0.5f, cy, SMALL_SIZE,
-                    on ? Theme.solidPanel() : (over ? Theme.TEXT : Theme.TEXT_DIM));
+                    on || over ? Theme.TEXT : Theme.TEXT_DIM);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }
@@ -1442,7 +1470,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean over = inside(mx, my, x, y, w, METER_H);
         int argb = color.argb();
         meterBase(c, x, y, w, over ? 1f : 0f);
-        c.fill(Shape.rect(x, y, w * 0.4f, METER_H, 8f), Colors.alpha(argb & 0xFFFFFF, 0.16f));
         float cy = y + METER_H * 0.5f;
         float sw = 13f;
         float sx = x + 10f;
@@ -1563,9 +1590,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (!menuOpen()) {
             return;
         }
+        // the menu sits over the cards: lift it with a shadow and an opaque body, not more glass
         Shape box = Shape.rect(menuX, menuY, menuW, menuH, 9f);
-        Glass.pane(c, box, 20f);
-        c.stroke(box, 0.9f, Colors.alpha(Theme.TEXT, 0.18f));
+        c.shadow(box, 18f, Theme.SHADOW, true);
+        c.fill(box, Theme.solidPanel());
+        c.stroke(box, 0.8f, Colors.alpha(Theme.TEXT, 0.16f));
         float y = menuY + 5f;
         for (int i = 0; i < menuItems.size(); i++) {
             MenuItem item = menuItems.get(i);
@@ -1681,7 +1710,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void drawModal(Canvas c, float mx, float my) {
-        c.fill(Shape.rect(0f, 0f, screenW, screenH), Colors.alpha(0xFF06070A, 0.5f));
+        c.fill(Shape.rect(0f, 0f, screenW, screenH), Colors.alpha(scrimColor(), 0.5f));
         switch (modal) {
             case BIND -> drawBindModal(c, mx, my);
             case PICKER -> drawPickerModal(c, mx, my);
@@ -1714,24 +1743,31 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 overClose ? Theme.TEXT : Theme.TEXT_FAINT);
         modalHits.add(new Hit(clX, clY, ICON_BTN, ICON_BTN, this::closeModal));
 
+        // pages: one segmented strip under the title — the current page sits on a raised segment
         float chipX = modalX + 18f;
         float chipY = modalY + 45f;
+        float segTotal = 0f;
+        for (Page p : Page.values()) {
+            segTotal += Fonts.TEXT_BOLD.width(t(pageTitle(p)), SMALL_SIZE) + 30f;
+        }
+        Shape strip = Shape.rect(chipX, chipY, segTotal, CHIP_H, 8f);
+        c.fill(strip, Colors.alpha(Theme.WELL, 0.95f));
+        c.stroke(strip, 0.75f, Colors.alpha(Theme.HAIRLINE, 0.9f));
         for (Page p : Page.values()) {
             String label = t(pageTitle(p));
-            float cw = Fonts.TEXT.width(label, SMALL_SIZE) + 22f;
+            float cw = Fonts.TEXT_BOLD.width(label, SMALL_SIZE) + 30f;
             boolean on = p == page;
             boolean over = inside(mx, my, chipX, chipY, cw, CHIP_H);
-            Shape chip = Shape.rect(chipX, chipY, cw, CHIP_H, CHIP_H * 0.5f);
             if (on) {
-                c.fill(chip, Theme.TEXT);
-            } else {
-                c.stroke(chip, 0.9f, over ? Colors.alpha(Theme.TEXT, 0.36f) : Theme.HAIRLINE);
-            }
-            c.textCentered(Fonts.TEXT, label, chipX + cw * 0.5f, chipY + CHIP_H * 0.5f, SMALL_SIZE,
-                    on ? Theme.solidPanel() : (over ? Theme.TEXT : Theme.TEXT_DIM));
-            if (over) {
+                Shape seg = Shape.rect(chipX + 2f, chipY + 2f, cw - 4f, CHIP_H - 4f, 6f);
+                c.fill(seg, Colors.lerp(Theme.SURFACE, Theme.accent, 0.14f));
+                c.stroke(seg, 0.8f, Colors.alpha(Theme.accent, 0.35f));
+            } else if (over) {
+                c.fill(Shape.rect(chipX + 2f, chipY + 2f, cw - 4f, CHIP_H - 4f, 6f), Colors.alpha(Theme.TEXT, 0.06f));
                 cursor = StandardCursors.POINTING_HAND;
             }
+            c.textCentered(Fonts.TEXT_BOLD, label, chipX + cw * 0.5f, chipY + CHIP_H * 0.5f, SMALL_SIZE,
+                    on ? Theme.accent : (over ? Theme.TEXT : Theme.TEXT_DIM));
             final Page target = p;
             modalHits.add(new Hit(chipX, chipY, cw, CHIP_H, () -> {
                 if (page == target) {
@@ -1744,7 +1780,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                     accounts.hidden();
                 }
             }));
-            chipX += cw + 6f;
+            chipX += cw;
         }
 
         bodyX = modalX + 18f;
@@ -1861,9 +1897,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             c.rect(px + 8f, py + ph - 18f, 16f, 10f, 3f, theme.color(ThemeColor.ACCENT));
             c.text(Fonts.TEXT, Fonts.TEXT.trim(t(theme.name), SMALL_SIZE, cellW - 14f), cx + 7f, cy + 68f,
                     SMALL_SIZE, on ? Theme.TEXT : Theme.TEXT_DIM);
-            if (on) {
-                c.circle(cx + cellW - 11f, cy + 11f, 3f, Theme.accent);
-            }
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }

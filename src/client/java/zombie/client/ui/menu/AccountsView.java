@@ -496,10 +496,6 @@ public final class AccountsView {
             c.icon(Icons.USER, x + size * 0.5f, y + size * 0.5f, size * 0.5f, Theme.TEXT_FAINT);
         }
         c.stroke(frame, active ? 1.2f : 0.8f, active ? Colors.alpha(Theme.accent, 0.85f) : Theme.HAIRLINE);
-        if (active) {
-            c.circle(x + size - 1f, y + size - 1f, 3.6f, Theme.WELL);
-            c.circle(x + size - 1f, y + size - 1f, 2.5f, 0xFF34D399);
-        }
     }
 
     private void drawBadge(Canvas c, float x, float cy, String label, int color) {
