@@ -976,7 +976,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      * through the shader. {@code progress} 0 keeps the sheet whole, 1 has burnt it away.
      */
     private void burnSheet(Canvas c, Panel pn, float progress, float heat, int dir) {
-        if (progress <= 0f || pn.h <= 0f) {
+        if (progress <= 0f || progress >= 1f || pn.h <= 0f) {
             return;
         }
         Shape sheet = Shape.rect(pn.x, pn.y, pn.w, pn.h, PANEL_RADIUS);

@@ -575,13 +575,14 @@ public final class Canvas {
         ra2 = Math.min(sh.br * s, maxR);
         ra3 = Math.min(sh.bl * s, maxR);
         if (burnParams) {
-            // burn sheets carry the accent in the merge slot (rgb) and the corner radius in extra.x
+            // burn sheets carry the accent in the merge slot (rgb); extra.x is the progress and
+            // extra.y the heat, the corner radii travel in their own slot as for every shape
             me0 = ((burnAccent >> 16) & 0xFF) / 255f;
             me1 = ((burnAccent >> 8) & 0xFF) / 255f;
             me2 = (burnAccent & 0xFF) / 255f;
             me3 = 0f;
-            ex0 = Math.min(sh.tl * s, maxR);
-            ex1 = 0f;
+            ex0 = e2;
+            ex1 = e3;
         } else if (sh.merged) {
             me0 = mcx - cx;
             me1 = mcy - cy;

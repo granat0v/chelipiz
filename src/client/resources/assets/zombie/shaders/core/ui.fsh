@@ -319,21 +319,22 @@ vec3 burnFront(vec3 accent, float heat) {
 vec4 burnSheet(vec2 q, float u, float t, float heat, vec3 accent, vec3 sheet) {
     float n = wpFbm(q * 3.1 + vec2(7.3, 2.1)) * 0.62 + wpFbm(q * 7.4 - vec2(1.9, 5.7)) * 0.26;
     float field = u + (n - 0.42) * 0.85;
-    // the front sweeps from -0.35 to 1.35 so the first pixels go early and the last ones only at the end
-    float front = t * 1.7 - 0.35;
-    float delta = field - front;
+    // the front sweeps past both ends of the field, so the first pixels go early and the last late
+    float front = t * 2.1 - 0.55;
+    float delta = field - front;          // > 0: still covered, < 0: already burnt away
     float covered = smoothstep(-0.012, 0.024, delta);
-    float ember = 1.0 - smoothstep(-0.12, 0.035, delta);
-    float line = 1.0 - smoothstep(-0.045, 0.008, delta);
+    // the ember band hugs the front: a wide soft halo and a narrow bright core
+    float band = 1.0 - smoothstep(0.0, 0.085, abs(delta + 0.014));
+    float core = 1.0 - smoothstep(0.0, 0.030, abs(delta + 0.008));
     vec3 scorch = mix(sheet, sheet * 0.30, 0.70);
     vec3 glow = burnFront(accent, heat);
-    vec3 rgb = mix(sheet, scorch, ember);
-    // the charred edge keeps glowing for a while after the sheet itself is gone
-    rgb = mix(rgb, glow, clamp(line * (0.70 + 0.30 * heat), 0.0, 1.0));
-    rgb = mix(rgb, glow * 1.4, line * line * heat * 0.5);
-    float alpha = max(covered, line);
-    // nothing should hang outside the rounded panel: the caller masks by the shape
-    return vec4(rgb, alpha);
+    vec3 rgb = mix(sheet, scorch, band);
+    rgb = mix(rgb, glow, clamp(band * 0.80, 0.0, 1.0));
+    rgb = mix(rgb, glow * 1.4, clamp(core * (0.30 + 0.70 * heat), 0.0, 1.0));
+    float alpha = max(covered, clamp(band * 0.9 + core * 0.5, 0.0, 1.0));
+    // the last of the sheet goes out completely, so nothing lingers once the burn is done
+    alpha *= 1.0 - smoothstep(0.90, 1.0, t);
+    return vec4(rgb, clamp(alpha, 0.0, 1.0));
 }
 
 void main() {
