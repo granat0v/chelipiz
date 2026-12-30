@@ -461,6 +461,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.fill(Shape.rect(0f, 0f, w, h), Colors.alpha(scrimColor(), 0.5f * enter));
     }
 
+    /** Fully opaque panel color: surfaces that sit over other panels must not let them bleed through. */
+    private static int opaquePanel() {
+        return Colors.withAlpha(Theme.solidPanel(), 0xFF);
+    }
+
     /** Dim behind the window: a deep shade of the theme background rather than a fixed blue-black. */
     private static int scrimColor() {
         return Colors.withAlpha(Colors.lerp(Theme.solidPanel(), 0xFF000000, 0.55f), 0xFF);
@@ -815,7 +820,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         Shape chip = Shape.rect(hoverHintX - padW * 0.5f, cy - padH * 0.5f, padW, padH, 5f);
         c.pushAlpha(k);
         // a quiet pane keeps the line readable over the world
-        c.fill(chip, Colors.lerp(Theme.solidPanel(), Theme.TEXT, 0.04f));
+        c.fill(chip, Colors.lerp(opaquePanel(), Theme.TEXT, 0.04f));
         c.stroke(chip, 0.75f, Colors.alpha(Theme.TEXT, 0.14f));
         c.textCentered(Fonts.TEXT, hoverHint, hoverHintX, cy, SMALL_SIZE,
                 Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, k));
@@ -903,7 +908,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             // the last row dissolves into the window instead of being cut by its edge
             float fade = 30f * gridFade.get();
             c.gradientV(Shape.rect(gridX, gridY + gridH - fade, gridW, fade, 0f),
-                    Colors.alpha(Theme.solidPanel(), 0f), Colors.alpha(Theme.solidPanel(), 0.92f));
+                    Colors.alpha(opaquePanel(), 0f), Colors.alpha(opaquePanel(), 0.92f));
         }
 
         c.popClip();
@@ -1279,7 +1284,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         Shape panel = Shape.rect(popX, popY, POP_W, popH, Theme.RADIUS);
         // the settings panel replaces the window's width, so it reads as its own surface
         c.shadow(panel, 28f, Theme.SHADOW, true);
-        c.fill(panel, Theme.solidPanel());
+        c.fill(panel, opaquePanel());
         c.stroke(panel, 0.8f, Colors.alpha(Theme.TEXT, 0.13f));
 
         c.pushClip(popX, popY, POP_W, popH);
@@ -1639,7 +1644,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         // the menu sits over the cards: lift it with a shadow and an opaque body, not more glass
         Shape box = Shape.rect(menuX, menuY, menuW, menuH, 9f);
         c.shadow(box, 18f, Theme.SHADOW, true);
-        c.fill(box, Theme.solidPanel());
+        c.fill(box, opaquePanel());
         c.stroke(box, 0.8f, Colors.alpha(Theme.TEXT, 0.16f));
         float y = menuY + 5f;
         for (int i = 0; i < menuItems.size(); i++) {
@@ -1774,7 +1779,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
         Shape box = Shape.rect(modalX, modalY, modalW, modalH, Theme.RADIUS);
         c.shadow(box, 32f, Theme.SHADOW, true);
-        c.fill(box, Theme.solidPanel());
+        c.fill(box, opaquePanel());
         c.stroke(box, 0.9f, Colors.alpha(Theme.TEXT, 0.16f));
         c.pushClip(modalX, modalY, modalW, modalH);
 
@@ -1846,7 +1851,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             // the page dissolves into the modal instead of being cut by its edge
             float fade = 26f * gridFade.get();
             c.gradientV(Shape.rect(bodyX - 2f, bodyY + bodyH - fade, bodyW + 4f, fade, 0f),
-                    Colors.alpha(Theme.solidPanel(), 0f), Colors.alpha(Theme.solidPanel(), 0.96f));
+                    Colors.alpha(opaquePanel(), 0f), Colors.alpha(opaquePanel(), 1f));
         }
         c.popClip();
         c.popClip();
