@@ -1000,7 +1000,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             c.textCentered(Fonts.TEXT, t("No modules here yet"), pn.x + pn.w * 0.5f, cy + PANEL_ROW, SMALL_SIZE,
                     Theme.TEXT_FAINT);
         } else {
-            cy = drawPanelRows(c, pn, pn.x, cy, mx, my, true);
+            drawPanelRows(c, pn, pn.x, cy, mx, my, true);
         }
         if (pn.scrollMax > 0.5f) {
             float barH = Math.max(18f, pn.bodyH * (pn.bodyH / (pn.bodyH + pn.scrollMax)));
@@ -1040,7 +1040,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return h;
     }
 
-    private static float panelMaxHeight() {
+    private float panelMaxHeight() {
         return Math.max(90f, screenH - PANEL_TOP - 8f);
     }
 
