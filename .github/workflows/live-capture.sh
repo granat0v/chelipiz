@@ -1013,38 +1013,69 @@ sleep 1.0
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
-# ClickGui (no backdrop wallpaper, HUD effects minus bottom underglow line)
+# ClickGui columns (the live layout: six category columns, sheets under the rows). The block
+# above ended in the pause menu; close it so the game window is the only layer open here.
 focus_window
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 1.2
 xdotool key --clearmodifiers Shift_R 2>/dev/null || true
 sleep 5
 fast_shot clickgui_main
-# Hud page (slot 5: 691, 596) — verify no duplicate glass/blur/smoke/border settings
-xdotool mousemove --sync 691 596 2>/dev/null || true
+# --- the settings modal with the page pill rail: the gear sits at the right of the Client title
+# (logical 998,37 -> X11 1248,46); the pill rail is at X11 y=161: Interface 373, Themes 466,
+# Ambience 565, Configs 657, Accounts 748, Keys 832.
+xdotool mousemove --sync 1248 46 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
-sleep 1.5
-fast_shot clickgui_hud
-# Themes page (slot 6: 734, 596) — verify cover accent card & custom theme name dialog
-xdotool mousemove --sync 734 596 2>/dev/null || true
+sleep 2.0
+fast_shot clickgui_page_interface
+xdotool mousemove --sync 466 161 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
-sleep 1.5
+sleep 2.0
 fast_shot clickgui_themes
-# Click "Изменить копию" (top right inside content area) -> opens custom name dialog
-xdotool mousemove --sync 955 180 2>/dev/null || true
+xdotool mousemove --sync 565 161 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
-sleep 1.2
-fast_shot clickgui_themes_dialog
-# Cancel dialog with Escape before switching to Settings
+sleep 2.0
+fast_shot clickgui_page_ambience
+xdotool mousemove --sync 657 161 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 2.0
+fast_shot clickgui_page_configs
+xdotool mousemove --sync 748 161 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 2.2
+fast_shot clickgui_page_accounts
+xdotool mousemove --sync 832 161 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 2.0
+fast_shot clickgui_page_keys
 xdotool key --clearmodifiers Escape 2>/dev/null || true
-sleep 0.8
-# Settings page (slot 8: 819, 596) — verify Liquid Glass & Blur shader separation + no wallpaper
-xdotool mousemove --sync 819 596 2>/dev/null || true
+sleep 1.0
+# --- the columns themselves, then the first Visuals row (ESP) turned on with its sheet under it.
+# Columns (X11): Search 13..178, Combat 191..395, Movement 409..613, Visuals 627..831,
+# Player 845..1049, Client 1063..1267; rows start at X11 y=80 every 25 px.
+xdotool mousemove --sync 729 105 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
-sleep 1.5
-fast_shot clickgui_settings
+sleep 2.0
+fast_shot clickgui_folders
+xdotool key --clearmodifiers Escape 2>/dev/null || true
+sleep 1.0
+# --- the search column: the search field sits at X11 (95, 82)
+xdotool mousemove --sync 95 82 2>/dev/null || true
+sleep 0.4
+xdotool click 1 2>/dev/null || true
+sleep 0.5
+xdotool type --delay 200 "es" 2>/dev/null || true
+sleep 0.3
+xdotool type --delay 200 "p" 2>/dev/null || true
+sleep 1.4
+fast_shot clickgui_search
 xdotool key --clearmodifiers Escape 2>/dev/null || true
 sleep 2
 
