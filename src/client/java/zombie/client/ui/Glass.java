@@ -18,8 +18,10 @@ public final class Glass {
         Material.menu(c, shape, Theme.PANEL_TINT);
         float smoke = Material.smoke();
         if (smoke > 0.01f) {
-            int base = Theme.DARK ? Colors.alpha(0xFF0B0E14, smoke)
-                    : Colors.alpha(0xFFF6F8FB, Math.min(0.92f, smoke + 0.18f));
+            // the smoke sits in the theme's own panel colour, not a fixed blue-black
+            int tint = Theme.solidPanel();
+            int base = Theme.DARK ? Colors.alpha(tint, smoke)
+                    : Colors.alpha(tint, Math.min(0.92f, smoke + 0.18f));
             c.fill(shape, base);
         }
         float ba = Material.borderAlpha();
