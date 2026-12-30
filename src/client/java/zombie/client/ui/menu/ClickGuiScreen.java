@@ -1133,7 +1133,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             String piece = rest.substring(0, cut).stripTrailing();
             rest = rest.substring(cut).stripLeading();
             if (line == maxLines - 1 && !rest.isEmpty()) {
-                piece = Fonts.TEXT.trim(piece + " " + rest, size, maxW);
+                piece = Fonts.TEXT.trim(piece + "\u2026", size, maxW);
             }
             out.add(piece);
         }
