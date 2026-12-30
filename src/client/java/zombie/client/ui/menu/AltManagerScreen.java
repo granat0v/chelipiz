@@ -85,13 +85,13 @@ public final class AltManagerScreen extends Screen implements UiLayer {
 
     private static String formatButtonLabel(TextRenderer textRenderer, int maxWidth, boolean showName) {
         if (!showName) {
-            return "Аккаунты";
+            return "Accounts";
         }
         String name = AccountManager.INSTANCE.currentName();
         if (name == null || name.isEmpty()) {
-            return "Аккаунты";
+            return "Accounts";
         }
-        String prefix = "Аккаунты · ";
+        String prefix = "Accounts · ";
         String full = prefix + name;
         int avail = Math.max(48, maxWidth - 16);
         if (textRenderer.getWidth(full) <= avail) {
@@ -104,7 +104,7 @@ public final class AltManagerScreen extends Screen implements UiLayer {
         if (textRenderer.getWidth(prefix + trimmed + "…") <= avail) {
             return prefix + trimmed + "…";
         }
-        return "Аккаунты";
+        return "Accounts";
     }
 
     private static int computeButtonWidth(TextRenderer textRenderer, String label, int maxWidth) {
@@ -114,7 +114,7 @@ public final class AltManagerScreen extends Screen implements UiLayer {
 
     private static Text formatTooltip() {
         String name = AccountManager.INSTANCE.currentName();
-        String mode = AccountManager.INSTANCE.originalActive() ? "лаунчер" : "офлайн";
+        String mode = AccountManager.INSTANCE.originalActive() ? "launcher" : "offline";
         return Text.literal("AltManager · " + (name.isEmpty() ? "—" : name) + " (" + mode + ")");
     }
 
@@ -180,9 +180,9 @@ public final class AltManagerScreen extends Screen implements UiLayer {
         c.icon(Icons.KEY, panelX + PAD_X + 13f, hcy, 11.5f, Theme.accent);
         float titleX = panelX + PAD_X + 34f;
         float tw = c.text(Fonts.DISPLAY, "AltManager", titleX, hcy - 5.5f, 15f, Theme.TEXT);
-        c.text(Fonts.TEXT, "Офлайн-аккаунты · AccountManager", titleX, hcy + 9f, 8.2f, Theme.TEXT_DIM);
+        c.text(Fonts.TEXT, "Offline accounts · AccountManager", titleX, hcy + 9f, 8.2f, Theme.TEXT_DIM);
 
-        String countLabel = AccountManager.INSTANCE.accounts().size() + " сохр.";
+        String countLabel = AccountManager.INSTANCE.accounts().size() + " saved";
         float cw = Fonts.TEXT_BOLD.width(countLabel, 7.6f) + 12f;
         float pillX = titleX + tw + 9f;
         c.rect(pillX, hcy - 12.5f, cw, 14f, 7f, Theme.WELL);
@@ -217,7 +217,7 @@ public final class AltManagerScreen extends Screen implements UiLayer {
         // Footer
         float fy = panelY + panelH - FOOTER_H;
         c.rect(panelX + PAD_X, fy, panelW - PAD_X * 2f, 1f, 0f, Theme.HAIRLINE);
-        String backLabel = "Назад";
+        String backLabel = "Back";
         backW = Fonts.TEXT_BOLD.width(backLabel, 9f) + 34f;
         backX = panelX + PAD_X;
         backY = fy + (FOOTER_H - 26f) * 0.5f;
@@ -230,7 +230,7 @@ public final class AltManagerScreen extends Screen implements UiLayer {
             cursor = StandardCursors.POINTING_HAND;
         }
 
-        c.textRight(Fonts.TEXT, "Смена действует для следующего мира или сервера · Esc — закрыть",
+        c.textRight(Fonts.TEXT, "The switch applies to the next world or server · Esc — close",
                 panelX + panelW - PAD_X, fy + FOOTER_H * 0.5f, 8f, Theme.TEXT_FAINT);
 
         c.popTransform();

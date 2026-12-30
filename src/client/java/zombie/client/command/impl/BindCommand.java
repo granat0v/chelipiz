@@ -25,12 +25,12 @@ public final class BindCommand extends Command {
             Map.entry("up", "up"), Map.entry("down", "down"), Map.entry("left", "left"), Map.entry("right", "right"));
 
     public BindCommand() {
-        super("bind", "Клавиша модуля", "b");
+        super("bind", "Module key", "b");
     }
 
     @Override
     public String usage() {
-        return "<модуль> <клавиша> | <модуль> none | list";
+        return "<module> <key> | <module> none | list";
     }
 
     @Override
@@ -41,7 +41,7 @@ public final class BindCommand extends Command {
         }
         Module m = Modules.find(args[0]);
         if (m == null) {
-            throw error("Нет такого модуля: " + args[0]);
+            throw error("No such module: " + args[0]);
         }
         BindSetting bind = m.bind();
         if (args.length == 1) {
@@ -52,12 +52,12 @@ public final class BindCommand extends Command {
         if (k.equals("none") || k.equals("clear") || k.equals("unbind") || k.equals("-")) {
             bind.set(BindSetting.NONE);
             ModuleManager.save();
-            Reply.send(Reply.text("Клавиша снята: ").append(Reply.accent(m.name())));
+            Reply.send(Reply.text("Key cleared: ").append(Reply.accent(m.name())));
             return;
         }
         int code = parse(k);
         if (code == InputUtil.UNKNOWN_KEY.getCode()) {
-            throw error("Не знаю клавишу " + args[1]);
+            throw error("Unknown key " + args[1]);
         }
         bind.set(code);
         ModuleManager.save();
@@ -89,19 +89,19 @@ public final class BindCommand extends Command {
 
     static String keyName(int code) {
         if (code == BindSetting.NONE) {
-            return "нет";
+            return "none";
         }
         if (BindSetting.isMouse(code)) {
             return KeyNames.name(code);
         }
         if (code < 0) {
-            return "нет";
+            return "none";
         }
         return InputUtil.Type.KEYSYM.createFromCode(code).getLocalizedText().getString();
     }
 
     private static void list() {
-        MutableText line = Reply.text("Клавиши: ");
+        MutableText line = Reply.text("Keys: ");
         int n = 0;
         for (Module m : ModuleManager.all()) {
             if (!m.bind().isBound()) {
@@ -113,7 +113,7 @@ public final class BindCommand extends Command {
             line.append(Reply.text(m.name() + " ")).append(Reply.accent(keyName(m.bind().key())));
         }
         if (n == 0) {
-            Reply.info("Клавиш нет");
+            Reply.info("No binds set");
             return;
         }
         Reply.send(line);

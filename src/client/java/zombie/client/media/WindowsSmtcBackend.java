@@ -122,7 +122,7 @@ final class WindowsSmtcBackend implements MediaBackend {
                 healthy = runOnce();
             } catch (IOException e) {
                 LOG.warn("Media helper failed: {}", e.toString());
-                MediaSession.reportProblem("Не удалось запустить PowerShell");
+                MediaSession.reportProblem("Could not start PowerShell");
             } catch (InterruptedException e) {
                 break;
             }
@@ -242,7 +242,7 @@ final class WindowsSmtcBackend implements MediaBackend {
             }
             case "error" -> {
                 LOG.warn("Media helper: {}", str(o, "msg"));
-                MediaSession.reportProblem("Медиасессии Windows недоступны");
+                MediaSession.reportProblem("Windows media sessions are unavailable");
             }
             default -> {
             }

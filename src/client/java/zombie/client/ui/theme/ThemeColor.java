@@ -2,23 +2,23 @@ package zombie.client.ui.theme;
 
 /** Every color a theme defines. The interface reads colors only through these roles. */
 public enum ThemeColor {
-    BACKGROUND("background", "Фон панелей"),
-    ACCENT("accent", "Акцент"),
-    ACCENT_2("accent2", "Второй цвет логотипа"),
-    ON_ACCENT("onAccent", "Текст на акценте"),
-    TEXT("text", "Текст"),
-    TEXT_DIM("textDim", "Вторичный текст"),
-    TEXT_FAINT("textFaint", "Подписи"),
-    SURFACE("surface", "Карточки"),
-    SURFACE_HOVER("surfaceHover", "Карточки под курсором"),
-    SURFACE_ACTIVE("surfaceActive", "Нажатые элементы"),
-    CONTROL("control", "Выключенные переключатели"),
-    KNOB("knob", "Ползунки"),
-    WELL("well", "Углубления"),
-    HAIRLINE("hairline", "Контуры"),
-    SHADOW("shadow", "Тень"),
-    HIGHLIGHT("highlight", "Блик стекла"),
-    WARN("warn", "Предупреждения");
+    BACKGROUND("background", "Panel background"),
+    ACCENT("accent", "Accent"),
+    ACCENT_2("accent2", "Second logo colour"),
+    ON_ACCENT("onAccent", "Text on accent"),
+    TEXT("text", "Text"),
+    TEXT_DIM("textDim", "Secondary text"),
+    TEXT_FAINT("textFaint", "Captions"),
+    SURFACE("surface", "Cards"),
+    SURFACE_HOVER("surfaceHover", "Cards under the cursor"),
+    SURFACE_ACTIVE("surfaceActive", "Pressed controls"),
+    CONTROL("control", "Switches off"),
+    KNOB("knob", "Knobs"),
+    WELL("well", "Wells"),
+    HAIRLINE("hairline", "Outlines"),
+    SHADOW("shadow", "Shadow"),
+    HIGHLIGHT("highlight", "Glass highlight"),
+    WARN("warn", "Warnings");
 
     public final String key;
     public final String label;

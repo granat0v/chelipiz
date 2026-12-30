@@ -37,7 +37,7 @@ public final class MediaSession {
             backend = MediaBackend.forSystem();
             if (backend == null) {
                 available = false;
-                problem = "Медиасессии на этой системе не поддерживаются";
+                problem = "Media sessions are not supported on this system";
                 return;
             }
             LOG.info("Starting media backend {}", backend.name());
@@ -76,7 +76,7 @@ public final class MediaSession {
         return available;
     }
 
-    /** Why there is no session, for the editor preview ("playerctl не найден" and so on); empty when fine. */
+    /** Why there is no session, for the editor preview ("playerctl not found" and so on); empty when fine. */
     public static String problem() {
         return problem;
     }

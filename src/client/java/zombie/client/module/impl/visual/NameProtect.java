@@ -16,22 +16,22 @@ import zombie.client.module.setting.StringSetting;
 public final class NameProtect extends Module {
     private static NameProtect instance;
 
-    private final StringSetting nick = add(new StringSetting("Ник", "Player")
+    private final StringSetting nick = add(new StringSetting("Name", "Player")
             .editable(16, cp -> Character.isLetterOrDigit(cp) || cp == '_').notEmpty()
-            .describe("Какое имя показывать вместо настоящего"));
-    private final ColorSetting color = add(new ColorSetting("Цвет ника", 0x55FFFF, false)
-            .describe("Цвет подставного ника"));
-    private final BoolSetting dynamicColor = add(new BoolSetting("Динамичный цвет", false)
-            .describe("Ник переливается градиентом между двумя цветами"));
-    private final ColorSetting secondColor = add(new ColorSetting("Второй цвет", 0xFF55FF, false)
+            .describe("Which name to show instead of your real one"));
+    private final ColorSetting color = add(new ColorSetting("Nickname colour", 0x55FFFF, false)
+            .describe("Colour of the replacement nickname"));
+    private final BoolSetting dynamicColor = add(new BoolSetting("Animated colour", false)
+            .describe("The nickname shimmers between the two colours"));
+    private final ColorSetting secondColor = add(new ColorSetting("Second colour", 0xFF55FF, false)
             .visibleWhen(dynamicColor::enabled));
-    private final NumberSetting speed = add(new NumberSetting("Скорость перелива", 1.0, 0.1, 3.0, 0.1, "x")
+    private final NumberSetting speed = add(new NumberSetting("Shimmer speed", 1.0, 0.1, 3.0, 0.1, "x")
             .visibleWhen(dynamicColor::enabled));
-    private final BoolSetting hidePassword = add(new BoolSetting("Скрывать пароль", true)
-            .describe("Пароли в /reg, /login, /l, /register, /changepassword показываются звёздочками"));
+    private final BoolSetting hidePassword = add(new BoolSetting("Hide passwords", true)
+            .describe("Passwords in /reg, /login, /l, /register, /changepassword show up as asterisks"));
 
     public NameProtect() {
-        super("NameProtect", "Подменяет ваш ник везде и скрывает пароли в командах авторизации", Category.VISUALS);
+        super("NameProtect", "Replaces your nickname everywhere and hides passwords in auth commands", Category.VISUALS);
         instance = this;
     }
 

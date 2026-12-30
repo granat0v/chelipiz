@@ -19,7 +19,7 @@ public final class MiscCommands {
 
     static final class Coords extends Command {
         Coords() {
-            super("coords", "Скопировать координаты", "pos", "xyz");
+            super("coords", "Copy coordinates", "pos", "xyz");
         }
 
         @Override
@@ -32,18 +32,18 @@ public final class MiscCommands {
             MinecraftClient mc = MinecraftClient.getInstance();
             ClientPlayerEntity p = mc.player;
             if (p == null) {
-                throw error("Нужно быть в мире");
+                throw error("Join a world first");
             }
             String s = String.format(Locale.ROOT, "%d %d %d", (int) Math.floor(p.getX()), (int) Math.floor(p.getY()),
                     (int) Math.floor(p.getZ()));
             mc.keyboard.setClipboard(s);
-            Reply.send(Reply.text("Скопировано: ").append(Reply.accent(s)));
+            Reply.send(Reply.text("Copied: ").append(Reply.accent(s)));
         }
     }
 
     static final class Clear extends Command {
         Clear() {
-            super("clear", "Очистить чат", "cls");
+            super("clear", "Clear chat", "cls");
         }
 
         @Override

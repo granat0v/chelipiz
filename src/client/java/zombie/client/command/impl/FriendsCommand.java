@@ -14,12 +14,12 @@ public final class FriendsCommand extends Command {
     private static final List<String> SUBS = List.of("add", "remove", "toggle", "list", "online", "clear");
 
     public FriendsCommand() {
-        super("friends", "Список друзей", "friend", "f", "fr");
+        super("friends", "Friends list", "friend", "f", "fr");
     }
 
     @Override
     public String usage() {
-        return "add <ник> | remove <ник> | toggle <ник> | list | online | clear";
+        return "add <name> | remove <name> | toggle <name> | list | online | clear";
     }
 
     @Override
@@ -32,7 +32,7 @@ public final class FriendsCommand extends Command {
         switch (sub) {
             case "add", "a", "+" -> {
                 if (args.length < 2) {
-                    throw error("Использование: friends add <ник>");
+                    throw error("Usage: friends add <name>");
                 }
                 for (int i = 1; i < args.length; i++) {
                     add(args[i]);
@@ -40,24 +40,24 @@ public final class FriendsCommand extends Command {
             }
             case "remove", "rem", "r", "del", "delete", "-" -> {
                 if (args.length < 2) {
-                    throw error("Использование: friends remove <ник>");
+                    throw error("Usage: friends remove <name>");
                 }
                 for (int i = 1; i < args.length; i++) {
                     if (FriendList.remove(args[i])) {
-                        Reply.send(Reply.text("Удалён из друзей: ").append(name(args[i])));
+                        Reply.send(Reply.text("Removed from friends: ").append(name(args[i])));
                     } else {
-                        Reply.error(args[i] + " не в друзьях");
+                        Reply.error(args[i] + " is not a friend");
                     }
                 }
             }
             case "toggle", "t" -> {
                 if (args.length < 2) {
-                    throw error("Использование: friends toggle <ник>");
+                    throw error("Usage: friends toggle <name>");
                 }
                 toggle(args[1]);
             }
             case "list", "l", "ls" -> list();
-            case "clear" -> Reply.info("Список друзей очищен (" + FriendList.clear() + ")");
+            case "clear" -> Reply.info("Friends list cleared (" + FriendList.clear() + ")");
             case "online", "o" -> online();
             default -> {
                 if (FriendList.valid(args[0])) {
@@ -88,7 +88,7 @@ public final class FriendsCommand extends Command {
     private static void toggle(String n) {
         if (FriendList.is(n)) {
             FriendList.remove(n);
-            Reply.send(Reply.text("Удалён из друзей: ").append(name(n)));
+            Reply.send(Reply.text("Removed from friends: ").append(name(n)));
         } else {
             add(n);
         }
@@ -96,21 +96,21 @@ public final class FriendsCommand extends Command {
 
     private static void add(String n) {
         if (!FriendList.valid(n)) {
-            Reply.error("Неверный ник: " + n);
+            Reply.error("Invalid name: " + n);
         } else if (FriendList.add(n)) {
-            Reply.send(Reply.text("Добавлен в друзья: ").append(name(n)));
+            Reply.send(Reply.text("Added to friends: ").append(name(n)));
         } else {
-            Reply.error(n + " уже в друзьях");
+            Reply.error(n + " is already a friend");
         }
     }
 
     private static void list() {
         List<String> all = FriendList.all();
         if (all.isEmpty()) {
-            Reply.send(Reply.text("Друзей пока нет. ").append(Reply.dim("friends add <ник> или СКМ по игроку")));
+            Reply.send(Reply.text("No friends yet. ").append(Reply.dim("friends add <name> or use MMB on a player")));
             return;
         }
-        MutableText line = Reply.text("Друзья (" + all.size() + "): ");
+        MutableText line = Reply.text("Friends (" + all.size() + "): ");
         for (int i = 0; i < all.size(); i++) {
             if (i > 0) {
                 line.append(Reply.dim(", "));
@@ -123,10 +123,10 @@ public final class FriendsCommand extends Command {
     private static void online() {
         List<String> here = Players.online().stream().filter(FriendList::is).toList();
         if (here.isEmpty()) {
-            Reply.info("Никого из друзей нет на сервере");
+            Reply.info("None of your friends are on this server");
             return;
         }
-        MutableText line = Reply.text("На сервере (" + here.size() + "): ");
+        MutableText line = Reply.text("On this server (" + here.size() + "): ");
         for (int i = 0; i < here.size(); i++) {
             if (i > 0) {
                 line.append(Reply.dim(", "));

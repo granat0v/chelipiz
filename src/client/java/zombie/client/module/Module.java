@@ -28,7 +28,7 @@ public abstract class Module {
         this.name = name;
         this.description = description;
         this.category = category;
-        this.bind = new BindSetting(category == Category.CLIENT ? "Открывать клавишей" : "Клавиша", defaultKey);
+        this.bind = new BindSetting(category == Category.CLIENT ? "Open key" : "Key", defaultKey);
     }
 
     protected <S extends Setting<?>> S add(S setting) {
@@ -183,6 +183,14 @@ public abstract class Module {
 
     /** Modules that only hold settings for a client page and are never toggled from a card. */
     public boolean isSettingsOnly() {
+        return false;
+    }
+
+    /**
+     * True for modules whose settings live on a page of their own (Ambience): the card keeps its
+     * on/off switch and its bind, but does not fold the settings out under the row.
+     */
+    public boolean settingsOnPage() {
         return false;
     }
 }

@@ -109,15 +109,15 @@ public final class AmbienceSkyPass {
     // Fixed presets 1..9 (index 0 unused).
     private static final Pal[] MODES = new Pal[10];
     static {
-        MODES[1] = pal(0x3263BC, 0xB9D6E8, 0xFFFFFF, 2.4f, 0.95f, 0f, 0f, 0.55f, 1.00f); // Ясно
-        MODES[2] = pal(0x4E79BC, 0xF4D9AC, 0xFFDF9E, 2.6f, 1.00f, 0f, 0f, 0.50f, 1.00f); // Утро
-        MODES[3] = pal(0x5E86BE, 0xDFE7EC, 0xFFF3DC, 1.0f, 0.35f, 0f, 0f, 0.30f, 1.02f); // Морозное утро
-        MODES[4] = pal(0x3A67B2, 0xFFBE63, 0xFFB84D, 2.7f, 1.05f, 0f, 0f, 0.42f, 1.00f); // Золотое утро
-        MODES[5] = pal(0x2E4370, 0xFF8B47, 0xFF7E36, 3.0f, 1.15f, 0f, 0f, 0.42f, 0.98f); // Закат
-        MODES[6] = pal(0x241E52, 0xFF4A26, 0xFF3D1F, 3.4f, 1.30f, 0f, 0f, 0.40f, 0.96f); // Красный закат
-        MODES[7] = pal(0x476CA6, 0xFFB26B, 0xFFC987, 2.7f, 1.05f, 0f, 0f, 0.42f, 0.99f); // Тёплый закат
-        MODES[8] = pal(0x597BC2, 0xFFC9C9, 0xFFBFA3, 2.5f, 1.05f, 0f, 0f, 0.42f, 1.00f); // Летний вечер
-        MODES[9] = pal(0x040812, 0x0C1524, 0x000000, 0f, 0f, 1.15f, 1.25f, 0.22f, 1.00f); // Ночь
+        MODES[1] = pal(0x3263BC, 0xB9D6E8, 0xFFFFFF, 2.4f, 0.95f, 0f, 0f, 0.55f, 1.00f); // Clear
+        MODES[2] = pal(0x4E79BC, 0xF4D9AC, 0xFFDF9E, 2.6f, 1.00f, 0f, 0f, 0.50f, 1.00f); // Morning
+        MODES[3] = pal(0x5E86BE, 0xDFE7EC, 0xFFF3DC, 1.0f, 0.35f, 0f, 0f, 0.30f, 1.02f); // Frosty morning
+        MODES[4] = pal(0x3A67B2, 0xFFBE63, 0xFFB84D, 2.7f, 1.05f, 0f, 0f, 0.42f, 1.00f); // Golden morning
+        MODES[5] = pal(0x2E4370, 0xFF8B47, 0xFF7E36, 3.0f, 1.15f, 0f, 0f, 0.42f, 0.98f); // Sunset
+        MODES[6] = pal(0x241E52, 0xFF4A26, 0xFF3D1F, 3.4f, 1.30f, 0f, 0f, 0.40f, 0.96f); // Crimson sunset
+        MODES[7] = pal(0x476CA6, 0xFFB26B, 0xFFC987, 2.7f, 1.05f, 0f, 0f, 0.42f, 0.99f); // Warm sunset
+        MODES[8] = pal(0x597BC2, 0xFFC9C9, 0xFFBFA3, 2.5f, 1.05f, 0f, 0f, 0.42f, 1.00f); // Summer evening
+        MODES[9] = pal(0x040812, 0x0C1524, 0x000000, 0f, 0f, 1.15f, 1.25f, 0.22f, 1.00f); // Night
     }
     private static final Pal OVERCAST = pal(0x66727F, 0xA7B2BA, 0xC9D2D8, 0.7f, 0.35f,
             0f, 0f, 0.80f, 0.97f);

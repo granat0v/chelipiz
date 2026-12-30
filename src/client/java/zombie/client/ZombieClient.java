@@ -9,8 +9,7 @@ public class ZombieClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // the interface is Russian: settings of the ported effects carry English keys translated from lang/ru.json
-        zombie.client.i18n.Lang.set(zombie.client.i18n.Lang.Language.RU);
+        // the interface is English: the language tables only translate when something asks for them
         ModuleManager.init();
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.player != null) {

@@ -10,12 +10,12 @@ import java.util.List;
 /** {@code .help [command]}. */
 public final class HelpCommand extends Command {
     public HelpCommand() {
-        super("help", "Список команд", "h", "?");
+        super("help", "Command list", "h", "?");
     }
 
     @Override
     public String usage() {
-        return "[команда]";
+        return "[command]";
     }
 
     @Override
@@ -24,16 +24,16 @@ public final class HelpCommand extends Command {
         if (args.length > 0) {
             Command c = CommandManager.find(args[0]);
             if (c == null) {
-                throw error("Нет такой команды: " + args[0]);
+                throw error("No such command: " + args[0]);
             }
             Reply.send(Reply.accent(p + c.name()).append(Reply.dim(" — " + c.description())));
             Reply.send(Reply.text(p + c.name() + " " + c.usage()));
             if (!c.aliases().isEmpty()) {
-                Reply.send(Reply.dim("Также: " + String.join(", ", c.aliases())));
+                Reply.send(Reply.dim("Also: " + String.join(", ", c.aliases())));
             }
             return;
         }
-        Reply.send(Reply.text("Команды (Tab дополняет):"));
+        Reply.send(Reply.text("Commands (Tab completes):"));
         for (Command c : CommandManager.all()) {
             Reply.send(Reply.accent(p + c.name()).append(Reply.dim(" — " + c.description())));
         }

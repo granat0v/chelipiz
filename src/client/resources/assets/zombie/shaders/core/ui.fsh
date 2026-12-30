@@ -298,6 +298,44 @@ vec3 wpParticles(vec2 uv, float t, vec3 a, vec3 b, vec3 base) {
     return col;
 }
 
+
+// ---- ClickGui burn (kind 23): a sheet of the theme colour is eaten away by a noisy ember front.
+// The sheet is drawn over the finished panel; where it has burnt away the panel shows through, so the
+// reveal is a real shader effect over every pixel of the content, not a coded fade.
+// heat 0..1 turns the scorch line into a live, bright fire line.
+vec3 burnFront(vec3 accent, float heat) {
+    vec3 hot = mix(accent, vec3(1.0), 0.42);
+    vec3 fire = mix(accent, vec3(1.0, 0.95, 0.84), 0.86);
+    float luma = dot(accent, vec3(0.2126, 0.7152, 0.0722));
+    vec3 dim = mix(accent, accent * (0.55 + 0.45 * luma), 0.6);
+    vec3 a = mix(dim, hot, clamp(heat * 2.0, 0.0, 1.0));
+    vec3 b = mix(hot, fire, clamp(heat * 2.0 - 1.0, 0.0, 1.0));
+    return mix(a, b, smoothstep(0.45, 0.55, heat));
+}
+
+// One slice of the burn. u runs from 0 at the leading edge to 1 at the far side; the front is the
+// iso-line u = t, bent by two octaves of value noise so it wanders like fire. Returns the colour of
+// the sheet and the alpha of the part that is still covered (1 = covered, 0 = burnt away).
+vec4 burnSheet(vec2 q, float u, float t, float heat, vec3 accent, vec3 sheet) {
+    float n = wpFbm(q * 3.1 + vec2(7.3, 2.1)) * 0.62 + wpFbm(q * 7.4 - vec2(1.9, 5.7)) * 0.26;
+    float field = u + (n - 0.42) * 0.85;
+    // the front sweeps from -0.35 to 1.35 so the first pixels go early and the last ones only at the end
+    float front = t * 1.7 - 0.35;
+    float delta = field - front;
+    float covered = smoothstep(-0.012, 0.024, delta);
+    float ember = 1.0 - smoothstep(-0.12, 0.035, delta);
+    float line = 1.0 - smoothstep(-0.045, 0.008, delta);
+    vec3 scorch = mix(sheet, sheet * 0.30, 0.70);
+    vec3 glow = burnFront(accent, heat);
+    vec3 rgb = mix(sheet, scorch, ember);
+    // the charred edge keeps glowing for a while after the sheet itself is gone
+    rgb = mix(rgb, glow, clamp(line * (0.70 + 0.30 * heat), 0.0, 1.0));
+    rgb = mix(rgb, glow * 1.4, line * line * heat * 0.5);
+    float alpha = max(covered, line);
+    // nothing should hang outside the rounded panel: the caller masks by the shape
+    return vec4(rgb, alpha);
+}
+
 void main() {
     int kind = int(vShape.z + 0.5);
     vec2 p = vLocal;
@@ -536,7 +574,35 @@ void main() {
         // a little dither against banding in the dark gradients
         col += (wpHash(vScreen) - 0.5) / 255.0;
         rgb = col;
-    } else if (kind == 8) {
+    } else if (kind == 23) {
+        // ClickGui burn sheet: a cover of the theme colour is burnt away by a noisy ember front, so the
+        // finished panel underneath is revealed through the shader, not by a coded fade.
+        // Attributes: vShape.w direction (0 left to right, 1 right to left, 2 top to bottom,
+        // 3 bottom to top, 4 radial out of the centre); vRadius the corner radii; vMerge.rgb the
+        // accent colour; vExtra.x progress 0..1 (0 covered, 1 gone); vExtra.y heat 0..1; vColor the sheet.
+        vec2 q = p / max(vShape.xy, vec2(1.0));
+        float dir = vShape.w;
+        vec3 accent = vMerge.rgb;
+        vec4 result;
+        if (dir > 3.5) {
+            result = burnSheet(q, 1.0 - length(q) * 0.72, vExtra.x, vExtra.y, accent, vColor.rgb);
+        } else if (dir > 2.5) {
+            result = burnSheet(q, 0.5 - q.y * 0.5, vExtra.x, vExtra.y, accent, vColor.rgb);
+        } else if (dir > 1.5) {
+            result = burnSheet(q, 0.5 + q.y * 0.5, vExtra.x, vExtra.y, accent, vColor.rgb);
+        } else if (dir > 0.5) {
+            result = burnSheet(q, 0.5 - q.x * 0.5, vExtra.x, vExtra.y, accent, vColor.rgb);
+        } else {
+            result = burnSheet(q, 0.5 + q.x * 0.5, vExtra.x, vExtra.y, accent, vColor.rgb);
+        }
+        rgb = result.rgb;
+        alpha = result.a * coverage(sdRoundBox(p, vShape.xy, vRadius)) * vColor.a * clipMask();
+        if (alpha <= 0.002) {
+            discard;
+        }
+        fragColor = vec4(rgb, alpha);
+        return;
+    } else if (kind == 8) {    } else if (kind == 8) {    } else if (kind == 8) {
         float r = vRadius.x;
         vec2 b = vShape.xy - vec2(r * 1.6);
         float d = sdTriangle(p, vec2(b.x, -b.y), vec2(b.x, b.y), vec2(-b.x, b.y)) - r;

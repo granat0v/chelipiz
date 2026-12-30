@@ -15,31 +15,31 @@ import java.util.List;
  * for config compatibility, while being displayed solely on the Themes page.
  */
 public final class InterfaceModule extends Module {
-    public static final String GLASS = "Жидкое стекло";
-    public static final String BLUR = "Размытие";
+    public static final String GLASS = "Liquid glass";
+    public static final String BLUR = "Blur";
 
-    public final ModeSetting menu = add(new ModeSetting("Материал меню", GLASS, GLASS, BLUR));
-    public final ModeSetting hud = add(new ModeSetting("Материал HUD", GLASS, GLASS, BLUR));
-    public final NumberSetting blur = add(new NumberSetting("Сила размытия", 100, 0, 200, 5, "%"));
-    public final NumberSetting refraction = add(new NumberSetting("Преломление", 55, 0, 200, 5, "%")
+    public final ModeSetting menu = add(new ModeSetting("Menu material", GLASS, GLASS, BLUR));
+    public final ModeSetting hud = add(new ModeSetting("HUD material", GLASS, GLASS, BLUR));
+    public final NumberSetting blur = add(new NumberSetting("Blur strength", 100, 0, 200, 5, "%"));
+    public final NumberSetting refraction = add(new NumberSetting("Refraction", 55, 0, 200, 5, "%")
             .visibleWhen(this::anyGlass));
-    public final NumberSetting bevel = add(new NumberSetting("Ширина кромки", 70, 40, 200, 5, "%")
+    public final NumberSetting bevel = add(new NumberSetting("Bevel width", 70, 40, 200, 5, "%")
             .visibleWhen(this::anyGlass));
-    public final NumberSetting borderAlpha = add(new NumberSetting("Светлая кромка", 8, 0, 32, 1, "%"));
-    public final NumberSetting highlight = add(new NumberSetting("Блик кромки", 60, 0, 200, 5, "%")
+    public final NumberSetting borderAlpha = add(new NumberSetting("Light rim", 8, 0, 32, 1, "%"));
+    public final NumberSetting highlight = add(new NumberSetting("Rim highlight", 60, 0, 200, 5, "%")
             .visibleWhen(this::anyGlass));
-    public final NumberSetting smoke = add(new NumberSetting("Плотность дымки", 14, 0, 88, 2, "%")
-            .describe("Дополнительная матовая дымка поверх жидкого стекла меню и HUD"));
+    public final NumberSetting smoke = add(new NumberSetting("Smoke density", 14, 0, 88, 2, "%")
+            .describe("Extra matte smoke over the menu and HUD glass"));
 
     public final BoolSetting coverAccent = add(
-            new BoolSetting("Акцент по обложке трека", false)
-                    .describe("Пока играет музыка, акцент темы берёт цвета обложки трека. Выключено — тема не "
-                            + "меняется сама"));
-    public final NumberSetting coverStrength = add(new NumberSetting("Сила акцента обложки", 85, 10, 100, 5, "%")
+            new BoolSetting("Cover accent", false)
+                    .describe("While music plays the theme accent takes the colours of the cover art. "
+                            + "Off means the theme never changes by itself"));
+    public final NumberSetting coverStrength = add(new NumberSetting("Cover accent strength", 85, 10, 100, 5, "%")
             .visibleWhen(coverAccent::enabled));
     public final BoolSetting coverOnlyPlaying = add(
-            new BoolSetting("Только во время игры", true)
-                    .describe("На паузе возвращается цвет темы").visibleWhen(coverAccent::enabled));
+            new BoolSetting("While playing only", true)
+                    .describe("On pause the theme colour comes back").visibleWhen(coverAccent::enabled));
 
     /** Liquid Glass & Blur shader settings (shown strictly in Settings -> Liquid Glass & Blur). */
     public List<Setting<?>> materialSettings() {
@@ -52,7 +52,7 @@ public final class InterfaceModule extends Module {
     }
 
     public InterfaceModule() {
-        super("Interface", "Материал меню и HUD", Category.CLIENT);
+        super("Interface", "Menu and HUD material", Category.CLIENT);
     }
 
     private boolean anyGlass() {

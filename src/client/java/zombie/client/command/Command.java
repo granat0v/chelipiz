@@ -68,7 +68,7 @@ public abstract class Command {
     }
 
     protected final CommandException usageError() {
-        return new CommandException("Использование: " + CommandManager.prefix() + name + " " + usage());
+        return new CommandException("Usage: " + CommandManager.prefix() + name + " " + usage());
     }
 
     protected static String lower(String s) {

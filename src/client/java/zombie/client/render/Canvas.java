@@ -48,6 +48,7 @@ public final class Canvas {
     public static final int KIND_ARC = 19;
     public static final int KIND_WALLPAPER = 20;
     public static final int KIND_IMAGE = 22;
+    public static final int KIND_BURN = 23;
 
     private static final int STRIDE = 104;
     /** Every flush writes a buffer of its own (see {@link zombie.client.render.gl.BufferRing}). */
@@ -100,6 +101,9 @@ public final class Canvas {
     private int segCount;
     private GpuTextureView artNow;
     private boolean imageUv;
+    /** Burn sheet attributes: accent colour, and the flag that redirects the merge/extra slots. */
+    private int burnAccent;
+    private boolean burnParams;
     private float iu0, iv0, iu1, iv1;
 
     public void begin(int width, int height) {
@@ -373,6 +377,24 @@ public final class Canvas {
         shape(Shape.rect(x, y, w, h, 0f), KIND_WALLPAPER, argb, mode, 0f, time % 4096f, (float) (second & 0xFFFFFF), true);
     }
 
+    /**
+     * Burn sheet over the finished panel (kind 23): a cover in {@code sheet} that is eaten away by a
+     * noisy ember front, revealing whatever was drawn under it. {@code progress} 0 keeps the whole
+     * sheet (the panel is hidden), 1 has burnt it away completely. {@code heat} 0..1 turns the scorch
+     * line into a live bright fire line, {@code accent} is the theme colour of the front and
+     * {@code dir} picks the direction: 0 left to right, 1 right to left, 2 top to bottom,
+     * 3 bottom to top, 4 radial out of the centre.
+     */
+    public void burn(Shape shape, int sheet, int accent, float progress, float heat, int dir) {
+        burnAccent = accent;
+        burnParams = true;
+        try {
+            shape(shape, KIND_BURN, sheet, dir, 0f, progress, heat, true);
+        } finally {
+            burnParams = false;
+        }
+    }
+
     /** Shape filled with slowly drifting haze between two colors; {@code time} drives the drift. */
     public void haze(Shape shape, int argb, int second, float time) {
         shape(shape, KIND_HAZE, argb, 0f, 0f, time, (float) (second & 0xFFFFFF), true);
@@ -552,7 +574,15 @@ public final class Canvas {
         ra1 = Math.min(sh.tr * s, maxR);
         ra2 = Math.min(sh.br * s, maxR);
         ra3 = Math.min(sh.bl * s, maxR);
-        if (sh.merged) {
+        if (burnParams) {
+            // burn sheets carry the accent in the merge slot (rgb) and the corner radius in extra.x
+            me0 = ((burnAccent >> 16) & 0xFF) / 255f;
+            me1 = ((burnAccent >> 8) & 0xFF) / 255f;
+            me2 = (burnAccent & 0xFF) / 255f;
+            me3 = 0f;
+            ex0 = Math.min(sh.tl * s, maxR);
+            ex1 = 0f;
+        } else if (sh.merged) {
             me0 = mcx - cx;
             me1 = mcy - cy;
             me2 = mhw;
