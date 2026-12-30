@@ -2539,7 +2539,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             if (top < scroll) {
                 scroll = top;
             } else if (bottom > scroll + view) {
-                scroll = bottom - view;
+                // a tall block keeps its row at the top: the rest folds out below the fold
+                scroll = bottom - top > view ? top : bottom - view;
             }
             pn.scroll = Math.max(0f, Math.min(scroll, Math.max(0f, required - panelH)));
         }
