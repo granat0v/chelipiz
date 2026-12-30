@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="ClickGUI «Папки» Zombie Client — реальные скриншоты из живой игры">
-  <title>ClickGUI «Папки» — живые скриншоты</title>
+  <meta name="description" content="ClickGUI Zombie Client — колонки категорий и живые скриншоты из игры">
+  <title>ClickGUI — колонки категорий · живые скриншоты</title>
   <style>
     @font-face {
       font-family: "Zombie Sans";
@@ -144,12 +144,13 @@
         </nav>
       </div>
       <section class="hero">
-        <p class="eyebrow">Live capture · ClickGUI «Папки»</p>
-        <h1>ClickGUI «Папки»<br><em>в живой игре</em></h1>
+        <p class="eyebrow">Live capture · ClickGUI</p>
+        <h1>ClickGUI<br><em>в живой игре</em></h1>
         <p class="hero-copy">
-          Настоящий Java-клиент Zombie Client в Minecraft 1.21.11: окно ClickGUI, панель настроек,
-          меню модулей и папок, поиск и все страницы настроек — кадры сняты из запущенного клиента
-          в Xvfb-сессии на GitHub Actions, без макетов и дорисовок.
+          Настоящий Java-клиент Zombie Client в Minecraft 1.21.11: колонки категорий с плоскими
+          строками модулей, настройки инлайн под строкой, меню модулей и колонок, поиск и все
+          страницы настроек — кадры сняты из запущенного клиента в Xvfb-сессии на GitHub Actions,
+          без макетов и дорисовок.
         </p>
         <div class="stats" aria-label="Сводка">
           <div class="stat"><strong id="total-count">—</strong><span>кадров</span></div>
@@ -177,8 +178,8 @@
     <footer id="how">
       <p><strong>Как это снято.</strong> Воркфлоу <code>.github/workflows/live-capture.yml</code> с входом
       <code>only_clickgui</code> поднимает Xvfb 1280×720, запускает клиент через <code>gradle runClient</code>,
-      открывает ClickGUI правым Shift и проходит сценарий xdotool-кликами: папки → панель настроек → меню
-      модуля → меню папки → поиск → страницы настроек → модалка бинда. Кадры лежат в <code>captures/</code>,
+      открывает ClickGUI правым Shift и проходит сценарий xdotool-кликами: колонки → настройки под строкой →
+      меню модуля → меню колонки → поиск → страницы настроек → модалка бинда. Кадры лежат в <code>captures/</code>,
       копии для этой страницы — в <code>process/clickgui-live/shots/</code>.</p>
       <p>Пересобрать галерею: <code>python3 process/clickgui-live/build.py</code> ·
       Поднять страницу: <code>python3 process/clickgui-live/serve.py</code></p>
