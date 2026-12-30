@@ -1867,7 +1867,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             case ACCOUNTS -> drawAccountsPage(c, mx, my);
             case KEYS -> drawKeysPage(c, mx, my);
         }
-        c.popTranslate();
+        c.popTransform();
         c.popAlpha();
         if (modalScrollMax > 0.5f) {
             // the page dissolves into the modal instead of being cut by its edge
@@ -2082,20 +2082,21 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }));
             final zombie.client.module.impl.visual.Ambience am = amb;
             modalHits.add(new Hit(lswX - 4f, cy, lswW + 8f, 30f, () -> am.toggleLayer(lay)));
-            Float k = ambienceUnfold.get(layer);
+            float unfoldK = 0f;
+            Anim layerAnim = ambienceUnfold.get(layer);
             if (expanded) {
-                Anim a = ambienceUnfold.computeIfAbsent(layer, n -> new Anim(0f, 14f));
-                k = Easing.outCubic(a.update(dt, 1f));
-            } else if (k != null && k > 0.002f) {
-                Anim a = ambienceUnfold.get(layer);
-                k = Easing.outCubic(a.update(dt, 0f));
-                if (k <= 0.002f) {
+                layerAnim = ambienceUnfold.computeIfAbsent(layer, n -> new Anim(0f, 14f));
+                unfoldK = Easing.outCubic(layerAnim.update(dt, 1f));
+            } else if (layerAnim != null) {
+                unfoldK = Easing.outCubic(layerAnim.update(dt, 0f));
+                if (unfoldK <= 0.002f) {
                     ambienceUnfold.remove(layer);
-                    k = null;
+                    unfoldK = 0f;
                 }
             }
+            float k = unfoldK;
             cy += 34f;
-            if (k != null && k > 0.002f) {
+            if (k > 0.002f) {
                 float blockH = 0f;
                 for (Setting<?> st : list) {
                     blockH += settingHeight(st, w) + 4f;
