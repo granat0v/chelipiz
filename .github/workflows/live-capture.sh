@@ -383,15 +383,15 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
         sleep 0.9
     }
     # X11 = logical * 1.25 (1280x720 window, guiScale 2 -> logical field 1024x576).
-    # Columns: search 17..177, Бой 194..394, Движение 411..611, Визуал 629..829,
-    # Игрок 846..1046, Клиент 1063..1263. Title bars sit at X11 y 37..66 (centre 52);
-    # rows begin at X11 y 91: first row centre 103, then every 24 pixels (19 logical).
-    # Визуал rows: 1 TargetESP (103), 2 Breadcrumbs (127), 3 ESP (151), 4 Chams (175).
-    # Игрок rows: 1 AutoArmor (103), 2 AutoEat (127). Иконка-шестерёнка настроек стоит
-    # в шапке колонки «Клиент»: X11 (1247, 52). Поле поиска: X11 (96, 85).
-    # header = the column title bar, row1..row4 = module rows of that column
-    col_combat=293 col_move=511 col_visuals=729 col_player=946 col_client=1163
-    row1=103 row2=127 row3=151 row4=175
+    # Columns (X11): Search 13..178, Combat 191..395, Movement 409..613, Visuals 627..831,
+    # Player 845..1049, Client 1063..1267. Title bars sit at X11 y 30..62 (centre 46);
+    # rows begin at X11 y 80: first row centre 80, then every 25 pixels (20 logical).
+    # Visuals rows: 1 ESP (80), 2 Tags (105), 3 Zoom (130), 4 Chams (155), 5 Drops (180),
+    # 6 Glint (205). Player rows: 1 Refill (80), 2 Replay (105), 3 Sounds (130).
+    # The settings gear sits at the right of the Client title: X11 (1248, 46).
+    # Search field: X11 (95, 82).
+    col_combat=293 col_move=511 col_visuals=729 col_player=947 col_client=1165
+    row1=80 row2=105 row3=130 row4=155
     # --- 1. the columns themselves: pointer rests on a row so the hint line above is in frame
     open_clickgui
     xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
@@ -440,31 +440,36 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     sleep 1.4
     fast_shot "clickgui_search"
     esc
-    # --- 7. the settings pages: the gear in the «Клиент» title bar opens the modal
-    # at Интерфейс; chips sit at X11 y=161 at Интерфейс 375, Темы 464, Конфиги 545,
-    # Аккаунты 640, Клавиши 736.
+    # --- 7. the settings pages: the gear in the Client title bar opens the modal on Interface;
+    # the pill rail sits at X11 y=161: Interface 373, Themes 466, Ambience 565, Configs 657,
+    # Accounts 748, Keys 832.
     open_clickgui
-    xdotool mousemove --sync 1247 52 2>/dev/null || true
+    xdotool mousemove --sync 1248 46 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_interface"
-    xdotool mousemove --sync 464 161 2>/dev/null || true
+    xdotool mousemove --sync 466 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_themes"
-    xdotool mousemove --sync 545 161 2>/dev/null || true
+    xdotool mousemove --sync 565 161 2>/dev/null || true
+    sleep 0.4
+    xdotool click 1 2>/dev/null || true
+    sleep 2.0
+    fast_shot "clickgui_page_ambience"
+    xdotool mousemove --sync 657 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_configs"
-    xdotool mousemove --sync 640 161 2>/dev/null || true
+    xdotool mousemove --sync 748 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.2
     fast_shot "clickgui_page_accounts"
-    xdotool mousemove --sync 736 161 2>/dev/null || true
+    xdotool mousemove --sync 832 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0

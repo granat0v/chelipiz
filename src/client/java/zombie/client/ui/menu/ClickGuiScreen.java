@@ -1946,7 +1946,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (note != null && !note.isEmpty()) {
             cy += hint(c, x, cy, w, note) - 2f;
         }
-        return cy;
+        // the caller adds this to its own cursor, so hand back the height of the block only
+        return cy - y;
     }
 
     /** Closes a scrolled page: updates the scroll range and draws the bar. */
