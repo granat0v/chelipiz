@@ -85,7 +85,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float PANEL_ROW = 19f;
     private static final float SEARCH_FIELD_H = 20f;
     private static final float HINT_BAND = 26f;
-    private static final float PANEL_TOP = HINT_BAND + 4f;
     private static final float PANEL_TITLE = 12f;
     private static final float PANEL_NAME = 11.5f;
 
@@ -458,6 +457,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return mx >= x && my >= y && mx < x + w && my < y + h;
     }
 
+    /** Top of the columns: fixed near the top on a 16:9 window, nudged down on taller ones. */
+    private float panelTop() {
+        return HINT_BAND + 4f + Math.max(0f, screenH - 620f) * 0.4f;
+    }
+
     private static float clamp(float v, float lo, float hi) {
         return v < lo ? lo : (v > hi ? hi : v);
     }
@@ -816,7 +820,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             search.w = SEARCH_W;
             search.x = step;
         }
-        search.y = PANEL_TOP;
+        search.y = panelTop();
 
         float x = step + SEARCH_W + step;
         for (Panel pn : cats) {
@@ -827,7 +831,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                     pn.y = clamp(pn.y, HINT_BAND, Math.max(HINT_BAND, screenH - 60f));
                 } else {
                     pn.x = x;
-                    pn.y = PANEL_TOP;
+                    pn.y = panelTop();
                 }
             }
             x += pn.w + step;
@@ -861,7 +865,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float rowsY = pn.y + PANEL_HEAD + 5f + SEARCH_FIELD_H + 6f;
         boolean blank = query.toString().trim().isEmpty();
         pn.h = Math.min(rowsY - pn.y + (blank ? 0 : Math.max(1, pn.list.size())) * PANEL_ROW + 6f,
-                Math.max(80f, screenH - pn.y - 8f));
+                Math.max(80f, screenH - pn.y - 8f - 12f));
         Shape box = Shape.rect(pn.x, pn.y, pn.w, pn.h, 5f);
         c.shadow(box, 18f, Theme.SHADOW, true);
         c.fill(box, opaquePanel());
@@ -974,21 +978,30 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 active++;
             }
         }
-        c.text(Fonts.MONO, active + "/" + pn.list.size(), pn.x + 7f, hy + 8f, 9.5f, Theme.TEXT_FAINT);
-        boolean overAll = inside(mx, my, pn.x, hy, pn.w, 16f) && modal == Modal.NONE && !menuOpen();
-        boolean allOn = active >= pn.list.size() && !pn.list.isEmpty();
-        String allLabel = allOn ? t("Disable all") : t("Enable all");
-        c.textRight(Fonts.TEXT, allLabel, pn.x + pn.w - 7f, hy + 8f, 9.5f, overAll ? Theme.TEXT : Theme.TEXT_DIM);
-        if (overAll) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        hits.add(new Hit(pn.x, hy, pn.w, 16f, () -> {
-            boolean on = !allOn;
-            for (Module m : pn.list) {
-                toggleModule(m, on);
+        boolean searching = !query.toString().trim().isEmpty();
+        String count = searching ? pn.list.size() + " \u00b7 " + active : active + "/" + pn.list.size();
+        c.text(Fonts.MONO, count, pn.x + 7f, hy + 8f, 9.5f, Theme.TEXT_FAINT);
+        if (!pn.list.isEmpty()) {
+            boolean overAll = inside(mx, my, pn.x, hy, pn.w, 16f) && modal == Modal.NONE && !menuOpen();
+            boolean allOn = active >= pn.list.size();
+            String allLabel = allOn ? t("Disable all") : t("Enable all");
+            c.textRight(Fonts.TEXT, allLabel, pn.x + pn.w - 7f, hy + 8f, 9.5f, overAll ? Theme.TEXT : Theme.TEXT_DIM);
+            if (overAll) {
+                cursor = StandardCursors.POINTING_HAND;
             }
-            say(t(pn.cat.title()) + " \u2014 " + (on ? t("on") : t("off")));
-        }));
+            final float ax = pn.x;
+            final float ay = hy;
+            final float aw = pn.w;
+            final boolean target = !allOn;
+            final List<Module> batch = new ArrayList<>(pn.list);
+            final Category cat = pn.cat;
+            hits.add(new Hit(ax, ay, aw, 16f, () -> {
+                for (Module m : batch) {
+                    toggleModule(m, target);
+                }
+                say(t(cat.title()) + " \u2014 " + (target ? t("on") : t("off")));
+            }));
+        }
 
         // rows, then the settings of the open module under its own row
         float rowsY = hy + 16f + 4f;
@@ -997,8 +1010,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushClip(pn.x, rowsY, pn.w, Math.max(0f, pn.y + pn.h - rowsY));
         float cy = rowsY - pn.scroll;
         if (pn.list.isEmpty()) {
-            c.textCentered(Fonts.TEXT, t("No modules here yet"), pn.x + pn.w * 0.5f, cy + PANEL_ROW, SMALL_SIZE,
-                    Theme.TEXT_FAINT);
+            if (query.toString().trim().isEmpty()) {
+                c.textCentered(Fonts.TEXT, t("No modules here yet"), pn.x + pn.w * 0.5f, cy + PANEL_ROW, SMALL_SIZE,
+                        Theme.TEXT_FAINT);
+            }
         } else {
             drawPanelRows(c, pn, pn.x, cy, mx, my, true);
         }
@@ -1034,14 +1049,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 h += 9f;
             }
         }
-        if (pn.list.isEmpty()) {
+        if (pn.list.isEmpty() && query.toString().trim().isEmpty()) {
             h += PANEL_ROW * 2f;
         }
         return h;
     }
 
     private float panelMaxHeight() {
-        return Math.max(90f, screenH - PANEL_TOP - 8f);
+        return Math.max(90f, Math.min(screenH - panelTop() - 8f, 468f));
     }
 
     /**
