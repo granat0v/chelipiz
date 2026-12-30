@@ -921,10 +921,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean over = inside(mx, my, searchX, searchY, searchW, FIELD_H) && modal == Modal.NONE && !menuOpen();
         float glow = searchGlow.update(dt, over || focused ? 1f : 0f);
         Shape field = Shape.rect(searchX, searchY, searchW, FIELD_H, 8f);
-        c.fill(field, Colors.lerp(folderSheet(), 0xFF000000, Theme.DARK ? 0.35f : 0f));
-        if (Theme.DARK) {
-            c.fill(field, Colors.alpha(Theme.TEXT, 0.03f + glow * 0.04f));
-        }
+        c.fill(field, Colors.lerp(Theme.WELL, Theme.TEXT, 0.03f + glow * 0.05f));
         if (focused) {
             c.stroke(field, 1f, Colors.alpha(Theme.accent, 0.55f));
         } else if (glow > 0.01f) {
@@ -979,6 +976,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float labelSize = 11.5f;
         int sheet = folderSheet();
         c.rect(winX + 1f, tabsY, winW - 2f, TABS_H + 1f, 0f, sheet);
+        if (Theme.DARK) {
+            c.rect(winX + 1f, tabsY + TABS_H, winW - 2f, 1f, 0f, Colors.alpha(Theme.TEXT, 0.055f));
+        }
         for (Category cat : Category.values()) {
             String title = t(cat.title());
             float tw = Math.max(84f, Fonts.TEXT_BOLD.width(title, labelSize) + 40f);
@@ -1193,17 +1193,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private static int cardSurface() {
-        return Theme.DARK ? Colors.withAlpha(Colors.lerp(folderSheet(), Theme.TEXT, 0.075f), 0xFF)
-                : Theme.SURFACE;
+        return Theme.DARK ? Colors.lerp(Theme.WELL, Theme.TEXT, 0.075f) : Theme.SURFACE;
     }
 
     /**
-     * The folder sheet: the recessed surface the tabs and the cards sit on. Opaque on purpose —
-     * a translucent sheet let the world show through the body while the top bar stayed solid.
+     * The folder sheet: the recessed band the tabs and the cards sit on. It is a tint over the
+     * window's glass, so the whole window keeps one material from the top bar to the bottom edge.
      */
     private static int folderSheet() {
-        return Theme.DARK ? Colors.withAlpha(Colors.lerp(Theme.WELL, 0xFF000000, 0.25f), 0xFF)
-                : Theme.SURFACE;
+        return Colors.alpha(Theme.WELL, 0.92f);
     }
 
     // ---------------------------------------------------------------- settings panel (popup)
