@@ -1,6 +1,6 @@
-/* Оболочка витрины: лента дизайнов (листается мышью, колесом, клавишами), тема, масштаб 960×540.
-   Внутри каждого экрана — настоящий лаяут «Папки» (process/clickgui/src/layouts/a_folders.js),
-   так что всё, что умеет основной ClickGUI, работает в каждом дизайне. */
+/* The showcase shell: the design strip (drag, wheel, keys), the theme, the 960×540 scale.
+   Inside every screen is the real «Folders» layout (process/clickgui/src/layouts/a_folders.js),
+   so everything the main ClickGUI can do works in every design. */
 (() => {
   const { h } = window.Core;
   const Core = window.Core;
@@ -21,13 +21,13 @@
   let ratio = 0.8;
   let slotW = 960;
   let gap = 30;
-  let pos = 0;         // позиция ленты в дизайнах (дробная во время перетаскивания)
-  let cur = 0;         // текущий дизайн (целый)
+  let pos = 0;         // strip position in designs (fractional while dragging)
+  let cur = 0;         // the current design (whole number)
   let themeIndex = 0;
   let darkIndex = 0;
-  const views = new Map();   // индекс дизайна -> { vp, screen, host, dispose, skin, ready, disposeHook }
-  const slots = [];          // постоянные слоты ленты: у каждого дизайна своё место, даже если он ещё не смонтирован
-  const themes = new Map();  // индекс дизайна -> индекс темы
+  const views = new Map();   // design index -> { vp, screen, host, dispose, skin, ready, disposeHook }
+  const slots = [];          // permanent strip slots: every design keeps its place even before it mounts
+  const themes = new Map();  // design index -> theme index
 
   const DARK = D.themes.map((t, i) => ({ t, i })).filter(x => x.t.dark).map(x => x.i);
   const LIGHT = D.themes.map((t, i) => ({ t, i })).filter(x => !x.t.dark).map(x => x.i);
@@ -137,8 +137,8 @@
     if (index === cur) {
       themeIndex = i;
       darkIndex = Math.max(0, DARK.indexOf(i));
-      themeBtn.textContent = 'тема · ' + t.name;
-      themeBtn.title = 'Тема «' + t.name + '» · клавиша T';
+      themeBtn.textContent = 'theme · ' + t.name;
+      themeBtn.title = 'Theme “' + t.name + '” · key T';
     }
   }
 
@@ -278,7 +278,7 @@
     aboutEl.innerHTML = '<b>' + (cur + 1) + ' · ' + skin.name + '</b>' + skin.about;
     stage.classList.toggle('has-prev', cur > 0);
     stage.classList.toggle('has-next', cur < N - 1);
-    themeBtn.textContent = 'тема · ' + ((D.themes[themes.get(cur) ?? themeIndex] || D.themes[0]).name);
+    themeBtn.textContent = 'theme · ' + ((D.themes[themes.get(cur) ?? themeIndex] || D.themes[0]).name);
     if (window.TYPO && window.TYPO.inFonts) return;
     try { history.replaceState(null, '', '#' + skin.id); } catch (e) { /* file:// */ }
   }
@@ -390,7 +390,7 @@
     prevBtn.style.display = fonts ? 'none' : '';
     nextBtn.style.display = fonts ? 'none' : '';
     aboutEl.parentElement.style.display = fonts ? 'none' : '';
-    if (fonts) themeBtn.textContent = 'тема · ' + ((D.themes[themeIndex] || D.themes[0]).name);
+    if (fonts) themeBtn.textContent = 'theme · ' + ((D.themes[themeIndex] || D.themes[0]).name);
     else refreshShell();
   }
   modesEl.addEventListener('click', (e) => {
@@ -410,7 +410,7 @@
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const active = views.get(cur);
     if (active && active.host.gui.querySelector('.gui-modal-scrim, .gui-menu')) return;
-    if (e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е') { e.preventDefault(); nextTheme(); return; }
+    if (e.key === 't' || e.key === 'T') { e.preventDefault(); nextTheme(); return; }
     if (e.key === '[' || e.key === 'ArrowLeft' && e.shiftKey) { e.preventDefault(); go(cur - 1); return; }
     if (e.key === ']' || e.key === 'ArrowRight' && e.shiftKey) { e.preventDefault(); go(cur + 1); return; }
     if (e.key === '0') { e.preventDefault(); go(N - 1); return; }
@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- кнопки дизайнов
   SK.forEach((s, i) => {
-    const b = h('button', { class: 'lab-skin', type: 'button', role: 'tab', 'aria-selected': 'false', title: s.name + ' — клавиша ' + (i + 1) },
+    const b = h('button', { class: 'lab-skin', type: 'button', role: 'tab', 'aria-selected': 'false', title: s.name + ' — key ' + (i + 1) },
       h('i', { style: { background: s.dot || '#8b8b93' } }),
       h('b', { text: String(i + 1) }),
       document.createTextNode(s.name));

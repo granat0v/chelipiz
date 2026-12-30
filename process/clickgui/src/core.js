@@ -1,4 +1,4 @@
-/* Zombie ClickGUI — ядро: состояние, виджеты, хост (тосты, модалки, меню, захват клавиши). */
+/* Zombie ClickGUI — the core: state, widgets, host (toasts, modals, menus, key capture). */
 (() => {
   const D = window.ZOMBIE_DATA;
   const Core = (window.Core = {});
@@ -49,20 +49,24 @@
   init();
 
   Core.isOn = (m) => !!m && (m.name === 'Interface' ? true : !!S.on[m.name]);
-  Core.get = (m, s) => S.val[key(m, s)];
+  Core.get = (m, s) => {
+    const k = key(m, s);
+    if (!(k in S.val)) S.val[k] = norm(s);
+    return S.val[k];
+  };
   Core.set = (m, s, v) => { S.val[key(m, s)] = v; };
   Core.toggle = (m, host, force) => {
     if (m.name === 'Interface') return true;
     const v = force === undefined ? !Core.isOn(m) : !!force;
     S.on[m.name] = v;
-    if (host && host.notify) host.notify(m.name + (v ? ' включён' : ' выключен'));
+    if (host && host.notify) host.notify(m.name + (v ? ' enabled' : ' disabled'));
     return v;
   };
   Core.resetModule = (m) => { for (const s of m.settings) S.val[key(m, s)] = norm(s); };
   Core.bind = (m) => S.bind[m.cls || m.name] || '';
-  Core.bindName = (b) => !b ? '' : b === 'M2' ? 'СКМ' : b === 'M3' ? 'боковая мышь' : b[0] === 'M' ? 'кнопка ' + b[1] : b;
+  Core.bindName = (b) => !b ? '' : b === 'M2' ? 'MMB' : b === 'M3' ? 'side mouse' : b[0] === 'M' ? 'button ' + b[1] : b;
   Core.setBind = (m, b) => { S.bind[m.cls || m.name] = b || ''; };
-  // открытая панель настроек переживает закрытие ClickGUI: имя модуля лежит в localStorage
+  // the open settings panel survives closing the ClickGUI: its module name lives in localStorage
   const OPEN_KEY = 'zombie.clickgui.open';
   Core.open = () => { try { return localStorage.getItem(OPEN_KEY) || ''; } catch (e) { return Core._open || ''; } };
   Core.setOpen = (name) => {
@@ -111,7 +115,7 @@
     });
     return b;
   };
-  W.keycap = (label, title) => h('span', { class: 'key' + (label ? '' : ' empty'), title: title || (label ? 'Бинд' : 'Бинд не назначен'), text: label || '—' });
+  W.keycap = (label, title) => h('span', { class: 'key' + (label ? '' : ' empty'), title: title || (label ? 'Bind' : 'No bind assigned'), text: label || '—' });
 
   // ------------------------------------------------------------------ host
   Core.createHost = (opts) => {
@@ -145,7 +149,7 @@
         h('div', { class: 'gui-modal-head' },
           h('b', { text: title }),
           headExtra || '',
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть', onClick: () => close() }, '×')),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onClick: () => close() }, '×')),
         h('div', { class: 'gui-modal-body scroll' }, body || ''),
         actions.length ? h('div', { class: 'gui-modal-foot' },
           ...actions.map(a => h('button', { class: 'btn' + (a.primary ? ' on' : ''), type: 'button', text: a.label, onClick: () => a.action && a.action() }))) : '');
@@ -198,20 +202,20 @@
 
     function deliver(code) {
       if (!keyCapture) return;
-      if (code === 'M1') { host.notify('Левая кнопка занята — выберите другую'); return; }
+      if (code === 'M1') { host.notify('The left button is taken — pick another one'); return; }
       const fn = keyCapture; keyCapture = null; fn(code);
     }
-    // захват кнопки: слушаем в фазе перехвата, чтобы клик не дошёл до интерфейса
+    // bind capture: listen in the capture phase so the click never reaches the interface
     gui.addEventListener('mousedown', (e) => { if (keyCapture) { e.preventDefault(); e.stopPropagation(); deliver('M' + (e.button + 1)); } }, true);
     document.addEventListener('mousedown', (e) => {
-      // клик вне окна во время захвата тоже считается кнопкой мыши
+      // a click outside the window during capture also counts as a mouse button
       if (!keyCapture) return;
       e.preventDefault(); e.stopPropagation(); deliver('M' + (e.button + 1));
     }, true);
 
     document.addEventListener('keydown', (e) => {
       if (keyCapture) {
-        // бинд — только клавиша мыши: Esc отменяет захват, остальные клавиши игнорируются
+        // the bind is mouse-only: Esc cancels the capture, every other key is ignored
         e.preventDefault();
         if (e.key === 'Escape') {
           const fn = keyCapture; keyCapture = null;
@@ -227,7 +231,7 @@
       host.onKey && host.onKey(e);
     });
 
-    // бинд — кнопка мыши: нажатие назначенной кнопки внутри меню переключает модуль
+    // bind is a mouse button: pressing the assigned button inside the window toggles the module
     gui.addEventListener('mousedown', (e) => {
       if (keyCapture || e.button === 0) return;
       if (e.target.closest('.gui-modal-scrim, .gui-menu, .mt-row, input, select')) return;
@@ -238,23 +242,22 @@
       e.preventDefault();
       Core.toggle(mod, host);
       host.reload && host.reload();
-      host.notify(mod.name + (Core.isOn(mod) ? ' включён' : ' выключен'));
+      host.notify(mod.name + (Core.isOn(mod) ? ' enabled' : ' disabled'));
     });
 
     return host;
   };
 
   // ------------------------------------------------------------------ shared dialogs
-  /** Назначение бинда: биндится только кнопка мыши, Esc — отмена, без изменений. */
+  /** Bind capture: only a mouse button is bound, Esc cancels and leaves the bind untouched. */
   Core.captureBind = (m, host, done) => {
     let closed = false;
     const close = host.modal({
-      title: 'Кнопка мыши для «' + m.name + '»',
+      title: 'Mouse button — ' + m.name,
       width: 320,
-      body: h('div', { class: 'txt' }, 'Нажмите ', h('b', { text: 'среднюю кнопку мыши' }), ' — или любую другую кнопку, кроме левой. ',
-        h('b', { text: 'Esc' }), ' — отмена.'),
-      actions: [{ label: 'Снять бинд', action: () => { if (closed) return; closed = true; Core.setBind(m, ''); close(); done && done(); host.notify(m.name + ': бинд снят'); } },
-        { label: 'Отмена', action: () => { if (closed) return; closed = true; close(); } }],
+      body: h('div', { class: 'txt' }, 'Press a mouse button or a key — ', h('b', { text: 'Esc' }), ' cancels, the left button is reserved.'),
+      actions: [{ label: 'Clear bind', action: () => { if (closed) return; closed = true; Core.setBind(m, ''); close(); done && done(); host.notify(m.name + ': bind cleared'); } },
+        { label: 'Cancel', action: () => { if (closed) return; closed = true; close(); } }],
       onClose: () => { closed = true; },
     });
     host.captureKey((code) => {

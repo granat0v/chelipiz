@@ -345,8 +345,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     /** Pointer position in logical units, for the parallax sway of the columns. */
     private float parallaxX;
     private float parallaxY;
-    /** 0 = the screen is open, 1 = its panels have burnt away and it is about to close. */
+    /** 0 = the screen is open, 1 = its panels have folded away and it is about to close. */
     private float closing;
+    /** Set on the first close(): the columns fold away before the screen actually goes. */
+    private boolean closingRequested;
     private boolean closeCommitted;
     /** Seconds since the window started to open: drives the per-column burn-in. */
     private float burnClock;
@@ -357,6 +359,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private final java.util.Map<Integer, Anim> ambienceUnfold = new java.util.HashMap<>();
     /** Per-module unfold of the settings block and the direction it grows in (true = downward). */
     private final java.util.Map<String, Anim> unfold = new java.util.HashMap<>();
+    /** Modules whose settings sheet is folding back after being closed. */
+    private final java.util.Set<String> unfoldOut = new java.util.HashSet<>();
     private final java.util.Map<String, Boolean> unfoldDown = new java.util.HashMap<>();
 
     private float toastAge = TOAST_TIME;
@@ -449,10 +453,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     @Override
     public void close() {
         if (!closeCommitted) {
-            // closing is animated: the columns burn away and only then does the screen go
-            closing = 1f;
-            closeCommitted = true;
-            Sounds.userInput();
+            // closing is animated: the columns fold away under the cover sheet and only then
+            // does the screen go, so every later call just lets the animation run on
+            if (!closingRequested) {
+                closingRequested = true;
+                Sounds.userInput();
+            }
             return;
         }
         Memory.setOpen(openName);
@@ -617,7 +623,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return true;
         }
         if (openName != null) {
-            openName = null;
+            foldSheet();
             return true;
         }
         if (searchFocused || query.length() > 0) {
@@ -759,7 +765,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 confirmDelete = null;
             }
         }
-        if (closing > 0f) {
+        if (closingRequested) {
             closing = Math.min(1f, closing + dt / CLOSE_TIME);
             if (closing >= 1f) {
                 leaveNow();
@@ -933,7 +939,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         hoverSetting = null;
         hoverSettingLabel = "";
         Panel lifted = dragPanel;
-        float out = closing > 0f ? Easing.inOutCubic(closing) : 0f;
         for (Panel pn : panels) {
             if (pn != lifted) {
                 drawPanel(c, pn, mx, my);
@@ -946,10 +951,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         // comes back from the same corner and swallows it again
         for (int i = 0; i < panels.size(); i++) {
             Panel pn = panels.get(i);
+            if (closingRequested) {
+                continue;
+            }
             float reveal = revealOf(pn, i);
-            float sheet = closing > 0f ? out : reveal;
-            if (sheet > 0f) {
-                burnSheet(c, pn, sheet, 1f, sheetDir(pn, i));
+            if (reveal > 0f && reveal < 1f) {
+                burnSheet(c, pn, reveal, 1f, sheetDir(pn, i));
             }
         }
     }
@@ -976,7 +983,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      * through the shader. {@code progress} 0 keeps the sheet whole, 1 has burnt it away.
      */
     private void burnSheet(Canvas c, Panel pn, float progress, float heat, int dir) {
-        if (progress <= 0f || progress >= 1f || pn.h <= 0f) {
+        if (progress < 0f || progress >= 1f || pn.h <= 0f) {
             return;
         }
         Shape sheet = Shape.rect(pn.x, pn.y, pn.w, pn.h, PANEL_RADIUS);
@@ -988,11 +995,30 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return Colors.withAlpha(Colors.lerp(opaquePanel(), Theme.accent, 0.10f), 0xFF);
     }
 
+    /** How much of a column is still showing: 1 open, 0 fully folded away. */
+    private float foldK() {
+        return closingRequested ? 1f - Easing.inOutCubic(closing) : 1f;
+    }
+
     private void drawPanel(Canvas c, Panel pn, float mx, float my) {
+        float fold = foldK();
+        boolean clipped = fold < 0.999f;
+        if (clipped) {
+            // the column folds up like a paper blind: its bottom edge rises to the title bar
+            if (fold <= 0.002f) {
+                return;
+            }
+            c.pushClip(pn.x - 1f, pn.y, pn.w + 2f, Math.max(0f, pn.h * fold));
+            c.pushAlpha(Math.min(1f, 0.35f + fold));
+        }
         if (pn.search) {
             drawSearchPanel(c, pn, mx, my);
         } else {
             drawCategoryPanel(c, pn, mx, my);
+        }
+        if (clipped) {
+            c.popAlpha();
+            c.popClip();
         }
     }
 
@@ -1156,6 +1182,23 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (pn.list.isEmpty() && query.toString().trim().isEmpty()) {
             h += PANEL_ROW * 2f;
         }
+        // a sheet that is folding back keeps its room for as long as it is still on screen
+        for (Module m : pn.list) {
+            if (open != null && m.name().equals(open.name())) {
+                continue;
+            }
+            Anim a = unfold.get(m.name());
+            if (a == null || a.get() <= 0.002f) {
+                continue;
+            }
+            float k = Easing.outCubic(a.get());
+            if (unfoldDown.getOrDefault(m.name(), Boolean.TRUE)) {
+                h += sheetHeight(visibleSettings(m), pn.w - 12f) * k;
+            } else {
+                // an upward sheet hangs over the rows above and takes no room in the flow
+                h += 4f;
+            }
+        }
         return h;
     }
 
@@ -1204,7 +1247,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                     c.fill(Shape.rect(x + pn.w - 21f, cy + 2f, 17f, PANEL_ROW - 4f, 6f),
                             Colors.alpha(Theme.TEXT, 0.07f));
                 }
-                c.icon(opened ? Icons.CHEVRON_DOWN : Icons.CHEVRON_DOWN, x + pn.w - 12.5f, rowMid, 7.5f,
+                c.icon(Icons.CHEVRON_DOWN, x + pn.w - 12.5f, rowMid, 7.5f, opened ? 3.1415927f : 0f,
                         opened ? Theme.accent : Colors.alpha(Theme.TEXT, overArrow ? 0.55f : 0.28f));
                 if (onScreen) {
                     hits.add(new Hit(x + pn.w - 22f, cy, 20f, PANEL_ROW, () -> toggleOpen(m)));
@@ -1215,10 +1258,20 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 hoverModule = m;
             }
             cy += PANEL_ROW;
-            if (settings && opened && pn.cat != null) {
-                cy = drawOpenSettings(c, pn, m, x, cy, mx, my, settings);
+            if (settings && pn.cat != null && (opened || unfoldingOut(m))) {
+                float after = drawOpenSettings(c, pn, m, x, cy, mx, my, settings);
+                // only a downward sheet takes room in the flow; one that folds up hangs over the
+                // rows above and leaves the cursor where it is
+                if (opened || unfoldDown.getOrDefault(m.name(), Boolean.TRUE)) {
+                    cy = after;
+                }
             }
         }
+    }
+
+    /** True while the sheet of a module is still folding back after it was closed. */
+    private boolean unfoldingOut(Module m) {
+        return unfoldOut.contains(m.name());
     }
 
     /**
@@ -1232,7 +1285,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         List<Hit> sink = new ArrayList<>();
         Anim anim = unfold.computeIfAbsent(m.name(), k -> new Anim(0f, 15f));
         boolean down = unfoldDown.computeIfAbsent(m.name(), k -> true);
-        float k = Easing.outCubic(anim.update(dt, 1f));
+        boolean open = m.name().equals(openName);
+        float k = Easing.outCubic(anim.update(dt, open ? 1f : 0f));
+        if (!open && k <= 0.01f) {
+            // the sheet has folded away: forget the animation so the next open starts clean
+            unfoldOut.remove(m.name());
+            anim.snap(0f);
+            return y;
+        }
         if (k <= 0.002f) {
             return y;
         }
@@ -1270,7 +1330,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         } else {
             for (Setting<?> s : list) {
                 float sh = settingHeight(s, innerW);
-                List<Hit> out = (sy + sh > pn.bodyY && sy < pn.bodyY + pn.bodyH && k > 0.55f) ? hits : sink;
+                List<Hit> out = (open && sy + sh > pn.bodyY && sy < pn.bodyY + pn.bodyH && k > 0.55f)
+                        ? hits : sink;
                 drawSetting(c, s, x + 6f, sy, innerW, mx, my, out);
                 sy += sh + 4f;
             }
@@ -1733,7 +1794,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             items.add(MenuItem.of(t("Hide from folder"), () -> {
                 Memory.setHidden(m.name(), true);
                 if (m.name().equals(openName)) {
-                    openName = null;
+                    foldSheet();
                 }
                 say(t(m.name()) + " — " + t("Hide from folder"));
             }));
@@ -2069,7 +2130,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             c.circle((on ? lswX + lswW - lk - 2f : lswX + 2f) + lk * 0.5f, mid, lk * 0.5f,
                     on ? Theme.ON_ACCENT : Theme.KNOB_OFF);
             // chevron
-            c.icon(Icons.CHEVRON_DOWN, x + w - 52f, mid, 8f, expanded ? Theme.accent : Theme.TEXT_FAINT);
+            c.icon(Icons.CHEVRON_DOWN, x + w - 52f, mid, 8f, expanded ? 3.1415927f : 0f,
+                    expanded ? Theme.accent : Theme.TEXT_FAINT);
             if (overRow) {
                 cursor = StandardCursors.POINTING_HAND;
             }
@@ -2871,7 +2933,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         toggleModule(m, !m.isEnabled());
         if (!m.isEnabled()) {
             if (m.name().equals(openName)) {
-                openName = null;
+                foldSheet();
             }
             return;
         }
@@ -2885,10 +2947,18 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private void toggleOpen(Module m) {
         buildPanels();
         if (m.name().equals(openName)) {
-            openName = null;
+            foldSheet();
             return;
         }
         cycleOpen(m);
+    }
+
+    /** Closes the open settings sheet, letting it fold back under its row instead of vanishing. */
+    private void foldSheet() {
+        if (openName != null && unfold.get(openName) != null && unfold.get(openName).get() > 0.002f) {
+            unfoldOut.add(openName);
+        }
+        openName = null;
     }
 
     /**
@@ -2910,6 +2980,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
         }
         unfoldDown.put(m.name(), down);
+        if (openName != null && !openName.equals(m.name())
+                && unfold.get(openName) != null && unfold.get(openName).get() > 0.002f) {
+            unfoldOut.add(openName);
+        }
         Anim anim = unfold.computeIfAbsent(m.name(), k -> new Anim(0f, 15f));
         anim.snap(0f);
         openName = m.name();
@@ -2951,6 +3025,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        if (closingRequested) {
+            return true;
+        }
         float mx = AquaRenderer.fromGuiScaled(click.x());
         float my = AquaRenderer.fromGuiScaled(click.y());
         lastMx = mx;
@@ -3282,6 +3359,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     @Override
     public boolean keyPressed(KeyInput input) {
+        if (closingRequested) {
+            return true;
+        }
         int key = input.key();
         boolean ctrl = input.hasCtrl();
         Sounds.userInput();
@@ -3479,7 +3559,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         caretTime = 0f;
         // a new search starts with the columns folded, so every one of them shows its matches at once
-        openName = null;
+        foldSheet();
         closeMenu();
     }
 

@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Builds process/clickgui/src/data.js from the real client source.
 
+The lab mirrors the in-game ClickGUI, which is written in English: module names,
+descriptions, settings and theme names all come straight from the source, with
+no translation table applied.
+
 Reads:
   src/client/java/zombie/client/module/impl/**/*.java  module names, descriptions, categories, settings
-  src/client/resources/assets/zombie/lang/ru.json      Russian translations
+  src/client/java/zombie/client/module/impl/visual/Ambience.java  the atmosphere layers
+  src/client/java/zombie/client/module/impl/InterfaceModule.java  named material constants
   src/client/java/zombie/client/ui/theme/Presets.java   built-in themes
 Writes:
   process/clickgui/src/data.js
@@ -21,14 +26,12 @@ ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parents[1]
 OUT = HERE / "src" / "data.js"
 
-LANG = json.loads((ROOT / "src/client/resources/assets/zombie/lang/ru.json").read_text(encoding="utf-8"))
-
 CATS = {
-    "COMBAT": "Бой",
-    "MOVEMENT": "Движение",
-    "VISUALS": "Визуал",
-    "PLAYER": "Игрок",
-    "CLIENT": "Клиент",
+    "COMBAT": "Combat",
+    "MOVEMENT": "Movement",
+    "VISUALS": "Visuals",
+    "PLAYER": "Player",
+    "CLIENT": "Client",
 }
 
 MOD_ORDER = ["FakePlayer", "Sprint", "TargetEsp", "Breadcrumbs", "Esp", "Chams", "HandChams",
@@ -43,7 +46,8 @@ DEFAULT_ON = {"InterfaceModule"}
 
 
 def tr(text: str) -> str:
-    return LANG.get(text, text)
+    """Identity: the client speaks English, so the real strings go into the data as they are."""
+    return text
 
 
 def find_files():
@@ -92,11 +96,11 @@ def parse_settings(src: str):
     return [item for _, item in found]
 
 
-INTERFACE_CONSTS = {"GLASS": "Жидкое стекло", "BLUR": "Размытие"}
+INTERFACE_CONSTS = {"GLASS": "Liquid glass", "BLUR": "Blur"}
 
 
 def parse_interface(src: str):
-    """InterfaceModule is written with named constants; resolve them so the Настройки page has real rows."""
+    """InterfaceModule is written with named constants; resolve them so the Settings page has real rows."""
     consts = dict(INTERFACE_CONSTS)
     for m in re.finditer(r'public static final String (\w+) = "([^"]+)"', src):
         consts[m.group(1)] = m.group(2)
@@ -133,6 +137,8 @@ def parse_modules():
             "cat": cat,
             "on": cls in DEFAULT_ON,
             "settings": settings,
+            # Ambience is tuned on its own page: the column card is only the switch.
+            "page": bool(re.search(r"boolean\s+settingsOnPage\(\)\s*\{\s*\n\s*return\s+true\s*;", src)),
         })
     return out
 
@@ -147,6 +153,68 @@ def parse_themes():
     return themes
 
 
+
+# Same order as AMBIENCE_LAYERS in ClickGuiScreen.java; BLOOD has no group of its own — the
+# blood flowers live on the leaves page, so only the layer's own switch is exported below.
+AMB_LAYERS = [
+    ("SKY", "Sky & light"),
+    ("SNOW", "Snow & frost"),
+    ("LEAVES", "Season & leaves"),
+    ("BLOOD", "Blood flowers"),
+    ("RAIN", "Rain & wind"),
+    ("WET", "Wet ground"),
+    ("LIGHTNING", "Lightning"),
+    ("PARTICLES", "Air particles"),
+    ("GRADING", "Cinema grading"),
+    ("EVENTS", "Event bursts"),
+]
+
+
+def parse_ambience():
+    """Ambience is tuned on its own page: layers, each with a group of settings."""
+    path = ROOT / "src/client/java/zombie/client/module/impl/visual/Ambience.java"
+    src = path.read_text(encoding="utf-8") if path.is_file() else ""
+    by_name = {}
+    for m in re.finditer(r'private final \w+Setting (\w+) = add\(new \w+Setting\(\s*"([^"]+)"', src):
+        by_name[m.group(1)] = m.group(2)
+    all_settings = {s["n"]: s for s in parse_settings(src)}
+    layers = []
+    for key, title in AMB_LAYERS:
+        method = AMB_METHOD.get(key, key.lower())
+        body = re.search(r'public Setting<\?>\[\] %sSettings\(\)\s*\{(.*?)\n    \}' % method, src, re.S)
+        if not body:
+            if key == "BLOOD":
+                layers.append({"key": key, "title": title, "switch": by_name.get(AMB_SWITCH[key], ""), "settings": []})
+            continue
+        names = [by_name.get(v) for v in re.findall(r'\b(\w+)\b', body.group(1))]
+        names = [n for n in names if n]
+        # SKY has no setting of its own: its switch is the Ambience module itself (empty marker).
+        switch = "" if key == "SKY" else (by_name.get(AMB_SWITCH.get(key, ""), "") or "")
+        rows = [all_settings[n] for n in names if n in all_settings]
+        if rows:
+            layers.append({"key": key, "title": title, "switch": switch, "settings": rows})
+        elif key == "BLOOD":
+            # the layer has a switch but borrows the settings of the leaves page
+            layers.append({"key": key, "title": title, "switch": switch, "settings": []})
+    return layers
+
+
+AMB_METHOD = {"EVENTS": "event", "BLOOD": "blood"}
+
+AMB_SWITCH = {
+    "SKY": "",
+    "SNOW": "snowCover",
+    "LEAVES": "autumnLeaves",
+    "BLOOD": "bloodFlowers",
+    "RAIN": "rain3d",
+    "WET": "wetEnabled",
+    "LIGHTNING": "lightningEnabled",
+    "PARTICLES": "worldParticles",
+    "GRADING": "postEnabled",
+    "EVENTS": "eventParticles",
+}
+
+
 MODULES = parse_modules()
 THEMES = parse_themes()
 DATA = {
@@ -154,14 +222,17 @@ DATA = {
     "catOrder": ["COMBAT", "MOVEMENT", "VISUALS", "PLAYER", "CLIENT"],
     "modules": MODULES,
     "themes": THEMES,
-    # Бинды — только кнопки мыши (M2 — средняя). Клиент хранит их в конфигах, здесь значения по умолчанию.
+    # Binds are mouse buttons only (M2 is the middle one). The client keeps them in configs;
+    # these are the defaults.
     "binds": {"Esp": "M2", "Chams": "M3", "Zoom": "M3"},
+    "ambience": parse_ambience(),
 }
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text("window.ZOMBIE_DATA = " + json.dumps(DATA, ensure_ascii=False) + ";\n", encoding="utf-8")
 
-print(f"modules: {len(MODULES)}  settings: {sum(len(m['settings']) for m in MODULES)}  themes: {len(THEMES)}")
+print(f"modules: {len(MODULES)}  settings: {sum(len(m['settings']) for m in MODULES)}  themes: {len(THEMES)}"
+      f"  ambience layers: {len(DATA['ambience'])}")
 from collections import Counter
 print("by category:", Counter(m["cat"] for m in MODULES))
 print("wrote", OUT.relative_to(ROOT), OUT.stat().st_size, "bytes")

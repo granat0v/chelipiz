@@ -1,91 +1,98 @@
-# ClickGUI — дизайны
+# ClickGUI — designs
 
-Второй процесс рядом с основным: **тот же самый ClickGUI («Папки»), тот же код и данные — но 11 динамичных дизайнов и отдельный режим из 10 шрифтовых образцов**. Витрина не переписывает интерфейс: она копирует настоящий `process/clickgui/src` (`tools/sync.py`) и накатывает сверху дизайн — палитру, шрифт заголовков, материалы и живую графику. Всё, что умеет основной ClickGUI (панель настроек рядом с окном, поиск, шестерёнка, бинды, ПКМ-меню, `1–5`, `/`, `Esc`), работает в каждом дизайне.
+The second process next to the lab: **the very same ClickGUI («Folders»), the same code and the
+same data — but in 11 dynamic designs plus a separate mode of 10 type samples**. The showcase
+does not re-implement the interface: it copies the real `process/clickgui/src` (`tools/sync.py`)
+and lays a design on top — palette, heading face, materials and live graphics. Everything the
+main ClickGUI can do (the settings panel next to the window, search, the gear, binds, the
+right-click menu, `1–5`, `/`, `Esc`) works in every design.
 
-## Как листать
+## Paging through the strip
 
-Лента экранов 960×540: текущий по центру, соседи приглушены по краям.
+The strip shows 960×540 screens: the current one in the centre, its neighbours dimmed at the
+edges.
 
-- **мышь**: потянуть сцену влево/вправо (свайп, с инерцией), колесо мыши;
-- **кнопки** `‹` `›` по краям сцены;
-- **клавиатура**: `←` `→` (или `Shift+←/→`, `[` `]`), `1–9`, `0` — последний дизайн;
-- **панель сверху**: точки с названиями (показывает текущий и соседей);
-- счётчик `3 / 11` внизу сцены.
+- **mouse**: drag the stage left/right (a swipe with inertia), or the wheel;
+- **buttons** `‹` `›` at the edges of the stage;
+- **keyboard**: `←` `→` (or `Shift+←/→`, `[` `]`), `1–9`, `0` — the last design;
+- **the bar on top**: dots with names (showing the current design and its neighbours);
+- the `3 / 11` counter under the stage.
 
-Свайп не срабатывает, если жест начался внутри панели настроек, шкалы, тумблера, язычка или меню — там свои жесты (шкалы тянутся мышью, как в основном ClickGUI).
+A swipe does not start when the gesture begins inside the settings panel, a meter, a switch, a
+tab or a menu — those have their own gestures (meters drag with the mouse, as in the main
+ClickGUI).
 
-## Два режима
+## Two modes
 
-Переключатель в правой части верхней панели: **дизайны** и **шрифты**. Оба режима показывают один и тот же ClickGUI («Папки») на теме «Зомби».
+The switch in the right part of the top bar: **designs** and **fonts**. Both modes show the same
+ClickGUI («Folders») on the «Zombie» theme.
 
-- **дизайны** — 11 разных визуальных версий окна (палитра, материалы, шрифт заголовков, живая графика);
-- **шрифты** — одно и то же окно «Глоу» (эффекты те же: тёплый ореол 36 с и свет за курсором), у которого меняется только гарнитура: имена карточек, вкладки, описания, название клиента — одна характерная дисплейная гарнитура на весь интерфейс. Так разница видна по буквам, а не по оформлению.
+- **designs** — 11 different visual versions of the window (palette, materials, heading face,
+  live graphics);
+- **fonts** — one and the same «Glow» window (the effects are the same: a warm 36 s halo and
+  light following the cursor), where only the typeface changes: card names, tabs, descriptions,
+  the client name — one distinctive display family across the whole interface, so the
+  difference is in the letters, not in the decoration.
 
-В режиме «Шрифты»: панель из десяти названий внизу, клавиши `1–9`, `0`, `←` `→`, `[` `]`; под окном — подпись с одной строкой обоснования. Адрес запоминает выбор (`#type-dela`) и открывает режим сразу.
+In «Fonts» mode: a bar of ten names at the bottom, digits `1–9`, `0`, `←` `→`, `[` `]`; under
+the window a note with a one-line reason. The address remembers the choice (`#type-dela`) and
+opens the mode straight away.
 
-| № | Шрифт | Начертание | Почему он тут |
-|---|-------|-----------|----------------|
-| 01 | Dela Gothic One | 14.5 px · 400 | сверхплотный дисплейный готик, одно начертание — тяжёлые широкие буквы, характер вывески |
-| 02 | Seymour One | 11.5 px · 400 · `-.01em` | сверхширокий жирный дисплейный — буквы-«кирпичи», максимум характера при простых формах |
-| 03 | Orelega One | 16.5 px · 400 · `.005em` | дисплейная антиква с тяжёлыми засечками — редкий сорт, не гротеск |
-| 04 | Rubik Mono One | 12 px · 400 · `-.01em` | широкий моноширинный дисплейный — техно-характер, буквы на одном шаге |
-| 05 | Play | 17.5 px · 400 · `.005em` | широкий геометрический дисплейный с техно-характером — не «дефолтный» UI-гротеск |
-| 06 | Prata | 17.5 px · 400 | контрастная журнальная антиква, очень тонкие штрихи |
-| 07 | Forum | 18.5 px · 400 · `.005em` | антиква с римскими пропорциями и широким ритмом — строгая, «архитектурная» |
-| 08 | Cormorant Unicase | 17 px · 600 · `.01em` | униказ: строчные нарисованы как прописные, высокий контраст |
-| 09 | Alegreya SC | 17 px · 800 · `.005em` | антиква-капс в жирном 800 — «титульная» строка |
-| 010 | Stalinist One | 10 px · 400 · `-.01em` | неоновая вывеска: прописные с орнаментом, максимально характерный |
+| # | Font | Weight | Why it is here |
+| --- | --- | --- | --- |
+| 01 | Dela Gothic One | 14.5 px · 400 | a very dense display gothic, a single weight — heavy wide letters with a signboard character |
+| 02 | Seymour One | 11.5 px · 400 · `-.01em` | an extra-wide bold display — brick-like letters, maximum character with simple shapes |
+| 03 | Orelega One | 16.5 px · 400 · `.005em` | a display serif with heavy serifs — a rare breed, neither a grotesque nor a template |
+| 04 | Rubik Mono One | 12 px · 400 · `-.01em` | a wide monospaced display — techno character, every letter on the same step |
+| 05 | Play | 17.5 px · 400 · `.005em` | a wide geometric display with a techno character — not the default UI grotesque |
+| 06 | Prata | 17.5 px · 400 | a high-contrast magazine serif with very thin strokes |
+| 07 | Forum | 18.5 px · 400 · `.005em` | a serif with Roman proportions and a wide rhythm — strict, architectural |
+| 08 | Cormorant Unicase | 17 px · 600 · `.01em` | unicase: lowercase is drawn as capitals, high contrast |
+| 09 | Alegreya SC | 17 px · 800 · `.005em` | a caps serif at weight 800 — a title line |
+| 010 | Stalinist One | 10 px · 400 · `-.01em` | a neon sign: ornamented capitals, the most distinctive of the lot |
 
-Набор — «характерные дисплейные гарнитуры»: не гротескный интерфейсный стандарт (его пробовали и убрали — Inter/Geist и «широкие» Unbounded/Days One/Tektur/Play-в-гротескном-смысле читались как шаблон), а вывески, дисплейные антиквы, униказ, моно-дисплей. Кегли подобраны под ширину карточек — длинные имена (`SwingAnimation`, `DamageNumbers`) не обрезаются ни у одного. Гарнитура образца ставится на всё окно, кроме моно-метаданных (`.key`, `.tag`, `gui-menu-right`); эффекты «Глоу» не тронуты.
+The set is «distinctive display families»: not the grotesque UI standard (it was tried and
+dropped — Inter/Geist and the «wide» Unbounded/Days One/Tektur/Play-as-a-grotesque read like a
+template), but signboards, display serifs, unicase and mono-display. The sizes are tuned to the
+width of the cards — long names (`SwingAnimation`, `DamageNumbers`) are not clipped in any of
+them. A sample's family goes on the whole window except the mono metadata (`.key`, `.tag`,
+`gui-menu-right`); the «Glow» effects are untouched.
 
-Ещё характерные кандидаты, не вошедшие (лежат в `/tmp`, не в репозитории): Ruslan Display (чёрный, только прописные), Ledger (антиква-капс), Philosopher 700, Kurale, Vollkorn, Alegreya, Podkova, Yeseva One / Russo One / Yeseva (уже как заголовки дизайнов).
+Other distinctive candidates that did not make the cut (they live in `/tmp`, not in the
+repository): Ruslan Display (black, capitals only), Ledger (caps serif), Philosopher 700,
+Kurale, Vollkorn, Alegreya, Podkova, Yeseva One / Russo One / Yeseva (already used as design
+headings).
 
-## Одиннадцать дизайнов
+## The eleven designs
 
-Эффекты живут **внутри окна ClickGUI и панели настроек** (слой `.fxw` в `.fld-win` / `.fld-pop`), а не на фоне за окном. Ничего не мигает: только медленные плавные циклы (10–46 с) и реакция на действия.
+The effects live **inside the ClickGUI window and the settings panel** (the `.fxw` layer in
+`.fld-win` / `.fld-pop`), not on the backdrop behind the window. Nothing flashes: only slow,
+smooth loops (10–46 s) and reactions to actions.
 
-| # | Дизайн | Шрифт заголовков | Что живёт и движется внутри окна |
-|---|--------|------------------|----------------------------------|
-| 1 | **Папки** | Onest 500 | База: графит, тонкие линии, один акцент, 120–180 мс |
-| 2 | **Дымка** | **Montserrat 300**, разрядка .08em | Три размытых облака дрейфуют внутри окна (26–38 с), окно — матовое стекло, включённая карточка светится и «дымит» паром (7 с) |
-| 3 | **Глоу** | **Yeseva One** | Чёрная ночь, внутри окна медленно вращается тёплый ореол (36 с), свет в сетке идёт за курсором (сглаженно), включённое горит, при включении — вспышка |
-| 4 | **Волна** | **Montserrat 400** | Концентрические дуги расходятся внутри окна (7,2 с), карточки выезжают волной по столбцам (26 мс на столбец), от клика по карточке бежит круг, категория — акцентная пилюля, тумблеры на пружинке, шкалы догоняют значение |
-| 5 | **Редакционное** | **Cormorant 400**, 19 px | Журнальная вёрстка: волосяные линии, бумажная фактура и виньетка внутри окна, при наведении строка сдвигается, под курсорной карточкой бежит акцентная линия |
-| 6 | **Неон** | **Russo One** | Почти чёрная база, внутри окна медленно крутится луч-конус (46 с), контуры и включённое светятся, при включении по карточке проходит вспышка. Всегда тёмный |
-| 7 | **Дрейф** | **Cormorant 600** | Внутри окна плавно плывут три мягкие волны-ленты (22–30 с), под активной категорией бежит волна (4,6 с), у включённой карточки снизу колышется свечение (9 с) |
-| 8 | **Терминал** | **Roboto Mono 500** | Неподвижные скан-линии и полоса развёртки, ползущая 10 с, карточки-строки `./Имя`, категории в скобках, курсор у включённого. Всегда тёмный |
-| 9 | **Контур** | **Montserrat 200**, разрядка .07em | Только 1 px рамки, окно прозрачное, внутри окна — сетка 48 px и медленное «дыхание» акцента по краям (11 с), шкалы — штриховка |
-| 10 | **Материя** | **Lora 500** | Мягкие формы (16–26 px), внутри окна дышат два тёплых блина (24–32 с), пружинные тумблеры, панель с овершутом, карточка «проминается» по клику, каскад по столбцам |
-| 11 | **Глубина** | **Oswald 300** | Экран — сцена в перспективе: окно развёрнуто на 6° и плавно доворачивается за курсором, внутри окна плывёт звёздное поле (44 с), активный язычок выступает, карточки вылетают к зрителю на 26 px, панель настроек — слой впереди |
+| # | Design | Heading font | What lives and moves inside the window |
+| --- | --- | --- | --- |
+| 1 | Folders | the base face (Plex Sans) | the base: graphite window, hairline strokes, one accent, even 120–180 ms timing |
+| 2 | Mist | Montserrat 300, spaced | three soft clouds drift for 26–38 s, frosted glass, an enabled card glows and gives off steam |
+| 3 | Glow | Yeseva One | black night, a warm halo turns for 36 s, light in the grid follows the cursor, enabled items burn |
+| 4 | Wave | Montserrat 400, 14 px | concentric arcs every 7 s, cards ride in by column, a ring on click, spring switches, meters chase the value |
+| 5 | Editorial | Cormorant 400, 19 px | a soft paper vignette, hairline rules instead of cards, an accent rule follows the cursor row |
+| 6 | Neon | Russo One | a light cone sweeps for 46 s, outlines and enabled items glow, a flash crosses the card on toggle |
+| 7 | Drift | Cormorant 600, 16 px | three ribbon waves for 22–30 s, frosted window, a wave under the active tab, a swaying glow under an enabled card |
+| 8 | Terminal | Roboto Mono | static scanlines, a 10 s sweep bar, rows read `./Name`, categories in brackets, a cursor marks what is on |
+| 9 | Outline | Montserrat 200, spaced | a see-through window, a millimetre grid, the accent breathes along the edges for 11 s, 1 px strokes, hatched meters |
+| 10 | Matter | Lora 500 | two warm blobs breathe for 24–32 s, 16–26 px radii, springy switches, an overshooting panel, a card that dents on click |
+| 11 | Depth | Oswald 300 | a perspective stage, the window turned 6° and following the cursor, a star field for 44 s, the active tab steps forward |
 
-Тёмные/светлые: «Дымка», «Дрейф», «Редакционное», «Контур», «Материя», «Глубина», «Волна» следуют теме. «Неон» и «Терминал» всегда тёмные. Клавиша `T` листает темы по кругу (тёмные, раз в круг — светлая).
+## Updating
 
-## Запуск
+The design sources are **copies** of `process/clickgui`: after changing anything in the lab,
+re-sync and rebuild both self-contained pages:
 
-Отдавать корень репозитория через `python3 -m http.server` нельзя: локальный сервер — это только для нас, в том числе `.git/`. Оба штатных `serve.py` (витрины и `process/clickgui/tools/serve.py --design`) отдают лишь страницу и её исходники, всё остальное — `404`.
-
-```bash
-python3 design/clickgui/tools/serve.py                    # живое превью, правки видны сразу
-PORT=8092 python3 design/clickgui/tools/serve.py          # другой порт
-PORT=8091 python3 process/clickgui/tools/serve.py --design  # то же, но одним файлом design/clickgui.html
-python3 design/clickgui/tools/bundle.py           # собрать один файл design/clickgui.html (~1,5 МБ со шрифтами)
-python3 design/clickgui/tools/sync.py             # подтянуть свежий код «Папок» из process/clickgui/src
+```
+python3 design/clickgui/tools/sync.py      # process/clickgui/src → design/clickgui/src
+python3 design/clickgui/tools/bundle.py    # → design/clickgui.html
+python3 process/clickgui/tools/bundle.py   # → clickgui.html
 ```
 
-## Файлы
-
-- `index.html` + `shell.css` — оболочка витрины: сцена, лента слотов, кнопки `‹ ›`, счётчик, панель с точками.
-- `fonts.css` + `fonts/` — шрифты из Fontsource (woff2, кириллица + латиница): **Onest** (UI), **Roboto Mono** (метаданные и «Терминал»), заголовки дизайнов — **Montserrat**, **Oswald**, **Russo One**, **Cormorant**, **Yeseva One**, **Lora**; режим «Шрифты» — **Unbounded**, **Days One**, **Jura**, **Tektur**, **Exo 2**, **Advent Pro**, **Scada**, **Sofia Sans**, **Murecho**, **Ruda**.
-- `typefaces.js` — режим «Шрифты»: десять характерных дисплейных гарнитур-образцов (`SPECIMENS`) на окне «Глоу», переопределение гарнитуры через `style[data-spec-css]` (селектор по `data-spec`, поэтому соседние образцы не конфликтуют), лента, клавиши, `window.TYPO` (`open/close/select/next/prev/inFonts`).
-- `theme.js` — лента: ленивое монтирование дизайнов (текущий ± 2), свайп с инерцией, колесо, клавиши, темы, слоты на каждый дизайн, переключатель режимов «дизайны / шрифты».
-- `skins.js` — список дизайнов: `id`, `name`, `about`, `dot`, `palette(theme)`, `css` (стили дизайна, автоматически изолируются префиксом экрана), `dynamic(screen, host, ctx)` (живая графика и реакция на действия).
-- `skins.css` — общие примитивы: шрифты UI/метаданных, слой эффектов `.fxw` внутри окна, появление карточек по столбцам.
-- `src/` — синхронизированная копия реального ClickGUI: `data.js`, `core.js`, `parts.js`, `a_folders.js`, `base.css`. Руками не править.
-- `tools/bundle.py` — сборка одного файла, `tools/sync.py` — синхронизация, `tools/serve.py` — живой сервер.
-
-## Как добавить двенадцатый дизайн
-
-1. В `skins.js` — объект в `SKINS`: `id`, `name`, `about`, `dot`, при желании `palette(theme)`, `head: [семейство, размер, вес, трекинг]`, `css`, `fx` (разметка слоя эффектов внутри окна) и `dynamic(...)`. Если нужен свой шрифт — положить woff2 в `fonts/` и добавить `@font-face` в `fonts.css`.
-2. Всё: слот, кнопка над сценой, клавиша, свайп и тема подхватятся сами.
-
-Старая витрина «разные формы» (формы/статьи/терминал-лента) удалена — этот процесс про дизайн одного и того же окна.
+`design/clickgui.html` and `clickgui.html` are self-contained (the Plex fonts, every script and
+every style are inlined) and open straight from disk.

@@ -1,4 +1,4 @@
-/* Оболочка лаборатории: тема, масштаб под окно, сцена и монтирование лаяута. */
+/* The lab shell: theme, scaling to the window, the scene and mounting the layout. */
 (() => {
   const { h } = window.Core;
   const Core = window.Core;
@@ -6,20 +6,21 @@
   const viewport = document.getElementById('viewport');
   const screenEl = document.getElementById('screen');
   const themeSel = document.getElementById('themeSelect');
+  const layoutSel = document.getElementById('layoutSelect');
   const notesEl = document.getElementById('layoutNotes');
   const resetBtn = document.getElementById('resetBtn');
 
   let current = null;
   let currentTheme = 0;
 
-  // ---------------------------------------------------------------- сцена под интерфейсом
+  // ---------------------------------------------------------------- the scene under the interface
   function buildScene(gui) {
     const sc = h('div', { class: 'scene' });
     sc.innerHTML = '<div class="s-sky"></div><div class="s-hill s-h2"></div><div class="s-hill s-h1"></div><div class="s-hill s-h3"></div><div class="s-vignette"></div>';
     gui.append(sc);
   }
 
-  // ---------------------------------------------------------------- вписать экран 960×540 в окно
+  // ---------------------------------------------------------------- fit the 960×540 screen into the window
   function fit() {
     const stage = document.getElementById('stage');
     const pad = 36;
@@ -31,7 +32,7 @@
   }
   window.addEventListener('resize', fit);
 
-  // ---------------------------------------------------------------- тема
+  // ---------------------------------------------------------------- theme
   function rgb(x) {
     x = String(x || '').replace('#', '');
     return x.length === 6 ? [0, 2, 4].map(i => parseInt(x.slice(i, i + 2), 16)) : [0, 0, 0];
@@ -58,12 +59,18 @@
     s.setProperty('--on-accent', t.dark ? mix(t.bg, '#000000', 0.4) : '#ffffff');
     s.setProperty('--shadow', t.dark ? 'rgba(0,0,0,0.6)' : 'rgba(40,30,20,0.22)');
     themeSel.value = String(i);
-    if (current && current.host.reload) { /* тема меняет только переменные — перерисовывать не нужно */ }
+    if (current && current.host.reload) { /* a theme only changes the variables — nothing to repaint */ }
   }
 
-  // ---------------------------------------------------------------- монтирование
+  // ---------------------------------------------------------------- mounting
+  function layoutFor() {
+    const id = String(location.hash || '').replace('#', '').trim();
+    const i = D.layouts.findIndex(l => l.id === id);
+    return i >= 0 ? i : 0;
+  }
+
   function load() {
-    const def = D.layouts[0];
+    const def = D.layouts[layoutFor()];
     try { current && current.dispose && current.dispose(); } catch (e) { /* noop */ }
     current && current.host.gui.remove();
     screenEl.innerHTML = '';
@@ -77,13 +84,16 @@
     current = { def, host, dispose };
     applyTheme(currentTheme);
 
-    notesEl.replaceChildren(h('div', { class: 'notes-about' }, h('b', { text: 'A · ' + def.title }), def.about));
+    notesEl.replaceChildren(h('div', { class: 'notes-about' }, h('b', { text: def.letter + ' · ' + def.title }), def.about));
     try { history.replaceState(null, '', '#' + def.id); } catch (e) { /* file:// */ }
+    if (layoutSel) layoutSel.value = def.id;
     fit();
   }
 
-  // ---------------------------------------------------------------- старт
-  D.layouts = window.LAYOUTS;
+  // ---------------------------------------------------------------- start-up
+  D.layouts = window.LAYOUTS || [];
+  if (layoutSel) D.layouts.forEach(l => layoutSel.append(h('option', { value: l.id, text: l.letter + ' · ' + l.title })));
+  if (layoutSel) layoutSel.addEventListener('change', () => { try { location.hash = '#' + layoutSel.value; } catch (e) { /* file:// */ } load(); });
   D.themes.forEach((t, i) => themeSel.append(h('option', { value: i, text: t.name })));
   themeSel.addEventListener('change', () => applyTheme(Number(themeSel.value)));
   Core.resetTheme = () => applyTheme(currentTheme);

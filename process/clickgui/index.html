@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Папки — ClickGUI</title>
+  <title>Folders — ClickGUI</title>
   <link rel="stylesheet" href="src/app.css">
 </head>
 <body>
@@ -12,12 +12,13 @@
     <div class="lab-brand">
       <span class="mark"></span>
       <span class="name">Zombie</span>
-      <span class="what">ClickGUI · Папки</span>
+      <span class="what">ClickGUI · Folders</span>
     </div>
     <div class="lab-grow"></div>
     <div class="lab-tools">
-      <select id="themeSelect" class="lab-select" aria-label="Тема"></select>
-      <button id="resetBtn" class="lab-btn" type="button">Сброс</button>
+      <select id="layoutSelect" class="lab-select" aria-label="Layout"></select>
+      <select id="themeSelect" class="lab-select" aria-label="Theme"></select>
+      <button id="resetBtn" class="lab-btn" type="button">Reset</button>
     </div>
   </div>
   <div class="lab-stage" id="stage">
@@ -33,6 +34,7 @@
 <script src="src/parts.js"></script>
 <script>window.LAYOUTS = [];</script>
 <script src="src/layouts/a_folders.js"></script>
+<script src="src/layouts/a_columns.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>

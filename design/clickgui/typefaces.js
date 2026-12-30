@@ -1,6 +1,6 @@
-/* Режим «Шрифты»: десять шрифтовых образцов на одном и том же окне ClickGUI
-   (все — на эффектах «Глоу», чтобы сравнение шло только по буквам).
-   Каждый образец — отдельный экран 960×540; листается кнопками над сценой, клавишами 1–0 и ←/→. */
+/* The «Fonts» mode: ten type samples on the very same ClickGUI window
+   (all on the «Glow» effects, so only the letters are compared).
+   Every sample is its own 960×540 screen; paged by the buttons above the stage, digits 1–0 and ←/→. */
 (() => {
   const { h } = window.Core;
   const Core = window.Core;
@@ -17,25 +17,25 @@
   // «vary» — необязательные оси вариативного шрифта (font-variation-settings)
   const SPECIMENS = [
     { id: 'dela', name: 'Dela Gothic One', family: '"Dela Gothic One", sans-serif', weight: 400, size: 14.5, spacing: '0',
-      note: 'Сверхплотный дисплейный готик, одно начертание — тяжёлые широкие буквы с характером вывески.' },
+      note: 'A very dense display gothic, one weight — heavy wide letters with a signboard character.' },
     { id: 'seymour', name: 'Seymour One', family: '"Seymour One", sans-serif', weight: 400, size: 11.5, spacing: '-.01em',
-      note: 'Сверхширокий жирный дисплейный — буквы-«кирпичи», максимальный характер при простоте форм.' },
+      note: 'An extra-wide bold display — brick-like letters, maximum character with simple shapes.' },
     { id: 'orelega', name: 'Orelega One', family: '"Orelega One", serif', weight: 400, size: 16.5, spacing: '.005em',
-      note: 'Дисплейная антиква с тяжёлыми засечками — редкий сорт, не гротеск и не «шаблон».' },
+      note: 'A display serif with heavy serifs — a rare breed, neither a grotesque nor a template.' },
     { id: 'rubikmono', name: 'Rubik Mono One', family: '"Rubik Mono One", monospace', weight: 400, size: 12, spacing: '-.01em',
-      note: 'Широкий моноширинный дисплейный — техно-характер, буквы на одинаковом шаге.' },
+      note: 'A wide monospaced display — techno character, every letter on the same step.' },
     { id: 'play', name: 'Play', family: '"Play", sans-serif', weight: 400, size: 17.5, spacing: '.005em',
-      note: 'Широкий геометрический дисплейный с техно-характером — не «дефолтный» UI-гротеск.' },
+      note: 'A wide geometric display with a techno character — not the default UI grotesque.' },
     { id: 'prata', name: 'Prata', family: '"Prata", serif', weight: 400, size: 17.5, spacing: '0',
-      note: 'Контрастная дисплейная антиква — журнальная, с очень тонкими штрихами.' },
+      note: 'A high-contrast display serif — magazine-like, with very thin strokes.' },
     { id: 'forum', name: 'Forum', family: '"Forum", serif', weight: 400, size: 18.5, spacing: '.005em',
-      note: 'Антиква с римскими пропорциями и широким ритмом — строгая, «архитектурная».' },
+      note: 'A serif with Roman proportions and a wide rhythm — strict, architectural.' },
     { id: 'unicase', name: 'Cormorant Unicase', family: '"Cormorant Unicase", serif', weight: 600, size: 17, spacing: '.01em',
-      note: 'Униказ: строчные нарисованы как прописные — высокий контраст, только заголовок.' },
+      note: 'Unicase: lowercase is drawn as capitals — high contrast, headings only.' },
     { id: 'alegreyasc', name: 'Alegreya SC', family: '"Alegreya SC", serif', weight: 800, size: 17, spacing: '.005em',
-      note: 'Антиква-капс в жирном 800 — «титульная» строка, совсем не гротеск.' },
+      note: 'A caps serif at weight 800 — a title line, nothing like a grotesque.' },
     { id: 'stalinist', name: 'Stalinist One', family: '"Stalinist One", sans-serif', weight: 400, size: 10, spacing: '-.01em',
-      note: 'Неоновая вывеска: прописные с орнаментом — максимально характерный, для имён-заголовков.' },
+      note: 'A neon sign: ornamented capitals — the most distinctive of the lot, for heading names.' },
   ];
 
   // ---------------------------------------------------------------- образец

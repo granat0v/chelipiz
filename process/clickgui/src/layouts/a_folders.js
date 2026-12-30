@@ -1,24 +1,24 @@
-/* Папки — окно ClickGUI с язычками категорий и карточками; настройки модуля всплывают рядом
-   с окном, со стороны карточки, и листаются внутри себя. */
+/* Folders — the ClickGUI window with category tabs and module cards; the settings of a module
+   pop up next to the window, on the side of the card, and scroll inside themselves. */
 window.LAYOUTS.push({
-  id: 'folders', letter: 'A', title: 'Папки',
-  about: 'Окно ClickGUI: язычки-папки категорий, карточки модулей в три колонки. Настройки модуля всплывают рядом с окном.',
-  parts: [['E', 'экран 960×540'], ['W', 'окно ClickGUI'], ['P', 'всплывающая панель настроек']],
-  meta: '1–5 — папка<br>клик по карточке — настройки · двойной клик — включить<br>ПКМ — меню модуля · / — поиск · Esc — закрыть панель',
+  id: 'folders', letter: 'A', title: 'Folders',
+  about: 'ClickGUI window: category folder tabs, module cards in three columns. Module settings pop up next to the window.',
+  parts: [['E', 'screen 960×540'], ['W', 'ClickGUI window'], ['P', 'floating settings panel']],
+  meta: '1–5 — folder<br>click a card — settings · double click — toggle<br>RMB — module menu · / — search · Esc — close the panel',
   mount(host) {
     const { h, W } = window.Core;
     const Core = window.Core;
     const P = window.P;
     const D = window.ZOMBIE_DATA;
 
-    // широкое окно (три колонки) и панель настроек рядом с ним: когда панель открыта,
-    // окно уступает ей место и сдвигается в противоположную сторону
+    // a wide window (three columns) and the settings panel next to it: while the panel is
+    // open the window gives it room and slides to the opposite side
     const WIN_W = 660, WIN_H = 504, WIN_TOP = 18;
     const WIN_CENTER = 150, WIN_LEFT_POP = 260, WIN_RIGHT_POP = 8;
     const POP_W = 244, POP_LEFT = 8, POP_RIGHT = 960 - 8 - POP_W, SCREEN_H = 540;
     const SCREEN_W = 960;
 
-    // «Интерфейс» живёт в шестерёнке, в папках его нет
+    // Interface lives in the gear, so it is not part of any folder
     const inFolder = (m) => m.name !== 'Interface';
 
     const state = { cat: 'VISUALS', q: '' };
@@ -37,11 +37,11 @@ window.LAYOUTS.push({
       CLIENT: SV('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/>'),
       SEARCH: SV('<circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6L20 20"/>'),
     };
-    const input = h('input', { type: 'search', placeholder: 'Поиск...', 'aria-label': 'Поиск', autocomplete: 'off', spellcheck: 'false' });
+    const input = h('input', { type: 'search', placeholder: 'Search...', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });
     const search = h('label', { class: 'field fld-search' },
       h('span', { class: 'fld-search-ic', html: ICON.SEARCH }), input);
     const gear = h('button', {
-      class: 'icon-btn fld-gear', type: 'button', title: 'Настройки', 'aria-label': 'Настройки',
+      class: 'icon-btn fld-gear', type: 'button', title: 'Settings', 'aria-label': 'Settings',
       html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.66 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.66 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     });
     const top = h('div', { class: 'fld-top' },
@@ -49,14 +49,14 @@ window.LAYOUTS.push({
       h('b', { class: 'fld-brand', text: 'Zombie' }),
       search, gear);
 
-    const tabsRow = h('div', { class: 'fld-tabs', role: 'tablist', 'aria-label': 'Категории' });
+    const tabsRow = h('div', { class: 'fld-tabs', role: 'tablist', 'aria-label': 'Categories' });
     const tools = h('div', { class: 'fld-tools' });
     const grid = h('div', { class: 'scroll fld-grid' });
     win.append(top, tabsRow, tools, grid);
     root.append(win);
     host.gui.append(root);
 
-    // ---------------------------------------------------------------- данные
+    // ---------------------------------------------------------------- data
     const folderMods = (c) => D.modules.filter(m => m.cat === c && inFolder(m) && Core.visible(m));
     const hit = (m, q) => !q
       || m.name.toLowerCase().includes(q)
@@ -68,7 +68,7 @@ window.LAYOUTS.push({
     }
     const modByName = (name) => D.modules.find(m => m.name === name) || null;
 
-    // ---------------------------------------------------------------- язычки
+    // ---------------------------------------------------------------- tabs
     function paintTabs() {
       tabsRow.replaceChildren();
       D.catOrder.forEach((c, i) => {
@@ -77,7 +77,7 @@ window.LAYOUTS.push({
         const active = state.cat === c;
         const tab = h('button', {
           class: 'fld-tab' + (active ? ' on' : '') + (on ? ' live' : ''), type: 'button', role: 'tab',
-          'aria-selected': String(active), title: D.cats[c] + ' — клавиша ' + (i + 1),
+          'aria-selected': String(active), title: D.cats[c] + ' — key ' + (i + 1),
         },
           h('span', { class: 'fld-tab-ic', html: ICON[c] || '' }),
           h('span', { class: 'fld-tab-name ellipsis', text: D.cats[c] }));
@@ -86,8 +86,8 @@ window.LAYOUTS.push({
           e.preventDefault();
           const r = host.gui.getBoundingClientRect(); const k = Core.scale || 1;
           host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-            { label: 'Включить всю папку', action: () => { mods.forEach(m => Core.toggle(m, host, true)); refresh(); host.notify('Папка «' + D.cats[c] + '» включена'); } },
-            { label: 'Выключить всю папку', disabled: !on, action: () => { mods.forEach(m => Core.toggle(m, host, false)); refresh(); host.notify('Папка «' + D.cats[c] + '» выключена'); } },
+            { label: 'Enable whole folder', action: () => { mods.forEach(m => Core.toggle(m, host, true)); refresh(); host.notify('Folder “' + D.cats[c] + '” enabled'); } },
+            { label: 'Disable whole folder', disabled: !on, action: () => { mods.forEach(m => Core.toggle(m, host, false)); refresh(); host.notify('Folder “' + D.cats[c] + '” disabled'); } },
           ]);
         });
         tabsRow.append(tab);
@@ -101,17 +101,17 @@ window.LAYOUTS.push({
       paint();
     }
 
-    // ---------------------------------------------------------------- строка под язычками
+    // ---------------------------------------------------------------- the strip under the tabs
     function paintTools() {
       const q = state.q.trim();
       tools.classList.toggle('on', !!q);
       tools.replaceChildren(...(q ? [
-        h('span', { class: 'fld-meta', text: 'найдено ' + listed().length }),
-        h('button', { class: 'link', type: 'button', text: 'сбросить поиск', onClick: () => { input.value = ''; state.q = ''; paint(); } }),
+        h('span', { class: 'fld-meta', text: 'found ' + listed().length }),
+        h('button', { class: 'link', type: 'button', text: 'reset search', onClick: () => { input.value = ''; state.q = ''; paint(); } }),
       ] : []));
     }
 
-    // ---------------------------------------------------------------- сетка карточек
+    // ---------------------------------------------------------------- the card grid
     function paintGrid() {
       const q = state.q.trim().toLowerCase();
       const mods = listed();
@@ -143,13 +143,13 @@ window.LAYOUTS.push({
       grid.append(cards);
       if (!mods.length) {
         grid.append(h('div', { class: 'fld-empty' },
-          h('b', { text: q ? 'Ничего не нашлось' : 'В папке пусто' }),
-          h('span', { text: q ? 'Проверьте запрос — или сбросьте его.' : 'Модули этой категории скрыты: верните их из меню модуля.' })));
+          h('b', { text: q ? 'Nothing found' : 'Folder is empty' }),
+          h('span', { text: q ? 'Check the query — or reset it.' : 'This category is hidden: bring it back from the module menu.' })));
       }
       placePop();
     }
 
-    // ---------------------------------------------------------------- всплывающая панель настроек
+    // ---------------------------------------------------------------- the floating settings panel
     function togglePop(m) {
       if (openName === m.name) { closePop(); return; }
       openName = m.name;
@@ -166,14 +166,14 @@ window.LAYOUTS.push({
         h('div', { class: 'fld-pop-top' },
           h('b', { class: 'fld-pop-name ellipsis', text: m.name }),
           W.switchEl(Core.isOn(m), (v) => { Core.toggle(m, host, v); refresh(); }, 'sm'),
-          h('button', { class: 'icon-btn fld-pop-x', type: 'button', 'aria-label': 'Закрыть', title: 'Закрыть · Esc', text: '×', onClick: () => closePop() })),
+          h('button', { class: 'icon-btn fld-pop-x', type: 'button', 'aria-label': 'Close', title: 'Close · Esc', text: '×', onClick: () => closePop() })),
         h('div', { class: 'fld-pop-acts' },
-          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? Core.bindName(Core.bind(m)) : 'назначить бинд', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
-          h('button', { class: 'link', type: 'button', text: 'сбросить', onClick: () => { Core.resetModule(m); buildPop(); host.notify(m.name + ': настройки сброшены'); } })));
+          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? Core.bindName(Core.bind(m)) : 'assign bind', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
+          h('button', { class: 'link', type: 'button', text: 'reset', onClick: () => { Core.resetModule(m); buildPop(); host.notify(m.name + ': settings reset'); } })));
       const body = h('div', { class: 'scroll fld-pop-body' }, P.meters(m, { host, onChange: () => {} }));
-      pop = h('aside', { class: 'fld-pop', role: 'dialog', 'aria-label': m.name + ' — настройки' }, head, body);
+      pop = h('aside', { class: 'fld-pop', role: 'dialog', 'aria-label': m.name + ' — settings' }, head, body);
       root.append(pop);
-      // панель встаёт сразу после отрисовки: высота зависит от числа настроек
+      // the panel is placed right after paint: its height depends on the number of settings
       pop.style.top = '12px';
       pop.dataset.side = '';
       placePop();
@@ -194,7 +194,7 @@ window.LAYOUTS.push({
         const visLeft = Math.max(cr.left, gr.left), visRight = Math.min(cr.right, gr.right);
         const cx = ((visLeft + visRight) / 2 - scr.left) / k;
         side = cx <= SCREEN_W / 2 ? 'left' : 'right';
-        // карточка, прокрученная за край сетки, тянет панель за собой до границы
+        // a card scrolled past the edge of the grid drags the panel to that edge
         const top = Math.max(gr.top, Math.min(cr.top, gr.bottom - cr.height));
         cardTop = (top - scr.top) / k;
       }
@@ -224,20 +224,20 @@ window.LAYOUTS.push({
       sw.setAttribute('aria-checked', String(on));
     }
 
-    // ---------------------------------------------------------------- обновления
+    // ---------------------------------------------------------------- refreshes
     function refresh() {
       const keep = grid.scrollTop;
       paintTabs(); paintTools(); paintGrid();
       grid.scrollTop = keep;
     }
     function paint() {
-      // панель остаётся, только пока её модуль виден в текущей папке и подходит под поиск
+      // the panel stays only while its module is visible in the current folder and matches the query
       if (openName && !listed().some(m => m.name === openName)) closePop();
       paintTabs(); paintTools(); paintGrid();
       if (openName) buildPop();
     }
 
-    // ---------------------------------------------------------------- поиск
+    // ---------------------------------------------------------------- search
     input.addEventListener('input', () => {
       state.q = input.value;
       const low = state.q.trim().toLowerCase();
@@ -258,7 +258,7 @@ window.LAYOUTS.push({
     host.focusSearch = () => { input.focus(); input.select(); };
     search.addEventListener('click', (e) => { if (e.target === search) input.focus(); });
 
-    // ---------------------------------------------------------------- клавиатура
+    // ---------------------------------------------------------------- keyboard
     let cursor = '';
     function moveSel(dx, dy) {
       const mods = listed();
@@ -320,13 +320,13 @@ window.LAYOUTS.push({
       selectCat(D.catOrder[(i + (e.deltaY > 0 ? 1 : -1) + D.catOrder.length) % D.catOrder.length]);
     }, { passive: false });
 
-    // клик мимо карточки и панели закрывает панель
+    // a click outside the cards and the panel closes the panel
     grid.addEventListener('mousedown', (e) => { if (pop && !e.target.closest('.fld-card')) closePop(); });
 
-    gear.addEventListener('click', () => P.pagesModal(host, 'iface'));
+    gear.addEventListener('click', () => P.pagesModal(host, 'themes'));
 
-    // ---------------------------------------------------------------- старт
-    // если панель осталась открытой с прошлого раза — показываем её папку
+    // ---------------------------------------------------------------- start-up
+    // if the panel is still open from the previous run — show its folder
     const openMod = modByName(openName);
     if (openMod && inFolder(openMod)) { state.cat = openMod.cat; }
     paint();

@@ -159,7 +159,7 @@ public final class AccountsView {
 
             c.pushClip(listX - 2f, listY, listW + 4f, listH);
             if (shown.isEmpty()) {
-                drawEmpty(c, listX, listY, listW, Math.min(listH, 120f));
+                drawEmptyLine(c, listX, listY, listW);
             } else {
                 float ry = listY - sc;
                 for (AccountManager.Account a : shown) {
@@ -474,6 +474,14 @@ public final class AccountsView {
                 }
             }));
         }
+    }
+
+    /** The empty list of the modal: the pinned launcher row is right above it, so a single line. */
+    private void drawEmptyLine(Canvas c, float x, float y, float w) {
+        boolean noneSaved = AccountManager.INSTANCE.accounts().isEmpty();
+        c.textCentered(Fonts.TEXT,
+                noneSaved ? "No saved accounts yet" : "Nothing matched the query",
+                x + w * 0.5f, y + 20f, DESC_SIZE, Theme.TEXT_FAINT);
     }
 
     private void drawEmpty(Canvas c, float x, float y, float w, float h) {
