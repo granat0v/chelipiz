@@ -863,7 +863,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float bodyTop = tabsY + TABS_H;
         Shape sheet = Shape.rect(winX + 1f, bodyTop, winW - 2f, winY + winH - bodyTop - 1f, 0f)
                 .radii(0f, 0f, Theme.RADIUS - 1f, Theme.RADIUS - 1f);
-        c.fill(sheet, Colors.alpha(folderSheet(), 0.95f));
+        c.fill(sheet, folderSheet());
         drawTabs(c, mx, my);
 
         // ---- tools strip while searching
@@ -905,10 +905,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         gridScroll = clamp(gridScroll, 0f, gridScrollMax);
         drawCards(c, mods, q, mx, my);
         if (gridScrollMax > 0.5f) {
-            // the last row dissolves into the window instead of being cut by its edge
-            float fade = 30f * gridFade.get();
+            // the last row dissolves into the sheet instead of being cut by its edge
+            float fade = 28f * gridFade.get();
+            int sheetCol = folderSheet();
             c.gradientV(Shape.rect(gridX, gridY + gridH - fade, gridW, fade, 0f),
-                    Colors.alpha(opaquePanel(), 0f), Colors.alpha(opaquePanel(), 0.92f));
+                    Colors.alpha(sheetCol, 0f), Colors.alpha(sheetCol, 0.95f));
         }
 
         c.popClip();
@@ -920,7 +921,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean over = inside(mx, my, searchX, searchY, searchW, FIELD_H) && modal == Modal.NONE && !menuOpen();
         float glow = searchGlow.update(dt, over || focused ? 1f : 0f);
         Shape field = Shape.rect(searchX, searchY, searchW, FIELD_H, 8f);
-        c.fill(field, Colors.lerp(Theme.WELL, Theme.TEXT, glow * 0.05f));
+        c.fill(field, Colors.lerp(folderSheet(), 0xFF000000, Theme.DARK ? 0.35f : 0f));
+        if (Theme.DARK) {
+            c.fill(field, Colors.alpha(Theme.TEXT, 0.03f + glow * 0.04f));
+        }
         if (focused) {
             c.stroke(field, 1f, Colors.alpha(Theme.accent, 0.55f));
         } else if (glow > 0.01f) {
@@ -962,8 +966,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     /**
-     * Folder tabs: the strip is the top edge of a folder, the active tab is its raised tongue —
-     * one continuous sheet that runs down into the well, so the content reads as being inside it.
+     * Folder tabs. The strip is opaque across the whole width, so nothing from behind shows
+     * through the empty tail; the active tab is a tongue that rises out of the body's top edge,
+     * and the strip and the body are the same sheet, so the tongue joins it without a seam.
      */
     private void drawTabs(Canvas c, float mx, float my) {
         tabOrder.clear();
@@ -973,6 +978,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float bottom = tabsY + TABS_H;
         float labelSize = 11.5f;
         int sheet = folderSheet();
+        c.rect(winX + 1f, tabsY, winW - 2f, TABS_H + 1f, 0f, sheet);
         for (Category cat : Category.values()) {
             String title = t(cat.title());
             float tw = Math.max(84f, Fonts.TEXT_BOLD.width(title, labelSize) + 40f);
@@ -986,14 +992,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             Shape tab = Shape.rect(x, ty, tw, th, 0f).radii(8f, 8f, 0f, 0f);
             if (active) {
                 c.fill(tab, sheet);
-                // the tongue runs a hair past the body edge so the two fills never show a seam
+                // fill the body edge in the tongue's column so the two sheets meet
                 c.rect(x, bottom - 1f, tw, 2f, 0f, sheet);
             } else if (over) {
                 c.fill(tab, Colors.lerp(sheet, Theme.TEXT, Theme.DARK ? 0.06f : 0.03f));
             }
-            float cy = ty + th * 0.5f + 0.5f;
-            c.icon(cat.icon(), x + 14f, cy, 12f, active ? Theme.accent : (over ? Theme.TEXT : Theme.TEXT_DIM));
-            c.text(Fonts.TEXT_BOLD, title, x + 25f, cy, labelSize, active || over ? Theme.TEXT : Theme.TEXT_DIM);
+            float cy = ty + th * 0.5f;
+            c.icon(cat.icon(), x + 15f, cy, 12f, active ? Theme.accent : (over ? Theme.TEXT : Theme.TEXT_DIM));
+            c.text(Fonts.TEXT_BOLD, title, x + 26f, cy, labelSize, active || over ? Theme.TEXT : Theme.TEXT_DIM);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
             }
@@ -1187,12 +1193,17 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private static int cardSurface() {
-        return Theme.DARK ? Colors.lerp(Theme.WELL, Theme.TEXT, 0.075f) : Theme.SURFACE;
+        return Theme.DARK ? Colors.withAlpha(Colors.lerp(folderSheet(), Theme.TEXT, 0.075f), 0xFF)
+                : Theme.SURFACE;
     }
 
-    /** The folder sheet: the recessed well the tabs and the cards sit on. */
+    /**
+     * The folder sheet: the recessed surface the tabs and the cards sit on. Opaque on purpose —
+     * a translucent sheet let the world show through the body while the top bar stayed solid.
+     */
     private static int folderSheet() {
-        return Theme.WELL;
+        return Theme.DARK ? Colors.withAlpha(Colors.lerp(Theme.WELL, 0xFF000000, 0.25f), 0xFF)
+                : Theme.SURFACE;
     }
 
     // ---------------------------------------------------------------- settings panel (popup)
@@ -1803,17 +1814,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             segTotal += Fonts.TEXT_BOLD.width(t(pageTitle(p)), SMALL_SIZE) + 30f;
         }
         Shape strip = Shape.rect(chipX, chipY, segTotal, CHIP_H, 8f);
-        c.fill(strip, Colors.alpha(Theme.WELL, 0.95f));
-        c.stroke(strip, 0.75f, Colors.alpha(Theme.HAIRLINE, 0.9f));
+        c.fill(strip, Colors.lerp(opaquePanel(), 0xFF000000, Theme.DARK ? 0.35f : 0f));
+        c.stroke(strip, 0.75f, Colors.alpha(Theme.TEXT, 0.10f));
         for (Page p : Page.values()) {
             String label = t(pageTitle(p));
             float cw = Fonts.TEXT_BOLD.width(label, SMALL_SIZE) + 30f;
             boolean on = p == page;
             boolean over = inside(mx, my, chipX, chipY, cw, CHIP_H);
             if (on) {
-                Shape seg = Shape.rect(chipX + 2f, chipY + 2f, cw - 4f, CHIP_H - 4f, 6f);
-                c.fill(seg, Colors.lerp(Theme.SURFACE, Theme.accent, 0.14f));
-                c.stroke(seg, 0.8f, Colors.alpha(Theme.accent, 0.35f));
+                c.fill(Shape.rect(chipX + 2f, chipY + 2f, cw - 4f, CHIP_H - 4f, 6f),
+                        Colors.lerp(opaquePanel(), Theme.accent, 0.16f));
             } else if (over) {
                 c.fill(Shape.rect(chipX + 2f, chipY + 2f, cw - 4f, CHIP_H - 4f, 6f), Colors.alpha(Theme.TEXT, 0.06f));
                 cursor = StandardCursors.POINTING_HAND;
