@@ -850,12 +850,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         searchY = topCy - FIELD_H * 0.5f;
         drawSearch(c, mx, my);
 
-        // ---- folder: the well is the inside of the folder, the tab row its top edge
+        // ---- folder: the body is one sheet that starts under the tab row, and the active tab is
+        // the tongue that rises out of its top edge — same colour, no seam between them
         tabsY = winY + TOP_H;
-        Shape sheet = Shape.rect(winX + 1f, tabsY, winW - 2f, winH - TOP_H - 1f, 0f)
+        float bodyTop = tabsY + TABS_H;
+        Shape sheet = Shape.rect(winX + 1f, bodyTop, winW - 2f, winY + winH - bodyTop - 1f, 0f)
                 .radii(0f, 0f, Theme.RADIUS - 1f, Theme.RADIUS - 1f);
-        c.fill(sheet, Colors.alpha(folderSheet(), 0.92f));
-        c.rect(winX + 1f, winY + TOP_H - 1f, winW - 2f, 1f, 0f, Colors.alpha(Theme.HAIRLINE, 0.9f));
+        c.fill(sheet, Colors.alpha(folderSheet(), 0.95f));
         drawTabs(c, mx, my);
 
         // ---- tools strip while searching
@@ -975,10 +976,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float th = active ? TAB_H_ON : TAB_H;
             float ty = bottom - th;
             boolean over = inside(mx, my, x, ty, tw, TAB_H + 4f);
-            // tongue: flat bottom, rounded shoulders a little narrower at the top
             Shape tab = Shape.rect(x, ty, tw, th, 0f).radii(8f, 8f, 0f, 0f);
             if (active) {
                 c.fill(tab, sheet);
+                // the tongue runs a hair past the body edge so the two fills never show a seam
+                c.rect(x, bottom - 1f, tw, 2f, 0f, sheet);
             } else if (over) {
                 c.fill(tab, Colors.lerp(sheet, Theme.TEXT, Theme.DARK ? 0.06f : 0.03f));
             }
