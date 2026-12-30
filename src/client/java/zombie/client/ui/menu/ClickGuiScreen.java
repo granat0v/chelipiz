@@ -957,7 +957,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
         }
         float required = categoryRequired(pn, open, settings);
-        float maxH = Math.max(90f, screenH - pn.y - 8f);
+        float maxH = panelMaxHeight();
         pn.h = Math.min(Math.max(required, PANEL_HEAD + PANEL_STRIP + 6f + 4f + PANEL_ROW * 2f), maxH);
         pn.scrollMax = Math.max(0f, required - pn.h);
         pn.scroll = clamp(pn.scroll, 0f, pn.scrollMax);
@@ -1056,7 +1056,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float panelMaxHeight() {
-        return Math.max(90f, Math.min(screenH - panelTop() - 8f, 468f));
+        return Math.max(90f, Math.min(screenH - panelTop() - 8f, screenH * 0.818f));
     }
 
     /**
