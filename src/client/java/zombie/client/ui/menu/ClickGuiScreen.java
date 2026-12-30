@@ -782,7 +782,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         String want = hoverSetting != null ? t(hoverSetting)
                 : (target == null || target.description() == null ? "" : target.displayDescription());
         if (!want.isEmpty()) {
-            hoverHintX = clamp(mx, winX + 24f, winX + winW - 24f);
+            hoverHintX = clamp(lastMx, winX + 24f, winX + winW - 24f);
             if (!want.equals(hoverHint)) {
                 hoverHint = want;
                 hoverHintAnim.snap(0f);
