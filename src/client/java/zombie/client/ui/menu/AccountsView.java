@@ -243,7 +243,7 @@ public final class AccountsView {
         float tx = fx + fs + 13f;
         float maxTextW = Math.max(40f, right - tx);
         String badge = offline ? "ОФЛАЙН" : "ЛАУНЧЕР";
-        int badgeColor = offline ? Theme.accent : 0xFF34D399;
+        int badgeColor = Theme.accent;
         float badgeW = Fonts.TEXT_BOLD.width(badge, 7.2f) + 12f;
         String shownName = Fonts.DISPLAY.trim(current.isEmpty() ? "—" : current, 14.5f, Math.max(24f, maxTextW - badgeW - 8f));
         float nw = c.text(Fonts.DISPLAY, shownName, tx, cy - 8f, 14.5f, Theme.TEXT);
@@ -433,7 +433,7 @@ public final class AccountsView {
         }
 
         if (active) {
-            float bw = drawBadgeRight(c, right, cy, "АКТИВЕН", launcherRow ? 0xFF34D399 : Theme.accent);
+            float bw = drawBadgeRight(c, right, cy, "АКТИВЕН", Theme.accent);
             right -= bw + 10f;
         } else {
             String actionLabel = launcherRow ? "Вернуть" : "Войти";
@@ -458,7 +458,7 @@ public final class AccountsView {
         float tx = fx + fs + 11f;
         float textW = Math.max(30f, right - tx);
         c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(name, NAME_SIZE, textW), tx, cy - 6.5f, NAME_SIZE,
-                active ? (launcherRow ? 0xFF6EE7B7 : Theme.accent) : Theme.TEXT);
+                active ? Theme.accent : Theme.TEXT);
         String line = confirming ? "Нажмите корзину ещё раз для удаления" : sub;
         int subColor = confirming ? Theme.WARN : (active ? Theme.TEXT_DIM : Theme.TEXT_FAINT);
         c.text(Fonts.TEXT, Fonts.TEXT.trim(line, DESC_SIZE, textW), tx, cy + 7.5f, DESC_SIZE, subColor);
