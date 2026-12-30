@@ -9310,3 +9310,883 @@ shot clickgui_bind_modal WID=0x00400008
 ++ date -u
 + echo '=== capture end Wed Dec 30 09:20:56 UTC 2026 ==='
 === capture end Wed Dec 30 09:20:56 UTC 2026 ===
+++ date -u
++ echo '=== capture start Wed Dec 30 09:39:52 UTC 2026 ==='
+=== capture start Wed Dec 30 09:39:52 UTC 2026 ===
++ echo 'ROOT=/home/runner/work/chelipiz/chelipiz DISPLAY=:99'
+ROOT=/home/runner/work/chelipiz/chelipiz DISPLAY=:99
++ export LIBGL_ALWAYS_SOFTWARE=1
++ LIBGL_ALWAYS_SOFTWARE=1
++ export GALLIUM_DRIVER=llvmpipe
++ GALLIUM_DRIVER=llvmpipe
++ export MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
++ MESA_LOADER_DRIVER_OVERRIDE=llvmpipe
++ export MESA_GL_VERSION_OVERRIDE=4.5
++ MESA_GL_VERSION_OVERRIDE=4.5
++ export MESA_GLSL_VERSION_OVERRIDE=450
++ MESA_GLSL_VERSION_OVERRIDE=450
++ export LP_NUM_THREADS=4
++ LP_NUM_THREADS=4
++ export XDG_RUNTIME_DIR=/tmp/aqua-xdg
++ XDG_RUNTIME_DIR=/tmp/aqua-xdg
++ mkdir -p /tmp/aqua-xdg
++ unset WAYLAND_DISPLAY
++ export XDG_SESSION_TYPE=x11
++ XDG_SESSION_TYPE=x11
++ export GDK_BACKEND=x11
++ GDK_BACKEND=x11
++ export SDL_VIDEODRIVER=x11
++ SDL_VIDEODRIVER=x11
++ export QT_QPA_PLATFORM=xcb
++ QT_QPA_PLATFORM=xcb
++ GAME_PID=
++ OB_PID=
++ SERVER_PID=
++ WID=
++ WID_DEC=
++ trap cleanup EXIT INT TERM
++ glxinfo -B
++ OB_PID=3201
++ sleep 2
++ openbox --sm-disable
++ rm -rf /tmp/aqua-worldgen
++ mkdir -p /tmp/aqua-worldgen
++ cd /tmp/aqua-worldgen
++ echo eula=true
++ cat
++ '[' '' = 1 ']'
++ '[' '' = 1 ']'
++ '[' '' = 1 ']'
++ '[' '' = 1 ']'
++ '[' '' = 1 ']'
++ '[' '' = 1 ']'
++ '[' 1 = 1 ']'
++ echo 'level-type=minecraft\:flat'
++ curl -fsSL -o /tmp/aqua-worldgen/version-manifest.json https://piston-meta.mojang.com/mc/game/version_manifest_v2.json
+++ python3 - /tmp/aqua-worldgen/version-manifest.json
++ server_url=https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar
++ test -n https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar
++ curl -fsSL -o server.jar https://piston-data.mojang.com/v1/objects/64bb6d763bed0a9f1d632ec347938594144943ed/server.jar
++ mkfifo mc.stdin
++ SERVER_PID=3215
++ exec
++ java -jar server.jar nogui
+++ seq 1 90
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/chelipiz/chelipiz/captures/server.log
++ kill -0 3215
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/chelipiz/chelipiz/captures/server.log
++ kill -0 3215
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/chelipiz/chelipiz/captures/server.log
++ kill -0 3215
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/chelipiz/chelipiz/captures/server.log
++ kill -0 3215
++ sleep 2
++ for i in $(seq 1 90)
++ grep -q 'Done (' /home/runner/work/chelipiz/chelipiz/captures/server.log
++ break
++ sleep 6
++ echo stop
++ exec
++ wait 3215
++ for candidate in "$WG/AquaWorld" "$WG/world"
++ '[' -f /tmp/aqua-worldgen/AquaWorld/level.dat ']'
++ rm -rf /home/runner/work/chelipiz/chelipiz/run/saves/AquaWorld
++ cp -a /tmp/aqua-worldgen/AquaWorld /home/runner/work/chelipiz/chelipiz/run/saves/AquaWorld
++ break
++ test -f /home/runner/work/chelipiz/chelipiz/run/saves/AquaWorld/level.dat
++ cd /home/runner/work/chelipiz/chelipiz
++ cat
++ '[' -n '' ']'
++ '[' 1 = 1 ']'
++ cat
++ printf 'hidden=Trails,Halo\n'
++ mkdir -p /home/runner/work/chelipiz/chelipiz/run/Zombie/configs
++ printf '%s\n' '{"theme":"Midnight","modules":{}}'
++ printf '%s\n' '{"theme":"Midnight","modules":{}}'
++ GAME_PID=3297
++ env -u CI gradle clean runClient --no-daemon --console=plain '--args=--quickPlaySingleplayer AquaWorld --width 1280 --height 720'
+++ seq 1 90
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ wmctrl -l
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
+++ id=
+++ '[' -z '' ']'
++++ xdotool search --onlyvisible --name '(Minecraft|Zombie|GLFW)'
++++ tail -n 1
++++ true
+++ id=
+++ '[' -n '' ']'
+++ '[' -z '' ']'
++++ tail -n 1
++++ xdotool search --onlyvisible --class '(Minecraft|Zombie|GLFW)'
++++ true
+++ id=
+++ '[' -n '' ']'
+++ echo ''
++ WID=
++ '[' -n '' ']'
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
+++ find_window
+++ local id=
++++ awk '/Minecraft|Zombie|GLFW/ {print $1; exit}'
++++ wmctrl -l
+++ id=0x00400008
+++ '[' -z 0x00400008 ']'
+++ '[' -z 0x00400008 ']'
+++ echo 0x00400008
++ WID=0x00400008
++ '[' -n 0x00400008 ']'
++ break
++ '[' -n 0x00400008 ']'
++ WID_DEC=4194312
++ wmctrl -i -r 0x00400008 -b add,fullscreen
++ wmctrl -i -r 0x00400008 -b add,maximized_vert,maximized_horz
++ focus_window
++ '[' -z 0x00400008 ']'
++ '[' -n 0x00400008 ']'
++ wmctrl -i -a 0x00400008
++ xdotool windowactivate --sync 4194312
++ xdotool windowfocus --sync 4194312
++ sleep 2
++ shot splash_vanilla
++ local name=splash_vanilla
++ xdotool mousemove 1279 719
++ sleep 2
++ fast_shot splash_vanilla
++ local name=splash_vanilla
++ echo 'shot splash_vanilla WID=0x00400008'
+shot splash_vanilla WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/splash_vanilla.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/splash_vanilla.png
+-rw-r--r-- 1 runner runner 319286 Dec 30 09:41 /home/runner/work/chelipiz/chelipiz/captures/splash_vanilla.png
+++ seq 1 90
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
++ grep -q 'BUILD FAILED' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
++ kill -0 3297
++ sleep 5
++ for i in $(seq 1 90)
++ grep -qE 'присоединился к игре|joined the game|Time elapsed:' /home/runner/work/chelipiz/chelipiz/captures/gradle.log
++ break
++ sleep 20
++ focus_window
++ '[' -z 0x00400008 ']'
++ '[' -n 0x00400008 ']'
++ wmctrl -i -a 0x00400008
++ xdotool windowactivate --sync 4194312
++ xdotool windowfocus --sync 4194312
++ shot hud_ingame
++ local name=hud_ingame
++ xdotool mousemove 1279 719
++ sleep 2
++ fast_shot hud_ingame
++ local name=hud_ingame
++ echo 'shot hud_ingame WID=0x00400008'
+shot hud_ingame WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/hud_ingame.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/hud_ingame.png
+-rw-r--r-- 1 runner runner 119746 Dec 30 09:42 /home/runner/work/chelipiz/chelipiz/captures/hud_ingame.png
++ '[' 1 = 1 ']'
++ echo '=== Running ClickGUI «Папки» showcase ==='
+=== Running ClickGUI «Папки» showcase ===
++ focus_window
++ '[' -z 0x00400008 ']'
++ '[' -n 0x00400008 ']'
++ wmctrl -i -a 0x00400008
++ xdotool windowactivate --sync 4194312
++ xdotool windowfocus --sync 4194312
++ open_clickgui
++ xdotool key --clearmodifiers Shift_R
++ sleep 2.4
++ xdotool mousemove --sync 300 204
++ sleep 1.2
++ fast_shot clickgui_folders
++ local name=clickgui_folders
++ echo 'shot clickgui_folders WID=0x00400008'
+shot clickgui_folders WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_folders.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_folders.png
+-rw-r--r-- 1 runner runner 253006 Dec 30 09:42 /home/runner/work/chelipiz/chelipiz/captures/clickgui_folders.png
++ xdotool mousemove --sync 300 204
++ sleep 0.4
++ xdotool click 1
++ sleep 1.8
++ fast_shot clickgui_popup
++ local name=clickgui_popup
++ echo 'shot clickgui_popup WID=0x00400008'
+shot clickgui_popup WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup.png
+-rw-r--r-- 1 runner runner 295058 Dec 30 09:42 /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup.png
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ open_clickgui
++ xdotool key --clearmodifiers Shift_R
++ sleep 2.4
++ xdotool mousemove --sync 900 204
++ sleep 0.4
++ xdotool click 1
++ sleep 1.8
++ fast_shot clickgui_popup_right
++ local name=clickgui_popup_right
++ echo 'shot clickgui_popup_right WID=0x00400008'
+shot clickgui_popup_right WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup_right.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup_right.png
+-rw-r--r-- 1 runner runner 280152 Dec 30 09:42 /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup_right.png
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ open_clickgui
++ xdotool key --clearmodifiers Shift_R
++ sleep 2.4
++ xdotool mousemove --sync 900 204
++ sleep 0.4
++ xdotool click 3
++ sleep 1.6
++ fast_shot clickgui_module_menu
++ local name=clickgui_module_menu
++ echo 'shot clickgui_module_menu WID=0x00400008'
+shot clickgui_module_menu WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_module_menu.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_module_menu.png
+-rw-r--r-- 1 runner runner 254665 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_module_menu.png
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ open_clickgui
++ xdotool key --clearmodifiers Shift_R
++ sleep 2.4
++ xdotool mousemove --sync 515 130
++ sleep 0.4
++ xdotool click 3
++ sleep 1.6
++ fast_shot clickgui_folder_menu
++ local name=clickgui_folder_menu
++ echo 'shot clickgui_folder_menu WID=0x00400008'
+shot clickgui_folder_menu WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_folder_menu.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_folder_menu.png
+-rw-r--r-- 1 runner runner 253062 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_folder_menu.png
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ open_clickgui
++ xdotool key --clearmodifiers Shift_R
++ sleep 2.4
++ xdotool mousemove --sync 773 73
++ sleep 0.4
++ xdotool click 1
++ sleep 0.4
++ xdotool type --delay 200 esp
++ sleep 1.4
++ fast_shot clickgui_search
++ local name=clickgui_search
++ echo 'shot clickgui_search WID=0x00400008'
+shot clickgui_search WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_search.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_search.png
+-rw-r--r-- 1 runner runner 196316 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_search.png
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ open_clickgui
++ xdotool key --clearmodifiers Shift_R
++ sleep 2.4
++ xdotool mousemove --sync 1022 73
++ sleep 0.4
++ xdotool click 1
++ sleep 2.0
++ fast_shot clickgui_page_interface
++ local name=clickgui_page_interface
++ echo 'shot clickgui_page_interface WID=0x00400008'
+shot clickgui_page_interface WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_interface.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_interface.png
+-rw-r--r-- 1 runner runner 195725 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_interface.png
++ xdotool mousemove --sync 464 161
++ sleep 0.4
++ xdotool click 1
++ sleep 2.0
++ fast_shot clickgui_page_themes
++ local name=clickgui_page_themes
++ echo 'shot clickgui_page_themes WID=0x00400008'
+shot clickgui_page_themes WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_themes.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_themes.png
+-rw-r--r-- 1 runner runner 173108 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_themes.png
++ xdotool mousemove --sync 545 161
++ sleep 0.4
++ xdotool click 1
++ sleep 2.0
++ fast_shot clickgui_page_configs
++ local name=clickgui_page_configs
++ echo 'shot clickgui_page_configs WID=0x00400008'
+shot clickgui_page_configs WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_configs.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_configs.png
+-rw-r--r-- 1 runner runner 189214 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_configs.png
++ xdotool mousemove --sync 640 161
++ sleep 0.4
++ xdotool click 1
++ sleep 2.2
++ fast_shot clickgui_page_accounts
++ local name=clickgui_page_accounts
++ echo 'shot clickgui_page_accounts WID=0x00400008'
+shot clickgui_page_accounts WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_accounts.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_accounts.png
+-rw-r--r-- 1 runner runner 200609 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_accounts.png
++ xdotool mousemove --sync 736 161
++ sleep 0.4
++ xdotool click 1
++ sleep 2.0
++ fast_shot clickgui_page_keys
++ local name=clickgui_page_keys
++ echo 'shot clickgui_page_keys WID=0x00400008'
+shot clickgui_page_keys WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_keys.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_keys.png
+-rw-r--r-- 1 runner runner 180244 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_keys.png
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ open_clickgui
++ xdotool key --clearmodifiers Shift_R
++ sleep 2.4
++ xdotool mousemove --sync 600 204
++ sleep 0.4
++ xdotool click 3
++ sleep 1.2
++ xdotool mousemove --sync 650 224
++ sleep 0.4
++ xdotool click 1
++ sleep 1.6
++ fast_shot clickgui_bind_modal
++ local name=clickgui_bind_modal
++ echo 'shot clickgui_bind_modal WID=0x00400008'
+shot clickgui_bind_modal WID=0x00400008
++ '[' -n 0x00400008 ']'
++ import -display :99 -window 0x00400008 -silent /home/runner/work/chelipiz/chelipiz/captures/clickgui_bind_modal.png
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_bind_modal.png
+-rw-r--r-- 1 runner runner 196708 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_bind_modal.png
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ esc
++ xdotool key --clearmodifiers Escape
++ sleep 0.9
++ ls -l /home/runner/work/chelipiz/chelipiz/captures/clickgui_bind_modal.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_folder_menu.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_folders.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_module_menu.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_accounts.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_configs.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_interface.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_keys.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_themes.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup_right.png /home/runner/work/chelipiz/chelipiz/captures/clickgui_search.png
+-rw-r--r-- 1 runner runner 196708 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_bind_modal.png
+-rw-r--r-- 1 runner runner 253062 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_folder_menu.png
+-rw-r--r-- 1 runner runner 253006 Dec 30 09:42 /home/runner/work/chelipiz/chelipiz/captures/clickgui_folders.png
+-rw-r--r-- 1 runner runner 254665 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_module_menu.png
+-rw-r--r-- 1 runner runner 200609 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_accounts.png
+-rw-r--r-- 1 runner runner 189214 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_configs.png
+-rw-r--r-- 1 runner runner 195725 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_interface.png
+-rw-r--r-- 1 runner runner 180244 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_keys.png
+-rw-r--r-- 1 runner runner 173108 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_page_themes.png
+-rw-r--r-- 1 runner runner 295058 Dec 30 09:42 /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup.png
+-rw-r--r-- 1 runner runner 280152 Dec 30 09:42 /home/runner/work/chelipiz/chelipiz/captures/clickgui_popup_right.png
+-rw-r--r-- 1 runner runner 196316 Dec 30 09:43 /home/runner/work/chelipiz/chelipiz/captures/clickgui_search.png
++ exit 0
++ cleanup
+++ date -u
++ echo '=== cleanup Wed Dec 30 09:43:51 UTC 2026 ==='
+=== cleanup Wed Dec 30 09:43:51 UTC 2026 ===
++ pkill -f net.fabricmc.devlaunchinjector.Main
++ pkill -f net.minecraft.client.main.Main
++ true
++ '[' -n 3297 ']'
++ kill 3297
++ wait 3297
++ true
++ '[' -n 3201 ']'
++ kill 3201
++ gradle --stop
+++ date -u
++ echo '=== capture end Wed Dec 30 09:43:53 UTC 2026 ==='
+=== capture end Wed Dec 30 09:43:53 UTC 2026 ===
