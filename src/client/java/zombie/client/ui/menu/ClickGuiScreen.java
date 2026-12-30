@@ -1068,7 +1068,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float cy = y;
         String open = openName;
         for (Module m : pn.list) {
-            boolean overRow = inside(mx, my, x, cy, pn.w, PANEL_ROW) && modal == Modal.NONE && !menuOpen();
+            // rows scrolled out of the panel body are clipped away: they must not take clicks or hover
+            boolean onScreen = pn.cat == null || (cy + PANEL_ROW > pn.bodyY && cy < pn.bodyY + pn.bodyH);
+            boolean overRow = onScreen && inside(mx, my, x, cy, pn.w, PANEL_ROW) && modal == Modal.NONE && !menuOpen();
             boolean on = m.isEnabled();
             boolean opened = open != null && open.equals(m.name());
             // a module that is already open in its own column is not repeated as a full block here
@@ -1082,7 +1084,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             if (!settingHit(m, low).isEmpty()) {
                 c.textRight(Fonts.MONO, "\u2713", x + pn.w - 8f, cy + PANEL_ROW * 0.5f, 8.5f, Theme.accent);
             }
-            hits.add(new Hit(x + 1f, cy, pn.w - 2f, PANEL_ROW, new RowHit(m)));
+            if (onScreen) {
+                hits.add(new Hit(x + 1f, cy, pn.w - 2f, PANEL_ROW, new RowHit(m)));
+            }
             // the little chevron: it shows on hover and stays lit while the settings are folded out
             if (settings && pn.cat != null && !visibleSettings(m).isEmpty()) {
                 boolean overArrow = overRow && mx >= x + pn.w - 20f && !menuOpen();
@@ -1093,7 +1097,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 c.icon(Icons.CHEVRON_DOWN, x + pn.w - 12f, cy + PANEL_ROW * 0.5f, 7f,
                         opened || overArrow ? Theme.accent
                                 : Colors.alpha(Theme.TEXT, overRow ? 0.4f : 0f));
-                hits.add(new Hit(x + pn.w - 20f, cy, 19f, PANEL_ROW, () -> toggleOpen(m)));
+                if (onScreen) {
+                    hits.add(new Hit(x + pn.w - 20f, cy, 19f, PANEL_ROW, () -> toggleOpen(m)));
+                }
             }
             if (overRow) {
                 cursor = StandardCursors.POINTING_HAND;
@@ -1103,13 +1109,17 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             if (settings && opened && pn.cat != null) {
                 List<Setting<?>> list = visibleSettings(m);
                 float sy = cy + 3f;
+                // settings below the fold stay inert until the column is scrolled down to them
+                List<Hit> sink = new ArrayList<>();
                 if (list.isEmpty()) {
                     c.text(Fonts.TEXT, t("This module has no settings."), x + 9f, sy + 8f, 10f, Theme.TEXT_FAINT);
                     sy += 16f;
                 } else {
                     for (Setting<?> s : list) {
-                        drawSetting(c, s, x + 6f, sy, pn.w - 12f, mx, my, hits);
-                        sy += settingHeight(s, pn.w - 12f) + 4f;
+                        float sh = settingHeight(s, pn.w - 12f);
+                        List<Hit> out = sy + sh > pn.bodyY && sy < pn.bodyY + pn.bodyH ? hits : sink;
+                        drawSetting(c, s, x + 6f, sy, pn.w - 12f, mx, my, out);
+                        sy += sh + 4f;
                     }
                 }
                 c.rect(x + 6f, sy, pn.w - 12f, 1f, 0f, Colors.alpha(Theme.TEXT, 0.08f));
