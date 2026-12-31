@@ -173,50 +173,96 @@ public final class Render2DEngine {
     }
 
     /**
-     * Draws an authentic iOS 27 Liquid-Capsule Toggle Switch with wide oblong pill thumb & subtle press stretch.
+     * A quiet square checkbox: hairline border when off, flat accent fill with a
+     * growing check when on. No pill, no thumb, no press stretch.
      */
-    public static void drawIos27Switch(
+    public static void drawCheckbox(
             DrawContext context,
             float x,
             float y,
+            float size,
             float progress,
-            float pressAmount,
-            float maxCornerRadius,
             int accentColor,
-            int offTrackColor,
+            int offFillColor,
             int borderColor,
             float masterAlpha
     ) {
-        float trackW = 38.0f;
-        float trackH = 20.0f;
-        float trackR = maxCornerRadius <= 0.5f
-                ? 2.0f
-                : Math.min(trackH * 0.5f, Math.max(5.0f, maxCornerRadius * 0.72f));
-
-        float p = MathUtil.clamp(progress, 0.0f, 1.0f);
-        int trackFill = ColorUtil.multiplyAlpha(ColorUtil.lerp(offTrackColor, accentColor, p), masterAlpha);
-        drawRoundedRect(context, x, y, trackW, trackH, trackR, trackFill);
-
-        if (p < 0.92f) {
-            int rimCol = ColorUtil.multiplyAlpha(borderColor, (1.0f - p * 0.75f) * masterAlpha);
-            drawRoundedOutline(context, x, y, trackW, trackH, trackR, 1.0f, rimCol);
+        if (size <= 0.0f || masterAlpha <= 0.005f) {
+            return;
         }
+        float p = MathUtil.clamp(progress, 0.0f, 1.0f);
+        float r = size * 0.27f;
+        int fill = ColorUtil.multiplyAlpha(ColorUtil.lerp(offFillColor, accentColor, p), masterAlpha);
+        drawRoundedRect(context, x, y, size, size, r, fill);
+        int rim = ColorUtil.multiplyAlpha(ColorUtil.lerp(borderColor, accentColor, p * 0.85f), masterAlpha);
+        drawRoundedOutline(context, x, y, size, size, r, 1.0f, rim);
 
-        float midStretch = (float) Math.sin(p * Math.PI) * 2.4f + pressAmount * 2.0f;
-        float baseThumbW = 19.0f;
-        float thumbW = baseThumbW + midStretch;
-        float thumbH = 16.0f;
-        float inset = 2.0f;
-        float travel = trackW - inset * 2.0f - thumbW;
-        float thumbX = x + inset + travel * p;
-        float thumbY = y + inset;
-        float thumbR = Math.max(1.5f, trackR - inset);
+        if (p <= 0.02f) {
+            return;
+        }
+        float cx = x + size * 0.5f;
+        float cy = y + size * 0.5f;
+        float grow = 0.55f + 0.45f * (1.0f - (float) Math.pow(1.0f - p, 3.0));
+        int checkCol = ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha * Math.min(1.0f, p * 1.7f));
+        drawCheckArm(context, cx, cy, -0.27f, 0.03f, -0.06f, 0.25f, size, grow, checkCol);
+        drawCheckArm(context, cx, cy, -0.06f, 0.25f, 0.29f, -0.27f, size, grow, checkCol);
+    }
 
-        drawSoftShadow(context, thumbX, thumbY + 0.5f, thumbW, thumbH, thumbR, 2.2f,
-                ColorUtil.withAlphaFloat(0xFF000000, 0.28f * masterAlpha));
+    private static void drawCheckArm(
+            DrawContext context,
+            float cx, float cy,
+            float x0, float y0, float x1, float y1,
+            float size, float grow, int argbColor
+    ) {
+        float ax = cx + x0 * size * grow;
+        float ay = cy + y0 * size * grow;
+        float bx = cx + x1 * size * grow;
+        float by = cy + y1 * size * grow;
+        float mx = (ax + bx) * 0.5f;
+        float my = (ay + by) * 0.5f;
+        float len = (float) Math.hypot(bx - ax, by - ay);
+        float th = Math.max(1.6f, size * 0.115f);
+        float ang = (float) Math.atan2(by - ay, bx - ax);
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(mx, my);
+        context.getMatrices().rotate(ang);
+        drawRoundedRect(context, -len * 0.5f, -th * 0.5f, len, th, th * 0.5f, argbColor);
+        context.getMatrices().popMatrix();
+    }
 
-        int thumbFill = ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha);
-        drawRoundedRect(context, thumbX, thumbY, thumbW, thumbH, thumbR, thumbFill);
+    /**
+     * A panel filled with slowly drifting haze (SDF mode 10): fog lightens the
+     * surface and thickens towards the border. {@code phase01} wraps every
+     * 240 s of drift phase provided by the caller, so the motion never jumps.
+     */
+    public static void drawHazePanel(
+            DrawContext context,
+            float x, float y, float w, float h,
+            float radius, int argbColor, int seed, float phase01
+    ) {
+        if (w <= 0.0f || h <= 0.0f || ColorUtil.alpha(argbColor) <= 0) {
+            return;
+        }
+        int phase = MathUtil.clamp(Math.round(phase01 * 2047.0f), 0, 2047);
+        int raw = ((seed & 15) << 11) | phase;
+        submitSdfQuadRawParam(context, AquaPipelines.SDF_SHAPE, TextureSetup.empty(), x, y, w, h, 0.0f, radius, raw, 10, argbColor);
+    }
+
+    /**
+     * Soft outer glow under a panel (SDF mode 11): the glow colour starts as
+     * given at the border and dissolves into pale fog colour as it fades out
+     * over {@code range} pixels, so the halo reads as light under haze rather
+     * than a hard neon rim.
+     */
+    public static void drawHazeGlow(
+            DrawContext context,
+            float x, float y, float w, float h,
+            float radius, float range, int argbColor
+    ) {
+        if (w <= 0.0f || h <= 0.0f || range <= 0.0f || ColorUtil.alpha(argbColor) <= 0) {
+            return;
+        }
+        submitSdfQuad(context, AquaPipelines.SDF_SHAPE, TextureSetup.empty(), x, y, w, h, range, radius, range, 11, argbColor);
     }
 
     public static void drawTexturedQuad(

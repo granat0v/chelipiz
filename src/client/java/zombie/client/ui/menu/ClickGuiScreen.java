@@ -26,7 +26,6 @@ import zombie.client.aqua.render.Render2DEngine;
 import zombie.client.i18n.Lang;
 import zombie.client.module.setting.MultiSetting;
 import zombie.client.module.setting.StringSetting;
-import zombie.client.account.AccountManager;
 import zombie.client.module.impl.Commands;
 import zombie.client.module.impl.InterfaceModule;
 import zombie.client.module.impl.visual.Ambience;
@@ -86,7 +85,6 @@ public final class ClickGuiScreen extends Screen {
         THEMES("Темы", "palette"),
         AMBIENCE("Атмосфера", "wind"),
         CONFIGS("Конфиги", "layers"),
-        ACCOUNTS("Аккаунты", "user"),
         KEYS("Клавиши", "keyboard");
 
         final String title;
@@ -105,7 +103,7 @@ public final class ClickGuiScreen extends Screen {
     private float pageMaxScroll = 0.0f;
 
     // ---- text editing (string settings + page inputs) ----
-    private enum TextFocus { NONE, STRING, CONFIG_NAME, CONFIG_RENAME, ACCOUNT_NAME, ACCOUNT_SEARCH }
+    private enum TextFocus { NONE, STRING, CONFIG_NAME, CONFIG_RENAME }
     private TextFocus textFocus = TextFocus.NONE;
     private StringSetting editingString = null;
     private final StringBuilder editBuffer = new StringBuilder();
@@ -116,15 +114,6 @@ public final class ClickGuiScreen extends Screen {
     private String configRenameFrom = null;
     private String configMsg = null;
     private long configMsgMs = 0L;
-
-    // ---- accounts page state ----
-    private final StringBuilder accountNameInput = new StringBuilder();
-    private final StringBuilder accountSearchInput = new StringBuilder();
-    private String accountMsg = null;
-    private long accountMsgMs = 0L;
-    private boolean accountMsgBad = false;
-    private String accountConfirmDelete = null;
-    private long accountConfirmMs = 0L;
 
     // ---- configs/themes page transient state ----
     private String configConfirmDelete = null;
@@ -150,7 +139,7 @@ public final class ClickGuiScreen extends Screen {
     private float pageTransitionDir = 1.0f;
     private float sidebarIndicatorY = -1.0f;
     private float sidebarIndicatorH = NAV_H;
-    private float brandHoverAnim = 0.0f;
+    private float hazePhase01 = 0.0f;
     private final long guiCreatedMs = System.currentTimeMillis();
 
     // Smooth scroll per category
@@ -487,6 +476,7 @@ public final class ClickGuiScreen extends Screen {
         lastFrameNs = now;
         dt = MathUtil.clamp(dt, 0.001f, 0.08f);
         float timeSeconds = (System.currentTimeMillis() - guiCreatedMs) / 1000.0f;
+        hazePhase01 = (timeSeconds % 240.0f) / 240.0f;
 
         GuiSettings ui = GuiSettings.INSTANCE;
         boolean smooth = ui.smoothAnimations.getValue();
@@ -578,6 +568,9 @@ public final class ClickGuiScreen extends Screen {
             );
         }
 
+        Render2DEngine.drawHazeGlow(context, 0.0f, 0.0f, winW, winH, winR, 30.0f,
+                ColorUtil.withAlphaFloat(accent, 0.13f * masterAlpha));
+
         // 4. Frosted glass blurred window shell + gradient mid-fading border
         int windowTint = ColorUtil.withAlphaFloat(windowBase, glassDensity * masterAlpha);
         if (blurredView != null && masterAlpha > 0.96f) {
@@ -596,6 +589,9 @@ public final class ClickGuiScreen extends Screen {
             Render2DEngine.drawRoundedRect(context, 0.0f, 0.0f, winW, winH, winR, windowTint);
         }
 
+        Render2DEngine.drawHazePanel(context, 0.0f, 0.0f, winW, winH, winR,
+                ColorUtil.withAlphaFloat(windowBase, glassDensity * 0.55f * masterAlpha), 1, hazePhase01);
+
         if (hasOutline) {
             Render2DEngine.drawRoundedOutline(context, 0.0f, 0.0f, winW, winH, winR, 1.0f, hairlineColor);
         }
@@ -605,8 +601,8 @@ public final class ClickGuiScreen extends Screen {
         // 5. Left Sidebar Panel
         float sbOpacity = MathUtil.clamp((ui.windowOpacity.getValue() / 100.0f) + 0.08f, 0.0f, 1.0f)
                 * ColorUtil.alphaFloat(sidebarBase) * masterAlpha;
-        Render2DEngine.drawRoundedRect(context, SIDEBAR_X, SIDEBAR_Y, SIDEBAR_W, sidebarH, panelR,
-                ColorUtil.withAlphaFloat(sidebarBase, sbOpacity));
+        Render2DEngine.drawHazePanel(context, SIDEBAR_X, SIDEBAR_Y, SIDEBAR_W, sidebarH, panelR,
+                ColorUtil.withAlphaFloat(sidebarBase, sbOpacity), 2, hazePhase01);
         if (hasOutline) {
             Render2DEngine.drawRoundedOutline(context, SIDEBAR_X, SIDEBAR_Y, SIDEBAR_W, sidebarH, panelR, 1.0f, subtleHairline);
         }
@@ -625,7 +621,7 @@ public final class ClickGuiScreen extends Screen {
                 * ColorUtil.alphaFloat(cardBase) * masterAlpha;
         int cardFillAlpha = Math.round(cardOpacity * 255.0f);
         int headerFill = ColorUtil.withAlpha(cardBase, cardFillAlpha);
-        Render2DEngine.drawRoundedRect(context, CONTENT_X, HEADER_Y, contentW, HEADER_H, panelR, headerFill);
+        Render2DEngine.drawHazePanel(context, CONTENT_X, HEADER_Y, contentW, HEADER_H, panelR, headerFill, 3, hazePhase01);
         if (hasOutline) {
             Render2DEngine.drawRoundedOutline(context, CONTENT_X, HEADER_Y, contentW, HEADER_H, panelR, 1.0f, subtleHairline);
         }
@@ -713,47 +709,14 @@ public final class ClickGuiScreen extends Screen {
         float ix = SIDEBAR_X + SIDEBAR_PAD;
         float iw = SIDEBAR_W - SIDEBAR_PAD * 2.0f;
 
-        // Centered Top Brand Slot: Shimmering 'A' Logo <-> Shimmering "Aquamarine" on hover
+        // Brand: our logo and name, static, aligned with the nav rows below
         float brandY = SIDEBAR_Y + SIDEBAR_PAD;
         float brandH = 26.0f;
-        boolean brandHovered = MathUtil.isHovered(lx, ly, ix, brandY, iw, brandH);
-        float bTarget = brandHovered ? 1.0f : 0.0f;
-        brandHoverAnim = smooth ? MathUtil.approach(brandHoverAnim, bTarget, 11.0f * GuiSettings.INSTANCE.animationSpeed.getValue(), dt) : bTarget;
-
-        float centerX = ix + iw * 0.5f;
-        float logoAlpha = (1.0f - MathUtil.clamp(brandHoverAnim * 1.45f, 0.0f, 1.0f)) * masterAlpha;
-        if (logoAlpha > 0.01f) {
-            float logoSize = 22.0f * (1.0f - 0.16f * brandHoverAnim);
-            IconManager.drawShimmerIcon(
-                    context,
-                    "logo_a",
-                    centerX - logoSize * 0.5f,
-                    brandY + (brandH - logoSize) * 0.5f,
-                    logoSize,
-                    accent,
-                    GuiSettings.INSTANCE.primaryTextColor.getArgb(),
-                    timeSeconds,
-                    logoAlpha
-            );
-        }
-
-        float nameAlpha = MathUtil.clamp((brandHoverAnim - 0.22f) / 0.78f, 0.0f, 1.0f) * masterAlpha;
-        if (nameAlpha > 0.01f) {
-            float titleSize = 14.0f * (0.93f + 0.07f * MathUtil.easeOutQuint(brandHoverAnim));
-            FontManager.SEMIBOLD.drawShimmerCentered(
-                    context,
-                    TopHud.CLIENT_NAME,
-                    centerX,
-                    brandY,
-                    brandH,
-                    titleSize,
-                    accent,
-                    GuiSettings.INSTANCE.primaryTextColor.getArgb(),
-                    timeSeconds,
-                    nameAlpha
-            );
-        }
-
+        float logoSize = 21.0f;
+        IconManager.drawIcon(context, "zombie_logo", ix, brandY + (brandH - logoSize) * 0.5f, logoSize,
+                ColorUtil.multiplyAlpha(0xFFFFFFFF, masterAlpha));
+        FontManager.SEMIBOLD.drawVCentered(context, TopHud.CLIENT_NAME, ix + logoSize + 8.0f, brandY, brandH, 13.5f,
+                ColorUtil.multiplyAlpha(textPrimary, masterAlpha));
         // Search Box
         float searchY = brandY + brandH + 8.0f;
         float searchH = 26.0f;
@@ -777,13 +740,13 @@ public final class ClickGuiScreen extends Screen {
         );
 
         boolean hasQuery = !searchQuery.isEmpty();
-        float textMaxW = hasQuery ? iw - 48.0f : iw - 34.0f;
+        float textMaxW = hasQuery ? iw - 52.0f : iw - 40.0f;
         if (hasQuery || searchFocused) {
             String shown = FontManager.REGULAR.trimToWidth(searchQuery, textMaxW, 11.5f);
             String caret = (searchFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L)) ? "|" : "";
-            FontManager.REGULAR.drawVCentered(context, shown + caret, ix + 28.0f, searchY, searchH, 11.5f, textPrimary);
+            FontManager.REGULAR.drawVCentered(context, shown + caret, ix + 32.0f, searchY, searchH, 11.5f, textPrimary);
         } else {
-            FontManager.REGULAR.drawVCentered(context, "Поиск", ix + 28.0f, searchY, searchH, 11.5f, textMuted);
+            FontManager.REGULAR.drawVCentered(context, "Поиск", ix + 32.0f, searchY, searchH, 11.5f, textMuted);
         }
 
         if (hasQuery) {
@@ -868,11 +831,6 @@ public final class ClickGuiScreen extends Screen {
                     context, ix, sidebarIndicatorY, iw, sidebarIndicatorH, navR, 1.0f,
                     ColorUtil.multiplyAlpha(accent, 0.34f * masterAlpha)
             );
-            float pillR = navR <= 0.5f ? 0.0f : 1.5f;
-            Render2DEngine.drawRoundedRect(
-                    context, ix + 3.5f, sidebarIndicatorY + (sidebarIndicatorH - 14.0f) * 0.5f, 2.5f, Math.min(14.0f, sidebarIndicatorH - 6.0f), pillR,
-                    ColorUtil.multiplyAlpha(accent, masterAlpha)
-            );
         }
 
         for (Category cat : Category.values()) {
@@ -919,7 +877,7 @@ public final class ClickGuiScreen extends Screen {
         }
 
         // pages label
-        FontManager.MEDIUM.drawVCentered(context, "Страницы", ix + 4.0f, pagesLabelY, 13.0f, 9.5f,
+        FontManager.MEDIUM.drawVCentered(context, "Страницы", ix + 10.0f, pagesLabelY, 13.0f, 9.5f,
                 ColorUtil.multiplyAlpha(textSecondary, 0.85f * masterAlpha));
 
         for (Page page : Page.values()) {
@@ -950,7 +908,7 @@ public final class ClickGuiScreen extends Screen {
             int labelColor = selected ? textPrimary : ColorUtil.lerp(textSecondary, textPrimary, selBlend);
 
             IconManager.drawIcon(context, page.icon, ix + 10.0f, rowY + (pageRowH - 13.0f) * 0.5f, 13.0f, iconColor);
-            FontManager.MEDIUM.drawVCentered(context, page.title, ix + 30.0f, rowY, pageRowH, 11.5f, labelColor);
+            FontManager.MEDIUM.drawVCentered(context, page.title, ix + 32.0f, rowY, pageRowH, 11.5f, labelColor);
 
             hitBoxes.add(new HitBox(ix, rowY, iw, pageRowH, false, (btn, mx, my) -> {
                 if (btn == 0) {
@@ -1111,7 +1069,6 @@ public final class ClickGuiScreen extends Screen {
         return cursor;
     }
 
-
     // ------------------------------------------------------------------ our pages
 
     /** Per-frame shared state for page renderers. */
@@ -1137,6 +1094,7 @@ public final class ClickGuiScreen extends Screen {
         int subtleHairline;
         boolean hasOutline;
         float masterAlpha;
+        float hazePhase;
         boolean mouseInViewport;
         Cursor cursor;
     }
@@ -1153,6 +1111,7 @@ public final class ClickGuiScreen extends Screen {
     ) {
         PageView v = new PageView();
         v.context = context;
+        v.hazePhase = hazePhase01;
         v.contentW = contentW;
         v.viewH = viewH;
         v.lx = lx;
@@ -1194,7 +1153,6 @@ public final class ClickGuiScreen extends Screen {
             case THEMES -> renderThemesPage(v, pageOffsetY);
             case AMBIENCE -> renderAmbiencePage(v, pageOffsetY);
             case CONFIGS -> renderConfigsPage(v, pageOffsetY);
-            case ACCOUNTS -> renderAccountsPage(v, pageOffsetY);
             case KEYS -> renderKeysPage(v, pageOffsetY);
         };
         Render2DEngine.popScissor(context);
@@ -1227,7 +1185,8 @@ public final class ClickGuiScreen extends Screen {
     }
 
     private void drawPageCard(PageView v, float x, float y, float w, float h, int base, boolean outline, int outlineColor) {
-        Render2DEngine.drawRoundedRect(v.context, x, y, w, h, v.cardR, ColorUtil.withAlpha(base, v.cardFillAlpha));
+        Render2DEngine.drawHazePanel(v.context, x, y, w, h, v.cardR, ColorUtil.withAlpha(base, v.cardFillAlpha),
+                ((int) (y / 90.0f) * 7 + (int) (x / 90.0f) * 3) & 15, v.hazePhase);
         if (outline) {
             Render2DEngine.drawRoundedOutline(v.context, x, y, w, h, v.cardR, 1.0f, outlineColor);
         }
@@ -1242,7 +1201,7 @@ public final class ClickGuiScreen extends Screen {
                 v.lx, v.ly, v.mouseInViewport, v.dt, v.smooth, v.animSpeed,
                 v.cardR, v.ctrlR, v.barR, v.winR,
                 v.accent, v.cardFillAlpha, v.cardBase, v.controlBase,
-                v.textPrimary, v.textSecondary, v.subtleHairline, v.hasOutline, v.masterAlpha,
+                v.textPrimary, v.textSecondary, v.subtleHairline, v.hasOutline, v.masterAlpha, v.hazePhase,
                 v.cursor
         );
         return h;
@@ -1656,8 +1615,8 @@ public final class ClickGuiScreen extends Screen {
         if (y + heroH >= VIEW_Y - 4.0f && y <= VIEW_Y + v.viewH + 4.0f) {
             boolean on = amb.isEnabled();
             int base = ColorUtil.lerp(v.cardBase, v.accent, on ? 0.12f : 0.0f);
-            Render2DEngine.drawRoundedRect(v.context, x, y, w, heroH, v.cardR,
-                    ColorUtil.withAlpha(base, v.cardFillAlpha));
+            Render2DEngine.drawHazePanel(v.context, x, y, w, heroH, v.cardR,
+                    ColorUtil.withAlpha(base, v.cardFillAlpha), 9, v.hazePhase);
             Render2DEngine.drawRoundedOutline(v.context, x, y, w, heroH, v.cardR, 1.0f,
                     on ? ColorUtil.multiplyAlpha(v.accent, 0.40f * v.masterAlpha) : v.subtleHairline);
             IconManager.drawIcon(v.context, "wind", x + 14.0f, y + (heroH - 17.0f) * 0.5f, 17.0f,
@@ -1667,9 +1626,8 @@ public final class ClickGuiScreen extends Screen {
             FontManager.REGULAR.drawVCentered(v.context,
                     FontManager.REGULAR.trimToWidth(amb.displayDescription(), w - 110.0f, 11.0f),
                     x + 40.0f, y + 25.0f, 15.0f, 11.0f, v.textSecondary);
-            Render2DEngine.drawIos27Switch(v.context, x + w - 50.0f, y + (heroH - 20.0f) * 0.5f,
-                    amb.getToggleAnim(), amb.getPressAnim(), v.winR, v.accent, v.controlBase,
-                    v.subtleHairline, v.masterAlpha);
+            Render2DEngine.drawCheckbox(v.context, x + w - CARD_PAD - 17.0f, y + (heroH - 17.0f) * 0.5f,
+                    17.0f, amb.getToggleAnim(), v.accent, v.controlBase, v.subtleHairline, v.masterAlpha);
             if (v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, y, w, heroH)) {
                 v.cursor = StandardCursors.POINTING_HAND;
             }
@@ -1716,8 +1674,8 @@ public final class ClickGuiScreen extends Screen {
 
             if (cardY + cardH >= VIEW_Y - 4.0f && cardY <= VIEW_Y + v.viewH + 4.0f) {
                 int base = ColorUtil.lerp(v.cardBase, v.accent, on ? 0.06f : 0.0f);
-                Render2DEngine.drawRoundedRect(v.context, x, cardY, w, cardH, v.cardR,
-                        ColorUtil.withAlpha(base, v.cardFillAlpha));
+                Render2DEngine.drawHazePanel(v.context, x, cardY, w, cardH, v.cardR,
+                        ColorUtil.withAlpha(base, v.cardFillAlpha), (10 + layer) & 15, v.hazePhase);
                 Render2DEngine.drawRoundedOutline(v.context, x, cardY, w, cardH, v.cardR, 1.0f,
                         on ? ColorUtil.multiplyAlpha(v.accent, 0.34f * v.masterAlpha) : v.subtleHairline);
 
@@ -1729,19 +1687,19 @@ public final class ClickGuiScreen extends Screen {
                 String countText = String.valueOf(list.length);
                 float countW = FontManager.MONO.getWidth(countText, 10.5f);
                 FontManager.MONO.drawVCentered(v.context, countText,
-                        x + w - 66.0f - countW, hy, headerH, 10.5f, v.textSecondary);
+                        x + w - 51.0f - countW, hy, headerH, 10.5f, v.textSecondary);
                 IconManager.drawIcon(v.context, open ? "chevron_down" : "chevron_right",
-                        x + w - 58.0f, hy + (headerH - 12.5f) * 0.5f, 12.5f,
+                        x + w - 45.0f, hy + (headerH - 12.5f) * 0.5f, 12.5f,
                         open ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
-                Render2DEngine.drawIos27Switch(v.context, x + w - 50.0f, hy + (headerH - 20.0f) * 0.5f,
-                        toggleAnim, 0.0f, v.winR, v.accent, v.controlBase, v.subtleHairline, v.masterAlpha);
+                Render2DEngine.drawCheckbox(v.context, x + w - CARD_PAD - 17.0f, hy + (headerH - 17.0f) * 0.5f,
+                        17.0f, toggleAnim, v.accent, v.controlBase, v.subtleHairline, v.masterAlpha);
 
                 if (v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, cardY, w, CARD_PAD + headerH)) {
                     v.cursor = StandardCursors.POINTING_HAND;
                 }
                 final int lay = layer;
                 if (v.mouseInViewport) {
-                    hitBoxes.add(new HitBox(x, cardY, w - 56.0f, CARD_PAD + headerH, true, (btn, mx2, my2) -> {
+                    hitBoxes.add(new HitBox(x, cardY, w - 31.0f, CARD_PAD + headerH, true, (btn, mx2, my2) -> {
                         if (btn == 0 || btn == 1) {
                             ambienceOpenLayer = open ? -1 : lay;
                             pageScrollTarget = MathUtil.clamp(pageScrollTarget, 0.0f, pageMaxScroll);
@@ -1749,7 +1707,7 @@ public final class ClickGuiScreen extends Screen {
                         }
                         return false;
                     }));
-                    hitBoxes.add(new HitBox(x + w - 56.0f, cardY, 56.0f, CARD_PAD + headerH, true, (btn, mx2, my2) -> {
+                    hitBoxes.add(new HitBox(x + w - 31.0f, cardY, 31.0f, CARD_PAD + headerH, true, (btn, mx2, my2) -> {
                         if (btn == 0) {
                             amb.toggleLayer(lay);
                             ConfigManager.save();
@@ -1970,190 +1928,6 @@ public final class ClickGuiScreen extends Screen {
         resetCardLayoutInitialization();
     }
 
-    // ---- Accounts page (our AccountManager, aqua widgets) ----
-
-    private void addAccountFromInput() {
-        String name = accountNameInput.toString().trim();
-        if (!AccountManager.validName(name)) {
-            accountMsg = "Ник: 3–16 символов, латиница, цифры и _";
-            accountMsgBad = true;
-        } else if (AccountManager.INSTANCE.add(name)) {
-            accountNameInput.setLength(0);
-            accountMsg = "Аккаунт «" + name + "» добавлен";
-            accountMsgBad = false;
-        } else {
-            accountMsg = "Такой аккаунт уже сохранён";
-            accountMsgBad = true;
-        }
-        accountMsgMs = System.currentTimeMillis();
-    }
-
-    private float renderAccountsPage(PageView v, float offsetY) {
-        AccountManager am = AccountManager.INSTANCE;
-        float top = pageTop(v, offsetY);
-        float x = CONTENT_X;
-        float w = v.contentW;
-        float y = top;
-
-        // original (launcher) account hero
-        float heroH = 54.0f;
-        if (y + heroH >= VIEW_Y - 4.0f && y <= VIEW_Y + v.viewH + 4.0f) {
-            boolean originalActive = am.originalActive();
-            int base = ColorUtil.lerp(v.cardBase, v.accent, originalActive ? 0.08f : 0.0f);
-            Render2DEngine.drawRoundedRect(v.context, x, y, w, heroH, v.cardR,
-                    ColorUtil.withAlpha(base, v.cardFillAlpha));
-            Render2DEngine.drawRoundedOutline(v.context, x, y, w, heroH, v.cardR, 1.0f,
-                    originalActive ? ColorUtil.multiplyAlpha(v.accent, 0.36f * v.masterAlpha) : v.subtleHairline);
-            Render2DEngine.drawRoundedRect(v.context, x + 12.0f, y + 10.0f, 34.0f, 34.0f, 17.0f,
-                    ColorUtil.withAlphaFloat(v.accent, 0.18f * v.masterAlpha));
-            IconManager.drawIcon(v.context, "user", x + 12.0f + 10.0f, y + 10.0f + 10.0f, 14.0f,
-                    ColorUtil.multiplyAlpha(v.accent, v.masterAlpha));
-            FontManager.SEMIBOLD.drawVCentered(v.context,
-                    FontManager.SEMIBOLD.trimToWidth(am.originalName(), w - 180.0f, 13.0f),
-                    x + 56.0f, y + 8.0f, 18.0f, 13.0f, v.textPrimary);
-            FontManager.REGULAR.drawVCentered(v.context, "Аккаунт запуска",
-                    x + 56.0f, y + 27.0f, 15.0f, 11.0f, v.textSecondary);
-            if (originalActive) {
-                drawBadge(v, x + w - 12.0f, y + heroH * 0.5f, "Активен", v.accent);
-            } else {
-                float bw = 92.0f;
-                float bh = 28.0f;
-                miniButton(v, x + w - 12.0f - bw, y + (heroH - bh) * 0.5f, bw, bh, "Вернуть", true, () -> {
-                    am.restoreOriginal();
-                    accountMsg = "Вернут аккаунт запуска";
-                    accountMsgBad = false;
-                    accountMsgMs = System.currentTimeMillis();
-                });
-            }
-        }
-        y += heroH + 10.0f;
-
-        y += drawStatusLine(v, x, y, w, accountMsg, accountMsgMs, accountMsgBad);
-
-        // add account row
-        float randW = 92.0f;
-        float addW = 92.0f;
-        float fieldW = Math.max(80.0f, w - randW - addW - 16.0f);
-        textField(v, x, y, fieldW, 30.0f, accountNameInput, "Новый ник (3–16)", TextFocus.ACCOUNT_NAME);
-        miniButton(v, x + fieldW + 8.0f, y, randW, 30.0f, "Случайно", false, () -> {
-            accountNameInput.setLength(0);
-            accountNameInput.append(am.randomName());
-        });
-        miniButton(v, x + w - addW, y, addW, 30.0f, "Добавить", true, this::addAccountFromInput);
-        y += 38.0f;
-
-        textField(v, x, y, w, 26.0f, accountSearchInput, "Поиск аккаунтов", TextFocus.ACCOUNT_SEARCH);
-        y += 34.0f;
-
-        String query = accountSearchInput.toString().trim().toLowerCase(java.util.Locale.ROOT);
-        List<AccountManager.Account> accounts = am.accounts();
-        long now = System.currentTimeMillis();
-        if (accountConfirmDelete != null && now - accountConfirmMs > 2500L) {
-            accountConfirmDelete = null;
-        }
-        java.text.SimpleDateFormat dateFmt = new java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.ROOT);
-        int shown = 0;
-        for (AccountManager.Account account : accounts) {
-            if (!query.isEmpty() && !account.name().toLowerCase(java.util.Locale.ROOT).contains(query)) {
-                continue;
-            }
-            shown++;
-            float rowH = 44.0f;
-            float rowY = y;
-            boolean isActive = am.isActive(account.name());
-            if (rowY + rowH >= VIEW_Y - 4.0f && rowY <= VIEW_Y + v.viewH + 4.0f) {
-                int base = ColorUtil.lerp(v.cardBase, v.accent, isActive ? 0.10f : 0.0f);
-                Render2DEngine.drawRoundedRect(v.context, x, rowY, w, rowH, v.cardR,
-                        ColorUtil.withAlpha(base, v.cardFillAlpha));
-                Render2DEngine.drawRoundedOutline(v.context, x, rowY, w, rowH, v.cardR, 1.0f,
-                        isActive ? ColorUtil.multiplyAlpha(v.accent, 0.40f * v.masterAlpha) : v.subtleHairline);
-
-                Render2DEngine.drawRoundedRect(v.context, x + 12.0f, rowY + 9.0f, 26.0f, 26.0f, 8.0f,
-                        ColorUtil.withAlphaFloat(isActive ? v.accent : v.controlBase,
-                                (isActive ? 0.30f : 0.85f) * v.masterAlpha));
-                IconManager.drawIcon(v.context, "user", x + 12.0f + 7.0f, rowY + 9.0f + 7.0f, 12.0f,
-                        isActive ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
-
-                float right = x + w - 12.0f;
-                String deleteLabel = account.name().equals(accountConfirmDelete) ? "Точно?" : "Удалить";
-                float delW = FontManager.MEDIUM.getWidth(deleteLabel, 11.0f) + 20.0f;
-                boolean confirming = account.name().equals(accountConfirmDelete);
-                boolean delHover = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, right - delW, rowY + 7.0f, delW, 30.0f);
-                if (delHover) {
-                    v.cursor = StandardCursors.POINTING_HAND;
-                }
-                Render2DEngine.drawRoundedRect(v.context, right - delW, rowY + 7.0f, delW, 30.0f, Math.min(v.ctrlR, 7.0f),
-                        ColorUtil.withAlphaFloat(confirming ? ColorUtil.SCARLET_NEGATIVE : v.controlBase,
-                                (confirming ? 0.28f : delHover ? 0.95f : 0.72f) * v.masterAlpha));
-                FontManager.MEDIUM.drawCentered(v.context, deleteLabel, right - delW * 0.5f, rowY + 7.0f, 30.0f, 11.0f,
-                        confirming ? ColorUtil.SCARLET_NEGATIVE : (delHover ? v.textPrimary : v.textSecondary));
-                final String accName = account.name();
-                if (v.mouseInViewport) {
-                    hitBoxes.add(new HitBox(right - delW, rowY + 7.0f, delW, 30.0f, true, (btn, mx2, my2) -> {
-                        if (btn == 0) {
-                            if (accName.equals(accountConfirmDelete)
-                                    && System.currentTimeMillis() - accountConfirmMs < 2500L) {
-                                accountConfirmDelete = null;
-                                am.remove(accName);
-                                accountMsg = "Аккаунт «" + accName + "» удалён";
-                                accountMsgBad = false;
-                                accountMsgMs = System.currentTimeMillis();
-                            } else {
-                                accountConfirmDelete = accName;
-                                accountConfirmMs = System.currentTimeMillis();
-                            }
-                            return true;
-                        }
-                        return false;
-                    }));
-                }
-                right -= delW + 8.0f;
-
-                if (isActive) {
-                    drawBadge(v, right, rowY + rowH * 0.5f, "Активен", v.accent);
-                } else {
-                    miniButton(v, right - 62.0f, rowY + 7.0f, 62.0f, 30.0f, "Войти", true, () -> loginAccount(accName));
-                }
-                right -= 70.0f;
-
-                FontManager.SEMIBOLD.drawVCentered(v.context,
-                        FontManager.SEMIBOLD.trimToWidth(account.name(), Math.max(30.0f, right - x - 50.0f), 12.5f),
-                        x + 48.0f, rowY + 6.0f, 16.0f, 12.5f, isActive ? v.accent : v.textPrimary);
-                FontManager.REGULAR.drawVCentered(v.context,
-                        "добавлен " + dateFmt.format(new java.util.Date(account.added())),
-                        x + 48.0f, rowY + 23.0f, 14.0f, 10.5f, v.textSecondary);
-
-                if (!isActive && v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, rowY, w, rowH)) {
-                    v.cursor = StandardCursors.POINTING_HAND;
-                }
-                if (!isActive && v.mouseInViewport) {
-                    hitBoxes.add(new HitBox(x, rowY, Math.max(20.0f, right - x), rowH, true, (btn, mx2, my2) -> {
-                        if (btn == 0) {
-                            loginAccount(accName);
-                            return true;
-                        }
-                        return false;
-                    }));
-                }
-            }
-            y += rowH + 6.0f;
-        }
-        if (shown == 0) {
-            FontManager.REGULAR.drawCentered(v.context,
-                    query.isEmpty() ? "Сохранённых аккаунтов пока нет" : "Ничего не найдено",
-                    x + w * 0.5f, y + 4.0f, 18.0f, 12.0f, v.textSecondary);
-            y += 26.0f;
-        }
-        return (y - top) - 6.0f;
-    }
-
-    private void loginAccount(String name) {
-        AccountManager.INSTANCE.login(name);
-        accountMsg = "Аккаунт «" + name + "»";
-        accountMsgBad = false;
-        accountMsgMs = System.currentTimeMillis();
-    }
-
     // ---- Keys page: every module bind, click to rebind, right-click to clear ----
 
     private float renderKeysPage(PageView v, float offsetY) {
@@ -2235,7 +2009,6 @@ public final class ClickGuiScreen extends Screen {
         }
         return (y - top) - 5.0f;
     }
-
 
     private Cursor renderModuleViewport(
             DrawContext context,
@@ -2338,7 +2111,7 @@ public final class ClickGuiScreen extends Screen {
                             ColorUtil.multiplyAlpha(textPrimary, 0.22f + 0.78f * easedPage),
                             ColorUtil.multiplyAlpha(textSecondary, 0.22f + 0.78f * easedPage),
                             ColorUtil.multiplyAlpha(subtleHairline, 0.22f + 0.78f * easedPage),
-                            hasOutline, pageAlpha,
+                            hasOutline, pageAlpha, hazePhase01,
                             cursor
                     );
                 }
@@ -2473,7 +2246,7 @@ public final class ClickGuiScreen extends Screen {
             float dt, boolean smooth, float animSpeed,
             float cardR, float ctrlR, float barR, float winR,
             int accent, int cardFillAlpha, int cardBase, int controlBase,
-            int textPrimary, int textSecondary, int subtleHairline, boolean hasOutline, float masterAlpha,
+            int textPrimary, int textSecondary, int subtleHairline, boolean hasOutline, float masterAlpha, float hazePhase,
             Cursor cursor
     ) {
         boolean cardHovered = mouseInViewport && MathUtil.isHovered(lx, ly, cardX, cardY, cardW, cardH);
@@ -2482,7 +2255,8 @@ public final class ClickGuiScreen extends Screen {
 
         int elevatedCard = ColorUtil.lerp(cardBase, controlBase, m.getHoverAnim() * 0.22f);
         int fill = ColorUtil.withAlpha(elevatedCard, cardFillAlpha);
-        Render2DEngine.drawRoundedRect(context, cardX, cardY, cardW, cardH, cardR, fill);
+        Render2DEngine.drawHazePanel(context, cardX, cardY, cardW, cardH, cardR, fill,
+                Math.floorMod(m.name().hashCode(), 15) + 1, hazePhase);
 
         boolean bindingThisModule = (listeningModule == m);
         if (hasOutline || bindingThisModule) {
@@ -2517,8 +2291,8 @@ public final class ClickGuiScreen extends Screen {
                 FontManager.REGULAR.drawVCentered(context, trimmedDesc, innerX, headerY + 20.0f, 15.0f, 11.0f, textSecondary);
             }
         } else {
-            float swX = innerX + innerW - 38.0f;
-            float swY = headerY + 1.0f;
+            float swX = innerX + innerW - 17.0f;
+            float swY = headerY + 2.5f;
             boolean hasSettings = m.hasVisibleSettings();
 
             float rightControlsLeftX = hasSettings ? (swX - 18.0f) : swX;
@@ -2550,7 +2324,7 @@ public final class ClickGuiScreen extends Screen {
 
             if (showDesc) {
                 String descHint = bindingThisModule ? "Нажмите клавишу (ESC — убрать)" : m.displayDescription();
-                String trimmedDesc = FontManager.REGULAR.trimToWidth(descHint, innerW - 42.0f, 11.0f);
+                String trimmedDesc = FontManager.REGULAR.trimToWidth(descHint, innerW - 31.0f, 11.0f);
                 FontManager.REGULAR.drawVCentered(context, trimmedDesc, innerX, headerY + 20.0f, 15.0f, 11.0f,
                         bindingThisModule ? ColorUtil.multiplyAlpha(accent, masterAlpha) : textSecondary);
             }
@@ -2560,11 +2334,7 @@ public final class ClickGuiScreen extends Screen {
                 IconManager.drawIcon(context, chev, swX - 18.0f, headerY + 4.5f, 12.5f, textSecondary);
             }
 
-            Render2DEngine.drawIos27Switch(
-                    context, swX, swY,
-                    m.getToggleAnim(), m.getPressAnim(),
-                    winR, accent, controlBase, subtleHairline, masterAlpha
-            );
+            Render2DEngine.drawCheckbox(context, swX, swY, 17.0f, m.getToggleAnim(), accent, controlBase, subtleHairline, masterAlpha);
 
             boolean headerHovered = mouseInViewport && MathUtil.isHovered(lx, ly, cardX, cardY, cardW, CARD_PAD + headerH + 4.0f);
             if (headerHovered) {
@@ -2705,8 +2475,8 @@ public final class ClickGuiScreen extends Screen {
                 : textSecondary;
         IconManager.drawIcon(context, grp.getIconName(), x + 8.0f, y + (rowH - 13.0f) * 0.5f, 13.0f, iconCol);
 
-        float swX = x + w - 42.0f;
-        float swY = y + (rowH - 20.0f) * 0.5f;
+        float swX = x + w - 17.0f;
+        float swY = y + (rowH - 17.0f) * 0.5f;
         boolean hasSubs = grp.hasVisibleSubSettings();
 
         if (hasSubs) {
@@ -2722,11 +2492,7 @@ public final class ClickGuiScreen extends Screen {
                 toggle.getValue() ? textPrimary : textSecondary
         );
 
-        Render2DEngine.drawIos27Switch(
-                context, swX, swY,
-                toggle.getAnimProgress(), toggle.getPressProgress(),
-                winR, accent, controlBase, subtleHairline, masterAlpha
-        );
+        Render2DEngine.drawCheckbox(context, swX, swY, 17.0f, toggle.getAnimProgress(), accent, controlBase, subtleHairline, masterAlpha);
 
         if (interactive) {
             hitBoxes.add(new HitBox(x, y, w, rowH, true, (btn, mx, my) -> {
@@ -2869,16 +2635,12 @@ public final class ClickGuiScreen extends Screen {
             float winR, int accent, int controlBase, int textPrimary, int subtleHairline, float masterAlpha,
             Cursor cursor
     ) {
-        String label = FontManager.REGULAR.trimToWidth(bs.label(), w - 44.0f, 12.0f);
+        String label = FontManager.REGULAR.trimToWidth(bs.label(), w - 27.0f, 12.0f);
         FontManager.REGULAR.drawVCentered(context, label, x, y, h, 12.0f, textPrimary);
 
-        float swX = x + w - 38.0f;
-        float swY = y + (h - 20.0f) * 0.5f;
-        Render2DEngine.drawIos27Switch(
-                context, swX, swY,
-                bs.getAnimProgress(), bs.getPressProgress(),
-                winR, accent, controlBase, subtleHairline, masterAlpha
-        );
+        float swX = x + w - 17.0f;
+        float swY = y + (h - 17.0f) * 0.5f;
+        Render2DEngine.drawCheckbox(context, swX, swY, 17.0f, bs.getAnimProgress(), accent, controlBase, subtleHairline, masterAlpha);
 
         if (interactive) {
             if (MathUtil.isHovered(lx, ly, x, y, w, h)) {
@@ -3513,8 +3275,6 @@ public final class ClickGuiScreen extends Screen {
             case STRING -> editBuffer;
             case CONFIG_NAME -> configNameInput;
             case CONFIG_RENAME -> configRenameInput;
-            case ACCOUNT_NAME -> accountNameInput;
-            case ACCOUNT_SEARCH -> accountSearchInput;
             default -> null;
         };
     }
@@ -3559,7 +3319,7 @@ public final class ClickGuiScreen extends Screen {
             editingString.set(editBuffer.toString());
             return;
         }
-        int max = textFocus == TextFocus.ACCOUNT_NAME ? 16 : 48;
+        int max = 48;
         for (int i = 0; i < s.length() && b.length() < max; ) {
             int cp = s.codePointAt(i);
             i += Character.charCount(cp);
@@ -3777,8 +3537,6 @@ public final class ClickGuiScreen extends Screen {
                     createConfigFromInput();
                 } else if (textFocus == TextFocus.CONFIG_RENAME) {
                     confirmConfigRename();
-                } else if (textFocus == TextFocus.ACCOUNT_NAME) {
-                    addAccountFromInput();
                 }
                 finishTextEdit();
                 return true;

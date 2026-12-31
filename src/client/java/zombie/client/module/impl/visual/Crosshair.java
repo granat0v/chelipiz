@@ -323,6 +323,23 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
         Render2D.line(x1, y1, x2, y2, th, color);
     }
 
+    /**
+     * The breathing halo: an accent glow sitting under a wider, paler fog layer, so the light
+     * dissolves into haze at the boundary instead of ending in a hard neon edge. It swells a
+     * little with the dynamic gap and pulses slowly; with animations off it just sits there.
+     */
+    private void drawGlow(float cx, float cy, int main, long nowNs, boolean anim) {
+        float t = nowNs / 1.0e9f;
+        float pulse = anim ? 0.5f + 0.5f * (float) Math.sin(t * 2.1f) : 0.5f;
+        float swell = 1.0f + (anim ? 0.09f * (float) Math.sin(t * 2.1f + 1.1f) : 0.0f) + spread * 0.05f;
+        float r = Math.max(3.0f, glowSize.getFloat() * 0.5f * swell + 1.5f);
+        float k = 0.72f + 0.5f * pulse;
+        // outer fog layer: pale haze the glow melts into
+        Render2D.shadow(cx - r, cy - r, r * 2.0f, r * 2.0f, r, r * 1.2f, 0.0f, alpha(0xFFE9F5F0, 0.15f * k));
+        float r2 = r * 0.68f;
+        Render2D.shadow(cx - r2, cy - r2, r2 * 2.0f, r2 * 2.0f, r2, r2 * 1.1f, 0.0f, alpha(main, 0.30f * k));
+    }
+
     private static void dot(float cx, float cy, float r, int color, boolean outline) {
         if (outline) {
             Render2D.circle(cx, cy, r + 0.75f, 0x99000000);

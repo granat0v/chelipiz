@@ -390,7 +390,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     }
     sb_x=198
     cat_combat=214 cat_move=262 cat_visuals=310 cat_player=358
-    pg_interface=439 pg_themes=479 pg_ambience=519 pg_configs=559 pg_accounts=599 pg_keys=639
+    pg_interface=439 pg_themes=479 pg_ambience=519 pg_configs=559 pg_keys=599
     col0=587 col1=1029
     card1=180 card2=312
     # --- 1. category view: Визуал with the pointer resting on the ESP card
@@ -452,9 +452,6 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     click_at $sb_x $pg_configs 1
     sleep 1.8
     fast_shot "clickgui_page_configs"
-    click_at $sb_x $pg_accounts 1
-    sleep 1.8
-    fast_shot "clickgui_page_accounts"
     click_at $sb_x $pg_keys 1
     sleep 1.8
     fast_shot "clickgui_page_keys"
@@ -484,7 +481,7 @@ if [ "${AQUA_ONLY_ATMO:-}" = "1" ]; then
     xdotool key --clearmodifiers F1 2>/dev/null || true
     sleep 0.6
     # --- ClickGui animation frames (stitched into a video locally):
-    # open (panel settle + rows rise) -> tab switch (accent bar springs) ->
+    # open (panel settle + rows rise) -> tab switch (nav highlight slides) ->
     # row expand -> live search -> close.
     # Logical 1024x576, X11 = logical * 1.25. Panel 820x470 at logical (102,53):
     # index strip center y=146 (X11), Visuals tab x=405, Ambience tab x=630, search capsule (890,96).

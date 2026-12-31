@@ -199,6 +199,41 @@ void main() {
         vec4 outCol = vec4(rimRgb, clamp(vColor.a * 1.32, 0.0, 1.0) * ringAlpha * rimFade) * ColorModulator;
         if (outCol.a <= 0.001) discard;
         fragColor = outCol;
+    } else if (vMode == 10) {
+        // Animated haze fill: drifting fog lightens the panel, thicker towards the border.
+        // Packed param: bits 0..10 = phase (wraps every 240 s), bits 11..14 = seed.
+        float d = sdRoundBox(centerPos, halfSize, r);
+        float aa = max(fwidth(d) * 0.78, 0.001);
+        float inside = smoothstep(aa, -aa, d);
+        if (inside <= 0.001) discard;
+        int packed = vParamRaw;
+        float phase = float(packed & 2047) / 2047.0;
+        float seed = float((packed >> 11) & 15);
+        float ang = phase * 6.28318530718;
+        vec2 drift = vec2(cos(ang), sin(ang)) * 23.0 + vec2(seed * 19.19, seed * 7.77);
+        vec2 np = (vLocalPos + drift) * 0.016;
+        float fogN = fbm(np) * 0.72 + fbm(np * 2.9 + 11.3) * 0.38;
+        float fog = smoothstep(0.42, 0.86, fogN);
+        float edgeBoost = mix(1.3, 0.6, smoothstep(2.0, 30.0, -d));
+        float fogAmt = clamp(fog * edgeBoost, 0.0, 1.0) * 0.5;
+        vec3 fogRgb = fogColorOf(vColor.rgb);
+        vec3 rgb = mix(vColor.rgb, fogRgb, fogAmt);
+        // Soft meniscus light right at the border where the fog gathers.
+        rgb = mix(rgb, fogRgb, smoothstep(5.0, 0.0, -d) * 0.18);
+        fragColor = vec4(rgb, vColor.a * inside) * ColorModulator;
+    } else if (vMode == 11) {
+        // Outer glow under haze: starts in the given colour at the border and
+        // dissolves into pale fog colour as it fades out over vParam pixels.
+        float d = sdRoundBox(centerPos, halfSize, r);
+        if (d <= 0.0) discard;
+        float range = max(vParam, 1.0);
+        float t = clamp(d / range, 0.0, 1.0);
+        float fall = exp(-2.4 * t * t) * (1.0 - smoothstep(0.82, 1.0, t));
+        vec3 fogRgb = fogColorOf(vColor.rgb);
+        vec3 rgb = mix(vColor.rgb, fogRgb, smoothstep(0.12, 1.0, t));
+        float alpha = vColor.a * fall;
+        if (alpha <= 0.001) discard;
+        fragColor = vec4(rgb, alpha) * ColorModulator;
     } else {
         // Mode 9: Wrapped centered-header HUD panel seamless outer shadow (zero gap at d=0)
         float spread = 9.0;
