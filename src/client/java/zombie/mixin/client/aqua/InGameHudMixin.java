@@ -2,6 +2,8 @@ package zombie.mixin.client.aqua;
 
 import zombie.client.module.impl.Hud;
 import zombie.client.module.impl.Scoreboard;
+import zombie.client.module.impl.visual.Crosshair;
+import zombie.client.render.fx.FxOverlay;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.hud.InGameHud;
 import net.minecraft.client.render.RenderTickCounter;
@@ -36,6 +38,21 @@ public abstract class InGameHudMixin {
         if (Hud.INSTANCE.isEnabled()
                 && Hud.INSTANCE.showIsland.getValue()
                 && Hud.INSTANCE.islandBossBar.getValue()) {
+            ci.cancel();
+        }
+    }
+
+    /** Records this frame's screen-space FX (our crosshair, tags, damage numbers) into the overlay canvas. */
+    @Inject(method = "render", at = @At("HEAD"))
+    private void aquamarine$recordFxOverlay(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        FxOverlay.record(context);
+    }
+
+    /** Our crosshair replaces the vanilla one whenever it would actually draw. */
+    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    private void aquamarine$hideVanillaCrosshair(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        Crosshair active = Crosshair.active();
+        if (active != null && active.overlayActive()) {
             ci.cancel();
         }
     }
