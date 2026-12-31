@@ -343,10 +343,18 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
         float swell = 1.0f + (anim ? 0.09f * (float) Math.sin(t * 2.1f + 1.1f) : 0.0f) + spread * 0.05f;
         float r = Math.max(3.0f, glowSize.getFloat() * 0.5f * swell + 1.5f);
         float k = 0.72f + 0.5f * pulse;
-        // outer fog layer: pale haze the glow melts into
-        Render2D.shadow(cx - r, cy - r, r * 2.0f, r * 2.0f, r, r * 1.2f, 0.0f, alpha(0xFFE9F5F0, 0.15f * k));
-        float r2 = r * 0.68f;
-        Render2D.shadow(cx - r2, cy - r2, r2 * 2.0f, r2 * 2.0f, r2, r2 * 1.1f, 0.0f, alpha(main, 0.30f * k));
+        // Layered soft halo: the colour melts from the crosshair colour in the middle
+        // into pale fog colour at the edge, so the glow dissolves instead of ending hard.
+        int layers = 14;
+        for (int i = layers; i >= 1; i--) {
+            float t = i / (float) layers;
+            float rad = r * (0.35f + 0.65f * t);
+            int col = ColorUtil.lerp(main, 0xFFE9F5F0, t * t);
+            float a = 0.32f * k * (1.0f - t) * (1.0f - t);
+            if (a > 0.003f) {
+                Render2D.circle(cx, cy, rad, alpha(col, a));
+            }
+        }
     }
 
     private static void dot(float cx, float cy, float r, int color, boolean outline) {
