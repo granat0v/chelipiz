@@ -75,8 +75,8 @@ public final class ClickGuiScreen extends Screen {
     private static final float CARD_GAP = 10.0f;
     private static final float SETTING_GAP = 6.0f;
 
-    private static final float NAV_H = 25.0f;
-    private static final float NAV_GAP = 3.0f;
+    private static final float NAV_H = 22.0f;
+    private static final float NAV_GAP = 2.0f;
 
     private Category selectedCategory = Category.VISUALS;
 
@@ -715,7 +715,7 @@ public final class ClickGuiScreen extends Screen {
 
         // Centered Top Brand Slot: Shimmering 'A' Logo <-> Shimmering "Aquamarine" on hover
         float brandY = SIDEBAR_Y + SIDEBAR_PAD;
-        float brandH = 30.0f;
+        float brandH = 26.0f;
         boolean brandHovered = MathUtil.isHovered(lx, ly, ix, brandY, iw, brandH);
         float bTarget = brandHovered ? 1.0f : 0.0f;
         brandHoverAnim = smooth ? MathUtil.approach(brandHoverAnim, bTarget, 11.0f * GuiSettings.INSTANCE.animationSpeed.getValue(), dt) : bTarget;
@@ -756,7 +756,7 @@ public final class ClickGuiScreen extends Screen {
 
         // Search Box
         float searchY = brandY + brandH + 8.0f;
-        float searchH = 28.0f;
+        float searchH = 26.0f;
         boolean searchHovered = MathUtil.isHovered(lx, ly, ix, searchY, iw, searchH);
         if (searchHovered) {
             cursor = StandardCursors.IBEAM;
@@ -839,8 +839,8 @@ public final class ClickGuiScreen extends Screen {
 
         // Pages block under the categories
         float pagesLabelY = navY + 5.0f;
-        float pageRowH = 21.0f;
-        float pageRowGap = 2.0f;
+        float pageRowH = 19.0f;
+        float pageRowGap = 1.0f;
         float pageRowY0 = pagesLabelY + 15.0f;
 
         float targetIndicatorY;

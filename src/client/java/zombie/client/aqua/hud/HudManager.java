@@ -50,7 +50,6 @@ import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.scoreboard.ScoreboardEntry;
 import net.minecraft.scoreboard.ScoreboardObjective;
@@ -1819,7 +1818,7 @@ public final class HudManager {
             return;
         }
 
-        Scoreboard scoreboard = client.world.getScoreboard();
+        net.minecraft.scoreboard.Scoreboard scoreboard = client.world.getScoreboard();
         ScoreboardObjective objective = null;
         Team playerTeam = scoreboard.getScoreHolderTeam(client.player.getNameForScoreboard());
         if (playerTeam != null) {

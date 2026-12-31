@@ -194,187 +194,21 @@ EOF
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
 elif [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
-    cat > "$RUN/config/zombie/modules.json" <<'EOF'
-{
-  "Hud": {"enabled": false},
-  "Crosshair": {"enabled": false},
-  "FullBright": {"enabled": true},
-  "BetterMinecraft": {"enabled": true},
-  "TargetEsp": {"enabled": true},
-  "Esp": {"enabled": true},
-  "BlockEsp": {"enabled": true},
-  "SwingAnimation": {"enabled": true},
-  "Interface": {"enabled": true}
-}
-EOF
-    # two hidden modules so the folder menu has something to bring back
-    printf 'hidden=Trails,Halo\n' > "$RUN/config/zombie/clickgui.properties"
-    mkdir -p "$RUN/Zombie/configs"
-    printf '%s\n' '{"theme":"Midnight","modules":{}}' > "$RUN/Zombie/configs/PvP.ac"
-    printf '%s\n' '{"theme":"Midnight","modules":{}}' > "$RUN/Zombie/configs/Хайп.ac"
-elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
-    cat > "$RUN/config/zombie/modules.json" <<'EOF'
-{
-  "Hud": {"enabled": true},
-  "Ambience": {
-    "enabled": true,
-    "settings": {
-      "Rain trigger": "Always",
-      "Rain amount": 85,
-      "Wet weather": "Always",
-      "Puddle spread": 62,
-      "Snow amount": 85
-    }
-  },
-  "Crosshair": {"enabled": false},
-  "FullBright": {"enabled": true},
-  "BetterMinecraft": {"enabled": true},
-  "ClickGui": {"enabled": false},
-  "Interface": {"enabled": true}
-}
-EOF
-elif [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
-    cat > "$RUN/config/zombie/modules.json" <<'EOF'
-{
-  "Hud": {"enabled": true},
-  "Ambience": {"enabled": true},
-  "Crosshair": {"enabled": true},
-  "FullBright": {"enabled": true},
-  "BetterMinecraft": {"enabled": true},
-  "SwingAnimation": {
-    "enabled": true,
-    "settings": {
-      "Swing mode": "Self",
-      "Swing speed": 0.35,
-      "Swing power": 120
-    }
-  },
-  "CustomHand": {
-    "enabled": true,
-    "settings": {
-      "Hand preset": "Sword 1.8",
-      "Shield scale": 0.72,
-      "Shield Y": -0.14
-    }
-  },
-  "ClickGui": {"enabled": false},
-  "Interface": {"enabled": true}
-}
-EOF
-    cat > "$RUN/config/zombie/hud.json" <<'EOF'
-{
-  "target": {
-    "x": 0.5,
-    "y": 0.56,
-    "visible": true,
-    "settings": {
-      "Стиль": "Кольцо HP"
-    }
-  },
-  "lyrics": {
-    "x": 0.5,
-    "y": 0.78,
-    "visible": true,
-    "settings": {
-      "Режим": "В строчку",
-      "Ширина": 300,
-      "Размер шрифта": 10.0,
-      "Фон": true
-    }
-  },
-  "media": {
-    "x": 0.02,
-    "y": 0.25,
-    "visible": true,
-    "settings": {
-      "Стиль текста": "Отдельно"
-    }
-  }
-}
-EOF
-elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
-    cat > "$RUN/config/zombie/modules.json" <<'EOF'
-{
-  "Ambience": {"enabled": true},
-  "Hud": {"enabled": true},
-  "Crosshair": {"enabled": false},
-  "FullBright": {"enabled": false},
-  "Weather": {"enabled": false},
-  "BetterMinecraft": {"enabled": true},
-  "ClickGui": {"enabled": false},
-  "Interface": {"enabled": true}
-}
-EOF
-else
-    cat > "$RUN/config/zombie/modules.json" <<'EOF'
-{
-  "Hud": {"enabled": true},
-  "Crosshair": {"enabled": true},
-  "FullBright": {"enabled": true},
-  "Sprint": {"enabled": true},
-  "Weather": {"enabled": true},
-  "BetterMinecraft": {"enabled": true},
-  "AutoTotem": {"enabled": true},
-  "NoFall": {"enabled": true},
-  "ClickGui": {"enabled": false},
-  "Interface": {"enabled": true}
-}
-EOF
-fi
-
-# ------------------------------------------------------------------ launch client
-env -u CI gradle clean runClient --no-daemon --console=plain \
-    --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
-    > "$CAP/gradle.log" 2>&1 &
-GAME_PID=$!
-
-for i in $(seq 1 90); do
-    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
-        echo "Gradle build failed; aborting capture"
-        exit 1
-    fi
-    WID="$(find_window)"
-    if [ -n "$WID" ]; then break; fi
-    if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
-    sleep 5
-done
-
-if [ -n "$WID" ]; then
-    WID_DEC=$((16#${WID#0x}))
-    wmctrl -i -r "$WID" -b add,fullscreen 2>/dev/null || true
-    wmctrl -i -r "$WID" -b add,maximized_vert,maximized_horz 2>/dev/null || true
+    echo "=== Running ClickGUI showcase (windowed aqua UI) ==="
     focus_window
-    sleep 2
-    shot splash_vanilla
-fi
-
-for i in $(seq 1 90); do
-    if grep -qE 'присоединился к игре|joined the game|Time elapsed:' "$CAP/gradle.log" 2>/dev/null; then break; fi
-    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then break; fi
-    if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
-    sleep 5
-done
-sleep 20
-
-focus_window
-shot hud_ingame
-
-if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
-    echo "=== Running ClickGUI «Папки» showcase ==="
-    focus_window
-    # Window 1280x720 with guiScale 2 gives uiScale 1.25 (logical field 1024x576): one logical unit
-    # is 1.25 X11 pixels. The window is 660x504 at logical x=182, y=36 -> X11 (228, 45), ending at
-    # X11 (1053, 675). Top bar logical y 36..82 (X11 45..103): search field at logical x 599..795
-    # (X11 749..994), gear at logical x 804..832 (X11 1005..1040, centre 1022); both sit at logical
-    # y 45..73 (X11 56..91), so the click lands in the middle at X11 y 73.
-    # Tabs strip X11 y 103..150: Бой 240..330, Движение 331..460, Визуал 462..569 (centre 515),
-    # Игрок 570..670, Клиент 671..778.
-    # Cards: three columns from logical x 192, 206.67x96 with an 8 gap -> X11 columns start at
-    # 240 / 511 / 781, rows at X11 y 144 and 278 (204 high centre is the first row).
-    # Screen (1024x576 logical) centre: X11 (640, 360).
+    # Window 1280x720 with guiScale 2: logical field 640x360, X11 pixel = logical * 2.
+    # The aqua ClickGUI window is 620 wide; height 410 clamps to 348 at this scale, so the
+    # window sits at logical (10,6) -> X11 (20,12). Local layout constants (window coords):
+    # sidebar x 10..168 (centre local 89 -> X11 198); search centre local y 67 -> X11 146.
+    # Category rows (22 high, pitch 24 from local y 90): centres local 101/125/149/173
+    # -> X11 y 214/262/310/358. Page rows (19 high, pitch 20 from local y 204):
+    # centres local 213.5/233.5/253.5/273.5/293.5/313.5 -> X11 y 439/479/519/559/599/639.
+    # Content starts at local x 178; card columns are 211 wide: centres local x 283.5 (X11 587)
+    # and 504.5 (X11 1029). Collapsed cards are 56 high with a 10 gap starting at local y 56:
+    # first card centre X11 y 180, second row in a column centre X11 y 312.
+    # The «Активные» header pill sits at the right of the header bar: centre X11 (1154, 68).
     open_clickgui() {
-        # every scene below closes exactly the layer it opened with one Esc, so the screen is
-        # always shut here and right Shift opens a fresh one
+        # every scene below closes exactly the layer it opened, so the screen is shut here
         xdotool key --clearmodifiers Shift_R 2>/dev/null || true
         sleep 2.4
     }
@@ -382,105 +216,89 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
         xdotool key --clearmodifiers Escape 2>/dev/null || true
         sleep 0.9
     }
-    # X11 pixels of the 1280x720 window = logical (960x540) * 4/3.
-    # Columns are inset 56 logical from the edges with 12 gaps: Search 75..239, Combat 255..432,
-    # Movement 448..625, Visuals 641..819, Player 835..1012, Client 1028..1205.
-    # Title bars sit at X11 y 59..99 (centre 79); rows begin at y 105: first row centre 120,
-    # then every 29 pixels (22 logical).
-    # Visuals rows (by name length): 1 ESP (120), 2 Tags (149), 3 Zoom (179), 4 Chams (208).
-    # Player rows: 1 Refill (120), 2 Replay (149), 3 Sounds (179).
-    # The Client column lists the settings pages: Interface centre X11 (1117, 121).
-    # Search field: X11 (157, 125).
-    col_combat=343 col_move=537 col_visuals=730 col_player=923 col_client=1117
-    row1=120 row2=149 row3=179 row4=208
-    # --- 1. the columns themselves: pointer rests on a row so the hint line above is in frame
+    click_at() {
+        # $1=x $2=y $3=button (1 left, 2 middle, 3 right)
+        xdotool mousemove --sync "$1" "$2" 2>/dev/null || true
+        sleep 0.4
+        xdotool click "$3" 2>/dev/null || true
+    }
+    sb_x=198
+    cat_combat=214 cat_move=262 cat_visuals=310 cat_player=358
+    pg_interface=439 pg_themes=479 pg_ambience=519 pg_configs=559 pg_accounts=599 pg_keys=639
+    col0=587 col1=1029
+    card1=180 card2=312
+    # --- 1. category view: Визуал with the pointer resting on the ESP card
     open_clickgui
-    xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
+    click_at $sb_x $cat_visuals 1
     sleep 1.2
+    xdotool mousemove --sync $col0 $card2 2>/dev/null || true
+    sleep 1.0
     fast_shot "clickgui_folders"
-    # --- 2. a click turns ESP on and folds its settings out right under the row
-    xdotool mousemove --sync $col_visuals $row1 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 1.8
+    # --- 2. left click on the ESP header turns it on
+    click_at $col0 $card2 1
+    sleep 1.6
     fast_shot "clickgui_popup"
     esc
-    # --- 3. the same in another column: AutoArmor in «Игрок» opens under its own row
+    # --- 3. the same in the Бой category: first card in the left column
     open_clickgui
-    xdotool mousemove --sync $col_player $row1 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 1.8
+    click_at $sb_x $cat_combat 1
+    sleep 1.2
+    click_at $col0 $card1 1
+    sleep 1.6
     fast_shot "clickgui_popup_right"
     esc
-    # --- 4. right button on the ESP row opens its settings sheet
+    # --- 4. right click on the ESP header folds its settings out
     open_clickgui
-    xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
-    sleep 0.4
-    xdotool click 3 2>/dev/null || true
+    click_at $sb_x $cat_visuals 1
+    sleep 1.2
+    click_at $col0 $card2 3
     sleep 1.6
     fast_shot "clickgui_module_menu"
     esc
-    # --- 5. column menu (right button) on the «Визуал» title bar: brings back hidden Trails/Halo
+    # --- 5. «Активные» filter pill in the header
     open_clickgui
-    xdotool mousemove --sync $col_visuals 79 2>/dev/null || true
-    sleep 0.4
-    xdotool click 3 2>/dev/null || true
+    click_at $sb_x $cat_visuals 1
+    sleep 1.2
+    click_at 1154 68 1
     sleep 1.6
     fast_shot "clickgui_folder_menu"
     esc
-    # --- 6. search: every column filters at once, the search panel lists the matches
+    # --- 6. search: typing esp filters the module grid
     open_clickgui
-    xdotool mousemove --sync 157 125 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
+    click_at 198 146 1
     sleep 0.5
-    xdotool type --delay 200 "es" 2>/dev/null || true
-    sleep 0.3
-    xdotool type --delay 200 "p" 2>/dev/null || true
+    xdotool type --delay 200 "esp" 2>/dev/null || true
     sleep 1.4
     fast_shot "clickgui_search"
     esc
-    # --- 7. the settings pages: the Interface row of the Client column opens the window;
-    # the rail is vertical at X11 x=349: Темы 209, Атмосфера 260, Конфиги 311, Аккаунты 361, Клавиши 412.
+    esc
+    # --- 7. the pages block under the categories, walked in one open session
     open_clickgui
-    xdotool mousemove --sync $col_client 121 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 2.0
+    click_at $sb_x $pg_interface 1
+    sleep 1.8
     fast_shot "clickgui_page_interface"
-    xdotool mousemove --sync 349 209 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 2.0
+    click_at $sb_x $pg_themes 1
+    sleep 1.8
     fast_shot "clickgui_page_themes"
-    xdotool mousemove --sync 349 260 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 2.0
+    click_at $sb_x $pg_ambience 1
+    sleep 1.8
     fast_shot "clickgui_page_ambience"
-    xdotool mousemove --sync 349 311 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 2.0
+    click_at $sb_x $pg_configs 1
+    sleep 1.8
     fast_shot "clickgui_page_configs"
-    xdotool mousemove --sync 349 361 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 2.2
+    click_at $sb_x $pg_accounts 1
+    sleep 1.8
     fast_shot "clickgui_page_accounts"
-    xdotool mousemove --sync 349 412 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
-    sleep 2.0
+    click_at $sb_x $pg_keys 1
+    sleep 1.8
     fast_shot "clickgui_page_keys"
     esc
-    # --- 8. bind modal: middle-click the Chams row starts a bind capture
+    # --- 8. middle click on the ESP header starts a bind capture («...» badge)
     open_clickgui
-    xdotool mousemove --sync $col_visuals $row4 2>/dev/null || true
-    sleep 0.4
-    xdotool click 2 2>/dev/null || true
-    sleep 1.6
+    click_at $sb_x $cat_visuals 1
+    sleep 1.2
+    click_at $col0 $card2 2
+    sleep 1.4
     fast_shot "clickgui_bind_modal"
     esc
     esc

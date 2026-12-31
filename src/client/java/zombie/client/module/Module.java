@@ -31,7 +31,7 @@ public abstract class Module {
         this.bind = new BindSetting(category == Category.CLIENT ? "Открывать клавишей" : "Клавиша", defaultKey);
     }
 
-    protected <S extends Setting<?>> S add(S setting) {
+    public <S extends Setting<?>> S add(S setting) {
         settings.add(setting);
         return setting;
     }
