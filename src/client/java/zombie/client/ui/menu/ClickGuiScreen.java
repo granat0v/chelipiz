@@ -1144,7 +1144,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         float required = categoryRequired(pn, open, settings);
         float maxH = panelMaxHeight();
-        pn.h = Math.min(Math.max(required, PANEL_HEAD + PANEL_ROW * 2f + 8f), maxH);
+        // a column with nothing to show (an empty search) keeps just its title bar and, when the
+        // search is off, one hint line — instead of a tall empty slab
+        boolean searching = !query.toString().trim().isEmpty();
+        float floor = pn.list.isEmpty()
+                ? PANEL_HEAD + (searching ? 8f : PANEL_ROW + 10f)
+                : PANEL_HEAD + PANEL_ROW * 2f + 8f;
+        pn.h = Math.min(Math.max(required, floor), maxH);
         pn.scrollMax = Math.max(0f, required - pn.h);
         pn.scroll = clamp(pn.scroll, 0f, pn.scrollMax);
 
@@ -1196,7 +1202,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
         }
         if (pn.list.isEmpty() && query.toString().trim().isEmpty()) {
-            h += PANEL_ROW * 2f;
+            h += PANEL_ROW + 6f;
         }
         // a sheet that is folding back keeps its room for as long as it is still on screen
         for (Module m : pn.list) {

@@ -20,6 +20,7 @@ window.LAYOUTS.push({
     const inFolder = (m) => m.name !== 'Interface';
 
     const state = { q: '', open: Core.open() || '', openDown: {}, scroll: {}, unfolded: new Set() };
+    let burned = false;
     const root = h('div', { class: 'col' });
     const top = h('div', { class: 'col-top' });
     const searchInput = h('input', { type: 'search', placeholder: 'Поиск...', 'aria-label': 'Поиск', autocomplete: 'off', spellcheck: 'false' });
@@ -58,9 +59,21 @@ window.LAYOUTS.push({
         // short names on top, longer ones below; the search panel keeps the same order
         const byLen = (a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name);
         const list = (cat === 'SEARCH' ? hits : colOf(cat).filter(m => matches(m, q))).slice().sort(byLen);
-        const panel = h('section', { class: 'col-panel' + (cat === 'SEARCH' ? ' is-search' : ''), 'data-cat': cat });
+        // an empty category column keeps just its header while a search is on, like the client
+        const emptyNow = cat !== 'SEARCH' && !list.length && !!q;
+        const panel = h('section', {
+          class: 'col-panel' + (cat === 'SEARCH' ? ' is-search' : '') + (emptyNow ? ' is-empty' : ''),
+          'data-cat': cat,
+        });
         // columns further from the middle drift a little more with the pointer
         panel.style.setProperty('--depth', String((ci / Math.max(1, keys.length - 1) - 0.5).toFixed(3)));
+        // the burn-in on open: a theme sheet covers the column and is eaten away from one side;
+        // it plays once per mount, not on every repaint of the list
+        if (!burned) {
+          panel.style.setProperty('--burn-delay', (ci * 0.06).toFixed(3) + 's');
+          if (ci !== 0 && ci % 2 === 0) panel.classList.add('is-burning-rev');
+          panel.classList.add('is-burning');
+        }
         const head = h('div', { class: 'col-head' });
         const title = cat === 'SEARCH' ? 'Поиск' : D.cats[cat];
         if (cat === 'SEARCH') {
@@ -133,7 +146,17 @@ window.LAYOUTS.push({
       paint();
     }
 
-    function paint() { build(); }
+    function paint() {
+      build();
+      if (!burned) {
+        burned = true;
+        // the classes stay until the sheet has burnt through, then they are dropped for good
+        setTimeout(() => cols.querySelectorAll('.is-burning').forEach(el => {
+          el.classList.remove('is-burning');
+          el.classList.remove('is-burning-rev');
+        }), 900);
+      }
+    }
 
     searchInput.addEventListener('input', () => { state.q = searchInput.value; paint(); });
     searchInput.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { searchInput.value = ''; state.q = ''; paint(); } });
