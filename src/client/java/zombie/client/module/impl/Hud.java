@@ -130,7 +130,7 @@ public final class Hud extends Module {
         islandPing = new BoolSetting("Пинг справа", true);
         islandBossBar = new BoolSetting("Боссбар в островке", true);
         islandGroup = add(new ElementGroupSetting(
-                "grp_island", "Island", "logo_a", showIsland,
+                "grp_island", "Island", "zombie_logo", showIsland,
                 islandWatermark, islandClientName, islandFps, islandTime, islandPing, islandBossBar
         ));
 

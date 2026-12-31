@@ -197,7 +197,7 @@ elif [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     cat > "$RUN/config/zombie/modules.json" <<'EOF'
 {
   "Hud": {"enabled": false},
-  "Crosshair": {"enabled": false},
+  "Crosshair": {"enabled": true},
   "FullBright": {"enabled": true},
   "BetterMinecraft": {"enabled": true},
   "TargetEsp": {"enabled": true},

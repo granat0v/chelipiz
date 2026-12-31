@@ -169,7 +169,7 @@ public final class HudManager {
         Hud hud = Hud.INSTANCE;
         Scoreboard sb = Scoreboard.INSTANCE;
 
-        islandBox = new HudPanelBox("island", "Island", "logo_a", hud.showIsland, null, 0.500f, 0.008f);
+        islandBox = new HudPanelBox("island", "Island", "zombie_logo", hud.showIsland, null, 0.500f, 0.008f);
         mediaBox = new HudPanelBox("media", "Media", "music", hud.showMedia, hud.headerMedia, 0.500f, 0.090f);
         keybindsBox = new HudPanelBox("keybinds", "Keybinds", "keyboard", hud.showKeybinds, hud.headerKeybinds, 0.012f, 0.020f);
         cooldownsBox = new HudPanelBox("cooldowns", "Cooldowns", "timer", hud.showCooldowns, hud.headerCooldowns, 0.012f, 0.280f);
@@ -596,13 +596,13 @@ public final class HudManager {
         float topStartX = centerX + (islandCenterW - topRowContentW) * 0.5f + 12.0f;
         float cx = topStartX;
         if (showLogo) {
-            IconManager.drawShimmerIcon(context, "logo_a", cx, y + (basePillH - 16.5f) * 0.5f, 16.5f,
-                    accent, ui.primaryTextColor.getArgb(), timeSeconds, alpha);
+            IconManager.drawIcon(context, "zombie_logo", cx, y + (basePillH - 16.5f) * 0.5f, 16.5f,
+                    ColorUtil.multiplyAlpha(0xFFFFFFFF, alpha));
             cx += 16.5f + (showName ? 7.0f : 0.0f);
         }
         if (showName) {
-            FontManager.SEMIBOLD.drawShimmerVCentered(context, TopHud.CLIENT_NAME, cx, y, basePillH, 13.5f,
-                    accent, ui.primaryTextColor.getArgb(), timeSeconds, alpha);
+            FontManager.SEMIBOLD.drawVCentered(context, TopHud.CLIENT_NAME, cx, y, basePillH, 13.5f,
+                    ColorUtil.multiplyAlpha(ui.primaryTextColor.getArgb(), alpha));
             cx += FontManager.SEMIBOLD.getWidth(TopHud.CLIENT_NAME, 13.5f);
         }
         if (showFps) {

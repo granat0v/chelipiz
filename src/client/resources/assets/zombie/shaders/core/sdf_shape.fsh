@@ -116,7 +116,7 @@ float fbm(vec2 p) {
 vec3 fogColorOf(vec3 base) {
     float lum = dot(base, vec3(0.299, 0.587, 0.114));
     vec3 lifted = clamp(base * 1.6 + vec3(0.17), 0.0, 1.0);
-    return mix(lifted, vec3(lum * 1.9 + 0.30), 0.55);
+    return mix(lifted, vec3(lum * 1.9 + 0.30), 0.45);
 }
 
 void main() {
@@ -246,11 +246,11 @@ void main() {
         float seed = float((hazePacked >> 11) & 15);
         float ang = phase * 6.28318530718;
         vec2 drift = vec2(cos(ang), sin(ang)) * 23.0 + vec2(seed * 19.19, seed * 7.77);
-        vec2 np = (vLocalPos + drift) * 0.016;
+        vec2 np = (vLocalPos + drift) * 0.011;
         float fogN = fbm(np) * 0.72 + fbm(np * 2.9 + 11.3) * 0.38;
-        float fogMask = smoothstep(0.42, 0.86, fogN);
-        float edgeBoost = mix(1.3, 0.6, smoothstep(2.0, 30.0, -d));
-        float fogAmt = clamp(fogMask * edgeBoost, 0.0, 1.0) * 0.5;
+        float fogMask = smoothstep(0.30, 0.95, fogN);
+        float edgeBoost = mix(1.15, 0.7, smoothstep(2.0, 30.0, -d));
+        float fogAmt = clamp(fogMask * edgeBoost, 0.0, 1.0) * 0.34;
         vec3 fogRgb = fogColorOf(vColor.rgb);
         vec3 rgb = mix(vColor.rgb, fogRgb, fogAmt);
         // Soft meniscus light right at the border where the fog gathers.
