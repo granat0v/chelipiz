@@ -383,15 +383,16 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
         sleep 0.9
     }
     # X11 pixels of the 1280x720 window = logical (960x540) * 4/3.
-    # Columns (X11): Search 13..201, Combat 215..415, Movement 428..627, Visuals 645..843,
-    # Player 857..1055, Client 1070..1267. Title bars sit at X11 y 51..89 (centre 70);
-    # rows begin at y 96: first row centre 110, then every 28 pixels (21 logical).
-    # Visuals rows (by name length): 1 ESP (110), 2 Tags (138), 3 Zoom (166), 4 Chams (194).
-    # Player rows: 1 Refill (110), 2 Replay (138), 3 Sounds (166).
-    # The settings gear sits at the right of the Client title: X11 (1248, 70).
-    # Search field: X11 (112, 115).
-    col_combat=315 col_move=527 col_visuals=744 col_player=956 col_client=1168
-    row1=110 row2=138 row3=166 row4=194
+    # Columns are inset 30 logical from the edges: Search 40..214, Combat 223..419,
+    # Movement 429..624, Visuals 634..830, Player 839..1035, Client 1044..1240.
+    # Title bars sit at X11 y 48..88 (centre 68); rows begin at y 95: first row centre 109,
+    # then every 29 pixels (22 logical).
+    # Visuals rows (by name length): 1 ESP (109), 2 Tags (139), 3 Zoom (168), 4 Chams (197).
+    # Player rows: 1 Refill (109), 2 Replay (139), 3 Sounds (168).
+    # The Client column lists the settings pages: Interface centre X11 (1142, 111).
+    # Search field: X11 (127, 115).
+    col_combat=321 col_move=526 col_visuals=732 col_player=936 col_client=1142
+    row1=109 row2=139 row3=168 row4=197
     # --- 1. the columns themselves: pointer rests on a row so the hint line above is in frame
     open_clickgui
     xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
@@ -412,7 +413,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     sleep 1.8
     fast_shot "clickgui_popup_right"
     esc
-    # --- 4. module menu (right button) on the ESP row
+    # --- 4. right button on the ESP row opens its settings sheet
     open_clickgui
     xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
     sleep 0.4
@@ -422,7 +423,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     esc
     # --- 5. column menu (right button) on the «Визуал» title bar: brings back hidden Trails/Halo
     open_clickgui
-    xdotool mousemove --sync $col_visuals 70 2>/dev/null || true
+    xdotool mousemove --sync $col_visuals 68 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.6
@@ -430,7 +431,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     esc
     # --- 6. search: every column filters at once, the search panel lists the matches
     open_clickgui
-    xdotool mousemove --sync 112 115 2>/dev/null || true
+    xdotool mousemove --sync 127 115 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 0.5
@@ -440,50 +441,45 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     sleep 1.4
     fast_shot "clickgui_search"
     esc
-    # --- 7. the settings pages: the gear in the Client title bar opens the modal on Interface;
-    # the pill rail sits at X11 y=144: Интерфейс 354, Темы 461, Атмосфера мира 588, Конфиги 730,
-    # Аккаунты 843, Клавиши 955.
+    # --- 7. the settings pages: the Interface row of the Client column opens the window;
+    # the rail is vertical at X11 x=333: Темы 192, Атмосфера 243, Конфиги 293, Аккаунты 344, Клавиши 395.
     open_clickgui
-    xdotool mousemove --sync 1248 70 2>/dev/null || true
+    xdotool mousemove --sync $col_client 111 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_interface"
-    xdotool mousemove --sync 461 144 2>/dev/null || true
+    xdotool mousemove --sync 333 192 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_themes"
-    xdotool mousemove --sync 588 144 2>/dev/null || true
+    xdotool mousemove --sync 333 243 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_ambience"
-    xdotool mousemove --sync 730 144 2>/dev/null || true
+    xdotool mousemove --sync 333 293 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_configs"
-    xdotool mousemove --sync 843 144 2>/dev/null || true
+    xdotool mousemove --sync 333 344 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.2
     fast_shot "clickgui_page_accounts"
-    xdotool mousemove --sync 955 144 2>/dev/null || true
+    xdotool mousemove --sync 333 395 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_keys"
     esc
-    # --- 8. bind modal: right-click the Chams row, the first menu item starts a bind capture
+    # --- 8. bind modal: middle-click the Chams row starts a bind capture
     open_clickgui
     xdotool mousemove --sync $col_visuals $row4 2>/dev/null || true
     sleep 0.4
-    xdotool click 3 2>/dev/null || true
-    sleep 1.2
-    xdotool mousemove --sync $((col_visuals + 70)) $((row4 + 26)) 2>/dev/null || true
-    sleep 0.4
-    xdotool click 1 2>/dev/null || true
+    xdotool click 2 2>/dev/null || true
     sleep 1.6
     fast_shot "clickgui_bind_modal"
     esc

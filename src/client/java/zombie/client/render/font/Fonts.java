@@ -13,7 +13,7 @@ package zombie.client.render.font;
  *   <li>Kelly Slab (OFL): the slab display face of the ClickGui — the wordmark, the window titles
  *       and the names of modules. Cyrillic included, so the product name and the Russian interface
  *       share one voice.</li>
- *   <li>Montserrat Medium / ExtraBold (OFL, subset to Latin + Cyrillic): the ClickGui voice — module names, panel headers and page titles.</li>
+ *   <li>Manrope Medium / ExtraBold (OFL, subset to Latin + Cyrillic): the ClickGui voice — module names, panel headers and page titles.</li>
  *   <li>Phosphor Regular (MIT): linear icons with an even stroke, compiled into a small font,
  *       see {@link Icons}.</li>
  * </ul>
@@ -32,10 +32,10 @@ public final class Fonts {
     public static final SdfFont MONO = new SdfFont("Plex Mono", ROOT + "plex-mono.ttf", ATLAS, 48f, 6, 0.05f);
     /** Kelly Slab (OFL): the slab display face — ClickGui wordmark, titles, module names. */
     public static final SdfFont SLAB = new SdfFont("Kelly Slab", ROOT + "kelly-slab.ttf", ATLAS, 56f, 9, 0.06f);
-    /** Montserrat (OFL): the ClickGui voice — module names, headers, page titles. Medium is the body face. */
-    public static final SdfFont MONT = new SdfFont("Montserrat Medium", ROOT + "montserrat-medium.ttf", ATLAS, 48f, 6, 0.05f);
-    /** Montserrat ExtraBold: enabled module names, panel headers and the wordmark. */
-    public static final SdfFont MONT_XB = new SdfFont("Montserrat ExtraBold", ROOT + "montserrat-extrabold.ttf", ATLAS, 48f, 6, 0.04f);
+    /** Manrope (OFL): the ClickGui voice — a rounded geometric grotesk, Medium is the body face. */
+    public static final SdfFont MANROPE = new SdfFont("Manrope Medium", ROOT + "manrope-medium.ttf", ATLAS, 48f, 6, 0.05f);
+    /** Manrope ExtraBold: enabled module names, panel headers and the wordmark. */
+    public static final SdfFont MANROPE_XB = new SdfFont("Manrope ExtraBold", ROOT + "manrope-extrabold.ttf", ATLAS, 48f, 6, 0.04f);
     public static final SdfFont FALLBACK = DISPLAY;
     public static final SdfFont ICONS = new SdfFont("Phosphor", ROOT + "phosphor_ui.ttf", ATLAS);
 
