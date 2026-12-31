@@ -47,6 +47,11 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
             .describe("The gap opens while you move, jump and swing"));
     private final BoolSetting outline = add(new BoolSetting("Outline", true)
             .describe("A dark edge so it reads on snow and sky"));
+    private final BoolSetting glow = add(new BoolSetting("Glow", true)
+            .describe("A soft breathing halo under the crosshair; its outer edge dissolves into pale haze"));
+    private final NumberSetting glowSize = add(new NumberSetting("Glow size", 13, 6, 26, 0.5).suffix("px")
+            .describe("How wide the halo spreads")
+            .visibleWhen(() -> glow.isEnabled()));
     private final BoolSetting cooldown = add(new BoolSetting("Cooldown circle", false)
             .describe("A ring around the crosshair that fills as the attack charges"));
     private final BoolSetting circleStyleRing = add(new BoolSetting("Circle", true)
@@ -211,6 +216,10 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
         // the centre of the crosshair: a pixel centre for odd widths, a pixel corner for even ones
         float cx = (centrePx + ((thPx & 1) == 1 ? 0.5f : 0f)) / ps;
         float cy = (centrePy + ((thPx & 1) == 1 ? 0.5f : 0f)) / ps;
+
+        if (glow.isEnabled()) {
+            drawGlow(cx, cy, main, now, anim);
+        }
 
         switch (style.get()) {
             case "Dot" -> dot(cx, cy, th * 1.4f, main, out);

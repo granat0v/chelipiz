@@ -84,6 +84,41 @@ void computeGradientRim(vec2 localPos, vec2 size, float extraTabMask, out vec3 r
     rimRgb = mix(vColor.rgb, vec3(1.0), 0.22 * specTopLeft * rimFade);
 }
 
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + vec2(1.0, 0.0));
+    float c = hash21(i + vec2(0.0, 1.0));
+    float d = hash21(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+    float v = 0.0;
+    float amp = 0.5;
+    for (int i = 0; i < 4; i++) {
+        v += amp * vnoise(p);
+        p = p * 2.03 + vec2(17.3, 9.1);
+        amp *= 0.5;
+    }
+    return v;
+}
+
+// Pale, desaturated lift of a panel colour: the fog that glow dissolves into.
+vec3 fogColorOf(vec3 base) {
+    float lum = dot(base, vec3(0.299, 0.587, 0.114));
+    vec3 lifted = clamp(base * 1.6 + vec3(0.17), 0.0, 1.0);
+    return mix(lifted, vec3(lum * 1.9 + 0.30), 0.55);
+}
+
 void main() {
     vec2 halfSize = vSize * 0.5;
     vec2 centerPos = vLocalPos - halfSize;
