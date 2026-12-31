@@ -85,26 +85,26 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float DESIGN_W = 960f;
     private static final float DESIGN_H = 540f;
     /** Panels are inset from the screen edges; the whole window sits back from the sides. */
-    private static final float MARGIN_X = 30f;
-    private static final float COL_TOP = 32f;
+    private static final float MARGIN_X = 56f;
+    private static final float COL_TOP = 44f;
     /** Clear space kept under the columns for the hotbar. */
     private static final float BOTTOM_CLEAR = 10f;
     private static final float HEAD_H = 30f;
     private static final float ROW_H = 22f;
     private static final float PAGE_ROW_H = 24f;
     private static final float COL_RADIUS = 13f;
-    private static final float COL_GAP = 7f;
+    private static final float COL_GAP = 12f;
     /** Seconds a column takes to burn in on open / burn shut on close. */
     private static final float BURN_TIME = 0.6f;
     private static final float CLOSE_TIME = 0.45f;
-    /** How far the columns drift with the pointer (edge columns a little more). */
+    /** How far the whole row of columns drifts with the pointer, as one sheet. */
     private static final float PARALLAX = 2.8f;
 
     private static final float BTN_H = 28f;
     private static final float ICON_BTN = 26f;
-    private static final float MODAL_W = 612f;
-    private static final float MODAL_H = 466f;
-    private static final float RAIL_W = 152f;
+    private static final float MODAL_W = 580f;
+    private static final float MODAL_H = 440f;
+    private static final float RAIL_W = 144f;
     private static final float MENU_MIN_W = 176f;
     private static final float MENU_ITEM_H = 26f;
 
@@ -508,10 +508,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      * smoke, so it reads as fog moving behind frosted glass.
      */
     private void panelSurface(Canvas c, Shape box, float shadow, int seed) {
-        c.shadow(box, shadow, Theme.SHADOW, true);
+        c.shadow(box, shadow, Colors.alpha(Theme.SHADOW, 0.5f), true);
         Material.menu(c, box, Theme.PANEL_TINT);
         int mist = Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.28f);
-        c.haze(box, Colors.alpha(mist, 0.17f), Theme.ACCENT_2 & 0xFFFFFF,
+        c.haze(box, Colors.alpha(mist, 0.13f), Theme.ACCENT_2 & 0xFFFFFF,
                 (uiTime + seed * 17.31f) % 4096f);
         float smoke = Material.smoke();
         if (smoke > 0.01f) {
@@ -640,7 +640,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 menuH += 11f;
                 continue;
             }
-            float w = Fonts.MANROPE.width(item.label, LABEL_SIZE) + 30f;
+            float w = Fonts.MONT.width(item.label, LABEL_SIZE) + 30f;
             if (!item.right.isEmpty()) {
                 w += Fonts.MONO.width(item.right, META_SIZE) + 14f;
             }
@@ -899,8 +899,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float cy = 15f;
         c.pushAlpha(a);
         c.icon(Icons.LOGO, MARGIN_X - 10f, cy, 12f, Theme.accent);
-        c.textSoft(Fonts.MANROPE_XB, "Zombie", MARGIN_X + 2f, cy, 12.5f, Colors.alpha(Theme.accent, 0.45f), 5f);
-        c.text(Fonts.MANROPE_XB, "Zombie", MARGIN_X + 2f, cy, 12.5f, Theme.TEXT);
+        c.text(Fonts.MONT_XB, "Zombie", MARGIN_X + 2f, cy, 12.5f, Theme.TEXT);
         c.popAlpha();
     }
 
@@ -930,7 +929,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             want = found + " found";
         }
         if (!want.isEmpty() && !want.equals(hoverHint)) {
-            hoverHint = Fonts.MANROPE.trim(want, SMALL_SIZE, Math.max(80f, screenW - 280f));
+            hoverHint = Fonts.MONT.trim(want, SMALL_SIZE, Math.max(80f, screenW - 280f));
             hoverHintAnim.snap(0f);
         }
         float k = Easing.outCubic(hoverHintAnim.update(dt, want.isEmpty() ? 0f : 1f));
@@ -939,9 +938,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         float cy = 13f - 3f * (1f - k);
         c.pushAlpha(k * (1f - closing));
-        c.textCentered(Fonts.MANROPE, hoverHint, screenW * 0.5f, cy + 0.8f, SMALL_SIZE,
+        c.textCentered(Fonts.MONT, hoverHint, screenW * 0.5f, cy + 0.8f, SMALL_SIZE,
                 Colors.alpha(0xFF000000, 0.45f));
-        c.textCentered(Fonts.MANROPE, hoverHint, screenW * 0.5f, cy, SMALL_SIZE,
+        c.textCentered(Fonts.MONT, hoverHint, screenW * 0.5f, cy, SMALL_SIZE,
                 Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, k));
         c.popAlpha();
     }
@@ -963,7 +962,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
         }
         float avail = Math.max(200f, screenW - MARGIN_X * 2f);
-        float searchW = clamp(avail * 0.145f, 122f, 142f);
+        float searchW = clamp(avail * 0.145f, 118f, 138f);
         float catW = (avail - searchW - COL_GAP * (panels.size() - 1)) / Math.max(1, panels.size() - 1);
         float top = panelTop();
         float x = MARGIN_X;
@@ -971,15 +970,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             Panel pn = panels.get(i);
             pn.w = pn.search ? searchW : catW;
             pn.list = listed(pn.cat);
-            float depth = panels.size() <= 1 ? 0f : Math.abs((float) i / (panels.size() - 1f) - 0.5f) * 2f;
-            float sway = 1f + depth * 0.7f;
             if (pn != dragPanel) {
                 if (pn.custom) {
                     pn.x = clamp(pn.x, 4f, Math.max(4f, screenW - pn.w - 4f));
                     pn.y = clamp(pn.y, 8f, Math.max(8f, screenH - HEAD_H - 6f));
                 } else {
-                    pn.x = x + parallaxX * sway;
-                    pn.y = top + parallaxY * sway * 0.7f;
+                    // one shared drift for every column: the row moves as a single sheet,
+                    // so tops stay on one line and the gaps never breathe
+                    pn.x = x + parallaxX;
+                    pn.y = top + parallaxY;
                 }
             }
             x += pn.w + COL_GAP;
@@ -1121,9 +1120,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float tx = iconX + 10f;
         c.pushClip(iconX + 8f, fieldY, Math.max(4f, fw - 26f), fieldH);
         if (text.isEmpty()) {
-            c.text(Fonts.MANROPE, "Search modules...", tx, fieldY + fieldH * 0.5f, SMALL_SIZE, Theme.TEXT_FAINT);
+            c.text(Fonts.MONT, "Search modules...", tx, fieldY + fieldH * 0.5f, SMALL_SIZE, Theme.TEXT_FAINT);
         }
-        float adv = c.text(Fonts.MANROPE, text, tx, fieldY + fieldH * 0.5f, SMALL_SIZE, Theme.TEXT);
+        float adv = c.text(Fonts.MONT, text, tx, fieldY + fieldH * 0.5f, SMALL_SIZE, Theme.TEXT);
         if (searchFocused && (caretTime % 1f) < 0.55f) {
             c.rect(tx + adv + 1f, fieldY + fieldH * 0.5f - 5f, 1f, 10f, 0.5f, Theme.accent);
         }
@@ -1139,12 +1138,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         pn.bodyY = rowsY;
         pn.bodyH = Math.max(0f, pn.y + pn.h - rowsY - 4f);
         if (blank) {
-            c.textCentered(Fonts.MANROPE, "Filters every column", pn.x + pn.w * 0.5f, rowsY + 9f, SMALL_SIZE,
+            c.textCentered(Fonts.MONT, "Filters every column", pn.x + pn.w * 0.5f, rowsY + 9f, SMALL_SIZE,
                     Theme.TEXT_FAINT);
         } else {
             c.pushClip(pn.x, rowsY, pn.w, Math.max(0f, pn.y + pn.h - rowsY));
             if (pn.list.isEmpty()) {
-                c.textCentered(Fonts.MANROPE, "Nothing found", pn.x + pn.w * 0.5f, rowsY + 12f, SMALL_SIZE,
+                c.textCentered(Fonts.MONT, "Nothing found", pn.x + pn.w * 0.5f, rowsY + 12f, SMALL_SIZE,
                         Theme.TEXT_FAINT);
             } else {
                 drawPanelRows(c, pn, pn.x, rowsY - pn.scroll, mx, my, false);
@@ -1168,13 +1167,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void drawPanelHead(Canvas c, Panel pn, float mx, float my) {
         float tcy = pn.y + HEAD_H * 0.5f;
-        // icon chip
-        float chip = 20f;
-        float chipX = pn.x + 8f;
-        c.fill(Shape.rect(chipX, tcy - chip * 0.5f, chip, chip, 7f), Colors.alpha(Theme.TEXT, 0.06f));
-        c.icon(pn.icon, chipX + chip * 0.5f, tcy, 10.5f, Theme.accent);
-        String title = Fonts.MANROPE_XB.trim(pn.title, HEAD_SIZE, Math.max(20f, pn.w - 46f));
-        c.text(Fonts.MANROPE_XB, title, chipX + chip + 8f, tcy, HEAD_SIZE, Theme.TEXT);
+        c.icon(pn.icon, pn.x + 17f, tcy, 11.5f, Theme.accent);
+        String title = Fonts.MONT_XB.trim(pn.title, HEAD_SIZE, Math.max(20f, pn.w - 48f));
+        c.text(Fonts.MONT_XB, title, pn.x + 28f, tcy, HEAD_SIZE, Theme.TEXT);
         c.rect(pn.x + 10f, pn.y + HEAD_H - 0.75f, pn.w - 20f, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.07f));
         if (inside(mx, my, pn.x, pn.y, pn.w, HEAD_H) && modal == Modal.NONE && !menuOpen()) {
             cursor = StandardCursors.POINTING_HAND;
@@ -1216,7 +1211,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float cy = rowsY - pn.scroll;
         if (pn.list.isEmpty()) {
             if (!searching) {
-                c.textCentered(Fonts.MANROPE, "No modules here", pn.x + pn.w * 0.5f, cy + 15f, SMALL_SIZE,
+                c.textCentered(Fonts.MONT, "No modules here", pn.x + pn.w * 0.5f, cy + 15f, SMALL_SIZE,
                         Theme.TEXT_FAINT);
             }
         } else {
@@ -1264,17 +1259,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 cursor = StandardCursors.POINTING_HAND;
             }
             float mid = cy + PAGE_ROW_H * 0.5f;
-            c.fill(Shape.rect(pn.x + 8f, mid - 9f, 18f, 18f, 6f), Colors.alpha(Theme.TEXT, 0.06f));
-            c.icon(p.icon, pn.x + 17f, mid, 10f, over ? Theme.accent : Theme.TEXT_DIM);
-            c.text(Fonts.MANROPE_XB, Fonts.MANROPE_XB.trim(p.label, NAME_SIZE, pn.w - 58f), pn.x + 33f, mid,
+            c.icon(p.icon, pn.x + 18f, mid, 11f, over ? Theme.accent : Theme.TEXT_DIM);
+            c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(p.label, NAME_SIZE, pn.w - 56f), pn.x + 30f, mid,
                     NAME_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-            c.textRight(Fonts.MANROPE, "\u203a", pn.x + pn.w - 11f, mid, 12f, Theme.TEXT_FAINT);
+            c.textRight(Fonts.MONT, "\u203a", pn.x + pn.w - 11f, mid, 12f, Theme.TEXT_FAINT);
             final Page target = p;
             hits.add(new Hit(pn.x + 4f, cy + 1f, pn.w - 8f, PAGE_ROW_H - 2f, () -> openPages(target)));
             cy += PAGE_ROW_H;
         }
         if (shownPages.isEmpty()) {
-            c.textCentered(Fonts.MANROPE, "Nothing found", pn.x + pn.w * 0.5f, rowsY + 14f, SMALL_SIZE,
+            c.textCentered(Fonts.MONT, "Nothing found", pn.x + pn.w * 0.5f, rowsY + 14f, SMALL_SIZE,
                     Theme.TEXT_FAINT);
         }
         c.popClip();
@@ -1392,12 +1386,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float bindW = bind.isEmpty() ? 0f : Fonts.MONO.width(bind, META_SIZE) + 9f;
             boolean settingMatch = !settingHit(m, low).isEmpty();
             float reserve = 10f + bindW + (hasSettings ? 17f : 3f) + (settingMatch ? 12f : 0f);
-            SdfFont font = on ? Fonts.MANROPE_XB : Fonts.MANROPE;
+            SdfFont font = on ? Fonts.MONT_XB : Fonts.MONT;
             String name = font.trim(m.name(), NAME_SIZE, Math.max(24f, pn.w - reserve));
             c.text(font, name, x + 11f, rowMid, NAME_SIZE,
                     on || overRow || opened ? Theme.TEXT : Theme.TEXT_DIM);
             if (settingMatch) {
-                c.textRight(Fonts.MANROPE, "\u2713", x + pn.w - 10f - bindW - (hasSettings ? 16f : 0f),
+                c.textRight(Fonts.MONT, "\u2713", x + pn.w - 10f - bindW - (hasSettings ? 16f : 0f),
                         rowMid, 9f, Theme.accent);
             }
             if (!bind.isEmpty()) {
@@ -1450,7 +1444,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private float drawOpenSettings(Canvas c, Panel pn, Module m, float x, float y, float mx, float my) {
         List<Setting<?>> list = visibleSettings(m);
         boolean open = m.name().equals(openName);
-        Spring spring = unfold.computeIfAbsent(m.name(), k -> new Spring(0f, 165f, 21f));
+        Spring spring = unfold.computeIfAbsent(m.name(), k -> new Spring(0f, 150f, 24f));
         spring.target(open ? 1f : 0f);
         float raw = spring.update(dt);
         float k = clamp(raw, 0f, 1.08f);
@@ -1482,12 +1476,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float sx = x + 6f;
         float sw = pn.w - 12f;
         Shape paper = Shape.rect(sx, top, sw, Math.max(0f, bottom - top), 10f);
-        c.shadow(paper, 10f, Colors.alpha(Theme.SHADOW, 0.6f), true);
+        c.shadow(paper, 8f, Colors.alpha(Theme.SHADOW, 0.45f), true);
         c.fill(paper, sheetSurface());
         c.stroke(paper, 0.8f, Colors.alpha(Theme.accent, down ? 0.22f : 0.32f));
 
         c.pushClip(sx, top, sw, Math.max(0f, bottom - top));
-        float slide = (1f - clamp(k, 0f, 1f)) * (down ? -3f : 3f);
+        float slide = (1f - clamp(k, 0f, 1f)) * (down ? -2f : 2f);
         c.pushAlpha(clamp(k * 1.7f - 0.25f, 0f, 1f));
         c.pushTranslate(0f, slide);
         float contentX = sx + 8f;
@@ -1496,7 +1490,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
         // head: caption left, bind keycap right (clicking it starts a bind capture)
         float headCy = sy + SHEET_HEAD * 0.5f;
-        c.text(Fonts.MANROPE_XB, Fonts.MANROPE_XB.trim("SETTINGS", MICRO_SIZE, settingW * 0.5f),
+        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim("SETTINGS", MICRO_SIZE, settingW * 0.5f),
                 contentX + 2f, headCy + 2f, MICRO_SIZE, Theme.TEXT_FAINT);
         String bind = bindLabel(m);
         String bindText = bind.isEmpty() ? "MMB" : bind;
@@ -1522,7 +1516,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         // settings
         float cy = sy + SHEET_HEAD + 2f;
         if (list.isEmpty()) {
-            c.text(Fonts.MANROPE, "This module has no settings.", contentX + 2f, cy + 10f, SMALL_SIZE,
+            c.text(Fonts.MONT, "This module has no settings.", contentX + 2f, cy + 10f, SMALL_SIZE,
                     Theme.TEXT_FAINT);
             cy += 16f;
         } else {
@@ -1544,11 +1538,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean overHide = live && inside(mx, my, contentX + settingW - 74f, footY, 74f, SHEET_FOOT);
         c.icon(Icons.REFRESH, contentX + 11f, footY + SHEET_FOOT * 0.5f, 10f,
                 overReset ? Theme.accent : Theme.TEXT_FAINT);
-        c.text(Fonts.MANROPE_XB, "Reset", contentX + 19f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
+        c.text(Fonts.MONT_XB, "Reset", contentX + 19f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
                 overReset ? Theme.TEXT : Theme.TEXT_DIM);
         c.icon(Icons.EYE_OFF, contentX + settingW - 63f, footY + SHEET_FOOT * 0.5f, 10f,
                 overHide ? Theme.WARN : Theme.TEXT_FAINT);
-        c.text(Fonts.MANROPE_XB, "Hide", contentX + settingW - 55f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
+        c.text(Fonts.MONT_XB, "Hide", contentX + settingW - 55f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
                 overHide ? Theme.WARN : Theme.TEXT_DIM);
         if (live) {
             hits.add(new Hit(contentX, footY, 74f, SHEET_FOOT, () -> resetModule(m)));
@@ -1600,12 +1594,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             if (rest.isEmpty()) {
                 break;
             }
-            if (Fonts.MANROPE.width(rest, size) <= maxW) {
+            if (Fonts.MONT.width(rest, size) <= maxW) {
                 out.add(rest);
                 break;
             }
             int cut = rest.length();
-            while (cut > 1 && Fonts.MANROPE.width(rest.substring(0, cut), size) > maxW) {
+            while (cut > 1 && Fonts.MONT.width(rest.substring(0, cut), size) > maxW) {
                 cut = rest.offsetByCodePoints(cut, -1);
             }
             int space = rest.lastIndexOf(' ', cut);
@@ -1615,7 +1609,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             String piece = rest.substring(0, cut).stripTrailing();
             rest = rest.substring(cut).stripLeading();
             if (line == maxLines - 1 && !rest.isEmpty()) {
-                piece = Fonts.MANROPE.trim(piece + "\u2026", size, maxW);
+                piece = Fonts.MONT.trim(piece + "\u2026", size, maxW);
             }
             out.add(piece);
         }
@@ -1626,7 +1620,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float x = 0f;
         int rows = 1;
         for (String opt : multi.options()) {
-            float cw = Fonts.MANROPE.width(ModeSetting.label(opt), SMALL_SIZE) + 18f;
+            float cw = Fonts.MONT.width(ModeSetting.label(opt), SMALL_SIZE) + 18f;
             if (x > 0f && x + cw > usable) {
                 rows++;
                 x = 0f;
@@ -1641,7 +1635,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                                    float mx, float my, List<Hit> out, boolean separators) {
         if (list.isEmpty()) {
             c.icon(Icons.SETTINGS, x + w * 0.5f, y + 16f, 14f, Theme.TEXT_FAINT);
-            c.textCentered(Fonts.MANROPE, "This module has no settings.", x + w * 0.5f, y + 36f, SMALL_SIZE,
+            c.textCentered(Fonts.MONT, "This module has no settings.", x + w * 0.5f, y + 36f, SMALL_SIZE,
                     Theme.TEXT_FAINT);
             return 56f;
         }
@@ -1691,7 +1685,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float cy = y + 11f;
         String value = num.format() + num.suffix();
         float valW = Fonts.MONO.width(value, LABEL_SIZE);
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(num.label(), LABEL_SIZE, Math.max(20f, w - 16f - valW)),
+        c.text(Fonts.MONT, Fonts.MONT.trim(num.label(), LABEL_SIZE, Math.max(20f, w - 16f - valW)),
                 x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
         c.textRight(Fonts.MONO, value, x + w - 2f, cy, LABEL_SIZE,
                 over ? Theme.TEXT : Colors.alpha(Theme.TEXT, 0.85f));
@@ -1736,7 +1730,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float swW = 30f;
         float swH = 16f;
         Switch.draw(c, x + w - 2f - swW, cy - swH * 0.5f, swW, swH, switchT(bool, on), over ? 1f : 0f);
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(bool.label(), LABEL_SIZE, Math.max(20f, w - 16f - swW)),
+        c.text(Fonts.MONT, Fonts.MONT.trim(bool.label(), LABEL_SIZE, Math.max(20f, w - 16f - swW)),
                 x + 2f, cy, LABEL_SIZE, on || over ? Theme.TEXT : Theme.TEXT_DIM);
         if (over) {
             cursor = StandardCursors.POINTING_HAND;
@@ -1749,10 +1743,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float cy = y + MODE_H * 0.5f;
         int count = mode.modes().size();
         String value = ModeSetting.label(mode.get());
-        float valW = Fonts.MANROPE_XB.width(value, LABEL_SIZE);
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(mode.label(), LABEL_SIZE, Math.max(20f, w - 26f - valW)),
+        float valW = Fonts.MONT_XB.width(value, LABEL_SIZE);
+        c.text(Fonts.MONT, Fonts.MONT.trim(mode.label(), LABEL_SIZE, Math.max(20f, w - 26f - valW)),
                 x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-        c.textRight(Fonts.MANROPE_XB, value, x + w - 16f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
+        c.textRight(Fonts.MONT_XB, value, x + w - 16f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
         c.icon(Icons.CHEVRON_DOWN, x + w - 6f, cy, 7f, over ? Theme.accent : Colors.alpha(Theme.TEXT, 0.4f));
         if (over) {
             cursor = StandardCursors.POINTING_HAND;
@@ -1773,14 +1767,14 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void drawMulti(Canvas c, MultiSetting multi, float x, float y, float w, float mx, float my, List<Hit> out) {
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(multi.label(), LABEL_SIZE, w - 4f), x + 2f, y + 9f,
+        c.text(Fonts.MONT, Fonts.MONT.trim(multi.label(), LABEL_SIZE, w - 4f), x + 2f, y + 9f,
                 LABEL_SIZE, Theme.TEXT_DIM);
         float cx = x;
         float cy = y + 16f + CHIP_H * 0.5f;
         float limit = x + w;
         for (String opt : multi.options()) {
             String label = ModeSetting.label(opt);
-            float cw = Fonts.MANROPE.width(label, SMALL_SIZE) + 18f;
+            float cw = Fonts.MONT.width(label, SMALL_SIZE) + 18f;
             if (cx > x && cx + cw > limit) {
                 cx = x;
                 cy += CHIP_H + 5f;
@@ -1797,7 +1791,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 }
                 c.stroke(chip, 0.9f, over ? Colors.alpha(Theme.TEXT, 0.28f) : Theme.HAIRLINE);
             }
-            c.textCentered(Fonts.MANROPE, label, cx + cw * 0.5f, cy, SMALL_SIZE,
+            c.textCentered(Fonts.MONT, label, cx + cw * 0.5f, cy, SMALL_SIZE,
                     on || over ? Theme.TEXT : Theme.TEXT_DIM);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
@@ -1819,7 +1813,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         String hex = String.format(Locale.ROOT, "#%06X", argb & 0xFFFFFF);
         float hexW = Fonts.MONO.width(hex, META_SIZE);
         c.textRight(Fonts.MONO, hex, x + w - 10f - swW, cy, META_SIZE, Theme.TEXT_FAINT);
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(color.label(), LABEL_SIZE,
+        c.text(Fonts.MONT, Fonts.MONT.trim(color.label(), LABEL_SIZE,
                         Math.max(20f, w - 16f - swW - hexW - 18f)),
                 x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
         if (over) {
@@ -1831,7 +1825,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private void drawBindRow(Canvas c, BindSetting bind, float x, float y, float w, float mx, float my, List<Hit> out) {
         boolean over = inside(mx, my, x, y, w, BOOL_H);
         float cy = y + BOOL_H * 0.5f;
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(bind.label(), LABEL_SIZE, Math.max(20f, w - 70f)),
+        c.text(Fonts.MONT, Fonts.MONT.trim(bind.label(), LABEL_SIZE, Math.max(20f, w - 70f)),
                 x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
         String value = bind.isBound() ? KeyNames.name(bind.key()) : "—";
         float kw = Fonts.MONO.width(value, META_SIZE) + 12f;
@@ -1858,11 +1852,11 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private void drawString(Canvas c, StringSetting str, float x, float y, float w, float mx, float my, List<Hit> out) {
         if (!str.isEditable()) {
-            c.text(Fonts.MANROPE, Fonts.MANROPE.trim(str.label(), LABEL_SIZE, w - 4f), x + 2f, y + BOOL_H * 0.5f,
+            c.text(Fonts.MONT, Fonts.MONT.trim(str.label(), LABEL_SIZE, w - 4f), x + 2f, y + BOOL_H * 0.5f,
                     LABEL_SIZE, Theme.TEXT_DIM);
             return;
         }
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(str.label(), LABEL_SIZE, w - 4f), x + 2f, y + 9f,
+        c.text(Fonts.MONT, Fonts.MONT.trim(str.label(), LABEL_SIZE, w - 4f), x + 2f, y + 9f,
                 LABEL_SIZE, Theme.TEXT_DIM);
         float fy = y + 20f;
         boolean over = inside(mx, my, x, fy, w, 26f);
@@ -1893,10 +1887,10 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 : (over ? Colors.alpha(Theme.TEXT, 0.20f) : Colors.alpha(Theme.HAIRLINE, 0.85f)));
         float cy = y + ACTION_H * 0.5f;
         String label = busy ? action.busyText() : action.label();
-        float tw = Fonts.MANROPE_XB.width(label, LABEL_SIZE);
+        float tw = Fonts.MONT_XB.width(label, LABEL_SIZE);
         float tx = x + (w - (tw + 17f)) * 0.5f;
         c.icon(action.icon(), tx + 5f, cy, 11f, busy ? Theme.accent : Theme.TEXT_DIM);
-        c.text(Fonts.MANROPE_XB, label, tx + 16f, cy, LABEL_SIZE, busy ? Theme.accent : Theme.TEXT);
+        c.text(Fonts.MONT_XB, label, tx + 16f, cy, LABEL_SIZE, busy ? Theme.accent : Theme.TEXT);
         double progress = action.progress();
         if (busy && progress >= 0.0) {
             float p = clamp((float) progress, 0f, 1f);
@@ -1915,15 +1909,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return;
         }
         float a = Easing.clamp01((TOAST_TIME - toastAge) * 3f) * Easing.clamp01(toastAge * 8f);
-        float w = Fonts.MANROPE_XB.width(toast, SMALL_SIZE) + 26f;
+        float w = Fonts.MONT_XB.width(toast, SMALL_SIZE) + 26f;
         float x = (screenW - w) * 0.5f;
         float y = screenH - 30f + (1f - Easing.outCubic(Easing.clamp01(toastAge * 6f))) * 5f;
         c.pushAlpha(a * (1f - closing));
         Shape pill = Shape.rect(x, y, w, 23f, 11.5f);
-        c.shadow(pill, 12f, Colors.alpha(Theme.SHADOW, 0.5f), true);
+        c.shadow(pill, 10f, Colors.alpha(Theme.SHADOW, 0.45f), true);
         c.fill(pill, opaquePanel());
         c.stroke(pill, 0.8f, Colors.alpha(Theme.TEXT, 0.12f));
-        c.textCentered(Fonts.MANROPE_XB, toast, screenW * 0.5f, y + 11.5f, SMALL_SIZE,
+        c.textCentered(Fonts.MONT_XB, toast, screenW * 0.5f, y + 11.5f, SMALL_SIZE,
                 toastBright ? Theme.TEXT : toastColor);
         c.popAlpha();
     }
@@ -1936,7 +1930,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.pushAlpha(k);
         c.pushTranslate(0f, (1f - k) * 3f);
         Shape box = Shape.rect(menuX, menuY, menuW, menuH, 12f);
-        c.shadow(box, 20f, Theme.SHADOW, true);
+        c.shadow(box, 16f, Colors.alpha(Theme.SHADOW, 0.5f), true);
         c.fill(box, opaquePanel());
         c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.12f));
         float y = menuY + 5f;
@@ -1953,7 +1947,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 cursor = StandardCursors.POINTING_HAND;
             }
             int color = item.disabled ? Theme.TEXT_FAINT : (item.danger ? Theme.WARN : Theme.TEXT);
-            c.text(Fonts.MANROPE, item.label, menuX + 14f, y + (MENU_ITEM_H - 2f) * 0.5f, LABEL_SIZE, color);
+            c.text(Fonts.MONT, item.label, menuX + 14f, y + (MENU_ITEM_H - 2f) * 0.5f, LABEL_SIZE, color);
             if (!item.right.isEmpty()) {
                 c.textRight(Fonts.MONO, item.right, menuX + menuW - 14f, y + (MENU_ITEM_H - 2f) * 0.5f, META_SIZE,
                         Theme.TEXT_FAINT);
@@ -2034,7 +2028,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         pageIn.update(dt, 1f);
 
         Shape box = Shape.rect(modalX, modalY, modalW, modalH, 16f);
-        Glass.pane(c, box, 30f);
+        c.shadow(box, 26f, Colors.alpha(Theme.SHADOW, 0.45f), true);
+        Material.menu(c, box, Theme.PANEL_TINT);
+        float smokeT = Material.smoke();
+        if (smokeT > 0.01f) {
+            int tintT = Theme.solidPanel();
+            c.fill(box, Theme.DARK ? Colors.alpha(tintT, smokeT)
+                    : Colors.alpha(tintT, Math.min(0.92f, smokeT + 0.18f)));
+        }
+        c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.10f));
         // the same living mist behind the glass of the window, quieter than in the columns
         c.haze(box, Colors.alpha(Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.22f), 0.12f),
                 Theme.ACCENT_2 & 0xFFFFFF, (uiTime * 0.7f + 40f) % 4096f);
@@ -2042,7 +2044,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
         // left rail: title, then one item per page
         c.icon(Icons.SETTINGS, modalX + 30f, modalY + 27f, 13f, Theme.accent);
-        c.text(Fonts.MANROPE_XB, "Settings", modalX + 44f, modalY + 27f, TITLE_SIZE, Theme.TEXT);
+        c.text(Fonts.MONT_XB, "Settings", modalX + 44f, modalY + 27f, TITLE_SIZE, Theme.TEXT);
         float railX = modalX + 12f;
         float railW = RAIL_W - 24f;
         float itemY = modalY + 52f;
@@ -2056,7 +2058,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 cursor = StandardCursors.POINTING_HAND;
             }
             c.icon(p.icon, railX + 19f, itemY + 17f, 11.5f, on ? Theme.accent : Theme.TEXT_DIM);
-            c.text(Fonts.MANROPE_XB, p.label, railX + 32f, itemY + 17f, 12f,
+            c.text(Fonts.MONT_XB, p.label, railX + 32f, itemY + 17f, 12f,
                     on ? Theme.accent : (over ? Theme.TEXT : Theme.TEXT_DIM));
             final Page target = p;
             modalHits.add(new Hit(railX, itemY, railW, 34f, () -> {
@@ -2130,7 +2132,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         List<String> lines = wrapText(text, SMALL_SIZE, w, 3);
         float cy = y + 7f;
         for (String line : lines) {
-            c.text(Fonts.MANROPE, line, x, cy, SMALL_SIZE, Theme.TEXT_FAINT);
+            c.text(Fonts.MONT, line, x, cy, SMALL_SIZE, Theme.TEXT_FAINT);
             cy += 15f;
         }
         return cy - y + 4f;
@@ -2139,7 +2141,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     /** Section heading of a settings page: icon, title and a quiet one-line note under it. */
     private float section(Canvas c, float x, float y, float w, int icon, String title, String note) {
         c.icon(icon, x + 6f, y + 7f, 10.5f, Theme.accent);
-        c.text(Fonts.MANROPE_XB, title, x + 16f, y + 7f, 12f, Theme.TEXT);
+        c.text(Fonts.MONT_XB, title, x + 16f, y + 7f, 12f, Theme.TEXT);
         float cy = y + 19f;
         if (note != null && !note.isEmpty()) {
             cy += hint(c, x, cy, w, note) - 2f;
@@ -2249,8 +2251,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.stroke(hero, 0.9f, amb.isEnabled() ? Colors.alpha(Theme.accent, 0.35f) : Colors.alpha(Theme.HAIRLINE, 0.9f));
         c.fill(Shape.rect(x + 10f, cy + 10f, 24f, 24f, 7f), Colors.alpha(Theme.TEXT, 0.06f));
         c.icon(Icons.GLOBE, x + 22f, cy + 22f, 12f, amb.isEnabled() ? Theme.accent : Theme.TEXT_DIM);
-        c.text(Fonts.MANROPE_XB, "World ambience", x + 44f, cy + 17f, 12.5f, Theme.TEXT);
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(amb.displayDescription(), SMALL_SIZE, Math.max(30f, w - 160f)),
+        c.text(Fonts.MONT_XB, "World ambience", x + 44f, cy + 17f, 12.5f, Theme.TEXT);
+        c.text(Fonts.MONT, Fonts.MONT.trim(amb.displayDescription(), SMALL_SIZE, Math.max(30f, w - 160f)),
                 x + 44f, cy + 32f, SMALL_SIZE, Theme.TEXT_FAINT);
         float swW = 38f;
         float swH = 20f;
@@ -2284,7 +2286,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             float mid = cy + 17f;
             c.fill(Shape.rect(x + 8f, mid - 11f, 22f, 22f, 7f), Colors.alpha(Theme.TEXT, 0.06f));
             c.icon(ambienceLayerIcon(layer), x + 19f, mid, 11f, on ? Theme.accent : Theme.TEXT_DIM);
-            c.text(Fonts.MANROPE_XB, ambienceLayerTitle(layer), x + 40f, mid, 11.5f,
+            c.text(Fonts.MONT_XB, ambienceLayerTitle(layer), x + 40f, mid, 11.5f,
                     on ? Theme.TEXT : Theme.TEXT_DIM);
             c.icon(Icons.CHEVRON_DOWN, x + w - 54f, mid, 8f, expanded ? 3.1415927f : 0f,
                     expanded ? Theme.accent : Theme.TEXT_FAINT);
@@ -2309,7 +2311,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             Spring spring = ambienceUnfold.get(layer);
             float k = 0f;
             if (expanded) {
-                spring = ambienceUnfold.computeIfAbsent(layer, n -> new Spring(0f, 150f, 21f));
+                spring = ambienceUnfold.computeIfAbsent(layer, n -> new Spring(0f, 140f, 24f));
                 spring.target(1f);
                 k = clamp(spring.update(dt), 0f, 1.08f);
             } else if (spring != null) {
@@ -2330,7 +2332,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 }
                 float shown = (blockH + 12f) * k;
                 Shape paper = Shape.rect(x + inset, cy, sw2, shown, 10f);
-                c.shadow(paper, 8f, Colors.alpha(Theme.SHADOW, 0.5f), true);
+                c.shadow(paper, 7f, Colors.alpha(Theme.SHADOW, 0.4f), true);
                 c.fill(paper, sheetSurface());
                 c.stroke(paper, 0.8f, Colors.alpha(Theme.TEXT, 0.12f));
                 c.pushClip(x + inset, cy, sw2, shown);
@@ -2398,7 +2400,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 c.fill(Shape.circle(cx + cellW - 13f, cy + 13f, 7f), Theme.accent);
                 c.icon(Icons.CHECK, cx + cellW - 13f, cy + 13f, 8f, Theme.ON_ACCENT);
             }
-            c.text(Fonts.MANROPE, Fonts.MANROPE.trim(theme.name, SMALL_SIZE, cellW - 14f), cx + 7f, cy + 66f,
+            c.text(Fonts.MONT, Fonts.MONT.trim(theme.name, SMALL_SIZE, cellW - 14f), cx + 7f, cy + 66f,
                     SMALL_SIZE, on ? Theme.TEXT : Theme.TEXT_DIM);
             if (over) {
                 cursor = StandardCursors.POINTING_HAND;
@@ -2436,25 +2438,25 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         Shape field = Shape.rect(x, cy, fieldW, 30f, 9f);
         c.fill(field, Colors.lerp(Theme.WELL, Theme.SURFACE, overField ? 0.6f : 0f));
         c.stroke(field, overField ? 1f : 0.75f, overField ? Colors.alpha(Theme.TEXT, 0.30f) : Theme.HAIRLINE);
-        c.text(Fonts.MANROPE, "New config name", x + 12f, cy + 15f, BODY_SIZE,
+        c.text(Fonts.MONT, "New config name", x + 12f, cy + 15f, BODY_SIZE,
                 overField ? Theme.TEXT : Theme.TEXT_FAINT);
         if (overField) {
             cursor = StandardCursors.POINTING_HAND;
         }
         modalHits.add(new Hit(x, cy, fieldW, 30f, this::newConfigPrompt));
         String create = "Create";
-        float addW = Math.max(72f, Fonts.MANROPE_XB.width(create, SMALL_SIZE) + 24f);
+        float addW = Math.max(72f, Fonts.MONT_XB.width(create, SMALL_SIZE) + 24f);
         float ax = x + w - 30f - 6f - addW;
         boolean overAdd = inside(mx, my, ax, cy, addW, 30f);
         c.rect(ax, cy, addW, 30f, 9f, overAdd ? Colors.lerp(Theme.accent, Theme.TEXT, 0.14f) : Theme.accent);
-        c.textCentered(Fonts.MANROPE_XB, create, ax + addW * 0.5f, cy + 15f, SMALL_SIZE, Theme.ON_ACCENT);
+        c.textCentered(Fonts.MONT_XB, create, ax + addW * 0.5f, cy + 15f, SMALL_SIZE, Theme.ON_ACCENT);
         if (overAdd) {
             cursor = StandardCursors.POINTING_HAND;
         }
         modalHits.add(new Hit(ax, cy, addW, 30f, this::newConfigPrompt));
         float openX = x + w - 30f;
         boolean overOpen = inside(mx, my, openX, cy, 30f, 30f);
-        c.rect(openX, cy, 30f, 30f, 9f, overOpen ? Theme.SURFACE_ACTIVE : Theme.SURFACE_HOVER);
+        c.rect(openX, cy, 30f, 30f, 9f, overOpen ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
         c.icon(Icons.FOLDER, openX + 15f, cy + 15f, 11f, overOpen ? Theme.TEXT : Theme.TEXT_DIM);
         if (overOpen) {
             cursor = StandardCursors.POINTING_HAND;
@@ -2470,8 +2472,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (list.isEmpty()) {
             float mid = x + w * 0.5f;
             c.icon(Icons.SAVE, mid, cy + 26f, 18f, Theme.TEXT_FAINT);
-            c.textCentered(Fonts.MANROPE_XB, "No configs yet", mid, cy + 48f, 13f, Theme.TEXT_DIM);
-            c.textCentered(Fonts.MANROPE, "Type a name and press Create, or drop .ac files into the folder", mid,
+            c.textCentered(Fonts.MONT_XB, "No configs yet", mid, cy + 48f, 13f, Theme.TEXT_DIM);
+            c.textCentered(Fonts.MONT, "Type a name and press Create, or drop .ac files into the folder", mid,
                     cy + 65f, SMALL_SIZE, Theme.TEXT_FAINT);
             cy += 96f;
         } else {
@@ -2510,17 +2512,17 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 right = rnX - 8f;
                 if (isActive) {
                     String tag = "Active";
-                    float tw = Fonts.MANROPE_XB.width(tag, MICRO_SIZE) + 14f;
+                    float tw = Fonts.MONT_XB.width(tag, MICRO_SIZE) + 14f;
                     drawBadge(c, right - tw, mid, tag, Theme.accent);
                     right -= tw + 10f;
                 } else {
                     String label = "Load";
-                    float lw = Math.max(56f, Fonts.MANROPE_XB.width(label, SMALL_SIZE) + 22f);
+                    float lw = Math.max(56f, Fonts.MONT_XB.width(label, SMALL_SIZE) + 22f);
                     float lx = right - lw;
                     float ly = mid - 12f;
                     boolean overLoad = inside(mx, my, lx, ly, lw, 24f);
                     c.rect(lx, ly, lw, 24f, 8f, overLoad ? Theme.accent : Colors.alpha(Theme.accent, 0.15f));
-                    c.textCentered(Fonts.MANROPE_XB, label, lx + lw * 0.5f, mid, SMALL_SIZE,
+                    c.textCentered(Fonts.MONT_XB, label, lx + lw * 0.5f, mid, SMALL_SIZE,
                             overLoad ? Theme.ON_ACCENT : Theme.accent);
                     if (overLoad) {
                         cursor = StandardCursors.POINTING_HAND;
@@ -2530,9 +2532,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 }
                 float tx = x + 14f;
                 float textW = Math.max(30f, right - tx);
-                c.text(Fonts.MANROPE_XB, Fonts.MANROPE_XB.trim(entry.name(), BODY_SIZE, textW), tx, mid - 7f,
+                c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(entry.name(), BODY_SIZE, textW), tx, mid - 7f,
                         BODY_SIZE, isActive ? Theme.accent : Theme.TEXT);
-                c.text(Fonts.MANROPE, Fonts.MANROPE.trim(ConfigManager.describeTime(entry.modified()), SMALL_SIZE, textW),
+                c.text(Fonts.MONT, Fonts.MONT.trim(ConfigManager.describeTime(entry.modified()), SMALL_SIZE, textW),
                         tx, mid + 8f, SMALL_SIZE, Theme.TEXT_FAINT);
                 if (over) {
                     cursor = StandardCursors.POINTING_HAND;
@@ -2585,12 +2587,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private void drawBadge(Canvas c, float x, float cy, String label, int color) {
-        float w = Fonts.MANROPE_XB.width(label, MICRO_SIZE) + 14f;
+        float w = Fonts.MONT_XB.width(label, MICRO_SIZE) + 14f;
         float h = 15f;
         Shape pill = Shape.rect(x, cy - h * 0.5f, w, h, h * 0.5f);
         c.fill(pill, Colors.alpha(color, 0.16f));
         c.stroke(pill, 0.8f, Colors.alpha(color, 0.45f));
-        c.textCentered(Fonts.MANROPE_XB, label, x + w * 0.5f, cy, MICRO_SIZE, color);
+        c.textCentered(Fonts.MONT_XB, label, x + w * 0.5f, cy, MICRO_SIZE, color);
     }
 
     // ---- Accounts page
@@ -2634,8 +2636,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (bound.isEmpty()) {
             float mid = x + w * 0.5f;
             c.icon(Icons.KEYBOARD, mid, cy + 26f, 18f, Theme.TEXT_FAINT);
-            c.textCentered(Fonts.MANROPE_XB, "No binds yet", mid, cy + 48f, 13f, Theme.TEXT_DIM);
-            c.textCentered(Fonts.MANROPE, "Middle-click a module row to bind it", mid, cy + 65f, SMALL_SIZE,
+            c.textCentered(Fonts.MONT_XB, "No binds yet", mid, cy + 48f, 13f, Theme.TEXT_DIM);
+            c.textCentered(Fonts.MONT, "Middle-click a module row to bind it", mid, cy + 65f, SMALL_SIZE,
                     Theme.TEXT_FAINT);
             cy += 96f;
         } else {
@@ -2653,9 +2655,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 c.textCentered(Fonts.MONO, bind, kx + kw * 0.5f, mid, META_SIZE, Theme.TEXT);
                 float tx = x + 14f;
                 float textW = Math.max(30f, kx - 10f - tx);
-                c.text(Fonts.MANROPE_XB, Fonts.MANROPE_XB.trim(m.name(), BODY_SIZE, textW), tx, mid - 7f,
+                c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(m.name(), BODY_SIZE, textW), tx, mid - 7f,
                         BODY_SIZE, m.isEnabled() ? Theme.TEXT : Theme.TEXT_DIM);
-                c.text(Fonts.MANROPE, Fonts.MANROPE.trim(categoryTitle(m.category()), SMALL_SIZE, textW), tx, mid + 8f,
+                c.text(Fonts.MONT, Fonts.MONT.trim(categoryTitle(m.category()), SMALL_SIZE, textW), tx, mid + 8f,
                         SMALL_SIZE, Theme.TEXT_FAINT);
                 if (over) {
                     cursor = StandardCursors.POINTING_HAND;
@@ -2723,27 +2725,27 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         modalX = (screenW - mw) * 0.5f;
         modalY = (screenH - mh) * 0.5f;
         Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 28f);
-        c.text(Fonts.MANROPE_XB, Fonts.MANROPE_XB.trim(bindModalTitle(), TITLE_SIZE, mw - 64f), modalX + 18f, modalY + 24f,
+        Glass.pane(c, box, 18f);
+        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(bindModalTitle(), TITLE_SIZE, mw - 64f), modalX + 18f, modalY + 24f,
                 TITLE_SIZE, Theme.TEXT);
         c.icon(Icons.CLOSE, modalX + mw - 22f, modalY + 24f, 11f, Theme.TEXT_FAINT);
         modalHits.add(new Hit(modalX + mw - 34f, modalY + 12f, 24f, 24f, this::closeModal));
         List<String> lines = wrapText("Press a mouse button or a key — Esc cancels, the left button is reserved",
                 BODY_SIZE, mw - 36f, 3);
         for (int i = 0; i < lines.size(); i++) {
-            c.text(Fonts.MANROPE, lines.get(i), modalX + 18f, modalY + 50f + i * 16f, BODY_SIZE, Theme.TEXT_DIM);
+            c.text(Fonts.MONT, lines.get(i), modalX + 18f, modalY + 50f + i * 16f, BODY_SIZE, Theme.TEXT_DIM);
         }
         float bw = (mw - 36f - 8f) * 0.5f;
         float by = modalY + mh - 14f - BTN_H;
         float x1 = modalX + 18f;
         boolean over1 = inside(mx, my, x1, by, bw, BTN_H);
-        c.rect(x1, by, bw, BTN_H, 9f, over1 ? Theme.SURFACE_ACTIVE : Theme.SURFACE_HOVER);
-        c.textCentered(Fonts.MANROPE_XB, "Reset", x1 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.TEXT);
+        c.rect(x1, by, bw, BTN_H, 10f, over1 ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
+        c.textCentered(Fonts.MONT_XB, "Reset", x1 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.TEXT);
         modalHits.add(new Hit(x1, by, bw, BTN_H, this::clearBind));
         float x2 = x1 + bw + 8f;
         boolean over2 = inside(mx, my, x2, by, bw, BTN_H);
-        c.rect(x2, by, bw, BTN_H, 9f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MANROPE_XB, "Cancel", x2 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.ON_ACCENT);
+        c.rect(x2, by, bw, BTN_H, 10f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
+        c.textCentered(Fonts.MONT_XB, "Cancel", x2 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.ON_ACCENT);
         modalHits.add(new Hit(x2, by, bw, BTN_H, this::closeModal));
         if (over1 || over2) {
             cursor = StandardCursors.POINTING_HAND;
@@ -2786,9 +2788,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         modalX = (screenW - mw) * 0.5f;
         modalY = (screenH - mh) * 0.5f;
         Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 28f);
+        Glass.pane(c, box, 18f);
         String title = pickSetting == null ? "Colour" : pickSetting.label();
-        c.text(Fonts.MANROPE_XB, Fonts.MANROPE_XB.trim(title, TITLE_SIZE, mw - 110f), modalX + 18f, modalY + 24f,
+        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(title, TITLE_SIZE, mw - 110f), modalX + 18f, modalY + 24f,
                 TITLE_SIZE, Theme.TEXT);
         c.icon(Icons.CLOSE, modalX + mw - 22f, modalY + 24f, 11f, Theme.TEXT_FAINT);
         modalHits.add(new Hit(modalX + mw - 34f, modalY + 12f, 24f, 24f, this::closeModal));
@@ -2858,8 +2860,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float by = modalY + mh - 14f - BTN_H;
         float b1 = modalX + pad;
         boolean overReset = inside(mx, my, b1, by, bw, BTN_H);
-        c.rect(b1, by, bw, BTN_H, 9f, overReset ? Theme.SURFACE_ACTIVE : Theme.SURFACE_HOVER);
-        c.textCentered(Fonts.MANROPE_XB, "Reset", b1 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.TEXT);
+        c.rect(b1, by, bw, BTN_H, 10f, overReset ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
+        c.textCentered(Fonts.MONT_XB, "Reset", b1 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.TEXT);
         modalHits.add(new Hit(b1, by, bw, BTN_H, () -> {
             if (pickSetting != null) {
                 pickSetting.reset();
@@ -2868,8 +2870,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }));
         float b2 = b1 + bw + 8f;
         boolean overDone = inside(mx, my, b2, by, bw, BTN_H);
-        c.rect(b2, by, bw, BTN_H, 9f, overDone ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MANROPE_XB, "Done", b2 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.ON_ACCENT);
+        c.rect(b2, by, bw, BTN_H, 10f, overDone ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
+        c.textCentered(Fonts.MONT_XB, "Done", b2 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.ON_ACCENT);
         modalHits.add(new Hit(b2, by, bw, BTN_H, this::closeModal));
         if (overReset || overDone) {
             cursor = StandardCursors.POINTING_HAND;
@@ -2913,9 +2915,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         modalX = (screenW - mw) * 0.5f;
         modalY = (screenH - mh) * 0.5f;
         Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 28f);
-        c.text(Fonts.MANROPE_XB, title, modalX + 18f, modalY + 23f, TITLE_SIZE, Theme.TEXT);
-        c.text(Fonts.MANROPE, Fonts.MANROPE.trim(hint, SMALL_SIZE, mw - 36f), modalX + 18f, modalY + 43f, SMALL_SIZE,
+        Glass.pane(c, box, 18f);
+        c.text(Fonts.MONT_XB, title, modalX + 18f, modalY + 23f, TITLE_SIZE, Theme.TEXT);
+        c.text(Fonts.MONT, Fonts.MONT.trim(hint, SMALL_SIZE, mw - 36f), modalX + 18f, modalY + 43f, SMALL_SIZE,
                 Theme.TEXT_FAINT);
         float fx = modalX + 18f;
         float fy = modalY + 58f;
@@ -2923,19 +2925,19 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         drawInputField(c, fx, fy, fw, 34f, promptInput, promptCaret % 1f < 0.55f,
                 promptError.isEmpty() ? Colors.alpha(Theme.accent, 0.55f) : Colors.alpha(Theme.WARN, 0.8f), mx, my);
         if (!promptError.isEmpty()) {
-            c.text(Fonts.MANROPE, Fonts.MANROPE.trim(promptError, SMALL_SIZE, fw), fx, fy + 47f, SMALL_SIZE, Theme.WARN);
+            c.text(Fonts.MONT, Fonts.MONT.trim(promptError, SMALL_SIZE, fw), fx, fy + 47f, SMALL_SIZE, Theme.WARN);
         }
         float bw = (fw - 8f) * 0.5f;
         float by = modalY + mh - 14f - 30f;
         float x1 = fx;
         boolean over1 = inside(mx, my, x1, by, bw, 30f);
-        c.rect(x1, by, bw, 30f, 9f, over1 ? Theme.SURFACE_ACTIVE : Theme.SURFACE_HOVER);
-        c.textCentered(Fonts.MANROPE_XB, "Cancel", x1 + bw * 0.5f, by + 15f, BODY_SIZE, Theme.TEXT);
+        c.rect(x1, by, bw, 30f, 10f, over1 ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
+        c.textCentered(Fonts.MONT_XB, "Cancel", x1 + bw * 0.5f, by + 15f, BODY_SIZE, Theme.TEXT);
         modalHits.add(new Hit(x1, by, bw, 30f, this::closeModal));
         float x2 = x1 + bw + 8f;
         boolean over2 = inside(mx, my, x2, by, bw, 30f);
-        c.rect(x2, by, bw, 30f, 9f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MANROPE_XB, confirmLabel, x2 + bw * 0.5f, by + 15f, BODY_SIZE, Theme.ON_ACCENT);
+        c.rect(x2, by, bw, 30f, 10f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
+        c.textCentered(Fonts.MONT_XB, confirmLabel, x2 + bw * 0.5f, by + 15f, BODY_SIZE, Theme.ON_ACCENT);
         modalHits.add(new Hit(x2, by, bw, 30f, this::submitPrompt));
         if (over1 || over2) {
             cursor = StandardCursors.POINTING_HAND;
@@ -2951,7 +2953,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         String value = buffer.toString();
         float cy = y + h * 0.5f;
         c.pushClip(x + 8f, y, w - 16f, h);
-        float adv = c.text(Fonts.MANROPE, value, x + 10f, cy, BODY_SIZE, Theme.TEXT);
+        float adv = c.text(Fonts.MONT, value, x + 10f, cy, BODY_SIZE, Theme.TEXT);
         if (caret) {
             c.rect(x + 10f + adv + 1f, cy - 7f, 1f, 14f, 0.5f, Theme.accent);
         }
@@ -2984,13 +2986,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         modalX = (screenW - mw) * 0.5f;
         modalY = (screenH - mh) * 0.5f;
         Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 28f);
-        c.text(Fonts.MANROPE_XB, Fonts.MANROPE_XB.trim(title, TITLE_SIZE, mw - 64f), modalX + 18f, modalY + 23f,
+        Glass.pane(c, box, 18f);
+        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(title, TITLE_SIZE, mw - 64f), modalX + 18f, modalY + 23f,
                 TITLE_SIZE, Theme.TEXT);
         c.icon(Icons.CLOSE, modalX + mw - 22f, modalY + 23f, 11f, Theme.TEXT_FAINT);
         modalHits.add(new Hit(modalX + mw - 34f, modalY + 11f, 24f, 24f, this::closeModal));
         if (!hint.isEmpty()) {
-            c.text(Fonts.MANROPE, Fonts.MANROPE.trim(hint, SMALL_SIZE, mw - 36f), modalX + 18f, modalY + 42f, SMALL_SIZE,
+            c.text(Fonts.MONT, Fonts.MONT.trim(hint, SMALL_SIZE, mw - 36f), modalX + 18f, modalY + 42f, SMALL_SIZE,
                     Theme.TEXT_FAINT);
         }
         float fx = modalX + 18f;
@@ -2999,19 +3001,19 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         drawInputField(c, fx, fy, fw, 32f, promptInput, promptCaret % 1f < 0.55f,
                 promptError.isEmpty() ? Colors.alpha(Theme.accent, 0.55f) : Colors.alpha(Theme.WARN, 0.8f), mx, my);
         if (!promptError.isEmpty()) {
-            c.text(Fonts.MANROPE, Fonts.MANROPE.trim(promptError, SMALL_SIZE, fw), fx, fy + 41f, SMALL_SIZE, Theme.WARN);
+            c.text(Fonts.MONT, Fonts.MONT.trim(promptError, SMALL_SIZE, fw), fx, fy + 41f, SMALL_SIZE, Theme.WARN);
         }
         float bw = (fw - 8f) * 0.5f;
         float by = modalY + mh - 12f - 28f;
         float x1 = fx;
         boolean over1 = inside(mx, my, x1, by, bw, 28f);
-        c.rect(x1, by, bw, 28f, 9f, over1 ? Theme.SURFACE_ACTIVE : Theme.SURFACE_HOVER);
-        c.textCentered(Fonts.MANROPE_XB, "Cancel", x1 + bw * 0.5f, by + 14f, BODY_SIZE, Theme.TEXT);
+        c.rect(x1, by, bw, 28f, 10f, over1 ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
+        c.textCentered(Fonts.MONT_XB, "Cancel", x1 + bw * 0.5f, by + 14f, BODY_SIZE, Theme.TEXT);
         modalHits.add(new Hit(x1, by, bw, 28f, this::closeModal));
         float x2 = x1 + bw + 8f;
         boolean over2 = inside(mx, my, x2, by, bw, 28f);
-        c.rect(x2, by, bw, 28f, 9f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MANROPE_XB, "Save", x2 + bw * 0.5f, by + 14f, BODY_SIZE, Theme.ON_ACCENT);
+        c.rect(x2, by, bw, 28f, 10f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
+        c.textCentered(Fonts.MONT_XB, "Save", x2 + bw * 0.5f, by + 14f, BODY_SIZE, Theme.ON_ACCENT);
         modalHits.add(new Hit(x2, by, bw, 28f, this::submitPrompt));
         if (over1 || over2) {
             cursor = StandardCursors.POINTING_HAND;
@@ -3162,7 +3164,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 && unfold.get(openName) != null && unfold.get(openName).get() > 0.002f) {
             unfoldOut.add(openName);
         }
-        Spring spring = unfold.computeIfAbsent(m.name(), k -> new Spring(0f, 165f, 21f));
+        Spring spring = unfold.computeIfAbsent(m.name(), k -> new Spring(0f, 150f, 24f));
         spring.snap(0f);
         openName = m.name();
         scrollIntoView(m);

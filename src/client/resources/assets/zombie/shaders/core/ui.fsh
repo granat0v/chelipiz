@@ -498,24 +498,24 @@ void main() {
         vec2 q = vec2(p.x - px, (p.y - y) / sqrt(1.0 + slope * slope));
         alpha *= coverage(length(q) - hw);
     } else if (kind == 16) {
-        // haze: domain-warped fbm mist drifting between two colours. The warp makes the banks
-        // curl and stretch like real fog instead of sliding sine bands; density follows the same
-        // field, so thick banks also take more of the light, and a faint sheen leaks through the
-        // thin patches from the top-left. vExtra.z time, vExtra.w second colour as 0xRRGGBB.
+        // haze: a quiet veil of mist. Fine-grained fbm with a light warp drifts slowly between
+        // two colours; the contrast is deliberately low and the density nearly even, so it reads
+        // as moving air behind glass rather than clouds printed on the panel. vExtra.z time,
+        // vExtra.w second colour as 0xRRGGBB.
         float d = shapeDistance(p);
         float c2 = vExtra.w;
         vec3 second = vec3(floor(c2 / 65536.0), mod(floor(c2 / 256.0), 256.0), mod(c2, 256.0)) / 255.0;
         vec2 uv = p / max(vShape.xy, vec2(1.0));
         float t = vExtra.z;
-        vec2 q = uv * 1.45 + vec2(t * 0.020, -t * 0.012);
-        vec2 warp = vec2(wpFbm(q + vec2(0.0, t * 0.007)),
-                         wpFbm(q + vec2(5.2, 1.3) - vec2(t * 0.005, 0.0)));
-        float n = wpFbm(q + 1.9 * (warp - 0.5) + vec2(-t * 0.015, t * 0.009));
-        float banks = smoothstep(0.20, 0.80, n);
-        rgb = mix(vColor.rgb, second, banks);
-        float sheen = pow(clamp(0.55 - 0.28 * (uv.x + uv.y), 0.0, 1.0), 2.0) * 0.12 * (1.0 - banks);
+        vec2 q = uv * 2.6 + vec2(t * 0.014, -t * 0.009);
+        vec2 warp = vec2(wpFbm(q + vec2(0.0, t * 0.005)),
+                         wpFbm(q + vec2(5.2, 1.3) - vec2(t * 0.004, 0.0)));
+        float n = wpFbm(q + 1.15 * (warp - 0.5) + vec2(-t * 0.010, t * 0.006));
+        float banks = smoothstep(0.30, 0.72, n);
+        rgb = mix(vColor.rgb, second, banks * 0.5);
+        float sheen = pow(clamp(0.55 - 0.28 * (uv.x + uv.y), 0.0, 1.0), 2.0) * 0.10 * (1.0 - banks);
         rgb += sheen;
-        float density = 0.42 + 0.58 * smoothstep(0.12, 0.88, n);
+        float density = 0.80 + 0.20 * smoothstep(0.15, 0.85, n);
         alpha *= coverage(d) * density;
     } else if (kind == 17) {
         // gradient fill. vShape.w mode: 0 vertical (own color at the top), 1 horizontal (own color at the
