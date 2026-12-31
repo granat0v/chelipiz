@@ -493,7 +493,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         // edge is ever visible) and stays a whisper over the world, not a slab over it
         Shape board = Shape.rect(-48f, -48f, w + 96f, h + 96f);
         int mistA = Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.18f);
-        c.haze(board, Colors.alpha(mistA, 0.24f * a), Theme.ACCENT_2 & 0xFFFFFF, t % 4096f);
+        c.haze(board, Colors.alpha(mistA, 0.30f * a), Theme.ACCENT_2 & 0xFFFFFF, t % 4096f);
 
         // slow accent glows breathing inside the mist, each on its own drift period and depth
         glowOrb(c, w * 0.26f + (float) Math.sin(t * 0.11) * 46f + parallaxX * 7f,
@@ -535,7 +535,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Sheet surface inside a column: a quiet step lighter than the column, still opaque. */
     private static int sheetSurface() {
-        return Colors.lerp(opaquePanel(), Theme.TEXT, Theme.DARK ? 0.045f : 0.0f);
+        return Colors.lerp(opaquePanel(), Theme.TEXT, Theme.DARK ? 0.08f : 0.0f);
     }
 
     /** Dim behind the window: a deep shade of the theme background rather than a fixed blue-black. */
@@ -555,8 +555,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float panelMaxHeight(float y) {
-        // the bottom 54 units stay clear for the hotbar, so no column ever slides under it
-        return Math.max(96f, screenH - y - 54f);
+        // the bottom 44 units stay clear for the hotbar, so no column ever slides under it
+        return Math.max(96f, screenH - y - 44f);
     }
 
     private static float clamp(float v, float lo, float hi) {
@@ -1315,7 +1315,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 // a sheet that grows downward takes room in the column flow; one that grows upward
                 // hangs over the rows above and takes none
                 if (unfoldDown.getOrDefault(m.name(), Boolean.TRUE)) {
-                    h += sheetHeight(settings, pn.w - 20f) * sheetK(m.name());
+                    h += sheetHeight(settings, pn.w - 30f) * sheetK(m.name());
                 }
             }
         }
@@ -1335,7 +1335,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 continue;
             }
             if (unfoldDown.getOrDefault(m.name(), Boolean.TRUE)) {
-                h += sheetHeight(visibleSettings(m), pn.w - 20f) * k;
+                h += sheetHeight(visibleSettings(m), pn.w - 30f) * k;
             }
         }
         return h;
@@ -1459,7 +1459,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean down = unfoldDown.getOrDefault(m.name(), Boolean.TRUE);
 
         float innerW = pn.w - 20f;
-        float blockH = sheetBlockHeight(list, innerW);
+        float blockH = sheetBlockHeight(list, innerW - 10f);
         float full = blockH + 12f;
         float shown = Math.max(0f, full * k);
         float top;
@@ -1490,7 +1490,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             List<Hit> sink = new ArrayList<>();
             for (int i = 0; i < list.size(); i++) {
                 Setting<?> s = list.get(i);
-                float sh = settingHeight(s, innerW);
+                float sh = settingHeight(s, innerW - 10f);
                 List<Hit> out = (open && k > 0.55f && sy + sh > pn.bodyY && sy < pn.bodyY + pn.bodyH) ? hits : sink;
                 drawSetting(c, s, sx + 5f, sy, innerW - 10f, mx, my, out);
                 sy += sh + 3f;
@@ -3169,7 +3169,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 }
                 top += ROW_H;
             }
-            float sheet = sheetHeight(list, pn.w - 20f);
+            float sheet = sheetHeight(list, pn.w - 30f);
             float bottom = down ? top + ROW_H + sheet : top + ROW_H;
             float view = Math.max(60f, pn.h - HEAD_H - 10f);
             float scroll = pn.scrollTarget;

@@ -384,14 +384,14 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     }
     # X11 pixels of the 1280x720 window = logical (960x540) * 4/3.
     # Columns (X11): Search 13..201, Combat 215..415, Movement 428..627, Visuals 645..843,
-    # Player 857..1055, Client 1070..1267. Title bars sit at X11 y 68..115 (centre 90);
-    # rows begin at y 145: first row centre 145, then every 28 pixels (21 logical).
-    # Visuals rows (by name length): 1 ESP (145), 2 Tags (173), 3 Zoom (201), 4 Chams (229).
-    # Player rows: 1 Refill (145), 2 Replay (173), 3 Sounds (201).
-    # The settings gear sits at the right of the Client title: X11 (1248, 92).
-    # Search field: X11 (107, 173).
+    # Player 857..1055, Client 1070..1267. Title bars sit at X11 y 51..89 (centre 70);
+    # rows begin at y 96: first row centre 110, then every 28 pixels (21 logical).
+    # Visuals rows (by name length): 1 ESP (110), 2 Tags (138), 3 Zoom (166), 4 Chams (194).
+    # Player rows: 1 Refill (110), 2 Replay (138), 3 Sounds (166).
+    # The settings gear sits at the right of the Client title: X11 (1248, 70).
+    # Search field: X11 (112, 115).
     col_combat=315 col_move=527 col_visuals=744 col_player=956 col_client=1168
-    row1=145 row2=173 row3=201 row4=229
+    row1=110 row2=138 row3=166 row4=194
     # --- 1. the columns themselves: pointer rests on a row so the hint line above is in frame
     open_clickgui
     xdotool mousemove --sync $col_visuals $row3 2>/dev/null || true
@@ -422,7 +422,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     esc
     # --- 5. column menu (right button) on the «Визуал» title bar: brings back hidden Trails/Halo
     open_clickgui
-    xdotool mousemove --sync $col_visuals 90 2>/dev/null || true
+    xdotool mousemove --sync $col_visuals 70 2>/dev/null || true
     sleep 0.4
     xdotool click 3 2>/dev/null || true
     sleep 1.6
@@ -430,7 +430,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     esc
     # --- 6. search: every column filters at once, the search panel lists the matches
     open_clickgui
-    xdotool mousemove --sync 107 173 2>/dev/null || true
+    xdotool mousemove --sync 112 115 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 0.5
@@ -444,7 +444,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     # the pill rail sits at X11 y=144: Интерфейс 354, Темы 461, Атмосфера мира 588, Конфиги 730,
     # Аккаунты 843, Клавиши 955.
     open_clickgui
-    xdotool mousemove --sync 1248 92 2>/dev/null || true
+    xdotool mousemove --sync 1248 70 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
