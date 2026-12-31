@@ -22,6 +22,17 @@ public final class Material {
         return module;
     }
 
+    /** Overall interface scale as a multiplier: 1 = the default 960x540 logical layout. */
+    public static float uiScale() {
+        try {
+            InterfaceModule m = module();
+            return m == null ? 1f : Math.max(0.6f, Math.min(1.6f, (float) (m.scale.get() / 100.0)));
+        } catch (RuntimeException e) {
+            // the renderer can ask for the scale before the modules are built
+            return 1f;
+        }
+    }
+
     public static boolean menuGlass() {
         return module().menu.is(InterfaceModule.GLASS);
     }

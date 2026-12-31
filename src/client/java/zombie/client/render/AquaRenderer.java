@@ -168,7 +168,11 @@ public final class AquaRenderer {
 
     private static float computeScale(int width, int height) {
         float scale = Math.min(width / 960f, height / 540f);
-        return Math.max(1f, Math.min(4f, Math.round(scale * 4f) / 4f));
+        float fit = Math.max(1f, Math.min(4f, Math.round(scale * 4f) / 4f));
+        float user = zombie.client.ui.Material.uiScale();
+        // the user knob scales the logical screen itself: a bigger scale means a smaller logical
+        // field (bigger UI), a smaller one means more room. Capped so the layout never collapses.
+        return Math.max(0.5f, Math.min(6f, fit * user));
     }
 
     private static GpuBufferSlice writeFrameUniforms(int width, int height) {

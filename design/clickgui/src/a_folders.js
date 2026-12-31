@@ -64,7 +64,9 @@ window.LAYOUTS.push({
       || m.settings.some(s => s.n.toLowerCase().includes(q));
     function listed() {
       const q = state.q.trim().toLowerCase();
-      return folderMods(state.cat).filter(m => hit(m, q));
+      // short names on top, longer ones below: the folder reads as a quiet staircase
+      return folderMods(state.cat).filter(m => hit(m, q))
+        .sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name));
     }
     const modByName = (name) => D.modules.find(m => m.name === name) || null;
 
@@ -82,14 +84,7 @@ window.LAYOUTS.push({
           h('span', { class: 'fld-tab-ic', html: ICON[c] || '' }),
           h('span', { class: 'fld-tab-name ellipsis', text: D.cats[c] }));
         tab.addEventListener('click', () => selectCat(c));
-        tab.addEventListener('contextmenu', (e) => {
-          e.preventDefault();
-          const r = host.gui.getBoundingClientRect(); const k = Core.scale || 1;
-          host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-            { label: 'Включить всю папку', action: () => { mods.forEach(m => Core.toggle(m, host, true)); refresh(); host.notify('Папка «' + D.cats[c] + '» включена'); } },
-            { label: 'Выключить всю папку', disabled: !on, action: () => { mods.forEach(m => Core.toggle(m, host, false)); refresh(); host.notify('Папка «' + D.cats[c] + '» выключена'); } },
-          ]);
-        });
+
         tabsRow.append(tab);
       });
     }

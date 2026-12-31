@@ -62,6 +62,27 @@
     if (current && current.host.reload) { /* a theme only changes the variables — nothing to repaint */ }
   }
 
+  // ---------------------------------------------------------------- parallax: the pointer tilts the stack
+  let pxT = 0, pyT = 0, pxC = 0, pyC = 0, parallaxRaf = 0;
+  function parallaxFrame() {
+    pxC += (pxT - pxC) * 0.16;
+    pyC += (pyT - pyC) * 0.16;
+    document.documentElement.style.setProperty('--px', pxC.toFixed(4));
+    document.documentElement.style.setProperty('--py', pyC.toFixed(4));
+    if (Math.abs(pxT - pxC) + Math.abs(pyT - pyC) > 0.0015) parallaxRaf = requestAnimationFrame(parallaxFrame);
+    else parallaxRaf = 0;
+  }
+  function kickParallax() {
+    if (!parallaxRaf) parallaxRaf = requestAnimationFrame(parallaxFrame);
+  }
+  window.addEventListener('mousemove', (e) => {
+    const r = viewport.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    pxT = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1));
+    pyT = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1)) * 0.6;
+    kickParallax();
+  }, { passive: true });
+
   // ---------------------------------------------------------------- mounting
   function layoutFor() {
     const id = String(location.hash || '').replace('#', '').trim();

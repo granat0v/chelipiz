@@ -35,6 +35,7 @@ import zombie.client.render.font.Icons;
 import zombie.client.ui.Colors;
 import zombie.client.ui.Glass;
 import zombie.client.ui.KeyNames;
+import zombie.client.ui.Material;
 import zombie.client.ui.Theme;
 import zombie.client.ui.anim.Anim;
 import zombie.client.ui.anim.Easing;
@@ -335,7 +336,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     /** Hover description line: the text on screen and its fade. */
     private String hoverHint = "";
     private float hoverHintX;
-    private float hoverHintW;
     private final Anim hoverHintAnim = new Anim(0f, 13f);
     private float modalScroll;
     private float modalScrollMax;
@@ -491,6 +491,24 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float enter = Easing.outCubic(windowIn.get());
         float leave = 1f - Easing.outCubic(closing);
         c.fill(Shape.rect(0f, 0f, w, h), Colors.alpha(scrimColor(), 0.5f * enter * leave));
+    }
+
+    /**
+     * The surface of a column: the client material picked in the settings (liquid glass with a
+     * refracting bevel, plain backdrop blur, or a solid tint when both are off), the same one the
+     * modals and the HUD use, finished with the theme shadow and a hairline rim.
+     */
+    private static void panelSurface(Canvas c, Shape box, float shadow) {
+        c.shadow(box, shadow, Theme.SHADOW, true);
+        Material.menu(c, box, Theme.PANEL_TINT);
+        float smoke = Material.smoke();
+        if (smoke > 0.01f) {
+            int tint = Theme.solidPanel();
+            int base = Theme.DARK ? Colors.alpha(tint, smoke)
+                    : Colors.alpha(tint, Math.min(0.92f, smoke + 0.18f));
+            c.fill(box, base);
+        }
+        c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.10f));
     }
 
     /** Fully opaque panel color: surfaces that sit over other panels must not let them bleed through. */
@@ -843,7 +861,6 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         if (!want.isEmpty() && !want.equals(hoverHint)) {
             hoverHint = Fonts.TEXT.trim(want, SMALL_SIZE, Math.max(80f, screenW - 40f));
-            hoverHintW = Fonts.TEXT.width(hoverHint, SMALL_SIZE);
             hoverHintAnim.snap(0f);
         }
         float k = Easing.outCubic(hoverHintAnim.update(dt, want.isEmpty() ? 0f : 1f));
@@ -852,13 +869,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         float cy = 13f - 3f * (1f - k);
         hoverHintX = screenW * 0.5f;
-        float padW = hoverHintW + 22f;
-        float padH = 20f;
-        Shape chip = Shape.rect(hoverHintX - padW * 0.5f, cy - padH * 0.5f, padW, padH, padH * 0.5f);
+        // the hint is just the line of text: no chip, no plate, no shadow under it
         c.pushAlpha(k * (1f - closing));
-        c.shadow(chip, 10f, Colors.alpha(Theme.SHADOW, 0.55f), true);
-        c.fill(chip, opaquePanel());
-        c.stroke(chip, 0.8f, Colors.alpha(Theme.accent, 0.22f));
         c.textCentered(Fonts.TEXT, hoverHint, hoverHintX, cy, SMALL_SIZE,
                 Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, k));
         c.popAlpha();
@@ -947,23 +959,48 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (lifted != null) {
             drawPanel(c, lifted, mx, my);
         }
-        // one cover sheet per column: on open it burns away to reveal the column, on close it
-        // comes back from the same corner and swallows it again
+        // one cover sheet per column: on open it burns away to reveal the column, on close the
+        // very same front sweeps back the other way and consumes the column, so the menu leaves
+        // the screen by burning shut rather than by being cut off
         for (int i = 0; i < panels.size(); i++) {
             Panel pn = panels.get(i);
             if (closingRequested) {
+                // the reverse burn: the ember front runs back the other way (progress 1 -> 0)
+                // and the sheet it leaves behind covers the column, so the column is eaten shut
+                float back = closeBurnOf(i);
+                if (back > 0f && back < 1f) {
+                    burnSheet(c, pn, burnSheetColor(), 1f - back, 0.85f, reverseDir(sheetDir(pn, i)));
+                }
                 continue;
             }
             float reveal = revealOf(pn, i);
             if (reveal > 0f && reveal < 1f) {
-                burnSheet(c, pn, reveal, 1f, sheetDir(pn, i));
+                burnSheet(c, pn, burnSheetColor(), reveal, 1f, sheetDir(pn, i));
             }
         }
+    }
+
+    /** Closing burn of a column: 0 = nothing yet, 1 = the sheet has swallowed it whole. */
+    private float closeBurnOf(int index) {
+        float delay = index * 0.035f;
+        float local = clamp((closing - delay) / Math.max(0.05f, 1f - delay), 0f, 1f);
+        return Easing.inOutCubic(local);
     }
 
     /** Direction of the burn of a column: the left ones sweep right, the right ones sweep left. */
     private static int sheetDir(Panel pn, int index) {
         return index == 0 ? 0 : (index % 2 == 0 ? 1 : 0);
+    }
+
+    /** The opposite sweep: 0 (left to right) <-> 1 (right to left), 2 <-> 3, radial stays radial. */
+    private static int reverseDir(int dir) {
+        return switch (dir) {
+            case 0 -> 1;
+            case 1 -> 0;
+            case 2 -> 3;
+            case 3 -> 2;
+            default -> dir;
+        };
     }
 
     /** Reveal progress of a column: 0 = covered by the sheet, 1 = fully shown. */
@@ -982,12 +1019,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      * Covers a column with the theme sheet and burns it away, so the finished column is revealed
      * through the shader. {@code progress} 0 keeps the sheet whole, 1 has burnt it away.
      */
-    private void burnSheet(Canvas c, Panel pn, float progress, float heat, int dir) {
+    private void burnSheet(Canvas c, Panel pn, int sheetColor, float progress, float heat, int dir) {
         if (progress < 0f || progress >= 1f || pn.h <= 0f) {
             return;
         }
         Shape sheet = Shape.rect(pn.x, pn.y, pn.w, pn.h, PANEL_RADIUS);
-        c.burn(sheet, burnSheetColor(), Theme.accent, clamp(progress, 0f, 1f), clamp(heat, 0f, 1f), dir);
+        c.burn(sheet, sheetColor, Theme.accent, clamp(progress, 0f, 1f), clamp(heat, 0f, 1f), dir);
     }
 
     /** The colour of the burning cover sheet: the theme panel colour, a step lighter than the panel. */
@@ -995,30 +1032,13 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return Colors.withAlpha(Colors.lerp(opaquePanel(), Theme.accent, 0.10f), 0xFF);
     }
 
-    /** How much of a column is still showing: 1 open, 0 fully folded away. */
-    private float foldK() {
-        return closingRequested ? 1f - Easing.inOutCubic(closing) : 1f;
-    }
-
     private void drawPanel(Canvas c, Panel pn, float mx, float my) {
-        float fold = foldK();
-        boolean clipped = fold < 0.999f;
-        if (clipped) {
-            // the column folds up like a paper blind: its bottom edge rises to the title bar
-            if (fold <= 0.002f) {
-                return;
-            }
-            c.pushClip(pn.x - 1f, pn.y, pn.w + 2f, Math.max(0f, pn.h * fold));
-            c.pushAlpha(Math.min(1f, 0.35f + fold));
-        }
+        // the column is always drawn in full: while the screen closes the reverse burn sheet
+        // (drawn in drawPanels over the finished column) consumes it, exactly like the reveal
         if (pn.search) {
             drawSearchPanel(c, pn, mx, my);
         } else {
             drawCategoryPanel(c, pn, mx, my);
-        }
-        if (clipped) {
-            c.popAlpha();
-            c.popClip();
         }
     }
 
@@ -1028,9 +1048,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         pn.h = Math.min(rowsY - pn.y + (blank ? 0 : Math.max(1, pn.list.size())) * PANEL_ROW + 8f,
                 Math.max(90f, screenH - pn.y - 10f));
         Shape box = Shape.rect(pn.x, pn.y, pn.w, pn.h, PANEL_RADIUS);
-        c.shadow(box, 20f, Theme.SHADOW, true);
-        c.fill(box, opaquePanel());
-        c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.10f));
+        panelSurface(c, box, 20f);
         c.pushClip(pn.x, pn.y, pn.w, pn.h);
         drawPanelHead(c, pn, mx, my);
         // the field
@@ -1131,9 +1149,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         pn.scroll = clamp(pn.scroll, 0f, pn.scrollMax);
 
         Shape box = Shape.rect(pn.x, pn.y, pn.w, pn.h, PANEL_RADIUS);
-        c.shadow(box, 20f, Theme.SHADOW, true);
-        c.fill(box, opaquePanel());
-        c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.10f));
+        panelSurface(c, box, 20f);
         c.pushClip(pn.x, pn.y, pn.w, pn.h);
         drawPanelHead(c, pn, mx, my);
 

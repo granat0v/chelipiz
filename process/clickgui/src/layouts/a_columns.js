@@ -54,25 +54,27 @@ window.LAYOUTS.push({
       const hits = searchHits(q);
       cols.replaceChildren();
       const keys = COLUMNS;
-      keys.forEach((cat) => {
-        const list = cat === 'SEARCH' ? hits : colOf(cat).filter(m => matches(m, q));
+      keys.forEach((cat, ci) => {
+        // short names on top, longer ones below; the search panel keeps the same order
+        const byLen = (a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name);
+        const list = (cat === 'SEARCH' ? hits : colOf(cat).filter(m => matches(m, q))).slice().sort(byLen);
         const panel = h('section', { class: 'col-panel' + (cat === 'SEARCH' ? ' is-search' : ''), 'data-cat': cat });
+        // columns further from the middle drift a little more with the pointer
+        panel.style.setProperty('--depth', String((ci / Math.max(1, keys.length - 1) - 0.5).toFixed(3)));
         const head = h('div', { class: 'col-head' });
         const title = cat === 'SEARCH' ? 'Поиск' : D.cats[cat];
         if (cat === 'SEARCH') {
           head.append(h('span', { class: 'col-title', text: title }));
         } else {
           const all = colOf(cat);
-          const on = all.filter(m => Core.isOn(m)).length;
           head.append(h('span', { class: 'col-title', text: title }));
-          if (all.length) head.append(h('span', { class: 'col-on', text: on + '/' + all.length }));
           head.addEventListener('contextmenu', (e) => {
+            const hidden = all.filter(m => Core.hidden(m)).length;
+            if (!hidden) return;
             e.preventDefault();
             const r = host.gui.getBoundingClientRect(); const k = Core.scale || 1;
             host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-              { label: 'Включить всё', action: () => { all.forEach(m => Core.toggle(m, host, true)); paint(); } },
-              { label: 'Выключить всё', disabled: !on, action: () => { all.forEach(m => Core.toggle(m, host, false)); paint(); } },
-              { label: 'Показать скрытые', right: String(all.filter(m => Core.hidden(m)).length), action: () => { all.forEach(m => Core.hide(m, false)); paint(); } },
+              { label: 'Показать скрытые', right: String(hidden), action: () => { all.forEach(m => Core.hide(m, false)); paint(); } },
             ]);
           });
         }

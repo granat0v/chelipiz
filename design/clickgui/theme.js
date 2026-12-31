@@ -307,6 +307,25 @@
   nextBtn.addEventListener('click', () => go(cur + 1));
 
   let drag = null, suppressClick = false;
+  // параллакс: указатель чуть наклоняет окно внутри каждого экрана (как в самом клиенте)
+  let pxT = 0, pyT = 0, pxC = 0, pyC = 0, pxRaf = 0;
+  function pxFrame() {
+    pxC += (pxT - pxC) * 0.16;
+    pyC += (pyT - pyC) * 0.16;
+    const root = document.documentElement.style;
+    root.setProperty('--px', pxC.toFixed(4));
+    root.setProperty('--py', pyC.toFixed(4));
+    if (Math.abs(pxT - pxC) + Math.abs(pyT - pyC) > 0.0015) pxRaf = requestAnimationFrame(pxFrame);
+    else pxRaf = 0;
+  }
+  window.addEventListener('pointermove', (e) => {
+    const r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    pxT = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1));
+    pyT = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1)) * 0.6;
+    if (!pxRaf) pxRaf = requestAnimationFrame(pxFrame);
+  }, { passive: true });
+
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     // внутри панели настроек, шкал, меню и модалок лента не листается — там свои жесты

@@ -201,6 +201,9 @@ select.field { appearance: none; padding-right: 22px; cursor: pointer; }
   position: absolute; left: 150px; top: 18px; width: 660px; height: 504px;
   display: flex; flex-direction: column; overflow: hidden;
   transition: left .18s cubic-bezier(0.22, 1, 0.36, 1);
+  /* a shallow depth cue: the whole window drifts a couple of units with the pointer */
+  transform: translate3d(calc(var(--px, 0) * 3.6px), calc(var(--py, 0) * 3.6px), 0);
+  will-change: transform;
   background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px;
   box-shadow: 0 30px 70px -30px var(--shadow);
 }
@@ -343,6 +346,11 @@ select.field { appearance: none; padding-right: 22px; cursor: pointer; }
   width: 148px; flex: 0 0 148px; max-height: 460px; display: flex; flex-direction: column;
   border-radius: 12px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line), 0 10px 26px var(--shadow);
   overflow: hidden;
+  /* a shallow depth cue: the columns drift with the pointer, the outer ones a bit more */
+  transform: translate3d(calc(var(--px, 0) * (1 + var(--depth, 0) * 1.7) * 3.6px),
+                         calc(var(--py, 0) * (1 + var(--depth, 0) * 1.4) * 3.6px), 0);
+  transition: transform .08s linear;
+  will-change: transform;
 }
 .col-panel.is-search { background: color-mix(in srgb, var(--panel) 88%, var(--bg)); }
 .col-head {
