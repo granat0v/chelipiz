@@ -115,8 +115,8 @@ float fbm(vec2 p) {
 // Pale, desaturated lift of a panel colour: the fog that glow dissolves into.
 vec3 fogColorOf(vec3 base) {
     float lum = dot(base, vec3(0.299, 0.587, 0.114));
-    vec3 lifted = clamp(base * 1.45 + vec3(0.13), 0.0, 1.0);
-    return mix(lifted, vec3(lum * 1.9 + 0.30), 0.38);
+    vec3 lifted = clamp(base * 1.6 + vec3(0.16), 0.0, 1.0);
+    return mix(lifted, vec3(lum * 1.9 + 0.30), 0.34);
 }
 
 void main() {
@@ -249,12 +249,12 @@ void main() {
         vec2 np = (vLocalPos + drift) * 0.009;
         float fogN = fbm(np) * 0.78 + fbm(np * 2.9 + 11.3) * 0.24;
         float fogMask = smoothstep(0.28, 0.98, fogN);
-        float edgeBoost = mix(1.06, 0.82, smoothstep(2.0, 30.0, -d));
-        float fogAmt = clamp(fogMask * edgeBoost, 0.0, 1.0) * 0.22;
+        float edgeBoost = mix(1.15, 0.85, smoothstep(2.0, 30.0, -d));
+        float fogAmt = clamp(fogMask * edgeBoost, 0.0, 1.0) * 0.30;
         vec3 fogRgb = fogColorOf(vColor.rgb);
         vec3 rgb = mix(vColor.rgb, fogRgb, fogAmt);
         // Soft meniscus light right at the border where the fog gathers.
-        rgb = mix(rgb, fogRgb, smoothstep(5.0, 0.0, -d) * 0.10);
+        rgb = mix(rgb, fogRgb, smoothstep(5.0, 0.0, -d) * 0.14);
         fragColor = vec4(rgb, vColor.a * inside) * ColorModulator;
     } else if (vMode == 11) {
         // Outer glow under haze: starts in the given colour at the border and
