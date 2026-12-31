@@ -33,6 +33,7 @@ import zombie.client.render.font.Fonts;
 import zombie.client.render.font.Icons;
 import zombie.client.render.font.SdfFont;
 import zombie.client.ui.Colors;
+import zombie.client.ui.Glass;
 import zombie.client.ui.KeyNames;
 import zombie.client.ui.Material;
 import zombie.client.ui.Switch;
