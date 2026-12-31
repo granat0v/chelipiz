@@ -569,7 +569,7 @@ public final class ClickGuiScreen extends Screen {
         }
 
         Render2DEngine.drawHazeGlow(context, 0.0f, 0.0f, winW, winH, winR, 30.0f,
-                ColorUtil.withAlphaFloat(accent, 0.13f * masterAlpha));
+                ColorUtil.withAlphaFloat(accent, 0.16f * masterAlpha));
 
         // 4. Frosted glass blurred window shell + gradient mid-fading border
         int windowTint = ColorUtil.withAlphaFloat(windowBase, glassDensity * masterAlpha);

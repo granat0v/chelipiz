@@ -20,10 +20,10 @@ import java.util.List;
 public final class GuiSettings {
     public static final GuiSettings INSTANCE = new GuiSettings();
 
-    public static final float DEFAULT_WIN_W = 620.0f;
-    public static final float DEFAULT_WIN_H = 410.0f;
-    public static final float MIN_WIN_W = 520.0f;
-    public static final float MIN_WIN_H = 390.0f;
+    public static final float DEFAULT_WIN_W = 540.0f;
+    public static final float DEFAULT_WIN_H = 340.0f;
+    public static final float MIN_WIN_W = 480.0f;
+    public static final float MIN_WIN_H = 325.0f;
 
     // Card 1: Geometry & Frosted Glass Blur
     public final Module geometryAndBlurCard;

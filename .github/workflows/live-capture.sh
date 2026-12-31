@@ -363,16 +363,16 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     echo "=== Running ClickGUI showcase (windowed aqua UI) ==="
     focus_window
     # Window 1280x720 with guiScale 2: logical field 640x360, X11 pixel = logical * 2.
-    # The aqua ClickGUI window is 620 wide; height 410 clamps to 348 at this scale, so the
-    # window sits at logical (10,6) -> X11 (20,12). Local layout constants (window coords):
-    # sidebar x 10..168 (centre local 89 -> X11 198); search centre local y 67 -> X11 146.
+    # The aqua ClickGUI window defaults to 540x340 and sits centred at logical (50,10)
+    # -> X11 (100,20). Local layout constants (window coords):
+    # sidebar x 10..168 (centre local 89 -> X11 278); search centre local y 67 -> X11 154.
     # Category rows (22 high, pitch 24 from local y 90): centres local 101/125/149/173
-    # -> X11 y 214/262/310/358. Page rows (19 high, pitch 20 from local y 204):
-    # centres local 213.5/233.5/253.5/273.5/293.5/313.5 -> X11 y 439/479/519/559/599/639.
-    # Content starts at local x 178; card columns are 211 wide: centres local x 283.5 (X11 587)
-    # and 504.5 (X11 1029). Collapsed cards are 56 high with a 10 gap starting at local y 56:
-    # first card centre X11 y 180, second row in a column centre X11 y 312.
-    # The «Активные» header pill sits at the right of the header bar: centre X11 (1154, 68).
+    # -> X11 y 222/270/318/366. Page rows (19 high, pitch 20 from local y 204):
+    # centres local 213.5/233.5/253.5/273.5/293.5 -> X11 y 447/467/487/507/527.
+    # Content starts at local x 178; card columns are 171 wide: centres local x 263.5 (X11 627)
+    # and 444.5 (X11 989). Collapsed cards are 56 high with a 10 gap starting at local y 56:
+    # first card centre X11 y 188, second row in a column centre X11 y 320.
+    # The «Активные» header pill sits at the right of the header bar: centre X11 (1074, 76).
     open_clickgui() {
         # every scene below closes exactly the layer it opened, so the screen is shut here
         xdotool key --clearmodifiers Shift_R 2>/dev/null || true
@@ -388,11 +388,11 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
         sleep 0.4
         xdotool click "$3" 2>/dev/null || true
     }
-    sb_x=198
-    cat_combat=214 cat_move=262 cat_visuals=310 cat_player=358
-    pg_interface=439 pg_themes=479 pg_ambience=519 pg_configs=559 pg_keys=599
-    col0=587 col1=1029
-    card1=180 card2=312
+    sb_x=278
+    cat_combat=222 cat_move=270 cat_visuals=318 cat_player=366
+    pg_interface=447 pg_themes=467 pg_ambience=487 pg_configs=507 pg_keys=527
+    col0=627 col1=989
+    card1=188 card2=320
     # --- 1. category view: Визуал with the pointer resting on the ESP card
     open_clickgui
     click_at $sb_x $cat_visuals 1
@@ -425,13 +425,13 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     open_clickgui
     click_at $sb_x $cat_visuals 1
     sleep 1.2
-    click_at 1154 68 1
+    click_at 1074 76 1
     sleep 1.6
     fast_shot "clickgui_folder_menu"
     esc
     # --- 6. search: typing esp filters the module grid
     open_clickgui
-    click_at 198 146 1
+    click_at 278 154 1
     sleep 0.5
     xdotool type --delay 200 "esp" 2>/dev/null || true
     sleep 1.4
