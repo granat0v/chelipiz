@@ -86,9 +86,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float DESIGN_H = 540f;
     /** Panels are inset from the screen edges; the whole window sits back from the sides. */
     private static final float MARGIN_X = 30f;
-    private static final float COL_TOP = 36f;
+    private static final float COL_TOP = 32f;
     /** Clear space kept under the columns for the hotbar. */
-    private static final float BOTTOM_CLEAR = 24f;
+    private static final float BOTTOM_CLEAR = 10f;
     private static final float HEAD_H = 30f;
     private static final float ROW_H = 22f;
     private static final float PAGE_ROW_H = 24f;
@@ -109,16 +109,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float MENU_ITEM_H = 26f;
 
     // settings rows
-    private static final float BOOL_H = 26f;
-    private static final float MODE_H = 26f;
-    private static final float NUMBER_H = 34f;
-    private static final float COLOR_H = 26f;
-    private static final float CHIP_H = 22f;
+    private static final float BOOL_H = 24f;
+    private static final float MODE_H = 24f;
+    private static final float NUMBER_H = 31f;
+    private static final float COLOR_H = 24f;
+    private static final float CHIP_H = 20f;
     private static final float KEYCAP_H = 17f;
     private static final float ACTION_H = 30f;
     // settings sheet chrome
-    private static final float SHEET_HEAD = 28f;
-    private static final float SHEET_FOOT = 26f;
+    private static final float SHEET_HEAD = 26f;
+    private static final float SHEET_FOOT = 24f;
 
     // type sizes
     private static final float NAME_SIZE = 11f;
@@ -511,7 +511,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.shadow(box, shadow, Theme.SHADOW, true);
         Material.menu(c, box, Theme.PANEL_TINT);
         int mist = Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.28f);
-        c.haze(box, Colors.alpha(mist, 0.20f), Theme.ACCENT_2 & 0xFFFFFF,
+        c.haze(box, Colors.alpha(mist, 0.17f), Theme.ACCENT_2 & 0xFFFFFF,
                 (uiTime + seed * 17.31f) % 4096f);
         float smoke = Material.smoke();
         if (smoke > 0.01f) {
@@ -807,7 +807,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             return h + 16f;
         }
         for (int i = 0; i < list.size(); i++) {
-            h += settingHeight(list.get(i), settingW) + (i < list.size() - 1 ? 3f : 0f);
+            h += settingHeight(list.get(i), settingW) + (i < list.size() - 1 ? 2f : 0f);
         }
         return h;
     }
@@ -1531,9 +1531,9 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 float sh = settingHeight(s, settingW);
                 List<Hit> out = (live && cy + sh > pn.bodyY && cy < pn.bodyY + pn.bodyH) ? hits : sink;
                 drawSetting(c, s, contentX, cy, settingW, mx, my, out);
-                cy += sh + 3f;
+                cy += sh + 2f;
                 if (i < list.size() - 1) {
-                    c.rect(contentX + 4f, cy - 1.5f, settingW - 8f, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.06f));
+                    c.rect(contentX + 4f, cy - 1f, settingW - 8f, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.06f));
                 }
             }
         }
@@ -1570,7 +1570,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private float settingHeight(Setting<?> s, float w) {
         if (s instanceof MultiSetting multi) {
             int rows = chipRows(multi, w);
-            return 18f + rows * CHIP_H + (rows - 1) * 5f + 4f;
+            return 16f + rows * CHIP_H + (rows - 1) * 5f + 4f;
         }
         if (s instanceof StringSetting str && str.isEditable()) {
             return 50f;
@@ -1700,7 +1700,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float k = hi <= lo ? 0f : (float) ((num.get() - lo) / (hi - lo));
         float tx = x + 2f;
         float tw = w - 4f;
-        float by = y + NUMBER_H - 11f;
+        float by = y + NUMBER_H - 9f;
         c.fill(Shape.rect(tx, by, tw, 3f, 1.5f), Colors.alpha(Theme.TEXT, 0.10f));
         if (k > 0.001f) {
             c.fill(Shape.rect(tx, by, Math.max(3f, tw * clamp(k, 0f, 1f)), 3f, 1.5f),
@@ -1776,7 +1776,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.text(Fonts.MANROPE, Fonts.MANROPE.trim(multi.label(), LABEL_SIZE, w - 4f), x + 2f, y + 9f,
                 LABEL_SIZE, Theme.TEXT_DIM);
         float cx = x;
-        float cy = y + 18f + CHIP_H * 0.5f;
+        float cy = y + 16f + CHIP_H * 0.5f;
         float limit = x + w;
         for (String opt : multi.options()) {
             String label = ModeSetting.label(opt);
