@@ -441,35 +441,35 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     fast_shot "clickgui_search"
     esc
     # --- 7. the settings pages: the gear in the Client title bar opens the modal on Interface;
-    # the pill rail sits at X11 y=161: Interface 373, Themes 466, Ambience 565, Configs 657,
-    # Accounts 748, Keys 832.
+    # the pill rail sits at X11 y=161: Интерфейс 381, Темы 474, Атмосфера мира 586, Конфиги 709,
+    # Аккаунты 809, Клавиши 910.
     open_clickgui
     xdotool mousemove --sync 1248 46 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_interface"
-    xdotool mousemove --sync 466 161 2>/dev/null || true
+    xdotool mousemove --sync 474 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_themes"
-    xdotool mousemove --sync 565 161 2>/dev/null || true
+    xdotool mousemove --sync 586 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_ambience"
-    xdotool mousemove --sync 657 161 2>/dev/null || true
+    xdotool mousemove --sync 709 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
     fast_shot "clickgui_page_configs"
-    xdotool mousemove --sync 748 161 2>/dev/null || true
+    xdotool mousemove --sync 809 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.2
     fast_shot "clickgui_page_accounts"
-    xdotool mousemove --sync 832 161 2>/dev/null || true
+    xdotool mousemove --sync 910 161 2>/dev/null || true
     sleep 0.4
     xdotool click 1 2>/dev/null || true
     sleep 2.0
@@ -1022,34 +1022,34 @@ xdotool key --clearmodifiers Shift_R 2>/dev/null || true
 sleep 5
 fast_shot clickgui_main
 # --- the settings modal with the page pill rail: the gear sits at the right of the Client title
-# (logical 998,37 -> X11 1248,46); the pill rail is at X11 y=161: Interface 373, Themes 466,
-# Ambience 565, Configs 657, Accounts 748, Keys 832.
+# (logical 998,37 -> X11 1248,46); the pill rail is at X11 y=161: Интерфейс 381, Темы 474,
+# Атмосфера мира 586, Конфиги 709, Аккаунты 809, Клавиши 910.
 xdotool mousemove --sync 1248 46 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 2.0
 fast_shot clickgui_page_interface
-xdotool mousemove --sync 466 161 2>/dev/null || true
+xdotool mousemove --sync 474 161 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 2.0
 fast_shot clickgui_themes
-xdotool mousemove --sync 565 161 2>/dev/null || true
+xdotool mousemove --sync 586 161 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 2.0
 fast_shot clickgui_page_ambience
-xdotool mousemove --sync 657 161 2>/dev/null || true
+xdotool mousemove --sync 709 161 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 2.0
 fast_shot clickgui_page_configs
-xdotool mousemove --sync 748 161 2>/dev/null || true
+xdotool mousemove --sync 809 161 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 2.2
 fast_shot clickgui_page_accounts
-xdotool mousemove --sync 832 161 2>/dev/null || true
+xdotool mousemove --sync 910 161 2>/dev/null || true
 sleep 0.4
 xdotool click 1 2>/dev/null || true
 sleep 2.0
