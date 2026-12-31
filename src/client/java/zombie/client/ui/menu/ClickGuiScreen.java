@@ -2284,7 +2284,7 @@ public final class ClickGuiScreen extends Screen {
                 case "Форма и шейдер блюра" -> "layers";
                 default -> "settings_2";
             };
-            FontManager.SEMIBOLD.drawVCentered(context, m.getName(), innerX, headerY, 20.0f, 13.0f, textPrimary);
+            FontManager.SEMIBOLD.drawVCentered(context, FontManager.SEMIBOLD.trimToWidth(m.getName(), innerW - 24.0f, 13.0f), innerX, headerY, 20.0f, 13.0f, textPrimary);
             IconManager.drawIcon(context, secIcon, innerX + innerW - 14.0f, headerY + 3.0f, 14.0f, ColorUtil.multiplyAlpha(accent, masterAlpha));
             if (showDesc) {
                 String trimmedDesc = FontManager.REGULAR.trimToWidth(m.displayDescription(), innerW, 11.0f);
