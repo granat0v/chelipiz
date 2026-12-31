@@ -347,10 +347,10 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
         // into pale fog colour at the edge, so the glow dissolves instead of ending hard.
         int layers = 14;
         for (int i = layers; i >= 1; i--) {
-            float t = i / (float) layers;
-            float rad = r * (0.35f + 0.65f * t);
-            int col = ColorUtil.lerp(main, 0xFFE9F5F0, t * t);
-            float a = 0.32f * k * (1.0f - t) * (1.0f - t);
+            float frac = i / (float) layers;
+            float rad = r * (0.35f + 0.65f * frac);
+            int col = ColorUtil.lerp(main, 0xFFE9F5F0, frac * frac);
+            float a = 0.32f * k * (1.0f - frac) * (1.0f - frac);
             if (a > 0.003f) {
                 Render2D.circle(cx, cy, rad, alpha(col, a));
             }
