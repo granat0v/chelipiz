@@ -1923,12 +1923,13 @@ public final class ClickGuiScreen extends Screen {
                         });
                         right -= 56.0f;
 
+                        float loadW = Math.max(64.0f, FontManager.MEDIUM.getWidth("Загрузить", 11.0f) + 20.0f);
                         if (isActive) {
                             drawBadge(v, right, mid, "Активен", v.accent);
                         } else {
-                            miniButton(v, right - 64.0f, rowY + 7.0f, 64.0f, 30.0f, "Загрузить", true, () -> loadConfigEntry(entry.name()));
+                            miniButton(v, right - loadW, rowY + 7.0f, loadW, 30.0f, "Загрузить", true, () -> loadConfigEntry(entry.name()));
                         }
-                        right -= 72.0f;
+                        right -= loadW + 8.0f;
 
                         FontManager.SEMIBOLD.drawVCentered(v.context,
                                 FontManager.SEMIBOLD.trimToWidth(entry.name(), Math.max(30.0f, right - x - 12.0f), 12.5f),

@@ -187,7 +187,7 @@ public final class Hud extends Module {
 
         // 7. Keybinds
         showKeybinds = new BoolSetting("Keybinds", true);
-        headerKeybinds = new BoolSetting("Заголовок панели", true);
+        headerKeybinds = new BoolSetting("Заголовок клавиш", true);
         keybindsGroup = add(new ElementGroupSetting(
                 "grp_keybinds", "Keybinds", "keyboard", showKeybinds,
                 headerKeybinds

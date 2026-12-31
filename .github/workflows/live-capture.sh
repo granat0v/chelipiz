@@ -459,11 +459,12 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     sleep 1.8
     fast_shot "clickgui_page_keys"
     esc
-    # --- 8. middle click on the ESP header starts a bind capture («...» badge)
+    # --- 8. middle click on the ESP header starts a bind capture («...» badge);
+    # the «Активные» filter from scene 5 is still on, so ESP is the first card (centre y 180)
     open_clickgui
     click_at $sb_x $cat_visuals 1
     sleep 1.2
-    click_at $col0 $card2 2
+    click_at $col0 $card1 2
     sleep 1.4
     fast_shot "clickgui_bind_modal"
     esc
