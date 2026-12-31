@@ -73,7 +73,7 @@ window.ZOMBIE_PREVIEWS = [
   },
   {
     "id": "clickgui_live_ambience",
-    "title": "ClickGUI · Ambience",
+    "title": "ClickGUI · Атмосфера",
     "category": "interface",
     "description": "Страница «Ambience»: мастер-свитч World ambience и десять слоёв атмосферы со своими свитчами, счётчиками настроек и раскрытием.",
     "image": "real/clickgui_live_ambience.jpg",

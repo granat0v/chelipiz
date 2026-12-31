@@ -3,7 +3,7 @@ window.CLICKGUI_SHOTS = [
     "id": "clickgui_main",
     "group": "window",
     "title": "Колонки категорий",
-    "description": "ClickGUI на английском из живого прогона: шесть колонок со шапкой-плашкой — Search, Combat, Movement, Visuals, Player, Client; строки модулей по 20 логических пикселей, включённые помечены акцентной чертой слева, рядом с именем — бинд.",
+    "description": "ClickGUI из живого прогона: шесть колонок с шапкой-плашкой — Поиск, Бой, Движение, Визуал, Игрок, Клиент; строки модулей по 20 логических пикселей, включённые помечены акцентной чертой слева, рядом с именем — бинд.",
     "image": "shots/clickgui_main.png"
   },
   {
@@ -24,14 +24,14 @@ window.CLICKGUI_SHOTS = [
     "id": "clickgui_popup_right",
     "group": "window",
     "title": "Настройки в колонке Player",
-    "description": "Колонка Player: Refill, Replay, Sounds, AutoEat, Friends и AutoTool — лист раскрывается в своей колонке; у нижней строки он растёт вверх, не толкая список.",
+    "description": "Колонка Игрок: Refill, Replay, Sounds, AutoEat, Friends и AutoTool — лист раскрывается в своей колонке; у нижней строки он растёт вверх, не толкая список.",
     "image": "shots/clickgui_popup_right.png"
   },
   {
     "id": "clickgui_module_menu",
     "group": "menu",
     "title": "Меню модуля",
-    "description": "ПКМ по строке модуля: назначить клавишу, сбросить настройки, включить/выключить, скрыть из колонки.",
+    "description": "ПКМ по строке модуля: назначить бинд, сбросить настройки, выключить, скрыть из папки.",
     "image": "shots/clickgui_module_menu.png"
   },
   {
@@ -45,48 +45,48 @@ window.CLICKGUI_SHOTS = [
     "id": "clickgui_search",
     "group": "menu",
     "title": "Поиск по всем колонкам",
-    "description": "Запрос «esp»: колонки фильтруются разом, панель Search собирает четыре совпадения, вверху — «4 found».",
+    "description": "Запрос «esp»: колонки фильтруются разом, панель Поиск собирает четыре совпадения, вверху — «найдено 4».",
     "image": "shots/clickgui_search.png"
   },
   {
     "id": "clickgui_page_interface",
     "group": "pages",
-    "title": "Настройки · Interface",
-    "description": "Модалка из шестерёнки в шапке Client: пилюльная рейка страниц и секции с иконкой и подписью — Material (меню и HUD, размытие, преломление, кромка, дымка), ClickGUI, Commands.",
+    "title": "Настройки · Интерфейс",
+    "description": "Модалка из шестерёнки в шапке Клиент: пилюльная рейка страниц и секции с иконкой и подписью — Материал (меню и HUD, размытие, преломление, кромка, дымка), ClickGUI, Команды.",
     "image": "shots/clickgui_page_interface.png"
   },
   {
     "id": "clickgui_themes",
     "group": "pages",
-    "title": "Настройки · Themes",
+    "title": "Настройки · Темы",
     "description": "Каталог тем в четыре колонки: обложка, акцент и название; активная тема обведена акцентом.",
     "image": "shots/clickgui_themes.png"
   },
   {
     "id": "clickgui_page_ambience",
     "group": "pages",
-    "title": "Настройки · Ambience",
-    "description": "Страница атмосферы: мастер-свитч «World ambience» и десять слоёв — Sky & light, Snow & frost, Season & leaves, Blood flowers, Rain & wind, Wet ground, Lightning, Air particles, Cinema grading, Event bursts; у каждого свои свитч, счётчик настроек и раскрытие.",
+    "title": "Настройки · Атмосфера",
+    "description": "Страница атмосферы: мастер-свитч «Атмосфера мира» и десять слоёв — Небо и свет, Снег и мороз, Сезон и листва, Кровавые цветы, Дождь и ветер, Мокрая земля, Молния, Воздушные частицы, Кино-градация, Вспышки событий; у каждого свои свитч, счётчик настроек и раскрытие.",
     "image": "shots/clickgui_page_ambience.png"
   },
   {
     "id": "clickgui_page_configs",
     "group": "pages",
-    "title": "Настройки · Configs",
-    "description": "Сохранённые конфиги клиента, поле нового имени и кнопка Create.",
+    "title": "Настройки · Конфиги",
+    "description": "Сохранённые конфиги клиента, поле нового имени и кнопка Создать.",
     "image": "shots/clickgui_page_configs.png"
   },
   {
     "id": "clickgui_page_accounts",
     "group": "pages",
-    "title": "Настройки · Accounts",
+    "title": "Настройки · Аккаунты",
     "description": "Карточка текущего аккаунта, добавление по нику, поиск по списку и активный аккаунт; пустой список — одна строка-подсказка.",
     "image": "shots/clickgui_page_accounts.png"
   },
   {
     "id": "clickgui_page_keys",
     "group": "pages",
-    "title": "Настройки · Keys",
+    "title": "Настройки · Клавиши",
     "description": "Все бинды на мышь и клавиатуру одним списком; пустое состояние подсказывает, как назначить бинд.",
     "image": "shots/clickgui_page_keys.png"
   },
@@ -94,7 +94,7 @@ window.CLICKGUI_SHOTS = [
     "id": "clickgui_bind_modal",
     "group": "pages",
     "title": "Модалка бинда",
-    "description": "Захват клавиши: «Mouse button — Chams», левая кнопка занята, Esc отменяет, Reset очищает бинд.",
+    "description": "Захват клавиши: «Кнопка мыши для Chams», левая кнопка занята, Esc отменяет, «Снять бинд» очищает.",
     "image": "shots/clickgui_bind_modal.png"
   }
 ];

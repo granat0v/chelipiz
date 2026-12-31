@@ -7,20 +7,20 @@ Fabric) в Xvfb-сессии на GitHub Actions — без макетов и д
 
 | Кадр | Что видно |
 | --- | --- |
-| `clickgui_main` | Колонки «Search», Combat, Movement, Visuals, Player, Client со строками по 20 px, включённые помечены чертой, рядом бинд |
+| `clickgui_main` | Колонки «Поиск», Бой, Движение, Визуал, Игрок, Клиент со строками по 20 px, включённые помечены чертой, рядом бинд |
 | `clickgui_folders` | Лист настроек Halo раскрыт под строкой (бумажная карточка вниз от строки) |
-| `clickgui_popup` | Настройки ESP: чипы «Types»/«Targets» и слайдеры (лист вниз) |
-| `clickgui_popup_right` | Настройки в колонке «Player» (нижний лист растёт вверх) |
-| `clickgui_module_menu` | ПКМ-меню модуля |
-| `clickgui_folder_menu` | ПКМ-меню колонки, «Показать скрытые» |
+| `clickgui_popup` | Настройки ESP: чипы «Типы»/«Цели» и слайдеры (лист вниз) |
+| `clickgui_popup_right` | Настройки в колонке «Игрок» (нижний лист растёт вверх) |
+| `clickgui_module_menu` | ПКМ-меню модуля: назначить бинд, сброс, выключить, скрыть из папки |
+| `clickgui_folder_menu` | ПКМ-меню колонки: включить всё, выключить всё, «Показать скрытые» |
 | `clickgui_search` | Поиск «esp» по всем колонкам и счётчик найденного |
-| `clickgui_page_interface` | Настройки → Interface: Material, ClickGUI, Commands |
-| `clickgui_themes` | Настройки → Themes |
-| `clickgui_page_ambience` | Настройки → Ambience: мастер-свитч «World ambience» и десять слоёв атмосферы |
-| `clickgui_page_configs` | Настройки → Configs: список, поле имени, Create |
-| `clickgui_page_accounts` | Настройки → Accounts (пустой список — одна строка-подсказка) |
-| `clickgui_page_keys` | Настройки → Keys: бинды мыши и клавиатуры |
-| `clickgui_bind_modal` | Модалка захвата бинда: «Mouse button — Chams» |
+| `clickgui_page_interface` | Настройки → Интерфейс: Материал, ClickGUI, Команды |
+| `clickgui_themes` | Настройки → Темы |
+| `clickgui_page_ambience` | Настройки → Атмосфера: мастер-свитч «Атмосфера мира» и десять слоёв |
+| `clickgui_page_configs` | Настройки → Конфиги: список, поле имени, «Создать» |
+| `clickgui_page_accounts` | Настройки → Аккаунты (пустой список — одна строка-подсказка) |
+| `clickgui_page_keys` | Настройки → Клавиши: бинды мыши и клавиатуры |
+| `clickgui_bind_modal` | Модалка захвата бинда: «Кнопка мыши для «Chams»» |
 
 ## Что тут лежит
 
@@ -43,8 +43,8 @@ gh workflow run live-capture.yml --ref arena/56c5080f-chelipiz \
 
 Сценарий в `.github/workflows/live-capture.sh` (ветка `AQUA_ONLY_CLICKGUI=1`): правый Shift →
 колонка «Визуал» → настройки под строкой ESP и AutoTool → ПКМ-меню модуля → ПКМ-меню колонки →
-поиск → шестерёнка в шапке «Клиент» и шесть страниц настроек (Interface, Themes, Ambience,
-Configs, Accounts, Keys) → модалка бинда. Окно игры 1280×720 при `guiScale:2` даёт
+поиск → шестерёнка в шапке «Клиент» и шесть страниц настроек (Интерфейс, Темы, Атмосфера,
+Конфиги, Аккаунты, Клавиши) → модалка бинда. Окно игры 1280×720 при `guiScale:2` даёт
 `uiScale` 1.25 (логическое поле 1024×576), то есть X11-координата = логическая × 1.25.
 Каждая сцена закрывает свой слой одним Esc, поэтому окно дальше открывается «с чистого листа».
 

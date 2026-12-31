@@ -571,7 +571,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         for (Setting<?> s : m.settings()) {
             s.reset();
         }
-        say(String.format(t("%s reset to defaults"), t(m.name())), Theme.TEXT_DIM);
+        say(String.format(t("%s reset to defaults"), m.name()), Theme.TEXT_DIM);
     }
 
     private void toggleModule(Module m, boolean on) {
@@ -663,7 +663,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (q.isEmpty()) {
             return true;
         }
-        if (m.name().toLowerCase(Locale.ROOT).contains(q) || t(m.name()).toLowerCase(Locale.ROOT).contains(q)) {
+        if (m.name().toLowerCase(Locale.ROOT).contains(q)) {
             return true;
         }
         if (m.displayDescription().toLowerCase(Locale.ROOT).contains(q)) {
@@ -689,8 +689,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 }
             }
             out.sort((a, b) -> {
-                int c = Integer.compare(t(a.name()).length(), t(b.name()).length());
-                return c != 0 ? c : t(a.name()).compareToIgnoreCase(t(b.name()));
+                int c = Integer.compare(a.name().length(), b.name().length());
+                return c != 0 ? c : a.name().compareToIgnoreCase(b.name());
             });
             return out;
         }
@@ -702,8 +702,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         // rows are stacked like a ragged shelf: short names on top, longer ones below, and a
         // column reads as a quiet staircase instead of a wall of equal bars
         out.sort((a, b) -> {
-            int c = Integer.compare(t(a.name()).length(), t(b.name()).length());
-            return c != 0 ? c : t(a.name()).compareToIgnoreCase(t(b.name()));
+            int c = Integer.compare(a.name().length(), b.name().length());
+            return c != 0 ? c : a.name().compareToIgnoreCase(b.name());
         });
         return out;
     }
@@ -712,7 +712,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (q.isEmpty()) {
             return "";
         }
-        if (m.name().toLowerCase(Locale.ROOT).contains(q) || t(m.name()).toLowerCase(Locale.ROOT).contains(q)
+        if (m.name().toLowerCase(Locale.ROOT).contains(q)
                 || m.displayDescription().toLowerCase(Locale.ROOT).contains(q)) {
             return "";
         }
@@ -1231,7 +1231,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             } else if (on) {
                 c.rect(x + 4f, cy + 4f, 2f, PANEL_ROW - 8f, 1f, Colors.alpha(Theme.accent, 0.75f));
             }
-            String name = Fonts.TEXT.trim(t(m.name()), PANEL_NAME, Math.max(24f, pn.w - 22f - 18f));
+            String name = Fonts.TEXT.trim(m.name(), PANEL_NAME, Math.max(24f, pn.w - 22f - 18f));
             c.text(on ? Fonts.TEXT_BOLD : Fonts.TEXT, name, x + 10f, rowMid, PANEL_NAME,
                     on || overRow || opened ? Theme.TEXT : Theme.TEXT_DIM);
             if (!settingHit(m, low).isEmpty()) {
@@ -1788,7 +1788,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (Memory.hidden(m.name())) {
             items.add(MenuItem.of(t("Show in folder"), () -> {
                 Memory.setHidden(m.name(), false);
-                say(t(m.name()) + " — " + t("Show in folder"));
+                say(m.name() + " — " + t("Show in folder"));
             }));
         } else {
             items.add(MenuItem.of(t("Hide from folder"), () -> {
@@ -1796,7 +1796,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 if (m.name().equals(openName)) {
                     foldSheet();
                 }
-                say(t(m.name()) + " — " + t("Hide from folder"));
+                say(m.name() + " — " + t("Hide from folder"));
             }));
         }
         openMenu(mx, my, items);
@@ -2471,7 +2471,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
                 c.textCentered(Fonts.MONO, bind, kx + kw * 0.5f, mid, KEYCAP_SIZE, Theme.TEXT_DIM);
                 float tx = x + 12f;
                 float textW = Math.max(30f, kx - 10f - tx);
-                c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(t(m.name()), ROW_NAME_SIZE, textW), tx, mid - 7f,
+                c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(m.name(), ROW_NAME_SIZE, textW), tx, mid - 7f,
                         ROW_NAME_SIZE, m.isEnabled() ? Theme.TEXT : Theme.TEXT_DIM);
                 c.text(Fonts.TEXT, Fonts.TEXT.trim(t(m.category().title()), ROW_SUB_SIZE, textW), tx, mid + 7f,
                         ROW_SUB_SIZE, Theme.TEXT_FAINT);
@@ -2502,7 +2502,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private String bindModalTitle() {
         if (bindModule != null) {
-            return t("Mouse button") + " — " + t(bindModule.name());
+            return t("Mouse button") + " — " + bindModule.name();
         }
         if (bindSetting != null) {
             return t("Mouse button") + " — " + bindSetting.label();
@@ -2514,7 +2514,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (bindModule != null) {
             bindModule.bind().set(code);
             ModuleManager.save();
-            say(t(bindModule.name()) + " → " + KeyNames.name(code), Theme.accent);
+            say(bindModule.name() + " → " + KeyNames.name(code), Theme.accent);
         } else if (bindSetting != null) {
             bindSetting.set(code);
             ModuleManager.save();
@@ -2527,7 +2527,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (bindModule != null) {
             bindModule.bind().set(BindSetting.NONE);
             ModuleManager.save();
-            say(String.format(t("Removed bind from %s"), t(bindModule.name())), Theme.TEXT_DIM);
+            say(String.format(t("Removed bind from %s"), bindModule.name()), Theme.TEXT_DIM);
         } else if (bindSetting != null) {
             bindSetting.set(BindSetting.NONE);
             ModuleManager.save();
@@ -2804,7 +2804,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private void drawStringModal(Canvas c, float mx, float my) {
         String title = promptSetting == null ? "" : promptSetting.label();
         String hint = promptSetting == null || promptSetting.getDescription() == null
-                ? "" : promptSetting.getDescription();
+                ? "" : t(promptSetting.getDescription());
         float mw = Math.min(340f, screenW - 24f);
         float mh = 132f;
         modalW = mw;
@@ -3188,7 +3188,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
             if (m.bind().key() == code) {
                 toggleModule(m, !m.isEnabled());
-                say(t(m.name()) + " — " + (m.isEnabled() ? t("on") : t("off")),
+                say(m.name() + " — " + (m.isEnabled() ? t("on") : t("off")),
                         m.isEnabled() ? Theme.accent : Theme.TEXT_DIM);
                 return;
             }
