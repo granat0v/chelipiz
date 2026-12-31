@@ -88,7 +88,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     private static final float MARGIN_X = 56f;
     private static final float COL_TOP = 44f;
     /** Clear space kept under the columns for the hotbar. */
-    private static final float BOTTOM_CLEAR = 10f;
+    private static final float BOTTOM_CLEAR = 38f;
     private static final float HEAD_H = 30f;
     private static final float ROW_H = 22f;
     private static final float PAGE_ROW_H = 24f;
@@ -549,8 +549,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         return COL_TOP + Math.min(44f, Math.max(0f, screenH - DESIGN_H) * 0.35f);
     }
 
-    private float panelMaxHeight(float y) {
-        return Math.max(120f, screenH - y - BOTTOM_CLEAR);
+    private float panelMaxHeight(float y, float clear) {
+        return Math.max(120f, screenH - y - clear);
     }
 
     private static float clamp(float v, float lo, float hi) {
@@ -1097,7 +1097,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float rowsY = fieldY + fieldH + 8f;
         float required = blank ? rowsY - pn.y + 16f
                 : rowsY - pn.y + pn.list.size() * ROW_H + 8f;
-        float maxH = panelMaxHeight(pn.y);
+        float maxH = panelMaxHeight(pn.y, BOTTOM_CLEAR);
         pn.h = clamp(required, HEAD_H + 7f + fieldH + 24f, maxH);
         pn.scrollMax = Math.max(0f, required - pn.h);
         updateScroll(pn);
@@ -1191,7 +1191,18 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         boolean searching = !query.toString().trim().isEmpty();
         float required = categoryRequired(pn, open, settings);
-        float maxH = panelMaxHeight(pn.y);
+        // with a sheet open (or still folding back) the column may grow almost to the screen
+        // edge so the whole sheet fits; without one it stops above the hotbar
+        boolean sheetBusy = open != null;
+        if (!sheetBusy) {
+            for (Module m : pn.list) {
+                if (unfoldOut.contains(m.name()) && sheetK(m.name()) > 0.002f) {
+                    sheetBusy = true;
+                    break;
+                }
+            }
+        }
+        float maxH = panelMaxHeight(pn.y, sheetBusy ? 10f : BOTTOM_CLEAR);
         float floor = pn.list.isEmpty()
                 ? HEAD_H + (searching ? 10f : 38f)
                 : HEAD_H + 5f + ROW_H + 8f;
@@ -1237,7 +1248,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         }
         float rowsY = pn.y + HEAD_H + 5f;
         float required = HEAD_H + 5f + shownPages.size() * PAGE_ROW_H + 8f;
-        pn.h = Math.min(Math.max(required, HEAD_H + 38f), panelMaxHeight(pn.y));
+        pn.h = Math.min(Math.max(required, HEAD_H + 38f), panelMaxHeight(pn.y, BOTTOM_CLEAR));
         pn.scrollMax = 0f;
         pn.scroll = 0f;
         pn.scrollTarget = 0f;
@@ -3155,7 +3166,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             int index = pn.list.indexOf(m);
             if (index >= 0) {
                 float rowTop = HEAD_H + 5f + index * ROW_H;
-                float viewH = pn.bodyH > 0f ? pn.bodyH : panelMaxHeight(pn.y) - HEAD_H;
+                float viewH = pn.bodyH > 0f ? pn.bodyH : panelMaxHeight(pn.y, BOTTOM_CLEAR) - HEAD_H;
                 down = rowTop < HEAD_H + 5f + viewH * 0.52f;
             }
         }
