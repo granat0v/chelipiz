@@ -194,6 +194,172 @@ EOF
 if [ -n "${AQUA_MODULES_JSON:-}" ]; then
     printf '%s\n' "$AQUA_MODULES_JSON" > "$RUN/config/zombie/modules.json"
 elif [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": false},
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "TargetEsp": {"enabled": true},
+  "Esp": {"enabled": true},
+  "BlockEsp": {"enabled": true},
+  "SwingAnimation": {"enabled": true},
+  "Interface": {"enabled": true}
+}
+EOF
+    # two hidden modules so the folder menu has something to bring back
+    printf 'hidden=Trails,Halo\n' > "$RUN/config/zombie/clickgui.properties"
+    mkdir -p "$RUN/Zombie/configs"
+    printf '%s\n' '{"theme":"Midnight","modules":{}}' > "$RUN/Zombie/configs/PvP.ac"
+    printf '%s\n' '{"theme":"Midnight","modules":{}}' > "$RUN/Zombie/configs/Хайп.ac"
+elif [ "${AQUA_ONLY_ATMO:-}" = "1" ] || [ "${AQUA_ONLY_FOGSTYLES:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": true},
+  "Ambience": {
+    "enabled": true,
+    "settings": {
+      "Rain trigger": "Always",
+      "Rain amount": 85,
+      "Wet weather": "Always",
+      "Puddle spread": 62,
+      "Snow amount": 85
+    }
+  },
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
+elif [ "${AQUA_ONLY_NEW:-}" = "1" ] || [ "${AQUA_ONLY_SKIES:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": true},
+  "Ambience": {"enabled": true},
+  "Crosshair": {"enabled": true},
+  "FullBright": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "SwingAnimation": {
+    "enabled": true,
+    "settings": {
+      "Swing mode": "Self",
+      "Swing speed": 0.35,
+      "Swing power": 120
+    }
+  },
+  "CustomHand": {
+    "enabled": true,
+    "settings": {
+      "Hand preset": "Sword 1.8",
+      "Shield scale": 0.72,
+      "Shield Y": -0.14
+    }
+  },
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
+    cat > "$RUN/config/zombie/hud.json" <<'EOF'
+{
+  "target": {
+    "x": 0.5,
+    "y": 0.56,
+    "visible": true,
+    "settings": {
+      "Стиль": "Кольцо HP"
+    }
+  },
+  "lyrics": {
+    "x": 0.5,
+    "y": 0.78,
+    "visible": true,
+    "settings": {
+      "Режим": "В строчку",
+      "Ширина": 300,
+      "Размер шрифта": 10.0,
+      "Фон": true
+    }
+  },
+  "media": {
+    "x": 0.02,
+    "y": 0.25,
+    "visible": true,
+    "settings": {
+      "Стиль текста": "Отдельно"
+    }
+  }
+}
+EOF
+elif [ "${AQUA_AMBIENCE_SHOWCASE:-}" = "1" ]; then
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Ambience": {"enabled": true},
+  "Hud": {"enabled": true},
+  "Crosshair": {"enabled": false},
+  "FullBright": {"enabled": false},
+  "Weather": {"enabled": false},
+  "BetterMinecraft": {"enabled": true},
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
+else
+    cat > "$RUN/config/zombie/modules.json" <<'EOF'
+{
+  "Hud": {"enabled": true},
+  "Crosshair": {"enabled": true},
+  "FullBright": {"enabled": true},
+  "Sprint": {"enabled": true},
+  "Weather": {"enabled": true},
+  "BetterMinecraft": {"enabled": true},
+  "AutoTotem": {"enabled": true},
+  "NoFall": {"enabled": true},
+  "ClickGui": {"enabled": false},
+  "Interface": {"enabled": true}
+}
+EOF
+fi
+
+# ------------------------------------------------------------------ launch client
+env -u CI gradle clean runClient --no-daemon --console=plain \
+    --args="--quickPlaySingleplayer AquaWorld --width 1280 --height 720" \
+    > "$CAP/gradle.log" 2>&1 &
+GAME_PID=$!
+
+for i in $(seq 1 90); do
+    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then
+        echo "Gradle build failed; aborting capture"
+        exit 1
+    fi
+    WID="$(find_window)"
+    if [ -n "$WID" ]; then break; fi
+    if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
+    sleep 5
+done
+
+if [ -n "$WID" ]; then
+    WID_DEC=$((16#${WID#0x}))
+    wmctrl -i -r "$WID" -b add,fullscreen 2>/dev/null || true
+    wmctrl -i -r "$WID" -b add,maximized_vert,maximized_horz 2>/dev/null || true
+    focus_window
+    sleep 2
+    shot splash_vanilla
+fi
+
+for i in $(seq 1 90); do
+    if grep -qE 'присоединился к игре|joined the game|Time elapsed:' "$CAP/gradle.log" 2>/dev/null; then break; fi
+    if grep -q 'BUILD FAILED' "$CAP/gradle.log" 2>/dev/null; then break; fi
+    if ! kill -0 "$GAME_PID" 2>/dev/null; then break; fi
+    sleep 5
+done
+sleep 20
+
+focus_window
+shot hud_ingame
+
+if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     echo "=== Running ClickGUI showcase (windowed aqua UI) ==="
     focus_window
     # Window 1280x720 with guiScale 2: logical field 640x360, X11 pixel = logical * 2.

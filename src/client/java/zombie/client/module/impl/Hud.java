@@ -137,7 +137,7 @@ public final class Hud extends Module {
         // 2. MediaPlayer
         showMedia = new BoolSetting("MediaPlayer", true);
         mediaPlacement = new ModeSetting("Расположение", "Под островком", "Под островком", "Свободно");
-        headerMedia = (BoolSetting) new BoolSetting("Заголовок панели", true)
+        headerMedia = (BoolSetting) new BoolSetting("Заголовок медиа", true)
                 .visibleWhen(() -> mediaPlacement.is("Свободно"));
         mediaControls = new BoolSetting("Кнопки управления", true);
         mediaDynamicAccent = new BoolSetting("Оттенок обложки", true);
@@ -148,7 +148,7 @@ public final class Hud extends Module {
 
         // 3. Target HUD
         showTarget = new BoolSetting("Target HUD", true);
-        headerTarget = new BoolSetting("Заголовок панели", true);
+        headerTarget = new BoolSetting("Заголовок цели", true);
         target3dModel = new BoolSetting("3D модель цели", true);
         targetShowDistance = new BoolSetting("Дистанция до цели", true);
         targetShowEquipment = new BoolSetting("Экипировка цели", true);
@@ -159,7 +159,7 @@ public final class Hud extends Module {
 
         // 4. Potions
         showPotions = new BoolSetting("Potions", true);
-        headerPotions = new BoolSetting("Заголовок панели", true);
+        headerPotions = new BoolSetting("Заголовок зелий", true);
         potionsCompact = new BoolSetting("Минималистичный вид", true);
         potionsScarletBad = new BoolSetting("Алый для негативных", true);
         potionsGroup = add(new ElementGroupSetting(
@@ -169,7 +169,7 @@ public final class Hud extends Module {
 
         // 5. Cooldowns
         showCooldowns = new BoolSetting("Cooldowns", true);
-        headerCooldowns = new BoolSetting("Заголовок панели", true);
+        headerCooldowns = new BoolSetting("Заголовок кулдаунов", true);
         cooldownsBar = new BoolSetting("Полоса таймера", true);
         cooldownsGroup = add(new ElementGroupSetting(
                 "grp_cooldowns", "Cooldowns", "timer", showCooldowns,
@@ -178,7 +178,7 @@ public final class Hud extends Module {
 
         // 6. Inventory
         showInventory = new BoolSetting("Inventory", true);
-        headerInventory = new BoolSetting("Заголовок панели", true);
+        headerInventory = new BoolSetting("Заголовок инвентаря", true);
         inventoryCellBg = new BoolSetting("Фон ячеек", true);
         inventoryGroup = add(new ElementGroupSetting(
                 "grp_inventory", "Inventory", "package_box", showInventory,
