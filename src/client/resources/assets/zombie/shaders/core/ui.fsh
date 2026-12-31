@@ -317,21 +317,32 @@ vec3 burnFront(vec3 accent, float heat) {
 // iso-line u = t, bent by two octaves of value noise so it wanders like fire. Returns the colour of
 // the sheet and the alpha of the part that is still covered (1 = covered, 0 = burnt away).
 vec4 burnSheet(vec2 q, float u, float t, float heat, vec3 accent, vec3 sheet) {
-    float n = wpFbm(q * 3.1 + vec2(7.3, 2.1)) * 0.62 + wpFbm(q * 7.4 - vec2(1.9, 5.7)) * 0.26;
-    float field = u + (n - 0.42) * 0.85;
+    // two octaves: broad tongues that wander plus a fine grain that breaks the front into embers
+    float n = wpFbm(q * 2.9 + vec2(7.3, 2.1)) * 0.68 + wpFbm(q * 8.5 - vec2(1.9, 5.7)) * 0.32;
+    float field = u + (n - 0.46) * 0.92;
     // the front sweeps past both ends of the field, so the first pixels go early and the last late
-    float front = t * 2.1 - 0.55;
+    float front = t * 2.25 - 0.62;
     float delta = field - front;          // > 0: still covered, < 0: already burnt away
-    float covered = smoothstep(-0.012, 0.024, delta);
-    // the ember band hugs the front: a wide soft halo and a narrow bright core
-    float band = 1.0 - smoothstep(0.0, 0.085, abs(delta + 0.014));
-    float core = 1.0 - smoothstep(0.0, 0.030, abs(delta + 0.008));
-    vec3 scorch = mix(sheet, sheet * 0.30, 0.70);
+    float covered = smoothstep(-0.014, 0.020, delta);
     vec3 glow = burnFront(accent, heat);
-    vec3 rgb = mix(sheet, scorch, band);
-    rgb = mix(rgb, glow, clamp(band * 0.80, 0.0, 1.0));
-    rgb = mix(rgb, glow * 1.4, clamp(core * (0.30 + 0.70 * heat), 0.0, 1.0));
-    float alpha = max(covered, clamp(band * 0.9 + core * 0.5, 0.0, 1.0));
+    // scorch trail: the sheet just behind the front is blackened before it finally lets go
+    float scorch = clamp(1.0 - abs(delta + 0.055) / 0.10, 0.0, 1.0);
+    scorch *= clamp(1.0 - abs(delta + 0.055) / 0.10, 0.0, 1.0);
+    vec3 rgb = mix(sheet, sheet * 0.26, scorch * 0.85);
+    // ember halo ahead of the front (the cover glows before it catches) and the bright core line on it
+    float ahead = clamp(delta, 0.0, 1.0);
+    float halo = delta > 0.0 ? exp(-ahead * ahead / 0.006) * heat : 0.0;
+    float core = exp(-pow(delta + 0.006, 2.0) / 0.00055);
+    rgb += glow * (halo * 0.30 + core * (0.35 + 0.85 * heat));
+    // sparks: sparse hot cells just ahead of the front, crawling with it as it moves
+    vec2 cell = floor(q * 17.0 + vec2(3.7, 9.1));
+    float h = wpHash(cell);
+    float spark = step(0.94, h) * (1.0 - smoothstep(0.0, 0.10, ahead)) * step(0.001, ahead);
+    rgb += mix(glow, vec3(1.0, 0.93, 0.78), 0.45) * spark * (0.4 + 0.9 * heat);
+    // the bright parts spill over the burnt side, the already-revealed panel is lit by the passing front
+    float spill = exp(-pow(delta + 0.03, 2.0) / 0.004);
+    rgb += glow * spill * 0.18 * heat;
+    float alpha = max(covered, clamp(core * 0.5 + halo * 0.45 + spark * 0.7 + spill * 0.25, 0.0, 1.0));
     // the last of the sheet goes out completely, so nothing lingers once the burn is done
     alpha *= 1.0 - smoothstep(0.90, 1.0, t);
     return vec4(rgb, clamp(alpha, 0.0, 1.0));
@@ -487,19 +498,25 @@ void main() {
         vec2 q = vec2(p.x - px, (p.y - y) / sqrt(1.0 + slope * slope));
         alpha *= coverage(length(q) - hw);
     } else if (kind == 16) {
-        // haze: the fill drifts between two colors in soft slow blobs, with a faint sheen along the top.
-        // vExtra.z time, vExtra.w second color as 0xRRGGBB
+        // haze: domain-warped fbm mist drifting between two colours. The warp makes the banks
+        // curl and stretch like real fog instead of sliding sine bands; density follows the same
+        // field, so thick banks also take more of the light, and a faint sheen leaks through the
+        // thin patches from the top-left. vExtra.z time, vExtra.w second colour as 0xRRGGBB.
         float d = shapeDistance(p);
         float c2 = vExtra.w;
         vec3 second = vec3(floor(c2 / 65536.0), mod(floor(c2 / 256.0), 256.0), mod(c2, 256.0)) / 255.0;
         vec2 uv = p / max(vShape.xy, vec2(1.0));
         float t = vExtra.z;
-        float n = 0.5 + 0.25 * sin(uv.x * 2.3 + t * 0.9 + sin(uv.y * 1.7 - t * 0.6))
-                      + 0.25 * sin(uv.x * -1.4 + uv.y * 1.9 - t * 0.7);
-        rgb = mix(vColor.rgb, second, smoothstep(0.15, 0.85, n));
-        float sheen = (1.0 - smoothstep(-1.0, 0.0, uv.y)) * 0.12;
+        vec2 q = uv * 1.45 + vec2(t * 0.020, -t * 0.012);
+        vec2 warp = vec2(wpFbm(q + vec2(0.0, t * 0.007)),
+                         wpFbm(q + vec2(5.2, 1.3) - vec2(t * 0.005, 0.0)));
+        float n = wpFbm(q + 1.9 * (warp - 0.5) + vec2(-t * 0.015, t * 0.009));
+        float banks = smoothstep(0.20, 0.80, n);
+        rgb = mix(vColor.rgb, second, banks);
+        float sheen = pow(clamp(0.55 - 0.28 * (uv.x + uv.y), 0.0, 1.0), 2.0) * 0.12 * (1.0 - banks);
         rgb += sheen;
-        alpha *= coverage(d);
+        float density = 0.42 + 0.58 * smoothstep(0.12, 0.88, n);
+        alpha *= coverage(d) * density;
     } else if (kind == 17) {
         // gradient fill. vShape.w mode: 0 vertical (own color at the top), 1 horizontal (own color at the
         // left), 2 horizontal fading out toward both ends. vExtra.z end alpha (relative), vExtra.w end rgb
