@@ -486,23 +486,25 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         if (a <= 0.004f) {
             return;
         }
-        c.fill(Shape.rect(0f, 0f, w, h), Colors.alpha(scrimColor(), 0.42f * a));
+        c.fill(Shape.rect(0f, 0f, w, h), Colors.alpha(scrimColor(), 0.30f * a));
 
         float t = uiTime;
-        Shape board = Shape.rect(6f, 22f, Math.max(10f, w - 12f), Math.max(10f, h - 40f), 26f);
-        int mistA = Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.20f);
-        c.haze(board, Colors.alpha(mistA, 0.48f * a), Theme.ACCENT_2 & 0xFFFFFF, t % 4096f);
+        // the mist covers the whole frame edge to edge (extended past the borders, so no board
+        // edge is ever visible) and stays a whisper over the world, not a slab over it
+        Shape board = Shape.rect(-48f, -48f, w + 96f, h + 96f);
+        int mistA = Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.18f);
+        c.haze(board, Colors.alpha(mistA, 0.24f * a), Theme.ACCENT_2 & 0xFFFFFF, t % 4096f);
 
         // slow accent glows breathing inside the mist, each on its own drift period and depth
         glowOrb(c, w * 0.26f + (float) Math.sin(t * 0.11) * 46f + parallaxX * 7f,
                 h * 0.30f + (float) Math.cos(t * 0.073) * 30f + parallaxY * 5f,
-                95f, Theme.accent, 0.15f * (0.85f + 0.15f * (float) Math.sin(t * 0.23)) * a);
+                95f, Theme.accent, 0.10f * (0.85f + 0.15f * (float) Math.sin(t * 0.23)) * a);
         glowOrb(c, w * 0.74f + (float) Math.cos(t * 0.091 + 2.1) * 54f - parallaxX * 5f,
                 h * 0.60f + (float) Math.sin(t * 0.063 + 1.3) * 34f - parallaxY * 4f,
-                125f, Theme.ACCENT_2, 0.12f * (0.85f + 0.15f * (float) Math.sin(t * 0.19 + 2.0)) * a);
+                125f, Theme.ACCENT_2, 0.08f * (0.85f + 0.15f * (float) Math.sin(t * 0.19 + 2.0)) * a);
         glowOrb(c, w * 0.50f + (float) Math.sin(t * 0.052 + 4.0) * 74f,
                 h * 0.88f + (float) Math.cos(t * 0.081 + 0.7) * 18f,
-                85f, Theme.accent, 0.10f * (0.85f + 0.15f * (float) Math.sin(t * 0.27 + 4.0)) * a);
+                85f, Theme.accent, 0.07f * (0.85f + 0.15f * (float) Math.sin(t * 0.27 + 4.0)) * a);
     }
 
     private static void glowOrb(Canvas c, float cx, float cy, float radius, int argb, float alpha) {
@@ -553,7 +555,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     private float panelMaxHeight(float y) {
-        return Math.max(96f, screenH - y - 16f);
+        // the bottom 54 units stay clear for the hotbar, so no column ever slides under it
+        return Math.max(96f, screenH - y - 54f);
     }
 
     private static float clamp(float v, float lo, float hi) {
@@ -1207,9 +1210,15 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         boolean searching = !query.toString().trim().isEmpty();
         float required = categoryRequired(pn, open, settings);
         float maxH = panelMaxHeight(pn.y);
-        float floor = pn.list.isEmpty()
-                ? HEAD_H + (searching ? 10f : 38f)
-                : HEAD_H + ROW_H * 2f + 10f;
+        float floor;
+        if (pn.cat == Category.CLIENT && pn.list.isEmpty() && !searching) {
+            // three shortcut rows under the header
+            floor = HEAD_H + 5f + ROW_H * 3f + 8f;
+        } else if (pn.list.isEmpty()) {
+            floor = HEAD_H + (searching ? 10f : 38f);
+        } else {
+            floor = HEAD_H + 5f + ROW_H + 8f;
+        }
         pn.h = Math.min(Math.max(required, floor), maxH);
         pn.scrollMax = Math.max(0f, required - pn.h);
         updateScroll(pn);
