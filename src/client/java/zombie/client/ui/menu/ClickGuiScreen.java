@@ -814,7 +814,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     /** Width settings are drawn at inside a sheet of a column this wide (paper padding included). */
     private static float sheetSettingW(float panelW) {
-        return panelW - 12f - 16f;
+        return panelW - 10f - 12f;
     }
 
     // ---------------------------------------------------------------- frame render
@@ -1484,8 +1484,8 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             top = bottom - shown;
         }
 
-        float sx = x + 6f;
-        float sw = pn.w - 12f;
+        float sx = x + 5f;
+        float sw = pn.w - 10f;
         Shape paper = Shape.rect(sx, top, sw, Math.max(0f, bottom - top), 10f);
         c.shadow(paper, 8f, Colors.alpha(Theme.SHADOW, 0.45f), true);
         c.fill(paper, sheetSurface());
@@ -1495,7 +1495,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         float slide = (1f - clamp(k, 0f, 1f)) * (down ? -2f : 2f);
         c.pushAlpha(clamp(k * 1.7f - 0.25f, 0f, 1f));
         c.pushTranslate(0f, slide);
-        float contentX = sx + 8f;
+        float contentX = sx + 6f;
         float sy = (down ? top + 5f : bottom - blockH - 5f);
         boolean live = open && k > 0.55f;
 
@@ -1543,21 +1543,25 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             }
         }
 
-        // foot: Reset (left) and Hide (right), two quiet text buttons
+        // foot: Reset (left) and Hide (right), two quiet measured text buttons
         float footY = cy + 1f;
-        boolean overReset = live && inside(mx, my, contentX, footY, 74f, SHEET_FOOT);
-        boolean overHide = live && inside(mx, my, contentX + settingW - 74f, footY, 74f, SHEET_FOOT);
-        c.icon(Icons.REFRESH, contentX + 11f, footY + SHEET_FOOT * 0.5f, 10f,
-                overReset ? Theme.accent : Theme.TEXT_FAINT);
-        c.text(Fonts.MONT_XB, "Reset", contentX + 19f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
+        float resetW = Fonts.MONT_XB.width("Reset", SMALL_SIZE) + 14f;
+        float hideW = Fonts.MONT_XB.width("Hide", SMALL_SIZE) + 14f;
+        boolean overReset = live && inside(mx, my, contentX, footY, resetW, SHEET_FOOT);
+        boolean overHide = live && inside(mx, my, contentX + settingW - hideW, footY, hideW, SHEET_FOOT);
+        c.text(Fonts.MONT_XB, "Reset", contentX + 2f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
                 overReset ? Theme.TEXT : Theme.TEXT_DIM);
-        c.icon(Icons.EYE_OFF, contentX + settingW - 63f, footY + SHEET_FOOT * 0.5f, 10f,
-                overHide ? Theme.WARN : Theme.TEXT_FAINT);
-        c.text(Fonts.MONT_XB, "Hide", contentX + settingW - 55f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
+        if (overReset) {
+            c.rect(contentX + 2f, footY + SHEET_FOOT - 4f, resetW - 8f, 1.5f, 0.75f, Theme.accent);
+        }
+        c.textRight(Fonts.MONT_XB, "Hide", contentX + settingW - 2f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
                 overHide ? Theme.WARN : Theme.TEXT_DIM);
+        if (overHide) {
+            c.rect(contentX + settingW - 2f - hideW + 8f, footY + SHEET_FOOT - 4f, hideW - 8f, 1.5f, 0.75f, Theme.WARN);
+        }
         if (live) {
-            hits.add(new Hit(contentX, footY, 74f, SHEET_FOOT, () -> resetModule(m)));
-            hits.add(new Hit(contentX + settingW - 74f, footY, 74f, SHEET_FOOT, () -> {
+            hits.add(new Hit(contentX, footY, resetW, SHEET_FOOT, () -> resetModule(m)));
+            hits.add(new Hit(contentX + settingW - hideW, footY, hideW, SHEET_FOOT, () -> {
                 Memory.setHidden(m.name(), true);
                 foldSheet();
                 say(m.name() + " hidden from the " + categoryTitle(m.category()) + " column");
