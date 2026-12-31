@@ -3,11 +3,11 @@ package zombie.client.module;
 import zombie.client.render.font.Icons;
 
 public enum Category {
-    COMBAT("Combat", Icons.SWORD),
-    MOVEMENT("Movement", Icons.RUN),
-    VISUALS("Visuals", Icons.EYE),
-    PLAYER("Player", Icons.USER),
-    CLIENT("Client", Icons.SETTINGS);
+    COMBAT("Бой", Icons.SWORD),
+    MOVEMENT("Движение", Icons.RUN),
+    VISUALS("Визуал", Icons.EYE),
+    PLAYER("Игрок", Icons.USER),
+    CLIENT("Клиент", Icons.SETTINGS);
 
     private final String title;
     private final int icon;

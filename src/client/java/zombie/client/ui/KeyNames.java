@@ -17,7 +17,7 @@ public final class KeyNames {
                 default -> "Mouse " + (button + 1);
             };
         }
-        // Always return physical US-English key names regardless of the OS keyboard layout (e.g. never the Cyrillic letter for R)
+        // Always return physical US-English key names regardless of the OS keyboard layout (e.g. never Cyrillic "К" for R)
         if (key >= GLFW.GLFW_KEY_A && key <= GLFW.GLFW_KEY_Z) {
             return String.valueOf((char) ('A' + (key - GLFW.GLFW_KEY_A)));
         }

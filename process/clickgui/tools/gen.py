@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Builds process/clickgui/src/data.js from the real client source.
 
-The lab mirrors the in-game ClickGUI, which is written in English: module names,
-descriptions, settings and theme names all come straight from the source, with
-no translation table applied.
+The lab mirrors the in-game ClickGUI: module names stay English in the source,
+everything the interface shows goes through the Russian table in
+src/client/resources/assets/zombie/lang/ru.json (Lang.t in the client).
 
 Reads:
   src/client/java/zombie/client/module/impl/**/*.java  module names, descriptions, categories, settings
+  src/client/resources/assets/zombie/lang/ru.json      Russian translations
   src/client/java/zombie/client/module/impl/visual/Ambience.java  the atmosphere layers
   src/client/java/zombie/client/module/impl/InterfaceModule.java  named material constants
   src/client/java/zombie/client/ui/theme/Presets.java   built-in themes
@@ -26,12 +27,14 @@ ROOT = Path(__file__).resolve().parents[3]
 HERE = Path(__file__).resolve().parents[1]
 OUT = HERE / "src" / "data.js"
 
+LANG = json.loads((ROOT / "src/client/resources/assets/zombie/lang/ru.json").read_text(encoding="utf-8"))
+
 CATS = {
-    "COMBAT": "Combat",
-    "MOVEMENT": "Movement",
-    "VISUALS": "Visuals",
-    "PLAYER": "Player",
-    "CLIENT": "Client",
+    "COMBAT": "Бой",
+    "MOVEMENT": "Движение",
+    "VISUALS": "Визуал",
+    "PLAYER": "Игрок",
+    "CLIENT": "Клиент",
 }
 
 MOD_ORDER = ["FakePlayer", "Sprint", "TargetEsp", "Breadcrumbs", "Esp", "Chams", "HandChams",
@@ -46,8 +49,8 @@ DEFAULT_ON = {"InterfaceModule"}
 
 
 def tr(text: str) -> str:
-    """Identity: the client speaks English, so the real strings go into the data as they are."""
-    return text
+    """The Russian table of the client, same as Lang.t: missing keys fall back to the source."""
+    return LANG.get(text, text)
 
 
 def find_files():
@@ -67,36 +70,37 @@ MULTI_RE = re.compile(r'new\s+MultiSetting\(\s*"([^"]+)",\s*(?:List\.of\(([^)]*)
 COLOR_RE = re.compile(r'new\s+ColorSetting\(\s*"([^"]+)",\s*0x([0-9A-Fa-f]{8})')
 
 
-def parse_settings(src: str):
+def parse_settings(src: str, translate: bool = True):
+    tr_ = tr if translate else (lambda t: t)
     found = []
     for m in NUM_RE.finditer(src):
         name, default, lo, hi, step, positional, suffix = m.groups()
-        found.append((m.start(), {"t": "num", "n": tr(name), "v": float(default), "min": float(lo),
+        found.append((m.start(), {"t": "num", "n": tr_(name), "v": float(default), "min": float(lo),
                                   "max": float(hi), "step": float(step), "s": suffix or positional or ""}))
     for m in BOOL_RE.finditer(src):
-        found.append((m.start(), {"t": "bool", "n": tr(m.group(1)), "v": m.group(2) == "true"}))
+        found.append((m.start(), {"t": "bool", "n": tr_(m.group(1)), "v": m.group(2) == "true"}))
     for m in MODE_RE.finditer(src):
         opts = [m.group(2)] + re.findall(r'"([^"]+)"', m.group(3) or "")
-        found.append((m.start(), {"t": "mode", "n": tr(m.group(1)), "v": tr(m.group(2)),
-                                   "opts": list(dict.fromkeys(tr(o) for o in opts))}))
+        found.append((m.start(), {"t": "mode", "n": tr_(m.group(1)), "v": tr_(m.group(2)),
+                                   "opts": list(dict.fromkeys(tr_(o) for o in opts))}))
     for m in MULTI_RE.finditer(src):
         raw = m.group(2) or ""
         opts = re.findall(r'"([^"]+)"', raw) or re.findall(r'"([^"]+)"', m.group(3) or "")
         if not opts:
             continue
-        found.append((m.start(), {"t": "multi", "n": tr(m.group(1)),
-                                   "opts": list(dict.fromkeys(tr(o) for o in opts)),
-                                   "v": list(dict.fromkeys(tr(o) for o in opts))[:1]}))
+        found.append((m.start(), {"t": "multi", "n": tr_(m.group(1)),
+                                   "opts": list(dict.fromkeys(tr_(o) for o in opts)),
+                                   "v": list(dict.fromkeys(tr_(o) for o in opts))[:1]}))
     for m in COLOR_RE.finditer(src):
         hexargb = m.group(2)
         # 0xFFRRGGBB (ARGB) -> #RRGGBB for the browser
-        found.append((m.start(), {"t": "color", "n": tr(m.group(1)), "v": "#" + hexargb[2:]}))
+        found.append((m.start(), {"t": "color", "n": tr_(m.group(1)), "v": "#" + hexargb[2:]}))
     found.sort(key=lambda pair: pair[0])
     # deduplicate by position+type (regexes never overlap, but be safe)
     return [item for _, item in found]
 
 
-INTERFACE_CONSTS = {"GLASS": "Liquid glass", "BLUR": "Blur"}
+INTERFACE_CONSTS = {"GLASS": "Жидкое стекло", "BLUR": "Размытие"}
 
 
 def parse_interface(src: str):
@@ -177,14 +181,14 @@ def parse_ambience():
     by_name = {}
     for m in re.finditer(r'private final \w+Setting (\w+) = add\(new \w+Setting\(\s*"([^"]+)"', src):
         by_name[m.group(1)] = m.group(2)
-    all_settings = {s["n"]: s for s in parse_settings(src)}
+    all_settings = {s["n"]: s for s in parse_settings(src, translate=False)}
     layers = []
     for key, title in AMB_LAYERS:
         method = AMB_METHOD.get(key, key.lower())
         body = re.search(r'public Setting<\?>\[\] %sSettings\(\)\s*\{(.*?)\n    \}' % method, src, re.S)
         if not body:
             if key == "BLOOD":
-                layers.append({"key": key, "title": title, "switch": by_name.get(AMB_SWITCH[key], ""), "settings": []})
+                layers.append({"key": key, "title": tr(title), "switch": by_name.get(AMB_SWITCH[key], ""), "settings": []})
             continue
         names = [by_name.get(v) for v in re.findall(r'\b(\w+)\b', body.group(1))]
         names = [n for n in names if n]
@@ -192,10 +196,10 @@ def parse_ambience():
         switch = "" if key == "SKY" else (by_name.get(AMB_SWITCH.get(key, ""), "") or "")
         rows = [all_settings[n] for n in names if n in all_settings]
         if rows:
-            layers.append({"key": key, "title": title, "switch": switch, "settings": rows})
+            layers.append({"key": key, "title": tr(title), "switch": switch, "settings": rows})
         elif key == "BLOOD":
             # the layer has a switch but borrows the settings of the leaves page
-            layers.append({"key": key, "title": title, "switch": switch, "settings": []})
+            layers.append({"key": key, "title": tr(title), "switch": switch, "settings": []})
     return layers
 
 

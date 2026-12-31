@@ -56,10 +56,10 @@ public final class Optimazer extends Module {
     private static Optimazer instance;
 
     @SuppressWarnings("unused")
-    private final ActionSetting optimizeButton = add(new ActionSetting("Optimize", Icons.BOLT, this::runOneClick)
-            .busyWhen(this::isOptimizing, "Optimizing…")
+    private final ActionSetting optimizeButton = add(new ActionSetting("Оптимизировать", Icons.BOLT, this::runOneClick)
+            .busyWhen(this::isOptimizing, "Оптимизирую…")
             .busyProgress(this::optimizeProgress)
-            .describe("Apply the best settings for your hardware and show the FPS before and after"));
+            .describe("Применить оптимальные настройки под ваше железо и показать замер FPS до и после"));
 
     // Hardware profile (filled once on render thread)
     private volatile boolean profiled;
@@ -186,7 +186,7 @@ public final class Optimazer extends Module {
         int fps = Math.round(smoothFps);
         String modsTag = OptModCompat.activeCount() > 0
                 ? " · " + OptModCompat.activeCount() + "m" : "";
-        String sodiumTag = !OptModCompat.hasSodium() ? " · no Sodium" : "";
+        String sodiumTag = !OptModCompat.hasSodium() ? " · нет Sodium" : "";
         if (onBattery) {
             return fps + " FPS · Eco" + modsTag + sodiumTag;
         }
@@ -866,16 +866,16 @@ public final class Optimazer extends Module {
 
     public String summary() {
         if (!profiled) {
-            return "Detecting hardware…";
+            return "Определение железа…";
         }
         String kind = softwareGl ? "Software GL"
-                : laptopHint ? (onBattery ? "Laptop (battery)" : "Laptop (AC power)")
-                : hwPower >= 0.78f ? "High-end PC"
-                : hwPower >= 0.45f ? "Mid-range PC" : "Low-end PC";
+                : laptopHint ? (onBattery ? "Ноутбук (батарея)" : "Ноутбук (сеть)")
+                : hwPower >= 0.78f ? "Мощный ПК"
+                : hwPower >= 0.45f ? "Средний ПК" : "Эконом ПК";
         String modsPart = OptModCompat.activeCount() > 0
-                ? " · " + OptModCompat.activeCount() + " mods" : "";
-        return kind + " · " + cpuThreads + " threads · " + maxRamMb + " MB · " + refreshHz + " Hz"
-                + " · EMA " + Math.round(emaMs) + " ms / P95 " + Math.round(p95Ms) + " ms"
+                ? " · " + OptModCompat.activeCount() + " модов" : "";
+        return kind + " · " + cpuThreads + " пот. · " + maxRamMb + " МБ · " + refreshHz + " Hz"
+                + " · EMA " + Math.round(emaMs) + "мс / P95 " + Math.round(p95Ms) + "мс"
                 + " · Q " + Math.round(qualityFactor * 100f) + "%" + modsPart;
     }
 }

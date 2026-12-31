@@ -8,10 +8,10 @@ import net.minecraft.client.MinecraftClient;
 
 /** Shortens the delay between block placements and item uses while the use key is held (vanilla: 4 ticks). */
 public final class FastPlace extends Module {
-    private final NumberSetting delay = add(new NumberSetting("Linger", 0, 0, 3, 1, " t."));
+    private final NumberSetting delay = add(new NumberSetting("Задержка", 0, 0, 3, 1, " т."));
 
     public FastPlace() {
-        super("FastPlace", "Places blocks without the pause between clicks", Category.PLAYER);
+        super("FastPlace", "Ставит блоки без паузы между кликами", Category.PLAYER);
     }
 
     @Override

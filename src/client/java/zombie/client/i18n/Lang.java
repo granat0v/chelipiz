@@ -25,8 +25,8 @@ public final class Lang {
 
     public enum Language {
         EN("en", "English"),
-        RU("ru", "Russian"),
-        UA("ua", "Ukrainian");
+        RU("ru", "Русский"),
+        UA("ua", "Українська");
 
         public final String code;
         public final String nativeName;

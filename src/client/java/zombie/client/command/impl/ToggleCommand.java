@@ -10,12 +10,12 @@ import java.util.List;
 /** {@code .toggle <module> [on|off]}. */
 public final class ToggleCommand extends Command {
     public ToggleCommand() {
-        super("toggle", "Turn a module on or off", "t");
+        super("toggle", "Включить или выключить модуль", "t");
     }
 
     @Override
     public String usage() {
-        return "<module> [on | off]";
+        return "<модуль> [on | off]";
     }
 
     @Override
@@ -25,7 +25,7 @@ public final class ToggleCommand extends Command {
         }
         Module m = Modules.find(args[0]);
         if (m == null || m.isSettingsOnly()) {
-            throw error("No such module: " + args[0]);
+            throw error("Нет такого модуля: " + args[0]);
         }
         if (args.length > 1) {
             String v = lower(args[1]);
@@ -40,8 +40,8 @@ public final class ToggleCommand extends Command {
             m.toggle();
         }
         ModuleManager.save();
-        Reply.send(Reply.text(m.name() + " ").append(m.isEnabled() ? Reply.colored("enabled", Reply.GOOD)
-                : Reply.colored("disabled", Reply.ERROR)));
+        Reply.send(Reply.text(m.name() + " ").append(m.isEnabled() ? Reply.colored("включён", Reply.GOOD)
+                : Reply.colored("выключен", Reply.ERROR)));
     }
 
     @Override

@@ -59,12 +59,12 @@
     if (m.name === 'Interface') return true;
     const v = force === undefined ? !Core.isOn(m) : !!force;
     S.on[m.name] = v;
-    if (host && host.notify) host.notify(m.name + (v ? ' enabled' : ' disabled'));
+    if (host && host.notify) host.notify(m.name + (v ? ' включён' : ' выключен'));
     return v;
   };
   Core.resetModule = (m) => { for (const s of m.settings) S.val[key(m, s)] = norm(s); };
   Core.bind = (m) => S.bind[m.cls || m.name] || '';
-  Core.bindName = (b) => !b ? '' : b === 'M2' ? 'MMB' : b === 'M3' ? 'side mouse' : b[0] === 'M' ? 'button ' + b[1] : b;
+  Core.bindName = (b) => !b ? '' : b === 'M2' ? 'СКМ' : b === 'M3' ? 'боковая мышь' : b[0] === 'M' ? 'кнопка ' + b[1] : b;
   Core.setBind = (m, b) => { S.bind[m.cls || m.name] = b || ''; };
   // the open settings panel survives closing the ClickGUI: its module name lives in localStorage
   const OPEN_KEY = 'zombie.clickgui.open';
@@ -115,7 +115,7 @@
     });
     return b;
   };
-  W.keycap = (label, title) => h('span', { class: 'key' + (label ? '' : ' empty'), title: title || (label ? 'Bind' : 'No bind assigned'), text: label || '—' });
+  W.keycap = (label, title) => h('span', { class: 'key' + (label ? '' : ' empty'), title: title || (label ? 'Бинд' : 'Бинд не назначен'), text: label || '—' });
 
   // ------------------------------------------------------------------ host
   Core.createHost = (opts) => {
@@ -149,7 +149,7 @@
         h('div', { class: 'gui-modal-head' },
           h('b', { text: title }),
           headExtra || '',
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onClick: () => close() }, '×')),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть', onClick: () => close() }, '×')),
         h('div', { class: 'gui-modal-body scroll' }, body || ''),
         actions.length ? h('div', { class: 'gui-modal-foot' },
           ...actions.map(a => h('button', { class: 'btn' + (a.primary ? ' on' : ''), type: 'button', text: a.label, onClick: () => a.action && a.action() }))) : '');
@@ -202,7 +202,7 @@
 
     function deliver(code) {
       if (!keyCapture) return;
-      if (code === 'M1') { host.notify('The left button is taken — pick another one'); return; }
+      if (code === 'M1') { host.notify('Левая кнопка занята — выберите другую'); return; }
       const fn = keyCapture; keyCapture = null; fn(code);
     }
     // bind capture: listen in the capture phase so the click never reaches the interface
@@ -242,7 +242,7 @@
       e.preventDefault();
       Core.toggle(mod, host);
       host.reload && host.reload();
-      host.notify(mod.name + (Core.isOn(mod) ? ' enabled' : ' disabled'));
+      host.notify(mod.name + (Core.isOn(mod) ? ' включён' : ' выключен'));
     });
 
     return host;
@@ -253,11 +253,11 @@
   Core.captureBind = (m, host, done) => {
     let closed = false;
     const close = host.modal({
-      title: 'Mouse button — ' + m.name,
+      title: 'Кнопка мыши для «' + m.name + '»',
       width: 320,
-      body: h('div', { class: 'txt' }, 'Press a mouse button or a key — ', h('b', { text: 'Esc' }), ' cancels, the left button is reserved.'),
-      actions: [{ label: 'Clear bind', action: () => { if (closed) return; closed = true; Core.setBind(m, ''); close(); done && done(); host.notify(m.name + ': bind cleared'); } },
-        { label: 'Cancel', action: () => { if (closed) return; closed = true; close(); } }],
+      body: h('div', { class: 'txt' }, 'Нажмите ', h('b', { text: 'среднюю кнопку мыши' }), ' — или любую другую кнопку, кроме левой. ', h('b', { text: 'Esc' }), ' — отмена.'),
+      actions: [{ label: 'Снять бинд', action: () => { if (closed) return; closed = true; Core.setBind(m, ''); close(); done && done(); host.notify(m.name + ': бинд снят'); } },
+        { label: 'Отмена', action: () => { if (closed) return; closed = true; close(); } }],
       onClose: () => { closed = true; },
     });
     host.captureKey((code) => {

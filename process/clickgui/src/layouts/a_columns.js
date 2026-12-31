@@ -2,8 +2,8 @@
    unfolding right under the module row (down near the top of a column, up near the bottom),
    the page rail in the settings modal and the burn-in sheet that covers every column on open. */
 window.LAYOUTS.push({
-  id: 'columns', letter: 'A', title: 'Columns',
-  about: 'The live ClickGUI: vertical columns per category, a settings sheet under the module row, and six pages in the settings modal.',
+  id: 'columns', letter: 'A', title: 'Колонки',
+  about: 'Живой ClickGUI: вертикальные колонки по категориям, лист настроек под строкой модуля и шесть страниц в окне настроек.',
   parts: [['E', 'screen 960×540'], ['C', 'category columns'], ['S', 'settings sheet under the row'], ['M', 'settings modal with page pills']],
   meta: 'click a row — toggle + sheet<br>click ⌄ — open · RMB — module menu · RMB on a header — column menu<br>/ — search · digits 1–6 — pages in the modal · Esc — close',
   mount(host) {
@@ -22,9 +22,9 @@ window.LAYOUTS.push({
     const state = { q: '', open: Core.open() || '', openDown: {}, scroll: {}, unfolded: new Set() };
     const root = h('div', { class: 'col' });
     const top = h('div', { class: 'col-top' });
-    const searchInput = h('input', { type: 'search', placeholder: 'Search...', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });
+    const searchInput = h('input', { type: 'search', placeholder: 'Поиск...', 'aria-label': 'Поиск', autocomplete: 'off', spellcheck: 'false' });
     const searchField = h('label', { class: 'col-search' }, searchInput);
-    const gear = h('button', { class: 'icon-btn col-gear', type: 'button', title: 'Settings', 'aria-label': 'Settings', text: '⚙' });
+    const gear = h('button', { class: 'icon-btn col-gear', type: 'button', title: 'Настройки', 'aria-label': 'Настройки', text: '⚙' });
     top.append(searchField, h('div', { class: 'col-brand' }, h('span', { class: 'col-mark', 'aria-hidden': 'true' }), h('b', { text: 'Zombie' })), gear);
     const cols = h('div', { class: 'col-cols' });
     root.append(top, cols);
@@ -58,7 +58,7 @@ window.LAYOUTS.push({
         const list = cat === 'SEARCH' ? hits : colOf(cat).filter(m => matches(m, q));
         const panel = h('section', { class: 'col-panel' + (cat === 'SEARCH' ? ' is-search' : ''), 'data-cat': cat });
         const head = h('div', { class: 'col-head' });
-        const title = cat === 'SEARCH' ? 'Search' : D.cats[cat];
+        const title = cat === 'SEARCH' ? 'Поиск' : D.cats[cat];
         if (cat === 'SEARCH') {
           head.append(h('span', { class: 'col-title', text: title }));
         } else {
@@ -70,22 +70,22 @@ window.LAYOUTS.push({
             e.preventDefault();
             const r = host.gui.getBoundingClientRect(); const k = Core.scale || 1;
             host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-              { label: 'Enable all', action: () => { all.forEach(m => Core.toggle(m, host, true)); paint(); } },
-              { label: 'Disable all', disabled: !on, action: () => { all.forEach(m => Core.toggle(m, host, false)); paint(); } },
-              { label: 'Show hidden', right: String(all.filter(m => Core.hidden(m)).length), action: () => { all.forEach(m => Core.hide(m, false)); paint(); } },
+              { label: 'Включить всё', action: () => { all.forEach(m => Core.toggle(m, host, true)); paint(); } },
+              { label: 'Выключить всё', disabled: !on, action: () => { all.forEach(m => Core.toggle(m, host, false)); paint(); } },
+              { label: 'Показать скрытые', right: String(all.filter(m => Core.hidden(m)).length), action: () => { all.forEach(m => Core.hide(m, false)); paint(); } },
             ]);
           });
         }
         panel.append(head);
         const rows = h('div', { class: 'col-rows' });
         if (!list.length) {
-          rows.append(h('div', { class: 'col-empty', text: cat === 'SEARCH' ? (q ? 'Nothing found' : 'Type to search across every column') : 'No modules here yet' }));
+          rows.append(h('div', { class: 'col-empty', text: cat === 'SEARCH' ? (q ? 'Ничего не нашлось' : 'Введите запрос — поиск по всем колонкам') : 'Здесь пока нет модулей' }));
         }
         list.forEach((m) => {
           const on = Core.isOn(m);
           const opened = state.open === m.name;
           const bind = Core.bind(m);
-          const arrow = h('button', { class: 'col-arrow' + (opened ? ' on' : ''), type: 'button', 'aria-label': opened ? 'Hide settings' : 'Show settings', text: '⌄' });
+          const arrow = h('button', { class: 'col-arrow' + (opened ? ' on' : ''), type: 'button', 'aria-label': opened ? 'Скрыть настройки' : 'Показать настройки', text: '⌄' });
           const row = h('div', { class: 'col-row' + (on ? ' is-on' : '') + (opened ? ' is-open' : ''), tabindex: '0', 'data-mod': m.name },
             bind ? h('span', { class: 'key sm', text: Core.bindName(bind) }) : '',
             h('span', { class: 'col-name ellipsis', text: m.name }),

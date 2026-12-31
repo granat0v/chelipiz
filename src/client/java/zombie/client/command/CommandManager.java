@@ -71,7 +71,7 @@ public final class CommandManager {
         String[] words = body.split("\\s+");
         Command command = find(words[0]);
         if (command == null) {
-            Reply.error("No such command: " + words[0] + ". All commands: " + prefix + "help");
+            Reply.error("Нет такой команды: " + words[0] + ". Все команды: " + prefix + "help");
             return true;
         }
         String[] args = new String[words.length - 1];
@@ -82,7 +82,7 @@ public final class CommandManager {
             Reply.error(e.getMessage());
         } catch (RuntimeException e) {
             LOG.warn("Command {} failed", command.name(), e);
-            Reply.error("Command failed: " + e.getClass().getSimpleName());
+            Reply.error("Команда не выполнилась: " + e.getClass().getSimpleName());
         }
         return true;
     }
@@ -155,7 +155,7 @@ public final class CommandManager {
         }
         Command command = find(body.substring(0, space));
         if (command == null) {
-            return "No such command: " + body.substring(0, space);
+            return "Нет такой команды: " + body.substring(0, space);
         }
         return prefix + command.name() + " " + command.usage();
     }

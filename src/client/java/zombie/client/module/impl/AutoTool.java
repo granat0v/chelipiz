@@ -12,13 +12,13 @@ import net.minecraft.util.math.BlockPos;
 
 /** While mining, holds the hotbar tool that breaks the block fastest. */
 public final class AutoTool extends Module {
-    private final BoolSetting restore = add(new BoolSetting("Restore the slot", true));
-    private final BoolSetting spare = add(new BoolSetting("Spare nearly broken tools", true));
+    private final BoolSetting restore = add(new BoolSetting("Возвращать слот", true));
+    private final BoolSetting spare = add(new BoolSetting("Беречь почти сломанные", true));
 
     private int previousSlot = -1;
 
     public AutoTool() {
-        super("AutoTool", "Picks the best tool for the block from the hotbar", Category.PLAYER);
+        super("AutoTool", "Берёт из хотбара лучший инструмент для блока", Category.PLAYER);
     }
 
     /** Called when the player starts or continues breaking a block. */

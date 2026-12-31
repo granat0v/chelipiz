@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Sets the dynamic window title ({@code Zombie Client 1.21.11 - <server IP / Singleplayer>}).
+ * Sets the dynamic window title ({@code Zombie Client 1.21.11 - <server IP / Одиночный мир>}).
  */
 @Mixin(MinecraftClient.class)
 public abstract class MinecraftClientTitleMixin {
@@ -33,13 +33,13 @@ public abstract class MinecraftClientTitleMixin {
         MinecraftClient self = (MinecraftClient) (Object) this;
         if (self.world != null) {
             if (isInSingleplayer()) {
-                return base + " - Singleplayer";
+                return base + " - Одиночный мир";
             }
             ServerInfo entry = getCurrentServerEntry();
             if (entry != null && entry.address != null && !entry.address.isEmpty()) {
                 return base + " - " + entry.address;
             }
-            return base + " - Multiplayer";
+            return base + " - Сетевая игра";
         }
         return base;
     }

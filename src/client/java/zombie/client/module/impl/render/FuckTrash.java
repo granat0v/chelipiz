@@ -42,8 +42,8 @@ public final class FuckTrash extends Module {
             .describe("Hides the text on signs, handy against spam boards"));
     public final BoolSetting fog = add(new BoolSetting("Vanilla fog", false)
             .describe("No distance fog and no weather or biome haze"));
-    public final BoolSetting removeWeather = add(new BoolSetting("Remove weather effects", false)
-            .describe("Completely removes vanilla rain, snow, lightning, flashes and their sounds"));
+    public final BoolSetting removeWeather = add(new BoolSetting("Убирать погодные явления", false)
+            .describe("Полностью убирает ванильный дождь, снег, молнии, вспышки и их звуки"));
     public final BoolSetting mixer = add(new BoolSetting("Sound mixer", false)
             .describe("Shows a volume fader for each sound group: rain, hits, explosions, portals..."));
 

@@ -85,7 +85,7 @@ final class MprisBackend implements MediaBackend {
                 break;
             } catch (IOException e) {
                 // playerctl is not installed: say so and look again now and then
-                MediaSession.reportProblem("playerctl (MPRIS) is required");
+                MediaSession.reportProblem("Нужен playerctl (MPRIS)");
                 MediaSession.clear();
                 if (backoff == 0L) {
                     LOG.info("playerctl not available: {}", e.getMessage());

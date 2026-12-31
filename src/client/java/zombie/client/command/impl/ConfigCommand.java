@@ -13,12 +13,12 @@ public final class ConfigCommand extends Command {
     private static final List<String> SUBS = List.of("list", "save", "load", "delete", "rename", "folder");
 
     public ConfigCommand() {
-        super("cfg", "Configs", "config", "configs");
+        super("cfg", "Конфиги", "config", "configs");
     }
 
     @Override
     public String usage() {
-        return "list | save <name> | load <name> | delete <name> | rename <name> <new> | folder";
+        return "list | save <имя> | load <имя> | delete <имя> | rename <имя> <новое> | folder";
     }
 
     @Override
@@ -39,38 +39,38 @@ public final class ConfigCommand extends Command {
                 }
                 boolean existed = ConfigManager.exists(n);
                 if (!ConfigManager.save(n)) {
-                    throw error("Could not save " + n);
+                    throw error("Не удалось сохранить " + n);
                 }
-                Reply.send(Reply.text(existed ? "Config overwritten: " : "Config saved: ").append(Reply.accent(n)));
+                Reply.send(Reply.text(existed ? "Конфиг перезаписан: " : "Конфиг сохранён: ").append(Reply.accent(n)));
             }
             case "load", "ld" -> {
                 if (name == null) {
-                    throw error("Usage: cfg load <name>");
+                    throw error("Использование: cfg load <имя>");
                 }
                 if (!ConfigManager.exists(name)) {
-                    throw error("No config " + name);
+                    throw error("Нет конфига " + name);
                 }
                 if (!ConfigManager.load(name)) {
-                    throw error("Could not load " + name);
+                    throw error("Не удалось загрузить " + name);
                 }
-                Reply.send(Reply.text("Config loaded: ").append(Reply.accent(name)));
+                Reply.send(Reply.text("Конфиг загружен: ").append(Reply.accent(name)));
             }
             case "delete", "del", "remove", "rm" -> {
                 if (name == null) {
-                    throw error("Usage: cfg delete <name>");
+                    throw error("Использование: cfg delete <имя>");
                 }
                 if (!ConfigManager.exists(name)) {
-                    throw error("No config " + name);
+                    throw error("Нет конфига " + name);
                 }
                 ConfigManager.delete(name);
-                Reply.send(Reply.text("Config deleted: ").append(Reply.accent(name)));
+                Reply.send(Reply.text("Конфиг удалён: ").append(Reply.accent(name)));
             }
             case "rename", "mv" -> {
                 if (args.length < 3) {
-                    throw error("Usage: cfg rename <name> <new>");
+                    throw error("Использование: cfg rename <имя> <новое>");
                 }
                 if (!ConfigManager.exists(args[1])) {
-                    throw error("No config " + args[1]);
+                    throw error("Нет конфига " + args[1]);
                 }
                 String to = join(args, 2);
                 String refusal = ConfigManager.refusal(to);
@@ -78,14 +78,14 @@ public final class ConfigCommand extends Command {
                     throw error(refusal);
                 }
                 if (!ConfigManager.rename(args[1], to)) {
-                    throw error("Could not rename");
+                    throw error("Не удалось переименовать");
                 }
-                Reply.send(Reply.text("Renamed: ").append(Reply.accent(args[1])).append(Reply.dim(" → "))
+                Reply.send(Reply.text("Переименован: ").append(Reply.accent(args[1])).append(Reply.dim(" → "))
                         .append(Reply.accent(to)));
             }
             case "folder", "dir", "open" -> {
                 ConfigManager.openFolder();
-                Reply.info("Configs folder opened");
+                Reply.info("Папка конфигов открыта");
             }
             default -> throw usageError();
         }
@@ -110,11 +110,11 @@ public final class ConfigCommand extends Command {
     private static void list() {
         List<ConfigManager.Entry> all = ConfigManager.list();
         if (all.isEmpty()) {
-            Reply.send(Reply.text("No configs yet. ").append(Reply.dim("cfg save <name>")));
+            Reply.send(Reply.text("Конфигов пока нет. ").append(Reply.dim("cfg save <имя>")));
             return;
         }
         String active = ConfigManager.active();
-        MutableText line = Reply.text("Configs (" + all.size() + "): ");
+        MutableText line = Reply.text("Конфиги (" + all.size() + "): ");
         for (int i = 0; i < all.size(); i++) {
             if (i > 0) {
                 line.append(Reply.dim(", "));

@@ -38,7 +38,7 @@ import java.util.Locale;
  * <ul>
  *     <li>Left panel: searchable browser over every registered block with category chips.</li>
  *     <li>Right side panel: added blocks with enable switches, delete buttons, and a docked HSV color picker.</li>
- *     <li>Confirmation modal when adding a shulker box or chest: asks whether to add all variants at once (Yes / No).</li>
+ *     <li>Confirmation modal when adding a shulker box or chest: asks whether to add all variants at once (Да / Нет).</li>
  * </ul>
  */
 public final class BlockEspScreen extends Screen implements UiLayer {
@@ -60,7 +60,7 @@ public final class BlockEspScreen extends Screen implements UiLayer {
             0xFFF87171, 0xFFE879F9, 0xFFA855F7, 0xFFF1F5F9
     };
 
-    private static final String[] FILTERS = {"All", "Ores", "Containers", "Utilities"};
+    private static final String[] FILTERS = {"Все", "Руды", "Контейнеры", "Утилиты"};
 
     private record CatalogItem(Block block, String id, String path, String name, String searchKey, int color, int icon,
                                int categoryMask) {
@@ -368,12 +368,12 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         // Header
         float hy = py + HEADER_H * 0.5f;
         c.icon(Icons.LAYERS, px + 20f, hy, 13f, Theme.accent);
-        c.text(Fonts.TEXT_BOLD, "BlockEsp — block picker", px + 34f, hy, 12.5f, Theme.TEXT);
+        c.text(Fonts.TEXT_BOLD, "BlockEsp — выбор блоков", px + 34f, hy, 12.5f, Theme.TEXT);
         String countTxt = filtered.size() + " / " + catalog.size();
         float rightEdge = px + pw - 14f;
         Block held = heldBlock();
         if (held != null) {
-            String hLabel = "+ In hand";
+            String hLabel = "+ В руке";
             float bw = Fonts.TEXT_BOLD.width(hLabel, 8.5f) + 16f;
             float bx = rightEdge - bw;
             float by = hy - 10f;
@@ -397,7 +397,7 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         float textX = sx + 26f;
         String q = search.toString();
         if (q.isEmpty()) {
-            c.text(Fonts.TEXT, "Search any block (e.g. shulker, chest, diamond_ore)...",
+            c.text(Fonts.TEXT, "Поиск любого блока (например: шалкер, сундук, diamond_ore)...",
                     textX, sy + SEARCH_H * 0.5f, 9f, Theme.TEXT_FAINT);
         } else {
             c.text(Fonts.TEXT, q, textX, sy + SEARCH_H * 0.5f, 9.5f, Theme.TEXT);
@@ -493,7 +493,7 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         c.popClip();
 
         if (filtered.isEmpty()) {
-            c.textCentered(Fonts.TEXT, "Nothing found", px + pw * 0.5f, top + viewH * 0.5f, 10.5f, Theme.TEXT_FAINT);
+            c.textCentered(Fonts.TEXT, "Ничего не найдено", px + pw * 0.5f, top + viewH * 0.5f, 10.5f, Theme.TEXT_FAINT);
         }
 
         // Scrollbar
@@ -515,7 +515,7 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         List<BlockEsp.BlockEntry> list = module.entries();
         float hy = py + HEADER_H * 0.5f;
         c.icon(Icons.PALETTE, sx + 18f, hy, 12f, Theme.accent);
-        c.text(Fonts.TEXT_BOLD, "Added blocks", sx + 31f, hy, 11.5f, Theme.TEXT);
+        c.text(Fonts.TEXT_BOLD, "Добавленные блоки", sx + 31f, hy, 11.5f, Theme.TEXT);
         c.textRight(Fonts.TEXT_BOLD, String.valueOf(list.size()), sx + sw - 14f, hy, 9.5f, Theme.accent);
 
         float pad = 10f;
@@ -529,8 +529,8 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         float scroll = sideScroll.update(dt, sideScroll.target());
 
         if (list.isEmpty()) {
-            c.textCentered(Fonts.TEXT, "The list is empty", sx + sw * 0.5f, listTop + viewH * 0.45f, 10f, Theme.TEXT_DIM);
-            c.textCentered(Fonts.TEXT, "Click any block on the left", sx + sw * 0.5f, listTop + viewH * 0.45f + 16f,
+            c.textCentered(Fonts.TEXT, "Список пуст", sx + sw * 0.5f, listTop + viewH * 0.45f, 10f, Theme.TEXT_DIM);
+            c.textCentered(Fonts.TEXT, "Нажми на любой блок слева", sx + sw * 0.5f, listTop + viewH * 0.45f + 16f,
                     8.2f, Theme.TEXT_FAINT);
         } else {
             c.pushClip(sx + 6f, listTop, sw - 12f, viewH);
@@ -596,11 +596,11 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         boolean clearHov = prompt == PromptKind.NONE && inside(mx, my, sx + pad, fy, clearW, btnH);
         boolean doneHov = prompt == PromptKind.NONE && inside(mx, my, sx + pad + clearW + 6f, fy, doneW, btnH);
         c.rect(sx + pad, fy, clearW, btnH, 8f, clearHov ? Theme.SURFACE_ACTIVE : Theme.SURFACE_HOVER);
-        c.textCentered(Fonts.TEXT_BOLD, "Clear all", sx + pad + clearW * 0.5f, fy + btnH * 0.5f, 8.8f,
+        c.textCentered(Fonts.TEXT_BOLD, "Очистить", sx + pad + clearW * 0.5f, fy + btnH * 0.5f, 8.8f,
                 list.isEmpty() ? Theme.TEXT_FAINT : Theme.TEXT_DIM);
         c.rect(sx + pad + clearW + 6f, fy, doneW, btnH, 8f,
                 doneHov ? Colors.lerp(Theme.accent, 0xFFFFFFFF, 0.14f) : Theme.accent);
-        c.textCentered(Fonts.TEXT_BOLD, "Done", sx + pad + clearW + 6f + doneW * 0.5f, fy + btnH * 0.5f, 9.2f,
+        c.textCentered(Fonts.TEXT_BOLD, "Готово", sx + pad + clearW + 6f + doneW * 0.5f, fy + btnH * 0.5f, 9.2f,
                 Theme.ON_ACCENT);
     }
 
@@ -612,7 +612,7 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         float pad = 8f;
         float innerW = pw - pad * 2f;
         float headerY = py + 12f;
-        c.text(Fonts.TEXT_BOLD, ellipsize("Colour: " + sel.name, Fonts.TEXT_BOLD, 8.5f, innerW - 56f),
+        c.text(Fonts.TEXT_BOLD, ellipsize("Цвет: " + sel.name, Fonts.TEXT_BOLD, 8.5f, innerW - 56f),
                 px + pad, headerY, 8.5f, Theme.TEXT);
         c.textRight(Fonts.TEXT, String.format(Locale.ROOT, "#%06X", sel.color & 0xFFFFFF),
                 px + pw - pad, headerY, 8.0f, sel.color);
@@ -659,11 +659,11 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         c.stroke(modal, 1f, Colors.alpha(Theme.accent, 0.55f));
 
         String title = prompt == PromptKind.SHULKERS
-                ? "Add every shulker at once?"
-                : "Add every chest at once?";
+                ? "Добавить все шалкера сразу?"
+                : "Добавить все сундуки сразу?";
         String sub = prompt == PromptKind.SHULKERS
-                ? "Including the plain and every coloured shulker (" + promptGroup.size() + " pcs)"
-                : "Plain, trapped, ender chest and variants (" + promptGroup.size() + " pcs)";
+                ? "Включая обычный и все цветные шалкеры (" + promptGroup.size() + " шт.)"
+                : "Обычный, ловушка, эндер-сундук и варианты (" + promptGroup.size() + " шт.)";
 
         c.icon(Icons.LAYERS, mx0 + mw * 0.5f, my0 + 24f, 15f, Theme.accent);
         c.textCentered(Fonts.TEXT_BOLD, title, mx0 + mw * 0.5f, my0 + 48f, 12f, Theme.TEXT);
@@ -677,9 +677,9 @@ public final class BlockEspScreen extends Screen implements UiLayer {
         boolean yesHov = inside(mx, my, yesX, by, bw, bh);
         boolean noHov = inside(mx, my, noX, by, bw, bh);
         c.rect(yesX, by, bw, bh, 9f, yesHov ? Colors.lerp(Theme.accent, 0xFFFFFFFF, 0.14f) : Theme.accent);
-        c.textCentered(Fonts.TEXT_BOLD, "Yes", yesX + bw * 0.5f, by + bh * 0.5f, 10f, Theme.ON_ACCENT);
+        c.textCentered(Fonts.TEXT_BOLD, "Да", yesX + bw * 0.5f, by + bh * 0.5f, 10f, Theme.ON_ACCENT);
         c.rect(noX, by, bw, bh, 9f, noHov ? Theme.SURFACE_ACTIVE : Theme.SURFACE_HOVER);
-        c.textCentered(Fonts.TEXT_BOLD, "No", noX + bw * 0.5f, by + bh * 0.5f, 10f, Theme.TEXT);
+        c.textCentered(Fonts.TEXT_BOLD, "Нет", noX + bw * 0.5f, by + bh * 0.5f, 10f, Theme.TEXT);
         c.popAlpha();
     }
 
@@ -715,14 +715,14 @@ public final class BlockEspScreen extends Screen implements UiLayer {
             return true;
         }
 
-        // Left panel header "+ In hand"
+        // Left panel header "+ В руке"
         float px = panelX();
         float py = panelY();
         float pw = leftW();
         float hy = py + HEADER_H * 0.5f;
         Block held = heldBlock();
         if (held != null) {
-            String hLabel = "+ In hand";
+            String hLabel = "+ В руке";
             float bw = Fonts.TEXT_BOLD.width(hLabel, 8.5f) + 16f;
             float bx = px + pw - 14f - bw;
             if (inside(mx, my, bx, hy - 10f, bw, 20f)) {

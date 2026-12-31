@@ -28,7 +28,7 @@ public abstract class Module {
         this.name = name;
         this.description = description;
         this.category = category;
-        this.bind = new BindSetting(category == Category.CLIENT ? "Open key" : "Key", defaultKey);
+        this.bind = new BindSetting(category == Category.CLIENT ? "Открывать клавишей" : "Клавиша", defaultKey);
     }
 
     protected <S extends Setting<?>> S add(S setting) {

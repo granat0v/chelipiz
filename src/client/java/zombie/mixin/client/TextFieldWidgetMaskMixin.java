@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import zombie.client.util.NameProtectText;
 
 /**
- * "Hide passwords": the password part of /reg, /login and friends is drawn as asterisks in the
+ * "Скрывать пароль": the password part of /reg, /login and friends is drawn as asterisks in the
  * input field. The mask keeps the text length, so the caret and cursor math stay correct, and
  * the real command still goes to the server untouched.
  */

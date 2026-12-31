@@ -201,8 +201,8 @@ final class GeniusApi {
         String lowTitle = s.title.toLowerCase(Locale.ROOT);
         // Never pick a community translation page unless the playing track itself asks for a translation.
         String rawLow = (rawTitle + " " + q.title()).toLowerCase(Locale.ROOT);
-        if (!rawLow.contains("translation") && !rawLow.contains("translation")
-                && (lowArtist.contains("translations") || lowTitle.contains("translation)") || lowTitle.contains("translation)"))) {
+        if (!rawLow.contains("translation") && !rawLow.contains("перевод")
+                && (lowArtist.contains("translations") || lowTitle.contains("translation)") || lowTitle.contains("перевод)"))) {
             return 0;
         }
         if (!TrackMatcher.markers(s.title).equals(TrackMatcher.markers(q.title()))) {

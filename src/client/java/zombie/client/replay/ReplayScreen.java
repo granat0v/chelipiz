@@ -31,7 +31,7 @@ import java.util.Locale;
 public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen implements UiLayer {
     private static final float[] SPEEDS = {0.25f, 0.5f, 1f, 2f};
     private static final String[] CAMERAS = {"Orbit", "Free", "POV"};
-    private static final String[] CAMERA_NAMES = {"Orbit", "Free", "POV"};
+    private static final String[] CAMERA_NAMES = {"Орбита", "Свободная", "От 1-го лица"};
 
     private static ReplayScreen current;
 
@@ -248,7 +248,7 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
 
         // time
         String now = fmtTime(time);
-        String all = fmtTime(clip.seconds()) + (clip.seconds() >= 60f ? "" : " s");
+        String all = fmtTime(clip.seconds()) + (clip.seconds() >= 60f ? "" : " с");
         float tx = playX + 42f;
         float nw = c.text(Fonts.TEXT_BOLD, now, tx, cy, 10f, Theme.TEXT);
         float aw = c.text(Fonts.TEXT, " / " + all, tx + nw, cy, 9f, Theme.TEXT_DIM);
@@ -339,9 +339,9 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
             shownTime += dt;
             if (hintA > 0.01f) {
                 String hint = cameraMode == 1
-                        ? "WASD — fly · LMB — look · wheel — speed · Esc — exit"
-                        : cameraMode == 0 ? "LMB — rotate · wheel — zoom · 1 2 3 — camera · Esc — exit"
-                        : "First person · Space — pause · ← → — seek · Save: diskette";
+                        ? "WASD — полёт · ЛКМ — обзор · колесо — скорость · Esc — выйти"
+                        : cameraMode == 0 ? "ЛКМ — повернуть · колесо — приблизить · 1 2 3 — камера · Esc — выйти"
+                        : "От 1-го лица · Пробел — пауза · ← → — перемотка · Сохранить: дискета";
                 float hw = Fonts.TEXT.width(hint, 9f) + 26f;
                 c.pushAlpha(hintA);
                 Shape pill = Shape.rect((sw - hw) * 0.5f, 18f, hw, 24f, 12f);
@@ -362,9 +362,9 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
         libY = barY - libH - 10f;
         c.pushAlpha(e);
         Glass.pane(c, Shape.rect(libX, libY, libW, libH, 14f), 18f);
-        c.text(Fonts.TEXT_BOLD, "Saved recordings", libX + 12f, libY + 18f, 9.5f, Theme.TEXT);
+        c.text(Fonts.TEXT_BOLD, "Сохранённые записи", libX + 12f, libY + 18f, 9.5f, Theme.TEXT);
 
-        String folderLbl = "Open folder";
+        String folderLbl = "Открыть папку";
         libOpenFolderW = Fonts.TEXT.width(folderLbl, 8.2f) + 14f;
         libOpenFolderH = 18f;
         libOpenFolderX = libX + libW - libOpenFolderW - 10f;
@@ -377,7 +377,7 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
 
         float ry = libY + 34f;
         if (savedList.isEmpty()) {
-            c.text(Fonts.TEXT, "No recordings in replays/ yet", libX + 12f, ry + 12f, 8.5f, Theme.TEXT_DIM);
+            c.text(Fonts.TEXT, "Пока нет записей в папке replays/", libX + 12f, ry + 12f, 8.5f, Theme.TEXT_DIM);
         } else {
             int max = Math.min(6, savedList.size());
             for (int i = 0; i < max; i++) {
@@ -399,16 +399,16 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
             return;
         }
         saving = true;
-        statusText = "Saving…";
+        statusText = "Сохранение…";
         statusTimer = 5f;
         ReplayClip snapshot = clip;
         Thread t = new Thread(() -> {
             try {
                 Path p = ReplayStorage.save(snapshot);
-                statusText = "Saved: replays/" + p.getFileName();
+                statusText = "Сохранено: replays/" + p.getFileName();
                 savedList = ReplayStorage.list();
             } catch (Exception ex) {
-                statusText = "Save error: " + ex.getMessage();
+                statusText = "Ошибка сохранения: " + ex.getMessage();
             } finally {
                 saving = false;
                 statusTimer = 4f;
@@ -419,7 +419,7 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
     }
 
     private void loadReplayAsync(ReplayStorage.SavedReplay item) {
-        statusText = "Loading…";
+        statusText = "Загрузка…";
         statusTimer = 5f;
         libraryOpen = false;
         Thread t = new Thread(() -> {
@@ -433,11 +433,11 @@ public final class ReplayScreen extends net.minecraft.client.gui.screen.Screen i
                     ReplayRenderer.clearCache();
                     ReplayClip.Frame first = loaded.frame(0);
                     orbitYaw = first.yaw() + 180f;
-                    statusText = "Opened: " + item.fileName();
+                    statusText = "Открыто: " + item.fileName();
                     statusTimer = 3.5f;
                 });
             } catch (Exception ex) {
-                statusText = "Could not open the recording";
+                statusText = "Не удалось открыть запись";
                 statusTimer = 3.5f;
             }
         }, "zombie-replay-load");

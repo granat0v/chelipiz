@@ -46,12 +46,12 @@ public final class ReplayStorage {
     public record SavedReplay(Path path, String fileName, long sizeBytes, long modifiedMs, float seconds, String world) {
         public String sizeLabel() {
             if (sizeBytes < 1024L) {
-                return sizeBytes + " B";
+                return sizeBytes + " Б";
             }
             if (sizeBytes < 1024L * 1024L) {
-                return (sizeBytes / 1024L) + " KB";
+                return (sizeBytes / 1024L) + " КБ";
             }
-            return String.format(Locale.ROOT, "%.1f MB", sizeBytes / (1024.0 * 1024.0));
+            return String.format(Locale.ROOT, "%.1f МБ", sizeBytes / (1024.0 * 1024.0));
         }
     }
 
@@ -68,7 +68,7 @@ public final class ReplayStorage {
 
     public static Path save(ReplayClip clip) throws IOException {
         if (clip == null || clip.size() == 0) {
-            throw new IOException("The recording is empty, nothing to save");
+            throw new IOException("Пустая запись — нечего сохранять");
         }
         Path dir = directory();
         Files.createDirectories(dir);
@@ -211,7 +211,7 @@ public final class ReplayStorage {
                 writer.flush();
             }
             if (!Files.exists(temp) || Files.size(temp) < 20L) {
-                throw new IOException("The recording file came out empty");
+                throw new IOException("Файл записи получился пустым");
             }
             try {
                 Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

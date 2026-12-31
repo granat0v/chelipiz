@@ -111,9 +111,9 @@ public final class ConfigManager {
         return false;
     }
 
-    /** A free name like "config 3". */
+    /** A free name like "Конфиг 3" ("config 3" where the file system cannot store Cyrillic names). */
     public static String suggestName() {
-        String base = "config ";
+        String base = representable("Конфиг") ? "Конфиг " : "config ";
         for (int i = 1; ; i++) {
             String name = base + i;
             if (!exists(name)) {
@@ -248,30 +248,30 @@ public final class ConfigManager {
     public static String refusal(String name) {
         String n = clean(name);
         if (n.isEmpty()) {
-            return "The name cannot be empty";
+            return "Имя не может быть пустым";
         }
-        return representable(n) ? null : "This system rejects that file name, use Latin letters";
+        return representable(n) ? null : "Система не принимает такое имя файла, используйте латиницу";
     }
 
     /** Why a name could not be written, for the status line when the save itself failed. */
     public static String writeRefusal(String name) {
         String reason = refusal(name);
-        return reason != null ? reason : "Could not write " + clean(name);
+        return reason != null ? reason : "Не удалось записать " + clean(name);
     }
 
-    /** "today, 17:05", "yesterday, 09:12" or "4 Dec, 11:30". */
+    /** "сегодня, 17:05", "вчера, 09:12" or "4 дек, 11:30". */
     public static String describeTime(long millis) {
         java.time.LocalDateTime t = java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(millis),
                 java.time.ZoneId.systemDefault());
         java.time.LocalDate today = java.time.LocalDate.now();
         String clock = String.format(Locale.ROOT, "%02d:%02d", t.getHour(), t.getMinute());
         if (t.toLocalDate().equals(today)) {
-            return "today, " + clock;
+            return "сегодня, " + clock;
         }
         if (t.toLocalDate().equals(today.minusDays(1))) {
-            return "yesterday, " + clock;
+            return "вчера, " + clock;
         }
-        String[] months = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+        String[] months = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
         return t.getDayOfMonth() + " " + months[t.getMonthValue() - 1] + ", " + clock;
     }
 }

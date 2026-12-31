@@ -1,8 +1,8 @@
 /* Folders — the ClickGUI window with category tabs and module cards; the settings of a module
    pop up next to the window, on the side of the card, and scroll inside themselves. */
 window.LAYOUTS.push({
-  id: 'folders', letter: 'A', title: 'Folders',
-  about: 'ClickGUI window: category folder tabs, module cards in three columns. Module settings pop up next to the window.',
+  id: 'folders', letter: 'A', title: 'Папки',
+  about: 'Окно ClickGUI: язычки-папки категорий, карточки модулей в три колонки. Настройки модуля всплывают рядом с окном.',
   parts: [['E', 'screen 960×540'], ['W', 'ClickGUI window'], ['P', 'floating settings panel']],
   meta: '1–5 — folder<br>click a card — settings · double click — toggle<br>RMB — module menu · / — search · Esc — close the panel',
   mount(host) {
@@ -37,11 +37,11 @@ window.LAYOUTS.push({
       CLIENT: SV('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/>'),
       SEARCH: SV('<circle cx="10.8" cy="10.8" r="6.4"/><path d="M15.6 15.6L20 20"/>'),
     };
-    const input = h('input', { type: 'search', placeholder: 'Search...', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });
+    const input = h('input', { type: 'search', placeholder: 'Поиск...', 'aria-label': 'Поиск', autocomplete: 'off', spellcheck: 'false' });
     const search = h('label', { class: 'field fld-search' },
       h('span', { class: 'fld-search-ic', html: ICON.SEARCH }), input);
     const gear = h('button', {
-      class: 'icon-btn fld-gear', type: 'button', title: 'Settings', 'aria-label': 'Settings',
+      class: 'icon-btn fld-gear', type: 'button', title: 'Настройки', 'aria-label': 'Настройки',
       html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.66 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.66 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     });
     const top = h('div', { class: 'fld-top' },
@@ -49,7 +49,7 @@ window.LAYOUTS.push({
       h('b', { class: 'fld-brand', text: 'Zombie' }),
       search, gear);
 
-    const tabsRow = h('div', { class: 'fld-tabs', role: 'tablist', 'aria-label': 'Categories' });
+    const tabsRow = h('div', { class: 'fld-tabs', role: 'tablist', 'aria-label': 'Категории' });
     const tools = h('div', { class: 'fld-tools' });
     const grid = h('div', { class: 'scroll fld-grid' });
     win.append(top, tabsRow, tools, grid);
@@ -86,8 +86,8 @@ window.LAYOUTS.push({
           e.preventDefault();
           const r = host.gui.getBoundingClientRect(); const k = Core.scale || 1;
           host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-            { label: 'Enable whole folder', action: () => { mods.forEach(m => Core.toggle(m, host, true)); refresh(); host.notify('Folder “' + D.cats[c] + '” enabled'); } },
-            { label: 'Disable whole folder', disabled: !on, action: () => { mods.forEach(m => Core.toggle(m, host, false)); refresh(); host.notify('Folder “' + D.cats[c] + '” disabled'); } },
+            { label: 'Включить всю папку', action: () => { mods.forEach(m => Core.toggle(m, host, true)); refresh(); host.notify('Папка «' + D.cats[c] + '» включена'); } },
+            { label: 'Выключить всю папку', disabled: !on, action: () => { mods.forEach(m => Core.toggle(m, host, false)); refresh(); host.notify('Папка «' + D.cats[c] + '» выключена'); } },
           ]);
         });
         tabsRow.append(tab);
@@ -106,8 +106,8 @@ window.LAYOUTS.push({
       const q = state.q.trim();
       tools.classList.toggle('on', !!q);
       tools.replaceChildren(...(q ? [
-        h('span', { class: 'fld-meta', text: 'found ' + listed().length }),
-        h('button', { class: 'link', type: 'button', text: 'reset search', onClick: () => { input.value = ''; state.q = ''; paint(); } }),
+        h('span', { class: 'fld-meta', text: 'найдено ' + listed().length }),
+        h('button', { class: 'link', type: 'button', text: 'сбросить поиск', onClick: () => { input.value = ''; state.q = ''; paint(); } }),
       ] : []));
     }
 
@@ -143,8 +143,8 @@ window.LAYOUTS.push({
       grid.append(cards);
       if (!mods.length) {
         grid.append(h('div', { class: 'fld-empty' },
-          h('b', { text: q ? 'Nothing found' : 'Folder is empty' }),
-          h('span', { text: q ? 'Check the query — or reset it.' : 'This category is hidden: bring it back from the module menu.' })));
+          h('b', { text: q ? 'Ничего не нашлось' : 'В папке пусто' }),
+          h('span', { text: q ? 'Проверьте запрос — или сбросьте его.' : 'Модули этой категории скрыты: верните их из меню модуля.' })));
       }
       placePop();
     }
@@ -166,10 +166,10 @@ window.LAYOUTS.push({
         h('div', { class: 'fld-pop-top' },
           h('b', { class: 'fld-pop-name ellipsis', text: m.name }),
           W.switchEl(Core.isOn(m), (v) => { Core.toggle(m, host, v); refresh(); }, 'sm'),
-          h('button', { class: 'icon-btn fld-pop-x', type: 'button', 'aria-label': 'Close', title: 'Close · Esc', text: '×', onClick: () => closePop() })),
+          h('button', { class: 'icon-btn fld-pop-x', type: 'button', 'aria-label': 'Закрыть', title: 'Закрыть · Esc', text: '×', onClick: () => closePop() })),
         h('div', { class: 'fld-pop-acts' },
-          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? Core.bindName(Core.bind(m)) : 'assign bind', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
-          h('button', { class: 'link', type: 'button', text: 'reset', onClick: () => { Core.resetModule(m); buildPop(); host.notify(m.name + ': settings reset'); } })));
+          h('button', { class: 'link', type: 'button', text: Core.bind(m) ? Core.bindName(Core.bind(m)) : 'назначить бинд', onClick: () => Core.captureBind(m, host, () => { buildPop(); paintGrid(); }) }),
+          h('button', { class: 'link', type: 'button', text: 'сбросить', onClick: () => { Core.resetModule(m); buildPop(); host.notify(m.name + ': настройки сброшены'); } })));
       const body = h('div', { class: 'scroll fld-pop-body' }, P.meters(m, { host, onChange: () => {} }));
       pop = h('aside', { class: 'fld-pop', role: 'dialog', 'aria-label': m.name + ' — settings' }, head, body);
       root.append(pop);

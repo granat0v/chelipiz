@@ -265,7 +265,7 @@
   "Client": "Клиент",
   "Client: our font. Minecraft: the original pixel font": "Клиент: наш шрифт. Minecraft: оригинальный пиксельный",
   "Clock": "Часы",
-  "Close": "Близко",
+  "Close": "Закрыть",
   "Close animation": "Анимация закрытия",
   "Clothing for the upper body over your skin": "Одежда для верха тела поверх скина",
   "Cloud coverage": "Облачность",
@@ -2450,5 +2450,15 @@
   "%s · %s": "%s · %s",
   "Back in the folder: %d": "В папке снова: %d",
   "Right-click the folder tab: hidden modules come back from there": "ПКМ по язычку папки: оттуда возвращаются скрытые модули",
-  "Show hidden (%d)": "Показать скрытые (%d)"
+  "Show hidden (%d)": "Показать скрытые (%d)",
+  "Air particles": "Воздушные частицы",
+  "Cinema grading": "Кино-градация",
+  "Event bursts": "Вспышки событий",
+  "Rain & wind": "Дождь и ветер",
+  "Season & leaves": "Сезон и листва",
+  "Sky & light": "Небо и свет",
+  "Snow & frost": "Снег и мороз",
+  "Wet ground": "Мокрая земля",
+  "World ambience": "Атмосфера мира",
+  "Language": "Язык"
 }

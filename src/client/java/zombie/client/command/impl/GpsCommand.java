@@ -11,7 +11,7 @@ import java.util.List;
 /** {@code .gps <x> <z>}, {@code .gps <x> <y> <z>}, {@code .gps off}; {@code ~} means the current coordinate. */
 public final class GpsCommand extends Command {
     public GpsCommand() {
-        super("gps", "Route to coordinates", "nav", "goto");
+        super("gps", "Навигация к координатам", "nav", "goto");
     }
 
     @Override
@@ -24,24 +24,24 @@ public final class GpsCommand extends Command {
         ClientPlayerEntity player = MinecraftClient.getInstance().player;
         if (args.length == 0) {
             if (Gps.active()) {
-                Reply.send(Reply.text("Destination: ").append(Reply.accent(Gps.describe())));
+                Reply.send(Reply.text("Цель: ").append(Reply.accent(Gps.describe())));
             } else {
                 throw usageError();
             }
             return;
         }
         String first = lower(args[0]);
-        if (first.equals("off") || first.equals("stop") || first.equals("clear") || first.equals("off")) {
+        if (first.equals("off") || first.equals("stop") || first.equals("clear") || first.equals("выкл")) {
             if (!Gps.active()) {
-                Reply.info("No destination");
+                Reply.info("Цели нет");
                 return;
             }
             Gps.clear();
-            Reply.info("Navigation off");
+            Reply.info("Навигация выключена");
             return;
         }
         if (player == null) {
-            throw error("Join a world first");
+            throw error("Нужно быть в мире");
         }
         if (args.length == 2) {
             double x = coord(args[0], player.getX());
@@ -55,7 +55,7 @@ public final class GpsCommand extends Command {
         } else {
             throw usageError();
         }
-        Reply.send(Reply.text("Route to ").append(Reply.accent(Gps.describe())));
+        Reply.send(Reply.text("Навигация к ").append(Reply.accent(Gps.describe())));
     }
 
     private static double coord(String s, double current) throws CommandException {
@@ -65,7 +65,7 @@ public final class GpsCommand extends Command {
             }
             return Double.parseDouble(s.replace(',', '.'));
         } catch (NumberFormatException e) {
-            throw error("Not a number: " + s);
+            throw error("Не число: " + s);
         }
     }
 

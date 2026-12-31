@@ -43,7 +43,7 @@ public record MediaState(String app, String title, String artist, String album, 
         return new MediaState(app, title, artist, album, durationMs, positionNow(), at, value, rate);
     }
 
-    /** Readable player name for the header: "Spotify", "Chrome", "Yandex Music" and so on. */
+    /** Readable player name for the header: "Spotify", "Chrome", "Яндекс Музыка" and so on. */
     public String appName() {
         return appName(app);
     }
@@ -54,14 +54,14 @@ public record MediaState(String app, String title, String artist, String album, 
         }
         String a = app.toLowerCase(java.util.Locale.ROOT);
         if (a.contains("spotify")) return "Spotify";
-        if (a.contains("yandex")) return "Yandex Music";
+        if (a.contains("yandex")) return "Яндекс Музыка";
         if (a.contains("chrome")) return "Chrome";
         if (a.contains("msedge") || a.contains("microsoftedge")) return "Edge";
         if (a.contains("firefox") || a.equals("308046b0af4a39cb")) return "Firefox";
         if (a.contains("opera")) return "Opera";
         if (a.contains("brave")) return "Brave";
         if (a.contains("vivaldi")) return "Vivaldi";
-        if (a.contains("zunemusic") || a.contains("media.player")) return "Media player";
+        if (a.contains("zunemusic") || a.contains("media.player")) return "Медиаплеер";
         if (a.contains("applemusic") || a.contains("itunes")) return "Apple Music";
         if (a.contains("deezer")) return "Deezer";
         if (a.contains("tidal")) return "TIDAL";
@@ -72,7 +72,7 @@ public record MediaState(String app, String title, String artist, String album, 
         if (a.contains("telegram")) return "Telegram";
         if (a.contains("discord")) return "Discord";
         if (a.contains("youtube")) return "YouTube";
-        if (a.contains("vk")) return "VK Music";
+        if (a.contains("vk")) return "VK Музыка";
         // "org.mpris.MediaPlayer2.foo.instance123" / "Foo.exe" / "Company.Foo_hash!App"
         String name = app;
         int bang = name.indexOf('!');

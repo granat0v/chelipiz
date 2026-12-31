@@ -43,13 +43,13 @@ public final class Commands extends Module {
     /** Why {@code p} cannot be the prefix, or null. */
     public static String refusal(String p) {
         if (p == null || p.isEmpty() || p.length() > 3) {
-            return "Prefix must be 1 to 3 characters";
+            return "Префикс: от 1 до 3 символов";
         }
         if (p.startsWith("/")) {
-            return "The prefix cannot start with /: those are server commands";
+            return "Префикс не может начинаться с /: это команды сервера";
         }
         if (p.chars().anyMatch(Character::isWhitespace)) {
-            return "The prefix cannot contain spaces";
+            return "В префиксе не может быть пробелов";
         }
         return null;
     }

@@ -873,7 +873,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
      */
     private void buildPanels() {
         if (panels.isEmpty()) {
-            Panel search = new Panel("Search", Icons.SEARCH, null);
+            Panel search = new Panel(t("Search"), Icons.SEARCH, null);
             search.search = true;
             panels.add(search);
             for (Category cat : Category.values()) {
@@ -1943,12 +1943,12 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     /** Rail label of a settings page. */
     private static String pageLabel(Page p) {
         return switch (p) {
-            case IFACE -> "Interface";
-            case THEMES -> "Themes";
-            case AMBIENCE -> "Ambience";
-            case CONFIGS -> "Configs";
-            case ACCOUNTS -> "Accounts";
-            case KEYS -> "Keys";
+            case IFACE -> t("Interface");
+            case THEMES -> t("Themes");
+            case AMBIENCE -> t("Ambience");
+            case CONFIGS -> t("Configs");
+            case ACCOUNTS -> t("Accounts");
+            case KEYS -> t("Keys");
         };
     }
 
@@ -1981,7 +1981,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         InterfaceModule iface = ModuleManager.get(InterfaceModule.class);
         Module commands = byName("Commands");
         if (iface != null) {
-            cy += section(c, x, cy, w, Icons.LAYERS, "Material",
+            cy += section(c, x, cy, w, Icons.LAYERS, t("Material"),
                     t("Applied to the ClickGUI and the HUD"));
             cy += drawSettings(c, iface.materialSettings(), x, cy, w, mx, my, modalHits);
             cy += 10f;
@@ -1993,7 +1993,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
             cy += METER_H + 6f;
         }
         if (commands != null) {
-            cy += section(c, x, cy, w, Icons.CHAT, "Commands", t("Chat commands of the client"));
+            cy += section(c, x, cy, w, Icons.CHAT, t("Commands"), t("Chat commands of the client"));
             cy += drawSettings(c, visibleSettings(commands), x, cy, w, mx, my, modalHits);
         }
         finishPage(c, cy);
@@ -2036,16 +2036,16 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
 
     private String ambienceLayerTitle(int layer) {
         return switch (layer) {
-            case zombie.client.module.impl.visual.Ambience.LAYER_SKY -> "Sky & light";
-            case zombie.client.module.impl.visual.Ambience.LAYER_SNOW -> "Snow & frost";
-            case zombie.client.module.impl.visual.Ambience.LAYER_LEAVES -> "Season & leaves";
-            case zombie.client.module.impl.visual.Ambience.LAYER_BLOOD -> "Blood flowers";
-            case zombie.client.module.impl.visual.Ambience.LAYER_RAIN -> "Rain & wind";
-            case zombie.client.module.impl.visual.Ambience.LAYER_WET -> "Wet ground";
-            case zombie.client.module.impl.visual.Ambience.LAYER_LIGHTNING -> "Lightning";
-            case zombie.client.module.impl.visual.Ambience.LAYER_PARTICLES -> "Air particles";
-            case zombie.client.module.impl.visual.Ambience.LAYER_GRADING -> "Cinema grading";
-            case zombie.client.module.impl.visual.Ambience.LAYER_EVENTS -> "Event bursts";
+            case zombie.client.module.impl.visual.Ambience.LAYER_SKY -> t("Sky & light");
+            case zombie.client.module.impl.visual.Ambience.LAYER_SNOW -> t("Snow & frost");
+            case zombie.client.module.impl.visual.Ambience.LAYER_LEAVES -> t("Season & leaves");
+            case zombie.client.module.impl.visual.Ambience.LAYER_BLOOD -> t("Blood flowers");
+            case zombie.client.module.impl.visual.Ambience.LAYER_RAIN -> t("Rain & wind");
+            case zombie.client.module.impl.visual.Ambience.LAYER_WET -> t("Wet ground");
+            case zombie.client.module.impl.visual.Ambience.LAYER_LIGHTNING -> t("Lightning");
+            case zombie.client.module.impl.visual.Ambience.LAYER_PARTICLES -> t("Air particles");
+            case zombie.client.module.impl.visual.Ambience.LAYER_GRADING -> t("Cinema grading");
+            case zombie.client.module.impl.visual.Ambience.LAYER_EVENTS -> t("Event bursts");
             default -> "";
         };
     }
@@ -2085,7 +2085,7 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
         c.fill(hero, Colors.lerp(cardSurface(), Theme.accent, amb.isEnabled() ? 0.12f : 0.0f));
         c.stroke(hero, 0.9f, amb.isEnabled() ? Colors.alpha(Theme.accent, 0.38f) : Colors.alpha(Theme.HAIRLINE, 0.9f));
         c.icon(Icons.GLOBE, x + 22f, cy + 22f, 14f, amb.isEnabled() ? Theme.accent : Theme.TEXT_DIM);
-        c.text(Fonts.TEXT_BOLD, "World ambience", x + 40f, cy + 16f, 12.5f, Theme.TEXT);
+        c.text(Fonts.TEXT_BOLD, t("World ambience"), x + 40f, cy + 16f, 12.5f, Theme.TEXT);
         c.text(Fonts.TEXT, Fonts.TEXT.trim(amb.displayDescription(), SMALL_SIZE, w - 150f),
                 x + 40f, cy + 31f, SMALL_SIZE, Theme.TEXT_FAINT);
         String state = amb.isEnabled() ? t("on") : t("off");

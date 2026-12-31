@@ -38,7 +38,7 @@ public final class DiscordIpc {
     private static final String LARGE_IMAGE_URL = "https://i.imgur.com/yY0z2Uq.gif";
     private static final String REPO_URL = "https://github.com/granat0v/chelipiz";
     private static final String[] MENU_PHRASES = {
-            "Parkour", "Reporting cheaters", "Touching grass", "Asking how to bind", "Reporting bugs", "Watching streams"
+            "Паркурит", "Репортит читеров", "Трогает траву", "Спрашивает как забиндить", "Репортит баги", "Смотрит стримы"
     };
     private static final Object WRITE_LOCK = new Object();
 
@@ -103,10 +103,10 @@ public final class DiscordIpc {
                 return MENU_PHRASES[phraseIdx];
             }
             if (client.getCurrentServerEntry() != null) {
-                return "Playing on " + client.getCurrentServerEntry().address;
+                return "Играет на " + client.getCurrentServerEntry().address;
             }
             if (client.isInSingleplayer()) {
-                return "Playing singleplayer";
+                return "Играет в одиночке";
             }
         } catch (Throwable ignored) {
         }

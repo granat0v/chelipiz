@@ -7,11 +7,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 
 public final class Sprint extends Module {
-    private final BoolSetting omni = add(new BoolSetting("Omnidirectional", false));
-    private final BoolSetting keepHungry = add(new BoolSetting("Stop when hungry", true));
+    private final BoolSetting omni = add(new BoolSetting("Во все стороны", false));
+    private final BoolSetting keepHungry = add(new BoolSetting("Не бежать при голоде", true));
 
     public Sprint() {
-        super("Sprint", "Sprint without holding the key", Category.MOVEMENT);
+        super("Sprint", "Бег без зажатой клавиши", Category.MOVEMENT);
     }
 
     @Override

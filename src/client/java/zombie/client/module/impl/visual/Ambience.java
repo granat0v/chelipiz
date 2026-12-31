@@ -69,14 +69,14 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             "Petals", "Shards", "Bubbles", "Crosses", "Spikes");
 
     // ------------------------------------------------------------------ Group 0: Sky (always replaces vanilla sky while Ambience is on)
-    private final ModeSetting skyMode = add(new ModeSetting("Sky mode", "Clear",
-            "Clear", "Morning", "Frosty morning", "Golden morning", "Sunset",
-            "Crimson sunset", "Warm sunset", "Summer evening", "Night")
-            .describe("Sky preset: the palette and the time of day always follow the mode, the vanilla sky is removed automatically while ambience is on"));
-    private final NumberSetting sunTurn = add(new NumberSetting("Sun rotation", 0, -120, 120, 1).suffix(" deg")
-            .describe("Shifts the sun along its path in degrees: negative dips toward the horizon, positive goes further"));
-    private final BoolSetting sunLight = add(new BoolSetting("Sun light", true)
-            .describe("Sun rays, corona and the glare around the sun. Turn off if looking at the sun costs a lot of FPS"));
+    private final ModeSetting skyMode = add(new ModeSetting("Режим неба", "Ясно",
+            "Ясно", "Утро", "Морозное утро", "Золотое утро", "Закат",
+            "Красный закат", "Тёплый закат", "Летний вечер", "Ночь")
+            .describe("Пресет неба: палитра и время суток всегда соответствуют режиму, ванильное небо при включённой атмосфере убирается автоматически"));
+    private final NumberSetting sunTurn = add(new NumberSetting("Поворот солнца", 0, -120, 120, 1).suffix(" градусов")
+            .describe("Сдвиг солнца вдоль его пути в градусах: минус — ниже к горизонту, плюс — дальше"));
+    private final BoolSetting sunLight = add(new BoolSetting("Свет солнца", true)
+            .describe("Солнечные лучи, корона и блик вокруг солнца. Выключите, если при взгляде на солнце сильно падает FPS"));
 
     // ------------------------------------------------------------------ Group 1: Weather
     private final ModeSetting weatherOverride = add(new ModeSetting("Weather", "Server",
@@ -125,7 +125,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
 
     // ------------------------------------------------------------------ Group 4: Rain, Wind & Lightning
     private final NumberSetting wind = add(new NumberSetting("Wind", 40, 0, 100, 5).suffix("%"));
-    private final NumberSetting windDirection = add(new NumberSetting("Wind direction", 35, 0, 360, 5).suffix(" deg")
+    private final NumberSetting windDirection = add(new NumberSetting("Wind direction", 35, 0, 360, 5).suffix(" град")
             .describe("Compass direction for wind-driven rain, snow, leaves and particles"));
     private final BoolSetting dynamicWind = add(new BoolSetting("Dynamic wind gusts", true)
             .describe("Gently oscillates wind gusts and direction around the chosen wind angle"));
@@ -136,7 +136,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(worldParticles::isEnabled));
     private final NumberSetting particleAmount = add(new NumberSetting("Particle amount", 80, 10, 150, 5).suffix("%")
             .visibleWhen(worldParticles::isEnabled));
-    private final NumberSetting particleRadius = add(new NumberSetting("Particle radius", 19, 8, 32, 1).suffix(" bl")
+    private final NumberSetting particleRadius = add(new NumberSetting("Particle radius", 19, 8, 32, 1).suffix(" бл")
             .visibleWhen(worldParticles::isEnabled));
     private final BoolSetting rain3d = add(new BoolSetting("3D rain", true)
             .describe("Refractive 3D raindrops & splashes replacing flat vanilla rain"));
@@ -269,7 +269,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
             .visibleWhen(bloodFlowers::isEnabled));
     private final NumberSetting bloodFade = add(new NumberSetting("Bloom fade", 28, 8, 90, 2).suffix(" s")
             .visibleWhen(bloodFlowers::isEnabled));
-    private final NumberSetting bloodRadius = add(new NumberSetting("Bloom radius", 2.4, 1.0, 5.0, 0.2).suffix(" bl")
+    private final NumberSetting bloodRadius = add(new NumberSetting("Bloom radius", 2.4, 1.0, 5.0, 0.2).suffix(" бл")
             .visibleWhen(bloodFlowers::isEnabled));
     private final NumberSetting bloodWind = add(new NumberSetting("Flower sway", 100, 0, 200, 10).suffix("%")
             .visibleWhen(bloodFlowers::isEnabled));
@@ -837,7 +837,7 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
                                 if (tp == java.util.UUID.class) {
                                     args[i] = bossId;
                                 } else if (tp == net.minecraft.text.Text.class) {
-                                    args[i] = net.minecraft.text.Text.literal("Ifrit");
+                                    args[i] = net.minecraft.text.Text.literal("Ифрит");
                                 } else if (tp == float.class || tp == Float.class) {
                                     args[i] = 0.72f;
                                 } else if (tp == double.class || tp == Double.class) {
@@ -1014,15 +1014,15 @@ public final class Ambience extends VisualModule implements FxEvents.Listener {
     public int skyModeIndex() {
         if (shotSkyMode >= 0) return shotSkyMode;
         return switch (skyMode.get()) {
-            case "Clear" -> 1;
-            case "Morning" -> 2;
-            case "Frosty morning" -> 3;
-            case "Golden morning" -> 4;
-            case "Sunset" -> 5;
-            case "Crimson sunset" -> 6;
-            case "Warm sunset" -> 7;
-            case "Summer evening" -> 8;
-            case "Night" -> 9;
+            case "Ясно" -> 1;
+            case "Утро" -> 2;
+            case "Морозное утро" -> 3;
+            case "Золотое утро" -> 4;
+            case "Закат" -> 5;
+            case "Красный закат" -> 6;
+            case "Тёплый закат" -> 7;
+            case "Летний вечер" -> 8;
+            case "Ночь" -> 9;
             default -> 1;
         };
     }

@@ -19,14 +19,14 @@
     // ================================================================= 01 · Папки (база)
     {
       id: 'base', name: 'Folders', dot: '#F0442E',
-      about: 'The base: a graphite window, hairline strokes, one accent, even 120–180 ms timing. The reference every other design is compared against.',
+      about: 'Основа: графитовое окно, волосяные обводки, один акцент, ровные 120–180 мс. Эталон, с которым сравниваются остальные дизайны.',
       head: [FONT.ui, 13.5, 500, '0'],
     },
 
     // ================================================================= 02 · Дымка
     {
       id: 'mist', name: 'Mist', dot: '#9FB4C8',
-      about: 'Mist: three soft clouds drift inside the window and the settings panel (26–38 s), the window is frosted glass. Headings — Montserrat 300, letter-spaced. An enabled card glows softly and gives off steam.',
+      about: 'Дымка: три мягких облака дрейфуют внутри окна и панели настроек (26–38 с), окно — матовое стекло. Заголовки — Montserrat 300 с разрядкой. Включённая карточка мягко светится и парит.',
       head: [FONT.monts, 14, 300, '.08em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
@@ -86,7 +86,7 @@
     // ================================================================= 03 · Глоу
     {
       id: 'glow', name: 'Glow', dot: '#FF6A3D',
-      about: 'Glow: black night, a warm halo slowly turns inside the window (36 s), light in the grid follows the cursor, whatever is on burns bright. Headings — Yeseva One, high contrast, like a neon sign.',
+      about: 'Свечение: чёрная ночь, тёплый ореол медленно вращается внутри окна (36 с), свет в сетке идёт за курсором, включённое горит ярко. Заголовки — Yeseva One, высокий контраст, как неоновая вывеска.',
       head: [FONT.yeseva, 14.5, 400, '.01em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
@@ -160,7 +160,7 @@
     // ================================================================= 04 · Волна
     {
       id: 'wave', name: 'Wave', dot: '#5AD39A',
-      about: 'Wave: concentric arcs spread inside the window (7 s), cards ride in on a wave column by column, a click sends a ring across the card, the active category is an accent pill, switches run on a spring, meters chase their value. Headings — Montserrat 400, 14 px, wide.',
+      about: 'Волна: концентрические дуги расходятся внутри окна (7 с), карточки въезжают волной по колонкам, клик пускает кольцо по карточке, активная категория — акцентная пилюля, переключатели на пружине, шкалы догоняют значение. Заголовки — Montserrat 400, 14 px, широкие.',
       head: [FONT.monts, 14, 400, '.03em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
@@ -233,7 +233,7 @@
     // ================================================================= 05 · Редакционное
     {
       id: 'editorial', name: 'Editorial', dot: '#D4A24C',
-      about: 'Magazine setting: a soft paper vignette inside the window, hairline rules instead of cards, an accent rule follows the cursor row. Headings — Cormorant 400, 19 px, a thin tall serif.',
+      about: 'Журнальная вёрстка: мягкая бумажная виньетка внутри окна, волосяные линейки вместо карточек, акцентная линейка идёт за строкой курсора. Заголовки — Cormorant 400, 19 px, тонкая высокая антиква.',
       head: [FONT.cormorant, 19, 400, '.01em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
@@ -293,7 +293,7 @@
     // ================================================================= 06 · Неон
     {
       id: 'neon', name: 'Neon', dot: '#39FFB0',
-      about: 'Night neon: a sweeping light cone turns inside the window (46 s), outlines and enabled items glow with the accent, a flash crosses the card on toggle. Headings — Russo One. Always dark.',
+      about: 'Ночной неон: световой конус проходит внутри окна (46 с), контуры и включённое светятся акцентом, по карточке пробегает вспышка при переключении. Заголовки — Russo One. Всегда тёмный.',
       forceDark: true,
       head: [FONT.russo, 12, 400, '.02em'],
       css: `
@@ -345,7 +345,7 @@
     // ================================================================= 07 · Дрейф
     {
       id: 'drift', name: 'Drift', dot: '#6C8CFF',
-      about: 'Drift: three soft ribbon waves keep flowing inside the window (22–30 s), the window is frosted, a wave runs under the active category and a glow sways under an enabled card. Headings — Cormorant 600, 16 px.',
+      about: 'Дрейф: три мягкие ленточные волны текут внутри окна (22–30 с), окно матовое, под активной категорией бежит волна, под включённой карточкой качается свечение. Заголовки — Cormorant 600, 16 px.',
       head: [FONT.cormorant, 16, 600, '.005em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
@@ -395,7 +395,7 @@
     // ================================================================= 08 · Терминал
     {
       id: 'crt', name: 'Terminal', dot: '#57F28A',
-      about: 'A terminal screen: static scanlines and a slowly crawling sweep bar inside the window (10 s), card rows read “./Name”, categories sit in brackets, enabled items are marked with a cursor. Type — Roboto Mono. Always dark.',
+      about: 'Экран терминала: статичные скан-линии и медленно ползущая проходная полоса внутри окна (10 с), строки карточек читаются как «./Name», категории в скобках, включённое помечено курсором. Шрифт — Roboto Mono. Всегда тёмный.',
       forceDark: true,
       head: [FONT.mono, 12.5, 500, '0'],
       css: `
@@ -440,7 +440,7 @@
     // ================================================================= 09 · Контур
     {
       id: 'outline', name: 'Outline', dot: '#E8E8E2',
-      about: 'Outlines only: the window is see-through, a millimetre grid sits inside it and the accent slowly breathes along the edges (11 s), everything is a 1 px stroke, corners are square, meters are hatched. Headings — Montserrat 200, letter-spaced.',
+      about: 'Только контуры: окно прозрачное, внутри миллиметровая сетка, акцент медленно дышит по краям (11 с), всё обводкой 1 px, углы прямые, шкалы штрихованные. Заголовки — Montserrat 200 с разрядкой.',
       head: [FONT.monts, 14, 200, '.07em'],
       css: `
         .fld { font-family: ${FONT.ui}; }
@@ -477,7 +477,7 @@
     // ================================================================= 10 · Материя
     {
       id: 'soft', name: 'Matter', dot: '#F2A08C',
-      about: 'Soft shapes: two warm blobs breathe inside the window (24–32 s), radii 16–26 px, springy switches, the panel slides in with overshoot, a card dents on click, the cards cascade in by column. Headings — Lora 500, a soft serif.',
+      about: 'Мягкие формы: два тёплых блоба дышат внутри окна (24–32 с), радиусы 16–26 px, пружинные переключатели, панель въезжает с перелётом, карточка вминается по клику, карточки каскадом по колонкам. Заголовки — Lora 500, мягкая антиква.',
       head: [FONT.lora, 13.5, 500, '0'],
       css: `
         .fld { font-family: ${FONT.ui}; }
@@ -528,7 +528,7 @@
     // ================================================================= 11 · Глубина
     {
       id: 'depth', name: 'Depth', dot: '#8FB6FF',
-      about: 'Space: the screen is a perspective stage, the window is turned 6° and smoothly follows the cursor, a star field drifts inside it (44 s), the active tab steps forward, cards fly 26 px towards the viewer and the settings panel is a layer of its own in front. Headings — Oswald 300, narrow and tall.',
+      about: 'Пространство: экран — перспективная сцена, окно повёрнуто на 6° и плавно следует за курсором, внутри дрейфует звёздное поле (44 s), активный язычок выступает вперёд, карточки летят на 26 px к зрителю, панель настроек — отдельный слой спереди. Заголовки — Oswald 300, узкие и высокие.',
       head: [FONT.oswald, 14, 300, '.04em'],
       css: `
         .fld { font-family: ${FONT.ui}; perspective: 1200px; perspective-origin: 55% 42%; }

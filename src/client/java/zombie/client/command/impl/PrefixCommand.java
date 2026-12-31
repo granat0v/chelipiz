@@ -10,18 +10,18 @@ import java.util.List;
 /** {@code .prefix <new>}: also in the settings of the ClickGui. */
 public final class PrefixCommand extends Command {
     public PrefixCommand() {
-        super("prefix", "Command prefix");
+        super("prefix", "Префикс команд");
     }
 
     @Override
     public String usage() {
-        return "<symbol>";
+        return "<символ>";
     }
 
     @Override
     public void run(String[] args) throws CommandException {
         if (args.length == 0) {
-            Reply.send(Reply.text("Prefix: ").append(Reply.accent(Commands.prefix())));
+            Reply.send(Reply.text("Префикс: ").append(Reply.accent(Commands.prefix())));
             return;
         }
         String p = args[0];
@@ -31,7 +31,7 @@ public final class PrefixCommand extends Command {
         }
         Commands.setPrefix(p);
         ModuleManager.save();
-        Reply.send(Reply.text("New prefix: ").append(Reply.accent(p)).append(Reply.dim("  e.g. " + p + "help")));
+        Reply.send(Reply.text("Новый префикс: ").append(Reply.accent(p)).append(Reply.dim("  например " + p + "help")));
     }
 
     @Override

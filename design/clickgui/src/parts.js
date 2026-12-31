@@ -18,7 +18,7 @@
     const box = h('div', { class: 'mt' });
     const onChange = opts.onChange || (() => {});
     if (!m.settings.length) {
-      box.append(h('div', { class: 'mt-empty', text: m.name === 'Optimazer' ? 'This module has a single button — “Optimize” — and no settings of its own.' : 'This module has no settings.' }));
+      box.append(h('div', { class: 'mt-empty', text: m.name === 'Optimazer' ? 'У модуля одна кнопка — «Оптимизировать», отдельных настроек нет.' : 'У этого модуля нет настроек.' }));
       return box;
     }
     m.settings.forEach((s, i) => {
@@ -65,7 +65,7 @@
           const v = Core.get(m, s);
           row.classList.toggle('on', v);
           fill.style.width = v ? '100%' : '0%';
-          val.textContent = v ? 'on' : 'off';
+          val.textContent = v ? 'вкл' : 'выкл';
         };
         row.addEventListener('click', (e) => { e.stopPropagation(); Core.set(m, s, !Core.get(m, s)); paint(); onChange(); });
         paint();
@@ -140,12 +140,12 @@
   P.moduleMenu = (host, m, e, done) => {
     const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
     const items = [
-      { label: 'Assign bind', right: Core.bindName(Core.bind(m)), action: () => Core.captureBind(m, host, done) },
-      { label: 'Reset settings', action: () => { Core.resetModule(m); done && done(); host.notify(m.name + ': settings reset'); } },
+      { label: 'Назначить бинд', right: Core.bindName(Core.bind(m)), action: () => Core.captureBind(m, host, done) },
+      { label: 'Сбросить настройки', action: () => { Core.resetModule(m); done && done(); host.notify(m.name + ': настройки сброшены'); } },
       '-',
-      Core.isOn(m) ? { label: 'Disable', action: () => { Core.toggle(m, host, false); done && done(); } } : null,
-      Core.hidden(m) ? { label: 'Show in folder', action: () => { Core.hide(m, false); done && done(); } }
-        : { label: 'Hide from folder', action: () => { Core.hide(m, true); done && done(); host.notify(m.name + ' hidden from the folder'); } },
+      Core.isOn(m) ? { label: 'Выключить', action: () => { Core.toggle(m, host, false); done && done(); } } : null,
+      Core.hidden(m) ? { label: 'Показать в папке', action: () => { Core.hide(m, false); done && done(); } }
+        : { label: 'Скрыть из папки', action: () => { Core.hide(m, true); done && done(); host.notify(m.name + ' скрыт из папки'); } },
     ].filter(Boolean);
     host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, items);
   };
@@ -155,12 +155,12 @@
   const configs = () => {
     if (!D.configs) {
       D.configs = [
-        { id: 1, name: 'Default', folder: 'pvp', size: '2.4', when: 'today' },
-        { id: 2, name: 'Practice', folder: 'pvp', size: '1.9', when: 'yesterday' },
-        { id: 3, name: 'Raids', folder: 'pvp', size: '3.1', when: '27 Dec' },
-        { id: 4, name: 'Bedwars', folder: 'mini', size: '2.2', when: '26 Dec' },
-        { id: 5, name: 'Cinematics', folder: 'visuals', size: '4.0', when: '24 Dec' },
-        { id: 6, name: 'No extras', folder: '—', size: '0.8', when: '19 Dec' },
+        { id: 1, name: 'Основной', folder: 'pvp', size: '2.4', when: 'сегодня' },
+        { id: 2, name: 'Тренировка', folder: 'pvp', size: '1.9', when: 'вчера' },
+        { id: 3, name: 'Рейды', folder: 'pvp', size: '3.1', when: '27 дек' },
+        { id: 4, name: 'Бедварс', folder: 'mini', size: '2.2', when: '26 дек' },
+        { id: 5, name: 'Красиво снимать', folder: 'визуал', size: '4.0', when: '24 дек' },
+        { id: 6, name: 'Без лишнего', folder: '—', size: '0.8', when: '19 дек' },
       ];
     }
     return D.configs;
@@ -169,7 +169,7 @@
   const restore = (snap) => { Object.assign(Core.S.on, snap.on); Object.assign(Core.S.val, snap.val); Object.assign(Core.S.bind, snap.bind); };
 
   P.pagesModal = (host, start = 'themes') => {
-    const TABS = [['iface', 'Interface'], ['themes', 'Themes'], ['ambience', 'Ambience'], ['configs', 'Configs'], ['accounts', 'Accounts'], ['keys', 'Keys']];
+    const TABS = [['iface', 'Интерфейс'], ['themes', 'Темы'], ['ambience', 'Атмосфера'], ['configs', 'Конфиги'], ['accounts', 'Аккаунты'], ['keys', 'Клавиши']];
     let page = start;
     const tabs = h('div', { class: 'pm-tabs', role: 'tablist' });
     const body = h('div', { class: 'pm-body scroll' });
@@ -188,14 +188,14 @@
                   : keysBlock(host, paint));
     };
     paint();
-    host.modal({ title: 'Settings', width: 540, body: h('div', { class: 'pm' }, tabs, body) });
+    host.modal({ title: 'Настройки', width: 540, body: h('div', { class: 'pm' }, tabs, body) });
   };
 
   function ifaceBlock(host) {
     const m = D.modules.find(x => x.name === 'Interface');
-    if (!m) return h('div', { class: 'pm-hint', text: 'The Interface module is missing from the data.' });
+    if (!m) return h('div', { class: 'pm-hint', text: 'Модуль Interface не найден в данных.' });
     return h('div', { class: 'pm-block' },
-      h('div', { class: 'pm-hint', text: 'Menu and HUD material. These settings are always on and never show up in a folder.' }),
+      h('div', { class: 'pm-hint', text: 'Материал меню и HUD. Эти настройки всегда включены и в папки не попадают.' }),
       P.meters(m, { host, onChange: () => { host.reload && host.reload(); } }));
   }
 
@@ -210,7 +210,7 @@
             h('i', { style: { background: t.a2, width: '34%', top: '17px' } }),
             h('i', { style: { background: t.a1, width: '16px', height: '10px', top: 'auto', bottom: '8px', borderRadius: '3px' } })),
           h('span', { class: 'th-name ellipsis', text: t.name }));
-        card.addEventListener('click', () => { host.setTheme(i); paint(); host.notify('Theme: ' + t.name); });
+        card.addEventListener('click', () => { host.setTheme(i); paint(); host.notify('Тема: ' + t.name); });
         return card;
       }));
     };
@@ -222,7 +222,7 @@
   function ambienceBlock(host) {
     const amb = D.modules.find(x => x.cls === 'Ambience');
     const layers = D.ambience || [];
-    if (!amb || !layers.length) return h('div', { class: 'pm-hint', text: 'The Ambience layers are missing from the data.' });
+    if (!amb || !layers.length) return h('div', { class: 'pm-hint', text: 'Слои атмосферы не найдены в данных.' });
     const open = new Set();
     const wrap = h('div', { class: 'pm-block' });
     const paint = () => {
@@ -230,7 +230,7 @@
       const hero = h('div', { class: 'amb-hero' + (on ? ' on' : '') },
         h('span', { class: 'amb-ic', html: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.2 9.5h17.6M3.2 14.5h17.6"/><path d="M12 3c-2.6 3-2.6 15 0 18M12 3c2.6 3 2.6 15 0 18"/></svg>' }),
         h('span', { class: 'amb-hero-main' },
-          h('b', { text: 'World ambience' }),
+          h('b', { text: 'Атмосфера мира' }),
           h('span', { class: 'amb-hero-sub', text: amb.desc })),
         W.switchEl(on, (v) => { Core.toggle(amb, host, v); paint(); }));
       const rows = layers.map(layer => {
@@ -270,41 +270,41 @@
     const paint = () => {
       list.replaceChildren(...configs().map(c => {
         const row = h('div', { class: 'row', tabindex: '0' },
-          h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: c.name }), h('span', { class: 'row-sub', text: c.folder + ' · ' + c.size + ' KB · ' + c.when })),
-          h('button', { type: 'button', class: 'btn sm', text: 'Load', onClick: (e) => { e.stopPropagation(); if (c.snap) restore(JSON.parse(JSON.stringify(c.snap))); host.reload && host.reload(); host.notify('Config loaded: ' + c.name); } }),
-          h('button', { type: 'button', class: 'icon-btn', title: 'Actions', text: '⋯', onClick: (e) => {
+          h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: c.name }), h('span', { class: 'row-sub', text: c.folder + ' · ' + c.size + ' КБ · ' + c.when })),
+          h('button', { type: 'button', class: 'btn sm', text: 'Загрузить', onClick: (e) => { e.stopPropagation(); if (c.snap) restore(JSON.parse(JSON.stringify(c.snap))); host.reload && host.reload(); host.notify('Загружен конфиг «' + c.name + '»'); } }),
+          h('button', { type: 'button', class: 'icon-btn', title: 'Действия', text: '⋯', onClick: (e) => {
             e.stopPropagation();
             const r = host.gui.getBoundingClientRect(); const k = window.Core.scale || 1;
             host.menu((e.clientX - r.left) / k, (e.clientY - r.top) / k, [
-              { label: 'Save here', action: () => { c.snap = snapshot(); c.when = 'just now'; paint(); host.notify('Config saved: ' + c.name); } },
-              { label: 'Duplicate', action: () => { const copy = Object.assign({}, c, { id: ++cfgSeq.v, name: c.name + ' (copy)', when: 'just now' }); configs().splice(configs().indexOf(c) + 1, 0, copy); paint(); } },
+              { label: 'Сохранить сюда', action: () => { c.snap = snapshot(); c.when = 'только что'; paint(); host.notify('Конфиг «' + c.name + '» обновлён'); } },
+              { label: 'Дублировать', action: () => { const copy = Object.assign({}, c, { id: ++cfgSeq.v, name: c.name + ' (копия)', when: 'только что' }); configs().splice(configs().indexOf(c) + 1, 0, copy); paint(); } },
               '-',
-              { label: 'Delete', danger: true, action: () => { const l = configs(); l.splice(l.indexOf(c), 1); paint(); host.notify('Config deleted: ' + c.name); } },
+              { label: 'Удалить', danger: true, action: () => { const l = configs(); l.splice(l.indexOf(c), 1); paint(); host.notify('Конфиг «' + c.name + '» удалён'); } },
             ]);
           } }));
-        row.addEventListener('click', () => { if (c.snap) restore(JSON.parse(JSON.stringify(c.snap))); host.reload && host.reload(); host.notify('Config loaded: ' + c.name); });
+        row.addEventListener('click', () => { if (c.snap) restore(JSON.parse(JSON.stringify(c.snap))); host.reload && host.reload(); host.notify('Загружен конфиг «' + c.name + '»'); });
         return row;
       }));
     };
     paint();
-    const name = h('input', { class: 'field', placeholder: 'Config name', 'aria-label': 'Config name' });
+    const name = h('input', { class: 'field', placeholder: 'Название конфига', 'aria-label': 'Название конфига' });
     const folder = h('select', { class: 'field' });
-    ['pvp', 'mini', 'visuals', '—'].forEach(f => folder.append(h('option', { value: f, text: f === '—' ? 'no folder' : f })));
-    const add = h('button', { type: 'button', class: 'btn on', text: 'Create', onClick: () => {
-      const c = { id: ++cfgSeq.v, name: name.value.trim() || 'New config', folder: folder.value, size: '0.4', when: 'just now', snap: snapshot() };
-      configs().unshift(c); name.value = ''; paint(); host.notify('Config created: ' + c.name);
+    ['pvp', 'mini', 'визуал', '—'].forEach(f => folder.append(h('option', { value: f, text: f === '—' ? 'без папки' : f })));
+    const add = h('button', { type: 'button', class: 'btn on', text: 'Создать', onClick: () => {
+      const c = { id: ++cfgSeq.v, name: name.value.trim() || 'Новый конфиг', folder: folder.value, size: '0.4', when: 'только что', snap: snapshot() };
+      configs().unshift(c); name.value = ''; paint(); host.notify('Конфиг «' + c.name + '» создан');
     } });
     const newRow = h('div', { class: 'pm-new' }, name, folder, add);
-    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'A config stores the enabled modules, every value and every bind.' }), newRow, list);
+    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'Конфиг хранит включённые модули, значения и бинды целиком.' }), newRow, list);
   }
 
   function accountsBlock(host, refresh) {
     if (!D.accounts) {
       D.accounts = [
-        { id: 1, name: 'zombie_main', kind: 'Microsoft', when: 'now' },
-        { id: 2, name: 'DeadInside_', kind: 'Microsoft', when: 'yesterday' },
-        { id: 3, name: 'KartoshkaPvP', kind: 'Offline', when: '27 Dec' },
-        { id: 4, name: 'milkdrop', kind: 'Microsoft', when: '19 Dec' },
+        { id: 1, name: 'zombie_main', kind: 'Майкрософт', when: 'сейчас' },
+        { id: 2, name: 'DeadInside_', kind: 'Майкрософт', when: 'вчера' },
+        { id: 3, name: 'KartoshkaPvP', kind: 'Пират', when: '27 дек' },
+        { id: 4, name: 'milkdrop', kind: 'Майкрософт', when: '19 дек' },
       ];
     }
     if (!D.activeAccount) D.activeAccount = 'zombie_main';
@@ -312,18 +312,18 @@
     const list = h('div', { class: 'rows' });
     const paint = () => list.replaceChildren(...D.accounts.map(a => {
       const on = D.activeAccount === a.name;
-      return h('div', { class: 'row' + (on ? ' is-on' : ''), tabindex: '0', onClick: () => { D.activeAccount = a.name; paint(); host.notify('Account: ' + a.name); } },
+      return h('div', { class: 'row' + (on ? ' is-on' : ''), tabindex: '0', onClick: () => { D.activeAccount = a.name; paint(); host.notify('Аккаунт: ' + a.name); } },
         h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: a.name }), h('span', { class: 'row-sub', text: a.kind + ' · ' + a.when })),
-        on ? h('span', { class: 'tag', text: 'active' }) : '',
-        h('button', { type: 'button', class: 'icon-btn', title: 'Delete', text: '×', onClick: (e) => { e.stopPropagation(); D.accounts.splice(D.accounts.indexOf(a), 1); paint(); } }));
+        on ? h('span', { class: 'tag', text: 'активен' }) : '',
+        h('button', { type: 'button', class: 'icon-btn', title: 'Удалить', text: '×', onClick: (e) => { e.stopPropagation(); D.accounts.splice(D.accounts.indexOf(a), 1); paint(); } }));
     }));
     paint();
-    const nick = h('input', { class: 'field', placeholder: 'Nickname', 'aria-label': 'Nickname' });
+    const nick = h('input', { class: 'field', placeholder: 'Ник', 'aria-label': 'Ник' });
     const kind = h('select', { class: 'field' });
-    ['Microsoft', 'Offline'].forEach(k => kind.append(h('option', { value: k, text: k })));
-    const add = h('button', { type: 'button', class: 'btn on', text: 'Add', onClick: () => {
-      const a = { id: ++seq.v, name: nick.value.trim() || 'New account', kind: kind.value, when: 'just now' };
-      D.accounts.unshift(a); nick.value = ''; paint(); host.notify('Account added: ' + a.name);
+    ['Майкрософт', 'Пират'].forEach(k => kind.append(h('option', { value: k, text: k })));
+    const add = h('button', { type: 'button', class: 'btn on', text: 'Добавить', onClick: () => {
+      const a = { id: ++seq.v, name: nick.value.trim() || 'Новый аккаунт', kind: kind.value, when: 'только что' };
+      D.accounts.unshift(a); nick.value = ''; paint(); host.notify('Аккаунт «' + a.name + '» добавлен');
     } });
     return h('div', { class: 'pm-block' }, h('div', { class: 'pm-new' }, nick, kind, add), list);
   }
@@ -332,7 +332,7 @@
     const list = h('div', { class: 'rows' });
     const paint = () => {
       const bound = D.modules.filter(m => Core.bind(m));
-      if (!bound.length) { list.replaceChildren(h('div', { class: 'pm-hint', text: 'No binds yet — assign a mouse button from the module menu.' })); return; }
+      if (!bound.length) { list.replaceChildren(h('div', { class: 'pm-hint', text: 'Биндов пока нет — назначьте кнопку мыши из меню модуля.' })); return; }
       list.replaceChildren(...bound.map(m => {
         const row = h('div', { class: 'row', tabindex: '0' },
           h('span', { class: 'row-main' }, h('b', { class: 'ellipsis', text: m.name }), h('span', { class: 'row-sub', text: D.cats[m.cat] })),
@@ -342,6 +342,6 @@
       }));
     };
     paint();
-    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'Only a mouse button can be bound, the middle one by default. Click a row to rebind it.' }), list);
+    return h('div', { class: 'pm-block' }, h('div', { class: 'pm-hint', text: 'Биндится только кнопка мыши, по умолчанию — средняя. Клик по строке — переназначить.' }), list);
   }
 })();

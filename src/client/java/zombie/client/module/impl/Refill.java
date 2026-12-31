@@ -10,13 +10,13 @@ import zombie.client.module.setting.NumberSetting;
 
 /** Tops up hotbar stacks from the inventory with human-like delays. */
 public final class Refill extends Module {
-    private final NumberSetting threshold = add(new NumberSetting("Threshold", 16, 1, 63, 1));
-    private final NumberSetting delay = add(new NumberSetting("Linger", 120, 30, 600, 10, " ms"));
+    private final NumberSetting threshold = add(new NumberSetting("Порог", 16, 1, 63, 1));
+    private final NumberSetting delay = add(new NumberSetting("Задержка", 120, 30, 600, 10, " ms"));
 
     private long nextAt;
 
     public Refill() {
-        super("Refill", "Tops up hotbar stacks from the inventory with human-like delays", Category.PLAYER);
+        super("Refill", "Пополняет стаки на панели из инвентаря с человекоподобными задержками", Category.PLAYER);
     }
 
     @Override

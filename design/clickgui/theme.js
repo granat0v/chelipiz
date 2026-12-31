@@ -137,8 +137,8 @@
     if (index === cur) {
       themeIndex = i;
       darkIndex = Math.max(0, DARK.indexOf(i));
-      themeBtn.textContent = 'theme · ' + t.name;
-      themeBtn.title = 'Theme “' + t.name + '” · key T';
+      themeBtn.textContent = 'тема · ' + t.name;
+      themeBtn.title = 'Тема «' + t.name + '» · клавиша T';
     }
   }
 
@@ -278,7 +278,7 @@
     aboutEl.innerHTML = '<b>' + (cur + 1) + ' · ' + skin.name + '</b>' + skin.about;
     stage.classList.toggle('has-prev', cur > 0);
     stage.classList.toggle('has-next', cur < N - 1);
-    themeBtn.textContent = 'theme · ' + ((D.themes[themes.get(cur) ?? themeIndex] || D.themes[0]).name);
+    themeBtn.textContent = 'тема · ' + ((D.themes[themes.get(cur) ?? themeIndex] || D.themes[0]).name);
     if (window.TYPO && window.TYPO.inFonts) return;
     try { history.replaceState(null, '', '#' + skin.id); } catch (e) { /* file:// */ }
   }
@@ -390,7 +390,7 @@
     prevBtn.style.display = fonts ? 'none' : '';
     nextBtn.style.display = fonts ? 'none' : '';
     aboutEl.parentElement.style.display = fonts ? 'none' : '';
-    if (fonts) themeBtn.textContent = 'theme · ' + ((D.themes[themeIndex] || D.themes[0]).name);
+    if (fonts) themeBtn.textContent = 'тема · ' + ((D.themes[themeIndex] || D.themes[0]).name);
     else refreshShell();
   }
   modesEl.addEventListener('click', (e) => {
@@ -420,7 +420,7 @@
 
   // ---------------------------------------------------------------- кнопки дизайнов
   SK.forEach((s, i) => {
-    const b = h('button', { class: 'lab-skin', type: 'button', role: 'tab', 'aria-selected': 'false', title: s.name + ' — key ' + (i + 1) },
+    const b = h('button', { class: 'lab-skin', type: 'button', role: 'tab', 'aria-selected': 'false', title: s.name + ' — клавиша ' + (i + 1) },
       h('i', { style: { background: s.dot || '#8b8b93' } }),
       h('b', { text: String(i + 1) }),
       document.createTextNode(s.name));

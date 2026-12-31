@@ -60,7 +60,7 @@ public final class NumberSetting extends Setting<Double> {
         return step;
     }
 
-    /** The unit after the value, in the interface language (" bl" reads " bl" in Russian). */
+    /** The unit after the value, in the interface language (" bl" reads " бл" in Russian). */
     public String suffix() {
         return zombie.client.i18n.Lang.t(suffix);
     }

@@ -65,8 +65,8 @@ public final class Gps {
 
     private static String formatDistance(double d) {
         if (d >= 10000) {
-            return String.format(Locale.ROOT, "%.1f km", d / 1000.0);
+            return String.format(Locale.ROOT, "%.1f км", d / 1000.0);
         }
-        return (int) Math.round(d) + " m";
+        return (int) Math.round(d) + " м";
     }
 }

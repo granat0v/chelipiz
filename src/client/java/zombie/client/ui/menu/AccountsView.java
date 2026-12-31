@@ -134,7 +134,7 @@ public final class AccountsView {
         String query = searchInput.toString().trim().toLowerCase(Locale.ROOT);
         boolean showLauncher = query.isEmpty() || origName.toLowerCase(Locale.ROOT).contains(query);
         if (showLauncher) {
-            drawAccountRow(c, x, curY, w, origName, "The original launcher account",
+            drawAccountRow(c, x, curY, w, origName, "Исходный аккаунт лаунчера",
                     AccountManager.INSTANCE.originalActive(), false, true, mx, my, dt, false);
             curY += ROW_H + GAP;
             // Subtle hairline divider between launcher account and saved offline list
@@ -196,7 +196,7 @@ public final class AccountsView {
                 curY = ry - ROW_GAP;
             }
             curY += 10f;
-            c.textCentered(Fonts.TEXT, "The account switch applies the next time you join a world or a server",
+            c.textCentered(Fonts.TEXT, "Смена аккаунта применяется при следующем входе в мир или на сервер",
                     x + w * 0.5f, curY + 5f, SMALL_SIZE, Theme.TEXT_FAINT);
             return curY + 14f - y;
         }
@@ -219,7 +219,7 @@ public final class AccountsView {
         float right = x + w - 12f;
         float cy = y + HERO_H * 0.5f;
         if (offline) {
-            String back = "Restore the launcher";
+            String back = "Вернуть лаунчер";
             float bw = buttonWidth(back);
             float bx = right - bw;
             float by = cy - 13f;
@@ -227,7 +227,7 @@ public final class AccountsView {
             drawButton(c, back, bx, by, bw, 26f, false, hv);
             hits.add(new Hit(bx, by, bw, 26f, 0, () -> {
                 AccountManager.INSTANCE.restoreOriginal();
-                say("Launcher account restored", Theme.accent);
+                say("Возвращён аккаунт лаунчера", Theme.accent);
             }));
             right = bx - 6f;
         }
@@ -242,7 +242,7 @@ public final class AccountsView {
         // Text column
         float tx = fx + fs + 13f;
         float maxTextW = Math.max(40f, right - tx);
-        String badge = offline ? "OFFLINE" : "LAUNCHER";
+        String badge = offline ? "ОФЛАЙН" : "ЛАУНЧЕР";
         int badgeColor = Theme.accent;
         float badgeW = Fonts.TEXT_BOLD.width(badge, 7.2f) + 12f;
         String shownName = Fonts.DISPLAY.trim(current.isEmpty() ? "—" : current, 14.5f, Math.max(24f, maxTextW - badgeW - 8f));
@@ -251,8 +251,8 @@ public final class AccountsView {
 
         String uuidText = "UUID: " + shortUuid();
         String sub = offline
-                ? uuidText + " · the saved profile is active"
-                : uuidText + " · the original session";
+                ? uuidText + " · активен сохранённый профиль"
+                : uuidText + " · исходная сессия";
         c.text(Fonts.TEXT, Fonts.TEXT.trim(sub, DESC_SIZE, maxTextW), tx, cy + 10f, DESC_SIZE, Theme.TEXT_DIM);
     }
 
@@ -262,8 +262,8 @@ public final class AccountsView {
         float innerH = BAR_H - 12f;
         float innerY = y + 6f;
 
-        String addLabel = "Add";
-        String loginLabel = "Log in";
+        String addLabel = "Добавить";
+        String loginLabel = "Войти";
         float randW = 28f;
         float loginW = buttonWidth(loginLabel);
         float addW = buttonWidth(addLabel);
@@ -292,7 +292,7 @@ public final class AccountsView {
         float clipW = Math.max(10f, fw - 32f);
         c.pushClip(tx, innerY, clipW, innerH);
         if (input.isEmpty()) {
-            c.text(Fonts.TEXT, Fonts.TEXT.trim("Nickname (A–Z, 0–9, _, 3–16)", LABEL_SIZE, clipW), tx, cy, LABEL_SIZE, Theme.TEXT_FAINT);
+            c.text(Fonts.TEXT, Fonts.TEXT.trim("Ник (A–Z, 0–9, _, 3–16)", LABEL_SIZE, clipW), tx, cy, LABEL_SIZE, Theme.TEXT_FAINT);
         }
         float adv = c.text(Fonts.TEXT, input, tx, cy, LABEL_SIZE, invalid ? Theme.WARN : Theme.TEXT);
         if (focused && (caretTime % 1f) < 0.55f) {
@@ -322,7 +322,7 @@ public final class AccountsView {
             nameInput.setLength(0);
             nameInput.append(AccountManager.INSTANCE.randomName());
             caretTime = 0f;
-            say("Generated nickname: " + nameInput, Theme.TEXT_DIM);
+            say("Сгенерирован ник: " + nameInput, Theme.TEXT_DIM);
         }));
     }
 
@@ -343,7 +343,7 @@ public final class AccountsView {
         float clipW = Math.max(10f, sw - (q.isEmpty() ? 32f : 48f));
         c.pushClip(tx, y, clipW, SEARCH_H);
         if (q.isEmpty()) {
-            c.text(Fonts.TEXT, "Search the list…", tx, cy, SMALL_SIZE, Theme.TEXT_FAINT);
+            c.text(Fonts.TEXT, "Поиск по списку…", tx, cy, SMALL_SIZE, Theme.TEXT_FAINT);
         }
         float adv = c.text(Fonts.TEXT, q, tx, cy, SMALL_SIZE, Theme.TEXT);
         if (focused && (caretTime % 1f) < 0.55f) {
@@ -374,8 +374,8 @@ public final class AccountsView {
         } else {
             int total = AccountManager.INSTANCE.accounts().size();
             String count = q.isEmpty()
-                    ? "Saved: " + total
-                    : "Found: " + shown.size() + " of " + total;
+                    ? "Сохранено: " + total
+                    : "Найдено: " + shown.size() + " из " + total;
             c.textRight(Fonts.TEXT, count, x + w - 2f, cy, SMALL_SIZE, Theme.TEXT_FAINT);
         }
     }
@@ -433,10 +433,10 @@ public final class AccountsView {
         }
 
         if (active) {
-            float bw = drawBadgeRight(c, right, cy, "ACTIVE", Theme.accent);
+            float bw = drawBadgeRight(c, right, cy, "АКТИВЕН", Theme.accent);
             right -= bw + 10f;
         } else {
-            String actionLabel = launcherRow ? "Restore" : "Log in";
+            String actionLabel = launcherRow ? "Вернуть" : "Войти";
             float bw = Math.max(60f, buttonWidth(actionLabel) - 4f);
             float bx = right - bw;
             float by = cy - BTN_H * 0.5f;
@@ -445,10 +445,10 @@ public final class AccountsView {
             targetHits.add(new Hit(bx, by, bw, BTN_H, 0, () -> {
                 if (launcherRow) {
                     AccountManager.INSTANCE.restoreOriginal();
-                    say("Launcher account restored", 0xFF34D399);
+                    say("Возвращён аккаунт лаунчера", 0xFF34D399);
                 } else {
                     AccountManager.INSTANCE.login(name);
-                    say("Active: " + name, Theme.accent);
+                    say("Активен: " + name, Theme.accent);
                 }
             }));
             right = bx - 10f;
@@ -459,7 +459,7 @@ public final class AccountsView {
         float textW = Math.max(30f, right - tx);
         c.text(Fonts.TEXT_BOLD, Fonts.TEXT_BOLD.trim(name, NAME_SIZE, textW), tx, cy - 6.5f, NAME_SIZE,
                 active ? Theme.accent : Theme.TEXT);
-        String line = confirming ? "Press the bin again to delete" : sub;
+        String line = confirming ? "Нажмите корзину ещё раз для удаления" : sub;
         int subColor = confirming ? Theme.WARN : (active ? Theme.TEXT_DIM : Theme.TEXT_FAINT);
         c.text(Fonts.TEXT, Fonts.TEXT.trim(line, DESC_SIZE, textW), tx, cy + 7.5f, DESC_SIZE, subColor);
 
@@ -467,10 +467,10 @@ public final class AccountsView {
             targetHits.add(new Hit(x, y, Math.max(20f, right - x), ROW_H, 0, () -> {
                 if (launcherRow) {
                     AccountManager.INSTANCE.restoreOriginal();
-                    say("Launcher account restored", 0xFF34D399);
+                    say("Возвращён аккаунт лаунчера", 0xFF34D399);
                 } else {
                     AccountManager.INSTANCE.login(name);
-                    say("Active: " + name, Theme.accent);
+                    say("Активен: " + name, Theme.accent);
                 }
             }));
         }
@@ -480,7 +480,7 @@ public final class AccountsView {
     private void drawEmptyLine(Canvas c, float x, float y, float w) {
         boolean noneSaved = AccountManager.INSTANCE.accounts().isEmpty();
         c.textCentered(Fonts.TEXT,
-                noneSaved ? "No saved accounts yet" : "Nothing matched the query",
+                noneSaved ? "Сохранённых аккаунтов пока нет" : "По запросу ничего не найдено",
                 x + w * 0.5f, y + 20f, DESC_SIZE, Theme.TEXT_FAINT);
     }
 
@@ -489,10 +489,10 @@ public final class AccountsView {
         c.icon(Icons.USER, x + w * 0.5f, cy - 14f, 18f, Theme.TEXT_FAINT);
         boolean noneSaved = AccountManager.INSTANCE.accounts().isEmpty();
         c.textCentered(Fonts.TEXT_BOLD,
-                noneSaved ? "No saved accounts yet" : "Nothing matched the query",
+                noneSaved ? "Сохранённых аккаунтов пока нет" : "По запросу ничего не найдено",
                 x + w * 0.5f, cy + 6f, NAME_SIZE, Theme.TEXT_DIM);
         c.textCentered(Fonts.TEXT,
-                noneSaved ? "Type a nickname above and press Add or Log in" : "Try clearing the search",
+                noneSaved ? "Введите ник сверху и нажмите «Добавить» или «Войти»" : "Попробуйте очистить поиск",
                 x + w * 0.5f, cy + 20f, DESC_SIZE, Theme.TEXT_FAINT);
     }
 
@@ -547,9 +547,9 @@ public final class AccountsView {
 
     private String formatSub(AccountManager.Account a) {
         if (a.lastUsed() > 0L) {
-            return "Was: " + DATE_FMT.format(new Date(a.lastUsed()));
+            return "Был: " + DATE_FMT.format(new Date(a.lastUsed()));
         }
-        return "Offline account";
+        return "Оффлайн-аккаунт";
     }
 
     private String shortUuid() {
@@ -574,7 +574,7 @@ public final class AccountsView {
             return;
         }
         MinecraftClient.getInstance().keyboard.setClipboard(name);
-        say("Copied: " + name, Theme.accent);
+        say("Скопировано: " + name, Theme.accent);
     }
 
     private void onDeleteClick(String name) {
@@ -582,30 +582,30 @@ public final class AccountsView {
             AccountManager.INSTANCE.remove(name);
             rowAnims.remove(name.toLowerCase(Locale.ROOT));
             confirmDelete = null;
-            say("Removed: " + name, Theme.WARN);
+            say("Удалён: " + name, Theme.WARN);
         } else {
             confirmDelete = name;
             confirmAge = 0f;
-            say("Press again to delete " + name, Theme.WARN);
+            say("Нажмите ещё раз, чтобы удалить " + name, Theme.WARN);
         }
     }
 
     private void tryAddOrLogin(boolean loginNow) {
         String name = nameInput.toString().trim();
         if (!AccountManager.validName(name)) {
-            say("Invalid nickname: A–Z, 0–9, _, 3 to 16 characters", Theme.WARN);
+            say("Неверный ник: A–Z, 0–9, _, от 3 до 16 символов", Theme.WARN);
             return;
         }
         boolean added = AccountManager.INSTANCE.add(name);
         if (loginNow) {
             AccountManager.INSTANCE.login(name);
             nameInput.setLength(0);
-            say("Logged in: " + name, Theme.accent);
+            say("Вход выполнен: " + name, Theme.accent);
         } else if (added) {
             nameInput.setLength(0);
-            say("Added: " + name, Theme.accent);
+            say("Добавлен: " + name, Theme.accent);
         } else {
-            say("Nickname «" + name + "» is already in the list", Theme.WARN);
+            say("Ник «" + name + "» уже есть в списке", Theme.WARN);
         }
     }
 
