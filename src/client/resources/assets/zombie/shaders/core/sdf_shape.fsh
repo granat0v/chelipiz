@@ -241,16 +241,16 @@ void main() {
         float aa = max(fwidth(d) * 0.78, 0.001);
         float inside = smoothstep(aa, -aa, d);
         if (inside <= 0.001) discard;
-        int packed = vParamRaw;
-        float phase = float(packed & 2047) / 2047.0;
-        float seed = float((packed >> 11) & 15);
+        int hazePacked = vParamRaw;
+        float phase = float(hazePacked & 2047) / 2047.0;
+        float seed = float((hazePacked >> 11) & 15);
         float ang = phase * 6.28318530718;
         vec2 drift = vec2(cos(ang), sin(ang)) * 23.0 + vec2(seed * 19.19, seed * 7.77);
         vec2 np = (vLocalPos + drift) * 0.016;
         float fogN = fbm(np) * 0.72 + fbm(np * 2.9 + 11.3) * 0.38;
-        float fog = smoothstep(0.42, 0.86, fogN);
+        float fogMask = smoothstep(0.42, 0.86, fogN);
         float edgeBoost = mix(1.3, 0.6, smoothstep(2.0, 30.0, -d));
-        float fogAmt = clamp(fog * edgeBoost, 0.0, 1.0) * 0.5;
+        float fogAmt = clamp(fogMask * edgeBoost, 0.0, 1.0) * 0.5;
         vec3 fogRgb = fogColorOf(vColor.rgb);
         vec3 rgb = mix(vColor.rgb, fogRgb, fogAmt);
         // Soft meniscus light right at the border where the fog gathers.
