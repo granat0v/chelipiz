@@ -341,7 +341,7 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
         float t = nowNs / 1.0e9f;
         float pulse = anim ? 0.5f + 0.5f * (float) Math.sin(t * 2.1f) : 0.5f;
         float swell = 1.0f + (anim ? 0.09f * (float) Math.sin(t * 2.1f + 1.1f) : 0.0f) + spread * 0.05f;
-        float r = Math.max(3.0f, glowSize.getFloat() * 0.5f * swell + 1.5f);
+        float r = Math.max(3.0f, glowSize.getFloat() * 0.66f * swell + 2.5f);
         float k = 0.72f + 0.5f * pulse;
         // Layered soft halo: the colour melts from the crosshair colour in the middle
         // into pale fog colour at the edge, so the glow dissolves instead of ending hard.
@@ -350,7 +350,7 @@ public final class Crosshair extends VisualModule implements FxEvents.Listener {
             float frac = i / (float) layers;
             float rad = r * (0.35f + 0.65f * frac);
             int col = ColorUtil.lerp(main, 0xFFE9F5F0, frac * frac);
-            float a = 0.32f * k * (1.0f - frac) * (1.0f - frac);
+            float a = 0.34f * k * (1.0f - frac) * (1.0f - frac);
             if (a > 0.003f) {
                 Render2D.circle(cx, cy, rad, alpha(col, a));
             }
