@@ -37,6 +37,32 @@ public final class BindSetting extends Setting<Integer> {
         return value;
     }
 
+    private float hoverAnim;
+
+    @Override
+    protected Integer sanitize(Integer newValue) {
+        if (newValue == null) {
+            return defaultValue();
+        }
+        return isValidCode(newValue) ? newValue : NONE;
+    }
+
+    public void setKey(int code) {
+        set(code);
+    }
+
+    public String formatKey() {
+        return KeybindUtil.formatKey(key());
+    }
+
+    public float getHoverAnim() {
+        return hoverAnim;
+    }
+
+    public void setHoverAnim(float hoverAnim) {
+        this.hoverAnim = hoverAnim;
+    }
+
     public boolean isBound() {
         return value != NONE && (value >= 0 || isMouse(value));
     }

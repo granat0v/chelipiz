@@ -9,10 +9,32 @@ import java.util.Set;
 public final class MultiSetting extends Setting<Set<String>> {
     private final List<String> options;
     private boolean preserveOrder;
+    private boolean expanded;
+    private float expandProgress;
 
     public MultiSetting(String name, List<String> options, String... enabled) {
         super(name, Collections.unmodifiableSet(new LinkedHashSet<>(List.of(enabled))));
         this.options = List.copyOf(options);
+    }
+
+    public boolean isExpanded() {
+        return expanded;
+    }
+
+    public void setExpanded(boolean expanded) {
+        this.expanded = expanded;
+    }
+
+    public void toggleExpanded() {
+        this.expanded = !this.expanded;
+    }
+
+    public float getExpandProgress() {
+        return expandProgress;
+    }
+
+    public void setExpandProgress(float expandProgress) {
+        this.expandProgress = expandProgress;
     }
 
     /** Preserves custom user insertion order (e.g. drag-reordered Island cards) instead of re-sorting by {@code options}. */

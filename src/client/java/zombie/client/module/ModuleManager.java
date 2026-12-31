@@ -2,6 +2,7 @@ package zombie.client.module;
 
 import zombie.client.module.impl.Modules;
 import zombie.client.module.setting.BindSetting;
+import zombie.client.module.setting.ElementGroupSetting;
 import zombie.client.module.setting.BoolSetting;
 import zombie.client.module.setting.ColorSetting;
 import zombie.client.module.setting.ModeSetting;
@@ -131,15 +132,27 @@ public final class ModuleManager {
                 if (o.has("settings")) {
                     JsonObject settings = o.getAsJsonObject("settings");
                     for (Setting<?> setting : module.settings()) {
-                        if (settings.has(setting.name())) {
-                            read(setting, settings.get(setting.name()));
-                        }
+                        readSettingTree(setting, settings);
                     }
                 }
                 if (o.has("enabled")) {
                     module.setEnabled(o.get("enabled").getAsBoolean());
                 }
             }
+        }
+    }
+
+    /** Reads a setting (and, for a group, its toggle switch and children) by name. */
+    private static void readSettingTree(Setting<?> setting, JsonObject settings) {
+        if (setting instanceof ElementGroupSetting group) {
+            readSettingTree(group.getToggleSetting(), settings);
+            for (Setting<?> child : group.getSubSettings()) {
+                readSettingTree(child, settings);
+            }
+            return;
+        }
+        if (settings.has(setting.name())) {
+            read(setting, settings.get(setting.name()));
         }
     }
 
@@ -226,9 +239,14 @@ public final class ModuleManager {
         return root;
     }
 
-    /** Writes one setting value under its name. */
+    /** Writes one setting value under its name (groups write their toggle and children flat). */
     public static void write(JsonObject settings, Setting<?> setting) {
-        if (setting instanceof BoolSetting s) {
+        if (setting instanceof ElementGroupSetting group) {
+            write(settings, group.getToggleSetting());
+            for (Setting<?> child : group.getSubSettings()) {
+                write(settings, child);
+            }
+        } else if (setting instanceof BoolSetting s) {
             settings.addProperty(s.name(), s.enabled());
         } else if (setting instanceof NumberSetting s) {
             settings.addProperty(s.name(), s.get());

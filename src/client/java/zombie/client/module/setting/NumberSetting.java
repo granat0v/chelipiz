@@ -81,6 +81,46 @@ public final class NumberSetting extends Setting<Double> {
         return Math.min(3, decimals);
     }
 
+    private float visualFraction = -1.0f;
+
+    /** Float accessors used by the windowed ClickGUI widgets. */
+    public float getValue() {
+        return getFloat();
+    }
+
+    public void setValue(float newValue) {
+        set((double) newValue);
+    }
+
+    public float getFraction() {
+        return progress();
+    }
+
+    public float getVisualFraction() {
+        if (visualFraction < 0.0f) {
+            visualFraction = progress();
+        }
+        return visualFraction;
+    }
+
+    public void setVisualFraction(float visualFraction) {
+        this.visualFraction = visualFraction;
+    }
+
+    public void setFromFraction(float fraction) {
+        float f = Math.max(0.0f, Math.min(1.0f, fraction));
+        set(min + (max - min) * f);
+    }
+
+    public double getStep() {
+        return step;
+    }
+
+    /** The value as drawn on a slider readout: number plus its unit. */
+    public String formatValue() {
+        return format() + suffix();
+    }
+
     public String format() {
         return decimals() == 0
                 ? Long.toString(Math.round(value))

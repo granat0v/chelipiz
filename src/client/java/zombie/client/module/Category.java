@@ -24,4 +24,24 @@ public enum Category {
     public int icon() {
         return icon;
     }
+
+    /** Archive-style accessors used by the aqua ClickGUI: Russian display name and PNG icon name. */
+    public String getDisplayName() {
+        return title;
+    }
+
+    public String getIcon() {
+        return switch (this) {
+            case COMBAT -> "swords";
+            case MOVEMENT -> "boot_run";
+            case VISUALS -> "eye";
+            case PLAYER -> "user";
+            case CLIENT -> "sliders_horizontal";
+        };
+    }
+
+    /** The CLIENT section is pinned at the bottom of the archive sidebar. */
+    public boolean isSystemSection() {
+        return this == CLIENT;
+    }
 }

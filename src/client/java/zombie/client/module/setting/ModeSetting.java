@@ -33,6 +33,29 @@ public final class ModeSetting extends Setting<String> {
         return Math.max(0, modes.indexOf(value));
     }
 
+    /** Accessor pair used by the windowed ClickGUI widgets. */
+    public String getValue() {
+        return get();
+    }
+
+    public void setValue(String newValue) {
+        set(newValue);
+    }
+
+    public int getIndex() {
+        return index();
+    }
+
+    public void setIndex(int idx) {
+        if (idx >= 0 && idx < modes.size()) {
+            set(modes.get(idx));
+        }
+    }
+
+    public void cycleNext() {
+        cycle(1);
+    }
+
     public void cycle(int direction) {
         int size = modes.size();
         set(modes.get(((index() + direction) % size + size) % size));

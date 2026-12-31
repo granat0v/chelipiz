@@ -1,5 +1,40 @@
 package zombie.client.ui.menu;
 
+import zombie.client.aqua.TopHud;
+import zombie.client.aqua.config.ConfigManager;
+import zombie.client.aqua.config.ThemePreset;
+import zombie.client.aqua.hud.NotificationManager;
+import zombie.client.module.Category;
+import zombie.client.module.Module;
+import zombie.client.module.ModuleManager;
+import zombie.client.aqua.GuiSettings;
+import zombie.client.module.setting.ActionSetting;
+import zombie.client.module.setting.BoolSetting;
+import zombie.client.module.setting.ColorSetting;
+import zombie.client.module.setting.ElementGroupSetting;
+import zombie.client.module.setting.BindSetting;
+import zombie.client.module.setting.KeybindUtil;
+import zombie.client.module.setting.ModeSetting;
+import zombie.client.module.setting.Setting;
+import zombie.client.module.setting.NumberSetting;
+import zombie.client.aqua.render.BlurRenderer;
+import zombie.client.aqua.render.ColorUtil;
+import zombie.client.aqua.render.FontManager;
+import zombie.client.aqua.render.IconManager;
+import zombie.client.aqua.render.MathUtil;
+import zombie.client.aqua.render.Render2DEngine;
+import zombie.client.i18n.Lang;
+import zombie.client.module.setting.MultiSetting;
+import zombie.client.module.setting.StringSetting;
+import zombie.client.account.AccountManager;
+import zombie.client.module.impl.Commands;
+import zombie.client.module.impl.InterfaceModule;
+import zombie.client.module.impl.visual.Ambience;
+import zombie.client.ui.theme.Presets;
+import zombie.client.ui.theme.ThemeColor;
+import zombie.client.ui.theme.ThemeData;
+import zombie.client.ui.theme.ThemeManager;
+import com.mojang.blaze3d.textures.GpuTextureView;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
@@ -10,441 +45,391 @@ import net.minecraft.client.input.CharInput;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
-import zombie.client.config.ConfigManager;
-import zombie.client.module.Category;
-import zombie.client.module.Module;
-import zombie.client.module.ModuleManager;
-import zombie.client.module.impl.InterfaceModule;
-import zombie.client.module.impl.Sounds;
-import zombie.client.module.setting.ActionSetting;
-import zombie.client.module.setting.BindSetting;
-import zombie.client.module.setting.BoolSetting;
-import zombie.client.module.setting.ColorSetting;
-import zombie.client.module.setting.ModeSetting;
-import zombie.client.module.setting.MultiSetting;
-import zombie.client.module.setting.NumberSetting;
-import zombie.client.module.setting.Setting;
-import zombie.client.module.setting.StringSetting;
-import zombie.client.render.AquaRenderer;
-import zombie.client.render.Canvas;
-import zombie.client.render.Shape;
-import zombie.client.render.UiLayer;
-import zombie.client.render.font.Fonts;
-import zombie.client.render.font.Icons;
-import zombie.client.render.font.SdfFont;
-import zombie.client.ui.Colors;
-import zombie.client.ui.Glass;
-import zombie.client.ui.KeyNames;
-import zombie.client.ui.Material;
-import zombie.client.ui.Switch;
-import zombie.client.ui.Theme;
-import zombie.client.ui.anim.Anim;
-import zombie.client.ui.anim.Easing;
-import zombie.client.ui.anim.Spring;
-import zombie.client.ui.theme.Presets;
-import zombie.client.ui.theme.ThemeColor;
-import zombie.client.ui.theme.ThemeData;
-import zombie.client.ui.theme.ThemeManager;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.EnumMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
-import java.util.Set;
 
 /**
- * ClickGUI — ThunderHack-form columns over the living world, drawn by the client renderer.
- * <p>
- * Six draggable columns (Search, Combat, Movement, Visuals, Player, Client) on the 960x540
- * logical screen; the columns sit inset from the edges, tight to each other, and run tall.
- * Inside every panel the client glass carries a slow shader haze — mist banks drifting between
- * the theme colours, like fog behind frosted glass. The columns open by burning in through a
- * theme-coloured ember front and close by burning shut the same front in reverse.
- * <p>
- * Controls: left click toggles a module (turning one on unfolds its settings), right click opens
- * or folds the settings sheet of the row, middle click starts a bind capture for the row. The
- * Client column lists the settings pages (Interface, Themes, Ambience, Configs, Accounts, Keys);
- * clicking one opens the pages window on that page. Keyboard: arrows and Tab walk the columns,
- * Ctrl+F or typing focuses search, Esc unwinds modal, menu, sheet, search, then the screen.
- * <p>
- * The screen is a {@link UiLayer}: input arrives in {@link #mouseClicked}, {@link #keyPressed}
- * and {@link #charTyped}. Interface memory (the open sheet, modules hidden from a column) is
- * kept in {@code config/zombie/clickgui.properties}.
+ * Aquamarine ClickGUI v3 for Minecraft 1.21.11.
+ * Compact default dimensions (600x380), triangle-only corner resize, TikTok Display + JetBrains Mono typography,
+ * mid-fading gradient borders, Color Picker Copy/Paste, and compact expandable per-element HUD settings.
  */
-public final class ClickGuiScreen extends Screen implements UiLayer {
-    // ---------------------------------------------------------------- geometry (logical units)
+public final class ClickGuiScreen extends Screen {
+    private static ClickGuiScreen instance;
 
-    private static final float DESIGN_W = 960f;
-    private static final float DESIGN_H = 540f;
-    /** Panels are inset from the screen edges; the whole window sits back from the sides. */
-    private static final float MARGIN_X = 56f;
-    private static final float COL_TOP = 44f;
-    /** Clear space kept under the columns for the hotbar. */
-    private static final float BOTTOM_CLEAR = 38f;
-    private static final float HEAD_H = 30f;
-    private static final float ROW_H = 22f;
-    private static final float PAGE_ROW_H = 24f;
-    private static final float COL_RADIUS = 13f;
-    private static final float COL_GAP = 12f;
-    /** Seconds a column takes to burn in on open / burn shut on close. */
-    private static final float BURN_TIME = 0.6f;
-    private static final float CLOSE_TIME = 0.45f;
-    /** How far the whole row of columns drifts with the pointer, as one sheet. */
-    private static final float PARALLAX = 2.8f;
+    private static final float OUTER_PAD = 10.0f;
+    private static final float SIDEBAR_X = OUTER_PAD;
+    private static final float SIDEBAR_Y = OUTER_PAD;
+    private static final float SIDEBAR_W = 158.0f;
+    private static final float SIDEBAR_PAD = 10.0f;
 
-    private static final float BTN_H = 28f;
-    private static final float ICON_BTN = 26f;
-    private static final float MODAL_W = 580f;
-    private static final float MODAL_H = 440f;
-    private static final float RAIL_W = 144f;
-    private static final float MENU_MIN_W = 176f;
-    private static final float MENU_ITEM_H = 26f;
+    private static final float CONTENT_X = SIDEBAR_X + SIDEBAR_W + OUTER_PAD; // 178
+    private static final float HEADER_Y = OUTER_PAD;
+    private static final float HEADER_H = 36.0f;
+    private static final float VIEW_Y = HEADER_Y + HEADER_H + OUTER_PAD;      // 56
 
-    // settings rows
-    private static final float BOOL_H = 24f;
-    private static final float MODE_H = 24f;
-    private static final float NUMBER_H = 31f;
-    private static final float COLOR_H = 24f;
-    private static final float CHIP_H = 20f;
-    private static final float KEYCAP_H = 17f;
-    private static final float ACTION_H = 30f;
-    // settings sheet chrome
-    private static final float SHEET_HEAD = 26f;
-    private static final float SHEET_FOOT = 24f;
+    private static final float COL_GAP = 10.0f;
+    private static final float CARD_PAD = 10.0f;
+    private static final float CARD_GAP = 10.0f;
+    private static final float SETTING_GAP = 6.0f;
 
-    // type sizes
-    private static final float NAME_SIZE = 11f;
-    private static final float HEAD_SIZE = 11.5f;
-    private static final float LABEL_SIZE = 11f;
-    private static final float BODY_SIZE = 11.5f;
-    private static final float SMALL_SIZE = 10.5f;
-    private static final float META_SIZE = 9.5f;
-    private static final float TITLE_SIZE = 14.5f;
-    private static final float MICRO_SIZE = 8.5f;
+    private static final float NAV_H = 25.0f;
+    private static final float NAV_GAP = 3.0f;
 
-    private static final float SCROLL_STEP = 44f;
-    private static final float TOAST_TIME = 2.0f;
-    private static final float CONFIRM_TIME = 2.6f;
+    private Category selectedCategory = Category.VISUALS;
 
-    private static final int QUICK_COLOURS[] = {
-            0xFF38BDF8, 0xFF34D399, 0xFFFACC15, 0xFFFB923C,
-            0xFFF87171, 0xFFE879F9, 0xFFA855F7, 0xFFF1F5F9
-    };
-
-    // ---------------------------------------------------------------- small value types
-
-    private record Hit(float x, float y, float w, float h, Runnable action) {
-    }
-
-    private record MenuItem(String label, String right, boolean danger, boolean separator, boolean disabled,
-                            Runnable action) {
-        static MenuItem of(String label, Runnable action) {
-            return new MenuItem(label, "", false, false, false, action);
-        }
-
-        static MenuItem of(String label, String right, Runnable action) {
-            return new MenuItem(label, right, false, false, false, action);
-        }
-
-        static MenuItem sep() {
-            return new MenuItem("", "", false, true, false, null);
-        }
-    }
-
-    /** One settings page of the client. */
+    // ---- our client pages (sidebar block under the categories) ----
     private enum Page {
-        IFACE("Interface", Icons.LAYERS),
-        THEMES("Themes", Icons.PALETTE),
-        AMBIENCE("Ambience", Icons.GLOBE),
-        CONFIGS("Configs", Icons.FOLDER),
-        ACCOUNTS("Accounts", Icons.USER),
-        KEYS("Keys", Icons.KEYBOARD);
+        INTERFACE("Интерфейс", "sliders_horizontal"),
+        THEMES("Темы", "palette"),
+        AMBIENCE("Атмосфера", "wind"),
+        CONFIGS("Конфиги", "layers"),
+        ACCOUNTS("Аккаунты", "user"),
+        KEYS("Клавиши", "keyboard");
 
-        final String label;
-        final int icon;
-
-        Page(String label, int icon) {
-            this.label = label;
-            this.icon = icon;
-        }
-    }
-
-    /** English header of a category column. */
-    private static String categoryTitle(Category cat) {
-        return switch (cat) {
-            case COMBAT -> "Combat";
-            case MOVEMENT -> "Movement";
-            case VISUALS -> "Visuals";
-            case PLAYER -> "Player";
-            case CLIENT -> "Client";
-        };
-    }
-
-    /** One column of the ClickGUI: a header, then its rows (and maybe the open settings sheet). */
-    private static final class Panel {
         final String title;
-        final int icon;
-        final Category cat;
-        final int index;
-        boolean search;
-        float x;
-        float y;
-        float w;
-        float h;
-        /** Set once the column has been dragged: its own placement wins over the automatic one. */
-        boolean custom;
-        float scroll;
-        float scrollTarget;
-        float scrollMax;
-        float bodyY;
-        float bodyH;
-        float reveal = 1f;
-        boolean revealArmed;
-        List<Module> list = new ArrayList<>();
+        final String icon;
 
-        Panel(String title, int icon, Category cat, int index) {
+        Page(String title, String icon) {
             this.title = title;
             this.icon = icon;
-            this.cat = cat;
-            this.index = index;
-            this.w = 148f;
-            this.h = HEAD_H + ROW_H * 6f;
         }
     }
 
-    private enum Modal {NONE, PAGES, BIND, PICKER, PROMPT, STRING}
+    private Page selectedPage = null;
+    private final java.util.Map<Page, Float> pageHoverAnim = new java.util.EnumMap<>(Page.class);
+    private float pageScrollTarget = 0.0f;
+    private float pageScrollVisual = 0.0f;
+    private float pageMaxScroll = 0.0f;
 
-    private enum PromptKind {NEW_CONFIG, RENAME_CONFIG}
+    // ---- text editing (string settings + page inputs) ----
+    private enum TextFocus { NONE, STRING, CONFIG_NAME, CONFIG_RENAME, ACCOUNT_NAME, ACCOUNT_SEARCH }
+    private TextFocus textFocus = TextFocus.NONE;
+    private StringSetting editingString = null;
+    private final StringBuilder editBuffer = new StringBuilder();
 
-    // ---------------------------------------------------------------- persisted UI memory
+    // ---- configs page state ----
+    private final StringBuilder configNameInput = new StringBuilder();
+    private final StringBuilder configRenameInput = new StringBuilder();
+    private String configRenameFrom = null;
+    private String configMsg = null;
+    private long configMsgMs = 0L;
 
-    /**
-     * Tiny persisted memory of the ClickGui so the open settings sheet survives closing the screen
-     * and a module hidden from a column stays hidden: {@code config/zombie/clickgui.properties}.
-     */
-    private static final class Memory {
-        private static Properties props;
-        private static boolean loaded;
+    // ---- accounts page state ----
+    private final StringBuilder accountNameInput = new StringBuilder();
+    private final StringBuilder accountSearchInput = new StringBuilder();
+    private String accountMsg = null;
+    private long accountMsgMs = 0L;
+    private boolean accountMsgBad = false;
+    private String accountConfirmDelete = null;
+    private long accountConfirmMs = 0L;
 
-        private static Path file() {
-            return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir()
-                    .resolve("zombie").resolve("clickgui.properties");
+    // ---- configs/themes page transient state ----
+    private String configConfirmDelete = null;
+    private long configConfirmMs = 0L;
+    private boolean configMsgBad = false;
+    private String themeConfirmDelete = null;
+    private long themeConfirmMs = 0L;
+
+    // ---- ambience page state ----
+    private int ambienceOpenLayer = Ambience.LAYER_SKY;
+    private final java.util.Map<Integer, Float> ambLayerAnim = new java.util.HashMap<>();
+    private static final int[] AMBIENCE_LAYERS = {
+            Ambience.LAYER_SKY, Ambience.LAYER_SNOW, Ambience.LAYER_LEAVES, Ambience.LAYER_BLOOD,
+            Ambience.LAYER_RAIN, Ambience.LAYER_WET, Ambience.LAYER_LIGHTNING, Ambience.LAYER_PARTICLES,
+            Ambience.LAYER_GRADING, Ambience.LAYER_EVENTS,
+    };
+    private boolean filterOnlyActive = false;
+    private String searchQuery = "";
+    private boolean searchFocused = false;
+
+    // Smooth page transition & sidebar gliding indicator
+    private float pageTransition = 1.0f;
+    private float pageTransitionDir = 1.0f;
+    private float sidebarIndicatorY = -1.0f;
+    private float sidebarIndicatorH = NAV_H;
+    private float brandHoverAnim = 0.0f;
+    private final long guiCreatedMs = System.currentTimeMillis();
+
+    // Smooth scroll per category
+    private final Map<Category, Float> targetScrollByCat = new EnumMap<>(Category.class);
+    private final Map<Category, Float> visualScrollByCat = new EnumMap<>(Category.class);
+    private float currentMaxScroll = 0.0f;
+
+    // Entrance / exit animation
+    private float openProgress = 0.0f;
+    private boolean closing = false;
+    private long lastFrameNs = 0L;
+
+    // Compact window bounds & triangle-only resize state
+    private float winX = -1.0f;
+    private float winY = -1.0f;
+    private float winW = GuiSettings.DEFAULT_WIN_W;
+    private float winH = GuiSettings.DEFAULT_WIN_H;
+
+    private boolean draggingWindow = false;
+    private float dragOffsetX = 0.0f;
+    private float dragOffsetY = 0.0f;
+
+    private boolean resizingByTriangle = false;
+    private float resizeStartMouseX = 0.0f;
+    private float resizeStartMouseY = 0.0f;
+    private float resizeStartW = 0.0f;
+    private float resizeStartH = 0.0f;
+    private float resizeGripAnim = 0.0f;
+
+    // Keybind listening states (middle-click module OR ClickGUI BindSetting)
+    private Module listeningModule = null;
+    private BindSetting listeningKeybindSetting = null;
+
+    // Active interactive control drags
+    private NumberSetting activeSlider = null;
+    private float activeSliderX = 0.0f;
+    private float activeSliderW = 1.0f;
+
+    private ColorSetting activeColorHsb = null;
+    private float activePickerX = 0.0f;
+    private float activePickerY = 0.0f;
+    private float activePickerW = 1.0f;
+    private float activePickerH = 1.0f;
+
+    private ColorSetting activeColorHue = null;
+    private float activeHueX = 0.0f;
+    private float activeHueW = 1.0f;
+
+    private ColorSetting activeColorAlpha = null;
+    private float activeAlphaX = 0.0f;
+    private float activeAlphaW = 1.0f;
+
+    // Visual feedback for color copy/paste buttons
+    private ColorSetting feedbackColorSetting = null;
+    private boolean feedbackWasCopy = false;
+    private long feedbackTimestampMs = 0L;
+
+    private final List<HitBox> hitBoxes = new ArrayList<>();
+    private final Map<Category, Float> navHoverAnim = new EnumMap<>(Category.class);
+
+    private record HitBox(
+            float x,
+            float y,
+            float w,
+            float h,
+            boolean insideViewport,
+            HitAction action
+    ) {
+        boolean contains(float lx, float ly) {
+            return lx >= x && lx <= x + w && ly >= y && ly <= y + h;
+        }
+    }
+
+    @FunctionalInterface
+    private interface HitAction {
+        boolean onClick(int button, float lx, float ly);
+    }
+
+    private ClickGuiScreen() {
+        super(Text.literal(TopHud.CLIENT_NAME));
+        for (Category c : Category.values()) {
+            targetScrollByCat.put(c, 0.0f);
+            visualScrollByCat.put(c, 0.0f);
+            navHoverAnim.put(c, 0.0f);
+        }
+    }
+
+    public static ClickGuiScreen getInstance() {
+        if (instance == null) {
+            instance = new ClickGuiScreen();
+        }
+        return instance;
+    }
+
+    @Override
+    protected void init() {
+        closing = false;
+        openProgress = GuiSettings.INSTANCE.smoothAnimations.getValue() ? 0.0f : 1.0f;
+        lastFrameNs = System.nanoTime();
+
+        try {
+            GuiSettings.INSTANCE.clickGuiBind.setKey(
+                    ModuleManager.get(zombie.client.module.impl.ClickGui.class).bind().key());
+        } catch (IllegalArgumentException ignored) {
         }
 
-        private static void ensure() {
-            if (loaded) {
-                return;
+        GuiSettings ui = GuiSettings.INSTANCE;
+        winW = ui.getWindowWidth();
+        winH = ui.getWindowHeight();
+        clampWindowDimensions();
+
+        if (ui.rememberPosition.getValue() && ui.getWindowX() >= 0.0f && ui.getWindowY() >= 0.0f) {
+            winX = ui.getWindowX();
+            winY = ui.getWindowY();
+        } else {
+            winX = (this.width - winW) * 0.5f;
+            winY = (this.height - winH) * 0.5f;
+        }
+        clampWindowPosition();
+        sidebarIndicatorY = -1.0f;
+        sidebarIndicatorH = NAV_H;
+        resetCardLayoutInitialization();
+    }
+
+    /** Modules shown on a category page (or anywhere, while searching), mirroring the original filter. */
+    private static List<Module> modulesFor(Category cat, String query, boolean onlyActive) {
+        String q = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        List<Module> out = new ArrayList<>();
+        for (Module m : ModuleManager.all()) {
+            if (m.isSettingsOnly()) {
+                continue;
             }
-            loaded = true;
-            props = new Properties();
-            Path p = file();
-            if (Files.isRegularFile(p)) {
-                try (InputStream in = Files.newInputStream(p)) {
-                    props.load(in);
-                } catch (IOException ignored) {
-                    // a broken file just means no memory
+            if (q.isEmpty()) {
+                if (m.getCategory() != cat) {
+                    continue;
                 }
+                if (onlyActive && !m.isEnabled()) {
+                    continue;
+                }
+            } else if (!matchesSearch(m, q)) {
+                continue;
+            }
+            out.add(m);
+        }
+        return out;
+    }
+
+    private static boolean matchesSearch(Module m, String q) {
+        if (m.getName().toLowerCase(java.util.Locale.ROOT).contains(q)
+                || Lang.t(m.getName()).toLowerCase(java.util.Locale.ROOT).contains(q)
+                || m.displayDescription().toLowerCase(java.util.Locale.ROOT).contains(q)) {
+            return true;
+        }
+        for (Setting<?> s : m.getSettings()) {
+            if (matchesSetting(s, q)) {
+                return true;
             }
         }
+        return false;
+    }
 
-        static String open() {
-            ensure();
-            String v = props.getProperty("open", "");
-            return v.isEmpty() ? null : v;
+    private static boolean matchesSetting(Setting<?> s, String q) {
+        if (s.label().toLowerCase(java.util.Locale.ROOT).contains(q)) {
+            return true;
         }
-
-        static void setOpen(String name) {
-            ensure();
-            if (name == null || name.isEmpty()) {
-                props.remove("open");
-            } else {
-                props.setProperty("open", name);
+        if (s instanceof zombie.client.module.setting.ElementGroupSetting grp) {
+            if (matchesSetting(grp.getToggleSetting(), q)) {
+                return true;
             }
-            save();
-        }
-
-        static boolean hidden(String module) {
-            ensure();
-            String raw = props.getProperty("hidden", "");
-            if (raw.isEmpty()) {
-                return false;
-            }
-            for (String part : raw.split(",")) {
-                if (part.equals(module)) {
+            for (Setting<?> sub : grp.getSubSettings()) {
+                if (matchesSetting(sub, q)) {
                     return true;
                 }
             }
-            return false;
         }
-
-        static void setHidden(String module, boolean hidden) {
-            ensure();
-            List<String> list = new ArrayList<>();
-            String raw = props.getProperty("hidden", "");
-            if (!raw.isEmpty()) {
-                for (String part : raw.split(",")) {
-                    if (!part.isEmpty() && !part.equals(module)) {
-                        list.add(part);
-                    }
+        if (s instanceof MultiSetting multi) {
+            for (String opt : multi.options()) {
+                if (Lang.t(opt).toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    return true;
                 }
             }
-            if (hidden) {
-                list.add(module);
-            }
-            if (list.isEmpty()) {
-                props.remove("hidden");
-            } else {
-                props.setProperty("hidden", String.join(",", list));
-            }
-            save();
         }
-
-        private static void save() {
-            Path p = file();
-            try {
-                Files.createDirectories(p.getParent());
-                try (OutputStream out = Files.newOutputStream(p)) {
-                    props.store(out, "ClickGUI interface memory");
+        if (s instanceof ModeSetting mode) {
+            for (String opt : mode.modes()) {
+                if (Lang.t(opt).toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                    return true;
                 }
-            } catch (IOException ignored) {
-                // best effort only
             }
+        }
+        return false;
+    }
+
+    /** The holder bind setting is only a view: the ClickGui module bind is what actually opens the screen. */
+    private void syncClickGuiBind() {
+        try {
+            ModuleManager.get(zombie.client.module.impl.ClickGui.class).bind()
+                    .set(GuiSettings.INSTANCE.clickGuiBind.getKey());
+        } catch (IllegalArgumentException ignored) {
         }
     }
 
-    // ---------------------------------------------------------------- state
+    private void selectPage(Page page) {
+        selectedPage = page;
+        searchQuery = "";
+        searchFocused = false;
+        textFocus = TextFocus.NONE;
+        editingString = null;
+        pageScrollTarget = 0.0f;
+        pageScrollVisual = 0.0f;
+        pageTransition = GuiSettings.INSTANCE.smoothAnimations.getValue() ? 0.0f : 1.0f;
+        if (page == Page.CONFIGS && configNameInput.length() == 0) {
+            configNameInput.append(zombie.client.config.ConfigManager.suggestName());
+        }
+        resetCardLayoutInitialization();
+    }
 
-    private final Screen parent;
-    private final AccountsView accounts = new AccountsView(true);
-
-    private float screenW = DESIGN_W;
-    private float screenH = DESIGN_H;
-    private float dt;
-    private float uiTime;
-
-    private final StringBuilder query = new StringBuilder();
-    private boolean searchFocused;
-    private float caretTime;
-
-    private String openName;
-    private Module hoverModule;
-    private String hoverSetting;
-    private String hoverSettingLabel = "";
-    private String hoverHint = "";
-    private final Anim hoverHintAnim = new Anim(0f, 13f);
-    private float modalScroll;
-    private float modalScrollMax;
-
-    private final Anim windowIn = new Anim(0f, 9f);
-    private final Anim modalIn = new Anim(0f, 16f);
-    private float parallaxX;
-    private float parallaxY;
-    /** 0 = the screen is open, 1 = its panels have burnt shut and it is about to close. */
-    private float closing;
-    private boolean closingRequested;
-    private boolean closeCommitted;
-    private final Anim pageIn = new Anim(0f, 16f);
-    /** Ambience page: which layers are unfolded. */
-    private final Set<Integer> ambienceOpen = new HashSet<>();
-    private final Map<Integer, Spring> ambienceUnfold = new HashMap<>();
-    /** Per-module sheet springs and the direction each sheet grows (true = downward). */
-    private final Map<String, Spring> unfold = new HashMap<>();
-    private final Set<String> unfoldOut = new HashSet<>();
-    private final Map<String, Boolean> unfoldDown = new HashMap<>();
-    /** Switch knob animation, keyed by the setting (or module / layer) it belongs to. */
-    private final Map<Object, Anim> switchAnims = new HashMap<>();
-
-    private float toastAge = TOAST_TIME;
-    private String toast = "";
-    private int toastColor;
-    private boolean toastBright;
-    private String confirmDelete;
-    private float confirmAge;
-
-    private Modal modal = Modal.NONE;
-    private Page page = Page.IFACE;
-    private PromptKind promptKind = PromptKind.NEW_CONFIG;
-    private final StringBuilder promptInput = new StringBuilder();
-    private float promptCaret;
-    private String promptError = "";
-    private String promptTarget;
-    private StringSetting promptSetting;
-
-    private Module bindModule;
-    private BindSetting bindSetting;
-
-    // colour picker state (geometry of the current frame)
-    private ColorSetting pickSetting;
-    private float pickHue;
-    private float pickSat;
-    private float pickVal;
-    private float pickAlpha = 1f;
-    private boolean pickAlphaOn;
-    private int pickDrag; // 0 none, 1 sat/val, 2 hue, 3 alpha
-    private float pickSvX, pickSvY, pickSvW, pickSvH;
-    private float pickHueX, pickHueY, pickHueW, pickHueH;
-    private float pickAlphaX, pickAlphaY, pickAlphaW, pickAlphaH;
-
-    private final List<MenuItem> menuItems = new ArrayList<>();
-    private float menuX;
-    private float menuY;
-    private float menuW;
-    private float menuH;
-    private final Anim menuIn = new Anim(0f, 18f);
-
-    // hit boxes of the frame drawn this pass; input is dispatched against them
-    private final List<Hit> hits = new ArrayList<>();
-    private final List<Hit> modalHits = new ArrayList<>();
-    private final List<Hit> menuHits = new ArrayList<>();
-
-    private List<Panel> panels = new ArrayList<>();
-    private Panel dragPanel;
-    private float dragGrabX;
-    private float dragGrabY;
-    private float dragStartX;
-    private float dragStartY;
-    private boolean panelMoved;
-
-    private NumberSetting dragSlider;
-    private float dragX;
-    private float dragW;
-
-    // modal layout of this pass (logical units)
-    private float modalX;
-    private float modalY;
-    private float modalW;
-    private float modalH;
-    private float bodyX;
-    private float bodyY;
-    private float bodyW;
-    private float bodyH;
-
-    private Cursor cursor = StandardCursors.ARROW;
-    private float lastMx;
-    private float lastMy;
-
-    public ClickGuiScreen(Screen parent) {
-        super(Text.literal("ClickGUI"));
-        this.parent = parent;
-        String remembered = Memory.open();
-        if (remembered != null) {
-            Module m = byName(remembered);
-            if (m != null && inFolder(m) && shown(m)) {
-                openName = m.name();
-                unfoldDown.put(m.name(), true);
-            }
+    private void resetCardLayoutInitialization() {
+        for (Module m : ModuleManager.all()) {
+            m.setLayoutInitialized(false);
         }
     }
 
-    // ---------------------------------------------------------------- Screen lifecycle
+    private void triggerPageSwitch(Category nextCategory) {
+        if (nextCategory == selectedCategory && selectedPage == null && searchQuery.isEmpty()) {
+            return;
+        }
+        pageTransitionDir = nextCategory.ordinal() >= selectedCategory.ordinal() ? 1.0f : -1.0f;
+        selectedCategory = nextCategory;
+        selectedPage = null;
+        searchQuery = "";
+        searchFocused = false;
+        pageTransition = GuiSettings.INSTANCE.smoothAnimations.getValue() ? 0.0f : 1.0f;
+        resetCardLayoutInitialization();
+    }
+
+    public void requestClose() {
+        listeningModule = null;
+        listeningKeybindSetting = null;
+        if (!GuiSettings.INSTANCE.smoothAnimations.getValue()) {
+            closeImmediate();
+        } else {
+            closing = true;
+        }
+    }
+
+    private void closeImmediate() {
+        clearActiveDrags();
+        listeningModule = null;
+        listeningKeybindSetting = null;
+        searchFocused = false;
+        saveGeometryAndConfig();
+        if (this.client != null) {
+            this.client.setScreen(null);
+        }
+    }
+
+    @Override
+    public void close() {
+        closeImmediate();
+    }
+
+    @Override
+    public void removed() {
+        clearActiveDrags();
+        listeningModule = null;
+        listeningKeybindSetting = null;
+        saveGeometryAndConfig();
+    }
+
+    private void saveGeometryAndConfig() {
+        GuiSettings ui = GuiSettings.INSTANCE;
+        ui.setWindowWidth(winW);
+        ui.setWindowHeight(winH);
+        if (ui.rememberPosition.getValue()) {
+            ui.setWindowX(winX);
+            ui.setWindowY(winY);
+        }
+        ConfigManager.save();
+    }
 
     @Override
     public boolean shouldPause() {
@@ -452,3328 +437,3393 @@ public final class ClickGuiScreen extends Screen implements UiLayer {
     }
 
     @Override
-    public void close() {
-        if (!closeCommitted) {
-            // closing is animated: the columns burn shut and only then does the screen go
-            if (!closingRequested) {
-                closingRequested = true;
-                Sounds.userInput();
-            }
-            return;
-        }
-        Memory.setOpen(openName);
-        accounts.hidden();
-        ModuleManager.save();
-        if (this.client != null) {
-            this.client.setScreen(parent);
-        }
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
+        // Suppresses vanilla menu blur so our rounded Dual-Gaussian frosted glass stays crisp
     }
 
-    /** Leaves the screen right away, without the closing animation. */
-    private void leaveNow() {
-        closeCommitted = true;
-        close();
+    private float minWinW() {
+        return Math.min(GuiSettings.MIN_WIN_W, Math.max(400.0f, this.width - 12.0f));
+    }
+
+    private float minWinH() {
+        return Math.min(GuiSettings.MIN_WIN_H, Math.max(250.0f, this.height - 12.0f));
+    }
+
+    private float maxWinW() {
+        return Math.max(minWinW(), this.width - 12.0f);
+    }
+
+    private float maxWinH() {
+        return Math.max(minWinH(), this.height - 12.0f);
+    }
+
+    private void clampWindowDimensions() {
+        winW = MathUtil.clamp(winW, minWinW(), maxWinW());
+        winH = MathUtil.clamp(winH, minWinH(), maxWinH());
+    }
+
+    private void clampWindowPosition() {
+        float minMargin = 6.0f;
+        float maxX = Math.max(minMargin, this.width - winW - minMargin);
+        float maxY = Math.max(minMargin, this.height - winH - minMargin);
+        winX = MathUtil.clamp(winX, minMargin, maxX);
+        winY = MathUtil.clamp(winY, minMargin, maxY);
+    }
+
+    /**
+     * Strictly checks ONLY the bottom-right corner grip triangle inside the menu.
+     */
+    private boolean isHoveringResizeTriangle(float lx, float ly) {
+        return lx >= winW - 19.0f && lx <= winW + 1.0f && ly >= winH - 19.0f && ly <= winH + 1.0f;
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-        context.setCursor(cursor);
-    }
+        Render2DEngine.clearScissors();
+        hitBoxes.clear();
 
-    @Override
-    public void renderBackground(DrawContext context, int mouseX, int mouseY, float deltaTicks) {
-    }
+        long now = System.nanoTime();
+        float dt = lastFrameNs == 0L ? 0.016f : (now - lastFrameNs) / 1_000_000_000.0f;
+        lastFrameNs = now;
+        dt = MathUtil.clamp(dt, 0.001f, 0.08f);
+        float timeSeconds = (System.currentTimeMillis() - guiCreatedMs) / 1000.0f;
 
-    /**
-     * Behind the columns only a dim of the world. The living mist itself sits inside the glass
-     * of every panel (see {@link #panelSurface}), so the haze belongs to the panels, not the sky.
-     */
-    @Override
-    public void renderBackdrop(Canvas c, float deltaSeconds) {
-        float w = c.width() / AquaRenderer.uiScale();
-        float h = c.height() / AquaRenderer.uiScale();
-        float enter = Easing.outCubic(windowIn.get());
-        float leave = 1f - Easing.outCubic(closing);
-        float a = enter * leave;
-        if (a <= 0.004f) {
-            return;
-        }
-        c.fill(Shape.rect(0f, 0f, w, h), Colors.alpha(scrimColor(), 0.34f * a));
-    }
+        GuiSettings ui = GuiSettings.INSTANCE;
+        boolean smooth = ui.smoothAnimations.getValue();
+        float animSpeed = 14.0f * ui.animationSpeed.getValue();
 
-    /**
-     * Surface of a column: the client glass material, then a layer of shader haze living inside
-     * the panel (mist banks drifting between the theme colours, each panel on its own phase),
-     * then the smoke tint of the material, then a hairline rim. The haze is drawn under the
-     * smoke, so it reads as fog moving behind frosted glass.
-     */
-    private void panelSurface(Canvas c, Shape box, float shadow, int seed) {
-        c.shadow(box, shadow, Colors.alpha(Theme.SHADOW, 0.5f), true);
-        Material.menu(c, box, Theme.PANEL_TINT);
-        int mist = Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.28f);
-        c.haze(box, Colors.alpha(mist, 0.13f), Theme.ACCENT_2 & 0xFFFFFF,
-                (uiTime + seed * 17.31f) % 4096f);
-        float smoke = Material.smoke();
-        if (smoke > 0.01f) {
-            int tint = Theme.solidPanel();
-            int base = Theme.DARK ? Colors.alpha(tint, smoke)
-                    : Colors.alpha(tint, Math.min(0.92f, smoke + 0.18f));
-            c.fill(box, base);
-        }
-        c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.10f));
-    }
-
-    /** Fully opaque panel color: surfaces that sit over other panels must not let them bleed through. */
-    private static int opaquePanel() {
-        return Colors.withAlpha(Theme.solidPanel(), 0xFF);
-    }
-
-    /** Settings sheet surface: a quiet step lighter than the column, opaque. */
-    private static int sheetSurface() {
-        return Colors.lerp(opaquePanel(), Theme.TEXT, Theme.DARK ? 0.08f : 0.0f);
-    }
-
-    /** Dim behind the window: a deep shade of the theme background rather than a fixed blue-black. */
-    private static int scrimColor() {
-        return Colors.withAlpha(Colors.lerp(Theme.solidPanel(), 0xFF000000, 0.55f), 0xFF);
-    }
-
-    // ---------------------------------------------------------------- helpers
-
-    private static boolean inside(float mx, float my, float x, float y, float w, float h) {
-        return mx >= x && my >= y && mx < x + w && my < y + h;
-    }
-
-    /** Top of the columns: near the top on a 16:9 window, nudged down on taller ones. */
-    private float panelTop() {
-        return COL_TOP + Math.min(44f, Math.max(0f, screenH - DESIGN_H) * 0.35f);
-    }
-
-    private float panelMaxHeight(float y, float clear) {
-        return Math.max(120f, screenH - y - clear);
-    }
-
-    private static float clamp(float v, float lo, float hi) {
-        return v < lo ? lo : (v > hi ? hi : v);
-    }
-
-    private static Module byName(String name) {
-        for (Module m : ModuleManager.all()) {
-            if (m.name().equals(name)) {
-                return m;
+        if (closing) {
+            openProgress = smooth ? MathUtil.approach(openProgress, 0.0f, animSpeed * 1.25f, dt) : 0.0f;
+            if (openProgress <= 0.015f) {
+                closeImmediate();
+                return;
             }
+        } else {
+            openProgress = smooth ? MathUtil.approach(openProgress, 1.0f, animSpeed, dt) : 1.0f;
         }
-        return null;
+
+        pageTransition = smooth ? MathUtil.approach(pageTransition, 1.0f, animSpeed * 1.15f, dt) : 1.0f;
+
+        if (!resizingByTriangle) {
+            clampWindowDimensions();
+            clampWindowPosition();
+        }
+
+        float easedOpen = MathUtil.easeOutQuint(openProgress);
+        float masterAlpha = MathUtil.clamp(easedOpen, 0.0f, 1.0f);
+
+        float animScaleFactor = 0.97f + 0.03f * easedOpen;
+        float drawWinX = winX + (winW * (1.0f - animScaleFactor)) * 0.5f;
+        float drawWinY = winY + (winH * (1.0f - animScaleFactor)) * 0.5f;
+
+        float lx = (mouseX - drawWinX) / animScaleFactor;
+        float ly = (mouseY - drawWinY) / animScaleFactor;
+
+        // 1. Capture live blurred world BEFORE GUI elements are composited
+        GpuTextureView blurredView = null;
+        if (ui.blurEnabled.getValue() && ui.blurStrength.getValue() > 0.1f) {
+            blurredView = BlurRenderer.captureAndBlur(ui.blurStrength.getValue() * easedOpen);
+        }
+
+        // 2. Optional calm screen backdrop dim
+        if (ui.backdropDim.getValue()) {
+            float dimOpacity = (ui.backdropDimStrength.getValue() / 100.0f) * masterAlpha;
+            context.fill(0, 0, this.width, this.height, ColorUtil.withAlphaFloat(0xFF05070B, dimOpacity));
+        }
+
+        float winR = ui.cornerRadius.getValue();
+        float panelR = nestedRadius(winR, 0.72f, 2.0f);
+        float navR = nestedRadius(winR, 0.50f, 0.0f);
+        float ctrlR = nestedRadius(winR, 0.42f, 0.0f);
+        float barR = winR <= 0.5f ? 0.0f : Math.min(3.0f, Math.max(1.5f, winR * 0.25f));
+
+        int accent = ui.accentColor.getArgb();
+        int windowBase = ui.windowColor.getArgb();
+        int sidebarBase = ui.sidebarColor.getArgb();
+        int cardBase = ui.cardColor.getArgb();
+        int controlBase = ui.controlColor.getArgb();
+
+        int textPrimary = ColorUtil.multiplyAlpha(ui.primaryTextColor.getArgb(), masterAlpha);
+        int textSecondary = ColorUtil.multiplyAlpha(ui.secondaryTextColor.getArgb(), masterAlpha);
+        int textMuted = ColorUtil.multiplyAlpha(
+                ColorUtil.lerp(ui.secondaryTextColor.getArgb(), windowBase, 0.28f),
+                masterAlpha
+        );
+
+        boolean hasOutline = ui.surfaceOutline.getValue();
+        float outlineAlpha = (ui.outlineOpacity.getValue() / 100.0f) * ColorUtil.alphaFloat(ui.borderColor.getArgb()) * masterAlpha;
+        int hairlineColor = ColorUtil.withAlphaFloat(ui.borderColor.getArgb(), outlineAlpha);
+        int subtleHairline = ColorUtil.withAlphaFloat(ui.borderColor.getArgb(), outlineAlpha * 0.78f);
+
+        float glassDensity = (ui.windowOpacity.getValue() / 100.0f) * ColorUtil.alphaFloat(windowBase);
+
+        boolean triangleActive = resizingByTriangle || isHoveringResizeTriangle(lx, ly);
+        Cursor desiredCursor = triangleActive ? StandardCursors.RESIZE_ALL : StandardCursors.ARROW;
+
+        float sidebarH = winH - OUTER_PAD * 2.0f;
+        float contentW = winW - CONTENT_X - OUTER_PAD;
+        float viewH = winH - VIEW_Y - OUTER_PAD;
+
+        context.getMatrices().pushMatrix();
+        context.getMatrices().translate(drawWinX, drawWinY);
+        context.getMatrices().scale(animScaleFactor, animScaleFactor);
+
+        // 3. Outer window soft ambient shadow (seamless overlap at d=0)
+        if (ui.ambientShadow.getValue()) {
+            Render2DEngine.drawSoftShadow(
+                    context,
+                    0.0f, 0.0f, winW, winH,
+                    winR, 14.0f,
+                    ColorUtil.withAlphaFloat(0xFF000000, 0.44f * masterAlpha)
+            );
+        }
+
+        // 4. Frosted glass blurred window shell + gradient mid-fading border
+        int windowTint = ColorUtil.withAlphaFloat(windowBase, glassDensity * masterAlpha);
+        if (blurredView != null && masterAlpha > 0.96f) {
+            Render2DEngine.drawRoundedBlur(
+                    context, blurredView,
+                    0.0f, 0.0f, winW, winH, winR,
+                    ColorUtil.withAlphaFloat(windowBase, glassDensity)
+            );
+        } else if (blurredView != null) {
+            Render2DEngine.drawRoundedBlur(
+                    context, blurredView,
+                    0.0f, 0.0f, winW, winH, winR,
+                    windowTint
+            );
+        } else {
+            Render2DEngine.drawRoundedRect(context, 0.0f, 0.0f, winW, winH, winR, windowTint);
+        }
+
+        if (hasOutline) {
+            Render2DEngine.drawRoundedOutline(context, 0.0f, 0.0f, winW, winH, winR, 1.0f, hairlineColor);
+        }
+
+        Render2DEngine.pushScissor(context, 1.0f, 1.0f, winW - 2.0f, winH - 2.0f);
+
+        // 5. Left Sidebar Panel
+        float sbOpacity = MathUtil.clamp((ui.windowOpacity.getValue() / 100.0f) + 0.08f, 0.0f, 1.0f)
+                * ColorUtil.alphaFloat(sidebarBase) * masterAlpha;
+        Render2DEngine.drawRoundedRect(context, SIDEBAR_X, SIDEBAR_Y, SIDEBAR_W, sidebarH, panelR,
+                ColorUtil.withAlphaFloat(sidebarBase, sbOpacity));
+        if (hasOutline) {
+            Render2DEngine.drawRoundedOutline(context, SIDEBAR_X, SIDEBAR_Y, SIDEBAR_W, sidebarH, panelR, 1.0f, subtleHairline);
+        }
+
+        Cursor sidebarCur = renderSidebar(
+                context, sidebarH, lx, ly, dt, timeSeconds, smooth, animSpeed,
+                navR, accent, controlBase, textPrimary, textSecondary, textMuted, subtleHairline, masterAlpha,
+                StandardCursors.ARROW
+        );
+        if (!triangleActive && sidebarCur != StandardCursors.ARROW) {
+            desiredCursor = sidebarCur;
+        }
+
+        // 6. Top Content Header Bar
+        float cardOpacity = MathUtil.clamp((ui.windowOpacity.getValue() / 100.0f) + 0.06f, 0.0f, 1.0f)
+                * ColorUtil.alphaFloat(cardBase) * masterAlpha;
+        int cardFillAlpha = Math.round(cardOpacity * 255.0f);
+        int headerFill = ColorUtil.withAlpha(cardBase, cardFillAlpha);
+        Render2DEngine.drawRoundedRect(context, CONTENT_X, HEADER_Y, contentW, HEADER_H, panelR, headerFill);
+        if (hasOutline) {
+            Render2DEngine.drawRoundedOutline(context, CONTENT_X, HEADER_Y, contentW, HEADER_H, panelR, 1.0f, subtleHairline);
+        }
+
+        Cursor headerCur = renderTopHeader(
+                context, contentW, lx, ly,
+                ctrlR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha,
+                StandardCursors.ARROW
+        );
+        if (!triangleActive && headerCur != StandardCursors.ARROW) {
+            desiredCursor = headerCur;
+        }
+
+        // 7. Scrollable 2-Column Module / Settings Viewport (or one of our pages)
+        Cursor viewCur = selectedPage != null
+                ? renderPageViewport(
+                        context, contentW, viewH, lx, ly, dt, smooth, animSpeed,
+                        panelR, ctrlR, barR, winR,
+                        accent, cardFillAlpha, cardBase, controlBase,
+                        textPrimary, textSecondary, subtleHairline, hasOutline, masterAlpha,
+                        !triangleActive,
+                        StandardCursors.ARROW)
+                : renderModuleViewport(
+                context, contentW, viewH, lx, ly, dt, smooth, animSpeed,
+                panelR, ctrlR, barR, winR,
+                accent, cardFillAlpha, cardBase, controlBase,
+                textPrimary, textSecondary, subtleHairline, hasOutline, masterAlpha,
+                !triangleActive,
+                StandardCursors.ARROW
+        );
+        if (!triangleActive && viewCur != StandardCursors.ARROW) {
+            desiredCursor = viewCur;
+        }
+
+        // 8. Bottom-Right Corner Resize Triangle (ONLY resize handle in ClickGUI!)
+        float gripSize = 9.0f;
+        float gripInset = Math.max(3.5f, winR * 0.30f);
+        float gripX = winW - gripInset - gripSize;
+        float gripY = winH - gripInset - gripSize;
+
+        float gripTarget = triangleActive ? 1.0f : 0.0f;
+        resizeGripAnim = smooth ? MathUtil.approach(resizeGripAnim, gripTarget, animSpeed, dt) : gripTarget;
+
+        int gripIdle = ColorUtil.multiplyAlpha(ui.secondaryTextColor.getArgb(), 0.70f * masterAlpha);
+        int gripActive = ColorUtil.multiplyAlpha(accent, masterAlpha);
+        int gripColor = ColorUtil.lerp(gripIdle, gripActive, resizeGripAnim);
+        float gripFillet = winR <= 1.0f ? 0.4f : 1.35f;
+        Render2DEngine.drawResizeTriangle(context, gripX, gripY, gripSize, gripFillet, gripColor);
+
+        if (resizeGripAnim > 0.02f) {
+            String sizeText = Math.round(winW) + " × " + Math.round(winH);
+            float badgeW = FontManager.MONO.getWidth(sizeText, 10.0f) + 12.0f;
+            float badgeH = 17.0f;
+            float badgeX = gripX - badgeW - 6.0f;
+            float badgeY = winH - gripInset - badgeH + 2.0f;
+            float badgeAlpha = resizeGripAnim * masterAlpha;
+            Render2DEngine.drawRoundedRect(
+                    context, badgeX, badgeY, badgeW, badgeH, Math.min(5.0f, ctrlR),
+                    ColorUtil.withAlphaFloat(sidebarBase, 0.92f * badgeAlpha)
+            );
+            Render2DEngine.drawRoundedOutline(
+                    context, badgeX, badgeY, badgeW, badgeH, Math.min(5.0f, ctrlR), 1.0f,
+                    ColorUtil.withAlphaFloat(accent, 0.52f * badgeAlpha)
+            );
+            FontManager.MONO.drawCentered(
+                    context, sizeText, badgeX + badgeW * 0.5f, badgeY, badgeH, 10.0f,
+                    ColorUtil.withAlphaFloat(ui.primaryTextColor.getArgb(), badgeAlpha)
+            );
+        }
+
+        Render2DEngine.popScissor(context);
+        context.getMatrices().popMatrix();
+
+        context.setCursor(desiredCursor);
     }
 
-    /** Interface and Commands hold client pages and never appear as folder cards. */
-    private static boolean inFolder(Module m) {
-        return m != null && !m.isSettingsOnly();
-    }
+    private Cursor renderSidebar(
+            DrawContext context,
+            float sidebarH,
+            float lx, float ly, float dt, float timeSeconds, boolean smooth, float animSpeed,
+            float navR, int accent, int controlBase,
+            int textPrimary, int textSecondary, int textMuted, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        float ix = SIDEBAR_X + SIDEBAR_PAD;
+        float iw = SIDEBAR_W - SIDEBAR_PAD * 2.0f;
 
-    /** Modules of the column that were hidden from it. */
-    private static List<Module> hiddenModules(Category cat) {
-        List<Module> out = new ArrayList<>();
-        for (Module m : ModuleManager.byCategory(cat)) {
-            if (inFolder(m) && !shown(m)) {
-                out.add(m);
+        // Centered Top Brand Slot: Shimmering 'A' Logo <-> Shimmering "Aquamarine" on hover
+        float brandY = SIDEBAR_Y + SIDEBAR_PAD;
+        float brandH = 30.0f;
+        boolean brandHovered = MathUtil.isHovered(lx, ly, ix, brandY, iw, brandH);
+        float bTarget = brandHovered ? 1.0f : 0.0f;
+        brandHoverAnim = smooth ? MathUtil.approach(brandHoverAnim, bTarget, 11.0f * GuiSettings.INSTANCE.animationSpeed.getValue(), dt) : bTarget;
+
+        float centerX = ix + iw * 0.5f;
+        float logoAlpha = (1.0f - MathUtil.clamp(brandHoverAnim * 1.45f, 0.0f, 1.0f)) * masterAlpha;
+        if (logoAlpha > 0.01f) {
+            float logoSize = 22.0f * (1.0f - 0.16f * brandHoverAnim);
+            IconManager.drawShimmerIcon(
+                    context,
+                    "logo_a",
+                    centerX - logoSize * 0.5f,
+                    brandY + (brandH - logoSize) * 0.5f,
+                    logoSize,
+                    accent,
+                    GuiSettings.INSTANCE.primaryTextColor.getArgb(),
+                    timeSeconds,
+                    logoAlpha
+            );
+        }
+
+        float nameAlpha = MathUtil.clamp((brandHoverAnim - 0.22f) / 0.78f, 0.0f, 1.0f) * masterAlpha;
+        if (nameAlpha > 0.01f) {
+            float titleSize = 14.0f * (0.93f + 0.07f * MathUtil.easeOutQuint(brandHoverAnim));
+            FontManager.SEMIBOLD.drawShimmerCentered(
+                    context,
+                    TopHud.CLIENT_NAME,
+                    centerX,
+                    brandY,
+                    brandH,
+                    titleSize,
+                    accent,
+                    GuiSettings.INSTANCE.primaryTextColor.getArgb(),
+                    timeSeconds,
+                    nameAlpha
+            );
+        }
+
+        // Search Box
+        float searchY = brandY + brandH + 8.0f;
+        float searchH = 28.0f;
+        boolean searchHovered = MathUtil.isHovered(lx, ly, ix, searchY, iw, searchH);
+        if (searchHovered) {
+            cursor = StandardCursors.IBEAM;
+        }
+
+        float ctrlAlpha = ColorUtil.alphaFloat(controlBase);
+        int searchBg = ColorUtil.withAlphaFloat(controlBase, (searchFocused ? 0.92f : 0.68f) * ctrlAlpha * masterAlpha);
+        Render2DEngine.drawRoundedRect(context, ix, searchY, iw, searchH, navR, searchBg);
+        int searchOutline = searchFocused
+                ? ColorUtil.multiplyAlpha(accent, 0.72f * masterAlpha)
+                : subtleHairline;
+        Render2DEngine.drawRoundedOutline(context, ix, searchY, iw, searchH, navR, 1.0f, searchOutline);
+
+        IconManager.drawIcon(
+                context, "search",
+                ix + 9.0f, searchY + 7.5f, 13.0f,
+                searchFocused ? ColorUtil.multiplyAlpha(accent, masterAlpha) : textSecondary
+        );
+
+        boolean hasQuery = !searchQuery.isEmpty();
+        float textMaxW = hasQuery ? iw - 48.0f : iw - 34.0f;
+        if (hasQuery || searchFocused) {
+            String shown = FontManager.REGULAR.trimToWidth(searchQuery, textMaxW, 11.5f);
+            String caret = (searchFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L)) ? "|" : "";
+            FontManager.REGULAR.drawVCentered(context, shown + caret, ix + 28.0f, searchY, searchH, 11.5f, textPrimary);
+        } else {
+            FontManager.REGULAR.drawVCentered(context, "Поиск", ix + 28.0f, searchY, searchH, 11.5f, textMuted);
+        }
+
+        if (hasQuery) {
+            float clearX = ix + iw - 20.0f;
+            float clearY = searchY + 6.0f;
+            boolean clearHover = MathUtil.isHovered(lx, ly, clearX - 2.0f, clearY - 2.0f, 18.0f, 18.0f);
+            if (clearHover) {
+                cursor = StandardCursors.POINTING_HAND;
             }
+            IconManager.drawIcon(context, "x", clearX + 2.0f, clearY + 2.0f, 11.0f, clearHover ? textPrimary : textSecondary);
+            hitBoxes.add(new HitBox(clearX - 2.0f, clearY - 2.0f, 18.0f, 18.0f, false, (btn, mx, my) -> {
+                if (btn == 0) {
+                    searchQuery = "";
+                    return true;
+                }
+                return false;
+            }));
         }
-        return out;
-    }
 
-    private static boolean shown(Module m) {
-        return !Memory.hidden(m.name());
-    }
-
-    private String bindLabel(Module m) {
-        BindSetting b = m.bind();
-        return b == null || !b.isBound() ? "" : KeyNames.name(b.key());
-    }
-
-    private void say(String text) {
-        say(text, Theme.TEXT_DIM);
-    }
-
-    private void say(String text, int color) {
-        toast = text;
-        toastColor = color;
-        toastBright = color == Theme.TEXT_DIM;
-        toastAge = 0f;
-    }
-
-    private void resetModule(Module m) {
-        for (Setting<?> s : m.settings()) {
-            s.reset();
-        }
-        say(m.name() + " reset to defaults");
-    }
-
-    /** Animated on-state for a switch (setting, module or layer key). */
-    private float switchT(Object key, boolean on) {
-        Anim a = switchAnims.computeIfAbsent(key, k -> new Anim(on ? 1f : 0f, 16f));
-        return a.update(dt, on ? 1f : 0f);
-    }
-
-    private void setModal(Modal m) {
-        modal = m;
-        if (m != Modal.NONE) {
-            modalIn.snap(0f);
-        }
-    }
-
-    private void closeMenu() {
-        menuItems.clear();
-    }
-
-    private boolean menuOpen() {
-        return !menuItems.isEmpty();
-    }
-
-    private void openMenu(float x, float y, List<MenuItem> items) {
-        menuItems.clear();
-        menuItems.addAll(items);
-        menuW = MENU_MIN_W;
-        menuH = 10f;
-        for (MenuItem item : menuItems) {
-            if (item.separator) {
-                menuH += 11f;
-                continue;
-            }
-            float w = Fonts.MONT.width(item.label, LABEL_SIZE) + 30f;
-            if (!item.right.isEmpty()) {
-                w += Fonts.MONO.width(item.right, META_SIZE) + 14f;
-            }
-            menuW = Math.max(menuW, w);
-            menuH += MENU_ITEM_H;
-        }
-        menuH += 10f;
-        menuW = Math.min(menuW, screenW - 12f);
-        menuX = clamp(x, 6f, Math.max(6f, screenW - menuW - 6f));
-        menuY = clamp(y, 6f, Math.max(6f, screenH - menuH - 6f));
-        menuIn.snap(0f);
-    }
-
-    private boolean escape() {
-        if (modal != Modal.NONE) {
-            closeModal();
-            return true;
-        }
-        if (menuOpen()) {
-            closeMenu();
-            return true;
-        }
-        if (openName != null) {
-            foldSheet();
-            return true;
-        }
-        if (searchFocused || query.length() > 0) {
-            query.setLength(0);
-            searchFocused = false;
-            return true;
-        }
-        return false;
-    }
-
-    private void closeModal() {
-        setModal(Modal.NONE);
-        promptError = "";
-        promptInput.setLength(0);
-        promptTarget = null;
-        promptSetting = null;
-        bindModule = null;
-        bindSetting = null;
-        pickSetting = null;
-        pickDrag = 0;
-        accounts.hidden();
-    }
-
-    // ---------------------------------------------------------------- data
-
-    private List<Module> folderModules(Category cat) {
-        List<Module> out = new ArrayList<>();
-        for (Module m : ModuleManager.byCategory(cat)) {
-            if (inFolder(m) && shown(m)) {
-                out.add(m);
-            }
-        }
-        return out;
-    }
-
-    private static boolean hit(Module m, String q) {
-        if (q.isEmpty()) {
-            return true;
-        }
-        if (m.name().toLowerCase(Locale.ROOT).contains(q)) {
-            return true;
-        }
-        if (m.displayDescription().toLowerCase(Locale.ROOT).contains(q)) {
-            return true;
-        }
-        for (Setting<?> s : m.settings()) {
-            if (s.label().toLowerCase(Locale.ROOT).contains(q)) {
+        hitBoxes.add(new HitBox(ix, searchY, iw, searchH, false, (btn, mx, my) -> {
+            if (btn == 0) {
+                searchFocused = true;
+                selectedPage = null;
+                textFocus = TextFocus.NONE;
+                editingString = null;
+                pageScrollTarget = 0.0f;
+                pageScrollVisual = 0.0f;
+                if (smooth) {
+                    pageTransition = 0.0f;
+                    pageTransitionDir = 1.0f;
+                }
+                resetCardLayoutInitialization();
+                return true;
+            } else if (btn == 1) {
+                searchQuery = "";
+                searchFocused = true;
                 return true;
             }
-        }
-        return false;
-    }
-
-    /** Rows of a panel: a category sorted by name length (short names on top), or every match when searching. */
-    private List<Module> listed(Category cat) {
-        String q = query.toString().trim().toLowerCase(Locale.ROOT);
-        List<Module> out = new ArrayList<>();
-        if (cat == null) {
-            for (Module m : ModuleManager.all()) {
-                if (!m.isSettingsOnly() && shown(m) && inFolder(m) && hit(m, q)) {
-                    out.add(m);
-                }
-            }
-        } else {
-            for (Module m : folderModules(cat)) {
-                if (hit(m, q)) {
-                    out.add(m);
-                }
-            }
-        }
-        out.sort((a, b) -> {
-            int c = Integer.compare(a.name().length(), b.name().length());
-            return c != 0 ? c : a.name().compareToIgnoreCase(b.name());
-        });
-        return out;
-    }
-
-    private String settingHit(Module m, String q) {
-        if (q.isEmpty()) {
-            return "";
-        }
-        if (m.name().toLowerCase(Locale.ROOT).contains(q)
-                || m.displayDescription().toLowerCase(Locale.ROOT).contains(q)) {
-            return "";
-        }
-        for (Setting<?> s : m.settings()) {
-            if (s.label().toLowerCase(Locale.ROOT).contains(q)) {
-                return s.label();
-            }
-        }
-        return "";
-    }
-
-    private Module openModule() {
-        return openName == null ? null : byName(openName);
-    }
-
-    private List<Setting<?>> visibleSettings(Module m) {
-        List<Setting<?>> out = new ArrayList<>();
-        if (m == null || m.settingsOnPage()) {
-            return out;
-        }
-        for (Setting<?> s : m.settings()) {
-            if (s.isVisible()) {
-                out.add(s);
-            }
-        }
-        return out;
-    }
-
-    /** The visible ones of a raw settings list (pages hide what their conditions hide). */
-    private static List<Setting<?>> vis(List<Setting<?>> list) {
-        List<Setting<?>> out = new ArrayList<>();
-        for (Setting<?> s : list) {
-            if (s.isVisible()) {
-                out.add(s);
-            }
-        }
-        return out;
-    }
-
-    private static List<Setting<?>> vis(Setting<?>[] list) {
-        List<Setting<?>> out = new ArrayList<>();
-        for (Setting<?> s : list) {
-            if (s.isVisible()) {
-                out.add(s);
-            }
-        }
-        return out;
-    }
-
-    /** Height of the settings area a sheet of this module needs (header and footer included). */
-    private float sheetHeight(List<Setting<?>> list, float settingW) {
-        return sheetBlockHeight(list, settingW) + 10f;
-    }
-
-    private float sheetBlockHeight(List<Setting<?>> list, float settingW) {
-        float h = SHEET_HEAD + 2f + SHEET_FOOT;
-        if (list.isEmpty()) {
-            return h + 16f;
-        }
-        for (int i = 0; i < list.size(); i++) {
-            h += settingHeight(list.get(i), settingW) + (i < list.size() - 1 ? 2f : 0f);
-        }
-        return h;
-    }
-
-    /** Width settings are drawn at inside a sheet of a column this wide (paper padding included). */
-    private static float sheetSettingW(float panelW) {
-        return panelW - 10f - 12f;
-    }
-
-    // ---------------------------------------------------------------- frame render
-
-    @Override
-    public void renderUi(Canvas c, float mx, float my, float deltaSeconds) {
-        dt = Math.min(Math.max(deltaSeconds, 0f), 0.05f);
-        uiTime += dt;
-        caretTime += dt;
-        promptCaret += dt;
-        screenW = c.width() / AquaRenderer.uiScale();
-        screenH = c.height() / AquaRenderer.uiScale();
-        lastMx = mx;
-        lastMy = my;
-        cursor = StandardCursors.ARROW;
-
-        if (toastAge < TOAST_TIME + 1f) {
-            toastAge += dt;
-        }
-        if (confirmDelete != null) {
-            confirmAge += dt;
-            if (confirmAge > CONFIRM_TIME) {
-                confirmDelete = null;
-            }
-        }
-        if (closingRequested) {
-            closing = Math.min(1f, closing + dt / CLOSE_TIME);
-            if (closing >= 1f) {
-                leaveNow();
-                return;
-            }
-        }
-
-        float enter = Easing.outCubic(windowIn.update(dt, 1f));
-        // the pointer pulls the columns by a few units, like a stack of paper in a light wind
-        float sway = Easing.outCubic(Math.min(1f, windowIn.get()));
-        float targetX = clamp((mx - screenW * 0.5f) / Math.max(1f, screenW * 0.5f), -1f, 1f) * PARALLAX * sway;
-        float targetY = clamp((my - screenH * 0.5f) / Math.max(1f, screenH * 0.5f), -1f, 1f) * PARALLAX * 0.6f * sway;
-        float pk = 1f - (float) Math.exp(-6f * dt);
-        parallaxX += (targetX - parallaxX) * pk;
-        parallaxY += (targetY - parallaxY) * pk;
-
-        hoverModule = null;
-        hoverSetting = null;
-        hoverSettingLabel = "";
-
-        hits.clear();
-        modalHits.clear();
-        menuHits.clear();
-
-        if (modal != Modal.NONE) {
-            // the columns stay visible under the scrim but take no input
-            drawPanels(c, mx, my);
-            modalHits.clear();
-            drawModal(c, mx, my);
-            drawHoverHint(c, null);
-        } else {
-            drawPanels(c, mx, my);
-            drawMenu(c, mx, my);
-            drawHoverHint(c, menuOpen() ? null : hoverModule);
-            drawToast(c);
-        }
-        enterVignette(c, enter);
-        drawBrand(c, enter);
-    }
-
-    /** A soft theme-tinted vignette over the whole frame, so the columns sit in a pool of light. */
-    private void enterVignette(Canvas c, float enter) {
-        float a = 0.18f * enter * (1f - closing);
-        if (a <= 0.004f) {
-            return;
-        }
-        c.vignette(0f, 0f, screenW, screenH, Colors.alpha(0xFF000000, a));
-    }
-
-    /** The wordmark in the top-left corner: logo mark and the name with a soft accent glow. */
-    private void drawBrand(Canvas c, float enter) {
-        float a = enter * (1f - closing);
-        if (a <= 0.004f) {
-            return;
-        }
-        float cy = 15f;
-        c.pushAlpha(a);
-        c.icon(Icons.LOGO, MARGIN_X - 10f, cy, 12f, Theme.accent);
-        c.text(Fonts.MONT_XB, "Zombie", MARGIN_X + 2f, cy, 12.5f, Theme.TEXT);
-        c.popAlpha();
-    }
-
-    /**
-     * One plain line of help at the top of the screen: the description of the hovered module or
-     * setting, the search summary, or the description of the open module. Just text — no plate.
-     */
-    private void drawHoverHint(Canvas c, Module target) {
-        target = hoverModule != null ? hoverModule : target;
-        if (hoverSetting == null && target == null) {
-            target = openModule();
-        }
-        String want;
-        if (hoverSetting != null) {
-            want = hoverSettingLabel.isEmpty() ? hoverSetting
-                    : hoverSettingLabel + " — " + hoverSetting;
-        } else {
-            want = target == null || target.description() == null ? "" : target.displayDescription();
-        }
-        if (want.isEmpty() && !query.toString().trim().isEmpty()) {
-            int found = 0;
-            for (Module m : ModuleManager.all()) {
-                if (!m.isSettingsOnly() && shown(m) && hit(m, query.toString().trim().toLowerCase(Locale.ROOT))) {
-                    found++;
-                }
-            }
-            want = found + " found";
-        }
-        if (!want.isEmpty() && !want.equals(hoverHint)) {
-            hoverHint = Fonts.MONT.trim(want, SMALL_SIZE, Math.max(80f, screenW - 280f));
-            hoverHintAnim.snap(0f);
-        }
-        float k = Easing.outCubic(hoverHintAnim.update(dt, want.isEmpty() ? 0f : 1f));
-        if (k <= 0.004f || hoverHint.isEmpty()) {
-            return;
-        }
-        float cy = 13f - 3f * (1f - k);
-        c.pushAlpha(k * (1f - closing));
-        c.textCentered(Fonts.MONT, hoverHint, screenW * 0.5f, cy + 0.8f, SMALL_SIZE,
-                Colors.alpha(0xFF000000, 0.45f));
-        c.textCentered(Fonts.MONT, hoverHint, screenW * 0.5f, cy, SMALL_SIZE,
-                Colors.lerp(Theme.TEXT_DIM, Theme.TEXT, k));
-        c.popAlpha();
-    }
-
-    // ---------------------------------------------------------------- columns
-
-    /**
-     * The columns sit inset from the edges, tight to each other, and run tall. A dragged column
-     * keeps its own placement; the edge columns sway a little more with the pointer.
-     */
-    private void buildPanels() {
-        if (panels.isEmpty()) {
-            Panel search = new Panel("Search", Icons.SEARCH, null, 0);
-            search.search = true;
-            panels.add(search);
-            int i = 1;
-            for (Category cat : Category.values()) {
-                panels.add(new Panel(categoryTitle(cat), cat.icon(), cat, i++));
-            }
-        }
-        float avail = Math.max(200f, screenW - MARGIN_X * 2f);
-        float searchW = clamp(avail * 0.145f, 118f, 138f);
-        float catW = (avail - searchW - COL_GAP * (panels.size() - 1)) / Math.max(1, panels.size() - 1);
-        float top = panelTop();
-        float x = MARGIN_X;
-        for (int i = 0; i < panels.size(); i++) {
-            Panel pn = panels.get(i);
-            pn.w = pn.search ? searchW : catW;
-            pn.list = listed(pn.cat);
-            if (pn != dragPanel) {
-                if (pn.custom) {
-                    pn.x = clamp(pn.x, 4f, Math.max(4f, screenW - pn.w - 4f));
-                    pn.y = clamp(pn.y, 8f, Math.max(8f, screenH - HEAD_H - 6f));
-                } else {
-                    // one shared drift for every column: the row moves as a single sheet,
-                    // so tops stay on one line and the gaps never breathe
-                    pn.x = x + parallaxX;
-                    pn.y = top + parallaxY;
-                }
-            }
-            x += pn.w + COL_GAP;
-        }
-    }
-
-    private void drawPanels(Canvas c, float mx, float my) {
-        buildPanels();
-        hoverModule = null;
-        hoverSetting = null;
-        hoverSettingLabel = "";
-        Panel lifted = dragPanel;
-        for (Panel pn : panels) {
-            if (pn != lifted) {
-                drawPanel(c, pn, mx, my);
-            }
-        }
-        if (lifted != null) {
-            drawPanel(c, lifted, mx, my);
-        }
-        // one cover sheet per column: on open it burns away to reveal the column, on close the
-        // very same front sweeps back the other way and consumes the column
-        for (int i = 0; i < panels.size(); i++) {
-            Panel pn = panels.get(i);
-            if (closingRequested) {
-                float back = closeBurnOf(i);
-                if (back > 0.001f && back < 0.999f) {
-                    float heat = 0.45f + 0.5f * (float) Math.sin(back * Math.PI);
-                    burnSheet(c, pn, burnSheetColor(), 1f - back, heat, reverseDir(sheetDir(i)));
-                }
-                continue;
-            }
-            float reveal = revealOf(pn, i);
-            if (reveal > 0.001f && reveal < 0.999f) {
-                burnSheet(c, pn, burnSheetColor(), reveal, 1f - reveal * 0.45f, sheetDir(i));
-            }
-        }
-    }
-
-    /** Closing burn of a column: 0 = nothing yet, 1 = the sheet has swallowed it whole. Edge columns lag. */
-    private float closeBurnOf(int index) {
-        float mid = (panels.size() - 1) * 0.5f;
-        float delay = Math.abs(index - mid) * 0.045f;
-        float local = clamp((closing - delay) / Math.max(0.05f, 1f - delay), 0f, 1f);
-        return Easing.inOutCubic(local);
-    }
-
-    /** Direction of the burn: the left half sweeps right, the right half sweeps left, meeting in the middle. */
-    private int sheetDir(int index) {
-        return index <= (panels.size() - 1) / 2 ? 0 : 1;
-    }
-
-    /** The opposite sweep: 0 (left to right) <-> 1 (right to left), 2 <-> 3, radial stays radial. */
-    private static int reverseDir(int dir) {
-        return switch (dir) {
-            case 0 -> 1;
-            case 1 -> 0;
-            case 2 -> 3;
-            case 3 -> 2;
-            default -> dir;
-        };
-    }
-
-    /** Reveal progress of a column: 0 = covered by the sheet, 1 = fully shown. */
-    private float revealOf(Panel pn, int index) {
-        if (!pn.revealArmed) {
-            pn.reveal = 0f;
-            pn.revealArmed = true;
-        }
-        float delay = index * 0.055f;
-        float local = clamp((uiTime - delay) / BURN_TIME, 0f, 1f);
-        pn.reveal = Easing.outCubic(local);
-        return pn.reveal;
-    }
-
-    /**
-     * Covers a column with the theme sheet and burns it away, so the finished column is revealed
-     * through the shader. {@code progress} 0 keeps the sheet whole, 1 has burnt it away.
-     */
-    private void burnSheet(Canvas c, Panel pn, int sheetColor, float progress, float heat, int dir) {
-        if (progress < 0f || progress >= 1f || pn.h <= 0f) {
-            return;
-        }
-        Shape sheet = Shape.rect(pn.x, pn.y, pn.w, pn.h, COL_RADIUS);
-        c.burn(sheet, sheetColor, Theme.accent, clamp(progress, 0f, 1f), clamp(heat, 0f, 1f), dir);
-    }
-
-    /** The colour of the burning cover sheet: the panel colour leaned into the theme accent. */
-    private static int burnSheetColor() {
-        return Colors.withAlpha(Colors.lerp(opaquePanel(), Theme.accent, 0.16f), 0xFF);
-    }
-
-    private void drawPanel(Canvas c, Panel pn, float mx, float my) {
-        if (pn.search) {
-            drawSearchPanel(c, pn, mx, my);
-        } else if (pn.cat == Category.CLIENT) {
-            drawClientPanel(c, pn, mx, my);
-        } else {
-            drawCategoryPanel(c, pn, mx, my);
-        }
-    }
-
-    /** Smooths the column scroll toward its target and clamps both to the range. */
-    private void updateScroll(Panel pn) {
-        float kk = 1f - (float) Math.exp(-16f * dt);
-        pn.scroll += (pn.scrollTarget - pn.scroll) * kk;
-        pn.scrollTarget = clamp(pn.scrollTarget, 0f, pn.scrollMax);
-        pn.scroll = clamp(pn.scroll, 0f, pn.scrollMax);
-    }
-
-    private void drawSearchPanel(Canvas c, Panel pn, float mx, float my) {
-        String q = query.toString().trim();
-        boolean blank = q.isEmpty();
-        float fieldY = pn.y + HEAD_H + 7f;
-        float fieldH = 26f;
-        float rowsY = fieldY + fieldH + 8f;
-        float required = blank ? rowsY - pn.y + 16f
-                : rowsY - pn.y + pn.list.size() * ROW_H + 8f;
-        float maxH = panelMaxHeight(pn.y, BOTTOM_CLEAR);
-        pn.h = clamp(required, HEAD_H + 7f + fieldH + 24f, maxH);
-        pn.scrollMax = Math.max(0f, required - pn.h);
-        updateScroll(pn);
-
-        Shape box = Shape.rect(pn.x, pn.y, pn.w, pn.h, COL_RADIUS);
-        panelSurface(c, box, 20f, pn.index);
-        c.pushClip(pn.x, pn.y, pn.w, pn.h);
-        drawPanelHead(c, pn, mx, my);
-
-        float fx = pn.x + 8f;
-        float fw = pn.w - 16f;
-        Shape field = Shape.rect(fx, fieldY, fw, fieldH, 9f);
-        c.fill(field, Colors.alpha(Theme.TEXT, 0.05f));
-        c.stroke(field, 0.9f, searchFocused ? Colors.alpha(Theme.accent, 0.65f)
-                : Colors.alpha(Theme.TEXT, 0.10f));
-        float iconX = fx + 12f;
-        c.icon(Icons.SEARCH, iconX, fieldY + fieldH * 0.5f, 9f,
-                searchFocused ? Theme.accent : Theme.TEXT_FAINT);
-        String text = query.toString();
-        float tx = iconX + 10f;
-        c.pushClip(iconX + 8f, fieldY, Math.max(4f, fw - 26f), fieldH);
-        if (text.isEmpty()) {
-            c.text(Fonts.MONT, "Search modules...", tx, fieldY + fieldH * 0.5f, SMALL_SIZE, Theme.TEXT_FAINT);
-        }
-        float adv = c.text(Fonts.MONT, text, tx, fieldY + fieldH * 0.5f, SMALL_SIZE, Theme.TEXT);
-        if (searchFocused && (caretTime % 1f) < 0.55f) {
-            c.rect(tx + adv + 1f, fieldY + fieldH * 0.5f - 5f, 1f, 10f, 0.5f, Theme.accent);
-        }
-        c.popClip();
-        if (inside(mx, my, fx, fieldY, fw, fieldH) && modal == Modal.NONE && !menuOpen()) {
-            cursor = StandardCursors.IBEAM;
-        }
-        hits.add(new Hit(fx, fieldY, fw, fieldH, () -> {
-            searchFocused = true;
-            caretTime = 0f;
+            return false;
         }));
 
-        pn.bodyY = rowsY;
-        pn.bodyH = Math.max(0f, pn.y + pn.h - rowsY - 4f);
-        if (blank) {
-            c.textCentered(Fonts.MONT, "Filters every column", pn.x + pn.w * 0.5f, rowsY + 9f, SMALL_SIZE,
-                    Theme.TEXT_FAINT);
+        // Navigation Items (categories; the CLIENT holders live on the Interface page)
+        float navStartY = searchY + searchH + 10.0f;
+        float navY = navStartY;
+        Map<Category, Float> rowYs = new EnumMap<>(Category.class);
+        for (Category cat : Category.values()) {
+            if (cat.isSystemSection()) {
+                continue;
+            }
+            rowYs.put(cat, navY);
+            navY += NAV_H + NAV_GAP;
+        }
+
+        // Pages block under the categories
+        float pagesLabelY = navY + 5.0f;
+        float pageRowH = 21.0f;
+        float pageRowGap = 2.0f;
+        float pageRowY0 = pagesLabelY + 15.0f;
+
+        float targetIndicatorY;
+        float targetIndicatorH;
+        if (selectedPage != null) {
+            targetIndicatorY = pageRowY0 + selectedPage.ordinal() * (pageRowH + pageRowGap);
+            targetIndicatorH = pageRowH;
         } else {
-            c.pushClip(pn.x, rowsY, pn.w, Math.max(0f, pn.y + pn.h - rowsY));
-            if (pn.list.isEmpty()) {
-                c.textCentered(Fonts.MONT, "Nothing found", pn.x + pn.w * 0.5f, rowsY + 12f, SMALL_SIZE,
-                        Theme.TEXT_FAINT);
-            } else {
-                drawPanelRows(c, pn, pn.x, rowsY - pn.scroll, mx, my, false);
+            targetIndicatorY = rowYs.getOrDefault(selectedCategory, navStartY);
+            targetIndicatorH = NAV_H;
+        }
+
+        if (sidebarIndicatorY < 0.0f || !smooth) {
+            sidebarIndicatorY = targetIndicatorY;
+            sidebarIndicatorH = targetIndicatorH;
+        } else {
+            sidebarIndicatorY = MathUtil.approach(sidebarIndicatorY, targetIndicatorY, animSpeed * 1.25f, dt);
+            sidebarIndicatorH = MathUtil.approach(sidebarIndicatorH, targetIndicatorH, animSpeed * 1.25f, dt);
+        }
+
+        if (searchQuery.isEmpty()) {
+            int selBg = ColorUtil.withAlphaFloat(ColorUtil.lerp(controlBase, accent, 0.16f), 0.95f * ColorUtil.alphaFloat(controlBase) * masterAlpha);
+            Render2DEngine.drawRoundedRect(context, ix, sidebarIndicatorY, iw, sidebarIndicatorH, navR, selBg);
+            Render2DEngine.drawRoundedOutline(
+                    context, ix, sidebarIndicatorY, iw, sidebarIndicatorH, navR, 1.0f,
+                    ColorUtil.multiplyAlpha(accent, 0.34f * masterAlpha)
+            );
+            float pillR = navR <= 0.5f ? 0.0f : 1.5f;
+            Render2DEngine.drawRoundedRect(
+                    context, ix + 3.5f, sidebarIndicatorY + (sidebarIndicatorH - 14.0f) * 0.5f, 2.5f, Math.min(14.0f, sidebarIndicatorH - 6.0f), pillR,
+                    ColorUtil.multiplyAlpha(accent, masterAlpha)
+            );
+        }
+
+        for (Category cat : Category.values()) {
+            if (cat.isSystemSection()) {
+                continue;
             }
-            drawScrollFades(c, pn);
-            c.popClip();
-            drawScrollbar(c, pn);
-        }
-        c.popClip();
-    }
-
-    /** Starts dragging a column by its title bar. */
-    private void beginDrag(Panel pn, float mx, float my) {
-        dragPanel = pn;
-        dragGrabX = clamp(mx - pn.x, 0f, pn.w);
-        dragGrabY = clamp(my - pn.y, 0f, HEAD_H);
-        dragStartX = mx;
-        dragStartY = my;
-        panelMoved = false;
-    }
-
-    private void drawPanelHead(Canvas c, Panel pn, float mx, float my) {
-        float tcy = pn.y + HEAD_H * 0.5f;
-        c.icon(pn.icon, pn.x + 17f, tcy, 11.5f, Theme.accent);
-        String title = Fonts.MONT_XB.trim(pn.title, HEAD_SIZE, Math.max(20f, pn.w - 48f));
-        c.text(Fonts.MONT_XB, title, pn.x + 28f, tcy, HEAD_SIZE, Theme.TEXT);
-        c.rect(pn.x + 10f, pn.y + HEAD_H - 0.75f, pn.w - 20f, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.07f));
-        if (inside(mx, my, pn.x, pn.y, pn.w, HEAD_H) && modal == Modal.NONE && !menuOpen()) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        final float hx = pn.x;
-        final float hy0 = pn.y;
-        hits.add(new Hit(hx, hy0, pn.w, HEAD_H, () -> beginDrag(pn, lastMx, lastMy)));
-    }
-
-    private void drawCategoryPanel(Canvas c, Panel pn, float mx, float my) {
-        Module open = null;
-        List<Setting<?>> settings = null;
-        if (openName != null) {
-            Module m = openModule();
-            if (m != null && m.category() == pn.cat) {
-                open = m;
-                settings = visibleSettings(m);
+            float rowY = rowYs.get(cat);
+            boolean selected = (selectedCategory == cat && selectedPage == null && searchQuery.isEmpty());
+            boolean hovered = MathUtil.isHovered(lx, ly, ix, rowY, iw, NAV_H);
+            if (hovered) {
+                cursor = StandardCursors.POINTING_HAND;
             }
+
+            float hTarget = (!selected && hovered) ? 1.0f : 0.0f;
+            float hVal = smooth
+                    ? MathUtil.approach(navHoverAnim.getOrDefault(cat, 0.0f), hTarget, animSpeed, dt)
+                    : hTarget;
+            navHoverAnim.put(cat, hVal);
+
+            if (!selected && hVal > 0.01f) {
+                Render2DEngine.drawRoundedRect(
+                        context, ix, rowY, iw, NAV_H, navR,
+                        ColorUtil.withAlphaFloat(controlBase, 0.48f * ColorUtil.alphaFloat(controlBase) * hVal * masterAlpha)
+                );
+            }
+
+            float selBlend = selected ? 1.0f : hVal * 0.65f;
+            int iconColor = selected
+                    ? ColorUtil.multiplyAlpha(accent, masterAlpha)
+                    : ColorUtil.lerp(textSecondary, textPrimary, selBlend);
+            int labelColor = selected ? textPrimary : ColorUtil.lerp(textSecondary, textPrimary, selBlend);
+
+            IconManager.drawIcon(context, cat.getIcon(), ix + 10.0f, rowY + (NAV_H - 15.0f) * 0.5f, 15.0f, iconColor);
+            FontManager.MEDIUM.drawVCentered(context, cat.getDisplayName(), ix + 32.0f, rowY, NAV_H, 12.5f, labelColor);
+
+            final Category clickedCat = cat;
+            hitBoxes.add(new HitBox(ix, rowY, iw, NAV_H, false, (btn, mx, my) -> {
+                if (btn == 0) {
+                    triggerPageSwitch(clickedCat);
+                    return true;
+                }
+                return false;
+            }));
         }
-        boolean searching = !query.toString().trim().isEmpty();
-        float required = categoryRequired(pn, open, settings);
-        // with a sheet open (or still folding back) the column may grow almost to the screen
-        // edge so the whole sheet fits; without one it stops above the hotbar
-        boolean sheetBusy = open != null;
-        if (!sheetBusy) {
-            for (Module m : pn.list) {
-                if (unfoldOut.contains(m.name()) && sheetK(m.name()) > 0.002f) {
-                    sheetBusy = true;
+
+        // pages label
+        FontManager.MEDIUM.drawVCentered(context, "Страницы", ix + 4.0f, pagesLabelY, 13.0f, 9.5f,
+                ColorUtil.multiplyAlpha(textSecondary, 0.85f * masterAlpha));
+
+        for (Page page : Page.values()) {
+            float rowY = pageRowY0 + page.ordinal() * (pageRowH + pageRowGap);
+            boolean selected = (selectedPage == page && searchQuery.isEmpty());
+            boolean hovered = MathUtil.isHovered(lx, ly, ix, rowY, iw, pageRowH);
+            if (hovered) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+
+            float hTarget = (!selected && hovered) ? 1.0f : 0.0f;
+            float hVal = smooth
+                    ? MathUtil.approach(pageHoverAnim.getOrDefault(page, 0.0f), hTarget, animSpeed, dt)
+                    : hTarget;
+            pageHoverAnim.put(page, hVal);
+
+            if (!selected && hVal > 0.01f) {
+                Render2DEngine.drawRoundedRect(
+                        context, ix, rowY, iw, pageRowH, navR,
+                        ColorUtil.withAlphaFloat(controlBase, 0.48f * ColorUtil.alphaFloat(controlBase) * hVal * masterAlpha)
+                );
+            }
+
+            float selBlend = selected ? 1.0f : hVal * 0.65f;
+            int iconColor = selected
+                    ? ColorUtil.multiplyAlpha(accent, masterAlpha)
+                    : ColorUtil.lerp(textSecondary, textPrimary, selBlend);
+            int labelColor = selected ? textPrimary : ColorUtil.lerp(textSecondary, textPrimary, selBlend);
+
+            IconManager.drawIcon(context, page.icon, ix + 10.0f, rowY + (pageRowH - 13.0f) * 0.5f, 13.0f, iconColor);
+            FontManager.MEDIUM.drawVCentered(context, page.title, ix + 30.0f, rowY, pageRowH, 11.5f, labelColor);
+
+            hitBoxes.add(new HitBox(ix, rowY, iw, pageRowH, false, (btn, mx, my) -> {
+                if (btn == 0) {
+                    selectPage(page);
+                    return true;
+                }
+                return false;
+            }));
+        }
+
+        return cursor;
+    }
+
+    private Cursor renderTopHeader(
+            DrawContext context,
+            float contentW,
+            float lx, float ly,
+            float ctrlR, int accent, int controlBase,
+            int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        float hx = CONTENT_X + 12.0f;
+        boolean searching = !searchQuery.trim().isEmpty();
+
+        String headerIcon;
+        String headerTitle;
+        if (searching) {
+            headerIcon = "search";
+            headerTitle = "Результаты поиска";
+        } else if (selectedPage != null) {
+            headerIcon = selectedPage.icon;
+            headerTitle = selectedPage.title;
+        } else {
+            headerIcon = selectedCategory.getIcon();
+            headerTitle = selectedCategory.getDisplayName();
+        }
+
+        float easedPage = MathUtil.easeOutQuint(pageTransition);
+        float titleAlphaFactor = 0.35f + 0.65f * easedPage;
+
+        IconManager.drawIcon(
+                context, headerIcon,
+                hx, HEADER_Y + (HEADER_H - 15.0f) * 0.5f, 15.0f,
+                ColorUtil.multiplyAlpha(accent, masterAlpha * titleAlphaFactor)
+        );
+        FontManager.SEMIBOLD.drawVCentered(
+                context, headerTitle, hx + 22.0f, HEADER_Y, HEADER_H, 13.5f,
+                ColorUtil.multiplyAlpha(textPrimary, titleAlphaFactor)
+        );
+
+        float titleW = FontManager.SEMIBOLD.getWidth(headerTitle, 13.5f);
+        List<Module> visibleModules = modulesFor(selectedCategory, searchQuery, filterOnlyActive);
+        float ctrlAlpha = ColorUtil.alphaFloat(controlBase);
+
+        if (!searching && selectedPage == Page.INTERFACE) {
+            ThemePreset[] presets = ThemePreset.values();
+            float pillH = 22.0f;
+            float pillGap = 5.0f;
+            float rightEdge = CONTENT_X + contentW - 10.0f;
+
+            for (int i = presets.length - 1; i >= 0; i--) {
+                ThemePreset preset = presets[i];
+                float textW = FontManager.MEDIUM.getWidth(preset.title, 10.5f);
+                float pillW = textW + 21.0f;
+                float px = rightEdge - pillW;
+                if (px < hx + 22.0f + titleW + 8.0f) {
                     break;
                 }
-            }
-        }
-        float maxH = panelMaxHeight(pn.y, sheetBusy ? 10f : BOTTOM_CLEAR);
-        float floor = pn.list.isEmpty()
-                ? HEAD_H + (searching ? 10f : 38f)
-                : HEAD_H + 5f + ROW_H + 8f;
-        pn.h = Math.min(Math.max(required, floor), maxH);
-        pn.scrollMax = Math.max(0f, required - pn.h);
-        updateScroll(pn);
+                float py = HEADER_Y + (HEADER_H - pillH) * 0.5f;
 
-        Shape box = Shape.rect(pn.x, pn.y, pn.w, pn.h, COL_RADIUS);
-        panelSurface(c, box, 20f, pn.index);
-        c.pushClip(pn.x, pn.y, pn.w, pn.h);
-        drawPanelHead(c, pn, mx, my);
+                boolean isActive = GuiSettings.INSTANCE.matchesPreset(preset);
+                boolean hovered = MathUtil.isHovered(lx, ly, px, py, pillW, pillH);
+                if (hovered) {
+                    cursor = StandardCursors.POINTING_HAND;
+                }
 
-        float rowsY = pn.y + HEAD_H + 5f;
-        pn.bodyY = rowsY;
-        pn.bodyH = Math.max(0f, pn.y + pn.h - rowsY - 5f);
-        c.pushClip(pn.x, rowsY - 1f, pn.w, Math.max(0f, pn.y + pn.h - rowsY + 1f));
-        float cy = rowsY - pn.scroll;
-        if (pn.list.isEmpty()) {
-            if (!searching) {
-                c.textCentered(Fonts.MONT, "No modules here", pn.x + pn.w * 0.5f, cy + 15f, SMALL_SIZE,
-                        Theme.TEXT_FAINT);
+                int bg = isActive
+                        ? ColorUtil.withAlphaFloat(ColorUtil.lerp(controlBase, accent, 0.20f), 0.96f * ctrlAlpha * masterAlpha)
+                        : ColorUtil.withAlphaFloat(controlBase, (hovered ? 0.85f : 0.55f) * ctrlAlpha * masterAlpha);
+                Render2DEngine.drawRoundedRect(context, px, py, pillW, pillH, ctrlR, bg);
+                Render2DEngine.drawRoundedOutline(
+                        context, px, py, pillW, pillH, ctrlR, 1.0f,
+                        isActive ? ColorUtil.multiplyAlpha(accent, 0.50f * masterAlpha) : subtleHairline
+                );
+
+                float dotR = ctrlR <= 0.5f ? 0.0f : 2.5f;
+                Render2DEngine.drawRoundedRect(
+                        context, px + 6.5f, py + (pillH - 5.0f) * 0.5f, 5.0f, 5.0f, dotR,
+                        ColorUtil.withAlphaFloat(preset.accent, masterAlpha)
+                );
+                FontManager.MEDIUM.drawVCentered(
+                        context, preset.title, px + 15.5f, py, pillH, 10.5f,
+                        isActive ? textPrimary : (hovered ? textPrimary : textSecondary)
+                );
+
+                final ThemePreset targetPreset = preset;
+                hitBoxes.add(new HitBox(px, py, pillW, pillH, false, (btn, mx, my) -> {
+                    if (btn == 0) {
+                        GuiSettings.INSTANCE.applyPreset(targetPreset);
+                        return true;
+                    }
+                    return false;
+                }));
+
+                rightEdge = px - pillGap;
             }
         } else {
-            drawPanelRows(c, pn, pn.x, cy, mx, my, true);
-        }
-        drawScrollFades(c, pn);
-        c.popClip();
-        drawScrollbar(c, pn);
-        c.popClip();
-    }
-
-    /**
-     * The Client column carries no toggleable modules: its rows are the settings pages.
-     * Clicking a row opens the pages window on that page.
-     */
-    private void drawClientPanel(Canvas c, Panel pn, float mx, float my) {
-        String q = query.toString().trim().toLowerCase(Locale.ROOT);
-        List<Page> shownPages = new ArrayList<>();
-        for (Page p : Page.values()) {
-            if (q.isEmpty() || p.label.toLowerCase(Locale.ROOT).contains(q)) {
-                shownPages.add(p);
+            if (selectedPage == null) {
+                String countMeta = visibleModules.size() + " шт.";
+                FontManager.MONO.drawVCentered(context, countMeta, hx + 22.0f + titleW + 8.0f, HEADER_Y + 0.5f, HEADER_H, 10.5f,
+                        ColorUtil.multiplyAlpha(textSecondary, titleAlphaFactor));
             }
-        }
-        float rowsY = pn.y + HEAD_H + 5f;
-        float required = HEAD_H + 5f + shownPages.size() * PAGE_ROW_H + 8f;
-        pn.h = Math.min(Math.max(required, HEAD_H + 38f), panelMaxHeight(pn.y, BOTTOM_CLEAR));
-        pn.scrollMax = 0f;
-        pn.scroll = 0f;
-        pn.scrollTarget = 0f;
-        pn.bodyY = rowsY;
-        pn.bodyH = Math.max(0f, pn.y + pn.h - rowsY - 5f);
 
-        Shape box = Shape.rect(pn.x, pn.y, pn.w, pn.h, COL_RADIUS);
-        panelSurface(c, box, 20f, pn.index);
-        c.pushClip(pn.x, pn.y, pn.w, pn.h);
-        drawPanelHead(c, pn, mx, my);
-        c.pushClip(pn.x, rowsY - 1f, pn.w, Math.max(0f, pn.y + pn.h - rowsY + 1f));
-        float cy = rowsY;
-        for (Page p : shownPages) {
-            boolean over = inside(mx, my, pn.x + 4f, cy + 1.5f, pn.w - 8f, PAGE_ROW_H - 3f)
-                    && modal == Modal.NONE && !menuOpen();
-            if (over) {
-                c.fill(Shape.rect(pn.x + 4f, cy + 1.5f, pn.w - 8f, PAGE_ROW_H - 3f, 8f),
-                        Colors.alpha(Theme.TEXT, 0.07f));
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            float mid = cy + PAGE_ROW_H * 0.5f;
-            c.icon(p.icon, pn.x + 18f, mid, 11f, over ? Theme.accent : Theme.TEXT_DIM);
-            c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(p.label, NAME_SIZE, pn.w - 56f), pn.x + 30f, mid,
-                    NAME_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-            c.textRight(Fonts.MONT, "\u203a", pn.x + pn.w - 11f, mid, 12f, Theme.TEXT_FAINT);
-            final Page target = p;
-            hits.add(new Hit(pn.x + 4f, cy + 1f, pn.w - 8f, PAGE_ROW_H - 2f, () -> openPages(target)));
-            cy += PAGE_ROW_H;
-        }
-        if (shownPages.isEmpty()) {
-            c.textCentered(Fonts.MONT, "Nothing found", pn.x + pn.w * 0.5f, rowsY + 14f, SMALL_SIZE,
-                    Theme.TEXT_FAINT);
-        }
-        c.popClip();
-        c.popClip();
-    }
+            if (!searching && selectedPage == null) {
+                String[] labels = {"Все", "Активные"};
+                float pillH = 22.0f;
+                float pillGap = 5.0f;
+                float rightEdge = CONTENT_X + contentW - 10.0f;
 
-    /** Fades where a scrolled column dissolves into its edges instead of being cut by them. */
-    private void drawScrollFades(Canvas c, Panel pn) {
-        if (pn.scrollMax <= 0.5f) {
-            return;
-        }
-        int solid = Colors.withAlpha(Theme.solidPanel(), 0xE6);
-        float fade = 14f;
-        if (pn.scroll > 0.5f) {
-            c.gradientV(Shape.rect(pn.x + 1f, pn.bodyY, pn.w - 2f, fade, 0f),
-                    Colors.alpha(solid, 0.85f), Colors.alpha(solid, 0f));
-        }
-        if (pn.scroll < pn.scrollMax - 0.5f) {
-            c.gradientV(Shape.rect(pn.x + 1f, pn.bodyY + pn.bodyH - fade, pn.w - 2f, fade, 0f),
-                    Colors.alpha(solid, 0f), Colors.alpha(solid, 0.85f));
-        }
-    }
+                for (int i = 1; i >= 0; i--) {
+                    boolean activeTab = (i == 1) == filterOnlyActive;
+                    String lbl = labels[i];
+                    float pw = FontManager.MEDIUM.getWidth(lbl, 11.0f) + 16.0f;
+                    float px = rightEdge - pw;
+                    float py = HEADER_Y + (HEADER_H - pillH) * 0.5f;
+                    boolean hovered = MathUtil.isHovered(lx, ly, px, py, pw, pillH);
+                    if (hovered) {
+                        cursor = StandardCursors.POINTING_HAND;
+                    }
 
-    private void drawScrollbar(Canvas c, Panel pn) {
-        if (pn.scrollMax <= 0.5f || pn.bodyH < 24f) {
-            return;
-        }
-        float barH = Math.max(18f, pn.bodyH * (pn.bodyH / (pn.bodyH + pn.scrollMax)));
-        float barY = pn.bodyY + (pn.bodyH - barH) * (pn.scroll / pn.scrollMax);
-        boolean overPanel = inside(lastMx, lastMy, pn.x, pn.y, pn.w, pn.h);
-        float alpha = overPanel ? 0.5f : 0.28f;
-        c.rect(pn.x + pn.w - 5f, barY, 2.5f, barH, 1.25f, Colors.alpha(Theme.TEXT_FAINT, alpha));
-    }
+                    int bg = activeTab
+                            ? ColorUtil.withAlphaFloat(ColorUtil.lerp(controlBase, accent, 0.20f), 0.96f * ctrlAlpha * masterAlpha)
+                            : ColorUtil.withAlphaFloat(controlBase, (hovered ? 0.85f : 0.55f) * ctrlAlpha * masterAlpha);
+                    Render2DEngine.drawRoundedRect(context, px, py, pw, pillH, ctrlR, bg);
+                    Render2DEngine.drawRoundedOutline(
+                            context, px, py, pw, pillH, ctrlR, 1.0f,
+                            activeTab ? ColorUtil.multiplyAlpha(accent, 0.45f * masterAlpha) : subtleHairline
+                    );
+                    FontManager.MEDIUM.drawCentered(context, lbl, px + pw * 0.5f, py, pillH, 11.0f, activeTab ? textPrimary : textSecondary);
 
-    /** Height a panel needs for every row and for the settings sheet that is open (or folding) in it. */
-    private float categoryRequired(Panel pn, Module open, List<Setting<?>> settings) {
-        float h = HEAD_H + 5f;
-        for (Module m : pn.list) {
-            h += ROW_H;
-            if (open != null && m.name().equals(open.name()) && settings != null) {
-                // a sheet that grows downward takes room in the column flow; one that grows upward
-                // hangs over the rows above and takes none
-                if (unfoldDown.getOrDefault(m.name(), Boolean.TRUE)) {
-                    h += sheetHeight(settings, sheetSettingW(pn.w)) * sheetK(m.name());
+                    final boolean setOnlyActive = (i == 1);
+                    hitBoxes.add(new HitBox(px, py, pw, pillH, false, (btn, mx, my) -> {
+                        if (btn == 0 && filterOnlyActive != setOnlyActive) {
+                            filterOnlyActive = setOnlyActive;
+                            pageTransition = GuiSettings.INSTANCE.smoothAnimations.getValue() ? 0.0f : 1.0f;
+                            pageTransitionDir = setOnlyActive ? 1.0f : -1.0f;
+                            resetCardLayoutInitialization();
+                            return true;
+                        }
+                        return false;
+                    }));
+
+                    rightEdge = px - pillGap;
                 }
             }
         }
-        if (pn.list.isEmpty() && query.toString().trim().isEmpty()) {
-            h += 34f;
+
+        return cursor;
+    }
+
+
+    // ------------------------------------------------------------------ our pages
+
+    /** Per-frame shared state for page renderers. */
+    private static final class PageView {
+        DrawContext context;
+        float contentW;
+        float viewH;
+        float lx;
+        float ly;
+        float dt;
+        boolean smooth;
+        float animSpeed;
+        float cardR;
+        float ctrlR;
+        float barR;
+        float winR;
+        int accent;
+        int cardFillAlpha;
+        int cardBase;
+        int controlBase;
+        int textPrimary;
+        int textSecondary;
+        int subtleHairline;
+        boolean hasOutline;
+        float masterAlpha;
+        boolean mouseInViewport;
+        Cursor cursor;
+    }
+
+    private Cursor renderPageViewport(
+            DrawContext context,
+            float contentW, float viewH,
+            float lx, float ly, float dt, boolean smooth, float animSpeed,
+            float cardR, float ctrlR, float barR, float winR,
+            int accent, int cardFillAlpha, int cardBase, int controlBase,
+            int textPrimary, int textSecondary, int subtleHairline, boolean hasOutline, float masterAlpha,
+            boolean allowHoverCursor,
+            Cursor cursor
+    ) {
+        PageView v = new PageView();
+        v.context = context;
+        v.contentW = contentW;
+        v.viewH = viewH;
+        v.lx = lx;
+        v.ly = ly;
+        v.dt = dt;
+        v.smooth = smooth;
+        v.animSpeed = animSpeed;
+        v.cardR = cardR;
+        v.ctrlR = ctrlR;
+        v.barR = barR;
+        v.winR = winR;
+        v.accent = accent;
+        v.cardBase = cardBase;
+        v.controlBase = controlBase;
+        v.hasOutline = hasOutline;
+        v.cursor = cursor;
+        v.mouseInViewport = allowHoverCursor
+                && MathUtil.isHovered(lx, ly, CONTENT_X, VIEW_Y, contentW, viewH);
+
+        float easedPage = MathUtil.easeOutQuint(pageTransition);
+        float pageAlphaF = 0.22f + 0.78f * easedPage;
+        float pageOffsetY = (1.0f - easedPage) * 14.0f * pageTransitionDir;
+        v.masterAlpha = masterAlpha * pageAlphaF;
+        v.cardFillAlpha = Math.round(cardFillAlpha * pageAlphaF);
+        v.textPrimary = ColorUtil.multiplyAlpha(textPrimary, pageAlphaF);
+        v.textSecondary = ColorUtil.multiplyAlpha(textSecondary, pageAlphaF);
+        v.subtleHairline = ColorUtil.multiplyAlpha(subtleHairline, pageAlphaF);
+
+        GuiSettings ui = GuiSettings.INSTANCE;
+        pageScrollTarget = MathUtil.clamp(pageScrollTarget, 0.0f, pageMaxScroll);
+        pageScrollVisual = ui.smoothScroll.getValue()
+                ? MathUtil.approach(pageScrollVisual, pageScrollTarget, 16.0f, dt)
+                : pageScrollTarget;
+        pageScrollVisual = MathUtil.clamp(pageScrollVisual, 0.0f, pageMaxScroll);
+
+        Render2DEngine.pushScissor(context, CONTENT_X, VIEW_Y, contentW, viewH);
+        float contentHeight = switch (selectedPage) {
+            case INTERFACE -> renderInterfacePage(v, pageOffsetY);
+            case THEMES -> renderThemesPage(v, pageOffsetY);
+            case AMBIENCE -> renderAmbiencePage(v, pageOffsetY);
+            case CONFIGS -> renderConfigsPage(v, pageOffsetY);
+            case ACCOUNTS -> renderAccountsPage(v, pageOffsetY);
+            case KEYS -> renderKeysPage(v, pageOffsetY);
+        };
+        Render2DEngine.popScissor(context);
+
+        pageMaxScroll = Math.max(0.0f, contentHeight - viewH);
+        pageScrollTarget = MathUtil.clamp(pageScrollTarget, 0.0f, pageMaxScroll);
+
+        if (pageMaxScroll > 1.0f) {
+            float trackH = viewH - 8.0f;
+            float trackY = VIEW_Y + 4.0f;
+            float thumbRatio = MathUtil.clamp(viewH / (contentHeight + 0.001f), 0.12f, 1.0f);
+            float thumbH = Math.max(22.0f, trackH * thumbRatio);
+            float scrollFrac = pageMaxScroll > 0.0f ? pageScrollVisual / pageMaxScroll : 0.0f;
+            float thumbY = trackY + (trackH - thumbH) * scrollFrac;
+            float sbX = CONTENT_X + contentW + 3.5f;
+            Render2DEngine.drawRoundedRect(
+                    context, sbX, thumbY, 2.5f, thumbH, barR,
+                    ColorUtil.multiplyAlpha(ui.secondaryTextColor.getArgb(), 0.36f * masterAlpha)
+            );
         }
-        // a sheet that is folding back keeps its room for as long as it is still on screen
-        for (Module m : pn.list) {
-            if (open != null && m.name().equals(open.name())) {
-                continue;
-            }
-            if (!unfoldOut.contains(m.name())) {
-                continue;
-            }
-            float k = sheetK(m.name());
-            if (k <= 0.002f) {
-                continue;
-            }
-            if (unfoldDown.getOrDefault(m.name(), Boolean.TRUE)) {
-                h += sheetHeight(visibleSettings(m), sheetSettingW(pn.w)) * k;
-            }
+        return v.cursor;
+    }
+
+    private float pageTop(PageView v, float offsetY) {
+        return VIEW_Y - pageScrollVisual + offsetY;
+    }
+
+    private void drawPageCard(PageView v, float x, float y, float w, float h) {
+        drawPageCard(v, x, y, w, h, v.cardBase, v.hasOutline, v.subtleHairline);
+    }
+
+    private void drawPageCard(PageView v, float x, float y, float w, float h, int base, boolean outline, int outlineColor) {
+        Render2DEngine.drawRoundedRect(v.context, x, y, w, h, v.cardR, ColorUtil.withAlpha(base, v.cardFillAlpha));
+        if (outline) {
+            Render2DEngine.drawRoundedOutline(v.context, x, y, w, h, v.cardR, 1.0f, outlineColor);
+        }
+    }
+
+    /** Renders one settings-only module as a full card (the archive card widget). Returns its height. */
+    private float renderSettingsCard(PageView v, Module m, float x, float y, float w) {
+        updateModuleAnimations(m, v.smooth, v.animSpeed, v.dt);
+        float h = computeCardHeight(m, GuiSettings.INSTANCE.showDescriptions.getValue());
+        v.cursor = renderCard(
+                v.context, m, x, y, w, h,
+                v.lx, v.ly, v.mouseInViewport, v.dt, v.smooth, v.animSpeed,
+                v.cardR, v.ctrlR, v.barR, v.winR,
+                v.accent, v.cardFillAlpha, v.cardBase, v.controlBase,
+                v.textPrimary, v.textSecondary, v.subtleHairline, v.hasOutline, v.masterAlpha,
+                v.cursor
+        );
+        return h;
+    }
+
+    private float renderStandaloneSetting(PageView v, Module owner, Setting s, float x, float y, float w) {
+        float h = computeSettingHeight(s);
+        v.cursor = renderSingleSetting(
+                v.context, owner, s, x, y, w, h,
+                v.lx, v.ly, v.mouseInViewport, v.dt, v.smooth, v.animSpeed,
+                v.ctrlR, v.barR, v.winR, v.accent, v.controlBase, v.textPrimary, v.textSecondary,
+                v.subtleHairline, v.masterAlpha, v.cursor
+        );
+        return h;
+    }
+
+    private void drawHint(PageView v, float x, float y, float w, String text) {
+        FontManager.REGULAR.drawVCentered(v.context,
+                FontManager.REGULAR.trimToWidth(text, w, 11.0f), x, y, 16.0f, 11.0f,
+                ColorUtil.multiplyAlpha(v.textSecondary, 0.9f));
+    }
+
+    private float textField(PageView v, float x, float y, float w, float h,
+                            StringBuilder buf, String placeholder, TextFocus focus) {
+        boolean focused = textFocus == focus;
+        boolean hovered = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, y, w, h);
+        if (hovered) {
+            v.cursor = StandardCursors.IBEAM;
+        }
+        float r = Math.min(v.ctrlR, 7.0f);
+        int bg = ColorUtil.withAlphaFloat(v.controlBase,
+                (focused ? 0.92f : 0.68f) * ColorUtil.alphaFloat(v.controlBase) * v.masterAlpha);
+        Render2DEngine.drawRoundedRect(v.context, x, y, w, h, r, bg);
+        Render2DEngine.drawRoundedOutline(v.context, x, y, w, h, r, 1.0f,
+                focused ? ColorUtil.multiplyAlpha(v.accent, 0.72f * v.masterAlpha) : v.subtleHairline);
+
+        String shown = buf.toString();
+        String text = shown.isEmpty() && !focused ? placeholder : shown + (focused && ((System.currentTimeMillis() / 500L) % 2L == 0L) ? "|" : "");
+        int color = shown.isEmpty() && !focused ? v.textSecondary : v.textPrimary;
+        FontManager.REGULAR.drawVCentered(v.context,
+                FontManager.REGULAR.trimToWidth(text, Math.max(10.0f, w - 14.0f), 12.0f),
+                x + 7.0f, y, h, 12.0f, color);
+
+        if (v.mouseInViewport) {
+            hitBoxes.add(new HitBox(x, y, w, h, true, (btn, mx2, my2) -> {
+                if (btn == 0) {
+                    textFocus = focus;
+                    editingString = null;
+                    searchFocused = false;
+                    return true;
+                }
+                return false;
+            }));
         }
         return h;
     }
 
-    /** Current unfold factor of a module's sheet. */
-    private float sheetK(String name) {
-        Spring s = unfold.get(name);
-        if (s == null) {
-            return name.equals(openName) ? 1f : 0f;
+    private void miniButton(PageView v, float x, float y, float w, float h, String label, boolean primary, Runnable action) {
+        boolean hovered = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, y, w, h);
+        if (hovered) {
+            v.cursor = StandardCursors.POINTING_HAND;
         }
-        return clamp(s.get(), 0f, 1.08f);
-    }
-
-    /**
-     * Rows of a panel. Left click toggles the module (an enabled row carries the accent gradient,
-     * as in ThunderHack); right click unfolds its settings sheet from the row, down or up by
-     * position; middle click starts a bind capture.
-     */
-    private void drawPanelRows(Canvas c, Panel pn, float x, float y, float mx, float my, boolean settings) {
-        String low = query.toString().trim().toLowerCase(Locale.ROOT);
-        float cy = y;
-        String open = openName;
-        for (Module m : pn.list) {
-            boolean onScreen = cy + ROW_H > pn.bodyY && cy < pn.bodyY + pn.bodyH;
-            boolean overRow = onScreen && inside(mx, my, x + 4f, cy + 1.5f, pn.w - 8f, ROW_H - 3f)
-                    && modal == Modal.NONE && !menuOpen();
-            boolean on = m.isEnabled();
-            boolean opened = open != null && open.equals(m.name());
-            boolean hasSettings = settings && pn.cat != null && !visibleSettings(m).isEmpty();
-            float rowMid = cy + ROW_H * 0.5f;
-
-            if (on || overRow || opened) {
-                Shape slab = Shape.rect(x + 4f, cy + 1.5f, pn.w - 8f, ROW_H - 3f, 8f);
-                if (on) {
-                    int a = Colors.alpha(Theme.accent, opened ? 0.36f : 0.27f);
-                    int b = Colors.alpha(Theme.ACCENT_2, opened ? 0.20f : 0.12f);
-                    c.gradientH(slab, a, b);
-                } else {
-                    c.fill(slab, Colors.alpha(Theme.TEXT, overRow ? 0.075f : 0.05f));
-                }
-                if (opened) {
-                    c.stroke(slab, 0.9f, Colors.alpha(Theme.accent, 0.45f));
-                }
-                if (on) {
-                    c.rect(x + 6f, cy + 5f, 2f, ROW_H - 10f, 1f, Theme.accent);
-                }
-            }
-
-            String bind = bindLabel(m);
-            float bindW = bind.isEmpty() ? 0f : Fonts.MONO.width(bind, META_SIZE) + 9f;
-            boolean settingMatch = !settingHit(m, low).isEmpty();
-            float reserve = 10f + bindW + (hasSettings ? 17f : 3f) + (settingMatch ? 12f : 0f);
-            SdfFont font = on ? Fonts.MONT_XB : Fonts.MONT;
-            String name = font.trim(m.name(), NAME_SIZE, Math.max(24f, pn.w - reserve));
-            c.text(font, name, x + 11f, rowMid, NAME_SIZE,
-                    on || overRow || opened ? Theme.TEXT : Theme.TEXT_DIM);
-            if (settingMatch) {
-                c.textRight(Fonts.MONT, "\u2713", x + pn.w - 10f - bindW - (hasSettings ? 16f : 0f),
-                        rowMid, 9f, Theme.accent);
-            }
-            if (!bind.isEmpty()) {
-                c.textRight(Fonts.MONO, bind, x + pn.w - 10f - (hasSettings ? 16f : 0f), rowMid + 0.5f,
-                        META_SIZE, Colors.alpha(Theme.TEXT_FAINT, on ? 0.95f : 0.8f));
-            }
-            if (onScreen) {
-                hits.add(new Hit(x + 4f, cy + 1.5f, pn.w - 8f, ROW_H - 3f, new RowHit(m)));
-            }
-            if (hasSettings) {
-                boolean overArrow = overRow && mx >= x + pn.w - 24f;
-                if (overArrow) {
-                    c.fill(Shape.rect(x + pn.w - 23f, cy + 2.5f, 17f, ROW_H - 5f, 6f),
-                            Colors.alpha(Theme.TEXT, 0.08f));
-                }
-                c.icon(Icons.CHEVRON_DOWN, x + pn.w - 14.5f, rowMid, 7.5f, opened ? 3.1415927f : 0f,
-                        opened ? Theme.accent : Colors.alpha(Theme.TEXT, overArrow ? 0.6f : 0.32f));
-                if (onScreen) {
-                    hits.add(new Hit(x + pn.w - 24f, cy, 20f, ROW_H, () -> toggleOpen(m)));
-                }
-            }
-            if (overRow) {
-                cursor = StandardCursors.POINTING_HAND;
-                hoverModule = m;
-            }
-            cy += ROW_H;
-            if (settings && pn.cat != null && (opened || unfoldingOut(m))) {
-                float after = drawOpenSettings(c, pn, m, x, cy, mx, my);
-                if (opened || unfoldDown.getOrDefault(m.name(), Boolean.TRUE)) {
-                    cy = after;
-                }
-            }
-        }
-    }
-
-    /** True while the sheet of a module is still folding back after it was closed. */
-    private boolean unfoldingOut(Module m) {
-        return unfoldOut.contains(m.name());
-    }
-
-    /**
-     * The settings sheet of the open module, unfolded like a sheet of paper pulled from the row:
-     * the height grows on a spring (a whisper of overshoot), the content rides a few units from
-     * the row edge and fades in as it spreads. Downward for a row near the top of the column,
-     * upward (hanging over the rows above with its own opaque paper) near the bottom.
-     * <p>
-     * Sheet anatomy: a head row (a quiet "Settings" caption and the module's bind keycap), the
-     * settings themselves, and a foot row with the two quiet actions — Reset and Hide.
-     */
-    private float drawOpenSettings(Canvas c, Panel pn, Module m, float x, float y, float mx, float my) {
-        List<Setting<?>> list = visibleSettings(m);
-        boolean open = m.name().equals(openName);
-        Spring spring = unfold.computeIfAbsent(m.name(), k -> new Spring(0f, 150f, 24f));
-        spring.target(open ? 1f : 0f);
-        float raw = spring.update(dt);
-        float k = clamp(raw, 0f, 1.08f);
-        if (!open && Math.abs(raw) < 0.01f && Math.abs(spring.velocity()) < 0.05f) {
-            unfoldOut.remove(m.name());
-            spring.snap(0f);
-            unfold.remove(m.name());
-            return y;
-        }
-        if (k <= 0.002f) {
-            return y;
-        }
-        boolean down = unfoldDown.getOrDefault(m.name(), Boolean.TRUE);
-
-        float settingW = sheetSettingW(pn.w);
-        float blockH = sheetBlockHeight(list, settingW);
-        float full = blockH + 10f;
-        float shown = Math.max(0f, full * k);
-        float top;
-        float bottom;
-        if (down) {
-            top = y + 2f;
-            bottom = top + shown;
+        float r = Math.min(v.ctrlR, 7.0f);
+        int bg;
+        int fg;
+        if (primary) {
+            bg = ColorUtil.multiplyAlpha(ColorUtil.lerp(v.controlBase, v.accent, hovered ? 0.32f : 0.22f), v.masterAlpha);
+            fg = v.textPrimary;
         } else {
-            bottom = y + 2f;
-            top = bottom - shown;
+            bg = ColorUtil.lerp(ColorUtil.multiplyAlpha(v.controlBase, 0.85f * v.masterAlpha),
+                    ColorUtil.multiplyAlpha(v.accent, 0.18f * v.masterAlpha), hovered ? 1.0f : 0.35f);
+            fg = hovered ? v.textPrimary : v.textSecondary;
         }
-
-        float sx = x + 5f;
-        float sw = pn.w - 10f;
-        Shape paper = Shape.rect(sx, top, sw, Math.max(0f, bottom - top), 10f);
-        c.shadow(paper, 8f, Colors.alpha(Theme.SHADOW, 0.45f), true);
-        c.fill(paper, sheetSurface());
-        c.stroke(paper, 0.8f, Colors.alpha(Theme.accent, down ? 0.22f : 0.32f));
-
-        c.pushClip(sx, top, sw, Math.max(0f, bottom - top));
-        float slide = (1f - clamp(k, 0f, 1f)) * (down ? -2f : 2f);
-        c.pushAlpha(clamp(k * 1.7f - 0.25f, 0f, 1f));
-        c.pushTranslate(0f, slide);
-        float contentX = sx + 6f;
-        float sy = (down ? top + 5f : bottom - blockH - 5f);
-        boolean live = open && k > 0.55f;
-
-        // head: caption left, bind keycap right (clicking it starts a bind capture)
-        float headCy = sy + SHEET_HEAD * 0.5f;
-        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim("SETTINGS", MICRO_SIZE, settingW * 0.5f),
-                contentX + 2f, headCy + 2f, MICRO_SIZE, Theme.TEXT_FAINT);
-        String bind = bindLabel(m);
-        String bindText = bind.isEmpty() ? "MMB" : bind;
-        float kw = Fonts.MONO.width(bindText, META_SIZE) + 12f;
-        float kx = contentX + settingW - kw;
-        boolean overBind = live && inside(mx, my, kx, headCy - KEYCAP_H * 0.5f, kw, KEYCAP_H);
-        c.fill(Shape.rect(kx, headCy - KEYCAP_H * 0.5f, kw, KEYCAP_H, 6f),
-                overBind ? Colors.alpha(Theme.accent, 0.22f)
-                        : Colors.alpha(Theme.TEXT, bind.isEmpty() ? 0.04f : 0.10f));
-        c.stroke(Shape.rect(kx, headCy - KEYCAP_H * 0.5f, kw, KEYCAP_H, 6f), 0.8f,
-                overBind ? Colors.alpha(Theme.accent, 0.6f) : Colors.alpha(Theme.TEXT, 0.18f));
-        c.textCentered(Fonts.MONO, bindText, kx + kw * 0.5f, headCy, META_SIZE,
-                bind.isEmpty() ? Theme.TEXT_FAINT : Theme.TEXT);
-        if (overBind) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        List<Hit> sink = new ArrayList<>();
-        if (live) {
-            hits.add(new Hit(kx, headCy - KEYCAP_H * 0.5f, kw, KEYCAP_H, () -> startBind(m)));
-        }
-        c.rect(contentX, sy + SHEET_HEAD + 1.5f, settingW, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.08f));
-
-        // settings
-        float cy = sy + SHEET_HEAD + 2f;
-        if (list.isEmpty()) {
-            c.text(Fonts.MONT, "This module has no settings.", contentX + 2f, cy + 10f, SMALL_SIZE,
-                    Theme.TEXT_FAINT);
-            cy += 16f;
-        } else {
-            for (int i = 0; i < list.size(); i++) {
-                Setting<?> s = list.get(i);
-                float sh = settingHeight(s, settingW);
-                List<Hit> out = (live && cy + sh > pn.bodyY && cy < pn.bodyY + pn.bodyH) ? hits : sink;
-                drawSetting(c, s, contentX, cy, settingW, mx, my, out);
-                cy += sh + 2f;
-                if (i < list.size() - 1) {
-                    c.rect(contentX + 4f, cy - 1f, settingW - 8f, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.06f));
+        Render2DEngine.drawRoundedRect(v.context, x, y, w, h, r, bg);
+        Render2DEngine.drawRoundedOutline(v.context, x, y, w, h, r, 1.0f,
+                primary ? ColorUtil.multiplyAlpha(v.accent, 0.45f * v.masterAlpha) : v.subtleHairline);
+        FontManager.MEDIUM.drawCentered(v.context,
+                FontManager.MEDIUM.trimToWidth(label, Math.max(8.0f, w - 10.0f), 11.0f),
+                x + w * 0.5f, y, h, 11.0f, fg);
+        if (v.mouseInViewport) {
+            hitBoxes.add(new HitBox(x, y, w, h, true, (btn, mx2, my2) -> {
+                if (btn == 0) {
+                    action.run();
+                    return true;
                 }
-            }
-        }
-
-        // foot: Reset (left) and Hide (right), two quiet measured text buttons
-        float footY = cy + 1f;
-        float resetW = Fonts.MONT_XB.width("Reset", SMALL_SIZE) + 14f;
-        float hideW = Fonts.MONT_XB.width("Hide", SMALL_SIZE) + 14f;
-        boolean overReset = live && inside(mx, my, contentX, footY, resetW, SHEET_FOOT);
-        boolean overHide = live && inside(mx, my, contentX + settingW - hideW, footY, hideW, SHEET_FOOT);
-        c.text(Fonts.MONT_XB, "Reset", contentX + 2f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
-                overReset ? Theme.TEXT : Theme.TEXT_DIM);
-        if (overReset) {
-            c.rect(contentX + 2f, footY + SHEET_FOOT - 4f, resetW - 8f, 1.5f, 0.75f, Theme.accent);
-        }
-        c.textRight(Fonts.MONT_XB, "Hide", contentX + settingW - 2f, footY + SHEET_FOOT * 0.5f, SMALL_SIZE,
-                overHide ? Theme.WARN : Theme.TEXT_DIM);
-        if (overHide) {
-            c.rect(contentX + settingW - 2f - hideW + 8f, footY + SHEET_FOOT - 4f, hideW - 8f, 1.5f, 0.75f, Theme.WARN);
-        }
-        if (live) {
-            hits.add(new Hit(contentX, footY, resetW, SHEET_FOOT, () -> resetModule(m)));
-            hits.add(new Hit(contentX + settingW - hideW, footY, hideW, SHEET_FOOT, () -> {
-                Memory.setHidden(m.name(), true);
-                foldSheet();
-                say(m.name() + " hidden from the " + categoryTitle(m.category()) + " column");
+                return false;
             }));
         }
-        if (overReset || overHide) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        c.popTransform();
-        c.popAlpha();
-        c.popClip();
-        return down ? bottom + 3f : y;
     }
 
-    private float settingHeight(Setting<?> s, float w) {
-        if (s instanceof MultiSetting multi) {
-            int rows = chipRows(multi, w);
-            return 16f + rows * CHIP_H + (rows - 1) * 5f + 4f;
+    private void iconButton(PageView v, float x, float y, float size, String icon, Runnable action) {
+        boolean hovered = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, y, size, size);
+        if (hovered) {
+            v.cursor = StandardCursors.POINTING_HAND;
         }
-        if (s instanceof StringSetting str && str.isEditable()) {
-            return 50f;
-        }
-        if (s instanceof ActionSetting) {
-            return ACTION_H;
-        }
-        if (s instanceof NumberSetting) {
-            return NUMBER_H;
-        }
-        if (s instanceof BoolSetting) {
-            return BOOL_H;
-        }
-        if (s instanceof ColorSetting) {
-            return COLOR_H;
-        }
-        return MODE_H;
-    }
-
-    private static List<String> wrapText(String text, float size, float maxW, int maxLines) {
-        List<String> out = new ArrayList<>(2);
-        if (text == null || text.isEmpty()) {
-            return out;
-        }
-        String rest = text;
-        for (int line = 0; line < maxLines; line++) {
-            if (rest.isEmpty()) {
-                break;
-            }
-            if (Fonts.MONT.width(rest, size) <= maxW) {
-                out.add(rest);
-                break;
-            }
-            int cut = rest.length();
-            while (cut > 1 && Fonts.MONT.width(rest.substring(0, cut), size) > maxW) {
-                cut = rest.offsetByCodePoints(cut, -1);
-            }
-            int space = rest.lastIndexOf(' ', cut);
-            if (space > cut / 2) {
-                cut = space;
-            }
-            String piece = rest.substring(0, cut).stripTrailing();
-            rest = rest.substring(cut).stripLeading();
-            if (line == maxLines - 1 && !rest.isEmpty()) {
-                piece = Fonts.MONT.trim(piece + "\u2026", size, maxW);
-            }
-            out.add(piece);
-        }
-        return out;
-    }
-
-    private int chipRows(MultiSetting multi, float usable) {
-        float x = 0f;
-        int rows = 1;
-        for (String opt : multi.options()) {
-            float cw = Fonts.MONT.width(ModeSetting.label(opt), SMALL_SIZE) + 18f;
-            if (x > 0f && x + cw > usable) {
-                rows++;
-                x = 0f;
-            }
-            x += cw + 5f;
-        }
-        return rows;
-    }
-
-    /** A list of settings rows with hairlines between them (pages). */
-    private float drawSettingsList(Canvas c, List<Setting<?>> list, float x, float y, float w,
-                                   float mx, float my, List<Hit> out, boolean separators) {
-        if (list.isEmpty()) {
-            c.icon(Icons.SETTINGS, x + w * 0.5f, y + 16f, 14f, Theme.TEXT_FAINT);
-            c.textCentered(Fonts.MONT, "This module has no settings.", x + w * 0.5f, y + 36f, SMALL_SIZE,
-                    Theme.TEXT_FAINT);
-            return 56f;
-        }
-        float cy = y;
-        for (int i = 0; i < list.size(); i++) {
-            Setting<?> s = list.get(i);
-            drawSetting(c, s, x, cy, w, mx, my, out);
-            cy += settingHeight(s, w);
-            if (i < list.size() - 1) {
-                if (separators) {
-                    c.rect(x + 4f, cy + 1.5f, w - 8f, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.06f));
+        Render2DEngine.drawRoundedRect(v.context, x, y, size, size, Math.min(v.ctrlR, 6.0f),
+                ColorUtil.multiplyAlpha(v.controlBase, (hovered ? 0.95f : 0.72f) * v.masterAlpha));
+        IconManager.drawIcon(v.context, icon, x + (size - 12.0f) * 0.5f, y + (size - 12.0f) * 0.5f, 12.0f,
+                hovered ? v.textPrimary : v.textSecondary);
+        if (v.mouseInViewport) {
+            hitBoxes.add(new HitBox(x, y, size, size, true, (btn, mx2, my2) -> {
+                if (btn == 0) {
+                    action.run();
+                    return true;
                 }
-                cy += 3f;
-            }
-        }
-        return cy - y;
-    }
-
-    private void drawSetting(Canvas c, Setting<?> s, float x, float y, float w, float mx, float my, List<Hit> out) {
-        // a setting under the pointer explains itself in the line at the top of the screen
-        String described = s.getDescription();
-        if (described != null && !described.isEmpty() && inside(mx, my, x, y, w, settingHeight(s, w))) {
-            hoverSetting = described;
-            hoverSettingLabel = s.label();
-        }
-        if (s instanceof NumberSetting num) {
-            drawNumber(c, num, x, y, w, mx, my, out);
-        } else if (s instanceof BoolSetting bool) {
-            drawBool(c, bool, x, y, w, mx, my, out);
-        } else if (s instanceof ModeSetting mode) {
-            drawMode(c, mode, x, y, w, mx, my, out);
-        } else if (s instanceof MultiSetting multi) {
-            drawMulti(c, multi, x, y, w, mx, my, out);
-        } else if (s instanceof ColorSetting color) {
-            drawColor(c, color, x, y, w, mx, my, out);
-        } else if (s instanceof BindSetting bind) {
-            drawBindRow(c, bind, x, y, w, mx, my, out);
-        } else if (s instanceof StringSetting str) {
-            drawString(c, str, x, y, w, mx, my, out);
-        } else if (s instanceof ActionSetting action) {
-            drawAction(c, action, x, y, w, mx, my, out);
+                return false;
+            }));
         }
     }
 
-    private void drawNumber(Canvas c, NumberSetting num, float x, float y, float w, float mx, float my, List<Hit> out) {
-        boolean over = inside(mx, my, x, y, w, NUMBER_H);
-        float cy = y + 11f;
-        String value = num.format() + num.suffix();
-        float valW = Fonts.MONO.width(value, LABEL_SIZE);
-        c.text(Fonts.MONT, Fonts.MONT.trim(num.label(), LABEL_SIZE, Math.max(20f, w - 16f - valW)),
-                x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-        c.textRight(Fonts.MONO, value, x + w - 2f, cy, LABEL_SIZE,
-                over ? Theme.TEXT : Colors.alpha(Theme.TEXT, 0.85f));
-        double lo = Math.min(num.min(), num.max());
-        double hi = Math.max(num.min(), num.max());
-        float k = hi <= lo ? 0f : (float) ((num.get() - lo) / (hi - lo));
-        float tx = x + 2f;
-        float tw = w - 4f;
-        float by = y + NUMBER_H - 9f;
-        c.fill(Shape.rect(tx, by, tw, 3f, 1.5f), Colors.alpha(Theme.TEXT, 0.10f));
-        if (k > 0.001f) {
-            c.fill(Shape.rect(tx, by, Math.max(3f, tw * clamp(k, 0f, 1f)), 3f, 1.5f),
-                    over ? Theme.accent : Colors.alpha(Theme.accent, 0.75f));
-        }
-        float kx = tx + tw * clamp(k, 0f, 1f);
-        c.circle(kx, by + 1.5f, 5f, Theme.KNOB);
-        c.circle(kx, by + 1.5f, 2.2f, Theme.accent);
-        if (over) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        final float sx = tx;
-        final float sw = tw;
-        out.add(new Hit(x, y, w, NUMBER_H, () -> {
-            dragSlider = num;
-            dragX = sx;
-            dragW = sw;
-            applySlider(num, lastMx);
-        }));
+    private void drawBadge(PageView v, float rightX, float midY, String text, int color) {
+        float w = FontManager.MEDIUM.getWidth(text, 10.0f) + 14.0f;
+        float h = 17.0f;
+        float x = rightX - w;
+        Render2DEngine.drawRoundedRect(v.context, x, midY - h * 0.5f, w, h, h * 0.5f,
+                ColorUtil.withAlphaFloat(color, 0.20f * v.masterAlpha));
+        Render2DEngine.drawRoundedOutline(v.context, x, midY - h * 0.5f, w, h, h * 0.5f, 1.0f,
+                ColorUtil.withAlphaFloat(color, 0.55f * v.masterAlpha));
+        FontManager.MEDIUM.drawCentered(v.context, text, x + w * 0.5f, midY - h * 0.5f, h, 10.0f,
+                ColorUtil.withAlphaFloat(color, v.masterAlpha));
     }
 
-    private void applySlider(NumberSetting num, float mx) {
-        float k = clamp((mx - dragX) / Math.max(1f, dragW), 0f, 1f);
-        double lo = Math.min(num.min(), num.max());
-        double hi = Math.max(num.min(), num.max());
-        num.set(lo + k * (hi - lo));
-    }
-
-    private void drawBool(Canvas c, BoolSetting bool, float x, float y, float w, float mx, float my, List<Hit> out) {
-        boolean on = bool.enabled();
-        boolean over = inside(mx, my, x, y, w, BOOL_H);
-        float cy = y + BOOL_H * 0.5f;
-        float swW = 30f;
-        float swH = 16f;
-        Switch.draw(c, x + w - 2f - swW, cy - swH * 0.5f, swW, swH, switchT(bool, on), over ? 1f : 0f);
-        c.text(Fonts.MONT, Fonts.MONT.trim(bool.label(), LABEL_SIZE, Math.max(20f, w - 16f - swW)),
-                x + 2f, cy, LABEL_SIZE, on || over ? Theme.TEXT : Theme.TEXT_DIM);
-        if (over) {
-            cursor = StandardCursors.POINTING_HAND;
+    private float drawStatusLine(PageView v, float x, float y, float w, String msg, long msgMs, boolean bad) {
+        if (msg == null || msg.isEmpty()) {
+            return 0.0f;
         }
-        out.add(new Hit(x, y, w, BOOL_H, bool::toggle));
-    }
-
-    private void drawMode(Canvas c, ModeSetting mode, float x, float y, float w, float mx, float my, List<Hit> out) {
-        boolean over = inside(mx, my, x, y, w, MODE_H);
-        float cy = y + MODE_H * 0.5f;
-        int count = mode.modes().size();
-        String value = ModeSetting.label(mode.get());
-        float valW = Fonts.MONT_XB.width(value, LABEL_SIZE);
-        c.text(Fonts.MONT, Fonts.MONT.trim(mode.label(), LABEL_SIZE, Math.max(20f, w - 26f - valW)),
-                x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-        c.textRight(Fonts.MONT_XB, value, x + w - 16f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-        c.icon(Icons.CHEVRON_DOWN, x + w - 6f, cy, 7f, over ? Theme.accent : Colors.alpha(Theme.TEXT, 0.4f));
-        if (over) {
-            cursor = StandardCursors.POINTING_HAND;
+        long age = System.currentTimeMillis() - msgMs;
+        if (age > 3500L) {
+            return 0.0f;
         }
-        boolean many = count > 4;
-        out.add(new Hit(x, y, w, MODE_H, () -> {
-            if (!many) {
-                mode.cycle(1);
-                return;
-            }
-            List<MenuItem> items = new ArrayList<>();
-            for (String option : mode.modes()) {
-                items.add(MenuItem.of(ModeSetting.label(option), option.equals(mode.get()) ? "\u2713" : "",
-                        () -> mode.set(option)));
-            }
-            openMenu(x, y + MODE_H + 2f, items);
-        }));
+        float alpha = 1.0f - age / 3500.0f;
+        int color = bad ? ColorUtil.SCARLET_NEGATIVE : v.accent;
+        FontManager.REGULAR.drawVCentered(v.context,
+                FontManager.REGULAR.trimToWidth(msg, w, 11.0f), x, y, 16.0f, 11.0f,
+                ColorUtil.multiplyAlpha(color, alpha * v.masterAlpha));
+        return 20.0f;
     }
 
-    private void drawMulti(Canvas c, MultiSetting multi, float x, float y, float w, float mx, float my, List<Hit> out) {
-        c.text(Fonts.MONT, Fonts.MONT.trim(multi.label(), LABEL_SIZE, w - 4f), x + 2f, y + 9f,
-                LABEL_SIZE, Theme.TEXT_DIM);
-        float cx = x;
-        float cy = y + 16f + CHIP_H * 0.5f;
-        float limit = x + w;
-        for (String opt : multi.options()) {
-            String label = ModeSetting.label(opt);
-            float cw = Fonts.MONT.width(label, SMALL_SIZE) + 18f;
-            if (cx > x && cx + cw > limit) {
-                cx = x;
-                cy += CHIP_H + 5f;
-            }
-            boolean on = multi.has(opt);
-            boolean over = inside(mx, my, cx, cy - CHIP_H * 0.5f, cw, CHIP_H);
-            Shape chip = Shape.rect(cx, cy - CHIP_H * 0.5f, cw, CHIP_H, CHIP_H * 0.5f);
-            if (on) {
-                c.fill(chip, Colors.alpha(Theme.accent, 0.16f));
-                c.stroke(chip, 0.8f, Colors.alpha(Theme.accent, 0.4f));
+    // ---- Interface page: GuiSettings cards + our Interface/Commands holders ----
+
+    private float renderInterfacePage(PageView v, float offsetY) {
+        List<Module> mods = new ArrayList<>(GuiSettings.INSTANCE.getCards());
+        try {
+            mods.add(ModuleManager.get(InterfaceModule.class));
+        } catch (IllegalArgumentException ignored) {
+        }
+        try {
+            mods.add(ModuleManager.get(Commands.class));
+        } catch (IllegalArgumentException ignored) {
+        }
+
+        float colW = (v.contentW - COL_GAP) * 0.5f;
+        float top = pageTop(v, offsetY);
+        float col0H = 0.0f;
+        float col1H = 0.0f;
+        int count = mods.size();
+        float[] heights = new float[count];
+        for (int i = 0; i < count; i++) {
+            Module m = mods.get(i);
+            updateModuleAnimations(m, v.smooth, v.animSpeed, v.dt);
+            float h = computeCardHeight(m, GuiSettings.INSTANCE.showDescriptions.getValue());
+            heights[i] = h;
+            if (i % 2 == 0) {
+                col0H += h + CARD_GAP;
             } else {
-                if (over) {
-                    c.fill(chip, Colors.alpha(Theme.TEXT, 0.05f));
+                col1H += h + CARD_GAP;
+            }
+        }
+        if (col0H > 0.0f) col0H -= CARD_GAP;
+        if (col1H > 0.0f) col1H -= CARD_GAP;
+
+        float y0 = 0.0f;
+        float y1 = 0.0f;
+        for (int i = 0; i < count; i++) {
+            boolean col1 = i % 2 == 1;
+            float x = col1 ? CONTENT_X + colW + COL_GAP : CONTENT_X;
+            float y = top + (col1 ? y1 : y0);
+            float h = heights[i];
+            if (y + h >= VIEW_Y - 4.0f && y <= VIEW_Y + v.viewH + 4.0f) {
+                renderSettingsCard(v, mods.get(i), x, y, colW);
+            }
+            if (col1) {
+                y1 += h + CARD_GAP;
+            } else {
+                y0 += h + CARD_GAP;
+            }
+        }
+        return Math.max(col0H, col1H);
+    }
+
+    // ---- Themes page: our legacy themes + cover-accent settings ----
+
+    private void applyThemeToGuiSettings(ThemeData theme) {
+        GuiSettings ui = GuiSettings.INSTANCE;
+        ui.accentColor.setArgb(theme.color(ThemeColor.ACCENT));
+        ui.windowColor.setArgb(theme.color(ThemeColor.BACKGROUND));
+        ui.sidebarColor.setArgb(ColorUtil.lerp(theme.color(ThemeColor.BACKGROUND), 0xFF000000, 0.30f));
+        ui.cardColor.setArgb(theme.color(ThemeColor.SURFACE));
+        ui.controlColor.setArgb(theme.color(ThemeColor.CONTROL));
+        ui.primaryTextColor.setArgb(theme.color(ThemeColor.TEXT));
+        ui.secondaryTextColor.setArgb(theme.color(ThemeColor.TEXT_DIM));
+        ui.borderColor.setArgb(theme.color(ThemeColor.HAIRLINE));
+        ConfigManager.save();
+    }
+
+    private float renderThemesPage(PageView v, float offsetY) {
+        List<ThemeData> themes = new ArrayList<>(Presets.all());
+        themes.addAll(ThemeManager.custom());
+        ThemeData current = ThemeManager.current();
+
+        float top = pageTop(v, offsetY);
+        float gap = 8.0f;
+        float cellW = (v.contentW - gap) * 0.5f;
+        float cellH = 86.0f;
+        float cy = top;
+
+        for (int i = 0; i < themes.size(); i++) {
+            ThemeData theme = themes.get(i);
+            int col = i % 2;
+            float x = CONTENT_X + col * (cellW + gap);
+            float y = cy;
+
+            if (y + cellH >= VIEW_Y - 4.0f && y <= VIEW_Y + v.viewH + 4.0f) {
+                boolean on = theme == current;
+                boolean hovered = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, y, cellW, cellH);
+                if (hovered) {
+                    v.cursor = StandardCursors.POINTING_HAND;
                 }
-                c.stroke(chip, 0.9f, over ? Colors.alpha(Theme.TEXT, 0.28f) : Theme.HAIRLINE);
-            }
-            c.textCentered(Fonts.MONT, label, cx + cw * 0.5f, cy, SMALL_SIZE,
-                    on || over ? Theme.TEXT : Theme.TEXT_DIM);
-            if (over) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            out.add(new Hit(cx, cy - CHIP_H * 0.5f, cw, CHIP_H, () -> multi.toggle(opt)));
-            cx += cw + 5f;
-        }
-    }
+                int base = ColorUtil.lerp(v.cardBase, v.controlBase, hovered ? 0.18f : 0.0f);
+                Render2DEngine.drawRoundedRect(v.context, x, y, cellW, cellH, v.cardR,
+                        ColorUtil.withAlpha(base, v.cardFillAlpha));
+                Render2DEngine.drawRoundedOutline(v.context, x, y, cellW, cellH, v.cardR, on ? 1.2f : 1.0f,
+                        on ? ColorUtil.multiplyAlpha(v.accent, 0.65f * v.masterAlpha) : v.subtleHairline);
 
-    private void drawColor(Canvas c, ColorSetting color, float x, float y, float w, float mx, float my, List<Hit> out) {
-        boolean over = inside(mx, my, x, y, w, COLOR_H);
-        float cy = y + COLOR_H * 0.5f;
-        int argb = color.argb();
-        float swW = 22f;
-        float swH = 13f;
-        Shape swatch = Shape.rect(x + w - 2f - swW, cy - swH * 0.5f, swW, swH, 4.5f);
-        c.fill(swatch, argb);
-        c.stroke(swatch, 0.8f, Colors.alpha(Theme.TEXT, 0.28f));
-        String hex = String.format(Locale.ROOT, "#%06X", argb & 0xFFFFFF);
-        float hexW = Fonts.MONO.width(hex, META_SIZE);
-        c.textRight(Fonts.MONO, hex, x + w - 10f - swW, cy, META_SIZE, Theme.TEXT_FAINT);
-        c.text(Fonts.MONT, Fonts.MONT.trim(color.label(), LABEL_SIZE,
-                        Math.max(20f, w - 16f - swW - hexW - 18f)),
-                x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-        if (over) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        out.add(new Hit(x, y, w, COLOR_H, () -> openPicker(color)));
-    }
+                float px = x + 8.0f;
+                float py = y + 8.0f;
+                float pw = cellW - 16.0f;
+                float ph = 36.0f;
+                Render2DEngine.drawRoundedRect(v.context, px, py, pw, ph, 6.0f,
+                        ColorUtil.withAlphaFloat(theme.color(ThemeColor.BACKGROUND) | 0xFF000000, v.masterAlpha));
+                Render2DEngine.drawRoundedOutline(v.context, px, py, pw, ph, 6.0f, 1.0f,
+                        ColorUtil.withAlphaFloat(theme.color(ThemeColor.TEXT), 0.16f * v.masterAlpha));
+                Render2DEngine.drawRoundedRect(v.context, px + 8.0f, py + 8.0f, pw * 0.5f, 3.0f, 1.5f,
+                        ColorUtil.withAlphaFloat(theme.color(ThemeColor.TEXT), v.masterAlpha));
+                Render2DEngine.drawRoundedRect(v.context, px + 8.0f, py + 16.0f, pw * 0.3f, 3.0f, 1.5f,
+                        ColorUtil.withAlphaFloat(theme.color(ThemeColor.ACCENT_2), v.masterAlpha));
+                Render2DEngine.drawRoundedRect(v.context, px + 8.0f, py + ph - 13.0f, 16.0f, 8.0f, 3.0f,
+                        ColorUtil.withAlphaFloat(theme.color(ThemeColor.ACCENT), v.masterAlpha));
 
-    private void drawBindRow(Canvas c, BindSetting bind, float x, float y, float w, float mx, float my, List<Hit> out) {
-        boolean over = inside(mx, my, x, y, w, BOOL_H);
-        float cy = y + BOOL_H * 0.5f;
-        c.text(Fonts.MONT, Fonts.MONT.trim(bind.label(), LABEL_SIZE, Math.max(20f, w - 70f)),
-                x + 2f, cy, LABEL_SIZE, over ? Theme.TEXT : Theme.TEXT_DIM);
-        String value = bind.isBound() ? KeyNames.name(bind.key()) : "—";
-        float kw = Fonts.MONO.width(value, META_SIZE) + 12f;
-        float kx = x + w - 2f - kw;
-        Shape key = Shape.rect(kx, cy - KEYCAP_H * 0.5f, kw, KEYCAP_H, 6f);
-        if (bind.isBound()) {
-            c.fill(key, Colors.alpha(Theme.TEXT, 0.10f));
-            c.textCentered(Fonts.MONO, value, kx + kw * 0.5f, cy, META_SIZE, Theme.TEXT);
-        } else {
-            c.stroke(key, 0.9f, Theme.HAIRLINE);
-            c.textCentered(Fonts.MONO, value, kx + kw * 0.5f, cy, META_SIZE, Theme.TEXT_FAINT);
-        }
-        if (over) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        out.add(new Hit(x, y, w, BOOL_H, () -> {
-            bindSetting = bind;
-            bindModule = null;
-            setModal(Modal.BIND);
-            promptError = "";
-            closeMenu();
-        }));
-    }
+                FontManager.SEMIBOLD.drawVCentered(v.context,
+                        FontManager.SEMIBOLD.trimToWidth(theme.name, cellW - 20.0f, 12.0f),
+                        x + 10.0f, y + 50.0f, 16.0f, 12.0f, on ? v.accent : v.textPrimary);
+                FontManager.REGULAR.drawVCentered(v.context,
+                        theme.builtin ? "Встроенная" : "Своя тема",
+                        x + 10.0f, y + 66.0f, 14.0f, 10.0f, v.textSecondary);
 
-    private void drawString(Canvas c, StringSetting str, float x, float y, float w, float mx, float my, List<Hit> out) {
-        if (!str.isEditable()) {
-            c.text(Fonts.MONT, Fonts.MONT.trim(str.label(), LABEL_SIZE, w - 4f), x + 2f, y + BOOL_H * 0.5f,
-                    LABEL_SIZE, Theme.TEXT_DIM);
-            return;
-        }
-        c.text(Fonts.MONT, Fonts.MONT.trim(str.label(), LABEL_SIZE, w - 4f), x + 2f, y + 9f,
-                LABEL_SIZE, Theme.TEXT_DIM);
-        float fy = y + 20f;
-        boolean over = inside(mx, my, x, fy, w, 26f);
-        Shape field = Shape.rect(x, fy, w, 26f, 8f);
-        c.fill(field, Theme.WELL);
-        c.stroke(field, over ? 1f : 0.75f, over ? Colors.alpha(Theme.TEXT, 0.30f) : Theme.HAIRLINE);
-        String value = str.get() == null ? "" : str.get();
-        c.pushClip(x + 8f, fy, w - 16f, 26f);
-        if (value.isEmpty()) {
-            c.text(Fonts.MONO, "—", x + 8f, fy + 13f, BODY_SIZE, Theme.TEXT_FAINT);
-        } else {
-            c.text(Fonts.MONO, value, x + 8f, fy + 13f, BODY_SIZE, Theme.TEXT);
-        }
-        c.popClip();
-        if (over) {
-            cursor = StandardCursors.IBEAM;
-        }
-        out.add(new Hit(x, fy, w, 26f, () -> openStringPrompt(str)));
-    }
+                if (on && theme.builtin) {
+                    IconManager.drawIcon(v.context, "check", x + cellW - 20.0f, y + 10.0f, 12.0f,
+                            ColorUtil.multiplyAlpha(v.accent, v.masterAlpha));
+                }
 
-    private void drawAction(Canvas c, ActionSetting action, float x, float y, float w, float mx, float my, List<Hit> out) {
-        boolean busy = action.isBusy();
-        boolean over = inside(mx, my, x, y, w, ACTION_H);
-        Shape row = Shape.rect(x, y + 1f, w, ACTION_H - 2f, 9f);
-        c.fill(row, busy ? Colors.alpha(Theme.accent, 0.14f)
-                : Colors.alpha(Theme.TEXT, over ? 0.08f : 0.04f));
-        c.stroke(row, 0.9f, busy ? Colors.alpha(Theme.accent, 0.45f)
-                : (over ? Colors.alpha(Theme.TEXT, 0.20f) : Colors.alpha(Theme.HAIRLINE, 0.85f)));
-        float cy = y + ACTION_H * 0.5f;
-        String label = busy ? action.busyText() : action.label();
-        float tw = Fonts.MONT_XB.width(label, LABEL_SIZE);
-        float tx = x + (w - (tw + 17f)) * 0.5f;
-        c.icon(action.icon(), tx + 5f, cy, 11f, busy ? Theme.accent : Theme.TEXT_DIM);
-        c.text(Fonts.MONT_XB, label, tx + 16f, cy, LABEL_SIZE, busy ? Theme.accent : Theme.TEXT);
-        double progress = action.progress();
-        if (busy && progress >= 0.0) {
-            float p = clamp((float) progress, 0f, 1f);
-            c.rect(x + 12f, y + ACTION_H - 4.5f, (w - 24f) * p, 2f, 1f, Theme.accent);
-        }
-        if (over && !busy) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        out.add(new Hit(x, y, w, ACTION_H, action::run));
-    }
+                final ThemeData target = theme;
+                if (v.mouseInViewport) {
+                    hitBoxes.add(new HitBox(x, y, cellW, cellH, true, (btn, mx2, my2) -> {
+                        if (btn == 0 && ThemeManager.current() != target) {
+                            ThemeManager.select(target);
+                            applyThemeToGuiSettings(target);
+                            NotificationManager.INSTANCE.push("theme", target.name, "тема применена",
+                                    NotificationManager.Kind.INFO);
+                        }
+                        return btn == 0;
+                    }));
+                }
 
-    // ---------------------------------------------------------------- toast, menu
-
-    private void drawToast(Canvas c) {
-        if (toastAge >= TOAST_TIME || toast.isEmpty()) {
-            return;
-        }
-        float a = Easing.clamp01((TOAST_TIME - toastAge) * 3f) * Easing.clamp01(toastAge * 8f);
-        float w = Fonts.MONT_XB.width(toast, SMALL_SIZE) + 26f;
-        float x = (screenW - w) * 0.5f;
-        float y = screenH - 30f + (1f - Easing.outCubic(Easing.clamp01(toastAge * 6f))) * 5f;
-        c.pushAlpha(a * (1f - closing));
-        Shape pill = Shape.rect(x, y, w, 23f, 11.5f);
-        c.shadow(pill, 10f, Colors.alpha(Theme.SHADOW, 0.45f), true);
-        c.fill(pill, opaquePanel());
-        c.stroke(pill, 0.8f, Colors.alpha(Theme.TEXT, 0.12f));
-        c.textCentered(Fonts.MONT_XB, toast, screenW * 0.5f, y + 11.5f, SMALL_SIZE,
-                toastBright ? Theme.TEXT : toastColor);
-        c.popAlpha();
-    }
-
-    private void drawMenu(Canvas c, float mx, float my) {
-        if (!menuOpen()) {
-            return;
-        }
-        float k = Easing.outCubic(menuIn.update(dt, 1f));
-        c.pushAlpha(k);
-        c.pushTranslate(0f, (1f - k) * 3f);
-        Shape box = Shape.rect(menuX, menuY, menuW, menuH, 12f);
-        c.shadow(box, 16f, Colors.alpha(Theme.SHADOW, 0.5f), true);
-        c.fill(box, opaquePanel());
-        c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.12f));
-        float y = menuY + 5f;
-        for (int i = 0; i < menuItems.size(); i++) {
-            MenuItem item = menuItems.get(i);
-            if (item.separator) {
-                c.rect(menuX + 10f, y + 5f, menuW - 20f, 0.75f, 0f, Colors.alpha(Theme.TEXT, 0.08f));
-                y += 11f;
-                continue;
-            }
-            boolean over = inside(mx, my, menuX + 5f, y, menuW - 10f, MENU_ITEM_H - 2f) && !item.disabled;
-            if (over) {
-                c.fill(Shape.rect(menuX + 5f, y, menuW - 10f, MENU_ITEM_H - 2f, 7f), Colors.alpha(Theme.TEXT, 0.07f));
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            int color = item.disabled ? Theme.TEXT_FAINT : (item.danger ? Theme.WARN : Theme.TEXT);
-            c.text(Fonts.MONT, item.label, menuX + 14f, y + (MENU_ITEM_H - 2f) * 0.5f, LABEL_SIZE, color);
-            if (!item.right.isEmpty()) {
-                c.textRight(Fonts.MONO, item.right, menuX + menuW - 14f, y + (MENU_ITEM_H - 2f) * 0.5f, META_SIZE,
-                        Theme.TEXT_FAINT);
-            }
-            if (!item.disabled) {
-                final int idx = i;
-                menuHits.add(new Hit(menuX + 5f, y, menuW - 10f, MENU_ITEM_H - 2f, () -> {
-                    if (idx >= menuItems.size()) {
-                        return;
+                if (!theme.builtin) {
+                    float bx = x + cellW - 30.0f;
+                    float by = y + 10.0f;
+                    iconButton(v, bx - 26.0f, by, 22.0f, "copy", () -> {
+                        ThemeData copy = ThemeManager.duplicate(target);
+                        if (copy != null) {
+                            NotificationManager.INSTANCE.push("theme.copy", copy.name, "копия темы создана",
+                                    NotificationManager.Kind.INFO);
+                        }
+                    });
+                    boolean confirming = target.name.equals(themeConfirmDelete)
+                            && System.currentTimeMillis() - themeConfirmMs < 2500L;
+                    boolean delHover = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, bx, by, 22.0f, 22.0f);
+                    if (delHover) {
+                        v.cursor = StandardCursors.POINTING_HAND;
                     }
-                    Runnable action = menuItems.get(idx).action;
-                    closeMenu();
-                    if (action != null) {
-                        action.run();
+                    Render2DEngine.drawRoundedRect(v.context, bx, by, 22.0f, 22.0f, 6.0f,
+                            ColorUtil.withAlphaFloat(confirming ? ColorUtil.SCARLET_NEGATIVE : v.controlBase,
+                                    (confirming ? 0.30f : delHover ? 0.95f : 0.72f) * v.masterAlpha));
+                    IconManager.drawIcon(v.context, "x", bx + 5.0f, by + 5.0f, 12.0f,
+                            confirming ? ColorUtil.SCARLET_NEGATIVE : (delHover ? v.textPrimary : v.textSecondary));
+                    if (v.mouseInViewport) {
+                        hitBoxes.add(new HitBox(bx, by, 22.0f, 22.0f, true, (btn, mx2, my2) -> {
+                            if (btn == 0) {
+                                if (target.name.equals(themeConfirmDelete)
+                                        && System.currentTimeMillis() - themeConfirmMs < 2500L) {
+                                    themeConfirmDelete = null;
+                                    ThemeManager.delete(target);
+                                    NotificationManager.INSTANCE.push("theme.del", target.name, "тема удалена",
+                                            NotificationManager.Kind.WARNING);
+                                } else {
+                                    themeConfirmDelete = target.name;
+                                    themeConfirmMs = System.currentTimeMillis();
+                                }
+                                return true;
+                            }
+                            return false;
+                        }));
                     }
-                }));
-            }
-            y += MENU_ITEM_H;
-        }
-        c.popTransform();
-        c.popAlpha();
-    }
-
-    private void folderMenu(Category cat, float mx, float my) {
-        // right click on a column header: bring back everything hidden from this column
-        List<Module> hiddenHere = hiddenModules(cat);
-        if (hiddenHere.isEmpty()) {
-            return;
-        }
-        List<MenuItem> items = new ArrayList<>();
-        items.add(MenuItem.of("Show hidden (" + hiddenHere.size() + ")", () -> {
-            for (Module m : hiddenHere) {
-                Memory.setHidden(m.name(), false);
-            }
-            say("Back in the " + categoryTitle(cat) + " column: " + hiddenHere.size());
-        }));
-        openMenu(mx, my, items);
-    }
-
-    // ---------------------------------------------------------------- modal dispatch
-
-    private void openPages(Page p) {
-        closeMenu();
-        setModal(Modal.PAGES);
-        page = p;
-        modalScroll = 0f;
-        promptError = "";
-        pageIn.snap(0f);
-        accounts.hidden();
-    }
-
-    private void drawModal(Canvas c, float mx, float my) {
-        c.fill(Shape.rect(0f, 0f, screenW, screenH), Colors.alpha(scrimColor(), 0.45f));
-        float k = Easing.outCubic(modalIn.update(dt, 1f));
-        c.pushAlpha(k);
-        c.pushTranslate(0f, (1f - k) * 6f);
-        switch (modal) {
-            case BIND -> drawBindModal(c, mx, my);
-            case PICKER -> drawPickerModal(c, mx, my);
-            case PROMPT -> drawPromptModal(c, mx, my);
-            case STRING -> drawStringModal(c, mx, my);
-            default -> drawPagesModal(c, mx, my);
-        }
-        c.popTransform();
-        c.popAlpha();
-    }
-
-    /**
-     * The settings window: a left rail with the pages, the page itself on the right.
-     * Opened from the Client column rows.
-     */
-    private void drawPagesModal(Canvas c, float mx, float my) {
-        modalW = Math.min(MODAL_W, screenW - 24f);
-        modalH = Math.min(MODAL_H, screenH - 24f);
-        modalX = (screenW - modalW) * 0.5f;
-        modalY = (screenH - modalH) * 0.5f;
-
-        pageIn.update(dt, 1f);
-
-        Shape box = Shape.rect(modalX, modalY, modalW, modalH, 16f);
-        c.shadow(box, 26f, Colors.alpha(Theme.SHADOW, 0.45f), true);
-        Material.menu(c, box, Theme.PANEL_TINT);
-        float smokeT = Material.smoke();
-        if (smokeT > 0.01f) {
-            int tintT = Theme.solidPanel();
-            c.fill(box, Theme.DARK ? Colors.alpha(tintT, smokeT)
-                    : Colors.alpha(tintT, Math.min(0.92f, smokeT + 0.18f)));
-        }
-        c.stroke(box, 0.85f, Colors.alpha(Theme.TEXT, 0.10f));
-        // the same living mist behind the glass of the window, quieter than in the columns
-        c.haze(box, Colors.alpha(Colors.lerp(Colors.withAlpha(Theme.solidPanel(), 0xFF), Theme.accent, 0.22f), 0.12f),
-                Theme.ACCENT_2 & 0xFFFFFF, (uiTime * 0.7f + 40f) % 4096f);
-        c.pushClip(modalX, modalY, modalW, modalH);
-
-        // left rail: title, then one item per page
-        c.icon(Icons.SETTINGS, modalX + 30f, modalY + 27f, 13f, Theme.accent);
-        c.text(Fonts.MONT_XB, "Settings", modalX + 44f, modalY + 27f, TITLE_SIZE, Theme.TEXT);
-        float railX = modalX + 12f;
-        float railW = RAIL_W - 24f;
-        float itemY = modalY + 52f;
-        for (Page p : Page.values()) {
-            boolean on = p == page;
-            boolean over = inside(mx, my, railX, itemY, railW, 34f);
-            if (on) {
-                c.fill(Shape.rect(railX, itemY, railW, 34f, 10f), Colors.alpha(Theme.accent, 0.17f));
-            } else if (over) {
-                c.fill(Shape.rect(railX, itemY, railW, 34f, 10f), Colors.alpha(Theme.TEXT, 0.06f));
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            c.icon(p.icon, railX + 19f, itemY + 17f, 11.5f, on ? Theme.accent : Theme.TEXT_DIM);
-            c.text(Fonts.MONT_XB, p.label, railX + 32f, itemY + 17f, 12f,
-                    on ? Theme.accent : (over ? Theme.TEXT : Theme.TEXT_DIM));
-            final Page target = p;
-            modalHits.add(new Hit(railX, itemY, railW, 34f, () -> {
-                if (page == target) {
-                    return;
                 }
-                page = target;
-                modalScroll = 0f;
-                promptError = "";
-                pageIn.snap(0f);
-                if (target != Page.ACCOUNTS) {
-                    accounts.hidden();
+            }
+
+            if (col == 1) {
+                cy += cellH + gap;
+            }
+        }
+        if (themes.size() % 2 == 1) {
+            cy += cellH + gap;
+        }
+        float contentBottom = cy - top;
+
+        // cover-accent settings of the Interface module live here
+        try {
+            InterfaceModule iface = ModuleManager.get(InterfaceModule.class);
+            updateModuleAnimations(iface, v.smooth, v.animSpeed, v.dt);
+            float cardX = CONTENT_X;
+            float cardY = top + contentBottom + 12.0f;
+            float cardW = v.contentW;
+            float innerX = cardX + CARD_PAD;
+            float innerW = cardW - CARD_PAD * 2.0f;
+            float settingsH = 0.0f;
+            int vis = 0;
+            for (Setting<?> s : iface.accentSettings()) {
+                if (!s.isVisible()) {
+                    continue;
                 }
-            }));
-            itemY += 38f;
+                if (vis > 0) settingsH += SETTING_GAP;
+                settingsH += computeSettingHeight(s);
+                vis++;
+            }
+            float cardH = CARD_PAD + 22.0f + 8.0f + settingsH + CARD_PAD;
+            if (vis > 0 && cardY + cardH >= VIEW_Y - 4.0f && cardY <= VIEW_Y + v.viewH + 4.0f) {
+                drawPageCard(v, cardX, cardY, cardW, cardH);
+                FontManager.SEMIBOLD.drawVCentered(v.context, "Акцент по обложке трека",
+                        innerX, cardY + CARD_PAD, 20.0f, 13.0f, v.textPrimary);
+                IconManager.drawIcon(v.context, "palette", innerX + innerW - 14.0f, cardY + CARD_PAD + 3.0f, 14.0f,
+                        ColorUtil.multiplyAlpha(v.accent, v.masterAlpha));
+                float sy = cardY + CARD_PAD + 22.0f + 8.0f;
+                for (Setting<?> s : iface.accentSettings()) {
+                    if (!s.isVisible()) {
+                        continue;
+                    }
+                    sy += renderStandaloneSetting(v, iface, s, innerX, sy, innerW) + SETTING_GAP;
+                }
+            }
+            contentBottom += 12.0f + cardH;
+        } catch (IllegalArgumentException ignored) {
         }
-        c.rect(modalX + RAIL_W - 0.75f, modalY + 16f, 0.75f, modalH - 32f, 0f, Colors.alpha(Theme.TEXT, 0.08f));
-
-        // close button, top right of the window
-        float clX = modalX + modalW - 14f - ICON_BTN;
-        float clY = modalY + 14f;
-        boolean overClose = inside(mx, my, clX, clY, ICON_BTN, ICON_BTN);
-        if (overClose) {
-            c.fill(Shape.rect(clX, clY, ICON_BTN, ICON_BTN, 8f), Colors.alpha(Theme.TEXT, 0.09f));
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        c.icon(Icons.CLOSE, clX + ICON_BTN * 0.5f, clY + ICON_BTN * 0.5f, 11f,
-                overClose ? Theme.TEXT : Theme.TEXT_FAINT);
-        modalHits.add(new Hit(clX, clY, ICON_BTN, ICON_BTN, this::closeModal));
-
-        // content
-        bodyX = modalX + RAIL_W + 18f;
-        bodyW = modalW - RAIL_W - 36f;
-        bodyY = modalY + 18f;
-        bodyH = Math.max(60f, modalY + modalH - 16f - bodyY);
-        c.pushClip(bodyX - 2f, bodyY, bodyW + 4f, bodyH);
-        float pa = Easing.outCubic(pageIn.get());
-        c.pushAlpha(pa);
-        c.pushTranslate(0f, (1f - pa) * 7f);
-        switch (page) {
-            case IFACE -> drawIfacePage(c, mx, my);
-            case THEMES -> drawThemesPage(c, mx, my);
-            case AMBIENCE -> drawAmbiencePage(c, mx, my);
-            case CONFIGS -> drawConfigsPage(c, mx, my);
-            case ACCOUNTS -> drawAccountsPage(c, mx, my);
-            case KEYS -> drawKeysPage(c, mx, my);
-        }
-        c.popTransform();
-        c.popAlpha();
-        if (modalScrollMax > 0.5f) {
-            float fade = 24f;
-            c.gradientV(Shape.rect(bodyX - 2f, bodyY + bodyH - fade, bodyW + 4f, fade, 0f),
-                    Colors.alpha(opaquePanel(), 0f), Colors.alpha(opaquePanel(), 0.9f));
-        }
-        c.popClip();
-        c.popClip();
+        return contentBottom;
     }
 
-    private void drawPageScrollbar(Canvas c) {
-        if (modalScrollMax <= 0.5f) {
-            return;
-        }
-        float barH = Math.max(24f, bodyH * (bodyH / (bodyH + modalScrollMax)));
-        float barY = bodyY + (bodyH - barH) * (modalScroll / modalScrollMax);
-        float x = modalX + modalW - 7f;
-        c.rect(x, bodyY, 2.5f, bodyH, 1.25f, Colors.alpha(Theme.HAIRLINE, 0.4f));
-        c.rect(x, barY, 2.5f, barH, 1.25f, Colors.alpha(Theme.TEXT_FAINT, 0.6f));
-    }
-
-    private float hint(Canvas c, float x, float y, float w, String text) {
-        List<String> lines = wrapText(text, SMALL_SIZE, w, 3);
-        float cy = y + 7f;
-        for (String line : lines) {
-            c.text(Fonts.MONT, line, x, cy, SMALL_SIZE, Theme.TEXT_FAINT);
-            cy += 15f;
-        }
-        return cy - y + 4f;
-    }
-
-    /** Section heading of a settings page: icon, title and a quiet one-line note under it. */
-    private float section(Canvas c, float x, float y, float w, int icon, String title, String note) {
-        c.icon(icon, x + 6f, y + 7f, 10.5f, Theme.accent);
-        c.text(Fonts.MONT_XB, title, x + 16f, y + 7f, 12f, Theme.TEXT);
-        float cy = y + 19f;
-        if (note != null && !note.isEmpty()) {
-            cy += hint(c, x, cy, w, note) - 2f;
-        }
-        return cy - y;
-    }
-
-    /** Closes a scrolled page: updates the scroll range and draws the bar. */
-    private void finishPage(Canvas c, float cy) {
-        float content = cy - (bodyY + 4f) + modalScroll + 12f;
-        modalScrollMax = Math.max(0f, content - bodyH + 8f);
-        modalScroll = clamp(modalScroll, 0f, modalScrollMax);
-        drawPageScrollbar(c);
-    }
-
-    // ---- Interface page
-
-    private void drawIfacePage(Canvas c, float mx, float my) {
-        float x = bodyX;
-        float w = bodyW;
-        float cy = bodyY + 4f - modalScroll;
-        InterfaceModule iface = ModuleManager.get(InterfaceModule.class);
-        Module commands = byName("Commands");
-        if (iface != null) {
-            cy += section(c, x, cy, w, Icons.LAYERS, "Material",
-                    "Shared by the ClickGUI, HUD and menus");
-            cy += drawSettingsList(c, vis(iface.materialSettings()), x, cy, w, mx, my, modalHits, true);
-            cy += 12f;
-        }
-        Module gui = byName("ClickGUI");
-        if (gui != null) {
-            cy += section(c, x, cy, w, Icons.KEYBOARD, "ClickGUI", "Key that opens the ClickGUI");
-            drawBindRow(c, gui.bind(), x, cy, w, mx, my, modalHits);
-            cy += BOOL_H + 12f;
-        }
-        if (commands != null) {
-            cy += section(c, x, cy, w, Icons.CHAT, "Commands", "Chat commands of the client");
-            cy += drawSettingsList(c, visibleSettings(commands), x, cy, w, mx, my, modalHits, true);
-        }
-        finishPage(c, cy);
-    }
-
-    // ---- Ambience page
-
-    private static final int[] AMBIENCE_LAYERS = {
-            zombie.client.module.impl.visual.Ambience.LAYER_SKY,
-            zombie.client.module.impl.visual.Ambience.LAYER_SNOW,
-            zombie.client.module.impl.visual.Ambience.LAYER_LEAVES,
-            zombie.client.module.impl.visual.Ambience.LAYER_BLOOD,
-            zombie.client.module.impl.visual.Ambience.LAYER_RAIN,
-            zombie.client.module.impl.visual.Ambience.LAYER_WET,
-            zombie.client.module.impl.visual.Ambience.LAYER_LIGHTNING,
-            zombie.client.module.impl.visual.Ambience.LAYER_PARTICLES,
-            zombie.client.module.impl.visual.Ambience.LAYER_GRADING,
-            zombie.client.module.impl.visual.Ambience.LAYER_EVENTS,
-    };
+    // ---- Ambience page: master switch + expandable layer cards ----
 
     private String ambienceLayerTitle(int layer) {
         return switch (layer) {
-            case zombie.client.module.impl.visual.Ambience.LAYER_SKY -> "Sky & light";
-            case zombie.client.module.impl.visual.Ambience.LAYER_SNOW -> "Snow & frost";
-            case zombie.client.module.impl.visual.Ambience.LAYER_LEAVES -> "Season & leaves";
-            case zombie.client.module.impl.visual.Ambience.LAYER_BLOOD -> "Blood flowers";
-            case zombie.client.module.impl.visual.Ambience.LAYER_RAIN -> "Rain & wind";
-            case zombie.client.module.impl.visual.Ambience.LAYER_WET -> "Wet ground";
-            case zombie.client.module.impl.visual.Ambience.LAYER_LIGHTNING -> "Lightning";
-            case zombie.client.module.impl.visual.Ambience.LAYER_PARTICLES -> "Air particles";
-            case zombie.client.module.impl.visual.Ambience.LAYER_GRADING -> "Cinema grading";
-            case zombie.client.module.impl.visual.Ambience.LAYER_EVENTS -> "Event bursts";
+            case Ambience.LAYER_SKY -> "Небо и свет";
+            case Ambience.LAYER_SNOW -> "Снег и мороз";
+            case Ambience.LAYER_LEAVES -> "Сезон и листья";
+            case Ambience.LAYER_BLOOD -> "Кровавые цветы";
+            case Ambience.LAYER_RAIN -> "Дождь и ветер";
+            case Ambience.LAYER_WET -> "Мокрый грунт";
+            case Ambience.LAYER_LIGHTNING -> "Молнии";
+            case Ambience.LAYER_PARTICLES -> "Частицы воздуха";
+            case Ambience.LAYER_GRADING -> "Цветокоррекция";
+            case Ambience.LAYER_EVENTS -> "Всплески событий";
             default -> "";
         };
     }
 
-    private int ambienceLayerIcon(int layer) {
+    private String ambienceLayerIcon(int layer) {
         return switch (layer) {
-            case zombie.client.module.impl.visual.Ambience.LAYER_SKY -> Icons.SUN;
-            case zombie.client.module.impl.visual.Ambience.LAYER_SNOW -> Icons.STORM;
-            case zombie.client.module.impl.visual.Ambience.LAYER_LEAVES -> Icons.SPARKLES;
-            case zombie.client.module.impl.visual.Ambience.LAYER_BLOOD -> Icons.FIRE;
-            case zombie.client.module.impl.visual.Ambience.LAYER_RAIN -> Icons.MOVE;
-            case zombie.client.module.impl.visual.Ambience.LAYER_WET -> Icons.DROP;
-            case zombie.client.module.impl.visual.Ambience.LAYER_LIGHTNING -> Icons.BOLT;
-            case zombie.client.module.impl.visual.Ambience.LAYER_PARTICLES -> Icons.TARGET;
-            case zombie.client.module.impl.visual.Ambience.LAYER_GRADING -> Icons.PALETTE;
-            case zombie.client.module.impl.visual.Ambience.LAYER_EVENTS -> Icons.STAR;
-            default -> Icons.EYE;
+            case Ambience.LAYER_SKY -> "eye";
+            case Ambience.LAYER_SNOW -> "layers";
+            case Ambience.LAYER_LEAVES -> "activity";
+            case Ambience.LAYER_BLOOD -> "flask";
+            case Ambience.LAYER_RAIN -> "wind";
+            case Ambience.LAYER_WET -> "navigation";
+            case Ambience.LAYER_LIGHTNING -> "gauge";
+            case Ambience.LAYER_PARTICLES -> "gem";
+            case Ambience.LAYER_GRADING -> "sliders";
+            case Ambience.LAYER_EVENTS -> "trophy";
+            default -> "eye";
         };
     }
 
-    /** The Ambience module lives on its own page: every layer of the atmosphere with all its settings. */
-    private void drawAmbiencePage(Canvas c, float mx, float my) {
-        zombie.client.module.impl.visual.Ambience amb =
-                zombie.client.module.impl.visual.Ambience.active();
-        if (amb == null) {
-            amb = ModuleManager.get(zombie.client.module.impl.visual.Ambience.class);
-        }
-        if (amb == null) {
-            return;
-        }
-        float x = bodyX;
-        float w = bodyW;
-        float cy = bodyY + 4f - modalScroll;
+    private float renderAmbiencePage(PageView v, float offsetY) {
+        Ambience amb = ModuleManager.get(Ambience.class);
+        updateModuleAnimations(amb, v.smooth, v.animSpeed, v.dt);
 
-        // the master switch of the whole atmosphere
-        Shape hero = Shape.rect(x, cy, w, 44f, 12f);
-        c.fill(hero, Colors.lerp(cardSurface(), Theme.accent, amb.isEnabled() ? 0.10f : 0f));
-        c.stroke(hero, 0.9f, amb.isEnabled() ? Colors.alpha(Theme.accent, 0.35f) : Colors.alpha(Theme.HAIRLINE, 0.9f));
-        c.fill(Shape.rect(x + 10f, cy + 10f, 24f, 24f, 7f), Colors.alpha(Theme.TEXT, 0.06f));
-        c.icon(Icons.GLOBE, x + 22f, cy + 22f, 12f, amb.isEnabled() ? Theme.accent : Theme.TEXT_DIM);
-        c.text(Fonts.MONT_XB, "World ambience", x + 44f, cy + 17f, 12.5f, Theme.TEXT);
-        c.text(Fonts.MONT, Fonts.MONT.trim(amb.displayDescription(), SMALL_SIZE, Math.max(30f, w - 160f)),
-                x + 44f, cy + 32f, SMALL_SIZE, Theme.TEXT_FAINT);
-        float swW = 38f;
-        float swH = 20f;
-        Switch.draw(c, x + w - 12f - swW, cy + 22f - swH * 0.5f, swW, swH, switchT(amb, amb.isEnabled()), 0f);
-        boolean overHero = inside(mx, my, x, cy, w, 44f);
-        if (overHero) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        final zombie.client.module.impl.visual.Ambience target = amb;
-        modalHits.add(new Hit(x, cy, w, 44f, target::toggle));
-        cy += 54f;
+        float top = pageTop(v, offsetY);
+        float x = CONTENT_X;
+        float w = v.contentW;
+        float y = top;
 
-        // layers, each with its own switch and an unfolding sheet of settings
+        // master switch
+        float heroH = 48.0f;
+        if (y + heroH >= VIEW_Y - 4.0f && y <= VIEW_Y + v.viewH + 4.0f) {
+            boolean on = amb.isEnabled();
+            int base = ColorUtil.lerp(v.cardBase, v.accent, on ? 0.12f : 0.0f);
+            Render2DEngine.drawRoundedRect(v.context, x, y, w, heroH, v.cardR,
+                    ColorUtil.withAlpha(base, v.cardFillAlpha));
+            Render2DEngine.drawRoundedOutline(v.context, x, y, w, heroH, v.cardR, 1.0f,
+                    on ? ColorUtil.multiplyAlpha(v.accent, 0.40f * v.masterAlpha) : v.subtleHairline);
+            IconManager.drawIcon(v.context, "wind", x + 14.0f, y + (heroH - 17.0f) * 0.5f, 17.0f,
+                    on ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
+            FontManager.SEMIBOLD.drawVCentered(v.context, "Атмосфера мира",
+                    x + 40.0f, y + 7.0f, 18.0f, 13.0f, v.textPrimary);
+            FontManager.REGULAR.drawVCentered(v.context,
+                    FontManager.REGULAR.trimToWidth(amb.displayDescription(), w - 110.0f, 11.0f),
+                    x + 40.0f, y + 25.0f, 15.0f, 11.0f, v.textSecondary);
+            Render2DEngine.drawIos27Switch(v.context, x + w - 50.0f, y + (heroH - 20.0f) * 0.5f,
+                    amb.getToggleAnim(), amb.getPressAnim(), v.winR, v.accent, v.controlBase,
+                    v.subtleHairline, v.masterAlpha);
+            if (v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, y, w, heroH)) {
+                v.cursor = StandardCursors.POINTING_HAND;
+            }
+            if (v.mouseInViewport) {
+                hitBoxes.add(new HitBox(x, y, w, heroH, true, (btn, mx2, my2) -> {
+                    if (btn == 0) {
+                        amb.setPressAnim(1.0f);
+                        amb.toggle();
+                        ConfigManager.save();
+                        return true;
+                    }
+                    return false;
+                }));
+            }
+        }
+        y += heroH + 10.0f;
+
         for (int layer : AMBIENCE_LAYERS) {
-            List<Setting<?>> list = vis(amb.layerSettings(layer));
-            if (amb.layerSettings(layer).length == 0) {
+            Setting<?>[] list = amb.layerSettings(layer);
+            if (list.length == 0) {
                 continue;
             }
             boolean on = amb.isLayerOn(layer);
-            boolean expanded = ambienceOpen.contains(layer);
-            boolean overRow = inside(mx, my, x, cy, w, 34f);
-            Shape row = Shape.rect(x, cy, w, 34f, 10f);
-            if (overRow || on) {
-                if (on) {
-                    c.fill(row, Colors.alpha(Theme.accent, 0.05f));
-                    c.stroke(row, 0.8f, Colors.alpha(Theme.accent, 0.28f));
-                } else if (overRow) {
-                    c.fill(row, Colors.alpha(Theme.TEXT, 0.05f));
-                }
-            }
-            float mid = cy + 17f;
-            c.fill(Shape.rect(x + 8f, mid - 11f, 22f, 22f, 7f), Colors.alpha(Theme.TEXT, 0.06f));
-            c.icon(ambienceLayerIcon(layer), x + 19f, mid, 11f, on ? Theme.accent : Theme.TEXT_DIM);
-            c.text(Fonts.MONT_XB, ambienceLayerTitle(layer), x + 40f, mid, 11.5f,
-                    on ? Theme.TEXT : Theme.TEXT_DIM);
-            c.icon(Icons.CHEVRON_DOWN, x + w - 54f, mid, 8f, expanded ? 3.1415927f : 0f,
-                    expanded ? Theme.accent : Theme.TEXT_FAINT);
-            float lswW = 30f;
-            float lswH = 16f;
-            float lswX = x + w - 10f - lswW;
-            Switch.draw(c, lswX, mid - lswH * 0.5f, lswW, lswH, switchT("layer:" + layer, on), 0f);
-            if (overRow) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            final int lay = layer;
-            modalHits.add(new Hit(x + 4f, cy, w - 64f, 34f, () -> {
-                if (ambienceOpen.contains(lay)) {
-                    ambienceOpen.remove(lay);
-                } else {
-                    ambienceOpen.add(lay);
-                }
-            }));
-            final zombie.client.module.impl.visual.Ambience am = amb;
-            modalHits.add(new Hit(lswX - 4f, cy, lswW + 8f, 34f, () -> am.toggleLayer(lay)));
+            boolean open = ambienceOpenLayer == layer;
+            float toggleAnim = ambLayerAnim.getOrDefault(layer, on ? 1.0f : 0.0f);
+            toggleAnim = v.smooth ? MathUtil.approach(toggleAnim, on ? 1.0f : 0.0f, v.animSpeed, v.dt) : (on ? 1.0f : 0.0f);
+            ambLayerAnim.put(layer, toggleAnim);
 
-            Spring spring = ambienceUnfold.get(layer);
-            float k = 0f;
-            if (expanded) {
-                spring = ambienceUnfold.computeIfAbsent(layer, n -> new Spring(0f, 140f, 24f));
-                spring.target(1f);
-                k = clamp(spring.update(dt), 0f, 1.08f);
-            } else if (spring != null) {
-                spring.target(0f);
-                k = clamp(spring.update(dt), 0f, 1f);
-                if (k <= 0.002f && Math.abs(spring.velocity()) < 0.05f) {
-                    ambienceUnfold.remove(layer);
-                    k = 0f;
+            float settingsH = 0.0f;
+            int visCount = 0;
+            if (open) {
+                for (Setting<?> s : list) {
+                    if (!s.isVisible()) {
+                        continue;
+                    }
+                    if (visCount > 0) settingsH += SETTING_GAP;
+                    settingsH += computeSettingHeight(s);
+                    visCount++;
                 }
             }
-            cy += 38f;
-            if (k > 0.002f && !list.isEmpty()) {
-                float inset = 8f;
-                float sw2 = w - inset * 2f;
-                float blockH = 0f;
-                for (int i = 0; i < list.size(); i++) {
-                    blockH += settingHeight(list.get(i), sw2 - 16f) + (i < list.size() - 1 ? 3f : 0f);
+            float headerH = 34.0f;
+            float cardH = CARD_PAD + headerH + (open && visCount > 0 ? 6.0f + settingsH : 0.0f) + CARD_PAD;
+            float cardY = y;
+
+            if (cardY + cardH >= VIEW_Y - 4.0f && cardY <= VIEW_Y + v.viewH + 4.0f) {
+                int base = ColorUtil.lerp(v.cardBase, v.accent, on ? 0.06f : 0.0f);
+                Render2DEngine.drawRoundedRect(v.context, x, cardY, w, cardH, v.cardR,
+                        ColorUtil.withAlpha(base, v.cardFillAlpha));
+                Render2DEngine.drawRoundedOutline(v.context, x, cardY, w, cardH, v.cardR, 1.0f,
+                        on ? ColorUtil.multiplyAlpha(v.accent, 0.34f * v.masterAlpha) : v.subtleHairline);
+
+                float hy = cardY + CARD_PAD;
+                IconManager.drawIcon(v.context, ambienceLayerIcon(layer), x + 12.0f, hy + (headerH - 15.0f) * 0.5f, 15.0f,
+                        on ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
+                FontManager.SEMIBOLD.drawVCentered(v.context, ambienceLayerTitle(layer),
+                        x + 34.0f, hy, headerH, 12.5f, on ? v.textPrimary : v.textSecondary);
+                String countText = String.valueOf(list.length);
+                float countW = FontManager.MONO.getWidth(countText, 10.5f);
+                FontManager.MONO.drawVCentered(v.context, countText,
+                        x + w - 66.0f - countW, hy, headerH, 10.5f, v.textSecondary);
+                IconManager.drawIcon(v.context, open ? "chevron_down" : "chevron_right",
+                        x + w - 58.0f, hy + (headerH - 12.5f) * 0.5f, 12.5f,
+                        open ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
+                Render2DEngine.drawIos27Switch(v.context, x + w - 50.0f, hy + (headerH - 20.0f) * 0.5f,
+                        toggleAnim, 0.0f, v.winR, v.accent, v.controlBase, v.subtleHairline, v.masterAlpha);
+
+                if (v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, cardY, w, CARD_PAD + headerH)) {
+                    v.cursor = StandardCursors.POINTING_HAND;
                 }
-                float shown = (blockH + 12f) * k;
-                Shape paper = Shape.rect(x + inset, cy, sw2, shown, 10f);
-                c.shadow(paper, 7f, Colors.alpha(Theme.SHADOW, 0.4f), true);
-                c.fill(paper, sheetSurface());
-                c.stroke(paper, 0.8f, Colors.alpha(Theme.TEXT, 0.12f));
-                c.pushClip(x + inset, cy, sw2, shown);
-                c.pushAlpha(clamp(k * 1.7f - 0.25f, 0f, 1f));
-                float sy = cy + 6f;
-                for (int i = 0; i < list.size(); i++) {
-                    float sh = settingHeight(list.get(i), sw2 - 16f);
-                    drawSetting(c, list.get(i), x + inset + 8f, sy, sw2 - 16f, mx, my,
-                            k > 0.55f ? modalHits : new ArrayList<>());
-                    sy += sh + 3f;
+                final int lay = layer;
+                if (v.mouseInViewport) {
+                    hitBoxes.add(new HitBox(x, cardY, w - 56.0f, CARD_PAD + headerH, true, (btn, mx2, my2) -> {
+                        if (btn == 0 || btn == 1) {
+                            ambienceOpenLayer = open ? -1 : lay;
+                            pageScrollTarget = MathUtil.clamp(pageScrollTarget, 0.0f, pageMaxScroll);
+                            return true;
+                        }
+                        return false;
+                    }));
+                    hitBoxes.add(new HitBox(x + w - 56.0f, cardY, 56.0f, CARD_PAD + headerH, true, (btn, mx2, my2) -> {
+                        if (btn == 0) {
+                            amb.toggleLayer(lay);
+                            ConfigManager.save();
+                            return true;
+                        }
+                        return false;
+                    }));
                 }
-                c.popAlpha();
-                c.popClip();
-                cy += shown + 4f;
+
+                if (open && visCount > 0) {
+                    float sy = hy + headerH + 6.0f;
+                    float innerX = x + CARD_PAD;
+                    float innerW = w - CARD_PAD * 2.0f;
+                    for (Setting<?> s : list) {
+                        if (!s.isVisible()) {
+                            continue;
+                        }
+                        sy += renderStandaloneSetting(v, amb, s, innerX, sy, innerW) + SETTING_GAP;
+                    }
+                }
             }
-            cy += 4f;
+            y += cardH + 8.0f;
         }
-        finishPage(c, cy);
+        return (y - 8.0f) - top;
     }
 
-    private static int cardSurface() {
-        return Theme.DARK ? Colors.lerp(Theme.WELL, Theme.TEXT, 0.075f) : Theme.SURFACE;
+    // ---- Configs page ----
+
+    private void createConfigFromInput() {
+        String name = configNameInput.toString();
+        if (zombie.client.config.ConfigManager.save(name)) {
+            configNameInput.setLength(0);
+            configNameInput.append(zombie.client.config.ConfigManager.suggestName());
+            configMsg = "Конфиг «" + zombie.client.config.ConfigManager.clean(name) + "» сохранён";
+            configMsgBad = false;
+            configMsgMs = System.currentTimeMillis();
+        } else {
+            configMsg = zombie.client.config.ConfigManager.writeRefusal(name);
+            configMsgBad = true;
+            configMsgMs = System.currentTimeMillis();
+        }
     }
 
-    // ---- Themes page
-
-    private void drawThemesPage(Canvas c, float mx, float my) {
-        List<ThemeData> themes = new ArrayList<>(Presets.all());
-        themes.addAll(ThemeManager.custom());
-        int cols = 3;
-        float gap = 8f;
-        float cellW = (bodyW - gap * (cols - 1)) / cols;
-        float cellH = 82f;
-        float top = bodyY + 4f - modalScroll;
-        ThemeData current = ThemeManager.current();
-        for (int i = 0; i < themes.size(); i++) {
-            ThemeData theme = themes.get(i);
-            int col = i % cols;
-            int row = i / cols;
-            float cx = bodyX + col * (cellW + gap);
-            float cy = top + row * (cellH + gap);
-            if (cy + cellH < bodyY - 8f || cy > bodyY + bodyH + 8f) {
-                continue;
-            }
-            boolean on = theme == current;
-            boolean over = inside(mx, my, cx, cy, cellW, cellH);
-            Shape card = Shape.rect(cx, cy, cellW, cellH, 10f);
-            if (over && !on) {
-                c.fill(card, Colors.alpha(Theme.TEXT, 0.05f));
-            }
-            c.stroke(card, on ? 1.3f : 0.8f, on ? Theme.accent
-                    : (over ? Colors.alpha(Theme.TEXT, 0.24f) : Colors.alpha(Theme.HAIRLINE, 0.9f)));
-
-            float px = cx + 6f;
-            float py = cy + 6f;
-            float pw = cellW - 12f;
-            float ph = 44f;
-            Shape prev = Shape.rect(px, py, pw, ph, 7f);
-            c.fill(prev, theme.color(ThemeColor.BACKGROUND) | 0xFF000000);
-            c.stroke(prev, 0.8f, Colors.alpha(Theme.TEXT, 0.14f));
-            c.rect(px + 8f, py + 9f, pw * 0.52f, 3f, 1.5f, theme.color(ThemeColor.TEXT));
-            c.rect(px + 8f, py + 17f, pw * 0.32f, 3f, 1.5f, theme.color(ThemeColor.ACCENT_2));
-            c.fill(Shape.rect(px + 8f, py + ph - 17f, 17f, 9f, 3f), theme.color(ThemeColor.ACCENT) | 0xFF000000);
-            if (on) {
-                c.fill(Shape.circle(cx + cellW - 13f, cy + 13f, 7f), Theme.accent);
-                c.icon(Icons.CHECK, cx + cellW - 13f, cy + 13f, 8f, Theme.ON_ACCENT);
-            }
-            c.text(Fonts.MONT, Fonts.MONT.trim(theme.name, SMALL_SIZE, cellW - 14f), cx + 7f, cy + 66f,
-                    SMALL_SIZE, on ? Theme.TEXT : Theme.TEXT_DIM);
-            if (over) {
-                cursor = StandardCursors.POINTING_HAND;
-            }
-            modalHits.add(new Hit(cx, cy, cellW, cellH, () -> {
-                if (ThemeManager.current() != theme) {
-                    ThemeManager.select(theme);
-                    say("Theme: " + theme.name, Theme.accent);
-                }
-            }));
+    private void confirmConfigRename() {
+        if (configRenameFrom == null) {
+            return;
         }
-        float rows = (themes.size() + cols - 1) / cols;
-        float cy = top + rows * (cellH + gap) - gap + 14f;
-
-        // the cover-accent settings of the Interface module live on the themes page
-        Module iface = byName("Interface");
-        if (iface instanceof InterfaceModule im) {
-            cy += section(c, bodyX, cy, bodyW, Icons.ALBUM, "Cover accent",
-                    "Accent derives from the playing track cover");
-            cy += drawSettingsList(c, vis(im.accentSettings()), bodyX, cy, bodyW, mx, my, modalHits, true);
+        String from = configRenameFrom;
+        String to = configRenameInput.toString();
+        String refusal = zombie.client.config.ConfigManager.refusal(to);
+        if (refusal != null) {
+            configMsg = refusal;
+            configMsgBad = true;
+            configMsgMs = System.currentTimeMillis();
+            return;
         }
-        finishPage(c, cy);
+        if (zombie.client.config.ConfigManager.rename(from, to)) {
+            configMsg = "Конфиг переименован в «" + zombie.client.config.ConfigManager.clean(to) + "»";
+            configMsgBad = false;
+            configRenameFrom = null;
+        } else {
+            configMsg = "Не удалось переименовать конфиг";
+            configMsgBad = true;
+        }
+        configMsgMs = System.currentTimeMillis();
     }
 
-    // ---- Configs page
+    private float renderConfigsPage(PageView v, float offsetY) {
+        float top = pageTop(v, offsetY);
+        float x = CONTENT_X;
+        float w = v.contentW;
+        float y = top;
 
-    private void drawConfigsPage(Canvas c, float mx, float my) {
-        float x = bodyX;
-        float w = bodyW;
-        float cy = bodyY + 4f - modalScroll;
-        cy += hint(c, x, cy, w, "Type a name and press Create, or drop .ac files into the folder");
+        drawHint(v, x, y, w, "Введите имя и нажмите «Создать» или положите .ac файлы в папку");
+        y += 20.0f;
+        y += drawStatusLine(v, x, y, w, configMsg, configMsgMs, configMsgBad);
 
-        float fieldW = Math.max(80f, w - 112f - 8f - 30f - 6f);
-        boolean overField = inside(mx, my, x, cy, fieldW, 30f);
-        Shape field = Shape.rect(x, cy, fieldW, 30f, 9f);
-        c.fill(field, Colors.lerp(Theme.WELL, Theme.SURFACE, overField ? 0.6f : 0f));
-        c.stroke(field, overField ? 1f : 0.75f, overField ? Colors.alpha(Theme.TEXT, 0.30f) : Theme.HAIRLINE);
-        c.text(Fonts.MONT, "New config name", x + 12f, cy + 15f, BODY_SIZE,
-                overField ? Theme.TEXT : Theme.TEXT_FAINT);
-        if (overField) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        modalHits.add(new Hit(x, cy, fieldW, 30f, this::newConfigPrompt));
-        String create = "Create";
-        float addW = Math.max(72f, Fonts.MONT_XB.width(create, SMALL_SIZE) + 24f);
-        float ax = x + w - 30f - 6f - addW;
-        boolean overAdd = inside(mx, my, ax, cy, addW, 30f);
-        c.rect(ax, cy, addW, 30f, 9f, overAdd ? Colors.lerp(Theme.accent, Theme.TEXT, 0.14f) : Theme.accent);
-        c.textCentered(Fonts.MONT_XB, create, ax + addW * 0.5f, cy + 15f, SMALL_SIZE, Theme.ON_ACCENT);
-        if (overAdd) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        modalHits.add(new Hit(ax, cy, addW, 30f, this::newConfigPrompt));
-        float openX = x + w - 30f;
-        boolean overOpen = inside(mx, my, openX, cy, 30f, 30f);
-        c.rect(openX, cy, 30f, 30f, 9f, overOpen ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
-        c.icon(Icons.FOLDER, openX + 15f, cy + 15f, 11f, overOpen ? Theme.TEXT : Theme.TEXT_DIM);
-        if (overOpen) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        modalHits.add(new Hit(openX, cy, 30f, 30f, () -> {
-            ConfigManager.openFolder();
-            say("Opened the configs folder");
-        }));
-        cy += 42f;
+        float createW = 84.0f;
+        float folderW = 64.0f;
+        float fieldW = Math.max(80.0f, w - createW - folderW - 16.0f);
+        textField(v, x, y, fieldW, 30.0f, configNameInput, "Имя нового конфига", TextFocus.CONFIG_NAME);
+        miniButton(v, x + fieldW + 8.0f, y, createW, 30.0f, "Создать", true, this::createConfigFromInput);
+        miniButton(v, x + w - folderW, y, folderW, 30.0f, "Папка", false, () -> {
+            zombie.client.config.ConfigManager.openFolder();
+            configMsg = "Открыта папка конфигов";
+            configMsgBad = false;
+            configMsgMs = System.currentTimeMillis();
+        });
+        y += 38.0f;
 
-        List<ConfigManager.Entry> list = ConfigManager.list();
-        String active = ConfigManager.active() == null ? "" : ConfigManager.active();
+        List<zombie.client.config.ConfigManager.Entry> list = zombie.client.config.ConfigManager.list();
+        String active = zombie.client.config.ConfigManager.active() == null ? "" : zombie.client.config.ConfigManager.active();
         if (list.isEmpty()) {
             float mid = x + w * 0.5f;
-            c.icon(Icons.SAVE, mid, cy + 26f, 18f, Theme.TEXT_FAINT);
-            c.textCentered(Fonts.MONT_XB, "No configs yet", mid, cy + 48f, 13f, Theme.TEXT_DIM);
-            c.textCentered(Fonts.MONT, "Type a name and press Create, or drop .ac files into the folder", mid,
-                    cy + 65f, SMALL_SIZE, Theme.TEXT_FAINT);
-            cy += 96f;
+            IconManager.drawIcon(v.context, "layers", mid - 11.0f, y + 14.0f, 22.0f, v.textSecondary);
+            FontManager.SEMIBOLD.drawCentered(v.context, "Конфигов пока нет", mid, y + 40.0f, 18.0f, 13.0f, v.textSecondary);
+            FontManager.REGULAR.drawCentered(v.context, "Создайте первый кнопкой выше", mid, y + 58.0f, 15.0f, 11.0f, v.textSecondary);
+            y += 86.0f;
         } else {
-            for (ConfigManager.Entry entry : list) {
+            long now = System.currentTimeMillis();
+            if (configConfirmDelete != null && now - configConfirmMs > 2500L) {
+                configConfirmDelete = null;
+            }
+            for (zombie.client.config.ConfigManager.Entry entry : list) {
                 boolean isActive = entry.name().equalsIgnoreCase(active);
-                boolean over = inside(mx, my, x, cy, w, 42f);
-                Shape row = Shape.rect(x, cy, w, 42f, 10f);
-                if (isActive) {
-                    c.fill(row, Colors.alpha(Theme.accent, 0.09f));
-                    c.stroke(row, 0.8f, Colors.alpha(Theme.accent, 0.30f));
-                } else if (over) {
-                    c.fill(row, Colors.alpha(Theme.TEXT, 0.05f));
-                }
-                float mid = cy + 21f;
-                float right = x + w - 10f;
-                boolean confirming = entry.name().equals(confirmDelete);
-                float delX = right - ICON_BTN;
-                float delY = mid - ICON_BTN * 0.5f;
-                boolean overDel = inside(mx, my, delX, delY, ICON_BTN, ICON_BTN);
-                if (confirming) {
-                    c.rect(delX, delY, ICON_BTN, ICON_BTN, 8f, Colors.alpha(Theme.WARN, 0.24f));
-                } else if (overDel) {
-                    c.rect(delX, delY, ICON_BTN, ICON_BTN, 8f, Theme.SURFACE_ACTIVE);
-                }
-                c.icon(Icons.DELETE, delX + ICON_BTN * 0.5f, mid, 11f,
-                        confirming || overDel ? Theme.WARN : Theme.TEXT_FAINT);
-                modalHits.add(new Hit(delX, delY, ICON_BTN, ICON_BTN, () -> onDeleteConfig(entry)));
-                right = delX - 4f;
-                float rnX = right - ICON_BTN;
-                boolean overRn = inside(mx, my, rnX, delY, ICON_BTN, ICON_BTN);
-                if (overRn) {
-                    c.rect(rnX, delY, ICON_BTN, ICON_BTN, 8f, Theme.SURFACE_ACTIVE);
-                }
-                c.icon(Icons.EDIT, rnX + ICON_BTN * 0.5f, mid, 10.5f, overRn ? Theme.TEXT : Theme.TEXT_FAINT);
-                modalHits.add(new Hit(rnX, delY, ICON_BTN, ICON_BTN, () -> renameConfigPrompt(entry)));
-                right = rnX - 8f;
-                if (isActive) {
-                    String tag = "Active";
-                    float tw = Fonts.MONT_XB.width(tag, MICRO_SIZE) + 14f;
-                    drawBadge(c, right - tw, mid, tag, Theme.accent);
-                    right -= tw + 10f;
-                } else {
-                    String label = "Load";
-                    float lw = Math.max(56f, Fonts.MONT_XB.width(label, SMALL_SIZE) + 22f);
-                    float lx = right - lw;
-                    float ly = mid - 12f;
-                    boolean overLoad = inside(mx, my, lx, ly, lw, 24f);
-                    c.rect(lx, ly, lw, 24f, 8f, overLoad ? Theme.accent : Colors.alpha(Theme.accent, 0.15f));
-                    c.textCentered(Fonts.MONT_XB, label, lx + lw * 0.5f, mid, SMALL_SIZE,
-                            overLoad ? Theme.ON_ACCENT : Theme.accent);
-                    if (overLoad) {
-                        cursor = StandardCursors.POINTING_HAND;
+                float rowH = 44.0f;
+                float rowY = y;
+                boolean renaming = entry.name().equals(configRenameFrom);
+                String deleteLabel = entry.name().equals(configConfirmDelete) ? "Точно?" : "Удалить";
+                if (rowY + rowH >= VIEW_Y - 4.0f && rowY <= VIEW_Y + v.viewH + 4.0f) {
+                    int base = ColorUtil.lerp(v.cardBase, v.accent, isActive ? 0.10f : 0.0f);
+                    Render2DEngine.drawRoundedRect(v.context, x, rowY, w, rowH, v.cardR,
+                            ColorUtil.withAlpha(base, v.cardFillAlpha));
+                    Render2DEngine.drawRoundedOutline(v.context, x, rowY, w, rowH, v.cardR, 1.0f,
+                            isActive ? ColorUtil.multiplyAlpha(v.accent, 0.40f * v.masterAlpha) : v.subtleHairline);
+                    float mid = rowY + rowH * 0.5f;
+                    float right = x + w - 10.0f;
+
+                    if (renaming) {
+                        float okW = 44.0f;
+                        float cancelW = 52.0f;
+                        float delW = FontManager.MEDIUM.getWidth(deleteLabel, 11.0f) + 20.0f;
+                        textField(v, x + 10.0f, rowY + 7.0f, Math.max(60.0f, right - delW - cancelW - okW - 44.0f), 30.0f,
+                                configRenameInput, entry.name(), TextFocus.CONFIG_RENAME);
+                        miniButton(v, right - delW - cancelW - okW - 16.0f, rowY + 7.0f, okW, 30.0f, "ОК", true, this::confirmConfigRename);
+                        miniButton(v, right - delW - cancelW - 8.0f, rowY + 7.0f, cancelW, 30.0f, "Отмена", false, () -> {
+                            configRenameFrom = null;
+                            if (textFocus == TextFocus.CONFIG_RENAME) {
+                                finishTextEdit();
+                            }
+                        });
+                    } else {
+                        float delW = FontManager.MEDIUM.getWidth(deleteLabel, 11.0f) + 20.0f;
+                        boolean confirming = entry.name().equals(configConfirmDelete);
+                        if (v.mouseInViewport) {
+                            hitBoxes.add(new HitBox(right - delW, rowY + 7.0f, delW, 30.0f, true, (btn, mx2, my2) -> {
+                                if (btn == 0) {
+                                    if (confirming) {
+                                        configConfirmDelete = null;
+                                        zombie.client.config.ConfigManager.delete(entry.name());
+                                        configMsg = "Конфиг «" + entry.name() + "» удалён";
+                                        configMsgBad = false;
+                                        configMsgMs = System.currentTimeMillis();
+                                    } else {
+                                        configConfirmDelete = entry.name();
+                                        configConfirmMs = System.currentTimeMillis();
+                                    }
+                                    return true;
+                                }
+                                return false;
+                            }));
+                        }
+                        boolean delHover = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, right - delW, rowY + 7.0f, delW, 30.0f);
+                        if (delHover) {
+                            v.cursor = StandardCursors.POINTING_HAND;
+                        }
+                        Render2DEngine.drawRoundedRect(v.context, right - delW, rowY + 7.0f, delW, 30.0f, Math.min(v.ctrlR, 7.0f),
+                                ColorUtil.withAlphaFloat(confirming ? ColorUtil.SCARLET_NEGATIVE : v.controlBase,
+                                        (confirming ? 0.28f : delHover ? 0.95f : 0.72f) * v.masterAlpha));
+                        FontManager.MEDIUM.drawCentered(v.context, deleteLabel, right - delW * 0.5f, rowY + 7.0f, 30.0f, 11.0f,
+                                confirming ? ColorUtil.SCARLET_NEGATIVE : (delHover ? v.textPrimary : v.textSecondary));
+                        right -= delW + 8.0f;
+
+                        miniButton(v, right - 48.0f, rowY + 7.0f, 48.0f, 30.0f, "Изм.", false, () -> {
+                            configRenameFrom = entry.name();
+                            configRenameInput.setLength(0);
+                            configRenameInput.append(entry.name());
+                            textFocus = TextFocus.CONFIG_RENAME;
+                            editingString = null;
+                            searchFocused = false;
+                        });
+                        right -= 56.0f;
+
+                        if (isActive) {
+                            drawBadge(v, right, mid, "Активен", v.accent);
+                        } else {
+                            miniButton(v, right - 64.0f, rowY + 7.0f, 64.0f, 30.0f, "Загрузить", true, () -> loadConfigEntry(entry.name()));
+                        }
+                        right -= 72.0f;
+
+                        FontManager.SEMIBOLD.drawVCentered(v.context,
+                                FontManager.SEMIBOLD.trimToWidth(entry.name(), Math.max(30.0f, right - x - 12.0f), 12.5f),
+                                x + 12.0f, rowY + 6.0f, 16.0f, 12.5f, isActive ? v.accent : v.textPrimary);
+                        FontManager.REGULAR.drawVCentered(v.context,
+                                zombie.client.config.ConfigManager.describeTime(entry.modified()),
+                                x + 12.0f, rowY + 23.0f, 14.0f, 10.5f, v.textSecondary);
+
+                        if (v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, rowY, w, rowH)) {
+                            v.cursor = StandardCursors.POINTING_HAND;
+                        }
+                        if (v.mouseInViewport && !isActive) {
+                            hitBoxes.add(new HitBox(x, rowY, Math.max(20.0f, right - x), rowH, true, (btn, mx2, my2) -> {
+                                if (btn == 0) {
+                                    loadConfigEntry(entry.name());
+                                    return true;
+                                }
+                                return false;
+                            }));
+                        }
                     }
-                    modalHits.add(new Hit(lx, ly, lw, 24f, () -> loadConfig(entry)));
-                    right = lx - 10f;
                 }
-                float tx = x + 14f;
-                float textW = Math.max(30f, right - tx);
-                c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(entry.name(), BODY_SIZE, textW), tx, mid - 7f,
-                        BODY_SIZE, isActive ? Theme.accent : Theme.TEXT);
-                c.text(Fonts.MONT, Fonts.MONT.trim(ConfigManager.describeTime(entry.modified()), SMALL_SIZE, textW),
-                        tx, mid + 8f, SMALL_SIZE, Theme.TEXT_FAINT);
-                if (over) {
-                    cursor = StandardCursors.POINTING_HAND;
-                }
-                final ConfigManager.Entry ref = entry;
-                modalHits.add(new Hit(x, cy, Math.max(20f, right - x), 42f, () -> loadConfig(ref)));
-                cy += 48f;
+                y += rowH + 6.0f;
             }
         }
-        finishPage(c, cy);
+        return (y - top) - 6.0f;
     }
 
-    private void loadConfig(ConfigManager.Entry entry) {
-        if (ConfigManager.load(entry.name())) {
-            say("Loaded config " + entry.name(), Theme.accent);
+    private void loadConfigEntry(String name) {
+        if (zombie.client.config.ConfigManager.load(name)) {
+            configMsg = "Загружен конфиг «" + name + "»";
+            configMsgBad = false;
         } else {
-            say("Could not read " + entry.name(), Theme.WARN);
+            configMsg = "Не удалось прочитать конфиг «" + name + "»";
+            configMsgBad = true;
         }
+        configMsgMs = System.currentTimeMillis();
+        resetCardLayoutInitialization();
     }
 
-    private void onDeleteConfig(ConfigManager.Entry entry) {
-        if (entry.name().equals(confirmDelete)) {
-            ConfigManager.delete(entry.name());
-            confirmDelete = null;
-            say("Deleted config " + entry.name(), Theme.WARN);
+    // ---- Accounts page (our AccountManager, aqua widgets) ----
+
+    private void addAccountFromInput() {
+        String name = accountNameInput.toString().trim();
+        if (!AccountManager.validName(name)) {
+            accountMsg = "Ник: 3–16 символов, латиница, цифры и _";
+            accountMsgBad = true;
+        } else if (AccountManager.INSTANCE.add(name)) {
+            accountNameInput.setLength(0);
+            accountMsg = "Аккаунт «" + name + "» добавлен";
+            accountMsgBad = false;
         } else {
-            confirmDelete = entry.name();
-            confirmAge = 0f;
-            say("Press delete again to confirm", Theme.WARN);
+            accountMsg = "Такой аккаунт уже сохранён";
+            accountMsgBad = true;
         }
+        accountMsgMs = System.currentTimeMillis();
     }
 
-    private void renameConfigPrompt(ConfigManager.Entry entry) {
-        promptKind = PromptKind.RENAME_CONFIG;
-        promptTarget = entry.name();
-        promptInput.setLength(0);
-        promptInput.append(entry.name());
-        promptError = "";
-        promptCaret = 0f;
-        setModal(Modal.PROMPT);
-    }
+    private float renderAccountsPage(PageView v, float offsetY) {
+        AccountManager am = AccountManager.INSTANCE;
+        float top = pageTop(v, offsetY);
+        float x = CONTENT_X;
+        float w = v.contentW;
+        float y = top;
 
-    private void newConfigPrompt() {
-        promptKind = PromptKind.NEW_CONFIG;
-        promptInput.setLength(0);
-        promptInput.append(ConfigManager.suggestName());
-        promptError = "";
-        promptCaret = 0f;
-        setModal(Modal.PROMPT);
-    }
-
-    private void drawBadge(Canvas c, float x, float cy, String label, int color) {
-        float w = Fonts.MONT_XB.width(label, MICRO_SIZE) + 14f;
-        float h = 15f;
-        Shape pill = Shape.rect(x, cy - h * 0.5f, w, h, h * 0.5f);
-        c.fill(pill, Colors.alpha(color, 0.16f));
-        c.stroke(pill, 0.8f, Colors.alpha(color, 0.45f));
-        c.textCentered(Fonts.MONT_XB, label, x + w * 0.5f, cy, MICRO_SIZE, color);
-    }
-
-    // ---- Accounts page
-
-    private float accX = -1f;
-    private float accY = -1f;
-    private float accW = -1f;
-    private float accH = -1f;
-
-    private void drawAccountsPage(Canvas c, float mx, float my) {
-        if (accX != bodyX || accY != bodyY || accW != bodyW || accH != bodyH) {
-            accounts.hidden();
-            accX = bodyX;
-            accY = bodyY;
-            accW = bodyW;
-            accH = bodyH;
+        // original (launcher) account hero
+        float heroH = 54.0f;
+        if (y + heroH >= VIEW_Y - 4.0f && y <= VIEW_Y + v.viewH + 4.0f) {
+            boolean originalActive = am.originalActive();
+            int base = ColorUtil.lerp(v.cardBase, v.accent, originalActive ? 0.08f : 0.0f);
+            Render2DEngine.drawRoundedRect(v.context, x, y, w, heroH, v.cardR,
+                    ColorUtil.withAlpha(base, v.cardFillAlpha));
+            Render2DEngine.drawRoundedOutline(v.context, x, y, w, heroH, v.cardR, 1.0f,
+                    originalActive ? ColorUtil.multiplyAlpha(v.accent, 0.36f * v.masterAlpha) : v.subtleHairline);
+            Render2DEngine.drawRoundedRect(v.context, x + 12.0f, y + 10.0f, 34.0f, 34.0f, 17.0f,
+                    ColorUtil.withAlphaFloat(v.accent, 0.18f * v.masterAlpha));
+            IconManager.drawIcon(v.context, "user", x + 12.0f + 10.0f, y + 10.0f + 10.0f, 14.0f,
+                    ColorUtil.multiplyAlpha(v.accent, v.masterAlpha));
+            FontManager.SEMIBOLD.drawVCentered(v.context,
+                    FontManager.SEMIBOLD.trimToWidth(am.originalName(), w - 180.0f, 13.0f),
+                    x + 56.0f, y + 8.0f, 18.0f, 13.0f, v.textPrimary);
+            FontManager.REGULAR.drawVCentered(v.context, "Аккаунт запуска",
+                    x + 56.0f, y + 27.0f, 15.0f, 11.0f, v.textSecondary);
+            if (originalActive) {
+                drawBadge(v, x + w - 12.0f, y + heroH * 0.5f, "Активен", v.accent);
+            } else {
+                float bw = 92.0f;
+                float bh = 28.0f;
+                miniButton(v, x + w - 12.0f - bw, y + (heroH - bh) * 0.5f, bw, bh, "Вернуть", true, () -> {
+                    am.restoreOriginal();
+                    accountMsg = "Вернут аккаунт запуска";
+                    accountMsgBad = false;
+                    accountMsgMs = System.currentTimeMillis();
+                });
+            }
         }
-        accounts.render(c, bodyX, bodyY, bodyW, bodyH, mx, my, dt);
-        if (accounts.overTextField(mx, my)) {
-            cursor = StandardCursors.IBEAM;
-        } else if (accounts.wantsPointer(mx, my)) {
-            cursor = StandardCursors.POINTING_HAND;
+        y += heroH + 10.0f;
+
+        y += drawStatusLine(v, x, y, w, accountMsg, accountMsgMs, accountMsgBad);
+
+        // add account row
+        float randW = 92.0f;
+        float addW = 92.0f;
+        float fieldW = Math.max(80.0f, w - randW - addW - 16.0f);
+        textField(v, x, y, fieldW, 30.0f, accountNameInput, "Новый ник (3–16)", TextFocus.ACCOUNT_NAME);
+        miniButton(v, x + fieldW + 8.0f, y, randW, 30.0f, "Случайно", false, () -> {
+            accountNameInput.setLength(0);
+            accountNameInput.append(am.randomName());
+        });
+        miniButton(v, x + w - addW, y, addW, 30.0f, "Добавить", true, this::addAccountFromInput);
+        y += 38.0f;
+
+        textField(v, x, y, w, 26.0f, accountSearchInput, "Поиск аккаунтов", TextFocus.ACCOUNT_SEARCH);
+        y += 34.0f;
+
+        String query = accountSearchInput.toString().trim().toLowerCase(java.util.Locale.ROOT);
+        List<AccountManager.Account> accounts = am.accounts();
+        long now = System.currentTimeMillis();
+        if (accountConfirmDelete != null && now - accountConfirmMs > 2500L) {
+            accountConfirmDelete = null;
         }
-        modalScrollMax = 0f;
-        modalScroll = 0f;
+        java.text.SimpleDateFormat dateFmt = new java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.ROOT);
+        int shown = 0;
+        for (AccountManager.Account account : accounts) {
+            if (!query.isEmpty() && !account.name().toLowerCase(java.util.Locale.ROOT).contains(query)) {
+                continue;
+            }
+            shown++;
+            float rowH = 44.0f;
+            float rowY = y;
+            boolean isActive = am.isActive(account.name());
+            if (rowY + rowH >= VIEW_Y - 4.0f && rowY <= VIEW_Y + v.viewH + 4.0f) {
+                int base = ColorUtil.lerp(v.cardBase, v.accent, isActive ? 0.10f : 0.0f);
+                Render2DEngine.drawRoundedRect(v.context, x, rowY, w, rowH, v.cardR,
+                        ColorUtil.withAlpha(base, v.cardFillAlpha));
+                Render2DEngine.drawRoundedOutline(v.context, x, rowY, w, rowH, v.cardR, 1.0f,
+                        isActive ? ColorUtil.multiplyAlpha(v.accent, 0.40f * v.masterAlpha) : v.subtleHairline);
+
+                Render2DEngine.drawRoundedRect(v.context, x + 12.0f, rowY + 9.0f, 26.0f, 26.0f, 8.0f,
+                        ColorUtil.withAlphaFloat(isActive ? v.accent : v.controlBase,
+                                (isActive ? 0.30f : 0.85f) * v.masterAlpha));
+                IconManager.drawIcon(v.context, "user", x + 12.0f + 7.0f, rowY + 9.0f + 7.0f, 12.0f,
+                        isActive ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
+
+                float right = x + w - 12.0f;
+                String deleteLabel = account.name().equals(accountConfirmDelete) ? "Точно?" : "Удалить";
+                float delW = FontManager.MEDIUM.getWidth(deleteLabel, 11.0f) + 20.0f;
+                boolean confirming = account.name().equals(accountConfirmDelete);
+                boolean delHover = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, right - delW, rowY + 7.0f, delW, 30.0f);
+                if (delHover) {
+                    v.cursor = StandardCursors.POINTING_HAND;
+                }
+                Render2DEngine.drawRoundedRect(v.context, right - delW, rowY + 7.0f, delW, 30.0f, Math.min(v.ctrlR, 7.0f),
+                        ColorUtil.withAlphaFloat(confirming ? ColorUtil.SCARLET_NEGATIVE : v.controlBase,
+                                (confirming ? 0.28f : delHover ? 0.95f : 0.72f) * v.masterAlpha));
+                FontManager.MEDIUM.drawCentered(v.context, deleteLabel, right - delW * 0.5f, rowY + 7.0f, 30.0f, 11.0f,
+                        confirming ? ColorUtil.SCARLET_NEGATIVE : (delHover ? v.textPrimary : v.textSecondary));
+                final String accName = account.name();
+                if (v.mouseInViewport) {
+                    hitBoxes.add(new HitBox(right - delW, rowY + 7.0f, delW, 30.0f, true, (btn, mx2, my2) -> {
+                        if (btn == 0) {
+                            if (accName.equals(accountConfirmDelete)
+                                    && System.currentTimeMillis() - accountConfirmMs < 2500L) {
+                                accountConfirmDelete = null;
+                                am.remove(accName);
+                                accountMsg = "Аккаунт «" + accName + "» удалён";
+                                accountMsgBad = false;
+                                accountMsgMs = System.currentTimeMillis();
+                            } else {
+                                accountConfirmDelete = accName;
+                                accountConfirmMs = System.currentTimeMillis();
+                            }
+                            return true;
+                        }
+                        return false;
+                    }));
+                }
+                right -= delW + 8.0f;
+
+                if (isActive) {
+                    drawBadge(v, right, rowY + rowH * 0.5f, "Активен", v.accent);
+                } else {
+                    miniButton(v, right - 62.0f, rowY + 7.0f, 62.0f, 30.0f, "Войти", true, () -> loginAccount(accName));
+                }
+                right -= 70.0f;
+
+                FontManager.SEMIBOLD.drawVCentered(v.context,
+                        FontManager.SEMIBOLD.trimToWidth(account.name(), Math.max(30.0f, right - x - 50.0f), 12.5f),
+                        x + 48.0f, rowY + 6.0f, 16.0f, 12.5f, isActive ? v.accent : v.textPrimary);
+                FontManager.REGULAR.drawVCentered(v.context,
+                        "добавлен " + dateFmt.format(new java.util.Date(account.added())),
+                        x + 48.0f, rowY + 23.0f, 14.0f, 10.5f, v.textSecondary);
+
+                if (!isActive && v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, rowY, w, rowH)) {
+                    v.cursor = StandardCursors.POINTING_HAND;
+                }
+                if (!isActive && v.mouseInViewport) {
+                    hitBoxes.add(new HitBox(x, rowY, Math.max(20.0f, right - x), rowH, true, (btn, mx2, my2) -> {
+                        if (btn == 0) {
+                            loginAccount(accName);
+                            return true;
+                        }
+                        return false;
+                    }));
+                }
+            }
+            y += rowH + 6.0f;
+        }
+        if (shown == 0) {
+            FontManager.REGULAR.drawCentered(v.context,
+                    query.isEmpty() ? "Сохранённых аккаунтов пока нет" : "Ничего не найдено",
+                    x + w * 0.5f, y + 4.0f, 18.0f, 12.0f, v.textSecondary);
+            y += 26.0f;
+        }
+        return (y - top) - 6.0f;
     }
 
-    // ---- Keys page
+    private void loginAccount(String name) {
+        AccountManager.INSTANCE.login(name);
+        accountMsg = "Аккаунт «" + name + "»";
+        accountMsgBad = false;
+        accountMsgMs = System.currentTimeMillis();
+    }
 
-    private void drawKeysPage(Canvas c, float mx, float my) {
-        float x = bodyX;
-        float w = bodyW;
-        float cy = bodyY + 4f - modalScroll;
-        cy += hint(c, x, cy, w, "Binds on mouse buttons and keys. Click a row to rebind");
+    // ---- Keys page: every module bind, click to rebind, right-click to clear ----
+
+    private float renderKeysPage(PageView v, float offsetY) {
+        float top = pageTop(v, offsetY);
+        float x = CONTENT_X;
+        float w = v.contentW;
+        float y = top;
+
+        drawHint(v, x, y, w, "Нажмите строку, чтобы сменить клавишу. Правая кнопка — сбросить бинд");
+        y += 22.0f;
+
         List<Module> bound = new ArrayList<>();
         for (Module m : ModuleManager.all()) {
-            if (!m.isSettingsOnly() && m.bind() != null && m.bind().isBound()) {
+            if (!m.isSettingsOnly()) {
                 bound.add(m);
             }
         }
         if (bound.isEmpty()) {
-            float mid = x + w * 0.5f;
-            c.icon(Icons.KEYBOARD, mid, cy + 26f, 18f, Theme.TEXT_FAINT);
-            c.textCentered(Fonts.MONT_XB, "No binds yet", mid, cy + 48f, 13f, Theme.TEXT_DIM);
-            c.textCentered(Fonts.MONT, "Middle-click a module row to bind it", mid, cy + 65f, SMALL_SIZE,
-                    Theme.TEXT_FAINT);
-            cy += 96f;
+            FontManager.SEMIBOLD.drawCentered(v.context, "Модулей нет", x + w * 0.5f, y + 30.0f, 18.0f, 13.0f, v.textSecondary);
+            y += 60.0f;
+            return y - top;
+        }
+
+        float rowH = 38.0f;
+        for (Module m : bound) {
+            float rowY = y;
+            boolean listening = listeningModule == m;
+            if (rowY + rowH >= VIEW_Y - 4.0f && rowY <= VIEW_Y + v.viewH + 4.0f) {
+                boolean hovered = v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, rowY, w, rowH);
+                if (hovered) {
+                    v.cursor = StandardCursors.POINTING_HAND;
+                }
+                int base = ColorUtil.lerp(v.cardBase, v.controlBase, (hovered || listening) ? 0.16f : 0.0f);
+                Render2DEngine.drawRoundedRect(v.context, x, rowY, w, rowH, v.cardR,
+                        ColorUtil.withAlpha(base, v.cardFillAlpha));
+                Render2DEngine.drawRoundedOutline(v.context, x, rowY, w, rowH, v.cardR, 1.0f,
+                        listening ? ColorUtil.multiplyAlpha(v.accent, 0.70f * v.masterAlpha) : v.subtleHairline);
+
+                Render2DEngine.drawRoundedRect(v.context, x + 14.0f, rowY + rowH * 0.5f - 3.0f, 6.0f, 6.0f, 3.0f,
+                        ColorUtil.multiplyAlpha(m.isEnabled() ? v.accent : v.controlBase,
+                                (m.isEnabled() ? 1.0f : 0.8f) * v.masterAlpha));
+
+                FontManager.SEMIBOLD.drawVCentered(v.context,
+                        FontManager.SEMIBOLD.trimToWidth(Lang.t(m.getName()), w - 170.0f, 12.5f),
+                        x + 28.0f, rowY + 4.0f, 16.0f, 12.5f, m.isEnabled() ? v.textPrimary : v.textSecondary);
+                FontManager.REGULAR.drawVCentered(v.context, m.getCategory().getDisplayName(),
+                        x + 28.0f, rowY + 20.0f, 14.0f, 10.5f, v.textSecondary);
+
+                String keyText = listening ? "..." : (m.hasKeyBind() ? KeybindUtil.formatKey(m.getKeyBind()) : "—");
+                float keyW = Math.max(46.0f, FontManager.MONO.getWidth(keyText, 11.0f) + 18.0f);
+                float keyH = 22.0f;
+                float keyX = x + w - 12.0f - keyW;
+                float keyY = rowY + (rowH - keyH) * 0.5f;
+                Render2DEngine.drawRoundedRect(v.context, keyX, keyY, keyW, keyH, Math.min(v.ctrlR, 6.0f),
+                        ColorUtil.withAlphaFloat(ColorUtil.lerp(v.controlBase, v.accent, listening ? 0.35f : 0.0f),
+                                ColorUtil.alphaFloat(v.controlBase) * v.masterAlpha));
+                Render2DEngine.drawRoundedOutline(v.context, keyX, keyY, keyW, keyH, Math.min(v.ctrlR, 6.0f), 1.0f,
+                        listening ? ColorUtil.multiplyAlpha(v.accent, 0.80f * v.masterAlpha) : v.subtleHairline);
+                FontManager.MONO.drawCentered(v.context, keyText, keyX + keyW * 0.5f, keyY, keyH, 11.0f,
+                        listening ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
+
+                if (v.mouseInViewport) {
+                    hitBoxes.add(new HitBox(x, rowY, w, rowH, true, (btn, mx2, my2) -> {
+                        if (btn == 0) {
+                            listeningKeybindSetting = null;
+                            listeningModule = (listeningModule == m) ? null : m;
+                            return true;
+                        } else if (btn == 1) {
+                            m.setKeyBind(BindSetting.NONE);
+                            NotificationManager.INSTANCE.onModuleKeybindChanged(m, "", true);
+                            ConfigManager.save();
+                            return true;
+                        }
+                        return false;
+                    }));
+                }
+            }
+            y += rowH + 5.0f;
+        }
+        return (y - top) - 5.0f;
+    }
+
+
+    private Cursor renderModuleViewport(
+            DrawContext context,
+            float contentW, float viewH,
+            float lx, float ly, float dt, boolean smooth, float animSpeed,
+            float cardR, float ctrlR, float barR, float winR,
+            int accent, int cardFillAlpha, int cardBase, int controlBase,
+            int textPrimary, int textSecondary, int subtleHairline, boolean hasOutline, float masterAlpha,
+            boolean allowHoverCursor,
+            Cursor cursor
+    ) {
+        GuiSettings ui = GuiSettings.INSTANCE;
+        Category scrollKey = !searchQuery.trim().isEmpty() ? Category.COMBAT : selectedCategory;
+
+        List<Module> modules = modulesFor(selectedCategory, searchQuery, filterOnlyActive);
+        float colW = (contentW - COL_GAP) * 0.5f;
+
+        float col0H = 0.0f;
+        float col1H = 0.0f;
+        int count = modules.size();
+        float[] cardHeights = new float[count];
+        float[] localTargetY = new float[count];
+        boolean[] assignCol1 = new boolean[count];
+
+        for (int i = 0; i < count; i++) {
+            Module m = modules.get(i);
+            updateModuleAnimations(m, smooth, animSpeed, dt);
+            float h = computeCardHeight(m, ui.showDescriptions.getValue());
+            cardHeights[i] = h;
+            boolean col1 = (i % 2 == 1);
+            assignCol1[i] = col1;
+            if (!col1) {
+                localTargetY[i] = col0H;
+                col0H += h + CARD_GAP;
+            } else {
+                localTargetY[i] = col1H;
+                col1H += h + CARD_GAP;
+            }
+        }
+        if (col0H > 0.0f) col0H -= CARD_GAP;
+        if (col1H > 0.0f) col1H -= CARD_GAP;
+
+        float contentHeight = Math.max(col0H, col1H);
+        currentMaxScroll = Math.max(0.0f, contentHeight - viewH);
+
+        float targetScroll = MathUtil.clamp(targetScrollByCat.getOrDefault(scrollKey, 0.0f), 0.0f, currentMaxScroll);
+        targetScrollByCat.put(scrollKey, targetScroll);
+
+        float visualScroll = ui.smoothScroll.getValue()
+                ? MathUtil.approach(visualScrollByCat.getOrDefault(scrollKey, 0.0f), targetScroll, 16.0f, dt)
+                : targetScroll;
+        visualScroll = MathUtil.clamp(visualScroll, 0.0f, currentMaxScroll);
+        visualScrollByCat.put(scrollKey, visualScroll);
+
+        float easedPage = MathUtil.easeOutQuint(pageTransition);
+        float pageOffsetY = (1.0f - easedPage) * 14.0f * pageTransitionDir;
+        float pageAlpha = masterAlpha * (0.22f + 0.78f * easedPage);
+
+        boolean mouseInViewport = allowHoverCursor
+                && MathUtil.isHovered(lx, ly, CONTENT_X, VIEW_Y, contentW, viewH);
+
+        Render2DEngine.pushScissor(context, CONTENT_X, VIEW_Y, contentW, viewH);
+
+        if (modules.isEmpty()) {
+            String emptyMsg = !searchQuery.trim().isEmpty()
+                    ? "Ничего не найдено по запросу «" + searchQuery.trim() + "»"
+                    : "В этой категории пока нет модулей";
+            FontManager.REGULAR.drawCentered(
+                    context, emptyMsg,
+                    CONTENT_X + contentW * 0.5f, VIEW_Y + pageOffsetY, viewH * 0.72f, 12.5f,
+                    ColorUtil.multiplyAlpha(textSecondary, 0.25f + 0.75f * easedPage)
+            );
         } else {
-            for (Module m : bound) {
-                boolean over = inside(mx, my, x, cy, w, 42f);
-                Shape row = Shape.rect(x, cy, w, 42f, 10f);
-                if (over) {
-                    c.fill(row, Colors.alpha(Theme.TEXT, 0.05f));
+            for (int i = 0; i < count; i++) {
+                Module m = modules.get(i);
+                float cardH = cardHeights[i];
+                boolean col1 = assignCol1[i];
+                float targetX = col1 ? (CONTENT_X + colW + COL_GAP) : CONTENT_X;
+                float targetRelY = localTargetY[i];
+
+                if (!m.isLayoutInitialized() || !smooth || resizingByTriangle) {
+                    m.setAnimX(targetX);
+                    m.setAnimY(targetRelY);
+                    m.setLayoutInitialized(true);
+                } else {
+                    m.setAnimX(MathUtil.approach(m.getAnimX(), targetX, animSpeed * 1.45f, dt));
+                    m.setAnimY(MathUtil.approach(m.getAnimY(), targetRelY, animSpeed * 1.45f, dt));
                 }
-                float mid = cy + 21f;
-                String bind = bindLabel(m);
-                float kw = Fonts.MONO.width(bind, META_SIZE) + 14f;
-                float kx = x + w - 12f - kw;
-                c.fill(Shape.rect(kx, mid - KEYCAP_H * 0.5f, kw, KEYCAP_H, 6f), Colors.alpha(Theme.TEXT, 0.10f));
-                c.textCentered(Fonts.MONO, bind, kx + kw * 0.5f, mid, META_SIZE, Theme.TEXT);
-                float tx = x + 14f;
-                float textW = Math.max(30f, kx - 10f - tx);
-                c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(m.name(), BODY_SIZE, textW), tx, mid - 7f,
-                        BODY_SIZE, m.isEnabled() ? Theme.TEXT : Theme.TEXT_DIM);
-                c.text(Fonts.MONT, Fonts.MONT.trim(categoryTitle(m.category()), SMALL_SIZE, textW), tx, mid + 8f,
-                        SMALL_SIZE, Theme.TEXT_FAINT);
-                if (over) {
-                    cursor = StandardCursors.POINTING_HAND;
+
+                float cardX = m.getAnimX();
+                float cardY = VIEW_Y - visualScroll + m.getAnimY() + pageOffsetY;
+
+                if (cardY + cardH >= VIEW_Y - 4.0f && cardY <= VIEW_Y + viewH + 4.0f) {
+                    int pageCardFillAlpha = Math.round(cardFillAlpha * (0.22f + 0.78f * easedPage));
+                    cursor = renderCard(
+                            context, m, cardX, cardY, colW, cardH,
+                            lx, ly, mouseInViewport, dt, smooth, animSpeed,
+                            cardR, ctrlR, barR, winR,
+                            accent, pageCardFillAlpha, cardBase, controlBase,
+                            ColorUtil.multiplyAlpha(textPrimary, 0.22f + 0.78f * easedPage),
+                            ColorUtil.multiplyAlpha(textSecondary, 0.22f + 0.78f * easedPage),
+                            ColorUtil.multiplyAlpha(subtleHairline, 0.22f + 0.78f * easedPage),
+                            hasOutline, pageAlpha,
+                            cursor
+                    );
                 }
-                final Module target = m;
-                modalHits.add(new Hit(x, cy, w, 42f, () -> startBind(target)));
-                cy += 48f;
             }
         }
-        finishPage(c, cy);
+
+        Render2DEngine.popScissor(context);
+
+        if (currentMaxScroll > 1.0f) {
+            float trackH = viewH - 8.0f;
+            float trackY = VIEW_Y + 4.0f;
+            float thumbRatio = MathUtil.clamp(viewH / (contentHeight + 0.001f), 0.12f, 1.0f);
+            float thumbH = Math.max(22.0f, trackH * thumbRatio);
+            float scrollFrac = visualScroll / currentMaxScroll;
+            float thumbY = trackY + (trackH - thumbH) * scrollFrac;
+            float sbX = CONTENT_X + contentW + 3.5f;
+            Render2DEngine.drawRoundedRect(
+                    context, sbX, thumbY, 2.5f, thumbH, barR,
+                    ColorUtil.multiplyAlpha(ui.secondaryTextColor.getArgb(), 0.36f * masterAlpha)
+            );
+        }
+
+        return cursor;
     }
 
-    // ---- Bind modal
+    private void updateModuleAnimations(Module m, boolean smooth, float animSpeed, float dt) {
+        float toggleTarget = m.isEnabled() ? 1.0f : 0.0f;
+        m.setToggleAnim(smooth ? MathUtil.approach(m.getToggleAnim(), toggleTarget, animSpeed, dt) : toggleTarget);
+        m.setPressAnim(MathUtil.approach(m.getPressAnim(), 0.0f, animSpeed * 1.4f, dt));
 
-    private void startBind(Module m) {
-        bindModule = m;
-        bindSetting = null;
-        setModal(Modal.BIND);
-        promptError = "";
-        closeMenu();
-        accounts.hidden();
-    }
+        float expandTarget = m.isExpanded() ? 1.0f : 0.0f;
+        m.setExpandAnim(smooth ? MathUtil.approach(m.getExpandAnim(), expandTarget, animSpeed, dt) : expandTarget);
 
-    private String bindModalTitle() {
-        if (bindModule != null) {
-            return "Bind key — " + bindModule.name();
-        }
-        if (bindSetting != null) {
-            return "Bind key — " + bindSetting.label();
-        }
-        return "Bind key";
-    }
-
-    private void assignBind(int code) {
-        if (bindModule != null) {
-            bindModule.bind().set(code);
-            ModuleManager.save();
-            say(bindModule.name() + " → " + KeyNames.name(code), Theme.accent);
-        } else if (bindSetting != null) {
-            bindSetting.set(code);
-            ModuleManager.save();
-            say(bindSetting.label() + " → " + KeyNames.name(code), Theme.accent);
-        }
-        closeModal();
-    }
-
-    private void clearBind() {
-        if (bindModule != null) {
-            bindModule.bind().set(BindSetting.NONE);
-            ModuleManager.save();
-            say("Removed bind from " + bindModule.name());
-        } else if (bindSetting != null) {
-            bindSetting.set(BindSetting.NONE);
-            ModuleManager.save();
-            say("Removed bind from " + bindSetting.label());
-        }
-        closeModal();
-    }
-
-    private void drawBindModal(Canvas c, float mx, float my) {
-        float mw = Math.min(340f, screenW - 24f);
-        float mh = 152f;
-        modalW = mw;
-        modalH = mh;
-        modalX = (screenW - mw) * 0.5f;
-        modalY = (screenH - mh) * 0.5f;
-        Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 18f);
-        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(bindModalTitle(), TITLE_SIZE, mw - 64f), modalX + 18f, modalY + 24f,
-                TITLE_SIZE, Theme.TEXT);
-        c.icon(Icons.CLOSE, modalX + mw - 22f, modalY + 24f, 11f, Theme.TEXT_FAINT);
-        modalHits.add(new Hit(modalX + mw - 34f, modalY + 12f, 24f, 24f, this::closeModal));
-        List<String> lines = wrapText("Press a mouse button or a key — Esc cancels, the left button is reserved",
-                BODY_SIZE, mw - 36f, 3);
-        for (int i = 0; i < lines.size(); i++) {
-            c.text(Fonts.MONT, lines.get(i), modalX + 18f, modalY + 50f + i * 16f, BODY_SIZE, Theme.TEXT_DIM);
-        }
-        float bw = (mw - 36f - 8f) * 0.5f;
-        float by = modalY + mh - 14f - BTN_H;
-        float x1 = modalX + 18f;
-        boolean over1 = inside(mx, my, x1, by, bw, BTN_H);
-        c.rect(x1, by, bw, BTN_H, 10f, over1 ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
-        c.textCentered(Fonts.MONT_XB, "Reset", x1 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.TEXT);
-        modalHits.add(new Hit(x1, by, bw, BTN_H, this::clearBind));
-        float x2 = x1 + bw + 8f;
-        boolean over2 = inside(mx, my, x2, by, bw, BTN_H);
-        c.rect(x2, by, bw, BTN_H, 10f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MONT_XB, "Cancel", x2 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.ON_ACCENT);
-        modalHits.add(new Hit(x2, by, bw, BTN_H, this::closeModal));
-        if (over1 || over2) {
-            cursor = StandardCursors.POINTING_HAND;
+        for (Setting s : m.getSettings()) {
+            updateSettingAnimations(s, smooth, animSpeed, dt);
         }
     }
 
-    // ---- colour picker modal
-
-    private void openPicker(ColorSetting color) {
-        pickSetting = color;
-        int argb = color.argb();
-        float[] hsv = Colors.toHsv(0xFF000000 | (argb & 0xFFFFFF));
-        pickHue = hsv[0];
-        pickSat = hsv[1];
-        pickVal = hsv[2];
-        pickAlpha = ((argb >>> 24) & 0xFF) / 255f;
-        pickAlphaOn = color.hasAlpha();
-        pickDrag = 0;
-        setModal(Modal.PICKER);
-        closeMenu();
-    }
-
-    private int pickArgb() {
-        int rgb = Colors.hsv(pickHue, pickSat, pickVal) & 0xFFFFFF;
-        int a = pickAlphaOn ? Math.round(clamp(pickAlpha, 0f, 1f) * 255f) : 255;
-        return (a << 24) | rgb;
-    }
-
-    private void applyPick() {
-        if (pickSetting != null) {
-            pickSetting.set(pickArgb());
-        }
-    }
-
-    private void drawPickerModal(Canvas c, float mx, float my) {
-        float mw = Math.min(300f, screenW - 24f);
-        float mh = pickAlphaOn ? 348f : 316f;
-        modalW = mw;
-        modalH = mh;
-        modalX = (screenW - mw) * 0.5f;
-        modalY = (screenH - mh) * 0.5f;
-        Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 18f);
-        String title = pickSetting == null ? "Colour" : pickSetting.label();
-        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(title, TITLE_SIZE, mw - 110f), modalX + 18f, modalY + 24f,
-                TITLE_SIZE, Theme.TEXT);
-        c.icon(Icons.CLOSE, modalX + mw - 22f, modalY + 24f, 11f, Theme.TEXT_FAINT);
-        modalHits.add(new Hit(modalX + mw - 34f, modalY + 12f, 24f, 24f, this::closeModal));
-        String hex = String.format(Locale.ROOT, pickAlphaOn ? "#%08X" : "#%06X", pickArgb());
-        c.textRight(Fonts.MONO, hex, modalX + mw - 42f, modalY + 24f, META_SIZE, Theme.TEXT_DIM);
-
-        float pad = 18f;
-        float innerW = mw - pad * 2f;
-        pickSvX = modalX + pad;
-        pickSvY = modalY + 42f;
-        pickSvW = innerW;
-        pickSvH = 118f;
-        c.saturationValueField(Shape.rect(pickSvX, pickSvY, pickSvW, pickSvH, 10f), Colors.hsv(pickHue, 1f, 1f));
-        float kx = pickSvX + pickSat * pickSvW;
-        float ky = pickSvY + (1f - pickVal) * pickSvH;
-        c.circle(kx, ky, 6f, Theme.KNOB);
-        c.circle(kx, ky, 3.8f, Colors.hsv(pickHue, pickSat, pickVal));
-        modalHits.add(new Hit(pickSvX, pickSvY, pickSvW, pickSvH, null));
-
-        pickHueX = modalX + pad;
-        pickHueY = pickSvY + pickSvH + 12f;
-        pickHueW = innerW;
-        pickHueH = 12f;
-        c.hueBar(Shape.rect(pickHueX, pickHueY, pickHueW, pickHueH, pickHueH * 0.5f));
-        float hr = pickHueH * 0.5f;
-        float hx = pickHueX + hr + pickHue * (pickHueW - pickHueH);
-        c.circle(hx, pickHueY + hr, 6.4f, Theme.KNOB);
-        c.circle(hx, pickHueY + hr, 4.4f, Colors.hsv(pickHue, 1f, 1f));
-        modalHits.add(new Hit(pickHueX, pickHueY - 4f, pickHueW, pickHueH + 8f, null));
-
-        float nextY = pickHueY + pickHueH + 12f;
-        if (pickAlphaOn) {
-            pickAlphaX = modalX + pad;
-            pickAlphaY = nextY;
-            pickAlphaW = innerW;
-            pickAlphaH = 12f;
-            c.alphaBar(Shape.rect(pickAlphaX, pickAlphaY, pickAlphaW, pickAlphaH, 6f), Colors.hsv(pickHue, pickSat, pickVal), 5f);
-            float ar = pickAlphaH * 0.5f;
-            float ax = pickAlphaX + ar + pickAlpha * (pickAlphaW - pickAlphaH);
-            c.circle(ax, pickAlphaY + ar, 6.4f, Theme.KNOB);
-            c.circle(ax, pickAlphaY + ar, 4.4f, pickArgb());
-            modalHits.add(new Hit(pickAlphaX, pickAlphaY - 4f, pickAlphaW, pickAlphaH + 8f, null));
-            nextY += pickAlphaH + 10f;
-        }
-
-        float dotY = nextY + 8f;
-        float step = innerW / QUICK_COLOURS.length;
-        for (int i = 0; i < QUICK_COLOURS.length; i++) {
-            float dx = modalX + pad + step * i + step * 0.5f;
-            boolean over = inside(mx, my, dx - 8f, dotY - 8f, 16f, 16f);
-            boolean match = ((QUICK_COLOURS[i] & 0xFFFFFF) == (pickArgb() & 0xFFFFFF));
-            c.circle(dx, dotY, 6f, QUICK_COLOURS[i]);
-            if (match || over) {
-                c.ring(dx, dotY, 7.4f, 1.4f, Theme.TEXT);
+    private void updateSettingAnimations(Setting s, boolean smooth, float animSpeed, float dt) {
+        if (s instanceof BoolSetting bs) {
+            float bt = bs.getValue() ? 1.0f : 0.0f;
+            bs.setAnimProgress(smooth ? MathUtil.approach(bs.getAnimProgress(), bt, animSpeed, dt) : bt);
+            bs.setPressProgress(MathUtil.approach(bs.getPressProgress(), 0.0f, animSpeed * 1.4f, dt));
+        } else if (s instanceof NumberSetting ss) {
+            float st = ss.getFraction();
+            ss.setVisualFraction(smooth ? MathUtil.approach(ss.getVisualFraction(), st, animSpeed * 1.35f, dt) : st);
+        } else if (s instanceof ColorSetting cs) {
+            float ct = cs.isExpanded() ? 1.0f : 0.0f;
+            cs.setExpandProgress(smooth ? MathUtil.approach(cs.getExpandProgress(), ct, animSpeed, dt) : ct);
+        } else if (s instanceof MultiSetting ms) {
+            float mt = ms.isExpanded() ? 1.0f : 0.0f;
+            ms.setExpandProgress(smooth ? MathUtil.approach(ms.getExpandProgress(), mt, animSpeed, dt) : mt);
+        } else if (s instanceof ElementGroupSetting grp) {
+            updateSettingAnimations(grp.getToggleSetting(), smooth, animSpeed, dt);
+            float gt = grp.isExpanded() ? 1.0f : 0.0f;
+            grp.setExpandProgress(smooth ? MathUtil.approach(grp.getExpandProgress(), gt, animSpeed, dt) : gt);
+            for (Setting sub : grp.getSubSettings()) {
+                updateSettingAnimations(sub, smooth, animSpeed, dt);
             }
-            final int qc = QUICK_COLOURS[i];
-            modalHits.add(new Hit(dx - 8f, dotY - 8f, 16f, 16f, () -> {
-                float[] hsv = Colors.toHsv(qc);
-                pickHue = hsv[0];
-                pickSat = hsv[1];
-                pickVal = hsv[2];
-                applyPick();
+        }
+    }
+
+    private float computeCardHeight(Module m, boolean showDesc) {
+        boolean hasDesc = showDesc && m.displayDescription() != null && !m.displayDescription().isEmpty();
+        float headerBlockH = hasDesc ? 36.0f : 22.0f;
+
+        float settingsH = computeFullSettingsHeight(m);
+        float expand = m.getExpandAnim();
+        float expandedPart = (settingsH > 0.0f && expand > 0.002f)
+                ? (8.0f + settingsH) * expand
+                : 0.0f;
+
+        return CARD_PAD + headerBlockH + expandedPart + CARD_PAD;
+    }
+
+    private float computeFullSettingsHeight(Module m) {
+        float total = 0.0f;
+        int visibleCount = 0;
+        for (Setting s : m.getSettings()) {
+            if (!s.isVisible()) {
+                continue;
+            }
+            if (visibleCount > 0) {
+                total += SETTING_GAP;
+            }
+            total += computeSettingHeight(s);
+            visibleCount++;
+        }
+        return total;
+    }
+
+    private float computeSettingHeight(Setting s) {
+        if (s instanceof MultiSetting ms) {
+            return 26.0f + (4.0f + ms.options().size() * 22.0f + Math.max(0, ms.options().size() - 1) * 3.0f) * ms.getExpandProgress();
+        } else if (s instanceof StringSetting) {
+            return 26.0f;
+        } else if (s instanceof BoolSetting) {
+            return 24.0f;
+        } else if (s instanceof NumberSetting) {
+            return 32.0f;
+        } else if (s instanceof ModeSetting || s instanceof BindSetting) {
+            return 26.0f;
+        } else if (s instanceof ColorSetting cs) {
+            float drawerFull = cs.isAllowAlpha() ? 160.0f : 138.0f;
+            return 24.0f + drawerFull * cs.getExpandProgress();
+        } else if (s instanceof ActionSetting) {
+            return 28.0f;
+        } else if (s instanceof ElementGroupSetting grp) {
+            float subTotal = 0.0f;
+            int vis = 0;
+            for (Setting sub : grp.getSubSettings()) {
+                if (!sub.isVisible()) {
+                    continue;
+                }
+                if (vis > 0) {
+                    subTotal += 5.0f;
+                }
+                subTotal += computeSettingHeight(sub);
+                vis++;
+            }
+            float expandedH = subTotal > 0.0f ? (8.0f + subTotal) * grp.getExpandProgress() : 0.0f;
+            return 28.0f + expandedH;
+        }
+        return 24.0f;
+    }
+
+    private Cursor renderCard(
+            DrawContext context,
+            Module m,
+            float cardX, float cardY, float cardW, float cardH,
+            float lx, float ly, boolean mouseInViewport,
+            float dt, boolean smooth, float animSpeed,
+            float cardR, float ctrlR, float barR, float winR,
+            int accent, int cardFillAlpha, int cardBase, int controlBase,
+            int textPrimary, int textSecondary, int subtleHairline, boolean hasOutline, float masterAlpha,
+            Cursor cursor
+    ) {
+        boolean cardHovered = mouseInViewport && MathUtil.isHovered(lx, ly, cardX, cardY, cardW, cardH);
+        float hovTarget = cardHovered ? 1.0f : 0.0f;
+        m.setHoverAnim(smooth ? MathUtil.approach(m.getHoverAnim(), hovTarget, animSpeed, dt) : hovTarget);
+
+        int elevatedCard = ColorUtil.lerp(cardBase, controlBase, m.getHoverAnim() * 0.22f);
+        int fill = ColorUtil.withAlpha(elevatedCard, cardFillAlpha);
+        Render2DEngine.drawRoundedRect(context, cardX, cardY, cardW, cardH, cardR, fill);
+
+        boolean bindingThisModule = (listeningModule == m);
+        if (hasOutline || bindingThisModule) {
+            int borderCol;
+            if (bindingThisModule) {
+                borderCol = ColorUtil.multiplyAlpha(accent, 0.82f * masterAlpha);
+            } else if (!m.isAlwaysSettingsPanel() && m.getToggleAnim() > 0.05f) {
+                borderCol = ColorUtil.lerp(subtleHairline, ColorUtil.multiplyAlpha(accent, 0.38f * masterAlpha), m.getToggleAnim());
+            } else {
+                borderCol = subtleHairline;
+            }
+            Render2DEngine.drawRoundedOutline(context, cardX, cardY, cardW, cardH, cardR, 1.0f, borderCol);
+        }
+
+        float innerX = cardX + CARD_PAD;
+        float innerW = cardW - CARD_PAD * 2.0f;
+        boolean showDesc = GuiSettings.INSTANCE.showDescriptions.getValue()
+                && m.displayDescription() != null && !m.displayDescription().isEmpty();
+        float headerH = showDesc ? 36.0f : 22.0f;
+        float headerY = cardY + CARD_PAD;
+
+        if (m.isAlwaysSettingsPanel()) {
+            String secIcon = switch (m.name()) {
+                case "Цвета поверхностей", "Типографика и контур" -> "palette";
+                case "Форма и шейдер блюра" -> "layers";
+                default -> "settings_2";
+            };
+            FontManager.SEMIBOLD.drawVCentered(context, m.getName(), innerX, headerY, 20.0f, 13.0f, textPrimary);
+            IconManager.drawIcon(context, secIcon, innerX + innerW - 14.0f, headerY + 3.0f, 14.0f, ColorUtil.multiplyAlpha(accent, masterAlpha));
+            if (showDesc) {
+                String trimmedDesc = FontManager.REGULAR.trimToWidth(m.displayDescription(), innerW, 11.0f);
+                FontManager.REGULAR.drawVCentered(context, trimmedDesc, innerX, headerY + 20.0f, 15.0f, 11.0f, textSecondary);
+            }
+        } else {
+            float swX = innerX + innerW - 38.0f;
+            float swY = headerY + 1.0f;
+            boolean hasSettings = m.hasVisibleSettings();
+
+            float rightControlsLeftX = hasSettings ? (swX - 18.0f) : swX;
+            if (bindingThisModule || m.hasKeyBind()) {
+                String bindText = bindingThisModule ? "..." : KeybindUtil.formatKey(m.getKeyBind());
+                float badgeW = FontManager.MONO.getWidth(bindText, 9.5f) + 10.0f;
+                float badgeH = 17.0f;
+                float badgeX = rightControlsLeftX - badgeW - 5.0f;
+                float badgeY = headerY + 2.5f;
+                int badgeBg = bindingThisModule
+                        ? ColorUtil.withAlphaFloat(ColorUtil.lerp(controlBase, accent, 0.25f), 0.96f * masterAlpha)
+                        : ColorUtil.multiplyAlpha(controlBase, 0.84f * masterAlpha);
+                Render2DEngine.drawRoundedRect(context, badgeX, badgeY, badgeW, badgeH, Math.min(5.0f, ctrlR), badgeBg);
+                Render2DEngine.drawRoundedOutline(context, badgeX, badgeY, badgeW, badgeH, Math.min(5.0f, ctrlR), 1.0f,
+                        bindingThisModule ? ColorUtil.multiplyAlpha(accent, 0.85f * masterAlpha) : subtleHairline);
+                FontManager.MONO.drawCentered(context, bindText, badgeX + badgeW * 0.5f, badgeY, badgeH, 9.5f,
+                        bindingThisModule ? ColorUtil.multiplyAlpha(accent, masterAlpha) : textSecondary);
+                rightControlsLeftX = badgeX;
+            }
+
+            float titleMaxW = Math.max(36.0f, rightControlsLeftX - innerX - 6.0f);
+            int nameColor = ColorUtil.lerp(
+                    ColorUtil.lerp(textSecondary, textPrimary, 0.65f),
+                    textPrimary,
+                    m.getToggleAnim()
+            );
+            String trimmedName = FontManager.MEDIUM.trimToWidth(Lang.t(m.getName()), titleMaxW, 13.5f);
+            FontManager.MEDIUM.drawVCentered(context, trimmedName, innerX, headerY, 22.0f, 13.5f, nameColor);
+
+            if (showDesc) {
+                String descHint = bindingThisModule ? "Нажмите клавишу (ESC — убрать)" : m.displayDescription();
+                String trimmedDesc = FontManager.REGULAR.trimToWidth(descHint, innerW - 42.0f, 11.0f);
+                FontManager.REGULAR.drawVCentered(context, trimmedDesc, innerX, headerY + 20.0f, 15.0f, 11.0f,
+                        bindingThisModule ? ColorUtil.multiplyAlpha(accent, masterAlpha) : textSecondary);
+            }
+
+            if (hasSettings) {
+                String chev = m.isExpanded() ? "chevron_down" : "chevron_right";
+                IconManager.drawIcon(context, chev, swX - 18.0f, headerY + 4.5f, 12.5f, textSecondary);
+            }
+
+            Render2DEngine.drawIos27Switch(
+                    context, swX, swY,
+                    m.getToggleAnim(), m.getPressAnim(),
+                    winR, accent, controlBase, subtleHairline, masterAlpha
+            );
+
+            boolean headerHovered = mouseInViewport && MathUtil.isHovered(lx, ly, cardX, cardY, cardW, CARD_PAD + headerH + 4.0f);
+            if (headerHovered) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+
+            final float chevronSplitX = hasSettings ? (swX - 22.0f) : swX;
+            hitBoxes.add(new HitBox(cardX, cardY, cardW, CARD_PAD + headerH + 4.0f, true, (btn, mx, my) -> {
+                if (btn == 2) {
+                    listeningKeybindSetting = null;
+                    listeningModule = (listeningModule == m) ? null : m;
+                    return true;
+                } else if (btn == 1) {
+                    if (m.settingsOnPage()) {
+                        selectPage(Page.AMBIENCE);
+                        return true;
+                    }
+                    m.toggleExpanded();
+                    return true;
+                } else if (btn == 0) {
+                    if (m.settingsOnPage()) {
+                        selectPage(Page.AMBIENCE);
+                        return true;
+                    }
+                    if (hasSettings && mx >= chevronSplitX && mx < swX - 2.0f) {
+                        m.toggleExpanded();
+                    } else {
+                        m.setPressAnim(1.0f);
+                        m.toggle();
+                    }
+                    return true;
+                }
+                return false;
             }));
         }
 
-        float bw = (innerW - 8f) * 0.5f;
-        float by = modalY + mh - 14f - BTN_H;
-        float b1 = modalX + pad;
-        boolean overReset = inside(mx, my, b1, by, bw, BTN_H);
-        c.rect(b1, by, bw, BTN_H, 10f, overReset ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
-        c.textCentered(Fonts.MONT_XB, "Reset", b1 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.TEXT);
-        modalHits.add(new Hit(b1, by, bw, BTN_H, () -> {
-            if (pickSetting != null) {
-                pickSetting.reset();
-                openPickerRefresh();
-            }
-        }));
-        float b2 = b1 + bw + 8f;
-        boolean overDone = inside(mx, my, b2, by, bw, BTN_H);
-        c.rect(b2, by, bw, BTN_H, 10f, overDone ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MONT_XB, "Done", b2 + bw * 0.5f, by + BTN_H * 0.5f, BODY_SIZE, Theme.ON_ACCENT);
-        modalHits.add(new Hit(b2, by, bw, BTN_H, this::closeModal));
-        if (overReset || overDone) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-        if (inside(mx, my, pickSvX, pickSvY, pickSvW, pickSvH) || pickDrag != 0) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-    }
+        // Render Settings Rows when expanded
+        float expand = m.getExpandAnim();
+        float fullSettingsH = computeFullSettingsHeight(m);
+        if (fullSettingsH > 0.0f && expand > 0.005f) {
+            float settingsTopY = headerY + headerH + 8.0f;
+            float visibleClipH = fullSettingsH * expand;
 
-    private void openPickerRefresh() {
-        if (pickSetting == null) {
-            return;
-        }
-        int argb = pickSetting.argb();
-        float[] hsv = Colors.toHsv(0xFF000000 | (argb & 0xFFFFFF));
-        pickHue = hsv[0];
-        pickSat = hsv[1];
-        pickVal = hsv[2];
-        pickAlpha = ((argb >>> 24) & 0xFF) / 255f;
-    }
+            Render2DEngine.pushScissor(context, cardX + 2.0f, settingsTopY - 2.0f, cardW - 4.0f, visibleClipH + 4.0f);
 
-    // ---- prompt modal (new / rename config)
-
-    private void drawPromptModal(Canvas c, float mx, float my) {
-        String title;
-        String hint;
-        String confirmLabel;
-        if (promptKind == PromptKind.RENAME_CONFIG) {
-            title = "Rename config";
-            hint = "Type a name for the config";
-            confirmLabel = "Rename";
-        } else {
-            title = "New config";
-            hint = "Configs keep the modules, values, binds and the theme";
-            confirmLabel = "Create";
-        }
-        float mw = Math.min(360f, screenW - 24f);
-        float mh = 150f;
-        modalW = mw;
-        modalH = mh;
-        modalX = (screenW - mw) * 0.5f;
-        modalY = (screenH - mh) * 0.5f;
-        Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 18f);
-        c.text(Fonts.MONT_XB, title, modalX + 18f, modalY + 23f, TITLE_SIZE, Theme.TEXT);
-        c.text(Fonts.MONT, Fonts.MONT.trim(hint, SMALL_SIZE, mw - 36f), modalX + 18f, modalY + 43f, SMALL_SIZE,
-                Theme.TEXT_FAINT);
-        float fx = modalX + 18f;
-        float fy = modalY + 58f;
-        float fw = mw - 36f;
-        drawInputField(c, fx, fy, fw, 34f, promptInput, promptCaret % 1f < 0.55f,
-                promptError.isEmpty() ? Colors.alpha(Theme.accent, 0.55f) : Colors.alpha(Theme.WARN, 0.8f), mx, my);
-        if (!promptError.isEmpty()) {
-            c.text(Fonts.MONT, Fonts.MONT.trim(promptError, SMALL_SIZE, fw), fx, fy + 47f, SMALL_SIZE, Theme.WARN);
-        }
-        float bw = (fw - 8f) * 0.5f;
-        float by = modalY + mh - 14f - 30f;
-        float x1 = fx;
-        boolean over1 = inside(mx, my, x1, by, bw, 30f);
-        c.rect(x1, by, bw, 30f, 10f, over1 ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
-        c.textCentered(Fonts.MONT_XB, "Cancel", x1 + bw * 0.5f, by + 15f, BODY_SIZE, Theme.TEXT);
-        modalHits.add(new Hit(x1, by, bw, 30f, this::closeModal));
-        float x2 = x1 + bw + 8f;
-        boolean over2 = inside(mx, my, x2, by, bw, 30f);
-        c.rect(x2, by, bw, 30f, 10f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MONT_XB, confirmLabel, x2 + bw * 0.5f, by + 15f, BODY_SIZE, Theme.ON_ACCENT);
-        modalHits.add(new Hit(x2, by, bw, 30f, this::submitPrompt));
-        if (over1 || over2) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-    }
-
-    /** One-line editable field bound to a buffer that takes characters from the prompt. */
-    private void drawInputField(Canvas c, float x, float y, float w, float h, StringBuilder buffer, boolean caret,
-                                int border, float mx, float my) {
-        Shape field = Shape.rect(x, y, w, h, 9f);
-        c.fill(field, Theme.WELL);
-        c.stroke(field, 1f, border);
-        String value = buffer.toString();
-        float cy = y + h * 0.5f;
-        c.pushClip(x + 8f, y, w - 16f, h);
-        float adv = c.text(Fonts.MONT, value, x + 10f, cy, BODY_SIZE, Theme.TEXT);
-        if (caret) {
-            c.rect(x + 10f + adv + 1f, cy - 7f, 1f, 14f, 0.5f, Theme.accent);
-        }
-        c.popClip();
-        if (inside(mx, my, x, y, w, h)) {
-            cursor = StandardCursors.IBEAM;
-        }
-    }
-
-    // ---- editable text setting prompt
-
-    private void openStringPrompt(StringSetting str) {
-        promptSetting = str;
-        promptInput.setLength(0);
-        promptInput.append(str.get() == null ? "" : str.get());
-        promptError = "";
-        promptCaret = 0f;
-        setModal(Modal.STRING);
-        closeMenu();
-    }
-
-    private void drawStringModal(Canvas c, float mx, float my) {
-        String title = promptSetting == null ? "" : promptSetting.label();
-        String hint = promptSetting == null || promptSetting.getDescription() == null
-                ? "" : promptSetting.getDescription();
-        float mw = Math.min(340f, screenW - 24f);
-        float mh = 134f;
-        modalW = mw;
-        modalH = mh;
-        modalX = (screenW - mw) * 0.5f;
-        modalY = (screenH - mh) * 0.5f;
-        Shape box = Shape.rect(modalX, modalY, mw, mh, 14f);
-        Glass.pane(c, box, 18f);
-        c.text(Fonts.MONT_XB, Fonts.MONT_XB.trim(title, TITLE_SIZE, mw - 64f), modalX + 18f, modalY + 23f,
-                TITLE_SIZE, Theme.TEXT);
-        c.icon(Icons.CLOSE, modalX + mw - 22f, modalY + 23f, 11f, Theme.TEXT_FAINT);
-        modalHits.add(new Hit(modalX + mw - 34f, modalY + 11f, 24f, 24f, this::closeModal));
-        if (!hint.isEmpty()) {
-            c.text(Fonts.MONT, Fonts.MONT.trim(hint, SMALL_SIZE, mw - 36f), modalX + 18f, modalY + 42f, SMALL_SIZE,
-                    Theme.TEXT_FAINT);
-        }
-        float fx = modalX + 18f;
-        float fy = modalY + 56f;
-        float fw = mw - 36f;
-        drawInputField(c, fx, fy, fw, 32f, promptInput, promptCaret % 1f < 0.55f,
-                promptError.isEmpty() ? Colors.alpha(Theme.accent, 0.55f) : Colors.alpha(Theme.WARN, 0.8f), mx, my);
-        if (!promptError.isEmpty()) {
-            c.text(Fonts.MONT, Fonts.MONT.trim(promptError, SMALL_SIZE, fw), fx, fy + 41f, SMALL_SIZE, Theme.WARN);
-        }
-        float bw = (fw - 8f) * 0.5f;
-        float by = modalY + mh - 12f - 28f;
-        float x1 = fx;
-        boolean over1 = inside(mx, my, x1, by, bw, 28f);
-        c.rect(x1, by, bw, 28f, 10f, over1 ? Colors.alpha(Theme.TEXT, 0.10f) : Colors.alpha(Theme.TEXT, 0.045f));
-        c.textCentered(Fonts.MONT_XB, "Cancel", x1 + bw * 0.5f, by + 14f, BODY_SIZE, Theme.TEXT);
-        modalHits.add(new Hit(x1, by, bw, 28f, this::closeModal));
-        float x2 = x1 + bw + 8f;
-        boolean over2 = inside(mx, my, x2, by, bw, 28f);
-        c.rect(x2, by, bw, 28f, 10f, over2 ? Colors.lerp(Theme.accent, Theme.TEXT, 0.12f) : Theme.accent);
-        c.textCentered(Fonts.MONT_XB, "Save", x2 + bw * 0.5f, by + 14f, BODY_SIZE, Theme.ON_ACCENT);
-        modalHits.add(new Hit(x2, by, bw, 28f, this::submitPrompt));
-        if (over1 || over2) {
-            cursor = StandardCursors.POINTING_HAND;
-        }
-    }
-
-    private void submitPrompt() {
-        if (modal == Modal.STRING) {
-            String value = promptInput.toString().trim();
-            if (value.isEmpty() && promptSetting != null && promptSetting.defaultValue() != null
-                    && !promptSetting.defaultValue().isEmpty()) {
-                promptError = "The value cannot be empty";
-                return;
-            }
-            if (promptSetting != null) {
-                // the setting sanitises the text itself (length, character filter, empty fallback)
-                promptSetting.set(value);
-                say(promptSetting.label() + " · " + promptSetting.get());
-            }
-            closeModal();
-            return;
-        }
-        String name = promptInput.toString().trim();
-        String refusal = ConfigManager.refusal(name);
-        if (refusal != null) {
-            promptError = refusal;
-            return;
-        }
-        if (promptKind == PromptKind.NEW_CONFIG) {
-            if (ConfigManager.save(name)) {
-                say("Saved config " + name, Theme.accent);
-                closeModal();
-            } else {
-                promptError = ConfigManager.writeRefusal(name);
-            }
-        } else {
-            String from = promptTarget;
-            if (from == null || !ConfigManager.rename(from, name)) {
-                promptError = ConfigManager.writeRefusal(name);
-                return;
-            }
-            say("Renamed " + from + " to " + name, Theme.accent);
-            closeModal();
-        }
-    }
-
-    // ---------------------------------------------------------------- input: mouse
-
-    /** Ends a column drag; a click on a title bar without movement still counts as no move. */
-    private void endDrag() {
-        dragPanel = null;
-        panelMoved = false;
-    }
-
-    private Panel panelAt(float mx, float my) {
-        Panel hit = null;
-        for (Panel pn : panels) {
-            if (inside(mx, my, pn.x, pn.y, pn.w, pn.h)) {
-                hit = pn;
-                if (pn == dragPanel) {
-                    return pn;
+            float sy = settingsTopY;
+            for (Setting s : m.getSettings()) {
+                if (!s.isVisible()) {
+                    continue;
                 }
+                float sh = computeSettingHeight(s);
+                boolean interactive = expand > 0.85f && mouseInViewport;
+
+                cursor = renderSingleSetting(
+                        context, m, s, innerX, sy, innerW, sh,
+                        lx, ly, interactive, dt, smooth, animSpeed,
+                        ctrlR, barR, winR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor
+                );
+
+                sy += sh + SETTING_GAP;
             }
+
+            Render2DEngine.popScissor(context);
         }
-        return hit;
+
+        return cursor;
     }
 
-    /** The row under the pointer, or null. Only rows of panels on top of the stack count. */
-    private Module rowAt(float mx, float my) {
-        Module found = null;
-        for (int i = hits.size() - 1; i >= 0; i--) {
-            Hit h = hits.get(i);
-            if (h.action instanceof RowHit row && inside(mx, my, h.x, h.y, h.w, h.h)) {
-                found = row.module;
-                break;
-            }
+    private Cursor renderSingleSetting(
+            DrawContext context,
+            Module ownerModule,
+            Setting s,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive, float dt, boolean smooth, float animSpeed,
+            float ctrlR, float barR, float winR,
+            int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        if (s instanceof MultiSetting) {
+            return renderMultiSetting(context, (MultiSetting) s, x, y, w, h, lx, ly, interactive, ctrlR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor);
+        } else if (s instanceof StringSetting) {
+            return renderStringSetting(context, (StringSetting) s, x, y, w, h, lx, ly, interactive, ctrlR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor);
+        } else if (s instanceof BoolSetting bs) {
+            return renderBooleanSetting(context, bs, x, y, w, h, lx, ly, interactive, winR, accent, controlBase, textPrimary, subtleHairline, masterAlpha, cursor);
+        } else if (s instanceof NumberSetting ss) {
+            return renderSliderSetting(context, ss, x, y, w, h, lx, ly, interactive, barR, winR, accent, controlBase, textPrimary, textSecondary, masterAlpha, cursor);
+        } else if (s instanceof ModeSetting ms) {
+            return renderModeSetting(context, ms, x, y, w, h, lx, ly, interactive, ctrlR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor);
+        } else if (s instanceof BindSetting ks) {
+            return renderKeybindSetting(context, ks, x, y, w, h, lx, ly, interactive, dt, smooth, animSpeed, ctrlR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor);
+        } else if (s instanceof ColorSetting cs) {
+            return renderColorSetting(context, cs, x, y, w, h, lx, ly, interactive, ctrlR, barR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor);
+        } else if (s instanceof ActionSetting as) {
+            return renderActionSetting(context, as, x, y, w, h, lx, ly, interactive, dt, smooth, animSpeed, ctrlR, accent, controlBase, textPrimary, subtleHairline, masterAlpha, cursor);
+        } else if (s instanceof ElementGroupSetting grp) {
+            return renderElementGroupSetting(context, ownerModule, grp, x, y, w, h, lx, ly, interactive, dt, smooth, animSpeed, ctrlR, barR, winR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor);
         }
-        return found;
-    }
-
-    /** Each row hit carries its module, so the same table serves every mouse button. */
-    private record RowHit(Module module) implements Runnable {
-        @Override
-        public void run() {
-        }
-    }
-
-    private void clickRow(Module m) {
-        toggleModule(m, !m.isEnabled());
-        if (!m.isEnabled()) {
-            if (m.name().equals(openName)) {
-                foldSheet();
-            }
-            return;
-        }
-        // a module that has settings unfolds them from its row as soon as it is turned on
-        if (!visibleSettings(m).isEmpty()) {
-            cycleOpen(m);
-        }
-    }
-
-    private void toggleModule(Module m, boolean on) {
-        if (m == null || m.isSettingsOnly() || m.isEnabled() == on) {
-            return;
-        }
-        m.setEnabled(on);
-        hoverHintAnim.snap(0f);
-    }
-
-    /** Opens the settings of the module, or folds them away when it is already open. */
-    private void toggleOpen(Module m) {
-        buildPanels();
-        if (m.name().equals(openName)) {
-            foldSheet();
-            return;
-        }
-        cycleOpen(m);
-    }
-
-    /** Closes the open settings sheet, letting it fold back under its row instead of vanishing. */
-    private void foldSheet() {
-        if (openName != null && unfold.get(openName) != null && unfold.get(openName).get() > 0.002f) {
-            unfoldOut.add(openName);
-        }
-        openName = null;
+        return cursor;
     }
 
     /**
-     * Switches the open module to {@code m}. The sheet unfolds away from the row edge: downward
-     * when the row sits in the upper part of the column, upward when it sits near the bottom.
+     * Renders a compact per-element HUD row (Icon + Title + Settings Drawer Toggle + iOS 27 Switch)
+     * with accordion expansion so only the chosen HUD element's settings occupy vertical space.
      */
-    private void cycleOpen(Module m) {
-        buildPanels();
-        boolean down = true;
-        for (Panel pn : panels) {
-            if (pn.search || pn.cat != m.category()) {
-                continue;
-            }
-            int index = pn.list.indexOf(m);
-            if (index >= 0) {
-                float rowTop = HEAD_H + 5f + index * ROW_H;
-                float viewH = pn.bodyH > 0f ? pn.bodyH : panelMaxHeight(pn.y, BOTTOM_CLEAR) - HEAD_H;
-                down = rowTop < HEAD_H + 5f + viewH * 0.52f;
-            }
+    private Cursor renderElementGroupSetting(
+            DrawContext context,
+            Module ownerModule,
+            ElementGroupSetting grp,
+            float x, float y, float w, float totalH,
+            float lx, float ly, boolean interactive, float dt, boolean smooth, float animSpeed,
+            float ctrlR, float barR, float winR,
+            int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        float rowH = 28.0f;
+        BoolSetting toggle = grp.getToggleSetting();
+        boolean rowHovered = interactive && MathUtil.isHovered(lx, ly, x, y, w, rowH);
+        if (rowHovered) {
+            cursor = StandardCursors.POINTING_HAND;
         }
-        unfoldDown.put(m.name(), down);
-        if (openName != null && !openName.equals(m.name())
-                && unfold.get(openName) != null && unfold.get(openName).get() > 0.002f) {
-            unfoldOut.add(openName);
+        float hTarget = (rowHovered || grp.isExpanded()) ? 1.0f : 0.0f;
+        grp.setHoverProgress(smooth ? MathUtil.approach(grp.getHoverProgress(), hTarget, animSpeed, dt) : hTarget);
+
+        int rowBg = ColorUtil.withAlphaFloat(
+                ColorUtil.lerp(controlBase, accent, grp.isExpanded() ? 0.12f : 0.0f),
+                (0.55f + 0.25f * grp.getHoverProgress()) * ColorUtil.alphaFloat(controlBase) * masterAlpha
+        );
+        Render2DEngine.drawRoundedRect(context, x, y, w, rowH, ctrlR, rowBg);
+        if (grp.getHoverProgress() > 0.04f) {
+            Render2DEngine.drawRoundedOutline(
+                    context, x, y, w, rowH, ctrlR, 1.0f,
+                    ColorUtil.lerp(subtleHairline, ColorUtil.multiplyAlpha(accent, 0.42f * masterAlpha), grp.getHoverProgress())
+            );
         }
-        Spring spring = unfold.computeIfAbsent(m.name(), k -> new Spring(0f, 150f, 24f));
-        spring.snap(0f);
-        openName = m.name();
-        scrollIntoView(m);
+
+        int iconCol = toggle.getValue()
+                ? ColorUtil.multiplyAlpha(accent, masterAlpha)
+                : textSecondary;
+        IconManager.drawIcon(context, grp.getIconName(), x + 8.0f, y + (rowH - 13.0f) * 0.5f, 13.0f, iconCol);
+
+        float swX = x + w - 42.0f;
+        float swY = y + (rowH - 20.0f) * 0.5f;
+        boolean hasSubs = grp.hasVisibleSubSettings();
+
+        if (hasSubs) {
+            String chev = grp.isExpanded() ? "chevron_down" : "sliders";
+            int gearCol = grp.isExpanded() ? ColorUtil.multiplyAlpha(accent, masterAlpha) : textSecondary;
+            IconManager.drawIcon(context, chev, swX - 18.0f, y + (rowH - 12.0f) * 0.5f, 12.0f, gearCol);
+        }
+
+        float maxTitleW = Math.max(36.0f, (hasSubs ? swX - 22.0f : swX - 6.0f) - (x + 26.0f));
+        String title = FontManager.MEDIUM.trimToWidth(grp.label(), maxTitleW, 12.0f);
+        FontManager.MEDIUM.drawVCentered(
+                context, title, x + 26.0f, y, rowH, 12.0f,
+                toggle.getValue() ? textPrimary : textSecondary
+        );
+
+        Render2DEngine.drawIos27Switch(
+                context, swX, swY,
+                toggle.getAnimProgress(), toggle.getPressProgress(),
+                winR, accent, controlBase, subtleHairline, masterAlpha
+        );
+
+        if (interactive) {
+            hitBoxes.add(new HitBox(x, y, w, rowH, true, (btn, mx, my) -> {
+                if (btn == 1) {
+                    if (hasSubs) {
+                        toggleAccordionGroup(ownerModule, grp);
+                        return true;
+                    }
+                    return false;
+                } else if (btn == 0) {
+                    if (mx >= swX - 2.0f) {
+                        toggle.setPressProgress(1.0f);
+                        toggle.toggle();
+                        if (toggle == zombie.client.module.impl.Hud.INSTANCE.showNotifications && toggle.getValue()) {
+                            NotificationManager.INSTANCE.push("ntf.init", "Notifications", "активны", NotificationManager.Kind.ENABLE);
+                        }
+                    } else if (hasSubs) {
+                        toggleAccordionGroup(ownerModule, grp);
+                    } else {
+                        toggle.setPressProgress(1.0f);
+                        toggle.toggle();
+                    }
+                    return true;
+                }
+                return false;
+            }));
+        }
+
+        float exp = grp.getExpandProgress();
+        if (hasSubs && exp > 0.01f) {
+            float subTop = y + rowH + 6.0f;
+            float clipH = Math.max(0.0f, totalH - rowH - 4.0f);
+            Render2DEngine.pushScissor(context, x - 1.0f, subTop - 2.0f, w + 2.0f, clipH + 4.0f);
+
+            // Clean vertical left guide line for nested element settings
+            Render2DEngine.drawRoundedRect(
+                    context, x + 4.0f, subTop + 2.0f, 2.0f, Math.max(4.0f, clipH - 4.0f), 1.0f,
+                    ColorUtil.multiplyAlpha(accent, 0.48f * exp * masterAlpha)
+            );
+
+            float sx = x + 11.0f;
+            float sw = w - 13.0f;
+            float sy = subTop;
+            boolean subInteractive = interactive && exp > 0.85f;
+
+            for (Setting sub : grp.getSubSettings()) {
+                if (!sub.isVisible()) {
+                    continue;
+                }
+                float sh = computeSettingHeight(sub);
+                cursor = renderSingleSetting(
+                        context, ownerModule, sub, sx, sy, sw, sh,
+                        lx, ly, subInteractive, dt, smooth, animSpeed,
+                        ctrlR, barR, winR, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha, cursor
+                );
+                sy += sh + 5.0f;
+            }
+
+            Render2DEngine.popScissor(context);
+        }
+
+        return cursor;
     }
 
-    /** Scrolls the column of an open module so its row and the settings under (or over) it stay in view. */
-    private void scrollIntoView(Module m) {
-        for (Panel pn : panels) {
-            if (pn.search || pn.cat != m.category()) {
-                continue;
+    private static void toggleAccordionGroup(Module owner, ElementGroupSetting clicked) {
+        boolean next = !clicked.isExpanded();
+        if (next && owner != null) {
+            for (Setting s : owner.getSettings()) {
+                if (s instanceof ElementGroupSetting other && other != clicked) {
+                    other.setExpanded(false);
+                }
             }
-            List<Setting<?>> list = visibleSettings(m);
-            boolean down = unfoldDown.getOrDefault(m.name(), Boolean.TRUE);
-            float top = 0f;
-            for (Module row : pn.list) {
-                if (row.name().equals(m.name())) {
+        }
+        clicked.setExpanded(next);
+    }
+
+    private Cursor renderKeybindSetting(
+            DrawContext context,
+            BindSetting ks,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive, float dt, boolean smooth, float animSpeed,
+            float ctrlR, int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        boolean listening = (listeningKeybindSetting == ks);
+        String keyStr = listening ? "Нажмите..." : ks.formatKey();
+        float textW = FontManager.MONO.getWidth(keyStr, 10.5f);
+        float pillW = Math.max(50.0f, textW + 16.0f);
+        float pillH = 21.0f;
+        float pillX = x + w - pillW;
+        float pillY = y + (h - pillH) * 0.5f;
+
+        String label = FontManager.REGULAR.trimToWidth(ks.label(), w - pillW - 8.0f, 12.0f);
+        FontManager.REGULAR.drawVCentered(context, label, x, y, h, 12.0f, textPrimary);
+
+        boolean hovered = interactive && MathUtil.isHovered(lx, ly, pillX, pillY, pillW, pillH);
+        if (hovered) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+        float hTarget = (listening || hovered) ? 1.0f : 0.0f;
+        ks.setHoverAnim(smooth ? MathUtil.approach(ks.getHoverAnim(), hTarget, animSpeed, dt) : hTarget);
+
+        int bg = listening
+                ? ColorUtil.withAlphaFloat(ColorUtil.lerp(controlBase, accent, 0.22f), 0.96f * masterAlpha)
+                : ColorUtil.multiplyAlpha(controlBase, (0.78f + 0.18f * ks.getHoverAnim()) * masterAlpha);
+        Render2DEngine.drawRoundedRect(context, pillX, pillY, pillW, pillH, ctrlR, bg);
+        Render2DEngine.drawRoundedOutline(
+                context, pillX, pillY, pillW, pillH, ctrlR, 1.0f,
+                listening ? ColorUtil.multiplyAlpha(accent, 0.85f * masterAlpha)
+                        : ColorUtil.lerp(subtleHairline, ColorUtil.multiplyAlpha(accent, 0.45f * masterAlpha), ks.getHoverAnim())
+        );
+
+        FontManager.MONO.drawCentered(
+                context, keyStr, pillX + pillW * 0.5f, pillY, pillH, 10.5f,
+                listening ? ColorUtil.multiplyAlpha(accent, masterAlpha) : (hovered ? textPrimary : textSecondary)
+        );
+
+        if (interactive) {
+            hitBoxes.add(new HitBox(x, y, w, h, true, (btn, mx, my) -> {
+                if (btn == 0 || btn == 2) {
+                    listeningModule = null;
+                    listeningKeybindSetting = (listeningKeybindSetting == ks) ? null : ks;
+                    return true;
+                } else if (btn == 1) {
+                    ks.reset();
+                    syncClickGuiBind();
+                    return true;
+                }
+                return false;
+            }));
+        }
+        return cursor;
+    }
+
+    private Cursor renderBooleanSetting(
+            DrawContext context,
+            BoolSetting bs,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive,
+            float winR, int accent, int controlBase, int textPrimary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        String label = FontManager.REGULAR.trimToWidth(bs.label(), w - 44.0f, 12.0f);
+        FontManager.REGULAR.drawVCentered(context, label, x, y, h, 12.0f, textPrimary);
+
+        float swX = x + w - 38.0f;
+        float swY = y + (h - 20.0f) * 0.5f;
+        Render2DEngine.drawIos27Switch(
+                context, swX, swY,
+                bs.getAnimProgress(), bs.getPressProgress(),
+                winR, accent, controlBase, subtleHairline, masterAlpha
+        );
+
+        if (interactive) {
+            if (MathUtil.isHovered(lx, ly, x, y, w, h)) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+            hitBoxes.add(new HitBox(x, y, w, h, true, (btn, mx, my) -> {
+                if (btn == 0) {
+                    bs.setPressProgress(1.0f);
+                    bs.toggle();
+                    return true;
+                }
+                return false;
+            }));
+        }
+        return cursor;
+    }
+
+    private Cursor renderSliderSetting(
+            DrawContext context,
+            NumberSetting ss,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive,
+            float barR, float winR, int accent, int controlBase, int textPrimary, int textSecondary, float masterAlpha,
+            Cursor cursor
+    ) {
+        String valText = ss.formatValue();
+        float valW = FontManager.MONO.getWidth(valText, 11.0f);
+        String label = FontManager.REGULAR.trimToWidth(ss.label(), w - valW - 8.0f, 12.0f);
+
+        boolean draggingThis = (activeSlider == ss);
+        boolean hovered = interactive && MathUtil.isHovered(lx, ly, x, y, w, h);
+        if (hovered || draggingThis) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+
+        FontManager.REGULAR.drawVCentered(context, label, x, y, 15.0f, 12.0f, textPrimary);
+        int readoutCol = draggingThis ? ColorUtil.multiplyAlpha(accent, masterAlpha) : textSecondary;
+        FontManager.MONO.drawVCentered(context, valText, x + w - valW, y, 15.0f, 11.0f, readoutCol);
+
+        float trackY = y + 20.5f;
+        float trackH = 5.5f;
+        Render2DEngine.drawRoundedRect(
+                context, x, trackY, w, trackH, barR,
+                ColorUtil.multiplyAlpha(controlBase, 0.92f * masterAlpha)
+        );
+
+        float frac = MathUtil.clamp(ss.getVisualFraction(), 0.0f, 1.0f);
+        float fillW = w * frac;
+        if (fillW > 0.5f) {
+            Render2DEngine.drawRoundedRect(
+                    context, x, trackY, Math.max(barR * 2.0f, fillW), trackH, barR,
+                    ColorUtil.multiplyAlpha(accent, masterAlpha)
+            );
+        }
+
+        float thumbSize = 11.5f;
+        float thumbR = winR <= 0.5f ? 2.0f : 5.75f;
+        float thumbX = x + (w - thumbSize) * frac;
+        float thumbY = trackY + (trackH - thumbSize) * 0.5f;
+
+        Render2DEngine.drawSoftShadow(
+                context, thumbX, thumbY + 0.5f, thumbSize, thumbSize, thumbR, 2.0f,
+                ColorUtil.withAlphaFloat(0xFF000000, 0.30f * masterAlpha)
+        );
+        Render2DEngine.drawRoundedRect(
+                context, thumbX, thumbY, thumbSize, thumbSize, thumbR,
+                ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha)
+        );
+        if (draggingThis || hovered) {
+            Render2DEngine.drawRoundedOutline(
+                    context, thumbX, thumbY, thumbSize, thumbSize, thumbR, 1.5f,
+                    ColorUtil.multiplyAlpha(accent, masterAlpha)
+            );
+        }
+
+        if (interactive) {
+            hitBoxes.add(new HitBox(x - 2.0f, y + 13.0f, w + 4.0f, 19.0f, true, (btn, mx, my) -> {
+                if (btn == 0) {
+                    activeSlider = ss;
+                    activeSliderX = x;
+                    activeSliderW = w;
+                    ss.setFromFraction((mx - x) / w);
+                    return true;
+                } else if (btn == 1) {
+                    ss.reset();
+                    return true;
+                }
+                return false;
+            }));
+        }
+        return cursor;
+    }
+
+    private Cursor renderModeSetting(
+            DrawContext context,
+            ModeSetting ms,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive,
+            float ctrlR, int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        String modeVal = ModeSetting.label(ms.getValue());
+        float textW = FontManager.MEDIUM.getWidth(modeVal, 11.0f);
+        float pillW = Math.min(w * 0.56f, textW + 24.0f);
+        float pillH = 21.0f;
+        float pillX = x + w - pillW;
+        float pillY = y + (h - pillH) * 0.5f;
+
+        String label = FontManager.REGULAR.trimToWidth(ms.label(), w - pillW - 6.0f, 12.0f);
+        FontManager.REGULAR.drawVCentered(context, label, x, y, h, 12.0f, textPrimary);
+
+        boolean hovered = interactive && MathUtil.isHovered(lx, ly, pillX, pillY, pillW, pillH);
+        if (hovered) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+
+        Render2DEngine.drawRoundedRect(
+                context, pillX, pillY, pillW, pillH, ctrlR,
+                ColorUtil.multiplyAlpha(controlBase, (hovered ? 0.96f : 0.78f) * masterAlpha)
+        );
+        Render2DEngine.drawRoundedOutline(
+                context, pillX, pillY, pillW, pillH, ctrlR, 1.0f,
+                hovered ? ColorUtil.multiplyAlpha(accent, 0.45f * masterAlpha) : subtleHairline
+        );
+
+        String trimmedMode = FontManager.MEDIUM.trimToWidth(modeVal, pillW - 22.0f, 11.0f);
+        FontManager.MEDIUM.drawVCentered(context, trimmedMode, pillX + 7.5f, pillY, pillH, 11.0f, textPrimary);
+        IconManager.drawIcon(context, "chevron_down", pillX + pillW - 15.0f, pillY + (pillH - 10.5f) * 0.5f, 10.5f, textSecondary);
+
+        if (interactive) {
+            hitBoxes.add(new HitBox(x, y, w, h, true, (btn, mx, my) -> {
+                if (btn == 0) {
+                    ms.cycleNext();
+                    return true;
+                } else if (btn == 1) {
+                    int prev = (ms.getIndex() - 1 + ms.getModes().size()) % ms.getModes().size();
+                    ms.setIndex(prev);
+                    return true;
+                }
+                return false;
+            }));
+        }
+        return cursor;
+    }
+
+    private Cursor renderColorSetting(
+            DrawContext context,
+            ColorSetting cs,
+            float x, float y, float w, float totalH,
+            float lx, float ly, boolean interactive,
+            float ctrlR, float barR, int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        float rowH = 24.0f;
+        int currentArgb = cs.getArgb();
+
+        float swW = 24.0f;
+        float swH = 15.0f;
+        float swX = x + w - swW;
+        float swY = y + (rowH - swH) * 0.5f;
+
+        String hex = ColorUtil.toHex(currentArgb, cs.isAllowAlpha());
+        float hexW = FontManager.MONO.getWidth(hex, 10.0f);
+        String label = FontManager.REGULAR.trimToWidth(cs.label(), w - swW - hexW - 10.0f, 12.0f);
+
+        FontManager.REGULAR.drawVCentered(context, label, x, y, rowH, 12.0f, textPrimary);
+        FontManager.MONO.drawVCentered(context, hex, swX - hexW - 5.0f, y + 0.5f, rowH, 10.0f, textSecondary);
+
+        float swatchR = Math.min(ctrlR, swH * 0.5f);
+        Render2DEngine.drawAlphaBar(context, swX, swY, swW, swH, swatchR, ColorUtil.withAlpha(currentArgb, 255), masterAlpha);
+        Render2DEngine.drawRoundedRect(
+                context, swX, swY, swW, swH, swatchR,
+                ColorUtil.multiplyAlpha(currentArgb, masterAlpha)
+        );
+        Render2DEngine.drawRoundedOutline(
+                context, swX, swY, swW, swH, swatchR, 1.0f,
+                cs.isExpanded() ? ColorUtil.multiplyAlpha(accent, 0.85f * masterAlpha) : subtleHairline
+        );
+
+        boolean headerHovered = interactive && MathUtil.isHovered(lx, ly, x, y, w, rowH);
+        if (headerHovered) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+
+        if (interactive) {
+            hitBoxes.add(new HitBox(x, y, w, rowH, true, (btn, mx, my) -> {
+                if (btn == 0) {
+                    cs.toggleExpanded();
+                    return true;
+                } else if (btn == 1) {
+                    cs.reset();
+                    return true;
+                }
+                return false;
+            }));
+        }
+
+        float exp = cs.getExpandProgress();
+        if (exp > 0.01f) {
+            float drawerTop = y + rowH + 6.0f;
+            float drawerClipH = Math.max(0.0f, totalH - rowH - 4.0f);
+            Render2DEngine.pushScissor(context, x - 2.0f, drawerTop - 2.0f, w + 4.0f, drawerClipH + 4.0f);
+
+            float canvasH = 78.0f;
+            Render2DEngine.drawHsbCanvas(context, x, drawerTop, w, canvasH, ctrlR, cs.getHue(), masterAlpha);
+            Render2DEngine.drawRoundedOutline(context, x, drawerTop, w, canvasH, ctrlR, 1.0f, subtleHairline);
+
+            float curX = x + MathUtil.clamp(cs.getSaturation(), 0.02f, 0.98f) * w;
+            float curY = drawerTop + MathUtil.clamp(1.0f - cs.getBrightness(), 0.03f, 0.97f) * canvasH;
+            float ringSize = 8.0f;
+            float ringR = ctrlR <= 0.5f ? 1.5f : 4.0f;
+            Render2DEngine.drawRoundedOutline(
+                    context, curX - ringSize * 0.5f - 1.0f, curY - ringSize * 0.5f - 1.0f, ringSize + 2.0f, ringSize + 2.0f, ringR + 1.0f, 1.2f,
+                    ColorUtil.withAlphaFloat(0xFF000000, 0.65f * masterAlpha)
+            );
+            Render2DEngine.drawRoundedOutline(
+                    context, curX - ringSize * 0.5f, curY - ringSize * 0.5f, ringSize, ringSize, ringR, 1.6f,
+                    ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha)
+            );
+
+            // Hue Spectrum Bar + Reset button
+            float hueY = drawerTop + canvasH + 7.0f;
+            float resetSize = 18.0f;
+            float hueW = w - resetSize - 5.0f;
+            float barH = 10.0f;
+            float barDrawY = hueY + (resetSize - barH) * 0.5f;
+
+            Render2DEngine.drawHueBar(context, x, barDrawY, hueW, barH, barR, masterAlpha);
+            Render2DEngine.drawRoundedOutline(context, x, barDrawY, hueW, barH, barR, 1.0f, subtleHairline);
+
+            float hueFrac = MathUtil.clamp(cs.getHue() / 360.0f, 0.0f, 1.0f);
+            float hueKnobX = x + (hueW - 6.0f) * hueFrac;
+            Render2DEngine.drawRoundedRect(
+                    context, hueKnobX, barDrawY - 1.5f, 6.0f, barH + 3.0f, Math.min(3.0f, barR + 1.0f),
+                    ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha)
+            );
+
+            float resetX = x + w - resetSize;
+            boolean resetHover = interactive && exp > 0.85f && MathUtil.isHovered(lx, ly, resetX, hueY, resetSize, resetSize);
+            Render2DEngine.drawRoundedRect(
+                    context, resetX, hueY, resetSize, resetSize, Math.min(5.0f, ctrlR),
+                    ColorUtil.multiplyAlpha(controlBase, (resetHover ? 0.98f : 0.78f) * masterAlpha)
+            );
+            Render2DEngine.drawRoundedOutline(context, resetX, hueY, resetSize, resetSize, Math.min(5.0f, ctrlR), 1.0f, subtleHairline);
+            IconManager.drawIcon(context, "rotate_ccw", resetX + 3.5f, hueY + 3.5f, 11.0f, resetHover ? textPrimary : textSecondary);
+
+            if (interactive && exp > 0.85f) {
+                if (MathUtil.isHovered(lx, ly, x, drawerTop, w, canvasH)
+                        || MathUtil.isHovered(lx, ly, x, hueY, w, resetSize)) {
+                    cursor = StandardCursors.POINTING_HAND;
+                }
+
+                hitBoxes.add(new HitBox(x, drawerTop, w, canvasH, true, (btn, mx, my) -> {
+                    if (btn == 0) {
+                        activeColorHsb = cs;
+                        activePickerX = x;
+                        activePickerY = drawerTop;
+                        activePickerW = w;
+                        activePickerH = canvasH;
+                        updateColorHsbFromMouse(mx, my);
+                        return true;
+                    }
+                    return false;
+                }));
+
+                hitBoxes.add(new HitBox(x, hueY, hueW, resetSize, true, (btn, mx, my) -> {
+                    if (btn == 0) {
+                        activeColorHue = cs;
+                        activeHueX = x;
+                        activeHueW = hueW;
+                        cs.setHue(MathUtil.clamp((mx - x) / hueW, 0.0f, 1.0f) * 359.9f);
+                        return true;
+                    }
+                    return false;
+                }));
+
+                hitBoxes.add(new HitBox(resetX, hueY, resetSize, resetSize, true, (btn, mx, my) -> {
+                    if (btn == 0) {
+                        cs.reset();
+                        return true;
+                    }
+                    return false;
+                }));
+            }
+
+            float nextRowY = hueY + resetSize + 6.0f;
+
+            // Transparency (Alpha) Bar + % readout
+            if (cs.isAllowAlpha()) {
+                String pctStr = Math.round((cs.getAlpha() / 255.0f) * 100.0f) + "%";
+                float pctW = 28.0f;
+                float alphaBarW = w - pctW - 6.0f;
+                int opaqueRgb = ColorUtil.withAlpha(currentArgb, 255);
+
+                Render2DEngine.drawAlphaBar(context, x, nextRowY, alphaBarW, barH, barR, opaqueRgb, masterAlpha);
+                Render2DEngine.drawRoundedOutline(context, x, nextRowY, alphaBarW, barH, barR, 1.0f, subtleHairline);
+
+                float alphaFrac = cs.getAlpha() / 255.0f;
+                float alphaKnobX = x + (alphaBarW - 6.0f) * alphaFrac;
+                Render2DEngine.drawRoundedRect(
+                        context, alphaKnobX, nextRowY - 1.5f, 6.0f, barH + 3.0f, Math.min(3.0f, barR + 1.0f),
+                        ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha)
+                );
+
+                float rw = FontManager.MONO.getWidth(pctStr, 10.0f);
+                FontManager.MONO.drawVCentered(context, pctStr, x + w - rw, nextRowY - 1.0f, barH + 2.0f, 10.0f, textSecondary);
+
+                if (interactive && exp > 0.85f) {
+                    if (MathUtil.isHovered(lx, ly, x, nextRowY - 3.0f, alphaBarW, barH + 6.0f)) {
+                        cursor = StandardCursors.POINTING_HAND;
+                    }
+                    final float aRowY = nextRowY;
+                    hitBoxes.add(new HitBox(x, aRowY - 3.0f, alphaBarW, barH + 6.0f, true, (btn, mx, my) -> {
+                        if (btn == 0) {
+                            activeColorAlpha = cs;
+                            activeAlphaX = x;
+                            activeAlphaW = alphaBarW;
+                            cs.setAlpha(Math.round(MathUtil.clamp((mx - x) / alphaBarW, 0.0f, 1.0f) * 255.0f));
+                            return true;
+                        }
+                        return false;
+                    }));
+                }
+                nextRowY += barH + 8.0f;
+            }
+
+            // Copy & Paste Color Buttons Row ("В палитре сделай копирование и вставку цвета")
+            float btnGap = 6.0f;
+            float btnW = (w - btnGap) * 0.5f;
+            float btnH = 20.0f;
+            float copyX = x;
+            float pasteX = x + btnW + btnGap;
+
+            boolean recentFeedback = (feedbackColorSetting == cs)
+                    && (System.currentTimeMillis() - feedbackTimestampMs) < 1100L;
+            boolean copiedFlash = recentFeedback && feedbackWasCopy;
+            boolean pastedFlash = recentFeedback && !feedbackWasCopy;
+
+            boolean copyHov = interactive && exp > 0.85f && MathUtil.isHovered(lx, ly, copyX, nextRowY, btnW, btnH);
+            boolean pasteHov = interactive && exp > 0.85f && MathUtil.isHovered(lx, ly, pasteX, nextRowY, btnW, btnH);
+            if (copyHov || pasteHov) {
+                cursor = StandardCursors.POINTING_HAND;
+            }
+
+            drawClipboardColorBtn(
+                    context, copyX, nextRowY, btnW, btnH, Math.min(5.0f, ctrlR),
+                    copiedFlash ? "check" : "copy",
+                    copiedFlash ? "Скопир." : "Копир.",
+                    copyHov, copiedFlash, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha
+            );
+            drawClipboardColorBtn(
+                    context, pasteX, nextRowY, btnW, btnH, Math.min(5.0f, ctrlR),
+                    pastedFlash ? "check" : "paste",
+                    pastedFlash ? "Готово" : "Вставить",
+                    pasteHov, pastedFlash, accent, controlBase, textPrimary, textSecondary, subtleHairline, masterAlpha
+            );
+
+            if (interactive && exp > 0.85f) {
+                final float clipRowY = nextRowY;
+                hitBoxes.add(new HitBox(copyX, clipRowY, btnW, btnH, true, (btn, mx, my) -> {
+                    if (btn == 0) {
+                        String fullHex = ColorUtil.toFullHex(cs.getArgb(), cs.isAllowAlpha());
+                        ColorUtil.setInternalClipboardHex(fullHex);
+                        MinecraftClient mc = MinecraftClient.getInstance();
+                        if (mc != null && mc.keyboard != null) {
+                            mc.keyboard.setClipboard(fullHex);
+                        }
+                        feedbackColorSetting = cs;
+                        feedbackWasCopy = true;
+                        feedbackTimestampMs = System.currentTimeMillis();
+                        return true;
+                    }
+                    return false;
+                }));
+                hitBoxes.add(new HitBox(pasteX, clipRowY, btnW, btnH, true, (btn, mx, my) -> {
+                    if (btn == 0) {
+                        MinecraftClient mc = MinecraftClient.getInstance();
+                        String raw = (mc != null && mc.keyboard != null) ? mc.keyboard.getClipboard() : null;
+                        Integer parsed = ColorUtil.parseHexColor(raw);
+                        if (parsed == null) {
+                            parsed = ColorUtil.parseHexColor(ColorUtil.getInternalClipboardHex());
+                        }
+                        if (parsed != null) {
+                            cs.setArgb(parsed);
+                            ConfigManager.save();
+                            feedbackColorSetting = cs;
+                            feedbackWasCopy = false;
+                            feedbackTimestampMs = System.currentTimeMillis();
+                        }
+                        return true;
+                    }
+                    return false;
+                }));
+            }
+
+            Render2DEngine.popScissor(context);
+        }
+
+        return cursor;
+    }
+
+    private void drawClipboardColorBtn(
+            DrawContext context,
+            float bx, float by, float bw, float bh, float br,
+            String icon, String label,
+            boolean hovered, boolean flashed,
+            int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha
+    ) {
+        int bg = flashed
+                ? ColorUtil.withAlphaFloat(ColorUtil.lerp(controlBase, accent, 0.24f), 0.96f * masterAlpha)
+                : ColorUtil.multiplyAlpha(controlBase, (hovered ? 0.95f : 0.76f) * masterAlpha);
+        Render2DEngine.drawRoundedRect(context, bx, by, bw, bh, br, bg);
+        Render2DEngine.drawRoundedOutline(
+                context, bx, by, bw, bh, br, 1.0f,
+                flashed || hovered ? ColorUtil.multiplyAlpha(accent, (flashed ? 0.72f : 0.42f) * masterAlpha) : subtleHairline
+        );
+
+        float tw = FontManager.MEDIUM.getWidth(label, 10.5f);
+        float groupW = 11.0f + 5.0f + tw;
+        float sx = bx + (bw - groupW) * 0.5f;
+        int iconCol = flashed ? ColorUtil.multiplyAlpha(accent, masterAlpha) : (hovered ? textPrimary : textSecondary);
+        IconManager.drawIcon(context, icon, sx, by + (bh - 11.0f) * 0.5f, 11.0f, iconCol);
+        FontManager.MEDIUM.drawVCentered(context, label, sx + 16.0f, by, bh, 10.5f,
+                flashed || hovered ? textPrimary : textSecondary);
+    }
+
+    private Cursor renderActionSetting(
+            DrawContext context,
+            ActionSetting as,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive, float dt, boolean smooth, float animSpeed,
+            float ctrlR, int accent, int controlBase, int textPrimary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        boolean hovered = interactive && MathUtil.isHovered(lx, ly, x, y, w, h);
+        if (hovered) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+        float hTarget = hovered ? 1.0f : 0.0f;
+        as.setHoverAnim(smooth ? MathUtil.approach(as.getHoverAnim(), hTarget, animSpeed, dt) : hTarget);
+
+        int btnBg = ColorUtil.lerp(
+                ColorUtil.multiplyAlpha(controlBase, 0.80f * masterAlpha),
+                ColorUtil.withAlphaFloat(ColorUtil.lerp(controlBase, accent, 0.18f), 0.96f * ColorUtil.alphaFloat(controlBase) * masterAlpha),
+                as.getHoverAnim()
+        );
+        Render2DEngine.drawRoundedRect(context, x, y, w, h, ctrlR, btnBg);
+        Render2DEngine.drawRoundedOutline(
+                context, x, y, w, h, ctrlR, 1.0f,
+                ColorUtil.lerp(subtleHairline, ColorUtil.multiplyAlpha(accent, 0.45f * masterAlpha), as.getHoverAnim())
+        );
+
+        String label = as.isBusy() ? as.busyText() : as.label();
+        float textW = FontManager.MEDIUM.getWidth(label, 11.5f);
+        FontManager.MEDIUM.drawVCentered(context, label, x + (w - textW) * 0.5f, y, h, 11.5f, textPrimary);
+
+        double prog = as.isBusy() ? as.progress() : -1.0;
+        if (prog >= 0.0) {
+            float bw = Math.max(0.0f, (w - 16.0f) * (float) Math.min(1.0, prog));
+            if (bw > 1.0f) {
+                Render2DEngine.drawRoundedRect(context, x + 8.0f, y + h - 4.0f, bw, 2.0f, 1.0f,
+                        ColorUtil.multiplyAlpha(accent, masterAlpha));
+            }
+        }
+
+        if (interactive) {
+            hitBoxes.add(new HitBox(x, y, w, h, true, (btn, mx, my) -> {
+                if (btn == 0) {
+                    as.run();
+                    return true;
+                }
+                return false;
+            }));
+        }
+        return cursor;
+    }
+
+    private Cursor renderMultiSetting(
+            DrawContext context,
+            MultiSetting ms,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive,
+            float ctrlR, int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        String label = FontManager.REGULAR.trimToWidth(ms.label(), Math.max(40.0f, w - 110.0f), 12.0f);
+        FontManager.REGULAR.drawVCentered(context, label, x, y, 26.0f, 12.0f, textPrimary);
+
+        int n = ms.get().size();
+        String pillText = n == 0 ? "—" : (n == 1 ? Lang.t(ms.get().iterator().next()) : n + " выбрано");
+        float textW = FontManager.MEDIUM.getWidth(pillText, 11.0f);
+        float pillW = Math.min(w * 0.52f, textW + 24.0f);
+        float pillH = 21.0f;
+        float pillX = x + w - pillW;
+        float pillY = y + (26.0f - pillH) * 0.5f;
+
+        boolean hovered = interactive && MathUtil.isHovered(lx, ly, pillX, pillY, pillW, pillH);
+        if (hovered) {
+            cursor = StandardCursors.POINTING_HAND;
+        }
+
+        Render2DEngine.drawRoundedRect(context, pillX, pillY, pillW, pillH, ctrlR,
+                ColorUtil.multiplyAlpha(controlBase, (hovered ? 0.96f : 0.78f) * masterAlpha));
+        Render2DEngine.drawRoundedOutline(context, pillX, pillY, pillW, pillH, ctrlR, 1.0f,
+                ms.isExpanded() ? ColorUtil.multiplyAlpha(accent, 0.5f * masterAlpha)
+                        : (hovered ? ColorUtil.multiplyAlpha(accent, 0.45f * masterAlpha) : subtleHairline));
+        String trimmed = FontManager.MEDIUM.trimToWidth(pillText, pillW - 22.0f, 11.0f);
+        FontManager.MEDIUM.drawVCentered(context, trimmed, pillX + 7.5f, pillY, pillH, 11.0f, textPrimary);
+        IconManager.drawIcon(context, "chevron_down", pillX + pillW - 15.0f, pillY + (pillH - 10.5f) * 0.5f, 10.5f, textSecondary);
+
+        if (interactive) {
+            hitBoxes.add(new HitBox(x, y, w, 26.0f, true, (btn, mx, my) -> {
+                if (btn == 0) {
+                    ms.toggleExpanded();
+                    return true;
+                }
+                return false;
+            }));
+        }
+
+        float exp = ms.getExpandProgress();
+        if (exp > 0.01f) {
+            float oy = y + 26.0f + 4.0f;
+            float clipH = Math.max(0.0f, h - 26.0f - 2.0f);
+            Render2DEngine.pushScissor(context, x, oy - 2.0f, w, clipH + 4.0f);
+            Render2DEngine.drawRoundedRect(context, x + 4.0f, oy + 1.0f, 2.0f, Math.max(4.0f, clipH - 4.0f), 1.0f,
+                    ColorUtil.multiplyAlpha(accent, 0.48f * exp * masterAlpha));
+            float ry = oy;
+            for (String opt : ms.options()) {
+                boolean on = ms.isEnabled(opt);
+                boolean rowHover = interactive && exp > 0.85f && MathUtil.isHovered(lx, ly, x, ry, w, 22.0f);
+                if (rowHover) {
+                    cursor = StandardCursors.POINTING_HAND;
+                }
+                float bx = x + 12.0f;
+                float by = ry + 4.5f;
+                Render2DEngine.drawRoundedRect(context, bx, by, 13.0f, 13.0f, 4.0f,
+                        on ? ColorUtil.withAlphaFloat(accent, masterAlpha) : ColorUtil.multiplyAlpha(controlBase, 0.8f * masterAlpha));
+                if (on) {
+                    IconManager.drawIcon(context, "check", bx + 1.5f, by + 1.5f, 10.0f, 0xFFFFFFFF);
+                }
+                FontManager.REGULAR.drawVCentered(context, Lang.t(opt), bx + 21.0f, ry, 22.0f, 11.5f, on ? textPrimary : textSecondary);
+                final String option = opt;
+                if (interactive && exp > 0.85f) {
+                    hitBoxes.add(new HitBox(x, ry, w, 22.0f, true, (btn2, mx2, my2) -> {
+                        if (btn2 == 0) {
+                            ms.toggle(option);
+                            return true;
+                        }
+                        return false;
+                    }));
+                }
+                ry += 25.0f;
+            }
+            Render2DEngine.popScissor(context);
+        }
+        return cursor;
+    }
+
+    private Cursor renderStringSetting(
+            DrawContext context,
+            StringSetting ss,
+            float x, float y, float w, float h,
+            float lx, float ly, boolean interactive,
+            float ctrlR, int accent, int controlBase, int textPrimary, int textSecondary, int subtleHairline, float masterAlpha,
+            Cursor cursor
+    ) {
+        float fieldW = Math.min(w * 0.5f, 150.0f);
+        float fieldH = 21.0f;
+        float fieldX = x + w - fieldW;
+        float fieldY = y + (26.0f - fieldH) * 0.5f;
+        String label = FontManager.REGULAR.trimToWidth(ss.label(), Math.max(40.0f, w - fieldW - 8.0f), 12.0f);
+        FontManager.REGULAR.drawVCentered(context, label, x, y, 26.0f, 12.0f, textPrimary);
+
+        boolean editing = editingString == ss && textFocus == TextFocus.STRING;
+        boolean hovered = interactive && MathUtil.isHovered(lx, ly, fieldX, fieldY, fieldW, fieldH);
+        if (hovered) {
+            cursor = StandardCursors.IBEAM;
+        }
+
+        float fieldR = Math.min(ctrlR, 7.0f);
+        int bg = ColorUtil.withAlphaFloat(controlBase, (editing ? 0.92f : 0.68f) * ColorUtil.alphaFloat(controlBase) * masterAlpha);
+        Render2DEngine.drawRoundedRect(context, fieldX, fieldY, fieldW, fieldH, fieldR, bg);
+        Render2DEngine.drawRoundedOutline(context, fieldX, fieldY, fieldW, fieldH, fieldR, 1.0f,
+                editing ? ColorUtil.multiplyAlpha(accent, 0.72f * masterAlpha) : subtleHairline);
+
+        String shown = editing ? editBuffer.toString() : ss.get();
+        String caret = (editing && ((System.currentTimeMillis() / 500L) % 2L == 0L)) ? "|" : "";
+        String text = shown + caret;
+        float tw = FontManager.MONO.getWidth(text, 11.0f);
+        float tx = tw <= fieldW - 12.0f ? fieldX + 6.0f : fieldX + fieldW - 6.0f - tw;
+        FontManager.MONO.drawVCentered(context, FontManager.MONO.trimToWidth(text, fieldW - 12.0f, 11.0f), tx, fieldY, fieldH, 11.0f, textPrimary);
+
+        if (interactive && ss.isEditable()) {
+            hitBoxes.add(new HitBox(fieldX, fieldY, fieldW, fieldH, true, (btn, mx, my) -> {
+                if (btn == 0) {
+                    editingString = ss;
+                    editBuffer.setLength(0);
+                    editBuffer.append(ss.get());
+                    textFocus = TextFocus.STRING;
+                    searchFocused = false;
+                    return true;
+                }
+                return false;
+            }));
+        }
+        return cursor;
+    }
+
+    private static float nestedRadius(float outerRadius, float scaleFactor, float minSubtract) {
+        if (outerRadius <= 0.5f) {
+            return 0.0f;
+        }
+        float scaled = outerRadius * scaleFactor;
+        if (minSubtract > 0.0f && outerRadius > minSubtract + 2.0f) {
+            scaled = Math.min(scaled, outerRadius - minSubtract);
+        }
+        return Math.max(2.0f, scaled);
+    }
+
+    private void updateColorHsbFromMouse(float lx, float ly) {
+        if (activeColorHsb == null) {
+            return;
+        }
+        float sat = MathUtil.clamp((lx - activePickerX) / activePickerW, 0.0f, 1.0f);
+        float bri = 1.0f - MathUtil.clamp((ly - activePickerY) / activePickerH, 0.0f, 1.0f);
+        activeColorHsb.setHsb(activeColorHsb.getHue(), sat, bri);
+    }
+
+    private StringBuilder activeBuilder() {
+        return switch (textFocus) {
+            case STRING -> editBuffer;
+            case CONFIG_NAME -> configNameInput;
+            case CONFIG_RENAME -> configRenameInput;
+            case ACCOUNT_NAME -> accountNameInput;
+            case ACCOUNT_SEARCH -> accountSearchInput;
+            default -> null;
+        };
+    }
+
+    private void finishTextEdit() {
+        textFocus = TextFocus.NONE;
+        editingString = null;
+    }
+
+    private void backspaceActiveInput(boolean clearAll) {
+        StringBuilder b = activeBuilder();
+        if (b == null || b.length() == 0) {
+            return;
+        }
+        if (clearAll) {
+            b.setLength(0);
+        } else {
+            b.setLength(b.offsetByCodePoints(b.length(), -1));
+        }
+        if (textFocus == TextFocus.STRING && editingString != null) {
+            editingString.set(editBuffer.toString());
+        }
+    }
+
+    private void appendToActiveInput(String s) {
+        StringBuilder b = activeBuilder();
+        if (b == null || s.isEmpty()) {
+            return;
+        }
+        if (textFocus == TextFocus.STRING && editingString != null) {
+            for (int i = 0; i < s.length(); ) {
+                int cp = s.codePointAt(i);
+                i += Character.charCount(cp);
+                if (!editingString.getFilter().test(cp)) {
+                    continue;
+                }
+                if (editBuffer.codePointCount(0, editBuffer.length()) >= editingString.getMaxLength()) {
                     break;
                 }
-                top += ROW_H;
+                editBuffer.appendCodePoint(cp);
             }
-            float sheet = sheetHeight(list, sheetSettingW(pn.w));
-            float bottom = down ? top + ROW_H + sheet : top + ROW_H;
-            float view = Math.max(60f, pn.h - HEAD_H - 10f);
-            float scroll = pn.scrollTarget;
-            if (down) {
-                if (top < scroll) {
-                    scroll = top;
-                } else if (bottom > scroll + view) {
-                    scroll = bottom - top > view ? top : bottom - view;
-                }
-            } else {
-                float sheetTop = bottom - sheet;
-                if (sheetTop < scroll) {
-                    scroll = Math.max(0f, sheetTop);
-                } else if (top + ROW_H > scroll + view) {
-                    scroll = top + ROW_H - view;
-                }
-            }
-            pn.scrollTarget = Math.max(0f, scroll);
+            editingString.set(editBuffer.toString());
+            return;
         }
+        int max = textFocus == TextFocus.ACCOUNT_NAME ? 16 : 48;
+        for (int i = 0; i < s.length() && b.length() < max; ) {
+            int cp = s.codePointAt(i);
+            i += Character.charCount(cp);
+            b.appendCodePoint(cp);
+        }
+    }
+
+    private void clearActiveDrags() {
+        draggingWindow = false;
+        resizingByTriangle = false;
+        activeSlider = null;
+        activeColorHsb = null;
+        activeColorHue = null;
+        activeColorAlpha = null;
     }
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
-        if (closingRequested) {
-            return true;
-        }
-        float mx = AquaRenderer.fromGuiScaled(click.x());
-        float my = AquaRenderer.fromGuiScaled(click.y());
-        lastMx = mx;
-        lastMy = my;
+        float lx = (float) click.x() - winX;
+        float ly = (float) click.y() - winY;
         int button = click.button();
-        Sounds.userInput();
-        caretTime = 0f;
-        promptCaret = 0f;
 
-        // ---- 1. modals
-        if (modal == Modal.BIND) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                for (int i = modalHits.size() - 1; i >= 0; i--) {
-                    Hit h = modalHits.get(i);
-                    if (inside(mx, my, h.x, h.y, h.w, h.h) && h.action != null) {
-                        h.action.run();
-                        return true;
+        if (listeningModule != null || listeningKeybindSetting != null) {
+            if (button >= 2) {
+                int code = BindSetting.mouseCode(button);
+                if (listeningModule != null) {
+                    listeningModule.setKeyBind(code);
+                    NotificationManager.INSTANCE.onModuleKeybindChanged(
+                            listeningModule, KeybindUtil.formatKey(code), false);
+                } else {
+                    listeningKeybindSetting.setKey(code);
+                    if (listeningKeybindSetting == GuiSettings.INSTANCE.clickGuiBind) {
+                        syncClickGuiBind();
                     }
                 }
-                say("The left button is busy — pick another one", Theme.WARN);
-                return true;
-            }
-            assignBind(BindSetting.mouseCode(button));
-            return true;
-        }
-        if (modal == Modal.PICKER) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                if (inside(mx, my, pickSvX, pickSvY, pickSvW, pickSvH)) {
-                    pickDrag = 1;
-                    pickFromPointer(mx, my);
-                    return true;
-                }
-                if (inside(mx, my, pickHueX, pickHueY - 4f, pickHueW, pickHueH + 8f)) {
-                    pickDrag = 2;
-                    pickFromPointer(mx, my);
-                    return true;
-                }
-                if (pickAlphaOn && inside(mx, my, pickAlphaX, pickAlphaY - 4f, pickAlphaW, pickAlphaH + 8f)) {
-                    pickDrag = 3;
-                    pickFromPointer(mx, my);
-                    return true;
-                }
-                for (int i = modalHits.size() - 1; i >= 0; i--) {
-                    Hit h = modalHits.get(i);
-                    if (inside(mx, my, h.x, h.y, h.w, h.h)) {
-                        if (h.action != null) {
-                            h.action.run();
-                        }
-                        return true;
-                    }
-                }
+                listeningModule = null;
+                listeningKeybindSetting = null;
+                ConfigManager.save();
+            } else {
+                listeningModule = null;
+                listeningKeybindSetting = null;
             }
             return true;
         }
-        if (modal != Modal.NONE) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-                for (int i = modalHits.size() - 1; i >= 0; i--) {
-                    Hit h = modalHits.get(i);
-                    if (inside(mx, my, h.x, h.y, h.w, h.h) && h.action != null) {
-                        h.action.run();
-                        return true;
-                    }
-                }
-                if (modal == Modal.PAGES && page == Page.ACCOUNTS) {
-                    if (accounts.mouseClicked(mx, my, button)) {
-                        return true;
-                    }
-                }
-                if (!inside(mx, my, modalX, modalY, modalW, modalH)) {
-                    closeModal();
-                }
-            }
+        textFocus = TextFocus.NONE;
+        editingString = null;
+
+        searchFocused = false;
+
+        // 1. Priority check: Resize STRICTLY via bottom-right triangle grip ONLY!
+        if (button == 0 && isHoveringResizeTriangle(lx, ly)) {
+            resizingByTriangle = true;
+            resizeStartMouseX = (float) click.x();
+            resizeStartMouseY = (float) click.y();
+            resizeStartW = winW;
+            resizeStartH = winH;
             return true;
         }
 
-        // ---- 2. a dropdown menu floats above everything
-        if (menuOpen()) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                for (int i = menuHits.size() - 1; i >= 0; i--) {
-                    Hit h = menuHits.get(i);
-                    if (inside(mx, my, h.x, h.y, h.w, h.h)) {
-                        h.action.run();
-                        return true;
-                    }
-                }
-                boolean inMenu = inside(mx, my, menuX, menuY, menuW, menuH);
-                closeMenu();
-                if (inMenu || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-                    return true;
-                }
-            }
-        }
-
-        // ---- 3. right button: a row opens (or folds) its settings, a header shows hidden modules
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
-            Module row = rowAt(mx, my);
-            if (row != null) {
-                toggleOpen(row);
-                return true;
-            }
-            Panel pn = panelAt(mx, my);
-            if (pn != null && !pn.search && pn.cat != Category.CLIENT) {
-                folderMenu(pn.cat, mx, my);
-            }
-            return true;
-        }
-
-        // ---- 4. middle button: a row starts a bind capture; elsewhere it toggles by bind
-        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
-            Module row = rowAt(mx, my);
-            if (row != null) {
-                startBind(row);
-                return true;
-            }
-            toggleByMouseBind(button);
-            return true;
-        }
-
-        // ---- 5. other mouse buttons: a module bound to this button toggles
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
-            toggleByMouseBind(button);
-            return true;
-        }
-
-        // ---- 6. the columns, topmost hit first
-        for (int i = hits.size() - 1; i >= 0; i--) {
-            Hit h = hits.get(i);
-            if (inside(mx, my, h.x, h.y, h.w, h.h)) {
-                if (h.action instanceof RowHit row) {
-                    clickRow(row.module);
-                    return true;
-                }
-                if (h.action != null) {
-                    h.action.run();
-                    return true;
-                }
-            }
-        }
-
-        // ---- 7. empty space: drops the search focus
-        if (searchFocused) {
-            searchFocused = false;
-            return true;
-        }
-        return false;
-    }
-
-    private void pickFromPointer(float mx, float my) {
-        if (pickDrag == 1) {
-            pickSat = clamp((mx - pickSvX) / Math.max(1f, pickSvW), 0f, 1f);
-            pickVal = 1f - clamp((my - pickSvY) / Math.max(1f, pickSvH), 0f, 1f);
-        } else if (pickDrag == 2) {
-            float r = pickHueH * 0.5f;
-            pickHue = clamp((mx - pickHueX - r) / Math.max(1f, pickHueW - pickHueH), 0f, 0.9999f);
-        } else if (pickDrag == 3) {
-            float r = pickAlphaH * 0.5f;
-            pickAlpha = clamp((mx - pickAlphaX - r) / Math.max(1f, pickAlphaW - pickAlphaH), 0f, 1f);
-        } else {
-            return;
-        }
-        applyPick();
-    }
-
-    private void toggleByMouseBind(int button) {
-        int code = BindSetting.mouseCode(button);
-        for (Module m : ModuleManager.all()) {
-            if (m.isSettingsOnly() || m.bind() == null) {
+        // 2. Dispatch hitboxes in reverse draw order
+        float contentW = winW - CONTENT_X - OUTER_PAD;
+        float viewH = winH - VIEW_Y - OUTER_PAD;
+        boolean inViewport = MathUtil.isHovered(lx, ly, CONTENT_X, VIEW_Y, contentW, viewH);
+        for (int i = hitBoxes.size() - 1; i >= 0; i--) {
+            HitBox hb = hitBoxes.get(i);
+            if (hb.insideViewport() && !inViewport) {
                 continue;
             }
-            if (m.bind().key() == code) {
-                toggleModule(m, !m.isEnabled());
-                say(m.name() + " — " + (m.isEnabled() ? "on" : "off"),
-                        m.isEnabled() ? Theme.accent : Theme.TEXT_DIM);
-                return;
+            if (hb.contains(lx, ly)) {
+                if (hb.action().onClick(button, lx, ly)) {
+                    return true;
+                }
             }
         }
+
+        listeningModule = null;
+        listeningKeybindSetting = null;
+
+        // 3. Window drag by top header / sidebar brand region
+        if (button == 0 && MathUtil.isHovered(lx, ly, 0.0f, 0.0f, winW, 56.0f)) {
+            draggingWindow = true;
+            dragOffsetX = (float) click.x() - winX;
+            dragOffsetY = (float) click.y() - winY;
+            return true;
+        }
+
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
     public boolean mouseDragged(Click click, double offsetX, double offsetY) {
-        float mx = AquaRenderer.fromGuiScaled(click.x());
-        float my = AquaRenderer.fromGuiScaled(click.y());
-        lastMx = mx;
-        lastMy = my;
-        if (dragSlider != null) {
-            applySlider(dragSlider, mx);
+        if (resizingByTriangle) {
+            float dx = (float) click.x() - resizeStartMouseX;
+            float dy = (float) click.y() - resizeStartMouseY;
+            float minW = minWinW();
+            float minH = minWinH();
+
+            winW = MathUtil.clamp(resizeStartW + dx, minW, Math.max(minW, this.width - winX - 6.0f));
+            winH = MathUtil.clamp(resizeStartH + dy, minH, Math.max(minH, this.height - winY - 6.0f));
             return true;
         }
-        if (dragPanel != null) {
-            if (!panelMoved && (Math.abs(mx - dragStartX) > 3f || Math.abs(my - dragStartY) > 3f)) {
-                panelMoved = true;
-            }
-            if (panelMoved) {
-                dragPanel.custom = true;
-                dragPanel.x = clamp(mx - dragGrabX, 4f, Math.max(4f, screenW - dragPanel.w - 4f));
-                dragPanel.y = clamp(my - dragGrabY, 8f, Math.max(8f, screenH - HEAD_H - 6f));
-            }
+
+        if (draggingWindow) {
+            winX = (float) click.x() - dragOffsetX;
+            winY = (float) click.y() - dragOffsetY;
+            clampWindowPosition();
             return true;
         }
-        if (modal == Modal.PICKER && pickDrag != 0) {
-            pickFromPointer(mx, my);
+
+        float lx = (float) click.x() - winX;
+        float ly = (float) click.y() - winY;
+
+        if (activeSlider != null) {
+            activeSlider.setFromFraction((lx - activeSliderX) / activeSliderW);
             return true;
         }
+        if (activeColorHsb != null) {
+            updateColorHsbFromMouse(lx, ly);
+            return true;
+        }
+        if (activeColorHue != null) {
+            activeColorHue.setHue(MathUtil.clamp((lx - activeHueX) / activeHueW, 0.0f, 1.0f) * 359.9f);
+            return true;
+        }
+        if (activeColorAlpha != null) {
+            activeColorAlpha.setAlpha(Math.round(MathUtil.clamp((lx - activeAlphaX) / activeAlphaW, 0.0f, 1.0f) * 255.0f));
+            return true;
+        }
+
         return super.mouseDragged(click, offsetX, offsetY);
     }
 
     @Override
     public boolean mouseReleased(Click click) {
-        dragSlider = null;
-        pickDrag = 0;
-        endDrag();
+        boolean hadDrag = draggingWindow || resizingByTriangle || activeSlider != null
+                || activeColorHsb != null || activeColorHue != null || activeColorAlpha != null;
+        clearActiveDrags();
+        if (hadDrag) {
+            saveGeometryAndConfig();
+            return true;
+        }
         return super.mouseReleased(click);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
-        float mx = AquaRenderer.fromGuiScaled(mouseX);
-        float my = AquaRenderer.fromGuiScaled(mouseY);
-        lastMx = mx;
-        lastMy = my;
-        float delta = (float) verticalAmount * SCROLL_STEP;
-        Sounds.userInput();
-
-        if (modal != Modal.NONE) {
-            if (modal == Modal.PAGES) {
-                if (page == Page.ACCOUNTS && accounts.mouseScrolled(mx, my, verticalAmount)) {
-                    return true;
-                }
-                modalScroll = clamp(modalScroll - delta, 0f, modalScrollMax);
+        if (Math.abs(verticalAmount) > 0.001) {
+            if (selectedPage != null) {
+                float stepP = GuiSettings.INSTANCE.scrollSpeed.getValue() * 1.45f;
+                pageScrollTarget = MathUtil.clamp(pageScrollTarget - (float) verticalAmount * stepP, 0.0f, pageMaxScroll);
+                return true;
             }
+            GuiSettings ui = GuiSettings.INSTANCE;
+            Category scrollKey = !searchQuery.trim().isEmpty() ? Category.COMBAT : selectedCategory;
+            float step = ui.scrollSpeed.getValue() * 1.45f;
+            float cur = targetScrollByCat.getOrDefault(scrollKey, 0.0f);
+            float next = MathUtil.clamp(cur - (float) verticalAmount * step, 0.0f, currentMaxScroll);
+            targetScrollByCat.put(scrollKey, next);
             return true;
         }
-        if (menuOpen()) {
-            return true;
-        }
-        Panel pn = panelAt(mx, my);
-        if (pn != null) {
-            if (pn.scrollMax > 0.5f) {
-                pn.scrollTarget = clamp(pn.scrollTarget - delta, 0f, pn.scrollMax);
-            }
-            return true;
-        }
-        // outside the columns the wheel walks the open module along its column
-        if (openName != null) {
-            walkOpen(verticalAmount > 0 ? -1 : 1);
-            return true;
-        }
-        return false;
-    }
-
-    /** Moves the open module to the next or previous one in the same column. */
-    private void walkOpen(int dir) {
-        buildPanels();
-        Module open = openModule();
-        if (open == null) {
-            return;
-        }
-        Panel pn = null;
-        for (Panel p : panels) {
-            if (!p.search && p.cat == open.category()) {
-                pn = p;
-                break;
-            }
-        }
-        if (pn == null || pn.list.isEmpty()) {
-            return;
-        }
-        int idx = pn.list.indexOf(open);
-        int next = ((idx + dir) % pn.list.size() + pn.list.size()) % pn.list.size();
-        cycleOpen(pn.list.get(next));
-    }
-
-    /** Left/Right walk the columns: the open module moves to the next column, same row. */
-    private void cyclePanel(int dir) {
-        buildPanels();
-        List<Panel> cats = new ArrayList<>();
-        for (Panel p : panels) {
-            if (!p.search && p.cat != Category.CLIENT) {
-                cats.add(p);
-            }
-        }
-        if (cats.isEmpty()) {
-            return;
-        }
-        Module open = openModule();
-        int index = 0;
-        int row = 0;
-        if (open != null) {
-            Panel here = panelOf(open);
-            index = here == null ? 0 : Math.max(0, cats.indexOf(here)) + dir;
-            row = Math.max(0, here == null ? 0 : here.list.indexOf(open));
-        }
-        index = ((index % cats.size()) + cats.size()) % cats.size();
-        for (int step = 0; step < cats.size(); step++) {
-            Panel target = cats.get(((index % cats.size()) + cats.size()) % cats.size());
-            if (!target.list.isEmpty()) {
-                Module m = target.list.get(Math.min(row, target.list.size() - 1));
-                cycleOpen(m);
-                return;
-            }
-            index += dir;
-        }
-    }
-
-    private Panel panelOf(Module m) {
-        for (Panel p : panels) {
-            if (!p.search && p.cat == m.category()) {
-                return p;
-            }
-        }
-        return null;
-    }
-
-    // ---------------------------------------------------------------- input: keyboard
-
-    /** Shift is held: right now the modifier keys are read straight from the window. */
-    private static boolean shiftDown() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc == null || mc.getWindow() == null) {
-            return false;
-        }
-        long w = mc.getWindow().getHandle();
-        return GLFW.glfwGetKey(w, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-                || GLFW.glfwGetKey(w, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
-    }
-
-    private static boolean isModifierKey(int key) {
-        return key == GLFW.GLFW_KEY_LEFT_SHIFT || key == GLFW.GLFW_KEY_RIGHT_SHIFT
-                || key == GLFW.GLFW_KEY_LEFT_CONTROL || key == GLFW.GLFW_KEY_RIGHT_CONTROL
-                || key == GLFW.GLFW_KEY_LEFT_ALT || key == GLFW.GLFW_KEY_RIGHT_ALT
-                || key == GLFW.GLFW_KEY_LEFT_SUPER || key == GLFW.GLFW_KEY_RIGHT_SUPER;
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Override
     public boolean keyPressed(KeyInput input) {
-        if (closingRequested) {
-            return true;
-        }
         int key = input.key();
-        boolean ctrl = input.hasCtrl();
-        Sounds.userInput();
-        promptCaret = 0f;
 
-        // ---- 1. bind capture
-        if (modal == Modal.BIND) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                closeModal();
-            } else if (key >= 0 && !isModifierKey(key)) {
-                assignBind(key);
+        if (listeningModule != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+                listeningModule.setKeyBind(GLFW.GLFW_KEY_UNKNOWN);
+                NotificationManager.INSTANCE.onModuleKeybindChanged(listeningModule, "", true);
+            } else {
+                listeningModule.setKeyBind(key);
+                NotificationManager.INSTANCE.onModuleKeybindChanged(listeningModule, KeybindUtil.formatKey(key), false);
             }
+            listeningModule = null;
+            ConfigManager.save();
             return true;
         }
 
-        // ---- 2. modals
-        if (modal != Modal.NONE) {
-            if (modal == Modal.PAGES && page == Page.ACCOUNTS && accounts.keyPressed(key, ctrl)) {
-                return true;
+        if (listeningKeybindSetting != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE) {
+                listeningKeybindSetting.setKey(GLFW.GLFW_KEY_UNKNOWN);
+            } else {
+                listeningKeybindSetting.setKey(key);
             }
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
-                closeModal();
-                return true;
-            }
-            if (modal == Modal.PROMPT || modal == Modal.STRING) {
-                if (key == GLFW.GLFW_KEY_BACKSPACE) {
-                    if (ctrl) {
-                        promptInput.setLength(0);
-                    } else if (promptInput.length() > 0) {
-                        promptInput.setLength(promptInput.offsetByCodePoints(promptInput.length(), -1));
-                    }
-                    promptError = "";
-                    return true;
-                }
-                if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                    submitPrompt();
-                    return true;
-                }
-                if (key == GLFW.GLFW_KEY_V && ctrl) {
-                    appendPrompt(clipboard());
-                    return true;
-                }
-                return true;
-            }
-            if (modal == Modal.PAGES) {
-                if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {
-                    modalScroll = clamp(modalScroll
-                            + (key == GLFW.GLFW_KEY_PAGE_UP ? -bodyH * 0.8f : bodyH * 0.8f), 0f, modalScrollMax);
-                }
-            }
+            listeningKeybindSetting = null;
+            syncClickGuiBind();
+            ConfigManager.save();
             return true;
         }
 
-        // ---- 3. Esc unwinds the layers, then closes the screen
-        if (key == GLFW.GLFW_KEY_ESCAPE) {
-            if (escape()) {
-                return true;
-            }
-            close();
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_F && ctrl) {
-            searchFocused = true;
-            caretTime = 0f;
-            return true;
-        }
-
-        buildPanels();
-
-        // ---- 4. the search field
         if (searchFocused) {
-            if (key == GLFW.GLFW_KEY_BACKSPACE) {
-                if (ctrl) {
-                    query.setLength(0);
-                } else if (query.length() > 0) {
-                    query.setLength(query.offsetByCodePoints(query.length(), -1));
-                }
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_V && ctrl) {
-                appendQuery(clipboard());
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-                Panel search = null;
-                for (Panel p : panels) {
-                    if (p.search) {
-                        search = p;
-                    }
-                }
-                if (search != null && !search.list.isEmpty()) {
-                    toggleOpen(search.list.get(0));
-                }
-                return true;
-            }
-            if (key == GLFW.GLFW_KEY_TAB) {
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
                 searchFocused = false;
                 return true;
             }
-            if (key != GLFW.GLFW_KEY_DOWN && key != GLFW.GLFW_KEY_UP) {
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                if (!searchQuery.isEmpty()) {
+                    if ((input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
+                        searchQuery = "";
+                    } else {
+                        int prevCp = searchQuery.offsetByCodePoints(searchQuery.length(), -1);
+                        searchQuery = searchQuery.substring(0, prevCp);
+                    }
+                }
                 return true;
             }
-            searchFocused = false;
+            return true;
         }
 
-        // ---- 5. slash focuses the search, arrows and Tab walk the columns
-        if (key == GLFW.GLFW_KEY_SLASH) {
+        if (textFocus != TextFocus.NONE) {
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                if (textFocus == TextFocus.CONFIG_NAME) {
+                    createConfigFromInput();
+                } else if (textFocus == TextFocus.CONFIG_RENAME) {
+                    confirmConfigRename();
+                } else if (textFocus == TextFocus.ACCOUNT_NAME) {
+                    addAccountFromInput();
+                }
+                finishTextEdit();
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_ESCAPE) {
+                finishTextEdit();
+                return true;
+            }
+            if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                backspaceActiveInput((input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0);
+                return true;
+            }
+            return true;
+        }
+
+        int clickGuiKey = GuiSettings.INSTANCE.clickGuiBind.getKey();
+        if (key == GLFW.GLFW_KEY_ESCAPE
+                || (clickGuiKey >= 0 && key == clickGuiKey)) {
+            requestClose();
+            return true;
+        }
+
+        if (key == GLFW.GLFW_KEY_F && (input.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0) {
             searchFocused = true;
-            caretTime = 0f;
             return true;
         }
-        if (key == GLFW.GLFW_KEY_TAB) {
-            cyclePanel(shiftDown() ? -1 : 1);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
-            walkOpen(key == GLFW.GLFW_KEY_DOWN ? 1 : -1);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_RIGHT) {
-            cyclePanel(1);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_LEFT) {
-            cyclePanel(-1);
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
-            Module m = openModule();
-            if (m == null) {
-                cyclePanel(1);
-                m = openModule();
-            }
-            if (m != null) {
-                toggleModule(m, !m.isEnabled());
-            }
-            return true;
-        }
-        if (key == GLFW.GLFW_KEY_SPACE) {
-            // space folds the open module away, or opens the first one of the column
-            Module m = openModule();
-            if (m == null) {
-                cyclePanel(1);
-                m = openModule();
-            }
-            if (m != null) {
-                toggleOpen(m);
-            }
-            return true;
-        }
+
         return super.keyPressed(input);
     }
 
     @Override
     public boolean charTyped(CharInput input) {
-        if (!input.isValidChar()) {
-            return false;
-        }
-        String text = input.asString();
-        if (modal == Modal.PROMPT || modal == Modal.STRING) {
-            appendPrompt(text);
+        if (listeningModule != null || listeningKeybindSetting != null) {
             return true;
         }
-        if (modal != Modal.NONE) {
-            if (modal == Modal.PAGES && page == Page.ACCOUNTS) {
-                return accounts.charTyped(text);
+        if (textFocus != TextFocus.NONE && input.isValidChar()) {
+            appendToActiveInput(input.asString());
+            return true;
+        }
+        if (searchFocused && input.isValidChar()) {
+            String s = input.asString();
+            if (!s.isEmpty() && searchQuery.length() < 32) {
+                searchQuery += s;
+                return true;
             }
-            return false;
         }
-        if (text.isEmpty()) {
-            return false;
-        }
-        if (!searchFocused) {
-            searchFocused = true;
-            caretTime = 0f;
-        }
-        appendQuery(text);
-        return true;
-    }
-
-    private String clipboard() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        return mc == null || mc.keyboard == null ? "" : mc.keyboard.getClipboard();
-    }
-
-    private void appendQuery(String text) {
-        for (int i = 0; i < text.length() && query.length() < 32; ) {
-            int cp = text.codePointAt(i);
-            if (cp >= 32) {
-                query.appendCodePoint(cp);
-            }
-            i += Character.charCount(cp);
-        }
-        caretTime = 0f;
-        // a new search starts with the columns folded, so every one of them shows its matches at once
-        foldSheet();
-        closeMenu();
-    }
-
-    private void appendPrompt(String text) {
-        int limit = 48;
-        for (int i = 0; i < text.length() && promptInput.length() < limit; ) {
-            int cp = text.codePointAt(i);
-            if (cp >= 32) {
-                promptInput.appendCodePoint(cp);
-            }
-            i += Character.charCount(cp);
-        }
-        promptCaret = 0f;
-        promptError = "";
+        return super.charTyped(input);
     }
 }

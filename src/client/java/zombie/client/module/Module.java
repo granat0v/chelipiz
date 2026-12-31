@@ -193,4 +193,119 @@ public abstract class Module {
     public boolean settingsOnPage() {
         return false;
     }
+
+    // ---- transient ClickGUI card state (kept on the module so card animations survive page switches) ----
+    private boolean expanded;
+    private float toggleAnim;
+    private float pressAnim;
+    private float expandAnim;
+    private float hoverAnim;
+    private float animX;
+    private float animY;
+    private boolean layoutInitialized;
+
+    /** Settings-only modules read as always expanded in the windowed ClickGUI. */
+    public boolean isAlwaysSettingsPanel() {
+        return isSettingsOnly();
+    }
+
+    public boolean isExpanded() {
+        return isSettingsOnly() || expanded;
+    }
+
+    public void setExpanded(boolean expanded) {
+        if (!isSettingsOnly()) {
+            this.expanded = expanded;
+        }
+    }
+
+    public void toggleExpanded() {
+        if (!isSettingsOnly() && !settings.isEmpty()) {
+            this.expanded = !this.expanded;
+        }
+    }
+
+    public boolean hasVisibleSettings() {
+        for (Setting<?> setting : settings) {
+            if (setting.isVisible()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public float getToggleAnim() {
+        return toggleAnim;
+    }
+
+    public void setToggleAnim(float toggleAnim) {
+        this.toggleAnim = toggleAnim;
+    }
+
+    public float getPressAnim() {
+        return pressAnim;
+    }
+
+    public void setPressAnim(float pressAnim) {
+        this.pressAnim = pressAnim;
+    }
+
+    public float getExpandAnim() {
+        return isSettingsOnly() ? 1.0f : expandAnim;
+    }
+
+    public void setExpandAnim(float expandAnim) {
+        this.expandAnim = expandAnim;
+    }
+
+    public float getHoverAnim() {
+        return hoverAnim;
+    }
+
+    public void setHoverAnim(float hoverAnim) {
+        this.hoverAnim = hoverAnim;
+    }
+
+    public float getAnimX() {
+        return animX;
+    }
+
+    public void setAnimX(float animX) {
+        this.animX = animX;
+    }
+
+    public float getAnimY() {
+        return animY;
+    }
+
+    public void setAnimY(float animY) {
+        this.animY = animY;
+    }
+
+    public boolean isLayoutInitialized() {
+        return layoutInitialized;
+    }
+
+    public void setLayoutInitialized(boolean layoutInitialized) {
+        this.layoutInitialized = layoutInitialized;
+    }
+
+    /** The name doubles as the stable id (config key). */
+    public String getId() {
+        return name;
+    }
+
+    public int getKeyBind() {
+        return bind.key();
+    }
+
+    public void setKeyBind(int code) {
+        if (!isSettingsOnly()) {
+            bind.set(BindSetting.isValidCode(code) ? code : BindSetting.NONE);
+        }
+    }
+
+    public boolean hasKeyBind() {
+        return !isSettingsOnly() && bind.isBound();
+    }
 }

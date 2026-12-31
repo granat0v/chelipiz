@@ -18,8 +18,7 @@ public final class ClickGui extends Module {
 
     @Override
     public void toggle() {
-        Screen parent = mc.currentScreen;
-        mc.execute(() -> mc.setScreen(new ClickGuiScreen(parent)));
+        mc.execute(() -> mc.setScreen(ClickGuiScreen.getInstance()));
     }
 
     @Override
