@@ -55,6 +55,13 @@ window.LAYOUTS.push({
     win.append(top, tabsRow, tools, grid);
     root.append(win);
     host.gui.append(root);
+    // the burn-in on open: the window is covered by a theme sheet that is eaten away from the left,
+    // the same motion the client plays in its shader
+    if (!(host.gui.dataset && host.gui.dataset.burned === '1')) {
+      win.classList.add('is-burning');
+      if (host.gui.dataset) host.gui.dataset.burned = '1';
+      setTimeout(() => win.classList.remove('is-burning'), 900);
+    }
 
     // ---------------------------------------------------------------- data
     const folderMods = (c) => D.modules.filter(m => m.cat === c && inFolder(m) && Core.visible(m));

@@ -197,6 +197,21 @@ select.field { appearance: none; padding-right: 22px; cursor: pointer; }
 
 /* =============================== Folders =============================== */
 .fld { position: absolute; inset: 0; }
+.fld-win.is-burning::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--panel) 100%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 55%, var(--panel)) 48%,
+    color-mix(in srgb, var(--accent) 85%, #fff) 52%,
+    transparent 100%);
+  background-size: 220% 100%;
+  animation: fldBurn 0.62s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+@keyframes fldBurn {
+  0% { background-position: 0% 0; opacity: 1; }
+  70% { opacity: 1; }
+  100% { background-position: 100% 0; opacity: 0; }
+}
 .fld-win {
   position: absolute; left: 150px; top: 18px; width: 660px; height: 504px;
   display: flex; flex-direction: column; overflow: hidden;

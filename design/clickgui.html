@@ -203,6 +203,21 @@ select.field { appearance: none; padding-right: 22px; cursor: pointer; }
 
 /* =============================== Folders =============================== */
 .fld { position: absolute; inset: 0; }
+.fld-win.is-burning::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
+  background: linear-gradient(90deg,
+    color-mix(in srgb, var(--panel) 100%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 55%, var(--panel)) 48%,
+    color-mix(in srgb, var(--accent) 85%, #fff) 52%,
+    transparent 100%);
+  background-size: 220% 100%;
+  animation: fldBurn 0.62s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+@keyframes fldBurn {
+  0% { background-position: 0% 0; opacity: 1; }
+  70% { opacity: 1; }
+  100% { background-position: 100% 0; opacity: 0; }
+}
 .fld-win {
   position: absolute; left: 150px; top: 18px; width: 660px; height: 504px;
   display: flex; flex-direction: column; overflow: hidden;
@@ -1505,6 +1520,13 @@ window.LAYOUTS.push({
     win.append(top, tabsRow, tools, grid);
     root.append(win);
     host.gui.append(root);
+    // the burn-in on open: the window is covered by a theme sheet that is eaten away from the left,
+    // the same motion the client plays in its shader
+    if (!(host.gui.dataset && host.gui.dataset.burned === '1')) {
+      win.classList.add('is-burning');
+      if (host.gui.dataset) host.gui.dataset.burned = '1';
+      setTimeout(() => win.classList.remove('is-burning'), 900);
+    }
 
     // ---------------------------------------------------------------- data
     const folderMods = (c) => D.modules.filter(m => m.cat === c && inFolder(m) && Core.visible(m));
