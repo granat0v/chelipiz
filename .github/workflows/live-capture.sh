@@ -368,7 +368,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     # sidebar x 10..168 (centre local 89 -> X11 278); search centre local y 67 -> X11 154.
     # Category rows (22 high, pitch 24 from local y 90): centres local 101/125/149/173
     # -> X11 y 222/270/318/366. Page rows (19 high, pitch 20 from local y 204):
-    # centres local 213.5/233.5/253.5/273.5/293.5 -> X11 y 447/467/487/507/527.
+    # centres local 213.5/233.5/253.5/273.5/293.5 -> X11 y 447/487/527/567/607.
     # Content starts at local x 178; card columns are 171 wide: centres local x 263.5 (X11 627)
     # and 444.5 (X11 989). Collapsed cards are 56 high with a 10 gap starting at local y 56:
     # first card centre X11 y 188, second row in a column centre X11 y 320.
@@ -390,7 +390,7 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     }
     sb_x=278
     cat_combat=222 cat_move=270 cat_visuals=318 cat_player=366
-    pg_interface=447 pg_themes=467 pg_ambience=487 pg_configs=507 pg_keys=527
+    pg_interface=447 pg_themes=487 pg_ambience=527 pg_configs=567 pg_keys=607
     col0=627 col1=989
     card1=188 card2=320
     # --- 1. category view: Визуал with the pointer resting on the ESP card
