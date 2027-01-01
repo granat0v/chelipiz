@@ -587,7 +587,7 @@ public final class ClickGuiScreen extends Screen {
         }
 
         Render2DEngine.drawHazePanel(context, 0.0f, 0.0f, winW, winH, winR,
-                ColorUtil.withAlphaFloat(windowBase, glassDensity * 0.78f * masterAlpha), 1, hazePhase01);
+                ColorUtil.withAlphaFloat(windowBase, glassDensity * 0.66f * masterAlpha), 1, hazePhase01);
 
         if (hasOutline) {
             Render2DEngine.drawRoundedOutline(context, 0.0f, 0.0f, winW, winH, winR, 1.0f, hairlineColor);
