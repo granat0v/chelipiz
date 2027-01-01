@@ -53,6 +53,7 @@ public final class ConfigManager {
                 JsonObject bObj = new JsonObject();
                 bObj.addProperty("normX", box.getNormX());
                 bObj.addProperty("normY", box.getNormY());
+                bObj.addProperty("scale", box.getScale());
                 hudObj.add(box.getId(), bObj);
             }
             root.add("hudPositions", hudObj);
@@ -125,6 +126,9 @@ public final class ConfigManager {
                         }
                         if (bObj.has("normY")) {
                             box.setNormY(bObj.get("normY").getAsFloat());
+                        }
+                        if (bObj.has("scale")) {
+                            box.setScale(bObj.get("scale").getAsFloat());
                         }
                     }
                 }

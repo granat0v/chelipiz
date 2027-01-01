@@ -1623,8 +1623,8 @@ public final class ClickGuiScreen extends Screen {
             FontManager.REGULAR.drawVCentered(v.context,
                     FontManager.REGULAR.trimToWidth(amb.displayDescription(), w - 110.0f, 11.0f),
                     x + 40.0f, y + 25.0f, 15.0f, 11.0f, v.textSecondary);
-            Render2DEngine.drawCheckbox(v.context, x + w - CARD_PAD - 17.0f, y + (heroH - 17.0f) * 0.5f,
-                    17.0f, amb.getToggleAnim(), v.accent, v.controlBase, v.subtleHairline, v.masterAlpha);
+            Render2DEngine.drawSwitch(v.context, x + w - CARD_PAD - 30.0f, y + (heroH - 17.0f) * 0.5f,
+                    30.0f, 17.0f, amb.getToggleAnim(), v.accent, v.controlBase, v.masterAlpha);
             if (v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, y, w, heroH)) {
                 v.cursor = StandardCursors.POINTING_HAND;
             }
@@ -1684,12 +1684,12 @@ public final class ClickGuiScreen extends Screen {
                 String countText = String.valueOf(list.length);
                 float countW = FontManager.MONO.getWidth(countText, 10.5f);
                 FontManager.MONO.drawVCentered(v.context, countText,
-                        x + w - 51.0f - countW, hy, headerH, 10.5f, v.textSecondary);
+                        x + w - 64.5f - countW, hy, headerH, 10.5f, v.textSecondary);
                 IconManager.drawIcon(v.context, open ? "chevron_down" : "chevron_right",
-                        x + w - 45.0f, hy + (headerH - 12.5f) * 0.5f, 12.5f,
+                        x + w - 58.5f, hy + (headerH - 12.5f) * 0.5f, 12.5f,
                         open ? ColorUtil.multiplyAlpha(v.accent, v.masterAlpha) : v.textSecondary);
-                Render2DEngine.drawCheckbox(v.context, x + w - CARD_PAD - 17.0f, hy + (headerH - 17.0f) * 0.5f,
-                        17.0f, toggleAnim, v.accent, v.controlBase, v.subtleHairline, v.masterAlpha);
+                Render2DEngine.drawSwitch(v.context, x + w - CARD_PAD - 30.0f, hy + (headerH - 17.0f) * 0.5f,
+                        30.0f, 17.0f, toggleAnim, v.accent, v.controlBase, v.masterAlpha);
 
                 if (v.mouseInViewport && MathUtil.isHovered(v.lx, v.ly, x, cardY, w, CARD_PAD + headerH)) {
                     v.cursor = StandardCursors.POINTING_HAND;
@@ -2288,7 +2288,7 @@ public final class ClickGuiScreen extends Screen {
                 FontManager.REGULAR.drawVCentered(context, trimmedDesc, innerX, headerY + 20.0f, 15.0f, 11.0f, textSecondary);
             }
         } else {
-            float swX = innerX + innerW - 17.0f;
+            float swX = innerX + innerW - 30.0f;
             float swY = headerY + 2.5f;
             boolean hasSettings = m.hasVisibleSettings();
 
@@ -2331,7 +2331,7 @@ public final class ClickGuiScreen extends Screen {
                 IconManager.drawIcon(context, chev, swX - 18.0f, headerY + 4.5f, 12.5f, textSecondary);
             }
 
-            Render2DEngine.drawCheckbox(context, swX, swY, 17.0f, m.getToggleAnim(), accent, controlBase, subtleHairline, masterAlpha);
+            Render2DEngine.drawSwitch(context, swX, swY, 30.0f, 17.0f, m.getToggleAnim(), accent, controlBase, masterAlpha);
 
             boolean headerHovered = mouseInViewport && MathUtil.isHovered(lx, ly, cardX, cardY, cardW, CARD_PAD + headerH + 4.0f);
             if (headerHovered) {
@@ -2472,8 +2472,8 @@ public final class ClickGuiScreen extends Screen {
                 : textSecondary;
         IconManager.drawIcon(context, grp.getIconName(), x + 8.0f, y + (rowH - 13.0f) * 0.5f, 13.0f, iconCol);
 
-        float swX = x + w - 17.0f;
-        float swY = y + (rowH - 17.0f) * 0.5f;
+        float swX = x + w - 30.0f;
+        float swY = y + (rowH - 16.0f) * 0.5f;
         boolean hasSubs = grp.hasVisibleSubSettings();
 
         if (hasSubs) {
@@ -2489,7 +2489,7 @@ public final class ClickGuiScreen extends Screen {
                 toggle.getValue() ? textPrimary : textSecondary
         );
 
-        Render2DEngine.drawCheckbox(context, swX, swY, 17.0f, toggle.getAnimProgress(), accent, controlBase, subtleHairline, masterAlpha);
+        Render2DEngine.drawSwitch(context, swX, swY, 30.0f, 16.0f, toggle.getAnimProgress(), accent, controlBase, masterAlpha);
 
         if (interactive) {
             hitBoxes.add(new HitBox(x, y, w, rowH, true, (btn, mx, my) -> {
@@ -2632,12 +2632,12 @@ public final class ClickGuiScreen extends Screen {
             float winR, int accent, int controlBase, int textPrimary, int subtleHairline, float masterAlpha,
             Cursor cursor
     ) {
-        String label = FontManager.REGULAR.trimToWidth(bs.label(), w - 27.0f, 12.0f);
+        String label = FontManager.REGULAR.trimToWidth(bs.label(), w - 40.0f, 12.0f);
         FontManager.REGULAR.drawVCentered(context, label, x, y, h, 12.0f, textPrimary);
 
-        float swX = x + w - 17.0f;
-        float swY = y + (h - 17.0f) * 0.5f;
-        Render2DEngine.drawCheckbox(context, swX, swY, 17.0f, bs.getAnimProgress(), accent, controlBase, subtleHairline, masterAlpha);
+        float swX = x + w - 30.0f;
+        float swY = y + (h - 16.0f) * 0.5f;
+        Render2DEngine.drawSwitch(context, swX, swY, 30.0f, 16.0f, bs.getAnimProgress(), accent, controlBase, masterAlpha);
 
         if (interactive) {
             if (MathUtil.isHovered(lx, ly, x, y, w, h)) {

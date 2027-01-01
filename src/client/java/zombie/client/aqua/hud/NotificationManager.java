@@ -339,8 +339,8 @@ public final class NotificationManager {
             notificationsBox.recordBounds(0f, 0f, 0f, 0f);
         } else {
             // Free draggable mode
-            float tx = notificationsBox.resolveX(sw, maxW);
-            float ty = notificationsBox.resolveY(sh, stackH);
+            float tx = notificationsBox.resolveX(sw, maxW * notificationsBox.getScale());
+            float ty = notificationsBox.resolveY(sh, stackH * notificationsBox.getScale());
             notificationsBox.stepPhysics(tx, ty, activelyDragged, smooth, dt);
             baseX = notificationsBox.getPhysicsX();
             baseY = notificationsBox.getPhysicsY();
@@ -352,10 +352,17 @@ public final class NotificationManager {
         if (freeMode) {
             float tilt = notificationsBox.getTiltRadians();
             float lift = 1.0f + 0.024f * notificationsBox.getDragScaleAnim();
+            float elemScale = notificationsBox.getScale();
             context.getMatrices().pushMatrix();
+            if (Math.abs(elemScale - 1.0f) > 0.0005f) {
+                context.getMatrices().translate(baseX, baseY);
+                context.getMatrices().scale(elemScale, elemScale);
+                context.getMatrices().translate(-baseX, -baseY);
+            }
             if (Math.abs(tilt) > 0.0005f || Math.abs(lift - 1.0f) > 0.0005f) {
-                float cx = notificationsBox.getLastX() + notificationsBox.getLastW() * 0.5f;
-                float cy = notificationsBox.getLastY() + notificationsBox.getLastH() * 0.5f;
+                float inv = elemScale > 0.0005f ? 1.0f / elemScale : 1.0f;
+                float cx = notificationsBox.getLastX() + notificationsBox.getLastW() * inv * 0.5f;
+                float cy = notificationsBox.getLastY() + notificationsBox.getLastH() * inv * 0.5f;
                 context.getMatrices().translate(cx, cy);
                 if (Math.abs(tilt) > 0.0005f) context.getMatrices().rotate(tilt);
                 if (Math.abs(lift - 1.0f) > 0.0005f) context.getMatrices().scale(lift, lift);

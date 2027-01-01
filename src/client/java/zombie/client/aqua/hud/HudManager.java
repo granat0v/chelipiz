@@ -165,6 +165,14 @@ public final class HudManager {
     private boolean snappedCenterX = false;
     private boolean snappedCenterY = false;
 
+    // Per-element resize in the editor: corner-handle drag / mouse wheel
+    private HudPanelBox resizingBox = null;
+    private float resizeStartScale = 1.0f;
+    private float resizeStartDist = 1.0f;
+    private float resizeAnchorX = 0.0f;
+    private float resizeAnchorY = 0.0f;
+    private boolean scalesDirty = false;
+
     private HudManager() {
         Hud hud = Hud.INSTANCE;
         Scoreboard sb = Scoreboard.INSTANCE;
@@ -217,6 +225,7 @@ public final class HudManager {
     public void resetAllPositions() {
         for (HudPanelBox box : allBoxes) {
             box.resetPosition();
+            box.setScale(1.0f);
         }
         ConfigManager.save();
     }
@@ -390,6 +399,7 @@ public final class HudManager {
 
         // Hover-ONLY contextual hint pill ("и подсказку рендерь только при наведении на панель")
         renderHoverOnlyHint(context, sw, sh, dt, smooth, animSpeed, editorMode, mouseX, mouseY);
+        renderEditorScaleHandle(context, editorMode, mouseX, mouseY);
 
         context.getMatrices().popMatrix();
     }
@@ -431,8 +441,8 @@ public final class HudManager {
         GuiSettings ui = GuiSettings.INSTANCE;
         boolean hasHdrToggle = lastHoveredBox.getHeaderSetting() != null && lastHoveredBox.getHeaderSetting().isVisible();
         String hint = hasHdrToggle
-                ? "ЛКМ — переместить  •  ПКМ — заголовок"
-                : "ЛКМ — переместить";
+                ? "ЛКМ — переместить  •  колесо/уголок — масштаб  •  ПКМ — заголовок"
+                : "ЛКМ — переместить  •  колесо/уголок — масштаб";
 
         float pillH = 19.0f;
         float pillW = FontManager.MEDIUM.getWidth(hint, 10.5f) + 16.0f;
@@ -451,6 +461,56 @@ public final class HudManager {
                 ColorUtil.withAlphaFloat(ui.accentColor.getArgb(), 0.52f * hoverHintAlpha));
         FontManager.MEDIUM.drawCentered(context, hint, bx + pillW * 0.5f, by, pillH, 10.5f,
                 ColorUtil.multiplyAlpha(ui.primaryTextColor.getArgb(), hoverHintAlpha));
+    }
+
+    /**
+     * Bottom-right resize handle shown on the hovered/resizing panel in the
+     * editor. Drag it (or scroll the wheel over the panel) to scale the
+     * element around its top-left corner; the size persists per element.
+     */
+    private void renderEditorScaleHandle(DrawContext context, boolean editorMode, float mouseX, float mouseY) {
+        if (!editorMode) {
+            return;
+        }
+        HudPanelBox box = resizingBox != null ? resizingBox : editorBoxAt(mouseX, mouseY);
+        if (box == null || box.getLastW() <= 1.0f) {
+            return;
+        }
+        GuiSettings ui = GuiSettings.INSTANCE;
+        float hx = box.getLastX() + box.getLastW() - 6.0f;
+        float hy = box.getLastY() + box.getLastH() - 6.0f;
+        float hs = 12.0f;
+        boolean active = resizingBox == box;
+        Render2DEngine.drawRoundedRect(context, hx, hy, hs, hs, 3.0f,
+                ColorUtil.withAlphaFloat(ui.accentColor.getArgb(), active ? 1.0f : 0.85f));
+        Render2DEngine.drawRoundedOutline(context, hx, hy, hs, hs, 3.0f, 1.0f,
+                ColorUtil.withAlphaFloat(0xFFFFFFFF, 0.9f));
+        if (active) {
+            String pct = Math.round(box.getScale() * 100.0f) + "%";
+            float pw = FontManager.MEDIUM.getWidth(pct, 10.5f) + 10.0f;
+            float px = hx + hs - pw;
+            float py = hy - 22.0f;
+            Render2DEngine.drawRoundedRect(context, px, py, pw, 16.0f, 4.0f,
+                    ColorUtil.withAlphaFloat(ui.windowColor.getArgb(), 0.92f));
+            FontManager.MEDIUM.drawCentered(context, pct, px + pw * 0.5f, py, 16.0f, 10.5f,
+                    ColorUtil.multiplyAlpha(ui.primaryTextColor.getArgb(), 1.0f));
+        }
+    }
+
+    private HudPanelBox editorBoxAt(float mouseX, float mouseY) {
+        for (int i = allBoxes.size() - 1; i >= 0; i--) {
+            HudPanelBox b = allBoxes.get(i);
+            if (isBoxDraggable(b) && b.isEnabled() && b.contains(mouseX, mouseY)) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    private boolean inResizeHandle(HudPanelBox box, double mouseX, double mouseY) {
+        float hx = box.getLastX() + box.getLastW() - 6.0f;
+        float hy = box.getLastY() + box.getLastH() - 6.0f;
+        return MathUtil.isHovered(mouseX, mouseY, hx - 3.0f, hy - 3.0f, 18.0f, 18.0f);
     }
 
     private boolean isBoxDraggable(HudPanelBox box) {
@@ -568,7 +628,7 @@ public final class HudManager {
                 6.0f + (showTime ? leftW + sideGap : 0.0f),
                 sw - 6.0f - islandCenterW - (showPing ? rightW + sideGap : 0.0f)
         );
-        float targetY = islandBox.resolveY(sh, islandCenterH);
+        float targetY = islandBox.resolveY(sh, islandCenterH * islandBox.getScale());
 
         islandBox.stepPhysics(targetCenterX, targetY, draggingBox == islandBox, smooth, dt);
         float centerX = islandBox.getPhysicsX();
@@ -766,13 +826,15 @@ public final class HudManager {
             float r = ui.cornerRadius.getValue() <= 0.5f ? 0.0f : Math.min(13.0f, Math.max(6.0f, ui.cornerRadius.getValue() * 0.80f));
             float anchorMidX = hud.showIsland.getValue() ? lastIslandCenterMidX : sw * 0.5f;
             float anchorTopY = hud.showIsland.getValue() ? (lastIslandBottomY + 6.0f) : 6.0f;
-            float tx = MathUtil.clamp(anchorMidX - contentW * 0.5f, 6.0f, Math.max(6.0f, sw - contentW - 6.0f));
-            float ty = MathUtil.clamp(anchorTopY, 6.0f, Math.max(6.0f, sh - bodyH - 6.0f));
+            float ms = mediaBox.getScale();
+            float tx = MathUtil.clamp(anchorMidX - contentW * ms * 0.5f, 6.0f, Math.max(6.0f, sw - contentW * ms - 6.0f));
+            float ty = MathUtil.clamp(anchorTopY, 6.0f, Math.max(6.0f, sh - bodyH * ms - 6.0f));
 
             mediaBox.stepPhysics(tx, ty, false, smooth, dt);
             float fx = mediaBox.getPhysicsX();
             float fy = mediaBox.getPhysicsY();
             mediaBox.recordBounds(fx, fy, contentW, bodyH);
+            pushPanelPhysics(context, mediaBox);
             drawGlassCapsule(context, blurredView, fx, fy, contentW, bodyH, r, alpha, false);
             frame = new PanelFrame(fx, fy, contentW, bodyH, fy);
         } else {
@@ -830,13 +892,18 @@ public final class HudManager {
             float bx0 = rx + rw - (btnSz * 3.0f + bGap * 2.0f);
             float by0 = cy + 3.0f;
 
-            mediaBtnSize = btnSz;
-            mediaPrevX = bx0;
-            mediaPrevY = by0;
-            mediaPlayX = bx0 + btnSz + bGap;
-            mediaPlayY = by0;
-            mediaNextX = bx0 + (btnSz + bGap) * 2.0f;
-            mediaNextY = by0;
+            // Buttons render inside the panel's scaled matrix; keep their
+            // hit-boxes in visual (scaled) pixels around the frame origin.
+            float bs2 = mediaBox.getScale();
+            float anx = frame.x();
+            float any = frame.y();
+            mediaBtnSize = btnSz * bs2;
+            mediaPrevX = anx + (bx0 - anx) * bs2;
+            mediaPrevY = any + (by0 - any) * bs2;
+            mediaPlayX = anx + (bx0 + btnSz + bGap - anx) * bs2;
+            mediaPlayY = mediaPrevY;
+            mediaNextX = anx + (bx0 + (btnSz + bGap) * 2.0f - anx) * bs2;
+            mediaNextY = mediaPrevY;
             mediaButtonsVisible = alpha > 0.5f;
 
             drawMediaControlBtn(context, mediaPrevX, mediaPrevY, btnSz, "skip_back",
@@ -867,9 +934,7 @@ public final class HudManager {
                 rx + rw - tcW, barY - 4.5f, 12.0f, 9.5f,
                 ColorUtil.multiplyAlpha(ui.secondaryTextColor.getArgb(), alpha), dt, smooth, speedMul, false);
 
-        if (!underIsland) {
-            popPanelPhysics(context);
-        }
+        popPanelPhysics(context);
     }
 
     private void drawMediaControlBtn(
@@ -1434,8 +1499,8 @@ public final class HudManager {
         float h = horizontal ? (pad * 2.0f + cellH) : (pad * 2.0f + n * cellH + (n - 1) * gap);
         float r = ui.cornerRadius.getValue() <= 0.5f ? 0.0f : Math.min(8.0f, Math.max(4.0f, ui.cornerRadius.getValue() * 0.55f));
 
-        float tx = armorBox.resolveX(sw, w);
-        float ty = armorBox.resolveY(sh, h);
+        float tx = armorBox.resolveX(sw, w * armorBox.getScale());
+        float ty = armorBox.resolveY(sh, h * armorBox.getScale());
         armorBox.stepPhysics(tx, ty, draggingBox == armorBox, smooth, dt);
         float x = armorBox.getPhysicsX();
         float y = armorBox.getPhysicsY();
@@ -1546,8 +1611,8 @@ public final class HudManager {
             totalH += rowH * e.anim() + (i > 0 ? rowGap * e.anim() : 0.0f);
         }
 
-        float tx = arrayListBox.resolveX(sw, maxRowW);
-        float ty = arrayListBox.resolveY(sh, totalH);
+        float tx = arrayListBox.resolveX(sw, maxRowW * arrayListBox.getScale());
+        float ty = arrayListBox.resolveY(sh, totalH * arrayListBox.getScale());
         arrayListBox.stepPhysics(tx, ty, draggingBox == arrayListBox, smooth, dt);
         float boxX = arrayListBox.getPhysicsX();
         float boxY = arrayListBox.getPhysicsY();
@@ -1631,8 +1696,8 @@ public final class HudManager {
         float barH = cell + pad * 2.0f;     // 24
         float barR = ui.cornerRadius.getValue() <= 0.5f ? 0.0f : Math.min(9.0f, Math.max(5.0f, ui.cornerRadius.getValue() * 0.58f));
 
-        float freeX = Math.max(0.0f, sw - barW - 4.0f);
-        float freeY = Math.max(0.0f, sh - barH - 2.0f);
+        float freeX = Math.max(0.0f, sw - barW * hotbarBox.getScale() - 4.0f);
+        float freeY = Math.max(0.0f, sh - barH * hotbarBox.getScale() - 2.0f);
         float tx = 2.0f + freeX * hotbarBox.getNormX();
         float ty = 1.0f + freeY * hotbarBox.getNormY();
 
@@ -1942,10 +2007,22 @@ public final class HudManager {
     private void pushPanelPhysics(DrawContext context, HudPanelBox box) {
         float tilt = box.getTiltRadians();
         float lift = 1.0f + 0.024f * box.getDragScaleAnim();
+        // Per-element scale (editor): shrink/grow the whole panel around its
+        // top-left corner. Recorded bounds are already scaled, so the tilt/
+        // lift pivot below converts back to layout-space sizes.
+        float elemScale = box.getScale();
         context.getMatrices().pushMatrix();
+        if (Math.abs(elemScale - 1.0f) > 0.0005f) {
+            float ax = box.getLastX();
+            float ay = box.getLastY();
+            context.getMatrices().translate(ax, ay);
+            context.getMatrices().scale(elemScale, elemScale);
+            context.getMatrices().translate(-ax, -ay);
+        }
         if (Math.abs(tilt) > 0.0005f || Math.abs(lift - 1.0f) > 0.0005f) {
-            float cx = box.getLastX() + box.getLastW() * 0.5f;
-            float cy = box.getLastY() + box.getLastH() * 0.5f;
+            float inv = elemScale > 0.0005f ? 1.0f / elemScale : 1.0f;
+            float cx = box.getLastX() + box.getLastW() * inv * 0.5f;
+            float cy = box.getLastY() + box.getLastH() * inv * 0.5f;
             context.getMatrices().translate(cx, cy);
             if (Math.abs(tilt) > 0.0005f) {
                 context.getMatrices().rotate(tilt);
@@ -1996,8 +2073,8 @@ public final class HudManager {
         float w = Math.max(contentW, minShoulderW);
         float totalH = tabH + bodyH;
 
-        float tx = box.resolveX(sw, w);
-        float ty = box.resolveY(sh, totalH);
+        float tx = box.resolveX(sw, w * box.getScale());
+        float ty = box.resolveY(sh, totalH * box.getScale());
         box.stepPhysics(tx, ty, draggingBox == box, smooth, dt);
         float x = box.getPhysicsX();
         float y = box.getPhysicsY();
@@ -2167,6 +2244,20 @@ public final class HudManager {
             }
         }
 
+        // 1b. Editor corner handle: grabbing it scales the panel instead of moving it.
+        if (button == 0) {
+            HudPanelBox hovered = editorBoxAt((float) mouseX, (float) mouseY);
+            if (hovered != null && inResizeHandle(hovered, mouseX, mouseY)) {
+                resizingBox = hovered;
+                resizeStartScale = hovered.getScale();
+                resizeAnchorX = hovered.getLastX();
+                resizeAnchorY = hovered.getLastY();
+                resizeStartDist = Math.max(8.0f,
+                        (float) Math.hypot(mouseX - resizeAnchorX, mouseY - resizeAnchorY));
+                return true;
+            }
+        }
+
         // 2. Check draggable HUD & Scoreboard panels
         for (int i = allBoxes.size() - 1; i >= 0; i--) {
             HudPanelBox box = allBoxes.get(i);
@@ -2191,6 +2282,15 @@ public final class HudManager {
     }
 
     public boolean handleMouseDrag(double rawMouseX, double rawMouseY, float rawScreenW, float rawScreenH) {
+        if (resizingBox != null) {
+            float scale = currentScale();
+            float mx = (float) rawMouseX / scale;
+            float my = (float) rawMouseY / scale;
+            float dist = (float) Math.hypot(mx - resizeAnchorX, my - resizeAnchorY);
+            resizingBox.setScale(resizeStartScale * dist / resizeStartDist);
+            scalesDirty = true;
+            return true;
+        }
         if (draggingBox == null) {
             return false;
         }
@@ -2242,17 +2342,43 @@ public final class HudManager {
     }
 
     public boolean handleMouseRelease() {
+        boolean handled = false;
+        if (resizingBox != null) {
+            resizingBox = null;
+            handled = true;
+        }
         if (draggingBox != null) {
             draggingBox = null;
             snappedCenterX = false;
             snappedCenterY = false;
+            handled = true;
+        }
+        if (handled || scalesDirty) {
+            scalesDirty = false;
             ConfigManager.save();
             return true;
         }
         return false;
     }
 
+    /** Editor mouse wheel over a panel: scale it by one notch (persisted on release). */
+    public boolean handleMouseScrolled(double rawMouseX, double rawMouseY, double verticalAmount) {
+        if (verticalAmount == 0.0) {
+            return false;
+        }
+        float scale = currentScale();
+        float mouseX = (float) rawMouseX / scale;
+        float mouseY = (float) rawMouseY / scale;
+        HudPanelBox box = editorBoxAt(mouseX, mouseY);
+        if (box == null) {
+            return false;
+        }
+        box.setScale(box.getScale() + (float) verticalAmount * 0.06f);
+        scalesDirty = true;
+        return true;
+    }
+
     public boolean isDragging() {
-        return draggingBox != null;
+        return draggingBox != null || resizingBox != null;
     }
 }

@@ -466,6 +466,23 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     fast_shot "clickgui_bind_modal"
     esc
     esc
+    # --- 9. HUD editor (chat overlay): wheel-scale the island element up.
+    # Open chat = editor mode; the island sits top-centre (mouse X11 640,40).
+    # Four wheel-up notches grow it (0.06 each); the corner handle shows.
+    xdotool key --clearmodifiers t 2>/dev/null || true
+    sleep 2.4
+    xdotool mousemove --sync 640 40 2>/dev/null || true
+    sleep 0.8
+    xdotool click 4 2>/dev/null || true
+    sleep 0.3
+    xdotool click 4 2>/dev/null || true
+    sleep 0.3
+    xdotool click 4 2>/dev/null || true
+    sleep 0.3
+    xdotool click 4 2>/dev/null || true
+    sleep 1.6
+    fast_shot "clickgui_hud_scale"
+    esc
     ls -l "$CAP"/clickgui_*.png 2>&1 || true
     exit 0
 fi

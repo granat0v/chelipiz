@@ -21,6 +21,9 @@ public final class HudPanelBox {
     private float normX;
     private float normY;
 
+    /** Per-element scale from the HUD editor (1.0 = default size). */
+    private float scale = 1.0f;
+
     private float lastX;
     private float lastY;
     private float lastW;
@@ -114,6 +117,14 @@ public final class HudPanelBox {
         this.normY = MathUtil.clamp(normY, 0.0f, 1.0f);
     }
 
+    public float getScale() {
+        return scale;
+    }
+
+    public void setScale(float scale) {
+        this.scale = MathUtil.clamp(scale, 0.45f, 1.6f);
+    }
+
     public void resetPosition() {
         this.normX = defaultNormX;
         this.normY = defaultNormY;
@@ -181,8 +192,10 @@ public final class HudPanelBox {
     public void recordBounds(float x, float y, float w, float h) {
         this.lastX = x;
         this.lastY = y;
-        this.lastW = w;
-        this.lastH = h;
+        // Bounds are stored at the element's own scale: hit-tests, drags and
+        // the editor's resize handle all work in visual (scaled) pixels.
+        this.lastW = w * scale;
+        this.lastH = h * scale;
         if (w <= 0.5f || h <= 0.5f) {
             this.physicsX = Float.NaN;
             this.physicsY = Float.NaN;

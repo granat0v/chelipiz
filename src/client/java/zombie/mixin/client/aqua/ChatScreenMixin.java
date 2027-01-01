@@ -40,6 +40,14 @@ public abstract class ChatScreenMixin extends Screen {
         return super.mouseReleased(click);
     }
 
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (HudManager.INSTANCE.handleMouseScrolled(mouseX, mouseY, verticalAmount)) {
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
     @Inject(method = "removed", at = @At("HEAD"))
     private void aquamarine$onChatRemoved(CallbackInfo ci) {
         HudManager.INSTANCE.handleMouseRelease();

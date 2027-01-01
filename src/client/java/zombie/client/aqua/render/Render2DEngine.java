@@ -173,61 +173,32 @@ public final class Render2DEngine {
     }
 
     /**
-     * A quiet square checkbox: hairline border when off, flat accent fill with a
-     * growing check when on. No pill, no thumb, no press stretch.
+     * A flat, plain switch: dark pill track, white pill knob. No gloss, no
+     * shadow, no border — the knob simply slides as {@code progress} animates.
      */
-    public static void drawCheckbox(
+    public static void drawSwitch(
             DrawContext context,
             float x,
             float y,
-            float size,
+            float w,
+            float h,
             float progress,
-            int accentColor,
-            int offFillColor,
-            int borderColor,
+            int onColor,
+            int offColor,
             float masterAlpha
     ) {
-        if (size <= 0.0f || masterAlpha <= 0.005f) {
+        if (w <= 0.0f || h <= 0.0f || masterAlpha <= 0.005f) {
             return;
         }
         float p = MathUtil.clamp(progress, 0.0f, 1.0f);
-        float r = size * 0.27f;
-        int fill = ColorUtil.multiplyAlpha(ColorUtil.lerp(offFillColor, accentColor, p), masterAlpha);
-        drawRoundedRect(context, x, y, size, size, r, fill);
-        int rim = ColorUtil.multiplyAlpha(ColorUtil.lerp(borderColor, accentColor, p * 0.85f), masterAlpha);
-        drawRoundedOutline(context, x, y, size, size, r, 1.0f, rim);
-
-        if (p <= 0.02f) {
-            return;
-        }
-        float cx = x + size * 0.5f;
-        float cy = y + size * 0.5f;
-        float grow = 0.55f + 0.45f * (1.0f - (float) Math.pow(1.0f - p, 3.0));
-        int checkCol = ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha * Math.min(1.0f, p * 1.7f));
-        drawCheckArm(context, cx, cy, -0.27f, 0.03f, -0.06f, 0.25f, size, grow, checkCol);
-        drawCheckArm(context, cx, cy, -0.06f, 0.25f, 0.29f, -0.27f, size, grow, checkCol);
-    }
-
-    private static void drawCheckArm(
-            DrawContext context,
-            float cx, float cy,
-            float x0, float y0, float x1, float y1,
-            float size, float grow, int argbColor
-    ) {
-        float ax = cx + x0 * size * grow;
-        float ay = cy + y0 * size * grow;
-        float bx = cx + x1 * size * grow;
-        float by = cy + y1 * size * grow;
-        float mx = (ax + bx) * 0.5f;
-        float my = (ay + by) * 0.5f;
-        float len = (float) Math.hypot(bx - ax, by - ay);
-        float th = Math.max(1.6f, size * 0.115f);
-        float ang = (float) Math.atan2(by - ay, bx - ax);
-        context.getMatrices().pushMatrix();
-        context.getMatrices().translate(mx, my);
-        context.getMatrices().rotate(ang);
-        drawRoundedRect(context, -len * 0.5f, -th * 0.5f, len, th, th * 0.5f, argbColor);
-        context.getMatrices().popMatrix();
+        int track = ColorUtil.multiplyAlpha(ColorUtil.lerp(offColor, onColor, p), masterAlpha);
+        drawRoundedRect(context, x, y, w, h, h * 0.5f, track);
+        float inset = 2.0f;
+        float knobD = Math.max(1.0f, h - inset * 2.0f);
+        float travel = Math.max(0.0f, w - inset * 2.0f - knobD);
+        float knobX = x + inset + travel * p;
+        int knob = ColorUtil.withAlphaFloat(0xFFFFFFFF, masterAlpha);
+        drawRoundedRect(context, knobX, y + inset, knobD, knobD, knobD * 0.5f, knob);
     }
 
     /**
