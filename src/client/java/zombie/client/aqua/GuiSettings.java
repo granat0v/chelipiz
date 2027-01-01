@@ -237,7 +237,7 @@ public final class GuiSettings {
     }
 
     public void setWindowWidth(float windowWidth) {
-        this.windowWidth = Math.max(MIN_WIN_W, Math.min(1600.0f, windowWidth));
+        this.windowWidth = Math.max(400.0f, Math.min(1600.0f, windowWidth));
     }
 
     public float getWindowHeight() {
@@ -245,7 +245,7 @@ public final class GuiSettings {
     }
 
     public void setWindowHeight(float windowHeight) {
-        this.windowHeight = Math.max(MIN_WIN_H, Math.min(1100.0f, windowHeight));
+        this.windowHeight = Math.max(250.0f, Math.min(1100.0f, windowHeight));
     }
 
     public float getWindowX() {

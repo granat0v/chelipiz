@@ -483,6 +483,22 @@ if [ "${AQUA_ONLY_CLICKGUI:-}" = "1" ]; then
     sleep 1.6
     fast_shot "clickgui_hud_scale"
     esc
+    # --- 10. window resize: drag the bottom-right triangle to the minimum
+    # size (480x325). Triangle centre local (531,331) -> X11 (1162,682);
+    # drag up-left past the minimum so the clamps engage.
+    open_clickgui
+    xdotool mousemove --sync 1162 682 2>/dev/null || true
+    sleep 0.6
+    xdotool mousedown 1 2>/dev/null || true
+    sleep 0.3
+    xdotool mousemove --sync 1060 620 2>/dev/null || true
+    sleep 0.3
+    xdotool mousemove --sync 1010 580 2>/dev/null || true
+    sleep 0.5
+    xdotool mouseup 1 2>/dev/null || true
+    sleep 1.4
+    fast_shot "clickgui_min_size"
+    esc
     ls -l "$CAP"/clickgui_*.png 2>&1 || true
     exit 0
 fi

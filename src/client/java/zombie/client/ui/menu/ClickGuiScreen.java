@@ -787,6 +787,15 @@ public final class ClickGuiScreen extends Screen {
 
         // Navigation Items (categories; the CLIENT holders live on the Interface page)
         float navStartY = searchY + searchH + 10.0f;
+
+        // On short windows the sidebar compresses its rows instead of letting
+        // the pages block spill past the panel bottom. At normal heights
+        // (sidebarH >= ~302) the scale stays 1.0 and nothing changes.
+        float navAvail = (SIDEBAR_Y + sidebarH - 8.0f) - navStartY;
+        float navScale = MathUtil.clamp(navAvail / 216.0f, 0.62f, 1.0f);
+        float navRowH = NAV_H * navScale;
+        float navPitch = (NAV_H + NAV_GAP) * navScale;
+
         float navY = navStartY;
         Map<Category, Float> rowYs = new EnumMap<>(Category.class);
         for (Category cat : Category.values()) {
@@ -794,14 +803,14 @@ public final class ClickGuiScreen extends Screen {
                 continue;
             }
             rowYs.put(cat, navY);
-            navY += NAV_H + NAV_GAP;
+            navY += navPitch;
         }
 
         // Pages block under the categories
-        float pagesLabelY = navY + 5.0f;
-        float pageRowH = 19.0f;
-        float pageRowGap = 1.0f;
-        float pageRowY0 = pagesLabelY + 15.0f;
+        float pagesLabelY = navY + 5.0f * navScale;
+        float pageRowH = 19.0f * navScale;
+        float pageRowGap = 1.0f * navScale;
+        float pageRowY0 = pagesLabelY + 15.0f * navScale;
 
         float targetIndicatorY;
         float targetIndicatorH;
@@ -810,7 +819,7 @@ public final class ClickGuiScreen extends Screen {
             targetIndicatorH = pageRowH;
         } else {
             targetIndicatorY = rowYs.getOrDefault(selectedCategory, navStartY);
-            targetIndicatorH = NAV_H;
+            targetIndicatorH = navRowH;
         }
 
         if (sidebarIndicatorY < 0.0f || !smooth) {
@@ -836,7 +845,7 @@ public final class ClickGuiScreen extends Screen {
             }
             float rowY = rowYs.get(cat);
             boolean selected = (selectedCategory == cat && selectedPage == null && searchQuery.isEmpty());
-            boolean hovered = MathUtil.isHovered(lx, ly, ix, rowY, iw, NAV_H);
+            boolean hovered = MathUtil.isHovered(lx, ly, ix, rowY, iw, navRowH);
             if (hovered) {
                 cursor = StandardCursors.POINTING_HAND;
             }
@@ -849,7 +858,7 @@ public final class ClickGuiScreen extends Screen {
 
             if (!selected && hVal > 0.01f) {
                 Render2DEngine.drawRoundedRect(
-                        context, ix, rowY, iw, NAV_H, navR,
+                        context, ix, rowY, iw, navRowH, navR,
                         ColorUtil.withAlphaFloat(controlBase, 0.48f * ColorUtil.alphaFloat(controlBase) * hVal * masterAlpha)
                 );
             }
@@ -860,11 +869,11 @@ public final class ClickGuiScreen extends Screen {
                     : ColorUtil.lerp(textSecondary, textPrimary, selBlend);
             int labelColor = selected ? textPrimary : ColorUtil.lerp(textSecondary, textPrimary, selBlend);
 
-            IconManager.drawIcon(context, cat.getIcon(), ix + 10.0f, rowY + (NAV_H - 15.0f) * 0.5f, 15.0f, iconColor);
-            FontManager.MEDIUM.drawVCentered(context, cat.getDisplayName(), ix + 32.0f, rowY, NAV_H, 12.5f, labelColor);
+            IconManager.drawIcon(context, cat.getIcon(), ix + 10.0f, rowY + (navRowH - 15.0f) * 0.5f, 15.0f, iconColor);
+            FontManager.MEDIUM.drawVCentered(context, cat.getDisplayName(), ix + 32.0f, rowY, navRowH, 12.5f, labelColor);
 
             final Category clickedCat = cat;
-            hitBoxes.add(new HitBox(ix, rowY, iw, NAV_H, false, (btn, mx, my) -> {
+            hitBoxes.add(new HitBox(ix, rowY, iw, navRowH, false, (btn, mx, my) -> {
                 if (btn == 0) {
                     triggerPageSwitch(clickedCat);
                     return true;
@@ -3182,7 +3191,7 @@ public final class ClickGuiScreen extends Screen {
                 FontManager.REGULAR.drawVCentered(context, Lang.t(opt), bx + 21.0f, ry, 22.0f, 11.5f, on ? textPrimary : textSecondary);
                 final String option = opt;
                 if (interactive && exp > 0.85f) {
-                    hitBoxes.add(new HitBox(x, ry, w, 22.0f, true, (btn2, mx2, my2) -> {
+                    hitBoxes.add(new HitBox(x, ry, w, 25.0f, true, (btn2, mx2, my2) -> {
                         if (btn2 == 0) {
                             ms.toggle(option);
                             return true;
@@ -3387,6 +3396,9 @@ public final class ClickGuiScreen extends Screen {
             }
             if (hb.contains(lx, ly)) {
                 if (hb.action().onClick(button, lx, ly)) {
+                    // Persist setting/module changes immediately instead of
+                    // only on close, so toggles survive crashes and restarts.
+                    ConfigManager.save();
                     return true;
                 }
             }
