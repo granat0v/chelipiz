@@ -40,12 +40,13 @@ public abstract class ChatScreenMixin extends Screen {
         return super.mouseReleased(click);
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+    // ChatScreen already defines mouseScrolled (chat history), so this must be
+    // an injected HEAD handler rather than a plain override.
+    @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
+    private void aquamarine$onChatMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount, CallbackInfoReturnable<Boolean> cir) {
         if (HudManager.INSTANCE.handleMouseScrolled(mouseX, mouseY, verticalAmount)) {
-            return true;
+            cir.setReturnValue(true);
         }
-        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     @Inject(method = "removed", at = @At("HEAD"))
