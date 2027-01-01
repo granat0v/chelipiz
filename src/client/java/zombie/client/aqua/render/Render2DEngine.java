@@ -202,6 +202,42 @@ public final class Render2DEngine {
     }
 
     /**
+     * An icon filled with a flowing gradient: colour waves between two tones
+     * across the shape while a soft shine band sweeps over it, so a flat
+     * silhouette (the zombie head) reads as a living, liquid logo.
+     */
+    public static void drawGradientIcon(
+            DrawContext context,
+            String iconName,
+            float x,
+            float y,
+            float size,
+            int colorA,
+            int colorB,
+            float timeSeconds,
+            float masterAlpha
+    ) {
+        if (size <= 0.0f || masterAlpha <= 0.005f) {
+            return;
+        }
+        int slices = 14;
+        float sliceW = size / slices;
+        float shinePhase = (timeSeconds * 0.14f) % 1.0f;
+        for (int i = 0; i < slices; i++) {
+            float f = (i + 0.5f) / slices;
+            float wave = 0.5f + 0.5f * (float) Math.sin(f * 6.28318f - timeSeconds * 2.1f);
+            float d = Math.abs(f - shinePhase);
+            float shine = (float) Math.exp(-d * d * 16.0f);
+            int col = ColorUtil.lerp(colorA, colorB, wave * 0.8f);
+            col = ColorUtil.lerp(col, 0xFFFFFFFF, Math.min(0.85f, shine * 0.85f));
+            col = ColorUtil.multiplyAlpha(col, masterAlpha);
+            pushScissor(context, x + i * sliceW, y, sliceW + 1.0f, size);
+            IconManager.drawIcon(context, iconName, x, y, size, col);
+            popScissor(context);
+        }
+    }
+
+    /**
      * A panel filled with slowly drifting haze (SDF mode 10): fog lightens the
      * surface and thickens towards the border. {@code phase01} wraps every
      * 240 s of drift phase provided by the caller, so the motion never jumps.

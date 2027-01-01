@@ -123,7 +123,7 @@ public final class Hud extends Module {
 
         // 1. Island
         showIsland = new BoolSetting("Island", true);
-        islandWatermark = new BoolSetting("Логотип A", true);
+        islandWatermark = new BoolSetting("Логотип", true);
         islandClientName = new BoolSetting("Название клиента", true);
         islandFps = new BoolSetting("Счетчик FPS", true);
         islandTime = new BoolSetting("Время слева", true);

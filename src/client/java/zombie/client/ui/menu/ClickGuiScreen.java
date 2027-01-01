@@ -706,12 +706,12 @@ public final class ClickGuiScreen extends Screen {
         float ix = SIDEBAR_X + SIDEBAR_PAD;
         float iw = SIDEBAR_W - SIDEBAR_PAD * 2.0f;
 
-        // Brand: our logo and name, static, aligned with the nav rows below
+        // Brand: flowing-gradient logo and name, aligned with the nav rows below
         float brandY = SIDEBAR_Y + SIDEBAR_PAD;
         float brandH = 26.0f;
         float logoSize = 21.0f;
-        IconManager.drawIcon(context, "zombie_logo", ix, brandY + (brandH - logoSize) * 0.5f, logoSize,
-                ColorUtil.multiplyAlpha(0xFFFFFFFF, masterAlpha));
+        Render2DEngine.drawGradientIcon(context, "zombie_logo", ix, brandY + (brandH - logoSize) * 0.5f, logoSize,
+                accent, ColorUtil.lerp(accent, 0xFFFFFFFF, 0.55f), timeSeconds, masterAlpha);
         FontManager.SEMIBOLD.drawVCentered(context, TopHud.CLIENT_NAME, ix + logoSize + 8.0f, brandY, brandH, 13.5f,
                 ColorUtil.multiplyAlpha(textPrimary, masterAlpha));
         // Search Box

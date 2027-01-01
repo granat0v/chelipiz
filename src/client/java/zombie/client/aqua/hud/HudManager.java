@@ -124,6 +124,10 @@ public final class HudManager {
     private float islandCenterH = 30.0f;
     private float islandPlaneAnim = 0.0f;
     private float islandBossAnim = 0.0f;
+    /** Client-name reveal on the island (v1 behaviour: hover the logo). */
+    private float islandNameAnim = 0.0f;
+    /** Unscaled offset of the island capsule centre inside its cluster bounds. */
+    private float islandCenterOffsetX = 0.0f;
     private float lastIslandCenterMidX = 240.0f;
     private float lastIslandBottomY = 38.0f;
     private final Map<UUID, Float> smoothBossPercents = new HashMap<>();
@@ -500,7 +504,9 @@ public final class HudManager {
     private HudPanelBox editorBoxAt(float mouseX, float mouseY) {
         for (int i = allBoxes.size() - 1; i >= 0; i--) {
             HudPanelBox b = allBoxes.get(i);
-            if (isBoxDraggable(b) && b.isEnabled() && b.contains(mouseX, mouseY)) {
+            // Scaling also applies to fixed-placement elements (e.g. media
+            // under the island): they record bounds even though they don't drag.
+            if (b.isEnabled() && b.contains(mouseX, mouseY)) {
                 return b;
             }
         }
@@ -562,16 +568,28 @@ public final class HudManager {
         }
 
         String fpsStr = client.getCurrentFps() + " FPS";
+
+        // v1 island behaviour: the client name is revealed by hovering the
+        // island (logo); without a cursor over it, only logo + FPS remain.
+        boolean nameHovered = showName && (editorMode || client.currentScreen != null)
+                && (draggingBox == islandBox || resizingBox == islandBox || islandBox.contains(mouseX, mouseY));
+        islandNameAnim = smooth
+                ? MathUtil.approach(islandNameAnim, nameHovered ? 1.0f : 0.0f, animSpeed * 1.5f, dt)
+                : (nameHovered ? 1.0f : 0.0f);
+        float nameEase = showName ? MathUtil.easeOutQuint(MathUtil.clamp(islandNameAnim, 0.0f, 1.0f)) : 0.0f;
+        float nameFullW = showName ? FontManager.SEMIBOLD.getWidth(TopHud.CLIENT_NAME, 13.5f) : 0.0f;
+        float fpsLead = showName ? nameEase : (showLogo ? 1.0f : 0.0f);
+
         float topRowContentW = 24.0f; // 12px left + 12px right padding
         if (showLogo) {
             topRowContentW += 16.5f;
         }
         if (showName) {
-            if (showLogo) topRowContentW += 7.0f;
-            topRowContentW += FontManager.SEMIBOLD.getWidth(TopHud.CLIENT_NAME, 13.5f);
+            if (showLogo) topRowContentW += 7.0f * nameEase;
+            topRowContentW += nameFullW * nameEase;
         }
         if (showFps) {
-            if (showLogo || showName) topRowContentW += 16.0f;
+            if (showLogo || showName) topRowContentW += 16.0f * fpsLead;
             topRowContentW += OdometerRenderer.getWidth(FontManager.MONO, fpsStr, 11.5f);
         }
 
@@ -640,8 +658,12 @@ public final class HudManager {
         float clusterMaxX = showPing ? (rightX + rightW) : (centerX + islandCenterW);
         islandBox.recordBounds(clusterMinX, y, clusterMaxX - clusterMinX, islandCenterH);
 
-        lastIslandCenterMidX = centerX + islandCenterW * 0.5f;
-        lastIslandBottomY = y + islandCenterH;
+        // Anchors for media/notifications under the island are in visual
+        // (scaled) pixels: the whole cluster scales around its top-left.
+        float islandScale = islandBox.getScale();
+        islandCenterOffsetX = (centerX + islandCenterW * 0.5f) - clusterMinX;
+        lastIslandCenterMidX = clusterMinX + islandCenterOffsetX * islandScale;
+        lastIslandBottomY = y + islandCenterH * islandScale;
 
         boolean hovered = editorMode && (draggingBox == islandBox || islandBox.contains(mouseX, mouseY));
 
@@ -656,21 +678,23 @@ public final class HudManager {
         float topStartX = centerX + (islandCenterW - topRowContentW) * 0.5f + 12.0f;
         float cx = topStartX;
         if (showLogo) {
-            IconManager.drawIcon(context, "zombie_logo", cx, y + (basePillH - 16.5f) * 0.5f, 16.5f,
-                    ColorUtil.multiplyAlpha(0xFFFFFFFF, alpha));
-            cx += 16.5f + (showName ? 7.0f : 0.0f);
+            Render2DEngine.drawGradientIcon(context, "zombie_logo", cx, y + (basePillH - 16.5f) * 0.5f, 16.5f,
+                    accent, ColorUtil.lerp(accent, 0xFFFFFFFF, 0.55f), timeSeconds, alpha);
+            cx += 16.5f + 7.0f * nameEase;
         }
-        if (showName) {
+        if (showName && nameEase > 0.02f) {
+            Render2DEngine.pushScissor(context, cx, y, nameFullW * nameEase + 2.0f, basePillH);
             FontManager.SEMIBOLD.drawVCentered(context, TopHud.CLIENT_NAME, cx, y, basePillH, 13.5f,
                     ColorUtil.multiplyAlpha(ui.primaryTextColor.getArgb(), alpha));
-            cx += FontManager.SEMIBOLD.getWidth(TopHud.CLIENT_NAME, 13.5f);
+            Render2DEngine.popScissor(context);
+            cx += nameFullW * nameEase;
         }
         if (showFps) {
-            if (showLogo || showName) {
-                cx += 7.5f;
+            if ((showLogo || showName) && fpsLead > 0.02f) {
+                cx += 7.5f * fpsLead;
                 Render2DEngine.drawRoundedRect(context, cx, y + (basePillH - 11.0f) * 0.5f, 1.0f, 11.0f, 0.5f,
-                        ColorUtil.withAlphaFloat(ui.borderColor.getArgb(), 0.18f * alpha));
-                cx += 8.5f;
+                        ColorUtil.withAlphaFloat(ui.borderColor.getArgb(), 0.18f * alpha * fpsLead));
+                cx += 8.5f * fpsLead;
             }
             OdometerRenderer.drawVCentered(context, "island.fps", FontManager.MONO, fpsStr,
                     cx, y + 0.5f, basePillH, 11.5f, textSecondary, dt, smooth, speedMul, false);
@@ -2304,7 +2328,7 @@ public final class HudManager {
         snappedCenterY = false;
 
         if (draggingBox == islandBox) {
-            float centerMouseX = mouseX - dragOffsetX + islandBox.getLastW() * 0.5f;
+            float centerMouseX = mouseX - dragOffsetX + islandCenterOffsetX * islandBox.getScale();
             if (Math.abs(centerMouseX - screenW * 0.5f) < 7.0f) {
                 centerMouseX = screenW * 0.5f;
                 snappedCenterX = true;
